@@ -58,7 +58,7 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
             gaiax_terms_and_conditions: GAIA_X_TERMS_HASH.to_string(),
         };
         let value = serde_json::to_value(cred_subj)?;
-        Ok(self.build(value, VcType::GxIssuer).await)
+        Ok(self.build(value, VcType::GxIssuer, true).await)
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
@@ -95,18 +95,22 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
         };
 
         let value = serde_json::to_value(cred_subj)?;
-        Ok(self.build(value, VcType::LegalPerson).await)
+        Ok(self.build(value, VcType::LegalPerson, false).await)
     }
 }
 
 impl GaiaSelfAttester {
-    async fn build(&self, cred_subj: Value, vc_type: VcType) -> JwtClaims<VcPayload> {
+    /// `own_node`: the subject is `<id>#cs`, not the holder (the Issuer: its closed shape cannot
+    /// share a node with the LegalPerson).
+    async fn build(&self, mut cred_subj: Value, vc_type: VcType, own_node: bool) -> JwtClaims<VcPayload> {
         let identity = self.identity.read().await;
         let holder_did = identity.did().id();
 
         let now = Utc::now();
         // TODO: Gaia-X uses the https URL where the credential is published as its id (plan row 44).
         let credential_id = format!("urn:uuid:{}", Uuid::new_v4());
+        let subject = if own_node { format!("{credential_id}#cs") } else { holder_did.to_string() };
+        cred_subj["id"] = Value::String(subject.clone());
         let doc = VcDocumentBuilder::new(&vc_type, W3cDataModelVersion::default())
             .id(&credential_id)
             .issuer(VcIssuer::Did(holder_did.to_string()))
@@ -117,7 +121,7 @@ impl GaiaSelfAttester {
 
         VcJwtClaimsBuilder::new(W3cDataModelVersion::default())
             .iss(holder_did)
-            .sub(holder_did)
+            .sub(&subject)
             .jti(&credential_id)
             .iat(now)
             .exp(now + Duration::days(365))

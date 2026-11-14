@@ -1,7 +1,7 @@
 // TODO: move to @eunomia/ui (ymir/ui), replacing WalletCredentialsView. Copy of that view whose
 // cards open a CredentialView. Duplicated in heimdall/react and ds-agent/gui/admin under
 // src/components/credentials: keep both copies identical until then.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -547,6 +547,36 @@ const CHANNELS: Array<{
   },
 ];
 
+/** A Gaia-X compliance service that a known authority advertises in its DID document. */
+type GaiaService = { name: string; endpoint: string };
+
+/** `host.docker.internal` does not resolve in the browser; it fetches through 127.0.0.1. */
+const browserHost = (url: string): string =>
+  url.replace(/(^https?:\/\/)host\.docker\.internal/, "$1127.0.0.1");
+
+/** The `GaiaXCompliance` services in the DID documents of the known authorities. */
+async function discoverGaiaServices(): Promise<GaiaService[]> {
+  const res = await customInstance<{
+    status: number;
+    data: { items?: { participant_id: string; participant_nick?: string; base_url?: string }[] };
+  }>("/mates/all?type=Authority&limit=100", { method: "GET" });
+  const authorities = (res.data?.items ?? []).filter((a) => a.base_url);
+  const found = await Promise.all(
+    authorities.map(async (a) => {
+      try {
+        const base = browserHost((a.base_url ?? "").replace(/\/$/, ""));
+        const doc = await fetch(`${base}/.well-known/did.json`).then((r) => r.json());
+        return ((doc.service ?? []) as { type: string; serviceEndpoint: string }[])
+          .filter((s) => s.type === "GaiaXCompliance")
+          .map((s) => ({ name: a.participant_nick || a.participant_id, endpoint: s.serviceEndpoint }));
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return found.flat();
+}
+
 /** Where to get the compliance credential: our clearing house, or a Gaia-X one by POST or OID. */
 const ComplianceDialog = ({
   open,
@@ -565,6 +595,15 @@ const ComplianceDialog = ({
   const [vcid, setVcid] = useState("");
   const [uri, setUri] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const { data: gaiaServices = [] } = useQuery({
+    queryKey: ["gaia-compliance-services"],
+    queryFn: discoverGaiaServices,
+    enabled: open && channel === "direct",
+    staleTime: 60_000,
+  });
+  useEffect(() => {
+    if (url === "" && gaiaServices.length > 0) setUrl(gaiaServices[0].endpoint);
+  }, [gaiaServices, url]);
 
   const ready =
     channel === "direct" ? url.trim() !== "" : channel === "dispatcher" ? uri.trim() !== "" : true;
@@ -641,6 +680,24 @@ const ComplianceDialog = ({
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://compliance.lab.gaia-x.eu/main/api/credential-offers/standard-compliance"
               />
+              {gaiaServices.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  Advertised by
+                  {gaiaServices.map((s) => (
+                    <button
+                      key={s.endpoint}
+                      type="button"
+                      onClick={() => setUrl(s.endpoint)}
+                      className={cn(
+                        "rounded-full border px-2 py-0.5 transition-colors",
+                        url === s.endpoint ? "border-primary text-primary" : "border-ink/10 hover:bg-ink/5",
+                      )}
+                    >
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">

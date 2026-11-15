@@ -33,11 +33,11 @@ use serde_json::Value;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;
 use crate::dsp_common::odrl::OdrlPolicyInfo;
-use crate::eunomia::document::JsonLd;
 use crate::eunomia::EunomiaProfile;
 use crate::facades::catalog::{
     CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogOffer,
 };
+use crate::rdf::JsonLd;
 
 /// Reads the catalog agent's API. Calls carry no user token yet, as for the auth facades.
 /// Datasets and distributions come as JSON-LD in the eunomia catalog context and are read through

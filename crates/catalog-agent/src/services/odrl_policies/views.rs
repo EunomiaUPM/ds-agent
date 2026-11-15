@@ -24,7 +24,7 @@ use ymir::types::oauth::RolePath;
 use ymir::types::participants::Visibility;
 
 use common::dsp_common::odrl::OdrlPolicyInfo;
-use common::eunomia::document::JsonLd;
+use common::rdf::JsonLd;
 
 use crate::entities::odrl_offer::OdrlOffer;
 use crate::entities::policy_templates::ControlPoint;

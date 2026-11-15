@@ -25,7 +25,7 @@ use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use ymir::types::oauth::UserInfo;
-use common::eunomia::document::JsonLd;
+use common::rdf::JsonLd;
 use ymir::query::QuerySpec;
 use std::sync::Arc;
 use ymir::errors::Errors;

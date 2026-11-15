@@ -24,7 +24,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use common::eunomia::document::JsonLd;
+use common::rdf::JsonLd;
 use common::routes::connector as routes;
 use std::sync::Arc;
 use ymir::query::QuerySpec;

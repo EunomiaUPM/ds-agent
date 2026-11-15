@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use common::dsp_common::odrl::OdrlPolicyInfo;
-use common::eunomia::document::JsonLd;
+use common::rdf::JsonLd;
 use serde_json::{json, Value};
 use urn::Urn;
 use ymir::errors::{Errors, Outcome};

@@ -20,8 +20,8 @@
 use crate::entities::key::Key;
 use crate::entities::secret_value::SecretValue;
 use crate::entities::version::Version;
-use common::eunomia::document::JsonLdType;
 use common::eunomia::EUNOMIA_KEYSTORE_CONTEXT_URL;
+use common::rdf::JsonLdType;
 use serde::{Deserialize, Serialize};
 
 /// New parameter of the caller.

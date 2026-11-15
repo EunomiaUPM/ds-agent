@@ -195,6 +195,7 @@
 pub mod canonical;
 pub mod context_cache;
 pub mod context_resolver;
+pub mod document;
 pub mod engine;
 pub mod graph;
 pub mod loader;
@@ -208,6 +209,7 @@ pub mod traits;
 pub use canonical::{RdfCanonicalizer, RdfExpansion};
 pub use context_cache::RdfContextCache;
 pub use context_resolver::RdfContextResolver;
+pub use document::{JsonLd, JsonLdType};
 pub use engine::RdfEngine;
 pub use graph::RdfGraph;
 pub use loader::{RdfContextLoader, RdfLoaderError};

@@ -23,7 +23,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use ymir::types::oauth::UserInfo;
 use common::config::ApplicationConfig;
-use common::eunomia::document::JsonLd;
+use common::rdf::JsonLd;
 use ymir::errors::AppResult;
 use common::routes::keystore as routes;
 

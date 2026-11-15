@@ -26,8 +26,8 @@ use crate::config::services::traits::CatalogConfigTrait;
 use crate::config::services::{
     CatalogConfig, ContractsConfig, GatewayConfig, MonolithConfig, SsiAuthConfig, TransferConfig,
 };
-use crate::eunomia::document::JsonLdType;
 use crate::eunomia::EUNOMIA_KEYSTORE_CONTEXT_URL;
+use crate::rdf::JsonLdType;
 use ymir::config::traits::{CommonConfigTrait, ConfigLoader};
 use ymir::config::types::CommonConfig;
 

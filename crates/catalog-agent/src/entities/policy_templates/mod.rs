@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use common::dsp_common::odrl::OdrlPolicyInfo;
-use common::eunomia::document::JsonLd;
+use common::rdf::JsonLd;
 use ymir::oauth::Owner;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

@@ -16,9 +16,10 @@
  */
 
 //! The RDF engine, split by behaviour: typed extraction, expansion and canonicalization,
-//! protocol messages, document navigation, plain graphs and SHACL. Shares a sample DSP transfer request.
+//! protocol messages, serde JSON-LD documents, navigation, plain graphs and SHACL.
 
 mod context_resolver;
+mod document;
 mod expanded_doc;
 mod expansion;
 mod extraction;

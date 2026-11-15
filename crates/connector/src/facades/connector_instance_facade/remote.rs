@@ -20,7 +20,7 @@
 use axum::http::StatusCode;
 use common::config::types::min_known_config::MinKnownConfig;
 use common::config::types::traits::MinKnownConfigTrait;
-use common::eunomia::document::JsonLd;
+use common::rdf::JsonLd;
 use urn::Urn;
 use ymir::config::types::HostType;
 use ymir::errors::{Errors, Outcome, PetitionFailure};

@@ -22,7 +22,7 @@ use serde_json::Value;
 use urn::Urn;
 use ymir::errors::{BadFormat, Errors, Outcome};
 
-use crate::eunomia::document::JsonLdType;
+use crate::rdf::JsonLdType;
 use ymir::utils::get_urn;
 // use sea_orm_migration::prelude::ValueType;
 

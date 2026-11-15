@@ -18,8 +18,8 @@
 //! Response views of secrets.
 
 use chrono::{DateTime, Utc};
-use common::eunomia::document::JsonLdType;
 use common::eunomia::EUNOMIA_KEYSTORE_CONTEXT_URL;
+use common::rdf::JsonLdType;
 use serde::Serialize;
 
 use crate::entities::entry::SecretEntry;

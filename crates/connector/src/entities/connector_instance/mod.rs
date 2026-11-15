@@ -34,8 +34,8 @@
 use crate::entities::auth_config::AuthenticationConfig;
 use crate::entities::connector_template::ConnectorMetadata;
 use crate::entities::interaction::InteractionConfig;
-use common::eunomia::document::JsonLdType;
 use common::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
+use common::rdf::JsonLdType;
 use ymir::types::participants::Visibility;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

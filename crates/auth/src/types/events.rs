@@ -21,7 +21,7 @@ use ymir::data::entities::{received, sent};
 use ymir::oauth::Owner;
 use ymir::types::gnap::grant_request::GrantKind;
 use ymir::types::gnap::GrantStatus;
-use ymir::types::vcs::VcType;
+use ymir::types::vcs::VcRequirement;
 use ymir::types::verification::VerificationStatus;
 use ymir::utils::hash_token;
 
@@ -71,7 +71,7 @@ impl From<&sent::grant::Model> for GrantEvent {
 pub struct VerificationEvent {
     pub grant_id: String,
     pub holder: Option<String>,
-    pub vc_types: Vec<VcType>,
+    pub vc_types: Vec<VcRequirement>,
     pub status: VerificationStatus,
 }
 

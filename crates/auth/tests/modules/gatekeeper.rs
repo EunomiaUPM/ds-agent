@@ -106,10 +106,10 @@ async fn grant_request_is_stored_and_answered_with_the_verification_uri() {
     d.repos.resource_req.expect_create().times(1).returning(Ok);
     d.gatekeeper
         .expect_required_vcs()
-        .returning(|_| vec![VcType::LegalPerson]);
+        .returning(|_| vec![VcType::LegalPerson.into()]);
     d.verifier
         .expect_build_vp_plan()
-        .withf(|id, vcs| id == "g-1" && vcs == [VcType::LegalPerson])
+        .withf(|id, vcs| id == "g-1" && vcs == [VcType::LegalPerson.into()])
         .returning(|id, _| Ok(recv_verification_plan(id)));
     d.repos
         .recv_verification

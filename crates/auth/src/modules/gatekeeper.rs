@@ -41,7 +41,8 @@ use ymir::types::gnap::grant_response::{Continuation, ErrorCode, ErrorResponse, 
 use ymir::types::gnap::GrantStatus;
 use ymir::types::listing::{GrantSort, RecvGrantListFilter};
 use ymir::types::oauth::{RolePath, RoleTrait, UserInfo};
-use ymir::types::vcs::VcType;
+use ymir::types::jwt::Jwt;
+use ymir::types::vcs::{VcPayload, VcRequirement, VcType};
 use ymir::types::verification::VerificationStatus;
 use ymir::utils::{create_opaque_token, errors_to_error_code, hash_token, require_field};
 use crate::types::token::IssuedToken;
@@ -604,7 +605,7 @@ pub trait GateKeeperModule:
 
     /// The credentials `access` asks for: the base, plus what each registered dataset asked by id
     /// adds. By `locations` only the base: each dataset is then granted if covered.
-    async fn required_vcs(&self, access: &[ResourceAccess]) -> Outcome<Vec<VcType>> {
+    async fn required_vcs(&self, access: &[ResourceAccess]) -> Outcome<Vec<VcRequirement>> {
         let ids: Vec<String> = access
             .iter()
             .filter(|e| e.r#type == AccessType::Dataset)
@@ -685,30 +686,31 @@ pub trait GateKeeperModule:
         self.repo().resource_req().update(resource_req).await
     }
 
-    /// The credentials the grant's verified presentations have shown.
+    /// The credentials the grant's verified presentations have shown: what each asked for and, of
+    /// alternatives, the option presented.
     async fn shown_credentials(&self, grant_id: &str) -> Outcome<Vec<VcType>> {
-        Ok(self
-            .repo()
-            .recv_verification()
-            .get_all_by_grant(grant_id)
-            .await?
-            .into_iter()
-            .filter(|v| v.status == VerificationStatus::Verified)
-            .flat_map(|v| v.vc_type)
-            .collect())
+        let verifications = self.repo().recv_verification().get_all_by_grant(grant_id).await?;
+        let mut shown = Vec::new();
+        for v in verifications.into_iter().filter(|v| v.status == VerificationStatus::Verified) {
+            let presented = presented_types(&v.vcs)?;
+            for wanted in &v.vc_type {
+                match wanted.single() {
+                    Some(vc_type) => shown.push(vc_type.clone()),
+                    None => shown.extend(wanted.met_by(&presented).unwrap_or_default()),
+                }
+            }
+        }
+        Ok(shown)
     }
 
     /// Of `required`, the credentials no verified presentation of the grant has shown.
     async fn missing_credentials(
         &self,
         grant_id: &str,
-        required: Vec<VcType>,
-    ) -> Outcome<Vec<VcType>> {
+        required: Vec<VcRequirement>,
+    ) -> Outcome<Vec<VcRequirement>> {
         let shown = self.shown_credentials(grant_id).await?;
-        Ok(required
-            .into_iter()
-            .filter(|vc_type| !shown.contains(vc_type))
-            .collect())
+        Ok(required.into_iter().filter(|wanted| !wanted.is_met_by(&shown)).collect())
     }
 
     /// New continuation token; the old interaction reference stops working.
@@ -741,4 +743,17 @@ fn common_root(roles: &[RolePath]) -> RolePath {
         common.truncate(shared);
     }
     format!("/{}", common.join("/")).parse().unwrap_or_else(|_| RolePath::root())
+}
+
+/// The types of presented credentials, already verified.
+fn presented_types(vcs: &[String]) -> Outcome<Vec<VcType>> {
+    let mut types = Vec::new();
+    for vc in vcs {
+        let jwt = Jwt::<VcPayload>::parse(vc)?;
+        types.extend(jwt.unverified_claims().vc_doc().r#type.iter().map(|t| {
+            let Ok(t) = t.parse::<VcType>();
+            t
+        }));
+    }
+    Ok(types)
 }

@@ -1,6 +1,9 @@
 import {
   AlertTriangle,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  Circle,
   CircleHelp,
   Copy,
   IdCard,
@@ -9,9 +12,10 @@ import {
   ShieldCheck,
   ShieldQuestion,
   ShieldX,
+  X,
   type LucideIcon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import QRCode from "react-qr-code";
 import {
   Button,
@@ -57,11 +61,20 @@ interface ResolvedPresentation {
   uri: string;
   request: {
     requested?: {
-      dcql?: { credentials?: CredentialQuery[] };
+      dcql?: { credentials?: CredentialQuery[]; credential_sets?: CredentialSet[] };
       definition?: { input_descriptors?: { id: string }[] };
     };
   } | null;
   verifier: VerifierCheck;
+  /** What the wallet holds for the request and presents by default, when it can tell. */
+  preview?: Preview | null;
+}
+
+interface Preview {
+  /** Per credential query, the held credentials that answer it, newest first. */
+  available: Record<string, { id: string; types: string[] }[]>;
+  /** Per credential query, the credentials the wallet presents unless told otherwise. */
+  default?: Record<string, string[]> | null;
 }
 
 interface CredentialQuery {
@@ -69,15 +82,232 @@ interface CredentialQuery {
   meta?: { type_values?: string[][] };
 }
 
-/** The credentials a request asks for, by their most specific type. */
-const requestedCredentials = (resolved: ResolvedPresentation): string[] => {
+interface CredentialSet {
+  options: string[][];
+  required?: boolean;
+}
+
+/** One credential asked for: its options, any one of which does, each the types it needs. */
+type Requirement = string[][];
+
+/** The options of a credential query: each `type_values` set, by its most specific type. */
+const queryOptions = (query: CredentialQuery): Requirement =>
+  (query.meta?.type_values ?? [[]]).map((types) => [types[types.length - 1] ?? query.id]);
+
+/** The credentials a request asks for. With `credential_sets`, one per required set. */
+const requestedCredentials = (resolved: ResolvedPresentation): Requirement[] => {
   const requested = resolved.request?.requested;
-  const dcql = requested?.dcql?.credentials?.map((query) => {
-    const types = query.meta?.type_values?.[0] ?? [];
-    return types[types.length - 1] ?? query.id;
-  });
-  return dcql ?? requested?.definition?.input_descriptors?.map((d) => d.id) ?? [];
+  const queries = requested?.dcql?.credentials;
+  if (!queries) return requested?.definition?.input_descriptors?.map((d) => [[d.id]]) ?? [];
+  const sets = requested?.dcql?.credential_sets;
+  if (!sets) return queries.map(queryOptions);
+  const byId = new Map(queries.map((query) => [query.id, query]));
+  return sets
+    .filter((set) => set.required !== false)
+    .map((set) =>
+      set.options.flatMap((option) => {
+        // An option of one query with alternatives is those alternatives.
+        const parts = option.map((id) => {
+          const query = byId.get(id);
+          return query ? queryOptions(query) : [[id]];
+        });
+        return parts.length === 1 ? parts[0] : [parts.map((alternatives) => alternatives[0][0])];
+      }),
+    );
 };
+
+/** One way to answer an entry: the types it shows, the held credentials it takes (by query id),
+ *  and the types not in the wallet. */
+interface Way {
+  types: string[];
+  picks: Record<string, string[]>;
+  missing: string[];
+}
+
+/** What the request asks for, entry by entry: fixed, one of several, or optional. */
+interface Entry {
+  kind: "required" | "choose" | "optional";
+  ways: Way[];
+}
+
+/** The ways to answer `query`: one per `type_values` set, with the newest held credential of it. */
+const queryWays = (query: CredentialQuery, preview: Preview): Way[] =>
+  (query.meta?.type_values ?? [[]]).map((types) => {
+    const name = types[types.length - 1] ?? query.id;
+    const held = (preview.available[query.id] ?? []).find((vc) =>
+      types.every((t) => vc.types.includes(t)),
+    );
+    return held
+      ? { types: [name], picks: { [query.id]: [held.id] }, missing: [] }
+      : { types: [name], picks: {}, missing: [name] };
+  });
+
+/** Several queries at once, each its first held way. */
+const together = (parts: Way[][]): Way => {
+  const chosen = parts.map((ways) => ways.find((w) => w.missing.length === 0) ?? ways[0]);
+  return {
+    types: chosen.flatMap((w) => w.types),
+    picks: Object.assign({}, ...chosen.map((w) => w.picks)),
+    missing: chosen.flatMap((w) => w.missing),
+  };
+};
+
+/** The entries of a DCQL request: one per query, or one per credential set. */
+const requestEntries = (resolved: ResolvedPresentation): Entry[] | null => {
+  const dcql = resolved.request?.requested?.dcql;
+  const preview = resolved.preview;
+  if (!dcql?.credentials || !preview) return null;
+  const kind = (ways: Way[], required = true): Entry["kind"] =>
+    !required ? "optional" : ways.length === 1 ? "required" : "choose";
+  if (!dcql.credential_sets) {
+    return dcql.credentials.map((query) => {
+      const ways = queryWays(query, preview);
+      return { kind: kind(ways), ways };
+    });
+  }
+  const byId = new Map(dcql.credentials.map((query) => [query.id, query]));
+  const waysOf = (id: string): Way[] => {
+    const query = byId.get(id);
+    return query ? queryWays(query, preview) : [{ types: [id], picks: {}, missing: [id] }];
+  };
+  return dcql.credential_sets.map((set) => {
+    // A set of one query with alternatives offers those alternatives.
+    const ways =
+      set.options.length === 1 && set.options[0].length === 1
+        ? waysOf(set.options[0][0])
+        : set.options.map((option) => together(option.map(waysOf)));
+    return { kind: kind(ways, set.required !== false), ways };
+  });
+};
+
+/** Whether `way` is what the wallet presents by default. */
+const isDefault = (way: Way, chosen?: Record<string, string[]> | null) =>
+  !!chosen &&
+  way.missing.length === 0 &&
+  Object.entries(way.picks).every(([query, ids]) => (chosen[query] ?? []).join() === ids.join());
+
+/** Per entry, the way the wallet would take (-1: none). */
+const defaultWays = (entries: Entry[], chosen?: Record<string, string[]> | null) =>
+  entries.map((entry) => {
+    const found = entry.ways.findIndex((way) => isDefault(way, chosen));
+    if (found >= 0 || entry.kind === "optional") return found;
+    return entry.ways.findIndex((way) => way.missing.length === 0);
+  });
+
+/** The types of a way, each marked held or missing. */
+const WayTypes = ({ way }: { way: Way }) => (
+  <span className="flex flex-wrap items-center gap-1">
+    {way.types.map((type, k) => {
+      const missing = way.missing.includes(type);
+      return (
+        <Fragment key={type}>
+          {k > 0 && <span className="text-muted-foreground">+</span>}
+          <span className={`inline-flex items-center gap-1 ${missing ? "text-muted-foreground" : ""}`}>
+            {missing ? (
+              <X className="h-3.5 w-3.5 shrink-0 text-destructive" />
+            ) : (
+              <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+            )}
+            {getFriendlyVCType(type)}
+          </span>
+        </Fragment>
+      );
+    })}
+  </span>
+);
+
+/** What a way lacks, if anything. */
+const lacks = (way: Way) =>
+  way.missing.length === 0
+    ? null
+    : way.missing.length === way.types.length
+      ? "not in your wallet"
+      : `missing ${way.missing.map(getFriendlyVCType).join(", ")}`;
+
+/** One option to pick, as a card: its credentials one per line. */
+const WayCard = ({
+  title,
+  way,
+  selected,
+  onPick,
+}: {
+  title: string;
+  way?: Way;
+  selected: boolean;
+  /** Without it the card cannot be picked: the wallet lacks some credential. */
+  onPick?: () => void;
+}) => (
+  <button
+    type="button"
+    onClick={onPick}
+    disabled={!onPick}
+    className={`w-full space-y-0.5 rounded-md px-2 py-1.5 text-left ${
+      selected
+        ? "border-2 border-brand-sky"
+        : `border border-ink/10 ${onPick ? "hover:bg-ink/5" : "cursor-default"}`
+    }`}
+  >
+    <span className="flex items-center justify-between">
+      <span className={selected ? "font-medium" : "text-muted-foreground"}>{title}</span>
+      {!onPick ? (
+        <span className="text-destructive">missing {way?.missing.length}</span>
+      ) : selected ? (
+        <CheckCircle2 className="h-4 w-4 text-brand-sky" />
+      ) : (
+        <Circle className="h-4 w-4 text-muted-foreground" />
+      )}
+    </span>
+    {way?.types.map((type) => {
+      const missing = way.missing.includes(type);
+      return (
+        <span
+          key={type}
+          className={`flex items-center gap-1.5 ${missing ? "text-muted-foreground" : ""}`}
+        >
+          {missing ? (
+            <X className="h-3.5 w-3.5 shrink-0 text-destructive" />
+          ) : (
+            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+          )}
+          {getFriendlyVCType(type)}
+        </span>
+      );
+    })}
+  </button>
+);
+
+/** The options the wallet cannot answer, folded; unfolded at first when `open`. Numbered from
+ *  `first`, after the ones it can. */
+const Unusable = ({ ways, first, open: unfolded }: { ways: Way[]; first: number; open: boolean }) => {
+  const [open, setOpen] = useState(unfolded);
+  return (
+    <div className="text-muted-foreground">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-1 hover:text-foreground"
+      >
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "" : "-rotate-90"}`} />
+        {ways.length} {ways.length === 1 ? "option" : "options"} you can't use
+      </button>
+      {open && (
+        <div className="space-y-1.5 pt-1.5">
+          {ways.map((way, j) => (
+            <WayCard key={j} title={`Option ${first + j}`} way={way} selected={false} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** One credential type to present. */
+const CredentialChip = ({ type }: { type: string }) => (
+  <span className="inline-flex items-center gap-1.5 rounded-md border border-brand-sky/40 bg-brand-sky/10 px-2 py-1 text-xs font-medium">
+    <IdCard className="h-4 w-4 shrink-0 text-brand-sky" />
+    {getFriendlyVCType(type)}
+  </span>
+);
 
 const blocks = (verifier: VerifierCheck) =>
   verifier.state === "mismatch" || verifier.state === "untrusted";
@@ -316,7 +546,7 @@ export const ConnectPeerForm = ({
     run(async () => {
       const res = await customInstance<AgentResponse>(
         `/peer-connection/oid4vp/${encodeURIComponent(grantId!)}/${action}`,
-        { method: "POST" },
+        { method: "POST", data: action === "present" && choice ? { choice } : undefined },
       );
       // Toasted before the refresh: a failed presentation ends the grant, and the page then
       // swaps this form for a new one, losing the inline error.
@@ -336,6 +566,29 @@ export const ConnectPeerForm = ({
     });
 
   const credentials = resolved ? requestedCredentials(resolved) : [];
+  const entries = useMemo(() => (resolved ? requestEntries(resolved) : null), [resolved]);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [reviewing, setReviewing] = useState(false);
+  const presentable =
+    !entries ||
+    entries.every((entry, i) => entry.kind === "optional" || (picked[i] ?? -1) >= 0);
+  // Reset only for a new request: resolving the same one again keeps what the holder picked.
+  const requestUri = entries ? resolved?.uri : undefined;
+  useEffect(() => {
+    if (!entries) return;
+    const ways = defaultWays(entries, resolved?.preview?.default);
+    setPicked(ways);
+    // Unfolded when something is missing: the holder sees what.
+    setReviewing(entries.some((entry, i) => entry.kind !== "optional" && ways[i] < 0));
+  }, [requestUri]);
+  const pick = (entry: number, way: number) =>
+    setPicked((ways) => ways.map((w, i) => (i === entry ? way : w)));
+  const choice = entries
+    ? Object.assign(
+        {},
+        ...entries.map((entry, i) => (picked[i] >= 0 ? entry.ways[picked[i]]?.picks ?? {} : {})),
+      )
+    : undefined;
   const visibilityRow = !!resolved && !widen && !pending;
 
   return (
@@ -427,10 +680,10 @@ export const ConnectPeerForm = ({
 
       <Reveal show={!!resolved} className="pt-4">
         {resolved && (
-          <section className="flex items-center gap-3 rounded-lg border border-ink/10 p-3">
-            <div className="min-w-0 flex-1 space-y-3">
-              <VerifierStatus verifier={resolved.verifier} nick={nick} />
-              <div className="space-y-1.5">
+          <section className="space-y-3 rounded-lg border border-ink/10 p-3">
+            <VerifierStatus verifier={resolved.verifier} nick={nick} />
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   Credentials to present
                   <Hint>
@@ -438,33 +691,135 @@ export const ConnectPeerForm = ({
                     presented.
                   </Hint>
                 </span>
-                {credentials.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {credentials.map((credential, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-brand-sky/40 bg-brand-sky/10 px-2 py-1 text-xs font-medium"
-                      >
-                        <IdCard className="h-4 w-4 shrink-0 text-brand-sky" />
-                        {getFriendlyVCType(credential)}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">The request could not be read.</p>
+                {entries && (
+                  <button
+                    type="button"
+                    onClick={() => setReviewing((open) => !open)}
+                    className="flex items-center gap-1 text-xs text-brand-sky hover:underline"
+                  >
+                    {reviewing ? "Hide" : "Review"}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${reviewing ? "rotate-180" : ""}`}
+                    />
+                  </button>
                 )}
               </div>
+              {entries ? (
+                <>
+                  <Reveal show={!reviewing}>
+                    <div className="flex flex-wrap gap-1.5">
+                      {entries.flatMap((entry, i) =>
+                        (picked[i] ?? -1) >= 0
+                          ? entry.ways[picked[i]].types.map((type) => (
+                              <CredentialChip key={`${i}-${type}`} type={type} />
+                            ))
+                          : [],
+                      )}
+                    </div>
+                  </Reveal>
+                  <Reveal show={reviewing}>
+                    <div className="space-y-2 text-xs">
+                      {entries.map((entry, i) =>
+                        entry.kind === "required" ? (
+                          <div
+                            key={i}
+                            className="flex items-center justify-between gap-2 rounded-md border border-ink/10 px-2 py-1.5"
+                          >
+                            <WayTypes way={entry.ways[0]} />
+                            <span className="shrink-0 text-muted-foreground">
+                              {lacks(entry.ways[0]) ?? "Required"}
+                            </span>
+                          </div>
+                        ) : (
+                          <div key={i} className="space-y-1.5 rounded-md border border-ink/10 p-2">
+                            <span className="block text-muted-foreground">
+                              {entry.kind === "optional" ? "Optional" : "Choose one"}
+                            </span>
+                            {entry.ways
+                              .map((way, j) => ({ way, j }))
+                              .filter(({ way }) => !lacks(way))
+                              .map(({ way, j }, n) => (
+                                <WayCard
+                                  key={j}
+                                  title={`Option ${n + 1}`}
+                                  way={way}
+                                  selected={picked[i] === j}
+                                  onPick={() => pick(i, j)}
+                                />
+                              ))}
+                            {entry.kind === "optional" && (
+                              <WayCard
+                                title="Don't present"
+                                selected={picked[i] === -1}
+                                onPick={() => pick(i, -1)}
+                              />
+                            )}
+                            {entry.ways.some((way) => lacks(way)) && (
+                              <Unusable
+                                ways={entry.ways.filter((way) => lacks(way))}
+                                first={entry.ways.filter((way) => !lacks(way)).length + 1}
+                                open={entry.ways.every((way) => lacks(way))}
+                              />
+                            )}
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  </Reveal>
+                </>
+              ) : credentials.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {credentials.map((options, idx) =>
+                    options.length === 1 ? (
+                      <Fragment key={idx}>
+                        {options[0].map((type) => (
+                          <CredentialChip key={type} type={type} />
+                        ))}
+                      </Fragment>
+                    ) : (
+                      <div
+                        key={idx}
+                        className="w-full space-y-1.5 rounded-md border border-dashed border-brand-sky/40 p-2"
+                      >
+                        <span className="block text-xs text-muted-foreground">One of</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {options.map((types, j) => (
+                            <span
+                              key={j}
+                              className={
+                                types.length > 1
+                                  ? "flex w-full flex-wrap items-center gap-1 rounded-md border border-ink/10 p-1"
+                                  : "inline-flex flex-wrap items-center gap-1"
+                              }
+                            >
+                              {types.map((type, k) => (
+                                <Fragment key={type}>
+                                  {k > 0 && <span className="text-xs text-muted-foreground">+</span>}
+                                  <CredentialChip type={type} />
+                                </Fragment>
+                              ))}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ),
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">The request could not be read.</p>
+              )}
             </div>
-            {/* About as tall as the status and credentials beside it; too dense to scan here. */}
-            <button
-              type="button"
-              title="Show it larger"
-              onClick={() => setQrOpen((open) => !open)}
-              className="shrink-0 cursor-zoom-in rounded-md bg-white p-1.5"
-            >
-              <QRCode value={resolved.uri} size={88} />
-            </button>
           </section>
+        )}
+        {resolved && (
+          <button
+            type="button"
+            onClick={() => setQrOpen((open) => !open)}
+            className="mt-2 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${qrOpen ? "rotate-180" : ""}`} />
+            Present from another wallet
+          </button>
         )}
         {resolved && (
           <Reveal show={qrOpen} className="space-y-2 pt-3">
@@ -491,7 +846,7 @@ export const ConnectPeerForm = ({
             <Button
               size="sm"
               onClick={() => answer("present")}
-              disabled={sending || blocks(resolved.verifier)}
+              disabled={sending || blocks(resolved.verifier) || !presentable}
             >
               {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Present credentials

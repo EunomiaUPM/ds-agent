@@ -28,6 +28,7 @@ use serde::Serialize;
 use ymir::data::entities::sent::grant;
 use ymir::types::gnap::grant_request::access::ResourceAccess;
 use ymir::types::verification::PresentationRequest;
+use ymir::types::wallet::PresentationPreview;
 
 /// A grant sent to a peer with what the peer granted, as the lists show it.
 #[derive(Serialize, Debug, Clone)]
@@ -77,4 +78,6 @@ pub struct ResolvedPresentation {
     pub uri: String,
     pub request: Option<PresentationRequest>,
     pub verifier: VerifierCheck,
+    /// What the wallet holds for it and presents by default, when the wallet can tell.
+    pub preview: Option<PresentationPreview>,
 }

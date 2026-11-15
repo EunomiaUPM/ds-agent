@@ -40,7 +40,7 @@ use ymir::types::listing::{GrantSort, SentGrantListFilter};
 use ymir::types::oauth::{UserInfo, UserTrait};
 use ymir::types::participants::Visibility;
 use ymir::types::verification::{VerificationStatus, VerifierProof};
-use ymir::types::wallet::OidcUri;
+use ymir::types::wallet::{OidcUri, PresentationChoice};
 
 /// Onboarding with a peer through GNAP, presenting our credentials over OID4VP when asked.
 #[async_trait]
@@ -326,19 +326,34 @@ pub trait PeerConnectorModule:
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn resolve_oid4vp(&self, user: &UserInfo, id: &str) -> Outcome<ResolvedPresentation> {
         let (grant, verification) = self.pending_presentation(user, id).await?;
-        self.check_presentation(&grant, &verification.uri).await
+        let mut resolved = self.check_presentation(&grant, &verification.uri).await?;
+        if resolved.request.is_some() {
+            resolved.preview = match self.wallet().preview_oid4vp(&verification.uri).await {
+                Ok(preview) => Some(preview),
+                Err(e) => {
+                    e.log();
+                    None
+                }
+            };
+        }
+        Ok(resolved)
     }
 
-    /// Presents to the pending request of grant `id`, unless who asks for it is not the peer;
-    /// the verification as it ended.
+    /// Presents to the pending request of grant `id` the credentials of `choice` (the wallet's own
+    /// without it), unless who asks for it is not the peer; the verification as it ended.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn present_oid4vp(&self, user: &UserInfo, id: &str) -> Outcome<verification::Model> {
+    async fn present_oid4vp(
+        &self,
+        user: &UserInfo,
+        id: &str,
+        choice: Option<PresentationChoice>,
+    ) -> Outcome<verification::Model> {
         let (grant, mut verification) = self.pending_presentation(user, id).await?;
         let checked = self.check_presentation(&grant, &verification.uri).await?;
         if checked.verifier.blocks() {
             return Err(Errors::security("The presentation request is not the peer's", None));
         }
-        verification.status = match self.wallet().present_oid4vp(&verification.uri).await {
+        verification.status = match self.wallet().present_oid4vp(&verification.uri, choice).await {
             Ok(_) => VerificationStatus::Verified,
             Err(e) => {
                 e.log();
@@ -795,6 +810,7 @@ pub trait PeerConnectorModule:
                     uri: uri.to_string(),
                     request: None,
                     verifier: VerifierCheck::Untrusted { reason: e.reason().to_string() },
+                    preview: None,
                 })
             }
             Err(e) => return Err(e),
@@ -813,6 +829,7 @@ pub trait PeerConnectorModule:
             uri: uri.to_string(),
             request: Some(request),
             verifier,
+            preview: None,
         })
     }
 }

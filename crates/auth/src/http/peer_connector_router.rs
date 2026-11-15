@@ -29,7 +29,7 @@ use ymir::data::entities::sent::{grant, verification};
 use ymir::errors::AppResult;
 use ymir::types::gnap::CallbackBody;
 use ymir::types::oauth::UserInfo;
-use ymir::types::wallet::OidcUri;
+use ymir::types::wallet::{OidcUri, PresentationChoice};
 use ymir::utils::extract_payload;
 
 use crate::entities::filters::SentGrantFilter;
@@ -247,12 +247,15 @@ impl OnboarderRouter {
         Ok(Json(peer_connector.resolve_oid4vp(&user, &id).await?))
     }
 
+    /// Body (optional): `{ "choice": { query id: [vc id] } }`; without it the wallet chooses.
     async fn present_oid4vp(
         State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
         user: UserInfo,
         Path(id): Path<String>,
+        body: Option<Json<PresentBody>>,
     ) -> AppResult<Json<verification::Model>> {
-        Ok(Json(peer_connector.present_oid4vp(&user, &id).await?))
+        let choice = body.and_then(|Json(body)| body.choice);
+        Ok(Json(peer_connector.present_oid4vp(&user, &id, choice).await?))
     }
 
     async fn refuse_oid4vp(
@@ -269,4 +272,10 @@ fn token_response(token: PeerToken) -> Response {
         PeerToken::Ready(token) => Json(token).into_response(),
         PeerToken::Pending => (StatusCode::ACCEPTED, [(RETRY_AFTER, "1")]).into_response(),
     }
+}
+
+/// What the holder chose to present.
+#[derive(serde::Deserialize)]
+struct PresentBody {
+    choice: Option<PresentationChoice>,
 }

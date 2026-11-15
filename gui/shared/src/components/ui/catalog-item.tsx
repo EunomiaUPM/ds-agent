@@ -112,7 +112,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-96 rounded-xl border border-ink/15 bg-background-800/95 shadow-2xl backdrop-blur-xl"
+          className="w-96 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-xl border border-ink/15 bg-background-800/95 shadow-2xl backdrop-blur-xl"
         >
           <div className="flex gap-2 items-center mb-3">
             <Lock className="h-4 w-4" />

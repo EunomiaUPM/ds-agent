@@ -19,13 +19,13 @@ use common::config::services::SsiAuthConfig;
 use ymir::config::traits::CommonConfigTrait;
 use ymir::config::traits::{ApiConfigTrait, HostsConfigTrait, VerifyReqConfigTrait};
 use ymir::config::types::CommonHostsConfig;
-use ymir::types::vcs::VcType;
+use ymir::types::vcs::VcRequirement;
 
 /// Hosts and API prefix the gatekeeper advertises, and the credentials it asks of every peer.
 pub struct GnapGateKeeperConfig {
     hosts: CommonHostsConfig,
     api_path: String,
-    base_vcs: Vec<VcType>,
+    base_vcs: Vec<VcRequirement>,
 }
 
 impl From<&SsiAuthConfig> for GnapGateKeeperConfig {
@@ -48,7 +48,7 @@ impl GnapGateKeeperConfig {
     pub fn get_api_path(&self) -> &str {
         &self.api_path
     }
-    pub fn base_vcs(&self) -> &[VcType] {
+    pub fn base_vcs(&self) -> &[VcRequirement] {
         &self.base_vcs
     }
 }

@@ -660,6 +660,63 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/vc-request/oid4vp/{id}/resolve:
+    post:
+      tags:
+      - VC Requests
+      operationId: resolveVcRequestOid4vp
+      summary: Resolve the pending presentation request of a VC request, without answering it
+      parameters:
+      - $ref: '#/components/parameters/StringPathId'
+      responses:
+        '200':
+          description: The request, who asks for it and what the wallet would present
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolvedPresentation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/vc-request/oid4vp/{id}/present:
+    post:
+      tags:
+      - VC Requests
+      operationId: presentVcRequestOid4vp
+      summary: Present to the pending request, unless who asks for it is not the authority
+      description: With a `choice`, the credentials chosen; without it, the wallet's own. A choice
+        that does not answer the request is refused to the verifier, with the reason.
+      parameters:
+      - $ref: '#/components/parameters/StringPathId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresentBody'
+      responses:
+        '200':
+          description: Presentation sent, or the reason it failed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/vc-request/oid4vp/{id}/refuse:
+    post:
+      tags:
+      - VC Requests
+      operationId: refuseVcRequestOid4vp
+      summary: Refuse the pending presentation request of a VC request
+      parameters:
+      - $ref: '#/components/parameters/StringPathId'
+      responses:
+        '200':
+          description: Refusal sent
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/vc-request/oid4vp/{id}:
     post:
       tags:
@@ -831,6 +888,63 @@ paths:
             application/json:
               schema:
                 type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/peer-connection/oid4vp/{id}/resolve:
+    post:
+      tags:
+      - Peer Connection
+      operationId: resolvePeerConnectionOid4vp
+      summary: Resolve the pending presentation request of an onboarding, without answering it
+      parameters:
+      - $ref: '#/components/parameters/StringPathId'
+      responses:
+        '200':
+          description: The request, who asks for it and what the wallet would present
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolvedPresentation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/peer-connection/oid4vp/{id}/present:
+    post:
+      tags:
+      - Peer Connection
+      operationId: presentPeerConnectionOid4vp
+      summary: Present to the pending request, unless who asks for it is not the peer
+      description: With a `choice`, the credentials chosen; without it, the wallet's own. A choice
+        that does not answer the request is refused to the verifier, with the reason.
+      parameters:
+      - $ref: '#/components/parameters/StringPathId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresentBody'
+      responses:
+        '200':
+          description: Presentation sent, or the reason it failed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/peer-connection/oid4vp/{id}/refuse:
+    post:
+      tags:
+      - Peer Connection
+      operationId: refusePeerConnectionOid4vp
+      summary: Refuse the pending presentation request of an onboarding
+      parameters:
+      - $ref: '#/components/parameters/StringPathId'
+      responses:
+        '200':
+          description: Refusal sent
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -1701,6 +1815,93 @@ components:
         redirect_uri:
           type: string
           description: Where the Dispatcher continues, when it sent no offer
+    ResolvedPresentation:
+      type: object
+      description: A pending presentation request, resolved without answering it.
+      required:
+      - uri
+      - verifier
+      properties:
+        uri:
+          description: The `openid4vp://` request as the peer or the authority sent it.
+          type: string
+        request:
+          description: The request as the wallet resolved it; none when it is not authentic.
+          type:
+          - object
+          - 'null'
+        verifier:
+          type: object
+          description: Who asks, checked against the peer or the authority.
+          required:
+          - state
+          properties:
+            state:
+              type: string
+              enum:
+              - verified
+              - mismatch
+              - same_origin
+              - unsigned
+              - untrusted
+            did:
+              type: string
+            reason:
+              type: string
+        preview:
+          description: What the wallet holds for the request and presents by default; none when
+            the wallet cannot tell.
+          oneOf:
+          - $ref: '#/components/schemas/PresentationPreview'
+          - type: 'null'
+    PresentBody:
+      type: object
+      description: What the holder chose to present; without it the wallet chooses.
+      properties:
+        choice:
+          $ref: '#/components/schemas/PresentationChoice'
+    PresentationChoice:
+      type: object
+      description: Per credential query id, the ids of the stored credentials that answer it.
+        Queries left out are not answered.
+      additionalProperties:
+        type: array
+        items:
+          type: string
+    PresentationPreview:
+      type: object
+      description: What the wallet holds for a request, and what it presents unless told otherwise.
+      required:
+      - available
+      properties:
+        available:
+          type: object
+          description: Per credential query id, the stored credentials that answer it and can be
+            presented, newest first.
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              required:
+              - id
+              - types
+              properties:
+                id:
+                  type: string
+                types:
+                  type: array
+                  items:
+                    type: string
+        default:
+          description: What the wallet presents when nothing is chosen; none when it cannot present.
+          oneOf:
+          - $ref: '#/components/schemas/PresentationChoice'
+          - type: 'null'
+        missing:
+          description: Why it cannot present, when it cannot.
+          type:
+          - string
+          - 'null'
     OidcUri:
       type: object
       required:

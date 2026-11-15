@@ -55,6 +55,9 @@ pub mod auth {
         pub const DETAILS: &str = "/{id}/details";
         pub const OID4VCI: &str = "/oid4vci/{id}";
         pub const OID4VP: &str = "/oid4vp/{id}";
+        pub const OID4VP_RESOLVE: &str = "/oid4vp/{id}/resolve";
+        pub const OID4VP_PRESENT: &str = "/oid4vp/{id}/present";
+        pub const OID4VP_REFUSE: &str = "/oid4vp/{id}/refuse";
     }
 
     /// Onboarding with peers (grants sent).

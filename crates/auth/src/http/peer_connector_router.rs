@@ -276,6 +276,6 @@ fn token_response(token: PeerToken) -> Response {
 
 /// What the holder chose to present.
 #[derive(serde::Deserialize)]
-struct PresentBody {
-    choice: Option<PresentationChoice>,
+pub(crate) struct PresentBody {
+    pub(crate) choice: Option<PresentationChoice>,
 }

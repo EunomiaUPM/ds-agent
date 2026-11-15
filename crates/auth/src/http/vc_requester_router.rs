@@ -30,7 +30,9 @@ use ymir::types::wallet::OidcUri;
 use ymir::utils::extract_payload;
 
 use crate::entities::filters::SentGrantFilter;
+use crate::http::peer_connector_router::PresentBody;
 use crate::modules::VcRequesterModule;
+use crate::types::response::ResolvedPresentation;
 use crate::types::entities::ReachAuthority;
 use ymir::types::oauth::UserInfo;
 use ymir::paginated_spec::Paginated;
@@ -73,6 +75,9 @@ impl VcRequesterRouter {
             .route(vc_request::DETAILS, get(Self::get_one_with_details))
             .route(vc_request::OID4VCI, post(Self::manage_oid4vci))
             .route(vc_request::OID4VP, post(Self::manage_oid4vp))
+            .route(vc_request::OID4VP_RESOLVE, post(Self::resolve_oid4vp))
+            .route(vc_request::OID4VP_PRESENT, post(Self::present_oid4vp))
+            .route(vc_request::OID4VP_REFUSE, post(Self::refuse_oid4vp))
             .with_state(self.requester.clone())
     }
 
@@ -161,5 +166,32 @@ impl VcRequesterRouter {
     ) -> AppResult<Json<verification::Model>> {
         let payload = extract_payload(payload)?;
         Ok(Json(requester.process_oid4vp(&user, &id, payload).await?))
+    }
+
+    async fn resolve_oid4vp(
+        State(requester): State<Arc<dyn VcRequesterModule>>,
+        user: UserInfo,
+        Path(id): Path<String>,
+    ) -> AppResult<Json<ResolvedPresentation>> {
+        Ok(Json(requester.resolve_oid4vp(&user, &id).await?))
+    }
+
+    /// Body (optional): `{ "choice": { query id: [vc id] } }`; without it the wallet chooses.
+    async fn present_oid4vp(
+        State(requester): State<Arc<dyn VcRequesterModule>>,
+        user: UserInfo,
+        Path(id): Path<String>,
+        body: Option<Json<PresentBody>>,
+    ) -> AppResult<Json<verification::Model>> {
+        let choice = body.and_then(|Json(body)| body.choice);
+        Ok(Json(requester.present_oid4vp(&user, &id, choice).await?))
+    }
+
+    async fn refuse_oid4vp(
+        State(requester): State<Arc<dyn VcRequesterModule>>,
+        user: UserInfo,
+        Path(id): Path<String>,
+    ) -> AppResult<()> {
+        requester.refuse_oid4vp(&user, &id).await
     }
 }

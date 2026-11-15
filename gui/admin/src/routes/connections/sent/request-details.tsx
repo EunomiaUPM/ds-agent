@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { GrantAccess, GrantAccessCard } from "shared/src/components/GrantAccessCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customInstance } from "shared/src/data/orval-mutator";
-import { reportOutcome, type AgentResponse } from "shared/src/data/agentOutcome";
+import { PendingPresentation } from "shared/src/components/PresentationReview";
 import { PageSection } from "@eunomia/ui";
 import {
   Card,
@@ -14,7 +14,6 @@ import {
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
 import * as z from "zod";
-import QRCode from "react-qr-code";
 import { useState } from "react";
 import { FormatDate } from "@eunomia/ui";
 import {
@@ -25,17 +24,14 @@ import {
 import {
   AlertCircle,
   ArrowLeft,
-  Check,
   CheckCircle2,
   Clock,
-  Copy,
   ExternalLink,
   Eye,
   EyeOff,
   FileJson,
   Info,
   Key,
-  Loader2,
 } from "lucide-react";
 
 interface SentGrant {
@@ -140,23 +136,6 @@ function SentRequestDetails() {
   const verifications = details?.verifications ?? [];
   const verification = verifications[verifications.length - 1] ?? null;
   const timelineData = grant ? getTimelineData(grant) : null;
-
-  const handlePresent = async (uri: string) => {
-    if (!grant) return;
-    setIsProcessing(true);
-    try {
-      const res = await customInstance<AgentResponse>(
-        `/peer-connection/oid4vp/${encodeURIComponent(grant.id)}`,
-        { method: "POST", data: { uri } },
-      );
-      await queryClient.invalidateQueries({ queryKey });
-      reportOutcome(res);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsProcessing(false);
-    }
-  };
 
   const handleDisconnect = async () => {
     if (!grant) return;
@@ -493,36 +472,15 @@ function SentRequestDetails() {
                 </DetailItem>
               </div>
 
-              {verification.uri && verification.status?.toLowerCase() === "pending" && (
+              {grant && verification.status?.toLowerCase() === "pending" && (
                 <div className="pt-4 border-t">
-                  <DetailItem
-                    label="Verification URI (Authentication)"
-                    labelClassName="text-amber-500"
-                  >
-                    <div className="mt-2 flex flex-col sm:flex-row gap-6 items-start">
-                      <div className="p-3 bg-white rounded-lg shadow-sm border border-stroke flex-shrink-0">
-                        <QRCode value={verification.uri} size={120} />
-                      </div>
-                      <div className="flex-1 w-full space-y-3">
-                        <p className="text-xs text-muted-foreground italic">
-                          Scan this QR or click below to present credentials through the agent
-                          wallet.
-                        </p>
-                        <UriDisplay uri={verification.uri} />
-                        <Button
-                          className="w-full sm:w-auto bg-amber-600 hover:bg-amber-700 text-white"
-                          size="sm"
-                          onClick={() => handlePresent(verification.uri)}
-                          disabled={isProcessing}
-                        >
-                          {isProcessing ? (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          ) : (
-                            <Key className="mr-2 h-4 w-4" />
-                          )}
-                          Present in Agent
-                        </Button>
-                      </div>
+                  <DetailItem label="Presentation requested" labelClassName="text-amber-500">
+                    <div className="mt-2 max-w-md">
+                      <PendingPresentation
+                        path={`/peer-connection/oid4vp/${encodeURIComponent(grant.id)}`}
+                        nick={grant.participant_nick || "The provider"}
+                        onDone={() => queryClient.invalidateQueries({ queryKey })}
+                      />
                     </div>
                   </DetailItem>
                 </div>
@@ -591,25 +549,6 @@ function getTimelineData(req: SentGrant) {
   }
 
   return { pastEvents, instruction };
-}
-
-function UriDisplay({ uri }: { uri: string }) {
-  const [copied, setCopied] = useState(false);
-  const handleCopy = () => {
-    navigator.clipboard.writeText(uri);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-  const truncatedUri =
-    uri.length > 50 ? `${uri.substring(0, 25)}...${uri.substring(uri.length - 20)}` : uri;
-  return (
-    <div className="flex items-center gap-2 p-2 bg-muted/50 rounded border border-stroke overflow-hidden">
-      <span className="font-mono text-xs truncate flex-1">{truncatedUri}</span>
-      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleCopy}>
-        {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
-      </Button>
-    </div>
-  );
 }
 
 function SecretField({ value }: { value?: string | null }) {

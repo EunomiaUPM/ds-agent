@@ -16,10 +16,11 @@
  */
 
 use crate::entities::filters::SentGrantFilter;
+use crate::modules::SentPresentationModule;
 use crate::services::{HasCallback, HasRepo, HasVcRequester, MayHaveEventBus};
 use crate::types::entities::ReachAuthority;
 use crate::types::events::{sent_owner, GrantEvent, VerificationEvent};
-use crate::types::response::VcWhatResponse;
+use crate::types::response::{ResolvedPresentation, VcWhatResponse};
 use async_trait::async_trait;
 use chrono::Utc;
 use serde_json::{json, Value};
@@ -33,7 +34,7 @@ use ymir::types::gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus};
 use ymir::types::listing::{GrantSort, VcRequestListFilter};
 use ymir::types::oauth::{UserInfo, UserTrait};
 use ymir::types::verification::VerificationStatus;
-use ymir::types::wallet::OidcUri;
+use ymir::types::wallet::{OidcUri, PresentationChoice};
 
 /// Requesting credentials from an authority through GNAP, then OID4VCI or OID4VP.
 ///
@@ -42,7 +43,8 @@ use ymir::types::wallet::OidcUri;
 /// on it.
 #[async_trait]
 pub trait VcRequesterModule:
-    HasVcRequester + HasRepo + HasCallback + HasWallet + MayHaveEventBus + Send + Sync + 'static
+    HasVcRequester + HasRepo + HasCallback + HasWallet + MayHaveEventBus + SentPresentationModule
+    + Send + Sync + 'static
 {
     // ==========================================================================================
     // VC requests: queries
@@ -168,8 +170,41 @@ pub trait VcRequesterModule:
     async fn process_oid4vp(&self, user: &UserInfo, id: &str, payload: OidcUri) -> Outcome<verification::Model> {
         let grant = self.get_vc_request(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
-        let verification = self.repo().sent_verification().get_latest_by_grant(id).await?;
+        let verification = self.pending_at(&grant, &payload.uri).await?;
         self.manage_oid4vp(verification, &payload.uri).await
+    }
+
+    /// The pending presentation request of request `id`, unanswered: who asks for it, checked
+    /// against the authority, and what the wallet would present.
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn resolve_oid4vp(&self, user: &UserInfo, id: &str) -> Outcome<ResolvedPresentation> {
+        let grant = self.get_vc_request(id).await?;
+        user.ensure_reaches(&grant.user_id, &grant.role, id)?;
+        self.resolve_pending(&grant).await
+    }
+
+    /// Presents to the pending request of request `id` the credentials of `choice` (the wallet's
+    /// own without it), unless who asks for it is not the authority; the verification as it ended.
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn present_oid4vp(
+        &self,
+        user: &UserInfo,
+        id: &str,
+        choice: Option<PresentationChoice>,
+    ) -> Outcome<verification::Model> {
+        let grant = self.get_vc_request(id).await?;
+        user.ensure_reaches(&grant.user_id, &grant.role, id)?;
+        let verification = self.present_pending(&grant, choice).await?;
+        self.vc_presented_event(&verification).await;
+        Ok(verification)
+    }
+
+    /// Refuses the pending presentation request of request `id`.
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn refuse_oid4vp(&self, user: &UserInfo, id: &str) -> Outcome<()> {
+        let grant = self.get_vc_request(id).await?;
+        user.ensure_reaches(&grant.user_id, &grant.role, id)?;
+        self.refuse_pending(&grant).await
     }
 
     // ==========================================================================================

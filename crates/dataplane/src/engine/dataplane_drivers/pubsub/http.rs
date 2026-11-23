@@ -23,6 +23,8 @@ use crate::engine::dataplane_manager::dataplane_proxy::{
 };
 use crate::engine::dataplane_manager::dataplane_runtime::{DataplaneRuntime, RuntimeSecretVault};
 use crate::errors::DataplaneError;
+use crate::proxy::HttpDataProxy;
+use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use connector::entities::parameters::TemplateMapString;
 use connector::{
@@ -79,14 +81,27 @@ impl HttpPubSubscriber {
         }
     }
 
-    /// Builds the outbound URL (appending query-param API keys if any) and merged `HeaderMap`
-    /// (spec headers overridden by resolved auth headers) across all 5 `AuthenticationConfig`
-    /// variants (`NoAuth`, `BearerToken`, `BasicAuth`, `ApiKey`, `OAuth2`).
+    /// Validates the active `HttpSpec`, resolves auth artifacts, and returns
+    /// `(method, url, headers, body)` for outbound execution.
     fn prepare_request(
+        operation: &str,
         spec: &HttpSpec,
         runtime: &DataplaneRuntime,
         default_method: &str,
     ) -> Outcome<(String, String, Option<HeaderMap>, Option<Value>)> {
+        if let Some((field, placeholder)) =
+            RuntimeParametersResolver::find_unresolved_in_http_spec(spec)
+                .into_iter()
+                .next()
+        {
+            return Err(DataplaneError::UnresolvedRuntimePlaceholder {
+                operation: operation.to_string(),
+                field,
+                placeholder,
+            }
+            .into());
+        }
+
         let mut url = spec.url_template.clone();
         let method = match &spec.method {
             TemplateVecString::Value(v) => v
@@ -95,11 +110,6 @@ impl HttpPubSubscriber {
                 .unwrap_or_else(|| default_method.to_string()),
             TemplateVecString::Template(m) => m.to_uppercase(),
         };
-        let body: Option<Value> = spec
-            .body_template
-            .as_ref()
-            .filter(|s| !s.is_empty())
-            .map(|s| serde_json::from_str(s).unwrap_or_else(|_| json!(s)));
 
         let (auth_headers, query_params) = HttpProxyDriver::build_auth_artifacts(&runtime.auth)?;
         if !query_params.is_empty() {
@@ -117,6 +127,20 @@ impl HttpPubSubscriber {
                 .join("&");
             url.push(sep);
             url.push_str(&qs);
+        }
+
+        let parsed_url = url::Url::parse(&url).map_err(|e| DataplaneError::InvalidRequestUrl {
+            operation: operation.to_string(),
+            url: Self::redact_url(&url),
+            reason: e.to_string(),
+        })?;
+        if !matches!(parsed_url.scheme(), "http" | "https") {
+            return Err(DataplaneError::InvalidRequestUrl {
+                operation: operation.to_string(),
+                url: Self::redact_url(&url),
+                reason: format!("unsupported URL scheme '{}'", parsed_url.scheme()),
+            }
+            .into());
         }
 
         let mut headers = HeaderMap::new();
@@ -141,12 +165,44 @@ impl HttpPubSubscriber {
             headers.insert(name.clone(), val.clone());
         }
 
+        let body: Option<Value> = match spec.body_template.as_ref().filter(|s| !s.is_empty()) {
+            None => None,
+            Some(raw) if Self::expects_json_body(&headers) => {
+                let parsed = serde_json::from_str(raw).map_err(|e| {
+                    DataplaneError::InvalidBodyTemplate {
+                        operation: operation.to_string(),
+                        reason: e.to_string(),
+                    }
+                })?;
+                Some(parsed)
+            }
+            Some(raw) => Some(serde_json::from_str(raw).unwrap_or_else(|_| json!(raw))),
+        };
+
         let headers_opt = if headers.is_empty() {
             None
         } else {
             Some(headers)
         };
         Ok((method, url, headers_opt, body))
+    }
+
+    fn expects_json_body(headers: &HeaderMap) -> bool {
+        let Some(raw) = headers.get(CONTENT_TYPE) else {
+            return true;
+        };
+        let Ok(value) = raw.to_str() else {
+            return true;
+        };
+        let media_type = value
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        media_type.is_empty()
+            || media_type == "application/json"
+            || media_type.ends_with("+json")
     }
 
     async fn execute_http(
@@ -212,30 +268,7 @@ impl HttpPubSubscriber {
     }
 
     fn redact_url(raw: &str) -> String {
-        let Ok(mut parsed) = url::Url::parse(raw) else {
-            return raw.to_string();
-        };
-        if parsed.query().is_none() {
-            return raw.to_string();
-        }
-        let pairs: Vec<(String, String)> = parsed
-            .query_pairs()
-            .map(|(k, v)| {
-                let lower = k.to_ascii_lowercase();
-                if lower.contains("key")
-                    || lower.contains("token")
-                    || lower.contains("secret")
-                    || lower.contains("password")
-                    || lower.contains("auth")
-                {
-                    (k.into_owned(), "[REDACTED]".to_string())
-                } else {
-                    (k.into_owned(), v.into_owned())
-                }
-            })
-            .collect();
-        parsed.query_pairs_mut().clear().extend_pairs(pairs);
-        parsed.into()
+        HttpDataProxy::redact_url(raw)
     }
 }
 
@@ -278,7 +311,8 @@ impl DriverPubSubTrait for HttpPubSubscriber {
             }
         };
 
-        let (method, url, headers, body) = Self::prepare_request(http_spec, &resolved_rt, "POST")?;
+        let (method, url, headers, body) =
+            Self::prepare_request("subscribe", http_spec, &resolved_rt, "POST")?;
         let response = Self::execute_http(&method, &url, headers, body).await?;
 
         let mut ctx = context.clone();
@@ -338,7 +372,7 @@ impl DriverPubSubTrait for HttpPubSubscriber {
         };
 
         let (method, url, headers, body) =
-            Self::prepare_request(resolved_http, &resolved_rt, "DELETE")?;
+            Self::prepare_request("unsubscribe", resolved_http, &resolved_rt, "DELETE")?;
         let response = Self::execute_http(&method, &url, headers, body).await?;
 
         let mut ctx = context.clone();

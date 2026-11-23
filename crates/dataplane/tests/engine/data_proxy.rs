@@ -17,12 +17,12 @@
 
 //! Security, credential-isolation, and redaction tests for `HttpDataProxy`.
 
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::{OriginalUri, State};
 use axum::http::{HeaderMap, Request, StatusCode};
 use axum::routing::any;
 use axum::Router;
-use connector::ApiKeyLocation;
+use connector::{ApiKeyLocation, TransferLifetime};
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::transfer_event::MockTransferEventRepo;
 use dataplane::data::sea_orm::orm::{dataplane_transfers, transfer_event};
@@ -30,19 +30,28 @@ use dataplane::engine::dataplane_manager::dataplane_proxy::{
     DataplaneProxyEgress, DataplaneProxyIngress,
 };
 use dataplane::engine::dataplane_manager::dataplane_runtime::{
-    DataplaneRuntime, ResolvedAuthCredentials,
+    DataplaneRuntime, DeliveryPolicy, ResolvedAuthCredentials,
 };
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
-use dataplane::proxy::HttpDataProxy;
+use dataplane::proxy::{DnsSafetyError, HostDnsLookup, HttpDataProxy, SsrfSafeDnsResolver};
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
+use dataplane::{DataplaneSignal, DataplaneSignalSender};
 use events::{DeliveryClass, EventCategory, EventEnvelope, EventOutcome, EventSinkTrait};
+use futures_util::stream;
+use http_body_util::BodyExt;
+use reqwest::dns::Resolve;
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::str::FromStr;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::net::TcpListener;
 use tower::ServiceExt;
+use urn::Urn;
 
 const DP_ID: &str = "urn:dataplane-transfer:proxy-sec-1";
 
@@ -629,5 +638,405 @@ async fn consumer_pull_enforces_ingress_bearer_and_swaps_to_provider_egress_toke
     assert_eq!(
         captured.auth_header.lock().unwrap().as_deref(),
         Some("Bearer provider-remote-cap")
+    );
+}
+
+async fn spawn_slow_streaming_upstream() -> (String, Arc<AtomicUsize>) {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let app = Router::new()
+        .route(
+            "/stream",
+            any(|State(hits): State<Arc<AtomicUsize>>| async move {
+                hits.fetch_add(1, Ordering::SeqCst);
+                let first = stream::once(async { Ok::<Bytes, std::io::Error>(Bytes::from_static(b"partial-chunk-")) });
+                let tail = stream::pending::<Result<Bytes, std::io::Error>>();
+                Body::from_stream(futures_util::StreamExt::chain(first, tail))
+            }),
+        )
+        .with_state(hits.clone());
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    (format!("http://{addr}/stream"), hits)
+}
+
+/// Finite transfer with max_retries=0 emits DATAPLANE_STREAM_ABORTED and blocks retry with 410 when client drops before EOF.
+#[tokio::test]
+async fn finite_drop_before_eof_with_zero_retries_emits_failed_and_blocks_redownload() {
+    let (upstream_url, hits) = spawn_slow_streaming_upstream().await;
+    let dto = build_transfer_dto(
+        TransferRole::Provider,
+        InteractionMode::Pull,
+        DataplaneProxyIngress::NoOp,
+        DataplaneProxyEgress::HttpProxy {
+            path: upstream_url,
+            token_type: None,
+            token: None,
+        },
+        Some(DataplaneRuntime {
+            auth: ResolvedAuthCredentials::NoAuth,
+            subscription: Value::Null,
+            unsubscription: Value::Null,
+            delivery_policy: DeliveryPolicy {
+                lifetime: TransferLifetime::Finite,
+                max_retries: 0,
+            },
+        }),
+    );
+
+    let mut svc = MockDataplaneTransferServiceTrait::new();
+    svc.expect_get_one().returning(move |_, _| Ok(dto.clone()));
+    let repo = mock_repo_recording_events(Arc::new(Mutex::new(Vec::new())));
+    let (sig_tx, mut sig_rx) = DataplaneSignalSender::open(8);
+
+    let router = HttpDataProxy::new(Arc::new(svc), repo)
+        .with_allow_private_egress(true)
+        .with_signals(sig_tx)
+        .router();
+
+    let res = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{DP_ID}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    // Read only the first chunk, then drop the response body before EOF.
+    let mut body = res.into_body();
+    let frame = body.frame().await.expect("first chunk").unwrap();
+    assert_eq!(frame.into_data().unwrap(), Bytes::from_static(b"partial-chunk-"));
+    drop(body);
+
+    match sig_rx
+        .try_recv()
+        .expect("Failed signal emitted on pre-EOF drop when max_retries=0")
+    {
+        DataplaneSignal::Failed {
+            transfer_process_id,
+            code,
+            reason,
+        } => {
+            assert_eq!(
+                transfer_process_id,
+                Urn::from_str("urn:transfer-process:proxy-sec-1").unwrap()
+            );
+            assert_eq!(code, "DATAPLANE_STREAM_ABORTED");
+            assert_eq!(reason, "client disconnected before finite EOF");
+        }
+        other => panic!("expected Failed signal, got {other:?}"),
+    }
+
+    // Second request must be denied with 410 Gone without contacting upstream again.
+    let second = router
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{DP_ID}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second.status(), StatusCode::GONE);
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+}
+
+/// Finite transfer with max_retries=1 permits one retry after pre-EOF drop and fails on the second drop.
+#[tokio::test]
+async fn finite_drop_before_eof_with_one_retry_allows_single_retry_then_fails() {
+    let (upstream_url, hits) = spawn_slow_streaming_upstream().await;
+    let dto = build_transfer_dto(
+        TransferRole::Provider,
+        InteractionMode::Pull,
+        DataplaneProxyIngress::NoOp,
+        DataplaneProxyEgress::HttpProxy {
+            path: upstream_url,
+            token_type: None,
+            token: None,
+        },
+        Some(DataplaneRuntime {
+            auth: ResolvedAuthCredentials::NoAuth,
+            subscription: Value::Null,
+            unsubscription: Value::Null,
+            delivery_policy: DeliveryPolicy {
+                lifetime: TransferLifetime::Finite,
+                max_retries: 1,
+            },
+        }),
+    );
+
+    let mut svc = MockDataplaneTransferServiceTrait::new();
+    svc.expect_get_one().returning(move |_, _| Ok(dto.clone()));
+    let repo = mock_repo_recording_events(Arc::new(Mutex::new(Vec::new())));
+    let (sig_tx, mut sig_rx) = DataplaneSignalSender::open(8);
+
+    let router = HttpDataProxy::new(Arc::new(svc), repo)
+        .with_allow_private_egress(true)
+        .with_signals(sig_tx)
+        .router();
+
+    // 1st attempt: drop before EOF -> within max_retries=1, releases slot, no Failed signal.
+    let first = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{DP_ID}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(first.status(), StatusCode::OK);
+    let mut first_body = first.into_body();
+    let _ = first_body.frame().await.expect("first chunk").unwrap();
+    drop(first_body);
+    assert!(
+        sig_rx.try_recv().is_err(),
+        "first drop within max_retries=1 must not emit Failed"
+    );
+
+    // 2nd attempt: allowed by retry budget, then dropped before EOF -> exhausts budget and emits Failed.
+    let second = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{DP_ID}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second.status(), StatusCode::OK);
+    let mut second_body = second.into_body();
+    let _ = second_body.frame().await.expect("second chunk").unwrap();
+    drop(second_body);
+
+    match sig_rx
+        .try_recv()
+        .expect("Failed signal emitted on second pre-EOF drop")
+    {
+        DataplaneSignal::Failed { code, reason, .. } => {
+            assert_eq!(code, "DATAPLANE_STREAM_ABORTED");
+            assert_eq!(reason, "client disconnected before finite EOF");
+        }
+        other => panic!("expected Failed signal, got {other:?}"),
+    }
+
+    // 3rd attempt: finite slot remains locked -> 410 Gone.
+    let third = router
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{DP_ID}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(third.status(), StatusCode::GONE);
+    assert_eq!(hits.load(Ordering::SeqCst), 2);
+}
+
+struct ScriptedDnsLookup {
+    answers: Mutex<HashMap<String, Vec<SocketAddr>>>,
+    calls: AtomicUsize,
+}
+
+impl ScriptedDnsLookup {
+    fn new(entries: Vec<(&str, Vec<Ipv4Addr>)>) -> Self {
+        let answers = entries
+            .into_iter()
+            .map(|(host, ips)| {
+                (
+                    host.to_string(),
+                    ips.into_iter()
+                        .map(|ip| SocketAddr::new(IpAddr::V4(ip), 0))
+                        .collect(),
+                )
+            })
+            .collect();
+        Self {
+            answers: Mutex::new(answers),
+            calls: AtomicUsize::new(0),
+        }
+    }
+
+    fn set_ips(&self, host: &str, ips: Vec<Ipv4Addr>) {
+        self.answers.lock().unwrap().insert(
+            host.to_string(),
+            ips.into_iter()
+                .map(|ip| SocketAddr::new(IpAddr::V4(ip), 0))
+                .collect(),
+        );
+    }
+
+    fn call_count(&self) -> usize {
+        self.calls.load(Ordering::SeqCst)
+    }
+}
+
+#[async_trait::async_trait]
+impl HostDnsLookup for ScriptedDnsLookup {
+    async fn lookup(&self, domain: &str) -> Result<Vec<SocketAddr>, std::io::Error> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        self.answers
+            .lock()
+            .unwrap()
+            .get(domain)
+            .cloned()
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "nxdomain"))
+    }
+}
+
+/// Anti-SSRF DNS resolver blocks private/loopback/metadata IPs and pins validated IPs against DNS rebinding.
+#[tokio::test]
+async fn ssrf_dns_resolver_blocks_private_metadata_and_pins_validated_ips_against_rebinding() {
+    let lookup = Arc::new(ScriptedDnsLookup::new(vec![
+        ("metadata.attacker.test", vec![Ipv4Addr::new(169, 254, 169, 254)]),
+        ("loopback.attacker.test", vec![Ipv4Addr::new(127, 0, 0, 1)]),
+        (
+            "mixed.attacker.test",
+            vec![Ipv4Addr::new(93, 184, 216, 34), Ipv4Addr::new(169, 254, 169, 254)],
+        ),
+        ("rebind.example.test", vec![Ipv4Addr::new(93, 184, 216, 34)]),
+    ]));
+    let resolver = SsrfSafeDnsResolver::with_lookup(lookup.clone(), Duration::from_millis(80));
+
+    // Private, loopback, metadata, and mixed global+metadata answers are rejected.
+    for blocked in [
+        "metadata.attacker.test",
+        "loopback.attacker.test",
+        "mixed.attacker.test",
+    ] {
+        assert_eq!(
+            resolver.resolve_domain(blocked).await,
+            Err(DnsSafetyError::ForbiddenPrivateIp),
+            "{blocked} must be rejected by resolve_domain"
+        );
+        let reqwest_res = resolver.resolve(blocked.parse().unwrap()).await;
+        assert!(
+            reqwest_res.is_err(),
+            "{blocked} must be rejected by reqwest::dns::Resolve"
+        );
+    }
+
+    // Global IP is validated and cached on first lookup.
+    let calls_before = lookup.call_count();
+    let pinned = resolver
+        .resolve_domain("rebind.example.test")
+        .await
+        .expect("global IP must pass validation");
+    assert_eq!(
+        pinned,
+        vec![SocketAddr::new(IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34)), 0)]
+    );
+    assert_eq!(lookup.call_count(), calls_before + 1);
+
+    // Simulate DNS rebinding immediately flipping the record to AWS metadata IP.
+    lookup.set_ips("rebind.example.test", vec![Ipv4Addr::new(169, 254, 169, 254)]);
+
+    // reqwest socket resolution reuses the pinned validated IP without a second DNS query.
+    let resolved_for_socket: Vec<SocketAddr> = resolver
+        .resolve("rebind.example.test".parse().unwrap())
+        .await
+        .expect("pinned global IP must be served from L1 cache")
+        .collect();
+    assert_eq!(resolved_for_socket, pinned);
+    assert_eq!(
+        lookup.call_count(),
+        calls_before + 1,
+        "socket resolution must not perform a second DNS lookup within TTL"
+    );
+
+    // Once TTL expires, re-resolution observes the rebound metadata IP and blocks it.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let after_ttl = resolver.resolve("rebind.example.test".parse().unwrap()).await;
+    assert!(
+        after_ttl.is_err(),
+        "rebound metadata IP must be blocked once L1 TTL expires"
+    );
+    assert_eq!(lookup.call_count(), calls_before + 2);
+
+    // A reqwest::Client wired with SsrfSafeDnsResolver rejects metadata hosts inside its connector.
+    let client = reqwest::Client::builder()
+        .dns_resolver(Arc::new(resolver))
+        .build()
+        .unwrap();
+    let req_err = client
+        .get("http://metadata.attacker.test/latest/meta-data/")
+        .send()
+        .await
+        .expect_err("reqwest client must reject metadata host via SsrfSafeDnsResolver");
+    assert!(req_err.is_connect(), "expected DNS/connect error, got: {req_err}");
+}
+
+/// HttpDataProxy blocks domains resolving to metadata or loopback IPs via the pinned DNS resolver.
+#[tokio::test]
+async fn proxy_blocks_domain_resolving_to_metadata_or_loopback_ip() {
+    let (local_upstream_url, captured) = spawn_upstream().await;
+    let local_port = url::Url::parse(&local_upstream_url).unwrap().port().unwrap();
+
+    let lookup = Arc::new(ScriptedDnsLookup::new(vec![
+        ("meta.evil.test", vec![Ipv4Addr::new(169, 254, 169, 254)]),
+        ("local.evil.test", vec![Ipv4Addr::new(127, 0, 0, 1)]),
+    ]));
+    let resolver = Arc::new(SsrfSafeDnsResolver::with_lookup(
+        lookup,
+        Duration::from_secs(30),
+    ));
+
+    for target in [
+        "http://meta.evil.test/latest/meta-data/".to_string(),
+        format!("http://local.evil.test:{local_port}/upstream/secret"),
+    ] {
+        let dto = build_transfer_dto(
+            TransferRole::Provider,
+            InteractionMode::Pull,
+            DataplaneProxyIngress::NoOp,
+            DataplaneProxyEgress::HttpProxy {
+                path: target.clone(),
+                token_type: None,
+                token: None,
+            },
+            None,
+        );
+        let mut svc = MockDataplaneTransferServiceTrait::new();
+        svc.expect_get_one().returning(move |_, _| Ok(dto.clone()));
+        let repo = mock_repo_recording_events(Arc::new(Mutex::new(Vec::new())));
+        let (sig_tx, mut sig_rx) = DataplaneSignalSender::open(4);
+
+        let router = HttpDataProxy::new(Arc::new(svc), repo)
+            .with_dns_resolver(resolver.clone())
+            .with_signals(sig_tx)
+            .router();
+
+        let res = router
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/{DP_ID}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            res.status(),
+            StatusCode::FORBIDDEN,
+            "domain resolving to non-global IP must return 403: {target}"
+        );
+        assert!(matches!(
+            sig_rx.try_recv().unwrap(),
+            DataplaneSignal::Failed { ref code, .. } if code == "DATAPLANE_FORBIDDEN_TARGET"
+        ));
+    }
+    assert!(
+        captured.uri.lock().unwrap().is_empty(),
+        "local upstream must never be contacted when domain resolves to loopback"
     );
 }

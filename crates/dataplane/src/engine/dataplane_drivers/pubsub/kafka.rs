@@ -147,6 +147,19 @@ impl DriverPubSubTrait for KafkaPubSubscriber {
             }
         };
 
+        if let Some((field, placeholder)) =
+            RuntimeParametersResolver::find_unresolved_in_kafka_spec(kafka_spec)
+                .into_iter()
+                .next()
+        {
+            return Err(DataplaneError::UnresolvedRuntimePlaceholder {
+                operation: "subscribe".to_string(),
+                field,
+                placeholder,
+            }
+            .into());
+        }
+
         let consumer_config = KafkaConsumerConfig::from_spec(
             kafka_spec,
             &dataplane_id,

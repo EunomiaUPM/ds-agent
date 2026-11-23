@@ -25,7 +25,7 @@ use base64::Engine;
 use connector::ApiKeyLocation;
 use std::str::FromStr;
 use ymir::errors::Outcome;
-use ymir::services::client::{ClientService, ClientTrait};
+use ymir::services::client::{ClientService, ClientTrait, TraceContext};
 use ymir::types::http::{Method, Response, StreamBody};
 
 /// Forwarding of proxied requests to the upstream with resolved connector credentials.
@@ -117,6 +117,39 @@ impl HttpProxyDriver {
         "upgrade",
     ];
 
+    /// Strips hop-by-hop headers, injects auth headers, and returns an owned URL when query params
+    /// were appended (`None` lets the caller borrow `target_url` directly).
+    fn prepare_outbound_request(
+        target_url: &str,
+        headers: &mut HeaderMap,
+        credentials: &ResolvedAuthCredentials,
+    ) -> Outcome<Option<String>> {
+        let (auth_headers, query_params) = Self::build_auth_artifacts(credentials)?;
+        let owned_url = if query_params.is_empty() {
+            None
+        } else {
+            let mut url = String::from(target_url);
+            url.push(if url.contains('?') { '&' } else { '?' });
+            for (idx, (k, v)) in query_params.iter().enumerate() {
+                if idx > 0 {
+                    url.push('&');
+                }
+                url.push_str(k);
+                url.push('=');
+                url.push_str(v);
+            }
+            Some(url)
+        };
+
+        for name in Self::REQUEST_HOP_BY_HOP {
+            headers.remove(name);
+        }
+        for (name, value) in &auth_headers {
+            headers.insert(name.clone(), value.clone());
+        }
+        Ok(owned_url)
+    }
+
     /// Forward an HTTP request with owned headers and a streaming body, mutating
     /// headers in place to strip hop-by-hop fields and inject credentials.
     pub async fn forward_owned(
@@ -127,34 +160,42 @@ impl HttpProxyDriver {
         body: StreamBody,
         credentials: &ResolvedAuthCredentials,
     ) -> Outcome<Response> {
-        let (auth_headers, query_params) = Self::build_auth_artifacts(credentials)?;
-        let mut owned_url = String::new();
-        let final_url: &str = if query_params.is_empty() {
-            target_url
-        } else {
-            owned_url.push_str(target_url);
-            owned_url.push(if owned_url.contains('?') { '&' } else { '?' });
-            for (idx, (k, v)) in query_params.iter().enumerate() {
-                if idx > 0 {
-                    owned_url.push('&');
-                }
-                owned_url.push_str(k);
-                owned_url.push('=');
-                owned_url.push_str(v);
-            }
-            &owned_url
-        };
-
-        for name in Self::REQUEST_HOP_BY_HOP {
-            headers.remove(name);
-        }
-        for (name, value) in &auth_headers {
-            headers.insert(name.clone(), value.clone());
-        }
+        let owned_url = Self::prepare_outbound_request(target_url, &mut headers, credentials)?;
+        let final_url = owned_url.as_deref().unwrap_or(target_url);
 
         let method_str = method.as_str().to_string();
         client
             .stream(method, final_url, Some(headers), body, None)
+            .await
+            .map_err(|e| {
+                DataplaneError::ProxyRequestFailed {
+                    method: method_str,
+                    url: Self::redact_url_for_error(target_url),
+                    reason: e.to_string(),
+                }
+                .into()
+            })
+    }
+
+    /// Forward an HTTP request directly through a dedicated `reqwest::Client` (e.g. pinned DNS).
+    pub async fn forward_owned_reqwest(
+        client: &reqwest::Client,
+        method: Method,
+        target_url: &str,
+        mut headers: HeaderMap,
+        body: StreamBody,
+        credentials: &ResolvedAuthCredentials,
+    ) -> Outcome<Response> {
+        let owned_url = Self::prepare_outbound_request(target_url, &mut headers, credentials)?;
+        let final_url = owned_url.as_deref().unwrap_or(target_url);
+        TraceContext::inject(&mut headers);
+
+        let method_str = method.as_str().to_string();
+        client
+            .request(method, final_url)
+            .headers(headers)
+            .body(body)
+            .send()
             .await
             .map_err(|e| {
                 DataplaneError::ProxyRequestFailed {

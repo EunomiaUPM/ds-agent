@@ -82,6 +82,7 @@ prost-types = "0.14.1"
 tonic-reflection = "0.14.2"
 convert_case = "0.11.0"
 redis = { version = "1.0.2", features = ["default", "aio", "tokio-comp", "json"] }
+reqwest = { version = "0.13.3", default-features = false, features = ["json", "form", "rustls", "http2", "stream"] }
 regex = "1.12.2"
 tonic-prost-build = "0.14.5"
 compact_str = { version = "0.8", features = ["serde"] }

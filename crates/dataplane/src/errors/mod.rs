@@ -86,6 +86,23 @@ pub enum DataplaneError {
 
     #[error("Dataplane Error: RoleConfig::NotDefined is not valid in dataplane context")]
     InvalidRoleConfig,
+
+    #[error("Dataplane Error: Unresolved runtime placeholder '{placeholder}' in {operation}.{field}")]
+    UnresolvedRuntimePlaceholder {
+        operation: String,
+        field: String,
+        placeholder: String,
+    },
+
+    #[error("Dataplane Error: Invalid bodyTemplate for '{operation}': {reason}")]
+    InvalidBodyTemplate { operation: String, reason: String },
+
+    #[error("Dataplane Error: Invalid request URL for '{operation}' ({url}): {reason}")]
+    InvalidRequestUrl {
+        operation: String,
+        url: String,
+        reason: String,
+    },
 }
 
 const DP: &str = "[Dataplane]";
@@ -208,6 +225,33 @@ impl From<DataplaneError> for Errors {
 
             DataplaneError::InvalidRoleConfig => Errors::crazy(
                 format!("{DP} RoleConfig::NotDefined is not valid in dataplane context"),
+                None,
+            ),
+
+            DataplaneError::UnresolvedRuntimePlaceholder {
+                operation,
+                field,
+                placeholder,
+            } => Errors::validation(
+                format!(
+                    "{DP} Unresolved runtime placeholder '{placeholder}' in {operation}.{field}"
+                ),
+                None,
+            ),
+
+            DataplaneError::InvalidBodyTemplate { operation, reason } => Errors::format(
+                BadFormat::Sent,
+                format!("{DP} Invalid bodyTemplate for '{operation}': {reason}"),
+                None,
+            ),
+
+            DataplaneError::InvalidRequestUrl {
+                operation,
+                url,
+                reason,
+            } => Errors::format(
+                BadFormat::Sent,
+                format!("{DP} Invalid request URL for '{operation}' ({url}): {reason}"),
                 None,
             ),
         }

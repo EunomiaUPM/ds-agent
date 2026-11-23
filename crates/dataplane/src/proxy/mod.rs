@@ -22,5 +22,6 @@ pub mod http;
 pub mod tracker;
 
 pub use audit::{ProxyAuditSender, ProxyAuditWorker};
+pub use http::dns::{DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver, SystemDnsLookup};
 pub use http::http::HttpDataProxy;
 pub use tracker::{DeliveryTracker, ReserveOutcome};

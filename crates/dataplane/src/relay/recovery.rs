@@ -169,6 +169,20 @@ impl KafkaRecoveryWorker {
             return;
         };
 
+        if let Some((field, placeholder)) =
+            RuntimeParametersResolver::find_unresolved_in_kafka_spec(kafka_spec)
+                .into_iter()
+                .next()
+        {
+            warn!(
+                dataplane_id = %model.id,
+                field = %field,
+                placeholder = %placeholder,
+                "KafkaRecoveryWorker skipping transfer with unresolved runtime placeholder"
+            );
+            return;
+        }
+
         let Ok(consumer_config) =
             KafkaConsumerConfig::from_spec(kafka_spec, &model.id, resolved_rt.auth.clone())
         else {

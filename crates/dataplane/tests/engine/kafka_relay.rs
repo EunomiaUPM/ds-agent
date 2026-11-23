@@ -780,6 +780,101 @@ async fn kafka_recovery_worker_reconciles_started_kafka_push_transfers() {
     supervisor.shutdown_all().await;
 }
 
+/// KafkaPubSubscriber fails fast with UnresolvedRuntimePlaceholder before touching the broker.
+#[tokio::test]
+async fn kafka_pub_subscriber_fails_fast_on_unresolved_runtime_placeholder() {
+    let broker = MockKafkaBroker::new(vec![]);
+    let supervisor = Arc::new(
+        KafkaRelaySupervisor::new(Arc::new(KafkaLeaseManager::in_memory()), Arc::new(broker))
+            .with_allow_private_egress(true),
+    );
+    let factory = DataplaneDriverFactory::new().with_kafka_supervisor(supervisor.clone());
+
+    let mut connector = kafka_connector_fixture(TransferLifetime::Infinite, None);
+    connector.interaction = InteractionConfig::Push(PushLifecycle {
+        lifetime: TransferLifetime::Infinite,
+        max_retries: None,
+        subscribe: ProtocolSpec::Kafka(KafkaSpec {
+            brokers: TemplateVecString::Value(vec!["127.0.0.1:9092".to_string()]),
+            topic: "{{__RUNTIME_PARAMETER_{/kafka/missing_topic}__}}".to_string(),
+            group_id: Some("ds-test-group".to_string()),
+            ..Default::default()
+        }),
+        unsubscribe: None,
+    });
+
+    let ctx = build_provider_context(
+        connector,
+        "http://127.0.0.1:9999/sink",
+        DeliveryPolicy::default(),
+    )
+    .await;
+    let driver = factory.get_or_create_driver(&ctx).unwrap();
+    let ctx = driver.proxy_configurator.configure_proxy(&ctx).await.unwrap();
+
+    let err = driver
+        .subscriber
+        .as_ref()
+        .unwrap()
+        .subscribe(&ctx)
+        .await
+        .expect_err("unresolved runtime placeholder in KafkaSpec must fail fast");
+    let msg = err.reason();
+    assert!(
+        msg.contains("Unresolved runtime placeholder")
+            && msg.contains("subscribe.topic")
+            && msg.contains("{{__RUNTIME_PARAMETER_{/kafka/missing_topic}__}}"),
+        "unexpected error reason: {msg}"
+    );
+    assert!(!supervisor.is_running(DP_URN));
+}
+
+/// KafkaRecoveryWorker skips persisted transfers whose KafkaSpec retains unresolved placeholders.
+#[tokio::test]
+async fn kafka_recovery_worker_skips_transfer_with_unresolved_runtime_placeholder() {
+    let broker = MockKafkaBroker::new(vec![]);
+    let model = dataplane_model_fixture("http://127.0.0.1:9999/sink", DeliveryPolicy::default());
+    let mut transfers_repo = MockDataplaneTransfersRepo::new();
+    transfers_repo
+        .expect_get_all_dataplane_transfers()
+        .returning(move |_, _, _, _| Ok(vec![model.clone()]));
+    let transfers_repo_arc = Arc::new(transfers_repo);
+    let mut repo_factory = MockDataplaneRepoTrait::new();
+    repo_factory
+        .expect_get_dataplane_transfers_repo()
+        .returning(move || transfers_repo_arc.clone());
+
+    let mut connector = kafka_connector_fixture(TransferLifetime::Infinite, None);
+    connector.interaction = InteractionConfig::Push(PushLifecycle {
+        lifetime: TransferLifetime::Infinite,
+        max_retries: None,
+        subscribe: ProtocolSpec::Kafka(KafkaSpec {
+            brokers: TemplateVecString::Template("{{__RUNTIME_SECRET_{/kafka/brokers}__}}".into()),
+            topic: "telemetry.v1".to_string(),
+            ..Default::default()
+        }),
+        unsubscribe: None,
+    });
+    let mut connector_facade = MockConnectorInstanceFacadeTrait::new();
+    connector_facade
+        .expect_get_instance_by_id()
+        .returning(move |_| Ok(Some(connector.clone())));
+
+    let supervisor = Arc::new(
+        KafkaRelaySupervisor::new(Arc::new(KafkaLeaseManager::in_memory()), Arc::new(broker))
+            .with_allow_private_egress(true),
+    );
+    let recovery = KafkaRecoveryWorker::new(
+        Arc::new(repo_factory),
+        Arc::new(connector_facade),
+        None,
+        supervisor.clone(),
+    );
+
+    recovery.sweep_once().await;
+    assert!(!supervisor.is_running(DP_URN));
+}
+
 /// Real broker integration test (`Redpanda` / `Apache Kafka`).
 /// Run with: `KAFKA_BROKERS=localhost:19092 cargo test -p dataplane --test engine redpanda_live -- --ignored`
 #[tokio::test]

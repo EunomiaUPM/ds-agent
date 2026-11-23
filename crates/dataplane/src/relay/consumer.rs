@@ -25,7 +25,7 @@ use std::time::Duration;
 use connector::entities::parameters::{TemplateMapString, TemplateVecString};
 use connector::{
     KafkaOffsetReset, KafkaSaslMechanism, KafkaSecurityProtocol, KafkaSpec,
-    ALLOWED_KAFKA_CLIENT_PROPERTIES,
+    RuntimeParametersResolver, ALLOWED_KAFKA_CLIENT_PROPERTIES,
 };
 use rdkafka::client::{ClientContext, OAuthToken};
 use rdkafka::config::ClientConfig;
@@ -63,6 +63,18 @@ impl KafkaConsumerConfig {
         dataplane_id: &str,
         auth: ResolvedAuthCredentials,
     ) -> Outcome<Self> {
+        if let Some((field, placeholder)) =
+            RuntimeParametersResolver::find_unresolved_in_kafka_spec(spec)
+                .into_iter()
+                .next()
+        {
+            return Err(DataplaneError::UnresolvedRuntimePlaceholder {
+                operation: "kafka_consumer".to_string(),
+                field,
+                placeholder,
+            }
+            .into());
+        }
         spec.validate_resolved()?;
 
         let brokers = match &spec.brokers {

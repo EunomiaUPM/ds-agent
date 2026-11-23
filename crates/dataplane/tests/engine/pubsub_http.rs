@@ -30,10 +30,13 @@ use connector::{
     PushLifecycle, SecretSource, SecretString, TemplateVecString,
 };
 use dataplane::data::sea_orm::orm::dataplane_transfers;
+use dataplane::engine::dataplane_drivers::pubsub::http::HttpPubSubscriber;
+use dataplane::engine::dataplane_drivers::DriverPubSubTrait;
 use dataplane::engine::dataplane_manager::dataplane_commands::{
     DataplaneCommand, DataplaneContinuation, DataplaneInitCommandDirection,
     DataplaneInitCommandTypes,
 };
+use dataplane::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use dataplane::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactory;
 use dataplane::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use dataplane::engine::dataplane_manager::dataplane_runtime::{
@@ -47,6 +50,7 @@ use dataplane::DataplaneAddress;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::str::FromStr;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
 use urn::Urn;
@@ -57,6 +61,8 @@ struct WebhookBackendState {
     subscribe_headers: Arc<Mutex<HashMap<String, String>>>,
     subscribe_body: Arc<Mutex<Value>>,
     unsubscribed_id: Arc<Mutex<Option<String>>>,
+    subscribe_hits: Arc<AtomicUsize>,
+    unsubscribe_hits: Arc<AtomicUsize>,
 }
 
 async fn spawn_webhook_backend() -> (String, WebhookBackendState) {
@@ -69,6 +75,7 @@ async fn spawn_webhook_backend() -> (String, WebhookBackendState) {
                  OriginalUri(uri): OriginalUri,
                  headers: HeaderMap,
                  Json(body): Json<Value>| async move {
+                    st.subscribe_hits.fetch_add(1, Ordering::SeqCst);
                     *st.subscribe_uri.lock().unwrap() = uri.to_string();
                     let map = headers
                         .iter()
@@ -89,6 +96,7 @@ async fn spawn_webhook_backend() -> (String, WebhookBackendState) {
             "/hooks/{id}",
             delete(
                 |State(st): State<WebhookBackendState>, Path(id): Path<String>| async move {
+                    st.unsubscribe_hits.fetch_add(1, Ordering::SeqCst);
                     *st.unsubscribed_id.lock().unwrap() = Some(id);
                     StatusCode::NO_CONTENT
                 },
@@ -326,4 +334,185 @@ async fn set_subscribing_persists_subscription_and_unsubscribe_resolves_runtime_
         "unsubscribe must resolve {{__RUNTIME_JSON_{{.subscription.id}}__}} from persisted flow_control"
     );
     assert_eq!(persisted.lock().unwrap().inner.state, TransferState::Stopped);
+}
+
+async fn build_http_pubsub_context(
+    connector: ConnectorInstanceDto,
+    subscription: Value,
+) -> DataplaneContext {
+    let tp_urn = Urn::from_str("urn:transfer-process:push-hardening").unwrap();
+    let tp_urn_str = tp_urn.to_string();
+    let conn_id = connector.id.to_string();
+    let mut svc = MockDataplaneTransferServiceTrait::new();
+    svc.expect_create().returning(move |_, _| {
+        Ok(DataplaneTransferDto {
+            inner: dataplane_transfers::Model {
+                user_id: "tenant-1".to_string(),
+                user_role: ymir::types::oauth::RolePath::root(),
+                visibility: ymir::types::participants::Visibility::Private,
+                id: "urn:dataplane-transfer:push-hardening".to_string(),
+                transfer_process_id: tp_urn_str.clone(),
+                role: TransferRole::Provider,
+                interaction_mode: InteractionMode::Push,
+                state: TransferState::Started,
+                connector_instance_id: Some(conn_id.clone()),
+                ingress_config: json!("NoOp"),
+                egress_config: json!("NoOp"),
+                flow_control: None,
+                created_at: chrono::Utc::now().into(),
+                updated_at: None,
+            },
+            fields: Default::default(),
+            logs: vec![],
+        })
+    });
+
+    let mut ctx = DataplaneContext::from_init(
+        Arc::new(svc),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
+        transfer_config_fixture(),
+        DataplaneInitCommandTypes::AsProvider {
+            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            transfer_process_id: tp_urn,
+            connector_instance: connector,
+            direction: DataplaneInitCommandDirection::Push { data_address: None },
+        },
+    )
+    .await
+    .unwrap();
+    ctx.set_runtime(DataplaneRuntime {
+        subscription,
+        ..Default::default()
+    });
+    ctx
+}
+
+fn push_connector_with_specs(subscribe: HttpSpec, unsubscribe: Option<HttpSpec>) -> ConnectorInstanceDto {
+    ConnectorInstanceDto {
+        id: Urn::from_str("urn:connector-instance:push-hardening").unwrap(),
+        user_id: "tenant-1".to_string(),
+        metadata: ConnectorMetadata {
+            name: Some("webhook-hardening".to_string()),
+            author: None,
+            description: None,
+            version: Some("1.0".to_string()),
+            created_at: None,
+        },
+        authentication_config: AuthenticationConfig::NoAuth,
+        interaction: InteractionConfig::Push(PushLifecycle {
+            lifetime: Default::default(),
+            max_retries: None,
+            subscribe: ProtocolSpec::Http(subscribe),
+            unsubscribe: unsubscribe.map(ProtocolSpec::Http),
+        }),
+        distribution_id: Urn::from_str("urn:distribution:push-hardening").unwrap(),
+    }
+}
+
+/// Unsubscribe fails fast without issuing HTTP when `.subscription.id` is missing or null.
+#[tokio::test]
+async fn unsubscribe_fails_fast_with_unresolved_placeholder_when_subscription_id_missing_or_null() {
+    let (base_url, backend) = spawn_webhook_backend().await;
+    let connector = push_connector_with_specs(
+        HttpSpec {
+            url_template: format!("{base_url}/hooks"),
+            method: TemplateVecString::Value(vec!["POST".to_string()]),
+            headers: None,
+            body_template: Some(r#"{"cb":"http://provider.local{{__RUNTIME_INGRESS__}}"}"#.into()),
+        },
+        Some(HttpSpec {
+            url_template: format!("{base_url}/hooks/{{{{__RUNTIME_JSON_{{.subscription.id}}__}}}}"),
+            method: TemplateVecString::Value(vec!["DELETE".to_string()]),
+            headers: None,
+            body_template: None,
+        }),
+    );
+    let subscriber = HttpPubSubscriber::new(None);
+
+    // Phase 1: subscribe still succeeds even though unsubscribe carries RUNTIME_JSON.
+    let sub_ctx = build_http_pubsub_context(connector.clone(), Value::Null).await;
+    subscriber
+        .subscribe(&sub_ctx)
+        .await
+        .expect("subscribe must tolerate unresolved unsubscribe placeholder");
+    assert_eq!(backend.subscribe_hits.load(Ordering::SeqCst), 1);
+
+    // Phase 2: unsubscribe with missing or explicit null `.subscription.id` fails fast before HTTP.
+    for bad_subscription in [json!({}), json!({ "id": null })] {
+        let unsub_ctx = build_http_pubsub_context(connector.clone(), bad_subscription).await;
+        let err = subscriber
+            .unsubscribe(&unsub_ctx)
+            .await
+            .expect_err("unsubscribe must fail when RUNTIME_JSON placeholder remains unresolved");
+        let msg = err.reason();
+        assert!(
+            msg.contains("Unresolved runtime placeholder")
+                && msg.contains("unsubscribe.urlTemplate")
+                && msg.contains("{{__RUNTIME_JSON_{.subscription.id}__}}"),
+            "unexpected error reason: {msg}"
+        );
+    }
+    assert_eq!(
+        backend.unsubscribe_hits.load(Ordering::SeqCst),
+        0,
+        "no outbound HTTP DELETE may fire when placeholders remain unresolved"
+    );
+}
+
+/// Subscribe fails fast with InvalidBodyTemplate when bodyTemplate is not valid JSON.
+#[tokio::test]
+async fn subscribe_fails_fast_with_invalid_body_template_on_malformed_json() {
+    let (base_url, backend) = spawn_webhook_backend().await;
+    let connector = push_connector_with_specs(
+        HttpSpec {
+            url_template: format!("{base_url}/hooks"),
+            method: TemplateVecString::Value(vec!["POST".to_string()]),
+            headers: None,
+            body_template: Some(r#"{"callback": not-valid-json"#.to_string()),
+        },
+        None,
+    );
+    let subscriber = HttpPubSubscriber::new(None);
+    let ctx = build_http_pubsub_context(connector, Value::Null).await;
+
+    let err = subscriber
+        .subscribe(&ctx)
+        .await
+        .expect_err("malformed JSON bodyTemplate must fail fast");
+    assert!(
+        err.reason().contains("Invalid bodyTemplate for 'subscribe'"),
+        "unexpected error reason: {}",
+        err.reason()
+    );
+    assert_eq!(backend.subscribe_hits.load(Ordering::SeqCst), 0);
+}
+
+/// Subscribe fails fast with InvalidRequestUrl and redacts sensitive tokens from the error URL.
+#[tokio::test]
+async fn subscribe_fails_fast_with_invalid_request_url_and_redacts_secrets() {
+    let connector = push_connector_with_specs(
+        HttpSpec {
+            url_template: "ftp://backend.example.com/hooks?token=super-secret-tok".to_string(),
+            method: TemplateVecString::Value(vec!["POST".to_string()]),
+            headers: None,
+            body_template: None,
+        },
+        None,
+    );
+    let subscriber = HttpPubSubscriber::new(None);
+    let ctx = build_http_pubsub_context(connector, Value::Null).await;
+
+    let err = subscriber
+        .subscribe(&ctx)
+        .await
+        .expect_err("non-HTTP(S) URL must fail fast");
+    let msg = err.reason();
+    assert!(
+        msg.contains("Invalid request URL for 'subscribe'"),
+        "unexpected error reason: {msg}"
+    );
+    assert!(
+        !msg.contains("super-secret-tok"),
+        "secret token must be redacted from InvalidRequestUrl error: {msg}"
+    );
 }

@@ -17,4 +17,7 @@
 
 //! HTTP data proxy.
 
+pub mod dns;
 pub mod http;
+
+pub use dns::{DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver, SystemDnsLookup};

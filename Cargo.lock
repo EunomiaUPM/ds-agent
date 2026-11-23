@@ -1218,6 +1218,7 @@ dependencies = [
  "rdkafka",
  "redis",
  "regex",
+ "reqwest 0.13.4",
  "sea-orm",
  "sea-orm-migration",
  "serde",

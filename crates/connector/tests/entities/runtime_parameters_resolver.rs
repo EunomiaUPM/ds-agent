@@ -25,9 +25,11 @@ use std::sync::Arc;
 use connector::entities::auth_config::AuthenticationConfig;
 use connector::entities::interaction::{InteractionConfig, PushLifecycle};
 use connector::entities::parameters::runtime_parameters_resolver::*;
-use connector::entities::resource::HttpSpec;
+use connector::entities::parameters::TemplateMapString;
+use connector::entities::resource::{HttpSpec, KafkaSpec};
 use connector::{ConnectorMetadata, ProtocolSpec, TemplateVecString};
 use serde_json::json;
+use std::collections::HashMap;
 use std::str::FromStr;
 use urn::Urn;
 
@@ -190,4 +192,186 @@ async fn resolves_secret_placeholder_interpolated() {
         .await
         .unwrap();
     assert_eq!(subscribe_url(&result), "https://host/s3cr3t/path");
+}
+
+/// A jq path evaluating to null during partial interpolation leaves the placeholder intact.
+#[tokio::test]
+async fn null_jq_in_partial_interpolation_leaves_placeholder_unchanged() {
+    let raw = "https://api.example.com/hooks/{{__RUNTIME_JSON_{.subscription.id}__}}";
+    let instance = push_instance(raw, None);
+
+    let result = resolve_helper(&instance, json!({ "subscription": { "id": null } })).await;
+    assert_eq!(subscribe_url(&result), raw);
+    assert!(!subscribe_url(&result).contains("null"));
+
+    let missing_result = resolve_helper(&instance, json!({ "subscription": {} })).await;
+    assert_eq!(subscribe_url(&missing_result), raw);
+}
+
+/// Partial RUNTIME_JSON interpolation in urlTemplate percent-encodes traversal and query characters.
+#[tokio::test]
+async fn runtime_json_in_url_template_neutralizes_traversal_and_query_injection() {
+    let instance = push_instance(
+        "https://api.example.com/hooks/{{__RUNTIME_JSON_{.subscription.id}__}}",
+        None,
+    );
+    let params = json!({ "subscription": { "id": "../admin?x=1" } });
+    let result = resolve_helper(&instance, params).await;
+    let resolved = subscribe_url(&result);
+    assert_eq!(
+        resolved,
+        "https://api.example.com/hooks/..%2Fadmin%3Fx%3D1"
+    );
+    assert!(!resolved.contains("?x=1"));
+}
+
+/// Bare dot-segment RUNTIME_JSON values in urlTemplate path position are rejected.
+#[tokio::test]
+async fn runtime_json_bare_dot_segment_in_url_template_is_rejected() {
+    let instance = push_instance(
+        "https://api.example.com/hooks/{{__RUNTIME_JSON_{.subscription.id}__}}",
+        None,
+    );
+    let err = RuntimeParametersResolver::new(&instance, &json!({ "subscription": { "id": ".." } }))
+        .resolve()
+        .await;
+    assert!(err.is_err());
+}
+
+/// RUNTIME_INGRESS is never percent-encoded when substituted into a URL or body template.
+#[tokio::test]
+async fn runtime_ingress_preserves_slashes_and_query_token() {
+    let mut instance = push_instance("http://provider.local{{__RUNTIME_INGRESS__}}", None);
+    if let InteractionConfig::Push(lc) = &mut instance.interaction {
+        if let ProtocolSpec::Http(spec) = &mut lc.subscribe {
+            spec.body_template = Some(
+                r#"{"callback":"http://provider.local{{__RUNTIME_INGRESS__}}"}"#.to_string(),
+            );
+        }
+    }
+    let resolved = RuntimeParametersResolver::new(&instance, &json!({}))
+        .with_ingress(Some("/dataplane/proxy/dp-1?ingress_token=tok-123"))
+        .resolve()
+        .await
+        .unwrap();
+    assert_eq!(
+        subscribe_url(&resolved),
+        "http://provider.local/dataplane/proxy/dp-1?ingress_token=tok-123"
+    );
+    if let InteractionConfig::Push(lc) = &resolved.interaction {
+        if let ProtocolSpec::Http(spec) = &lc.subscribe {
+            let body: serde_json::Value =
+                serde_json::from_str(spec.body_template.as_deref().unwrap()).unwrap();
+            assert_eq!(
+                body["callback"],
+                "http://provider.local/dataplane/proxy/dp-1?ingress_token=tok-123"
+            );
+        }
+    }
+}
+
+/// Partial RUNTIME_JSON interpolation inside JSON quotes in bodyTemplate escapes quotes and newlines.
+#[tokio::test]
+async fn runtime_json_in_body_template_escapes_json_string_injection() {
+    let mut instance = push_instance("https://api.example.com/hooks", None);
+    if let InteractionConfig::Push(lc) = &mut instance.interaction {
+        if let ProtocolSpec::Http(spec) = &mut lc.subscribe {
+            spec.body_template = Some(
+                r#"{"subscriptionId":"{{__RUNTIME_JSON_{.subscription.id}__}}"}"#.to_string(),
+            );
+        }
+    }
+    let malicious = r#"","injected":true"#;
+    let resolved = resolve_helper(&instance, json!({ "subscription": { "id": malicious } })).await;
+    let body_raw = match &resolved.interaction {
+        InteractionConfig::Push(lc) => match &lc.subscribe {
+            ProtocolSpec::Http(s) => s.body_template.as_deref().unwrap(),
+            _ => panic!("expected HTTP"),
+        },
+        _ => panic!("expected Push"),
+    };
+    let parsed: serde_json::Value =
+        serde_json::from_str(body_raw).expect("escaped bodyTemplate must remain valid JSON");
+    assert_eq!(parsed["subscriptionId"], malicious);
+    assert!(parsed.get("injected").is_none());
+}
+
+/// Detector finds all unresolved runtime placeholders across HttpSpec and KafkaSpec fields.
+#[test]
+fn detects_unresolved_runtime_placeholders_in_http_and_kafka_specs() {
+    let mut headers = HashMap::new();
+    headers.insert(
+        "X-Api-Key".to_string(),
+        "{{__RUNTIME_SECRET_{/api/key}__}}".to_string(),
+    );
+    let http_spec = HttpSpec {
+        url_template: "https://api.example.com/hooks/{{__RUNTIME_JSON_{.subscription.id}__}}"
+            .to_string(),
+        method: TemplateVecString::Value(vec!["DELETE".to_string()]),
+        headers: Some(TemplateMapString::Value(headers)),
+        body_template: Some(
+            r#"{"cb":"http://p{{__RUNTIME_INGRESS__}}","p":"{{__RUNTIME_PARAMETER_{/cfg/p}__}}"}"#
+                .to_string(),
+        ),
+    };
+    let found_http =
+        RuntimeParametersResolver::find_unresolved_in_protocol_spec(&ProtocolSpec::Http(http_spec));
+    assert_eq!(
+        found_http,
+        vec![
+            (
+                "urlTemplate".to_string(),
+                "{{__RUNTIME_JSON_{.subscription.id}__}}".to_string(),
+            ),
+            (
+                "headers.X-Api-Key".to_string(),
+                "{{__RUNTIME_SECRET_{/api/key}__}}".to_string(),
+            ),
+            (
+                "bodyTemplate".to_string(),
+                "{{__RUNTIME_INGRESS__}}".to_string(),
+            ),
+            (
+                "bodyTemplate".to_string(),
+                "{{__RUNTIME_PARAMETER_{/cfg/p}__}}".to_string(),
+            ),
+        ]
+    );
+
+    let mut props = HashMap::new();
+    props.insert(
+        "ssl.ca.location".to_string(),
+        "{{__RUNTIME_PARAMETER_{/kafka/ca}__}}".to_string(),
+    );
+    let kafka_spec = KafkaSpec {
+        brokers: TemplateVecString::Value(vec!["{{__RUNTIME_SECRET_{/kafka/broker}__}}".into()]),
+        topic: "{{__RUNTIME_JSON_{.topic}__}}".to_string(),
+        group_id: Some("group-{{__RUNTIME_INGRESS__}}".to_string()),
+        client_properties: Some(TemplateMapString::Value(props)),
+        ..Default::default()
+    };
+    let found_kafka = RuntimeParametersResolver::find_unresolved_in_protocol_spec(
+        &ProtocolSpec::Kafka(kafka_spec),
+    );
+    assert_eq!(
+        found_kafka,
+        vec![
+            (
+                "brokers[0]".to_string(),
+                "{{__RUNTIME_SECRET_{/kafka/broker}__}}".to_string(),
+            ),
+            (
+                "topic".to_string(),
+                "{{__RUNTIME_JSON_{.topic}__}}".to_string(),
+            ),
+            (
+                "groupId".to_string(),
+                "{{__RUNTIME_INGRESS__}}".to_string(),
+            ),
+            (
+                "clientProperties.ssl.ca.location".to_string(),
+                "{{__RUNTIME_PARAMETER_{/kafka/ca}__}}".to_string(),
+            ),
+        ]
+    );
 }

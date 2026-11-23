@@ -30,6 +30,7 @@ use crate::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
 use crate::proxy::audit::ProxyAuditSender;
+use crate::proxy::http::dns::{DnsSafetyError, SsrfSafeDnsResolver};
 use crate::proxy::tracker::{DeliveryTracker, ReserveOutcome};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::setup::DataplaneEvents;
@@ -48,20 +49,20 @@ use common::routes::dataplane as routes;
 use connector::{KeystoreLookup, TransferLifetime};
 use futures_util::Stream;
 use hyper::Method;
+use reqwest::redirect::Policy as RedirectPolicy;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::pin::Pin;
 use std::str::FromStr;
 use std::sync::{Arc, RwLock};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
-use tracing::{debug, error, info};
+use tokio::sync::Semaphore;
+use tracing::{debug, error};
 use url::{Host, Url};
 use urn::Urn;
 use ymir::errors::{Errors, Outcome};
 use ymir::oauth::OwnedTrait;
-use ymir::services::client::ClientService;
 use ymir::types::http::{Response as UpstreamResponse, StreamBody};
 use ymir::types::oauth::UserInfo;
 use ymir::utils::get_urn_from_string;
@@ -76,11 +77,15 @@ const UPSTREAM_TIMEOUT: Duration = Duration::from_secs(30);
 const PROXY_CLIENT_CONCURRENCY: usize = 256;
 /// Maximum idle connections and concurrent streams to any single upstream host.
 const PROXY_PER_HOST_CONCURRENCY: usize = 128;
+/// Idle connection keep-alive pool timeout matching `ymir::services::client::ClientService`.
+const PROXY_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
+/// TCP keepalive interval matching `ymir::services::client::ClientService`.
+const PROXY_TCP_KEEPALIVE: Duration = Duration::from_secs(60);
+/// Maximum redirects followed on outbound proxy calls when private egress is disabled.
+const MAX_PROXY_REDIRECTS: usize = 10;
 /// L1 TTL for compiled ingress/egress/credentials metadata.
 const ROUTE_CACHE_TTL: Duration = Duration::from_secs(60);
-/// L1 TTL for SSRF DNS safety validations.
-const DNS_CACHE_TTL: Duration = Duration::from_secs(30);
-/// Hard cap for in-memory proxy route/DNS caches.
+/// Hard cap for in-memory proxy route/bulkhead caches.
 const MAX_CACHE_ENTRIES: usize = 1024;
 /// Query parameter carrying per-transfer ingress tokens on webhook callbacks.
 const INGRESS_TOKEN_QUERY_PARAM: &str = "ingress_token";
@@ -173,16 +178,116 @@ struct OutboundRequest {
     body: StreamBody,
 }
 
-#[derive(Clone, Copy)]
-enum DnsSafetyOutcome {
-    Allowed,
-    ForbiddenPrivate,
-    ResolutionFailed,
+/// Dedicated `reqwest::Client` wrapper with global/per-host concurrency limits and IP-pinned DNS.
+struct ProxyHttpClient {
+    client: reqwest::Client,
+    global_limiter: Arc<Semaphore>,
+    host_limiters: RwLock<HashMap<String, Arc<Semaphore>>>,
 }
 
-struct CachedDnsEntry {
-    checked_at: Instant,
-    outcome: DnsSafetyOutcome,
+impl ProxyHttpClient {
+    fn build(
+        accept_invalid_certs: bool,
+        allow_private_egress: bool,
+        dns_resolver: Arc<SsrfSafeDnsResolver>,
+    ) -> Self {
+        let mut builder = reqwest::Client::builder()
+            .pool_max_idle_per_host(PROXY_PER_HOST_CONCURRENCY)
+            .pool_idle_timeout(PROXY_POOL_IDLE_TIMEOUT)
+            .tcp_nodelay(true)
+            .tcp_keepalive(PROXY_TCP_KEEPALIVE)
+            .connect_timeout(UPSTREAM_CONNECT_TIMEOUT)
+            .timeout(UPSTREAM_TIMEOUT)
+            .danger_accept_invalid_certs(accept_invalid_certs);
+
+        if !allow_private_egress {
+            builder = builder
+                .dns_resolver(dns_resolver)
+                .redirect(Self::ssrf_safe_redirect_policy());
+        }
+
+        Self {
+            client: builder.build().expect("Failed to build proxy reqwest client"),
+            global_limiter: Arc::new(Semaphore::new(PROXY_CLIENT_CONCURRENCY)),
+            host_limiters: RwLock::new(HashMap::new()),
+        }
+    }
+
+    fn ssrf_safe_redirect_policy() -> RedirectPolicy {
+        RedirectPolicy::custom(|attempt| {
+            if attempt.previous().len() >= MAX_PROXY_REDIRECTS {
+                return attempt.error("too many redirects");
+            }
+            if let Err(err) = SsrfSafeDnsResolver::validate_static_url(attempt.url()) {
+                return attempt.error(err);
+            }
+            attempt.follow()
+        })
+    }
+
+    fn host_semaphore(&self, authority: &str) -> Arc<Semaphore> {
+        if let Ok(guard) = self.host_limiters.read() {
+            if let Some(sem) = guard.get(authority) {
+                return sem.clone();
+            }
+        }
+        let sem = Arc::new(Semaphore::new(PROXY_PER_HOST_CONCURRENCY));
+        if let Ok(mut guard) = self.host_limiters.write() {
+            if guard.len() >= MAX_CACHE_ENTRIES {
+                guard.retain(|_, v| Arc::strong_count(v) > 1);
+                if guard.len() >= MAX_CACHE_ENTRIES {
+                    guard.clear();
+                }
+            }
+            return guard
+                .entry(authority.to_string())
+                .or_insert_with(|| sem.clone())
+                .clone();
+        }
+        sem
+    }
+
+    fn authority_key(target_url: &str) -> String {
+        Url::parse(target_url)
+            .ok()
+            .map(|parsed| {
+                let scheme = parsed.scheme();
+                let host = parsed.host_str().unwrap_or_default();
+                let port = parsed.port_or_known_default().unwrap_or_default();
+                format!("{scheme}://{host}:{port}")
+            })
+            .unwrap_or_else(|| "<invalid>".to_string())
+    }
+
+    async fn forward(
+        &self,
+        method: Method,
+        target_url: &str,
+        headers: HeaderMap,
+        body: StreamBody,
+        credentials: &ResolvedAuthCredentials,
+    ) -> Outcome<UpstreamResponse> {
+        let host_sem = self.host_semaphore(&Self::authority_key(target_url));
+        // Acquire per-host permit before global permit so one slow host cannot starve others.
+        let _host_permit = host_sem
+            .acquire()
+            .await
+            .map_err(|_| Errors::crazy("Proxy per-host semaphore closed", None))?;
+        let _global_permit = self
+            .global_limiter
+            .acquire()
+            .await
+            .map_err(|_| Errors::crazy("Proxy global semaphore closed", None))?;
+        HttpProxyDriver::forward_owned_reqwest(
+            &self.client,
+            method,
+            target_url,
+            headers,
+            body,
+            credentials,
+        )
+        .await
+    }
 }
 
 struct CompiledRoute {
@@ -248,7 +353,6 @@ impl CachedCredentials {
 struct ProxyCaches {
     routes: RwLock<HashMap<String, Arc<CompiledRoute>>>,
     creds: RwLock<HashMap<String, CachedCredentials>>,
-    dns: RwLock<HashMap<(String, u16), CachedDnsEntry>>,
 }
 
 impl ProxyCaches {
@@ -347,30 +451,6 @@ impl ProxyCaches {
             );
         }
     }
-
-    fn get_dns(&self, domain: &str, port: u16) -> Option<DnsSafetyOutcome> {
-        let guard = self.dns.read().ok()?;
-        let entry = guard.get(&(domain.to_string(), port))?;
-        (entry.checked_at.elapsed() < DNS_CACHE_TTL).then_some(entry.outcome)
-    }
-
-    fn put_dns(&self, domain: String, port: u16, outcome: DnsSafetyOutcome) {
-        if let Ok(mut guard) = self.dns.write() {
-            if guard.len() >= MAX_CACHE_ENTRIES {
-                guard.retain(|_, v| v.checked_at.elapsed() < DNS_CACHE_TTL);
-                if guard.len() >= MAX_CACHE_ENTRIES {
-                    guard.clear();
-                }
-            }
-            guard.insert(
-                (domain, port),
-                CachedDnsEntry {
-                    checked_at: Instant::now(),
-                    outcome,
-                },
-            );
-        }
-    }
 }
 
 /// Wraps an upstream response body stream for `(Provider, Pull)` `FINITE` transfers so
@@ -417,6 +497,49 @@ impl<E> SignalOnEofStream<E> {
             });
         }
     }
+
+    /// Charges a pre-EOF abort against `max_retries`; keeps the finite slot locked once exhausted.
+    fn record_abort(&mut self, code: &'static str, reason: &'static str) {
+        if self.finished {
+            return;
+        }
+        self.finished = true;
+        let dp_id = self.dataplane_id.clone();
+        let tp_id = self.transfer_process_id.clone();
+        let max_retries = self.max_retries;
+        if let Some(exceeded) = self
+            .tracker
+            .try_record_transient_failure_sync(&dp_id, max_retries)
+        {
+            if exceeded {
+                if let Some(transfer_process_id) = tp_id {
+                    self.signals.emit(DataplaneSignal::Failed {
+                        transfer_process_id,
+                        code: code.to_string(),
+                        reason: reason.to_string(),
+                    });
+                }
+            } else {
+                let _ = self.tracker.try_release_finite_slot_sync(&dp_id);
+            }
+        } else if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let tracker = self.tracker.clone();
+            let signals = self.signals.clone();
+            handle.spawn(async move {
+                if tracker.record_transient_failure(&dp_id, max_retries).await {
+                    if let Some(transfer_process_id) = tp_id {
+                        signals.emit(DataplaneSignal::Failed {
+                            transfer_process_id,
+                            code: code.to_string(),
+                            reason: reason.to_string(),
+                        });
+                    }
+                } else {
+                    tracker.release_finite_slot(&dp_id).await;
+                }
+            });
+        }
+    }
 }
 
 impl<E> Stream for SignalOnEofStream<E> {
@@ -438,45 +561,10 @@ impl<E> Stream for SignalOnEofStream<E> {
                 Poll::Ready(Some(Ok(chunk)))
             }
             Poll::Ready(Some(Err(err))) => {
-                if !self.finished {
-                    self.finished = true;
-                    let dp_id = self.dataplane_id.clone();
-                    let tp_id = self.transfer_process_id.clone();
-                    let max_retries = self.max_retries;
-                    if let Some(exceeded) =
-                        self.tracker.try_record_transient_failure_sync(&dp_id, max_retries)
-                    {
-                        if exceeded {
-                            if let Some(transfer_process_id) = tp_id {
-                                self.signals.emit(DataplaneSignal::Failed {
-                                    transfer_process_id,
-                                    code: "DATAPLANE_STREAM_FAILED".to_string(),
-                                    reason: "upstream response stream aborted before EOF"
-                                        .to_string(),
-                                });
-                            }
-                        } else {
-                            let _ = self.tracker.try_release_finite_slot_sync(&dp_id);
-                        }
-                    } else if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                        let tracker = self.tracker.clone();
-                        let signals = self.signals.clone();
-                        handle.spawn(async move {
-                            if tracker.record_transient_failure(&dp_id, max_retries).await {
-                                if let Some(transfer_process_id) = tp_id {
-                                    signals.emit(DataplaneSignal::Failed {
-                                        transfer_process_id,
-                                        code: "DATAPLANE_STREAM_FAILED".to_string(),
-                                        reason: "upstream response stream aborted before EOF"
-                                            .to_string(),
-                                    });
-                                }
-                            } else {
-                                tracker.release_finite_slot(&dp_id).await;
-                            }
-                        });
-                    }
-                }
+                self.record_abort(
+                    "DATAPLANE_STREAM_FAILED",
+                    "upstream response stream aborted before EOF",
+                );
                 Poll::Ready(Some(Err(err)))
             }
             Poll::Ready(None) => {
@@ -489,18 +577,10 @@ impl<E> Stream for SignalOnEofStream<E> {
 
 impl<E> Drop for SignalOnEofStream<E> {
     fn drop(&mut self) {
-        if !self.finished {
-            self.finished = true;
-            let dp_id = self.dataplane_id.clone();
-            if !self.tracker.try_release_finite_slot_sync(&dp_id) {
-                if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                    let tracker = self.tracker.clone();
-                    handle.spawn(async move {
-                        tracker.release_finite_slot(&dp_id).await;
-                    });
-                }
-            }
-        }
+        self.record_abort(
+            "DATAPLANE_STREAM_ABORTED",
+            "client disconnected before finite EOF",
+        );
     }
 }
 
@@ -508,10 +588,12 @@ impl<E> Drop for SignalOnEofStream<E> {
 /// egress rules, resolves outbound credentials, and forwards `/{data_plane_id}/...`.
 #[derive(Clone)]
 pub struct HttpDataProxy {
-    client: Arc<ClientService>,
+    client: Arc<ProxyHttpClient>,
+    dns_resolver: Arc<SsrfSafeDnsResolver>,
     dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
     repo: Arc<dyn DataplaneRepoTrait>,
     keystore: Option<Arc<dyn KeystoreLookup>>,
+    accept_invalid_certs: bool,
     allow_private_egress: bool,
     signals: DataplaneSignalSender,
     tracker: Arc<DeliveryTracker>,
@@ -533,11 +615,15 @@ impl HttpDataProxy {
         dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
         repo: Arc<dyn DataplaneRepoTrait>,
     ) -> Self {
+        let dns_resolver = Arc::new(SsrfSafeDnsResolver::system());
+        let client = Arc::new(ProxyHttpClient::build(false, false, dns_resolver.clone()));
         Self {
-            client: Arc::new(Self::build_client(false)),
+            client,
+            dns_resolver,
             dataplane_service,
             repo,
             keystore: None,
+            accept_invalid_certs: false,
             allow_private_egress: false,
             signals: DataplaneSignalSender::noop(),
             tracker: Arc::new(DeliveryTracker::in_memory()),
@@ -547,14 +633,12 @@ impl HttpDataProxy {
         }
     }
 
-    fn build_client(accept_invalid_certs: bool) -> ClientService {
-        ClientService::builder()
-            .concurrency(PROXY_CLIENT_CONCURRENCY)
-            .per_host_concurrency(PROXY_PER_HOST_CONCURRENCY)
-            .accept_invalid_certs(accept_invalid_certs)
-            .connect_timeout(UPSTREAM_CONNECT_TIMEOUT)
-            .timeout(Some(UPSTREAM_TIMEOUT))
-            .build()
+    fn rebuild_client(&mut self) {
+        self.client = Arc::new(ProxyHttpClient::build(
+            self.accept_invalid_certs,
+            self.allow_private_egress,
+            self.dns_resolver.clone(),
+        ));
     }
 
     /// Attaches the keystore used to resolve vaulted credentials when proxying.
@@ -566,7 +650,8 @@ impl HttpDataProxy {
     /// Configures whether self-signed/invalid TLS certificates are accepted upstream
     /// (`false` by default; enable only in controlled local/dev environments).
     pub fn with_accept_invalid_certs(mut self, accept: bool) -> Self {
-        self.client = Arc::new(Self::build_client(accept));
+        self.accept_invalid_certs = accept;
+        self.rebuild_client();
         self
     }
 
@@ -574,6 +659,14 @@ impl HttpDataProxy {
     /// (`false` by default; enable only for local/Docker-internal test topologies).
     pub fn with_allow_private_egress(mut self, allow: bool) -> Self {
         self.allow_private_egress = allow;
+        self.rebuild_client();
+        self
+    }
+
+    /// Overrides the anti-SSRF IP-pinning DNS resolver (e.g. deterministic lookup in tests).
+    pub fn with_dns_resolver(mut self, resolver: Arc<SsrfSafeDnsResolver>) -> Self {
+        self.dns_resolver = resolver;
+        self.rebuild_client();
         self
     }
 
@@ -953,7 +1046,7 @@ impl HttpDataProxy {
                 return Err(ProxyError::InvalidIngressAuth);
             }
             let candidate = rest.trim();
-            if constant_time_eq(candidate.as_bytes(), expected.as_bytes()) {
+            if Self::constant_time_eq(candidate.as_bytes(), expected.as_bytes()) {
                 return Ok(());
             }
             return Err(ProxyError::InvalidIngressAuth);
@@ -962,7 +1055,7 @@ impl HttpDataProxy {
         if let Some(qs) = raw_query {
             for (k, v) in url::form_urlencoded::parse(qs.as_bytes()) {
                 if k == INGRESS_TOKEN_QUERY_PARAM {
-                    if constant_time_eq(v.as_bytes(), expected.as_bytes()) {
+                    if Self::constant_time_eq(v.as_bytes(), expected.as_bytes()) {
                         return Ok(());
                     }
                     return Err(ProxyError::InvalidIngressAuth);
@@ -1058,8 +1151,8 @@ impl HttpDataProxy {
         Ok(url)
     }
 
-    /// Validates the target URL against SSRF rules (with L1 DNS caching) and returns a
-    /// redacted representation from the same parse pass.
+    /// Validates the target URL against SSRF rules (populating the IP-pinning DNS cache)
+    /// and returns a redacted representation from the same parse pass.
     async fn validate_and_redact_target_url(&self, target: &str) -> Result<String, ProxyError> {
         let mut parsed = Url::parse(target).map_err(|_| ProxyError::InvalidTargetUrl)?;
         if !matches!(parsed.scheme(), "http" | "https") {
@@ -1072,14 +1165,14 @@ impl HttpDataProxy {
         if !self.allow_private_egress {
             match host {
                 Host::Ipv4(ip) => {
-                    if !is_global_ipv4(ip) {
+                    if !SsrfSafeDnsResolver::is_global_ipv4(ip) {
                         return Err(ProxyError::ForbiddenTarget(
                             "private, loopback, or reserved target IP blocked",
                         ));
                     }
                 }
                 Host::Ipv6(ip) => {
-                    if !is_global_ipv6(ip) {
+                    if !SsrfSafeDnsResolver::is_global_ipv6(ip) {
                         return Err(ProxyError::ForbiddenTarget(
                             "private, loopback, or reserved target IP blocked",
                         ));
@@ -1087,46 +1180,23 @@ impl HttpDataProxy {
                 }
                 Host::Domain(domain) => {
                     let lower = domain.trim_end_matches('.').to_ascii_lowercase();
-                    if lower == "localhost"
-                        || lower.ends_with(".localhost")
-                        || lower.ends_with(".internal")
-                    {
+                    if SsrfSafeDnsResolver::is_blocked_hostname(&lower) {
                         return Err(ProxyError::ForbiddenTarget(
                             "local or internal target host blocked",
                         ));
                     }
-                    let port = parsed.port_or_known_default().unwrap_or(80);
-                    let outcome = match self.caches.get_dns(&lower, port) {
-                        Some(cached) => cached,
-                        None => {
-                            let resolved = match tokio::net::lookup_host((domain, port)).await {
-                                Ok(addrs) => {
-                                    let mut iter = addrs.peekable();
-                                    if iter.peek().is_none() {
-                                        DnsSafetyOutcome::ResolutionFailed
-                                    } else if iter.any(|addr| !is_global_ip(addr.ip())) {
-                                        DnsSafetyOutcome::ForbiddenPrivate
-                                    } else {
-                                        DnsSafetyOutcome::Allowed
-                                    }
-                                }
-                                Err(_) => DnsSafetyOutcome::ResolutionFailed,
-                            };
-                            self.caches.put_dns(lower, port, resolved);
-                            resolved
-                        }
-                    };
-                    match outcome {
-                        DnsSafetyOutcome::Allowed => {}
-                        DnsSafetyOutcome::ResolutionFailed => {
-                            return Err(ProxyError::TargetResolutionFailed);
-                        }
-                        DnsSafetyOutcome::ForbiddenPrivate => {
-                            return Err(ProxyError::ForbiddenTarget(
+                    self.dns_resolver
+                        .resolve_domain(&lower)
+                        .await
+                        .map_err(|err| match err {
+                            DnsSafetyError::ForbiddenHost(reason) => {
+                                ProxyError::ForbiddenTarget(reason)
+                            }
+                            DnsSafetyError::ForbiddenPrivateIp => ProxyError::ForbiddenTarget(
                                 "target host resolves to private, loopback, or reserved IP",
-                            ));
-                        }
-                    }
+                            ),
+                            DnsSafetyError::ResolutionFailed => ProxyError::TargetResolutionFailed,
+                        })?;
                 }
             }
         }
@@ -1287,15 +1357,16 @@ impl HttpDataProxy {
 
         let started = Instant::now();
         let method = outbound.method;
-        let response = HttpProxyDriver::forward_owned(
-            &self.client,
-            method.clone(),
-            target,
-            headers,
-            outbound.body,
-            credentials,
-        )
-        .await;
+        let response = self
+            .client
+            .forward(
+                method.clone(),
+                target,
+                headers,
+                outbound.body,
+                credentials,
+            )
+            .await;
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
 
         self.record_event(
@@ -1522,13 +1593,14 @@ impl HttpDataProxy {
                 (status, Json(json!({"error": "upstream error"}))).into_response()
             }
             Ok(res) => {
-                self.tracker.record_success(dp_id).await;
                 if is_provider_finite {
                     match (role, mode) {
                         (TransferRole::Provider, InteractionMode::Pull) => {
+                            // Keep transient-failure count intact until the finite body reaches EOF.
                             return self.relay_finite_pull_response(dataplane, policy, res);
                         }
                         (TransferRole::Provider, InteractionMode::Push) => {
+                            self.tracker.record_success(dp_id).await;
                             if self.tracker.complete_finite_slot(dp_id).await {
                                 DataplaneEvents::obligation_executed(
                                     self.events.as_ref(),
@@ -1544,8 +1616,12 @@ impl HttpDataProxy {
                                 self.emit_completed(dataplane);
                             }
                         }
-                        _ => {}
+                        _ => {
+                            self.tracker.record_success(dp_id).await;
+                        }
                     }
+                } else {
+                    self.tracker.record_success(dp_id).await;
                 }
                 Self::relay_response(res)
             }
@@ -1785,70 +1861,15 @@ impl HttpDataProxy {
         };
         Self::redact_parsed(&mut parsed)
     }
-}
 
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
+    fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+        if a.len() != b.len() {
+            return false;
+        }
+        let mut diff = 0u8;
+        for (&x, &y) in a.iter().zip(b.iter()) {
+            diff |= x ^ y;
+        }
+        diff == 0
     }
-    let mut diff = 0u8;
-    for (&x, &y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
-}
-
-fn is_global_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => is_global_ipv4(v4),
-        IpAddr::V6(v6) => is_global_ipv6(v6),
-    }
-}
-
-/// Checks whether an IPv4 address is globally routable per IANA RFC 6890.
-fn is_global_ipv4(ip: Ipv4Addr) -> bool {
-    let octets = ip.octets();
-    if octets[0] == 0 {
-        return false; // 0.0.0.0/8 ("this network")
-    }
-    if ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_multicast() {
-        return false;
-    }
-    if ip.is_documentation() || ip.is_broadcast() {
-        return false;
-    }
-    if octets[0] == 100 && (octets[1] & 0b1100_0000) == 64 {
-        return false; // 100.64.0.0/10 Shared Address Space (RFC 6598)
-    }
-    if octets[0] == 192 && octets[1] == 0 && octets[2] == 0 {
-        return false; // 192.0.0.0/24 IETF Protocol Assignments
-    }
-    if octets[0] == 198 && (octets[1] & 0xfe) == 18 {
-        return false; // 198.18.0.0/15 Benchmarking
-    }
-    if octets[0] >= 240 {
-        return false; // 240.0.0.0/4 Reserved for Future Use + Broadcast
-    }
-    true
-}
-
-/// Checks whether an IPv6 address is globally routable per IANA RFC 6890.
-fn is_global_ipv6(ip: Ipv6Addr) -> bool {
-    if ip.is_unspecified() || ip.is_loopback() || ip.is_multicast() {
-        return false;
-    }
-    if let Some(v4) = ip.to_ipv4_mapped() {
-        return is_global_ipv4(v4);
-    }
-    let segs = ip.segments();
-    if (segs[0] & 0xfe00) == 0xfc00 {
-        return false; // fc00::/7 Unique Local
-    }
-    if (segs[0] & 0xffc0) == 0xfe80 {
-        return false; // fe80::/10 Link-Local Unicast
-    }
-    if segs[0] == 0x2001 && segs[1] == 0x0db8 {
-        return false; // 2001:db8::/32 Documentation
-    }
-    true
 }

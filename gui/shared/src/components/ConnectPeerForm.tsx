@@ -15,15 +15,11 @@ import { connectToPeer } from "shared/src/data/orval/onboard/onboard";
 import { customInstance } from "shared/src/data/orval-mutator";
 import { outcomeFailure, reportOutcome, type AgentResponse } from "shared/src/data/agentOutcome";
 import { discoverPeer } from "shared/src/data/peerConnection";
-import {
-  blocks,
-  enterDelay,
-  fade,
-  PresentationReview,
-  Reveal,
-  type ResolvedPresentation,
-  usePresentationChoice,
-} from "shared/src/components/PresentationReview";
+import { PresentationReview } from "shared/src/components/PresentationReview";
+import { enterDelay, fade, Reveal } from "shared/src/components/ui/reveal";
+import type { ResolvedPresentation } from "shared/src/data/presentation";
+import { usePresentationChoice } from "shared/src/hooks/usePresentationChoice";
+import { blocks } from "shared/src/lib/presentation";
 
 import { useQueryClient } from "@tanstack/react-query";
 

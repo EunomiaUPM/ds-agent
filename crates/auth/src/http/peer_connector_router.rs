@@ -29,13 +29,14 @@ use ymir::data::entities::sent::{grant, verification};
 use ymir::errors::AppResult;
 use ymir::types::gnap::CallbackBody;
 use ymir::types::oauth::UserInfo;
-use ymir::types::wallet::{OidcUri, PresentationChoice};
+use ymir::types::wallet::OidcUri;
 use ymir::utils::extract_payload;
 
 use crate::entities::filters::SentGrantFilter;
 use ymir::http::PathId;
 use crate::modules::PeerConnectorModule;
 use crate::types::entities::ReachProvider;
+use crate::types::request::PresentBody;
 use crate::types::response::{ResolvedPresentation, SentGrantView};
 use common::facades::grants_facade::PeerToken;
 use common::facades::{HeldTokenRequest, PeerTokenRequest};
@@ -272,10 +273,4 @@ fn token_response(token: PeerToken) -> Response {
         PeerToken::Ready(token) => Json(token).into_response(),
         PeerToken::Pending => (StatusCode::ACCEPTED, [(RETRY_AFTER, "1")]).into_response(),
     }
-}
-
-/// What the holder chose to present.
-#[derive(serde::Deserialize)]
-pub(crate) struct PresentBody {
-    pub(crate) choice: Option<PresentationChoice>,
 }

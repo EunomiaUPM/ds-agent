@@ -20,6 +20,7 @@ import {
   cn,
   getFriendlyVCType,
 } from "@eunomia/ui";
+import { decodeJwtPayload } from "@/lib/jwt";
 import { type CredentialStatus, type EntryState, overallState } from "./credentialStatus";
 
 type Doc = Record<string, unknown>;
@@ -231,18 +232,6 @@ function SectionTitle({
       {children}
     </h4>
   );
-}
-
-/** The payload of a JWT, or `null` if it does not decode. */
-export function decodeJwtPayload(jwt: string): unknown {
-  try {
-    const base64 = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-    const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes));
-  } catch {
-    return null;
-  }
 }
 
 /** The credential inside a payload: under `vc` in a VCDM 1.1 JWT, the payload itself in 2.0. */

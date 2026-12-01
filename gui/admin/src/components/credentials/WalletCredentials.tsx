@@ -39,6 +39,7 @@ import {
   customInstance,
   useLink,
 } from "@eunomia/ui";
+import { discoverGaiaServices } from "@/data/gaia";
 import { CredentialStatusBadge, CredentialView } from "./CredentialView";
 import { type CredentialStatus, statusEntries, useStatusLists } from "./credentialStatus";
 
@@ -63,6 +64,7 @@ interface VcsResponse {
 }
 
 const REGISTRATION_TYPES = [
+  "gx:CountryCompanyNumber",
   "gx:EORI",
   "gx:EUID",
   "gx:LeiCode",
@@ -96,15 +98,26 @@ function vcHasAny(vcs: WalletVcRecord[], targets: string[]): boolean {
   });
 }
 
+/** What came of presenting to a Gaia-X Dispatcher: the credential, or where it sends the holder. */
+export type DispatcherOutcome = { received: boolean; redirect_uri?: string };
+
+export type DispatcherReviewProps = {
+  uri: string;
+  onPresented: (outcome: DispatcherOutcome) => Promise<void>;
+};
+
 export interface WalletCredentialsProps {
   /** Whether to show the Gaia-X 4-step compliance pipeline; defaults to true */
   showGaiaCompliance?: boolean;
+  /** Reviews a Gaia-X Dispatcher's request and presents to it; without it the Dispatcher is not offered. */
+  DispatcherReview?: React.ComponentType<DispatcherReviewProps>;
   /** Route builder for requesting a VC from an authority; defaults to `/authority/new?recommended=...` */
   requestVcHref?: (recommended: string) => string;
 }
 
 export function WalletCredentials({
   showGaiaCompliance = true,
+  DispatcherReview,
   requestVcHref = (rec) => `/authority/new?recommended=${encodeURIComponent(rec)}`,
 }: WalletCredentialsProps = {}) {
   const queryClient = useQueryClient();
@@ -201,6 +214,7 @@ export function WalletCredentials({
             onClose={() => setComplianceOpen(false)}
             eunomiaHref={requestVcHref(RECOMMENDED_COMPLIANCE_VC)}
             onReceived={refreshWallet}
+            DispatcherReview={DispatcherReview}
           />
         </PageSection>
       )}
@@ -547,53 +561,27 @@ const CHANNELS: Array<{
   },
 ];
 
-/** A Gaia-X compliance service that a known authority advertises in its DID document. */
-type GaiaService = { name: string; endpoint: string };
-
-/** `host.docker.internal` does not resolve in the browser; it fetches through 127.0.0.1. */
-const browserHost = (url: string): string =>
-  url.replace(/(^https?:\/\/)host\.docker\.internal/, "$1127.0.0.1");
-
-/** The `GaiaXCompliance` services in the DID documents of the known authorities. */
-async function discoverGaiaServices(): Promise<GaiaService[]> {
-  const res = await customInstance<{
-    status: number;
-    data: { items?: { participant_id: string; participant_nick?: string; base_url?: string }[] };
-  }>("/mates/all?type=Authority&limit=100", { method: "GET" });
-  const authorities = (res.data?.items ?? []).filter((a) => a.base_url);
-  const found = await Promise.all(
-    authorities.map(async (a) => {
-      try {
-        const base = browserHost((a.base_url ?? "").replace(/\/$/, ""));
-        const doc = await fetch(`${base}/.well-known/did.json`).then((r) => r.json());
-        return ((doc.service ?? []) as { type: string; serviceEndpoint: string }[])
-          .filter((s) => s.type === "GaiaXCompliance")
-          .map((s) => ({ name: a.participant_nick || a.participant_id, endpoint: s.serviceEndpoint }));
-      } catch {
-        return [];
-      }
-    }),
-  );
-  return found.flat();
-}
-
 /** Where to get the compliance credential: our clearing house, or a Gaia-X one by POST or OID. */
 const ComplianceDialog = ({
   open,
   onClose,
   eunomiaHref,
   onReceived,
+  DispatcherReview,
 }: {
   open: boolean;
   onClose: () => void;
   eunomiaHref: string;
   onReceived: () => Promise<unknown>;
+  DispatcherReview?: React.ComponentType<DispatcherReviewProps>;
 }) => {
   const Link = useLink();
   const [channel, setChannel] = useState<ComplianceChannel>("eunomia");
   const [url, setUrl] = useState("");
   const [vcid, setVcid] = useState("");
   const [uri, setUri] = useState("");
+  /** The Dispatcher request under review. */
+  const [reviewUri, setReviewUri] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   const { data: gaiaServices = [] } = useQuery({
     queryKey: ["gaia-compliance-services"],
@@ -604,6 +592,10 @@ const ComplianceDialog = ({
   useEffect(() => {
     if (url === "" && gaiaServices.length > 0) setUrl(gaiaServices[0].endpoint);
   }, [gaiaServices, url]);
+  useEffect(() => {
+    if (!open) setReviewUri(null);
+  }, [open]);
+  const channels = CHANNELS.filter(({ id }) => id !== "dispatcher" || DispatcherReview);
 
   const ready =
     channel === "direct" ? url.trim() !== "" : channel === "dispatcher" ? uri.trim() !== "" : true;
@@ -611,25 +603,11 @@ const ComplianceDialog = ({
   const send = async () => {
     setIsSending(true);
     try {
-      if (channel === "direct") {
-        await customInstance("/gaia/compliance", {
-          method: "POST",
-          data: { url: url.trim(), vcid: vcid.trim() || undefined },
-        });
-        toast.success("Compliance credential received");
-      } else {
-        const res = await customInstance<{
-          status: number;
-          data: { received: boolean; redirect_uri?: string };
-        }>("/gaia/dispatcher", { method: "POST", data: { uri: uri.trim() } });
-        if (res.data?.received) {
-          toast.success("Compliance credential received");
-        } else if (res.data?.redirect_uri) {
-          toast.info(`Presented. The Dispatcher continues at ${res.data.redirect_uri}`);
-        } else {
-          toast.info("Presented. The Dispatcher sent no credential offer");
-        }
-      }
+      await customInstance("/gaia/compliance", {
+        method: "POST",
+        data: { url: url.trim(), vcid: vcid.trim() || undefined },
+      });
+      toast.success("Compliance credential received");
       await onReceived();
       onClose();
     } catch (err) {
@@ -637,6 +615,18 @@ const ComplianceDialog = ({
     } finally {
       setIsSending(false);
     }
+  };
+
+  const presented = async (outcome: DispatcherOutcome) => {
+    if (outcome.received) {
+      toast.success("Compliance credential received");
+    } else if (outcome.redirect_uri) {
+      toast.info(`Presented. The Dispatcher continues at ${outcome.redirect_uri}`);
+    } else {
+      toast.info("Presented. The Dispatcher sent no credential offer");
+    }
+    await onReceived();
+    onClose();
   };
 
   return (
@@ -650,7 +640,7 @@ const ComplianceDialog = ({
         </DialogHeader>
 
         <div className="grid gap-2 py-2">
-          {CHANNELS.map(({ id, icon: Icon, title, text }) => (
+          {channels.map(({ id, icon: Icon, title, text }) => (
             <button
               key={id}
               type="button"
@@ -711,16 +701,22 @@ const ComplianceDialog = ({
             </div>
           </div>
         )}
-        {channel === "dispatcher" && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Presentation request
-            </label>
-            <Input
-              value={uri}
-              onChange={(e) => setUri(e.target.value)}
-              placeholder="openid4vp://?client_id=...&request_uri=..."
-            />
+        {channel === "dispatcher" && DispatcherReview && (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Presentation request
+              </label>
+              <Input
+                value={uri}
+                onChange={(e) => {
+                  setUri(e.target.value);
+                  setReviewUri(null);
+                }}
+                placeholder="openid4vp://?client_id=...&request_uri=..."
+              />
+            </div>
+            {reviewUri && <DispatcherReview uri={reviewUri} onPresented={presented} />}
           </div>
         )}
 
@@ -735,6 +731,12 @@ const ComplianceDialog = ({
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
+          ) : channel === "dispatcher" ? (
+            !reviewUri && (
+              <Button onClick={() => setReviewUri(uri.trim())} disabled={!ready}>
+                Review
+              </Button>
+            )
           ) : (
             <Button onClick={send} disabled={!ready || isSending}>
               {isSending ? (

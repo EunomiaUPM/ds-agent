@@ -1,7 +1,7 @@
 // TODO: move to @eunomia/ui (ymir/ui). Duplicated in heimdall/react and ds-agent/gui/admin under
 // src/components/credentials: keep both copies identical until then.
 import { type UseQueryResult, useQueries } from "@tanstack/react-query";
-import { decodeJwtPayload } from "./CredentialView";
+import { decodeJwtPayload } from "@/lib/jwt";
 
 /** How long a downloaded status list counts as fresh before it is checked again. */
 const STALE_MS = 30_000;

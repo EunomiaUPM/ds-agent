@@ -56,6 +56,8 @@ pub enum RotationOutcome {
 pub enum VerifierCheck {
     /// Signed by the DID of the peer.
     Verified { did: String },
+    /// Signed by `did`, with no peer to check it against (a Gaia-X Dispatcher).
+    Signed { did: String },
     /// Signed by another DID: never presented to.
     Mismatch { did: String },
     /// Unsigned, but answered to the host the grant was sent to.

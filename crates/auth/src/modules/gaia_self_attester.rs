@@ -17,7 +17,8 @@
 
 use crate::services::{HasGaiaSelfAttester, MayHaveEventBus};
 use crate::types::events::GaiaIssuedEvent;
-use crate::types::gaia::{ComplianceForm, DispatcherOutcome};
+use crate::types::gaia::{ComplianceForm, DispatcherOutcome, DispatcherPresent};
+use crate::types::response::{ResolvedPresentation, VerifierCheck};
 use async_trait::async_trait;
 use serde_json::Value;
 use ymir::data::entities::wallet::vc;
@@ -27,6 +28,7 @@ use ymir::services::{HasIssuer, HasWallet};
 use ymir::types::issuance::VcBody;
 use ymir::types::oauth::{RoleTrait, UserInfo};
 use ymir::types::vcs::VcType;
+use ymir::types::verification::VerifierProof;
 use ymir::types::wallet::ComplianceRequest;
 
 /// Issuing this participant's own Gaia-X credentials.
@@ -91,12 +93,48 @@ pub trait GaiaSelfAttesterModule:
         Ok(stored)
     }
 
-    /// Gaia-X compliance through a Dispatcher: presents to its OID4VP request `uri` and, if it
-    /// answers with a credential offer, claims it. Any other next step goes back to the caller.
+    /// A Dispatcher's OID4VP request `uri`, unanswered: who signs it and what the wallet would
+    /// present.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn present_to_dispatcher(&self, user: &UserInfo, uri: &str) -> Outcome<DispatcherOutcome> {
+    async fn resolve_dispatcher(&self, user: &UserInfo, uri: &str) -> Outcome<ResolvedPresentation> {
         user.require_root()?;
-        let next = self.wallet().process_oid4vp(uri).await?;
+        let request = match self.wallet().resolve_oid4vp(uri).await {
+            Ok(request) => request,
+            Err(e @ Errors::SecurityError { .. }) => {
+                return Ok(ResolvedPresentation {
+                    uri: uri.to_string(),
+                    request: None,
+                    verifier: VerifierCheck::Untrusted { reason: e.reason().to_string() },
+                    preview: None,
+                })
+            }
+            Err(e) => return Err(e),
+        };
+        let verifier = match &request.verifier {
+            VerifierProof::SignedBy { did } => VerifierCheck::Signed { did: did.clone() },
+            VerifierProof::Unsigned => VerifierCheck::Unsigned,
+        };
+        let preview = match self.wallet().preview_oid4vp(uri).await {
+            Ok(preview) => Some(preview),
+            Err(e) => {
+                e.log();
+                None
+            }
+        };
+        Ok(ResolvedPresentation { uri: uri.to_string(), request: Some(request), verifier, preview })
+    }
+
+    /// Gaia-X compliance through a Dispatcher: presents to its OID4VP request the credentials the
+    /// holder chose (the wallet's own without a choice) and, if it answers with a credential
+    /// offer, claims it. Any other next step goes back to the caller.
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn present_to_dispatcher(
+        &self,
+        user: &UserInfo,
+        present: DispatcherPresent,
+    ) -> Outcome<DispatcherOutcome> {
+        user.require_root()?;
+        let next = self.wallet().present_oid4vp(&present.uri, present.choice).await?;
         match next {
             Some(offer) if is_credential_offer(&offer) => {
                 self.wallet().process_oid4vci(&offer).await?;

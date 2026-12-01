@@ -30,7 +30,7 @@ use ymir::types::wallet::OidcUri;
 use ymir::utils::extract_payload;
 
 use crate::entities::filters::SentGrantFilter;
-use crate::http::peer_connector_router::PresentBody;
+use crate::types::request::PresentBody;
 use crate::modules::VcRequesterModule;
 use crate::types::response::ResolvedPresentation;
 use crate::types::entities::ReachAuthority;

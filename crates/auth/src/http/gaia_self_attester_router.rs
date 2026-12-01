@@ -27,7 +27,8 @@ use ymir::errors::AppResult;
 use ymir::types::oauth::UserInfo;
 use ymir::types::wallet::OidcUri;
 
-use crate::types::gaia::{ComplianceForm, DispatcherOutcome};
+use crate::types::gaia::{ComplianceForm, DispatcherOutcome, DispatcherPresent};
+use crate::types::response::ResolvedPresentation;
 
 /// Routes of the Gaia-X self-attestation.
 pub struct GaiaSelfAttesterRouter {
@@ -49,6 +50,7 @@ impl GaiaSelfAttesterRouter {
             .route(gaia::GENERATE, post(Self::generate))
             .route(gaia::COMPLIANCE, post(Self::compliance))
             .route(gaia::DISPATCHER, post(Self::dispatcher))
+            .route(gaia::DISPATCHER_RESOLVE, post(Self::resolve_dispatcher))
             .with_state(self.gaia)
     }
 
@@ -71,11 +73,20 @@ impl GaiaSelfAttesterRouter {
         Ok(Json(gaia.request_compliance(&user, form).await?))
     }
 
-    async fn dispatcher(
+    async fn resolve_dispatcher(
         State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
         user: UserInfo,
         Json(payload): Json<OidcUri>,
+    ) -> AppResult<Json<ResolvedPresentation>> {
+        Ok(Json(gaia.resolve_dispatcher(&user, &payload.uri).await?))
+    }
+
+    /// Body: `{ "uri", "choice"? }`; without a choice the wallet chooses.
+    async fn dispatcher(
+        State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
+        user: UserInfo,
+        Json(present): Json<DispatcherPresent>,
     ) -> AppResult<Json<DispatcherOutcome>> {
-        Ok(Json(gaia.present_to_dispatcher(&user, &payload.uri).await?))
+        Ok(Json(gaia.present_to_dispatcher(&user, present).await?))
     }
 }

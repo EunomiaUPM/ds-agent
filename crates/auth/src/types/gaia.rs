@@ -18,6 +18,7 @@
 //! Requests and answers of the Gaia-X compliance actions.
 
 use serde::{Deserialize, Serialize};
+use ymir::types::wallet::PresentationChoice;
 
 /// A Gaia-X compliance service to POST the presentation to, and the id of the credential to issue.
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -25,6 +26,15 @@ pub struct ComplianceForm {
     pub url: String,
     #[serde(default)]
     pub vcid: Option<String>,
+}
+
+/// A Dispatcher's OID4VP request and what the holder chose to present; without a choice the
+/// wallet chooses.
+#[derive(Deserialize, Debug, Clone)]
+pub struct DispatcherPresent {
+    pub uri: String,
+    #[serde(default)]
+    pub choice: Option<PresentationChoice>,
 }
 
 /// What came of presenting to a Gaia-X Dispatcher: the credential, or where it sends the holder.

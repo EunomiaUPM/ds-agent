@@ -1209,14 +1209,15 @@ paths:
       operationId: presentToGaiaDispatcher
       summary: Answer a Gaia-X Dispatcher presentation request
       description: |
-        Presents to the openid4vp request the Dispatcher shows and, when it answers with a
-        credential offer, claims the credential. Root only.
+        Presents to the openid4vp request the Dispatcher shows the credentials chosen (the
+        wallet's own without a `choice`) and, when it answers with a credential offer, claims
+        the credential. Root only.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OidcUri'
+              $ref: '#/components/schemas/GaiaDispatcherPresent'
       responses:
         '200':
           description: Presented
@@ -1230,6 +1231,30 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/v1/gaia/dispatcher/resolve:
+    post:
+      tags:
+      - Gaia Self-Attester
+      operationId: resolveGaiaDispatcher
+      summary: Resolve a Gaia-X Dispatcher presentation request, without answering it
+      description: Who signs the request and what the wallet would present. Root only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OidcUri'
+      responses:
+        '200':
+          description: The request, who signs it and what the wallet would present
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolvedPresentation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/gate/access:
     post:
       tags: *id004
@@ -1804,6 +1829,18 @@ components:
         vcid:
           type: string
           description: Id of the credential to issue; a new urn:uuid when absent
+    GaiaDispatcherPresent:
+      type: object
+      description: A Dispatcher's openid4vp request and what the holder chose to present.
+      required:
+      - uri
+      properties:
+        uri:
+          type: string
+          examples:
+          - openid4vp://?request_uri=...
+        choice:
+          $ref: '#/components/schemas/PresentationChoice'
     GaiaDispatcherOutcome:
       type: object
       required:
@@ -1832,7 +1869,8 @@ components:
           - 'null'
         verifier:
           type: object
-          description: Who asks, checked against the peer or the authority.
+          description: Who asks, checked against the peer or the authority (`signed` when there is
+            none to check it against, as with a Gaia-X Dispatcher).
           required:
           - state
           properties:
@@ -1840,6 +1878,7 @@ components:
               type: string
               enum:
               - verified
+              - signed
               - mismatch
               - same_origin
               - unsigned

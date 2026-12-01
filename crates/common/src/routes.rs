@@ -106,6 +106,7 @@ pub mod auth {
         pub const GENERATE: &str = "/generate";
         pub const COMPLIANCE: &str = "/compliance";
         pub const DISPATCHER: &str = "/dispatcher";
+        pub const DISPATCHER_RESOLVE: &str = "/dispatcher/resolve";
     }
 
     /// API documentation; its routes are ymir's ([`ymir::http::routes::openapi`]).

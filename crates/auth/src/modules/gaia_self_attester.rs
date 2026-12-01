@@ -17,19 +17,31 @@
 
 use crate::services::{HasGaiaSelfAttester, MayHaveEventBus};
 use crate::types::events::GaiaIssuedEvent;
-use crate::types::gaia::{ComplianceForm, DispatcherOutcome, DispatcherPresent};
+use crate::types::gaia::{
+    ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome, DispatcherPresent,
+    NotaryForm,
+};
 use crate::types::response::{ResolvedPresentation, VerifierCheck};
 use async_trait::async_trait;
 use serde_json::Value;
 use ymir::data::entities::wallet::vc;
-use ymir::errors::{Errors, Outcome};
+use axum::http::{HeaderMap, StatusCode};
+use axum::http::header::ACCEPT;
+use url::Url;
+use uuid::Uuid;
+use ymir::capabilities::Verifier;
+use ymir::errors::{BadFormat, Errors, Outcome, PetitionFailure};
+use ymir::types::jwt::Jwt;
+use ymir::types::vcs::VcPayload;
+use ymir::services::client::ClientTrait;
+use ymir::utils::{ParseHeaderExt, ResponseExt, protocol_client};
 use ymir::oauth::Owner;
 use ymir::services::{HasIssuer, HasWallet};
 use ymir::types::issuance::VcBody;
 use ymir::types::oauth::{RoleTrait, UserInfo};
 use ymir::types::vcs::VcType;
 use ymir::types::verification::VerifierProof;
-use ymir::types::wallet::ComplianceRequest;
+use ymir::types::wallet::{ComplianceRequest, OidcUri};
 
 /// Issuing this participant's own Gaia-X credentials.
 #[async_trait]
@@ -91,6 +103,83 @@ pub trait GaiaSelfAttesterModule:
         let stored = self.wallet().request_compliance(&request).await?;
         self.compliance_event(&stored).await;
         Ok(stored)
+    }
+
+    /// A registration number credential from the Gaia-X Notary at `form.url`, stored in the wallet.
+    /// The Notary checks that the number exists, not that it belongs to this participant.
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn request_notary(&self, user: &UserInfo, form: NotaryForm) -> Outcome<vc::Model> {
+        user.require_root()?;
+        let vcid = form
+            .vcid
+            .filter(|vcid| !vcid.trim().is_empty())
+            .unwrap_or_else(|| format!("urn:uuid:{}", Uuid::new_v4()));
+        let base = form.url.trim().trim_end_matches('/');
+        let invalid = || Errors::format(BadFormat::Received, "Invalid notary URL", None);
+        let mut url = Url::parse(&format!("{base}/registration-numbers/{}/", form.kind.path()))
+            .map_err(|_| invalid())?;
+        url.path_segments_mut()
+            .map_err(|_| invalid())?
+            .pop_if_empty()
+            .push(form.number.trim());
+        url.query_pairs_mut()
+            .append_pair("vcId", &vcid)
+            .append_pair("subjectId", &format!("{vcid}#cs"));
+
+        // The Notary asks VIES, GLEIF or OpenCorporates before answering.
+        let body = get_text(url.as_str(), "application/vc+jwt", "Notary").await?;
+        let jwt = body.trim().to_string();
+        let issued = Verifier::verify_enveloped(Jwt::<VcPayload>::parse(&jwt)?, None).await?;
+        let is_number = issued
+            .claims()
+            .vc_doc()
+            .specialized_type()
+            .is_some_and(|t| t.is_legal_registration_number());
+        if !is_number {
+            return Err(Errors::forbidden("The notary did not issue a registration number", None));
+        }
+        let stored = self.wallet().store_vc(vc::Plan { vc_body: VcBody::Jwt(jwt) }).await?;
+        self.compliance_event(&stored).await;
+        Ok(stored)
+    }
+
+    /// The compliance extensions (trust scopes) of the Gaia-X Dispatcher at `url`.
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn dispatcher_extensions(
+        &self,
+        user: &UserInfo,
+        url: &str,
+    ) -> Outcome<Vec<DispatcherExtension>> {
+        user.require_root()?;
+        let base = url.trim().trim_end_matches('/');
+        let url = format!("{base}/api/ecosystem-compliance/extensions");
+        let body = get_text(&url, "application/json", "Dispatcher").await?;
+        Ok(serde_json::from_str(&body)?)
+    }
+
+    /// The OID4VP request a Gaia-X Dispatcher makes for `form.trust_scope`, to review and present.
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn authorize_dispatcher(
+        &self,
+        user: &UserInfo,
+        form: DispatcherAuthorize,
+    ) -> Outcome<OidcUri> {
+        user.require_root()?;
+        let base = form.url.trim().trim_end_matches('/');
+        let mut url = Url::parse(&format!("{base}/oid4vp/authorize"))
+            .map_err(|_| Errors::format(BadFormat::Received, "Invalid Dispatcher URL", None))?;
+        let vcid = form
+            .vcid
+            .filter(|vcid| !vcid.trim().is_empty())
+            .unwrap_or_else(|| format!("urn:uuid:{}", Uuid::new_v4()));
+        url.query_pairs_mut()
+            .append_pair("trustScope", &form.trust_scope)
+            .append_pair("vcid", &vcid);
+        if let Some(level) = form.compliance_level.filter(|l| !l.is_empty()) {
+            url.query_pairs_mut().append_pair("complianceLevel", &level);
+        }
+        let uri = get_text(url.as_str(), "text/plain", "Dispatcher").await?;
+        Ok(OidcUri { uri: uri.trim().to_string() })
     }
 
     /// A Dispatcher's OID4VP request `uri`, unanswered: who signs it and what the wallet would
@@ -168,6 +257,34 @@ pub trait GaiaSelfAttesterModule:
             &payload
         );
     }
+}
+
+/// The body of a GET to a Gaia-X service (`who`), or its refusal with the `message` it gives.
+async fn get_text(url: &str, accept: &str, who: &str) -> Outcome<String> {
+    let mut headers = HeaderMap::new();
+    headers.insert(ACCEPT, accept.parse_header()?);
+    // A 5xx comes back as an error before we can read it; both are told the same way.
+    let res = protocol_client().get(url, Some(headers)).await.map_err(|e| match &e {
+        Errors::PetitionError { failure: PetitionFailure::HttpStatus(status), reason, .. } => {
+            refused(who, reason, *status)
+        }
+        _ => e,
+    })?;
+    let status = res.status();
+    let body = res.parse_text().await?;
+    if !status.is_success() {
+        return Err(refused(who, &body, status));
+    }
+    Ok(body)
+}
+
+/// A Gaia-X service's refusal, with the `message` of its body.
+fn refused(who: &str, body: &str, status: StatusCode) -> Errors {
+    let reason = serde_json::from_str::<Value>(body)
+        .ok()
+        .and_then(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
+        .unwrap_or_else(|| format!("it answered {status}"));
+    Errors::forbidden(format!("{who} refused: {reason} ({status})"), None)
 }
 
 /// Whether `uri` is an OpenID4VCI credential offer (by value or by reference).

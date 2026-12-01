@@ -4234,6 +4234,93 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /gaia/notary:
+    post:
+      tags:
+      - Gaia
+      operationId: requestGaiaNotary
+      summary: Ask a Gaia-X Notary for a registration number credential
+      description: |
+        The Notary checks that the number exists (VIES, GLEIF, the EORI service or
+        OpenCorporates), not that it belongs to this participant. The credential is verified
+        and stored in the wallet. Root only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GaiaNotaryForm'
+      responses:
+        '200':
+          description: The registration number credential, stored in the wallet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletCredential'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /gaia/dispatcher/extensions:
+    get:
+      tags:
+      - Gaia
+      operationId: listGaiaDispatcherExtensions
+      summary: List the trust scopes of a Gaia-X Dispatcher
+      description: Its compliance extensions, as the Dispatcher's /api/ecosystem-compliance/extensions lists them. Root only.
+      parameters:
+      - name: url
+        in: query
+        required: true
+        description: Base URL of the Dispatcher
+        schema:
+          type: string
+          examples:
+          - https://compliance-dispatcher.lab.gaia-x.eu/development
+      responses:
+        '200':
+          description: One entry per extension
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GaiaDispatcherExtension'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /gaia/dispatcher/authorize:
+    post:
+      tags:
+      - Gaia
+      operationId: authorizeGaiaDispatcher
+      summary: Get a Gaia-X Dispatcher's presentation request for a trust scope
+      description: The openid4vp:// request the Dispatcher makes for the trust scope (and level), to review and present. Root only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GaiaDispatcherAuthorize'
+      responses:
+        '200':
+          description: The request, as `{ uri }`
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - uri
+                properties:
+                  uri:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /gaia/dispatcher:
     post:
       tags:
@@ -12600,6 +12687,71 @@ components:
           description: Compliance service that takes the presentation by POST
           examples:
           - https://compliance.lab.gaia-x.eu/main/api/credential-offers/standard-compliance
+        vcid:
+          type: string
+          description: Id of the credential to issue; a new urn:uuid when absent
+    GaiaNotaryForm:
+      type: object
+      required:
+      - url
+      - kind
+      - number
+      properties:
+        url:
+          type: string
+          description: Base URL of the Gaia-X Notary
+          examples:
+          - https://registrationnumber.notary.lab.gaia-x.eu/v2
+        kind:
+          type: string
+          enum:
+          - vat-id
+          - lei-code
+          - eori
+          - tax-id
+          - country-company-number
+        number:
+          type: string
+          examples:
+          - ESQ2818015F
+        vcid:
+          type: string
+          description: Id of the credential to issue; a new urn:uuid when absent
+    GaiaDispatcherExtension:
+      type: object
+      required:
+      - trustScope
+      - oid4vc
+      properties:
+        trustScope:
+          type: string
+          examples:
+          - SILLY_GOOSE_COMPLIANCE
+        name:
+          type: string
+        complianceLevels:
+          type: array
+          description: Absent or null when it takes any
+          items:
+            type: string
+        oid4vc:
+          type: boolean
+          description: Whether it can be reached by OID4VP and OID4VCI
+    GaiaDispatcherAuthorize:
+      type: object
+      required:
+      - url
+      - trust_scope
+      properties:
+        url:
+          type: string
+          examples:
+          - https://compliance-dispatcher.lab.gaia-x.eu/development
+        trust_scope:
+          type: string
+        compliance_level:
+          type: string
+          description: For extensions with levels, such as Loire's standard-compliance
         vcid:
           type: string
           description: Id of the credential to issue; a new urn:uuid when absent

@@ -105,8 +105,11 @@ pub mod auth {
         pub const PREFIX: &str = "/gaia";
         pub const GENERATE: &str = "/generate";
         pub const COMPLIANCE: &str = "/compliance";
+        pub const NOTARY: &str = "/notary";
         pub const DISPATCHER: &str = "/dispatcher";
         pub const DISPATCHER_RESOLVE: &str = "/dispatcher/resolve";
+        pub const DISPATCHER_EXTENSIONS: &str = "/dispatcher/extensions";
+        pub const DISPATCHER_AUTHORIZE: &str = "/dispatcher/authorize";
     }
 
     /// API documentation; its routes are ymir's ([`ymir::http::routes::openapi`]).

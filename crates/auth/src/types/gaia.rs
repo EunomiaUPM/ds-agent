@@ -28,6 +28,70 @@ pub struct ComplianceForm {
     pub vcid: Option<String>,
 }
 
+/// A registration number to ask a Gaia-X Notary for, and the id of the credential to issue.
+#[derive(Deserialize, Serialize, Debug, Clone)]
+pub struct NotaryForm {
+    pub url: String,
+    pub kind: NotaryNumber,
+    pub number: String,
+    #[serde(default)]
+    pub vcid: Option<String>,
+}
+
+/// The registration numbers a Gaia-X Notary checks, named as in its paths.
+#[derive(Deserialize, Serialize, Debug, Clone, Copy)]
+#[serde(rename_all = "kebab-case")]
+pub enum NotaryNumber {
+    VatId,
+    LeiCode,
+    Eori,
+    TaxId,
+    CountryCompanyNumber,
+}
+
+impl NotaryNumber {
+    pub fn path(&self) -> &'static str {
+        match self {
+            NotaryNumber::VatId => "vat-id",
+            NotaryNumber::LeiCode => "lei-code",
+            NotaryNumber::Eori => "eori",
+            NotaryNumber::TaxId => "tax-id",
+            NotaryNumber::CountryCompanyNumber => "country-company-number",
+        }
+    }
+}
+
+/// A compliance extension a Gaia-X Dispatcher routes to, as its `/extensions` describes it.
+#[derive(Deserialize, Serialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct DispatcherExtension {
+    pub trust_scope: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    /// `None` when the extension takes any.
+    #[serde(default)]
+    pub compliance_levels: Option<Vec<String>>,
+    #[serde(default)]
+    pub oid4vc: bool,
+}
+
+/// The Dispatcher at `url`, the extensions it lists.
+#[derive(Deserialize, Debug, Clone)]
+pub struct DispatcherQuery {
+    pub url: String,
+}
+
+/// A Dispatcher's OID4VP request to start: its trust scope and, for Loire, the level.
+#[derive(Deserialize, Debug, Clone)]
+pub struct DispatcherAuthorize {
+    pub url: String,
+    pub trust_scope: String,
+    #[serde(default)]
+    pub compliance_level: Option<String>,
+    #[serde(default)]
+    pub vcid: Option<String>,
+}
+
 /// A Dispatcher's OID4VP request and what the holder chose to present; without a choice the
 /// wallet chooses.
 #[derive(Deserialize, Debug, Clone)]

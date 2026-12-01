@@ -7319,6 +7319,7 @@ checksum = "cfe53a6657fd280eaa890a3bc59152892ffa3e30101319d168b781ed6529b049"
 [[package]]
 name = "ymir"
 version = "0.8.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=5b850337b55a007101ebfbcec769f905362c3435#5b850337b55a007101ebfbcec769f905362c3435"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -7374,6 +7375,7 @@ dependencies = [
 [[package]]
 name = "ymir-events"
 version = "0.8.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=5b850337b55a007101ebfbcec769f905362c3435#5b850337b55a007101ebfbcec769f905362c3435"
 dependencies = [
  "async-trait",
  "axum",

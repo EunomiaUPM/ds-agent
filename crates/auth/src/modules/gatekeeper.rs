@@ -437,8 +437,7 @@ pub trait GateKeeperModule:
 
         let resource_req = self.repo().resource_req().get_by_id(&grant.id).await?;
         Ok(GrantResponse::token_issued(
-            issued.final_token,
-            &resource_req,
+            resource_req.access_token(issued.final_token),
             issued.final_expires_in,
             issued.manage,
             None,
@@ -477,7 +476,7 @@ pub trait GateKeeperModule:
         let verification = self.repo().recv_verification().create(verification).await?;
         let uri = self.verifier().generate_verification_uri(&verification).await?;
         self.gate_event(&grant, "requested").await;
-        Ok(GrantResponse::pending(uri, &interaction))
+        Ok(interaction.pending_response(uri))
     }
 
     /// Checks the continuation against its interaction (the peer proves its key) and, with the
@@ -544,8 +543,7 @@ pub trait GateKeeperModule:
 
         let r#continue = self.rotate_continuation(interaction).await?;
         Ok(GrantResponse::token_issued(
-            issued.final_token,
-            &resource_req,
+            resource_req.access_token(issued.final_token),
             issued.final_expires_in,
             issued.manage,
             Some(r#continue),
@@ -592,7 +590,7 @@ pub trait GateKeeperModule:
             let verification = self.repo().recv_verification().create(verification).await?;
             let uri = self.verifier().generate_verification_uri(&verification).await?;
             self.gate_event(&grant, "modifying").await;
-            return Ok(GrantResponse::pending(uri, &round));
+            return Ok(round.pending_response(uri));
         }
 
         let resource_req = match covered {
@@ -607,8 +605,7 @@ pub trait GateKeeperModule:
         self.gate_event(&grant, "modified").await;
         let r#continue = self.rotate_continuation(interaction).await?;
         Ok(GrantResponse::token_issued(
-            issued.final_token,
-            &resource_req,
+            resource_req.access_token(issued.final_token),
             issued.final_expires_in,
             issued.manage,
             Some(r#continue),

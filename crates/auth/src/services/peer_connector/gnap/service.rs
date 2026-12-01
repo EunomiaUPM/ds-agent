@@ -43,7 +43,7 @@ use ymir::services::vault::global::VaultService;
 use ymir::services::vault::VaultTrait;
 use ymir::types::gnap::access_token::AccessToken;
 use ymir::types::gnap::grant_request::access::{AccessTokenRequest, ResourceAccess};
-use ymir::types::gnap::grant_request::interact::{FinishMethod, InteractRequest, InteractStart};
+use ymir::types::gnap::grant_request::interact::{FinishMethod, InteractStart};
 use ymir::types::gnap::grant_request::{GrantKind, GrantRequest};
 use ymir::types::gnap::grant_response::{ErrorCode, GrantResponse, GrantResponseKind};
 use ymir::types::gnap::{GrantStatus, ModifyRequest};
@@ -216,8 +216,11 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
 
         let client = self.config.get_client(&cert)?;
 
-        let grant_request =
-            GrantRequest::new_token(client, resource_req.access.clone(), interaction);
+        let grant_request = GrantRequest::new_token(
+            client,
+            resource_req.access.clone(),
+            interaction.interact_request(),
+        );
 
         let (body, body_bytes) = HttpBody::from_json_bytes(&grant_request)?;
 
@@ -260,7 +263,7 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
                 label: resource_req.label.clone(),
                 flags: resource_req.flags.clone(),
             },
-            interact: Some(InteractRequest::new(round.clone())),
+            interact: Some(round.interact_request()),
         };
         let (body, body_bytes) = HttpBody::from_json_bytes(&modify)?;
 

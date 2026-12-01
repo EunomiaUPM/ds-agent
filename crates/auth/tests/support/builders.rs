@@ -185,7 +185,7 @@ pub fn sent_verification_plan(id: &str) -> sent::verification::Plan {
 
 pub fn issued_token_response(token: &str, req: &resource_req::Model) -> GrantResponse {
     let managing = TokenManagement::new("http://peer/gate/token/m-1", BoundToken::new("managing"));
-    GrantResponse::token_issued(token, req, 3600, managing, None)
+    GrantResponse::token_issued(req.access_token(token), 3600, managing, None)
 }
 
 pub fn resource_req(id: &str) -> resource_req::Model {
@@ -375,7 +375,7 @@ pub fn grant_request() -> GrantRequest {
     GrantRequest::new_token(
         client,
         vec![ResourceAccess::datasets_of("http://me/dsp/current/catalog/datasets")],
-        &sent_interaction("g-1"),
+        sent_interaction("g-1").interact_request(),
     )
 }
 

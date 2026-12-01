@@ -149,7 +149,8 @@ impl VcRequesterTrait for VCReqService {
 
         let client = self.config.get_client(cert.data())?;
 
-        let grant_request = GrantRequest::new_vc(client, vc_type_config.clone(), interaction);
+        let grant_request =
+            GrantRequest::new_vc(client, vc_type_config.clone(), interaction.interact_request());
 
         let (body, body_bytes) = HttpBody::from_json_bytes(&grant_request)?;
 

@@ -281,7 +281,7 @@ pub fn recv_verification(id: &str, holder: Option<&str>) -> received::verificati
         grant_id: id.to_string(),
         state: "state-1".to_string(),
         nonce: "nonce".to_string(),
-        vc_type: vec![VcType::LegalPerson],
+        vc_type: vec![VcType::LegalPerson.into()],
         audience: "http://me/verify".to_string(),
         holder: holder.map(str::to_string),
         vpt: None,
@@ -296,7 +296,7 @@ pub fn recv_verification_plan(id: &str) -> received::verification::Plan {
     received::verification::Plan {
         grant_id: id.to_string(),
         audience: "http://me/verify".to_string(),
-        vc_type: vec![VcType::LegalPerson],
+        vc_type: vec![VcType::LegalPerson.into()],
     }
 }
 

@@ -231,6 +231,23 @@ impl AuthEvents {
         Self::emit_typed(sink, &ctx, &payload).await;
     }
 
+    /// Emits a credential a Gaia-X service (compliance, Notary) issued to this connector.
+    pub async fn gaia_received(sink: &dyn EventSinkTrait, credential_id: &str, vc_type: String) {
+        let payload = CredentialIssuancePayload {
+            action: IssuanceAction::Issued,
+            grant_id: "gaia-service".to_string(),
+            credential_id: credential_id.to_string(),
+            issuer_did: None,
+            holder_did: None,
+            subject_name: None,
+            vc_types: vec![vc_type],
+            issued: true,
+            format: Some("JwtVcJson".to_string()),
+        };
+        let ctx = EventContext::for_owner(Owner::connector()).with_actor(EventActor::system());
+        Self::emit_typed(sink, &ctx, &payload).await;
+    }
+
     /// Maps legacy `auth` string actions onto canonical `GrantAction` variants and details.
     pub fn map_grant_action(action: &str) -> (GrantAction, Option<String>) {
         match action {

@@ -36,6 +36,7 @@ use crate::entities::filters::SentGrantFilter;
 use ymir::http::PathId;
 use crate::modules::PeerConnectorModule;
 use crate::types::entities::ReachProvider;
+use crate::types::request::PresentBody;
 use crate::types::response::{ResolvedPresentation, SentGrantView};
 use common::facades::grants_facade::PeerToken;
 use common::facades::{HeldTokenRequest, PeerTokenRequest};
@@ -247,12 +248,15 @@ impl OnboarderRouter {
         Ok(Json(peer_connector.resolve_oid4vp(&user, &id).await?))
     }
 
+    /// Body (optional): `{ "choice": { query id: [vc id] } }`; without it the wallet chooses.
     async fn present_oid4vp(
         State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
         user: UserInfo,
         Path(id): Path<String>,
+        body: Option<Json<PresentBody>>,
     ) -> AppResult<Json<verification::Model>> {
-        Ok(Json(peer_connector.present_oid4vp(&user, &id).await?))
+        let choice = body.and_then(|Json(body)| body.choice);
+        Ok(Json(peer_connector.present_oid4vp(&user, &id, choice).await?))
     }
 
     async fn refuse_oid4vp(

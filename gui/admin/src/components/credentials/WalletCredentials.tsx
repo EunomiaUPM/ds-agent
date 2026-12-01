@@ -1,7 +1,7 @@
 // TODO: move to @eunomia/ui (ymir/ui), replacing WalletCredentialsView. Copy of that view whose
 // cards open a CredentialView. Duplicated in heimdall/react and ds-agent/gui/admin under
 // src/components/credentials: keep both copies identical until then.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -12,7 +12,9 @@ import {
   ChevronUp,
   FileJson,
   Fingerprint,
+  Globe,
   Loader2,
+  QrCode,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -23,13 +25,21 @@ import {
   Badge,
   Button,
   DATE_FORMAT,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   FormatDate,
+  Input,
   PageSection,
   Skeleton,
   cn,
   customInstance,
   useLink,
 } from "@eunomia/ui";
+import { discoverGaiaServices } from "@/data/gaia";
 import { CredentialStatusBadge, CredentialView } from "./CredentialView";
 import { type CredentialStatus, statusEntries, useStatusLists } from "./credentialStatus";
 
@@ -54,10 +64,16 @@ interface VcsResponse {
 }
 
 const REGISTRATION_TYPES = [
-  "gx:Eori",
-  "gx:Euid",
+  "gx:CountryCompanyNumber",
+  "gx:EORI",
+  "gx:EUID",
   "gx:LeiCode",
   "gx:LocalRegistrationNumber",
+  "gx:TaxID",
+  "gx:VatID",
+  // Spellings of credentials issued before the Gaia-X names.
+  "gx:Eori",
+  "gx:Euid",
   "gx:TaxId",
   "gx:VatId",
   "Eori",
@@ -65,10 +81,42 @@ const REGISTRATION_TYPES = [
   "VatId",
 ];
 const LEGAL_PERSON_TYPES = ["gx:LegalPerson", "LegalPerson"];
-const TC_TYPES = ["gx:TermsAndConditions", "TermsAndConditions"];
-const LABEL_TYPES = ["gx:LabelCredential", "LabelCredential"];
+const TC_TYPES = ["gx:Issuer"];
+const LABEL_TYPES = [
+  "gx:LabelCredential",
+  "LabelCredential",
+  "gx:ParticipantComplianceCredential",
+];
 
-const RECOMMENDED_REGISTRATION_VC = "gx_VatId_jwt_vc_json";
+/** What the agent answers; `customInstance` answers errors too, so a failed call throws its
+ *  reason here. */
+async function request<T = unknown>(
+  url: string,
+  options?: Parameters<typeof customInstance>[1],
+): Promise<T> {
+  const res = await customInstance<{ status: number; data: unknown }>(url, options);
+  if (res.status < 200 || res.status >= 300) {
+    const data = (res.data ?? {}) as { details?: string | null; message?: string | null };
+    throw new Error(data.details || data.message || `The request failed (HTTP ${res.status})`);
+  }
+  return res.data as T;
+}
+
+const LOIRE_LAB = "https://compliance.lab.gaia-x.eu/development/api/credential-offers/standard-compliance";
+const DISPATCHER_LAB = "https://compliance-dispatcher.lab.gaia-x.eu/development";
+
+/** A compliance extension a Gaia-X Dispatcher routes to. */
+type DispatcherExtension = {
+  trustScope: string;
+  name?: string | null;
+  complianceLevels?: string[] | null;
+  oid4vc: boolean;
+};
+
+const dispatcherExtensions = (url: string) =>
+  request<DispatcherExtension[]>(`/gaia/dispatcher/extensions?url=${encodeURIComponent(url)}`);
+
+const RECOMMENDED_REGISTRATION_VC = "gx_VatID_jwt_vc_json";
 const RECOMMENDED_COMPLIANCE_VC = "gx_LabelCredential_jwt_vc_json";
 
 function vcHasAny(vcs: WalletVcRecord[], targets: string[]): boolean {
@@ -78,15 +126,26 @@ function vcHasAny(vcs: WalletVcRecord[], targets: string[]): boolean {
   });
 }
 
+/** What came of presenting to a Gaia-X Dispatcher: the credential, or where it sends the holder. */
+export type DispatcherOutcome = { received: boolean; redirect_uri?: string };
+
+export type DispatcherReviewProps = {
+  uri: string;
+  onPresented: (outcome: DispatcherOutcome) => Promise<void>;
+};
+
 export interface WalletCredentialsProps {
   /** Whether to show the Gaia-X 4-step compliance pipeline; defaults to true */
   showGaiaCompliance?: boolean;
+  /** Reviews a Gaia-X Dispatcher's request and presents to it; without it the Dispatcher is not offered. */
+  DispatcherReview?: React.ComponentType<DispatcherReviewProps>;
   /** Route builder for requesting a VC from an authority; defaults to `/authority/new?recommended=...` */
   requestVcHref?: (recommended: string) => string;
 }
 
 export function WalletCredentials({
   showGaiaCompliance = true,
+  DispatcherReview,
   requestVcHref = (rec) => `/authority/new?recommended=${encodeURIComponent(rec)}`,
 }: WalletCredentialsProps = {}) {
   const queryClient = useQueryClient();
@@ -100,6 +159,9 @@ export function WalletCredentials({
   });
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [complianceOpen, setComplianceOpen] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
+  const refreshWallet = () => queryClient.invalidateQueries({ queryKey: ["wallet-vcs-custom"] });
 
   const credentials = response?.status === 200 ? response.data : [];
   const entries = credentials.map((vc) => statusEntries(vc.parsed_document));
@@ -121,7 +183,7 @@ export function WalletCredentials({
   const handleGenerateGaia = async () => {
     setIsGenerating(true);
     try {
-      await customInstance("/gaia/generate", { method: "POST" });
+      await request("/gaia/generate", { method: "POST" });
       toast.success("Gaia-X self-issued credentials generated");
       await queryClient.invalidateQueries({ queryKey: ["wallet-vcs-custom"] });
     } catch (err) {
@@ -134,7 +196,7 @@ export function WalletCredentials({
 
   const handleDeleteVc = async (id: string) => {
     try {
-      await customInstance(`/wallet/credential/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await request(`/wallet/credential/${encodeURIComponent(id)}`, { method: "DELETE" });
       toast.success("Credential deleted");
       await queryClient.invalidateQueries({ queryKey: ["wallet-vcs-custom"] });
     } catch (err) {
@@ -172,8 +234,22 @@ export function WalletCredentials({
             step={step}
             isGenerating={isGenerating}
             onGenerate={handleGenerateGaia}
-            requestVcHref={requestVcHref}
+            onRequestCompliance={() => setComplianceOpen(true)}
+            onRequestRegistration={() => setRegistrationOpen(true)}
             flags={{ hasRegistration, hasLegalPerson, hasTermsAndConditions, hasLabel }}
+          />
+          <RegistrationDialog
+            open={registrationOpen}
+            onClose={() => setRegistrationOpen(false)}
+            eunomiaHref={requestVcHref(RECOMMENDED_REGISTRATION_VC)}
+            onReceived={refreshWallet}
+          />
+          <ComplianceDialog
+            open={complianceOpen}
+            onClose={() => setComplianceOpen(false)}
+            eunomiaHref={requestVcHref(RECOMMENDED_COMPLIANCE_VC)}
+            onReceived={refreshWallet}
+            DispatcherReview={DispatcherReview}
           />
         </PageSection>
       )}
@@ -361,13 +437,15 @@ const ComplianceStepCard = ({
   step,
   isGenerating,
   onGenerate,
-  requestVcHref,
+  onRequestCompliance,
+  onRequestRegistration,
   flags,
 }: {
   step: 1 | 2 | 3 | 4;
   isGenerating: boolean;
   onGenerate: () => void;
-  requestVcHref: (recommended: string) => string;
+  onRequestCompliance: () => void;
+  onRequestRegistration: () => void;
   flags: ComplianceFlags;
 }) => {
   const wrapper = cn(
@@ -406,52 +484,85 @@ const ComplianceStepCard = ({
           step={step}
           isGenerating={isGenerating}
           onGenerate={onGenerate}
-          requestVcHref={requestVcHref}
+          onRequestCompliance={onRequestCompliance}
+          onRequestRegistration={onRequestRegistration}
         />
       </div>
 
       {step === 1 && (
         <Hint
           tone="amber"
-          text="Request a registration credential (VatId, TaxId or LeiCode) from a legal authority."
+          text="Request a registration credential (VatID, TaxID or LeiCode) from a legal authority or a Gaia-X Notary."
         />
       )}
       {step === 2 && !flags.hasLegalPerson && !flags.hasTermsAndConditions && (
         <Hint
           tone="primary"
-          text="The wallet will self-issue gx:LegalPerson and gx:TermsAndConditions on top of your registration credential."
+          text="The wallet will self-issue gx:LegalPerson and gx:Issuer (Gaia-X terms) on top of your registration credential."
         />
       )}
       {step === 3 && (
         <Hint
           tone="primary"
-          text="Ask a clearing house to issue a LabelCredential signing your self-attested data."
+          text="Ask a clearing house, ours or a Gaia-X one, to issue a compliance credential over your self-attested data."
         />
+      )}
+      {step > 1 && (
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <MinorAction onClick={onRequestRegistration}>Request another registration number</MinorAction>
+          {step >= 3 && (
+            <MinorAction onClick={onGenerate} disabled={isGenerating}>
+              Regenerate legal person and terms
+            </MinorAction>
+          )}
+          {step === 4 && (
+            <MinorAction onClick={onRequestCompliance}>Request compliance again</MinorAction>
+          )}
+        </div>
       )}
     </div>
   );
 };
 
+/** A secondary step action, as a small link. */
+const MinorAction = ({
+  onClick,
+  disabled,
+  children,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    className="underline-offset-2 hover:text-primary hover:underline disabled:opacity-50"
+  >
+    {children}
+  </button>
+);
+
 const StepCta = ({
   step,
   isGenerating,
   onGenerate,
-  requestVcHref,
+  onRequestCompliance,
+  onRequestRegistration,
 }: {
   step: 1 | 2 | 3 | 4;
   isGenerating: boolean;
   onGenerate: () => void;
-  requestVcHref: (recommended: string) => string;
+  onRequestCompliance: () => void;
+  onRequestRegistration: () => void;
 }) => {
-  const Link = useLink();
   if (step === 1) {
     return (
-      <Link to={requestVcHref(RECOMMENDED_REGISTRATION_VC)}>
-        <Button className="md:min-w-[220px]">
-          Request VC
-          <ArrowRight className="ml-2 h-4 w-4" />
-        </Button>
-      </Link>
+      <Button className="md:min-w-[220px]" onClick={onRequestRegistration}>
+        Request VC
+        <ArrowRight className="ml-2 h-4 w-4" />
+      </Button>
     );
   }
   if (step === 2) {
@@ -473,12 +584,10 @@ const StepCta = ({
   }
   if (step === 3) {
     return (
-      <Link to={requestVcHref(RECOMMENDED_COMPLIANCE_VC)}>
-        <Button className="md:min-w-[220px]">
-          Request Compliance
-          <ArrowRight className="ml-2 h-4 w-4" />
-        </Button>
-      </Link>
+      <Button className="md:min-w-[220px]" onClick={onRequestCompliance}>
+        Request Compliance
+        <ArrowRight className="ml-2 h-4 w-4" />
+      </Button>
     );
   }
   return (
@@ -486,6 +595,537 @@ const StepCta = ({
       <Check className="mr-2 h-4 w-4 text-green-500" />
       Compliance Active
     </Button>
+  );
+};
+
+type RegistrationChannel = "eunomia" | "notary";
+
+const REGISTRATION_CHANNELS: Array<{
+  id: RegistrationChannel;
+  icon: React.ElementType;
+  title: string;
+  text: string;
+}> = [
+  {
+    id: "eunomia",
+    icon: Building2,
+    title: "EUNOMIA legal authority",
+    text: "Heimdall, through a GNAP request. It checks the number is yours, against your certificate.",
+  },
+  {
+    id: "notary",
+    icon: Globe,
+    title: "Gaia-X Notary",
+    text: "It checks the number exists (VIES, GLEIF...), not that it is yours.",
+  },
+];
+
+/** The registration numbers a Gaia-X Notary checks, as named in its paths. */
+const NOTARY_NUMBERS: Array<{ kind: string; label: string; placeholder: string }> = [
+  { kind: "vat-id", label: "VAT ID", placeholder: "Country prefix and number, as in VIES" },
+  { kind: "lei-code", label: "LEI code", placeholder: "20 characters" },
+  { kind: "eori", label: "EORI", placeholder: "Country prefix and number" },
+  { kind: "tax-id", label: "Tax ID", placeholder: "Tax number" },
+  { kind: "country-company-number", label: "Company number", placeholder: "Company number" },
+];
+
+const NOTARY_LAB = "https://registrationnumber.notary.lab.gaia-x.eu/v2";
+
+/** Where to get the registration number credential: our legal authority, or a Gaia-X Notary. */
+const RegistrationDialog = ({
+  open,
+  onClose,
+  eunomiaHref,
+  onReceived,
+}: {
+  open: boolean;
+  onClose: () => void;
+  eunomiaHref: string;
+  onReceived: () => Promise<unknown>;
+}) => {
+  const Link = useLink();
+  const [channel, setChannel] = useState<RegistrationChannel>("eunomia");
+  const [kind, setKind] = useState("vat-id");
+  const [number, setNumber] = useState("");
+  const [url, setUrl] = useState(NOTARY_LAB);
+  const [isSending, setIsSending] = useState(false);
+  const ready = number.trim() !== "" && url.trim() !== "";
+
+  const send = async () => {
+    setIsSending(true);
+    try {
+      await request("/gaia/notary", {
+        method: "POST",
+        data: { url: url.trim(), kind, number: number.trim() },
+      });
+      toast.success("Registration number credential received");
+      await onReceived();
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "The notary request failed");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Request a registration number</DialogTitle>
+          <DialogDescription>
+            The credential that proves your company's number, from the issuer you choose.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-2 py-2">
+          {REGISTRATION_CHANNELS.map(({ id, icon: Icon, title, text }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setChannel(id)}
+              className={cn(
+                "flex items-start gap-3 rounded-xl border p-3 text-left transition-colors",
+                channel === id ? "border-primary bg-primary/5" : "border-ink/10 hover:bg-ink/5",
+              )}
+            >
+              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <div>
+                <p className="text-sm font-medium">{title}</p>
+                <p className="text-xs text-muted-foreground">{text}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {channel === "notary" && (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Number
+              </label>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {NOTARY_NUMBERS.map((n) => (
+                  <button
+                    key={n.kind}
+                    type="button"
+                    onClick={() => setKind(n.kind)}
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 transition-colors",
+                      kind === n.kind ? "border-primary text-primary" : "border-ink/10 hover:bg-ink/5",
+                    )}
+                  >
+                    {n.label}
+                  </button>
+                ))}
+              </div>
+              <Input
+                value={number}
+                onChange={(e) => setNumber(e.target.value)}
+                placeholder={NOTARY_NUMBERS.find((n) => n.kind === kind)?.placeholder}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Notary URL
+              </label>
+              <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={NOTARY_LAB} />
+            </div>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isSending}>
+            Cancel
+          </Button>
+          {channel === "eunomia" ? (
+            <Link to={eunomiaHref}>
+              <Button>
+                Continue
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </Link>
+          ) : (
+            <Button onClick={send} disabled={!ready || isSending}>
+              {isSending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                "Request"
+              )}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+type ComplianceChannel = "eunomia" | "direct" | "dispatcher";
+
+const CHANNELS: Array<{
+  id: ComplianceChannel;
+  icon: React.ElementType;
+  title: string;
+  text: string;
+}> = [
+  {
+    id: "eunomia",
+    icon: Building2,
+    title: "EUNOMIA clearing house",
+    text: "Heimdall, through a GNAP request.",
+  },
+  {
+    id: "direct",
+    icon: Globe,
+    title: "Compliance service (POST)",
+    text: "A POST of your credentials: Loire, a trust scope of a Dispatcher, or a clearing house your authorities advertise.",
+  },
+  {
+    id: "dispatcher",
+    icon: QrCode,
+    title: "Gaia-X Dispatcher",
+    text: "Choose a trust scope; the wallet answers the request the Dispatcher makes.",
+  },
+];
+
+/** Where to get the compliance credential: our clearing house, or a Gaia-X one by POST or OID. */
+const ComplianceDialog = ({
+  open,
+  onClose,
+  eunomiaHref,
+  onReceived,
+  DispatcherReview,
+}: {
+  open: boolean;
+  onClose: () => void;
+  eunomiaHref: string;
+  onReceived: () => Promise<unknown>;
+  DispatcherReview?: React.ComponentType<DispatcherReviewProps>;
+}) => {
+  const Link = useLink();
+  const [channel, setChannel] = useState<ComplianceChannel>("eunomia");
+  const [url, setUrl] = useState("");
+  const [vcid, setVcid] = useState("");
+  const [uri, setUri] = useState("");
+  const [pasting, setPasting] = useState(false);
+  const [dispatcherUrl, setDispatcherUrl] = useState(DISPATCHER_LAB);
+  const [trustScope, setTrustScope] = useState("");
+  const [level, setLevel] = useState("");
+  /** The Dispatcher request under review. */
+  const [reviewUri, setReviewUri] = useState<string | null>(null);
+  const [isSending, setIsSending] = useState(false);
+  const { data: extensions = [] } = useQuery({
+    queryKey: ["dispatcher-extensions", dispatcherUrl],
+    queryFn: () => dispatcherExtensions(dispatcherUrl),
+    enabled: open && channel !== "eunomia" && dispatcherUrl.trim() !== "",
+    staleTime: 60_000,
+    retry: false,
+  });
+  const scope = extensions.find((e) => e.trustScope === trustScope);
+  const { data: gaiaServices = [] } = useQuery({
+    queryKey: ["gaia-compliance-services"],
+    queryFn: discoverGaiaServices,
+    enabled: open && channel === "direct",
+    staleTime: 60_000,
+  });
+  useEffect(() => {
+    if (url === "" && gaiaServices.length > 0) setUrl(gaiaServices[0].endpoint);
+  }, [gaiaServices, url]);
+  useEffect(() => {
+    if (!open) setReviewUri(null);
+  }, [open]);
+  const channels = CHANNELS.filter(({ id }) => id !== "dispatcher" || DispatcherReview);
+
+  const ready =
+    channel === "direct"
+      ? url.trim() !== ""
+      : channel === "dispatcher"
+        ? pasting
+          ? uri.trim() !== ""
+          : !!scope && (!scope.complianceLevels?.length || level !== "")
+        : true;
+
+  /** The Dispatcher's request for the chosen trust scope, or the one pasted. */
+  const review = async () => {
+    if (pasting) return setReviewUri(uri.trim());
+    setIsSending(true);
+    try {
+      const answer = await request<{ uri: string }>("/gaia/dispatcher/authorize", {
+        method: "POST",
+        data: {
+          url: dispatcherUrl.trim(),
+          trust_scope: trustScope,
+          compliance_level: level || undefined,
+        },
+      });
+      setReviewUri(answer.uri);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "The Dispatcher did not answer");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const send = async () => {
+    setIsSending(true);
+    try {
+      await request("/gaia/compliance", {
+        method: "POST",
+        data: { url: url.trim(), vcid: vcid.trim() || undefined },
+      });
+      toast.success("Compliance credential received");
+      await onReceived();
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "The compliance request failed");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const presented = async (outcome: DispatcherOutcome) => {
+    if (outcome.received) {
+      toast.success("Compliance credential received");
+    } else if (outcome.redirect_uri) {
+      toast.info(`Presented. The Dispatcher continues at ${outcome.redirect_uri}`);
+    } else {
+      toast.info("Presented. The Dispatcher sent no credential offer");
+    }
+    await onReceived();
+    onClose();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Request compliance</DialogTitle>
+          <DialogDescription>
+            Your legal person, terms and registration number go to the clearing house you choose.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-2 py-2">
+          {channels.map(({ id, icon: Icon, title, text }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setChannel(id)}
+              className={cn(
+                "flex items-start gap-3 rounded-xl border p-3 text-left transition-colors",
+                channel === id ? "border-primary bg-primary/5" : "border-ink/10 hover:bg-ink/5",
+              )}
+            >
+              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <div>
+                <p className="text-sm font-medium">{title}</p>
+                <p className="text-xs text-muted-foreground">{text}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {channel === "direct" && (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Compliance service URL
+              </label>
+              <Input
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://compliance.lab.gaia-x.eu/main/api/credential-offers/standard-compliance"
+              />
+              {gaiaServices.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  Advertised by
+                  {gaiaServices.map((s) => (
+                    <button
+                      key={s.endpoint}
+                      type="button"
+                      onClick={() => setUrl(s.endpoint)}
+                      className={cn(
+                        "rounded-full border px-2 py-0.5 transition-colors",
+                        url === s.endpoint ? "border-primary text-primary" : "border-ink/10 hover:bg-ink/5",
+                      )}
+                    >
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                Gaia-X lab
+                {[
+                  { name: "Loire", endpoint: LOIRE_LAB },
+                  ...extensions.map((e) => ({
+                    name: `Dispatcher · ${e.name ?? e.trustScope}`,
+                    endpoint:
+                      `${DISPATCHER_LAB}/api/ecosystem-compliance/${e.trustScope}` +
+                      (e.complianceLevels?.length ? `?complianceLevel=${e.complianceLevels[0]}` : ""),
+                  })),
+                ].map((s) => (
+                  <button
+                    key={s.endpoint}
+                    type="button"
+                    onClick={() => setUrl(s.endpoint)}
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 transition-colors",
+                      url === s.endpoint ? "border-primary text-primary" : "border-ink/10 hover:bg-ink/5",
+                    )}
+                  >
+                    {s.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Credential id (optional)
+              </label>
+              <Input
+                value={vcid}
+                onChange={(e) => setVcid(e.target.value)}
+                placeholder="A new urn:uuid: when empty"
+              />
+            </div>
+          </div>
+        )}
+        {channel === "dispatcher" && DispatcherReview && (
+          <div className="flex flex-col gap-3">
+            {pasting ? (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Presentation request
+                </label>
+                <Input
+                  value={uri}
+                  onChange={(e) => {
+                    setUri(e.target.value);
+                    setReviewUri(null);
+                  }}
+                  placeholder="openid4vp://?client_id=...&request_uri=..."
+                />
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Dispatcher URL
+                  </label>
+                  <Input
+                    value={dispatcherUrl}
+                    onChange={(e) => {
+                      setDispatcherUrl(e.target.value);
+                      setTrustScope("");
+                      setReviewUri(null);
+                    }}
+                    placeholder={DISPATCHER_LAB}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Trust scope
+                  </label>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {extensions
+                      .filter((e) => e.oid4vc)
+                      .map((e) => (
+                        <button
+                          key={e.trustScope}
+                          type="button"
+                          onClick={() => {
+                            setTrustScope(e.trustScope);
+                            setLevel(e.complianceLevels?.[0] ?? "");
+                            setReviewUri(null);
+                          }}
+                          className={cn(
+                            "rounded-full border px-2 py-0.5 transition-colors",
+                            trustScope === e.trustScope
+                              ? "border-primary text-primary"
+                              : "border-ink/10 hover:bg-ink/5",
+                          )}
+                        >
+                          {e.name ?? e.trustScope}
+                        </button>
+                      ))}
+                    {extensions.length === 0 && (
+                      <span className="text-muted-foreground">No trust scopes from this Dispatcher.</span>
+                    )}
+                  </div>
+                  {!!scope?.complianceLevels?.length && (
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      {scope.complianceLevels.map((l) => (
+                        <button
+                          key={l}
+                          type="button"
+                          onClick={() => {
+                            setLevel(l);
+                            setReviewUri(null);
+                          }}
+                          className={cn(
+                            "rounded-full border px-2 py-0.5 transition-colors",
+                            level === l ? "border-primary text-primary" : "border-ink/10 hover:bg-ink/5",
+                          )}
+                        >
+                          {l}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setPasting(!pasting);
+                setReviewUri(null);
+              }}
+              className="self-start text-xs text-muted-foreground underline-offset-2 hover:text-primary hover:underline"
+            >
+              {pasting ? "Choose a trust scope instead" : "Paste a request instead"}
+            </button>
+            {reviewUri && <DispatcherReview uri={reviewUri} onPresented={presented} />}
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isSending}>
+            Cancel
+          </Button>
+          {channel === "eunomia" ? (
+            <Link to={eunomiaHref}>
+              <Button>
+                Continue
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </Link>
+          ) : channel === "dispatcher" ? (
+            !reviewUri && (
+              <Button onClick={review} disabled={!ready || isSending}>
+                {isSending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Review
+              </Button>
+            )
+          ) : (
+            <Button onClick={send} disabled={!ready || isSending}>
+              {isSending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                "Request"
+              )}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 
@@ -505,9 +1145,9 @@ function stepTitle(step: 1 | 2 | 3 | 4) {
 function stepDescription(step: 1 | 2 | 3 | 4) {
   switch (step) {
     case 1:
-      return "Pick a registration credential (VatId, TaxId, LEI, EORI, ...) from a trusted authority. This anchors your legal identity.";
+      return "Pick a registration credential (VatID, TaxID, LEI, EORI, ...) from a trusted authority. This anchors your legal identity.";
     case 2:
-      return "Generate self-signed gx:LegalPerson and gx:TermsAndConditions credentials linked to your registration credential.";
+      return "Generate self-signed gx:LegalPerson and gx:Issuer (Gaia-X terms) credentials linked to your registration credential.";
     case 3:
       return "Submit your credentials to a Gaia-X Clearing House to receive your LabelCredential.";
     case 4:

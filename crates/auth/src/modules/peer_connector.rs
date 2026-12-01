@@ -16,12 +16,13 @@
  */
 
 use crate::entities::filters::SentGrantFilter;
+use crate::modules::SentPresentationModule;
 use crate::services::{HasCallback, HasEventSink, HasPeerConnector, HasRepo};
 use crate::types::entities::ReachProvider;
 use crate::types::events::AuthEvents;
 use events::schemas::identity::VerificationAction;
 use crate::types::response::{
-    ResolvedPresentation, RotationOutcome, SentGrantView, TokenWhatResponse, VerifierCheck,
+    ResolvedPresentation, RotationOutcome, SentGrantView, TokenWhatResponse,
 };
 use crate::types::token_lifetimes::{EXPIRY_MARGIN_SECS, PENDING_GRANT_TTL_SECS};
 use async_trait::async_trait;
@@ -40,13 +41,14 @@ use ymir::types::gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus};
 use ymir::types::listing::{GrantSort, SentGrantListFilter};
 use ymir::types::oauth::{UserInfo, UserTrait};
 use ymir::types::participants::Visibility;
-use ymir::types::verification::{VerificationStatus, VerifierProof};
-use ymir::types::wallet::OidcUri;
+use ymir::types::verification::VerificationStatus;
+use ymir::types::wallet::{OidcUri, PresentationChoice};
 
 /// Onboarding with a peer through GNAP, presenting our credentials over OID4VP when asked.
 #[async_trait]
 pub trait PeerConnectorModule:
-    HasPeerConnector + HasRepo + HasCallback + HasWallet + HasEventSink + Send + Sync + 'static
+    HasPeerConnector + HasRepo + HasCallback + HasWallet + HasEventSink + SentPresentationModule
+    + Send + Sync + 'static
 {
     // ==========================================================================================
     // Sent grants: queries
@@ -319,36 +321,30 @@ pub trait PeerConnectorModule:
     async fn process_oid4vp(&self, user: &UserInfo, id: &str, payload: OidcUri) -> Outcome<verification::Model> {
         let grant = self.get_access_grant(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
-        let verification = self.repo().sent_verification().get_latest_by_grant(id).await?;
+        let verification = self.pending_at(&grant, &payload.uri).await?;
         self.manage_oid4vp(&grant, verification, &payload.uri).await
     }
 
     /// The pending presentation request of grant `id`, unanswered, with who asks for it checked.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn resolve_oid4vp(&self, user: &UserInfo, id: &str) -> Outcome<ResolvedPresentation> {
-        let (grant, verification) = self.pending_presentation(user, id).await?;
-        self.check_presentation(&grant, &verification.uri).await
+        let grant = self.get_access_grant(id).await?;
+        user.ensure_reaches(&grant.user_id, &grant.role, id)?;
+        self.resolve_pending(&grant).await
     }
 
-    /// Presents to the pending request of grant `id`, unless who asks for it is not the peer;
-    /// the verification as it ended.
+    /// Presents to the pending request of grant `id` the credentials of `choice` (the wallet's own
+    /// without it), unless who asks for it is not the peer; the verification as it ended.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn present_oid4vp(&self, user: &UserInfo, id: &str) -> Outcome<verification::Model> {
-        let (grant, mut verification) = self.pending_presentation(user, id).await?;
-        let checked = self.check_presentation(&grant, &verification.uri).await?;
-        if checked.verifier.blocks() {
-            return Err(Errors::security("The presentation request is not the peer's", None));
-        }
-        verification.status = match self.wallet().present_oid4vp(&verification.uri).await {
-            Ok(()) => VerificationStatus::Verified,
-            Err(e) => {
-                e.log();
-                verification.reason = Some(e.reason().to_string());
-                VerificationStatus::Failed
-            }
-        };
-        verification.ended_at = Some(Utc::now());
-        let verification = self.repo().sent_verification().update(verification).await?;
+    async fn present_oid4vp(
+        &self,
+        user: &UserInfo,
+        id: &str,
+        choice: Option<PresentationChoice>,
+    ) -> Outcome<verification::Model> {
+        let grant = self.get_access_grant(id).await?;
+        user.ensure_reaches(&grant.user_id, &grant.role, id)?;
+        let verification = self.present_pending(&grant, choice).await?;
         self.peer_presented_event(&grant, &verification).await;
         Ok(verification)
     }
@@ -385,12 +381,9 @@ pub trait PeerConnectorModule:
     /// Refuses the pending presentation request of grant `id`.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn refuse_oid4vp(&self, user: &UserInfo, id: &str) -> Outcome<()> {
-        let (_, mut verification) = self.pending_presentation(user, id).await?;
-        self.wallet().refuse_oid4vp(&verification.uri).await?;
-        verification.status = VerificationStatus::Refused;
-        verification.ended_at = Some(Utc::now());
-        self.repo().sent_verification().update(verification).await?;
-        Ok(())
+        let grant = self.get_access_grant(id).await?;
+        user.ensure_reaches(&grant.user_id, &grant.role, id)?;
+        self.refuse_pending(&grant).await
     }
 
     // ==========================================================================================
@@ -748,55 +741,6 @@ pub trait PeerConnectorModule:
             .await?;
         self.manage_what_resp(grant_resp, grant, round).await
     }
-
-    /// The access-token grant `id` and its pending presentation, if `user` reaches the grant.
-    async fn pending_presentation(
-        &self,
-        user: &UserInfo,
-        id: &str,
-    ) -> Outcome<(grant::Model, verification::Model)> {
-        let grant = self.get_access_grant(id).await?;
-        user.ensure_reaches(&grant.user_id, &grant.role, id)?;
-        let verification = self.repo().sent_verification().get_latest_by_grant(id).await?;
-        if verification.status != VerificationStatus::Pending {
-            return Err(Errors::missing_resource(id, "no pending presentation", None));
-        }
-        Ok((grant, verification))
-    }
-
-    /// The presentation request at `uri`, with who asks for it checked against the grant's peer.
-    async fn check_presentation(
-        &self,
-        grant: &grant::Model,
-        uri: &str,
-    ) -> Outcome<ResolvedPresentation> {
-        let request = match self.wallet().resolve_oid4vp(uri).await {
-            Ok(request) => request,
-            Err(e @ Errors::SecurityError { .. }) => {
-                return Ok(ResolvedPresentation {
-                    uri: uri.to_string(),
-                    request: None,
-                    verifier: VerifierCheck::Untrusted { reason: e.reason().to_string() },
-                })
-            }
-            Err(e) => return Err(e),
-        };
-        let verifier = match &request.verifier {
-            VerifierProof::SignedBy { did } if *did == grant.participant_id => {
-                VerifierCheck::Verified { did: did.clone() }
-            }
-            VerifierProof::SignedBy { did } => VerifierCheck::Mismatch { did: did.clone() },
-            VerifierProof::Unsigned if same_host(&request.response_uri, &grant.grant_endpoint) => {
-                VerifierCheck::SameOrigin
-            }
-            VerifierProof::Unsigned => VerifierCheck::Unsigned,
-        };
-        Ok(ResolvedPresentation {
-            uri: uri.to_string(),
-            request: Some(request),
-            verifier,
-        })
-    }
 }
 
 fn expires_within(at: Option<DateTime<Utc>>, margin: Duration, now: DateTime<Utc>) -> bool {
@@ -811,12 +755,4 @@ fn is_valid_at(at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
         Some(at) => at > now,
         None => true,
     }
-}
-
-fn same_host(a: &str, b: &str) -> bool {
-    let host = |url: &str| {
-        url.split_once("://")
-            .map(|(_, rest)| rest.split('/').next().unwrap_or_default().to_string())
-    };
-    host(a).is_some() && host(a) == host(b)
 }

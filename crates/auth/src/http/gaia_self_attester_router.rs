@@ -19,11 +19,20 @@ use std::sync::Arc;
 
 use crate::modules::GaiaSelfAttesterModule;
 use axum::extract::State;
-use axum::routing::post;
-use axum::Router;
+use axum::extract::Query;
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use common::routes::auth::gaia;
+use ymir::data::entities::wallet::vc;
 use ymir::errors::AppResult;
 use ymir::types::oauth::UserInfo;
+use ymir::types::wallet::OidcUri;
+
+use crate::types::gaia::{
+    ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome, DispatcherPresent,
+    DispatcherQuery, NotaryForm,
+};
+use crate::types::response::ResolvedPresentation;
 
 /// Routes of the Gaia-X self-attestation.
 pub struct GaiaSelfAttesterRouter {
@@ -43,6 +52,12 @@ impl GaiaSelfAttesterRouter {
     pub fn internal(self) -> Router {
         Router::new()
             .route(gaia::GENERATE, post(Self::generate))
+            .route(gaia::COMPLIANCE, post(Self::compliance))
+            .route(gaia::NOTARY, post(Self::notary))
+            .route(gaia::DISPATCHER, post(Self::dispatcher))
+            .route(gaia::DISPATCHER_RESOLVE, post(Self::resolve_dispatcher))
+            .route(gaia::DISPATCHER_EXTENSIONS, get(Self::dispatcher_extensions))
+            .route(gaia::DISPATCHER_AUTHORIZE, post(Self::authorize_dispatcher))
             .with_state(self.gaia)
     }
 
@@ -55,5 +70,54 @@ impl GaiaSelfAttesterRouter {
         user: UserInfo,
     ) -> AppResult<()> {
         gaia.generate_gaia_vcs(&user).await
+    }
+
+    async fn compliance(
+        State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
+        user: UserInfo,
+        Json(form): Json<ComplianceForm>,
+    ) -> AppResult<Json<vc::Model>> {
+        Ok(Json(gaia.request_compliance(&user, form).await?))
+    }
+
+    async fn notary(
+        State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
+        user: UserInfo,
+        Json(form): Json<NotaryForm>,
+    ) -> AppResult<Json<vc::Model>> {
+        Ok(Json(gaia.request_notary(&user, form).await?))
+    }
+
+    async fn dispatcher_extensions(
+        State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
+        user: UserInfo,
+        Query(query): Query<DispatcherQuery>,
+    ) -> AppResult<Json<Vec<DispatcherExtension>>> {
+        Ok(Json(gaia.dispatcher_extensions(&user, &query.url).await?))
+    }
+
+    async fn authorize_dispatcher(
+        State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
+        user: UserInfo,
+        Json(form): Json<DispatcherAuthorize>,
+    ) -> AppResult<Json<OidcUri>> {
+        Ok(Json(gaia.authorize_dispatcher(&user, form).await?))
+    }
+
+    async fn resolve_dispatcher(
+        State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
+        user: UserInfo,
+        Json(payload): Json<OidcUri>,
+    ) -> AppResult<Json<ResolvedPresentation>> {
+        Ok(Json(gaia.resolve_dispatcher(&user, &payload.uri).await?))
+    }
+
+    /// Body: `{ "uri", "choice"? }`; without a choice the wallet chooses.
+    async fn dispatcher(
+        State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
+        user: UserInfo,
+        Json(present): Json<DispatcherPresent>,
+    ) -> AppResult<Json<DispatcherOutcome>> {
+        Ok(Json(gaia.present_to_dispatcher(&user, present).await?))
     }
 }

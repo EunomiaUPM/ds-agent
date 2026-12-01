@@ -21,6 +21,7 @@ mod gaia_self_attester;
 mod gatekeeper;
 mod participant;
 mod peer_connector;
+mod sent_presentation;
 mod vc_requester;
 mod verifier;
 
@@ -28,5 +29,6 @@ pub use gaia_self_attester::GaiaSelfAttesterModule;
 pub use gatekeeper::GateKeeperModule;
 pub use participant::ParticipantModule;
 pub use peer_connector::PeerConnectorModule;
+pub use sent_presentation::SentPresentationModule;
 pub use vc_requester::VcRequesterModule;
 pub use verifier::VerifierModule;

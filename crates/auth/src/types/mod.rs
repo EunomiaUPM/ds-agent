@@ -19,6 +19,8 @@
 
 pub mod entities;
 pub mod events;
+pub mod gaia;
+pub mod request;
 pub mod response;
 pub mod token;
 pub mod token_lifetimes;

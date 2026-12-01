@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { GrantAccess, GrantAccessCard } from "shared/src/components/GrantAccessCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customInstance } from "shared/src/data/orval-mutator";
+import { toast } from "sonner";
 import { PageSection } from "@eunomia/ui";
 import {
   Card,
@@ -13,7 +14,7 @@ import {
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
 import * as z from "zod";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { FormatDate } from "@eunomia/ui";
 import {
   AlertCircle,
@@ -27,6 +28,7 @@ import {
   Key,
 } from "lucide-react";
 import { getFriendlyVCType } from "@eunomia/ui";
+import { presentedTypes, type Requested, requestedOptions } from "@/lib/verification";
 import { grantBadgeState, verificationBadgeState } from "shared/src/lib/grants";
 
 interface RecvGrant {
@@ -67,7 +69,8 @@ interface RecvVerification {
   id: string;
   state: string;
   nonce: string;
-  vc_type: any[];
+  /** Each requested entry: a type, types any one of which does, or `one_of` options. */
+  vc_type: Requested[];
   audience: string;
   holder?: string | null;
   vpt?: string | null;
@@ -129,7 +132,7 @@ function ReceivedRequestDetails() {
       });
       await queryClient.invalidateQueries({ queryKey });
     } catch (err) {
-      console.error(err);
+      toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       setIsProcessing(false);
     }
@@ -410,12 +413,50 @@ function ReceivedRequestDetails() {
                   {(verification.vc_type ?? []).length === 0 ? (
                     <span className="text-xs text-muted-foreground">—</span>
                   ) : (
-                    <div className="flex flex-wrap gap-1">
-                      {verification.vc_type.map((t, idx) => (
-                        <Badge key={idx} variant="role">
-                          {typeof t === "string" ? t : (Object.keys(t ?? {})[0] ?? "?")}
-                        </Badge>
-                      ))}
+                    <div className="flex flex-wrap items-center gap-1">
+                      {verification.vc_type.map((wanted, idx) => {
+                        const options = requestedOptions(wanted);
+                        if (options.length === 1) {
+                          return (
+                            <Fragment key={idx}>
+                              {options[0].map((t) => (
+                                <Badge key={t} variant="role">
+                                  {t}
+                                </Badge>
+                              ))}
+                            </Fragment>
+                          );
+                        }
+                        const shown = presentedTypes(verification.vcs);
+                        return (
+                          <span
+                            key={idx}
+                            className="inline-flex flex-wrap items-center gap-1 rounded-md border border-dashed border-ink/20 px-1.5 py-0.5"
+                          >
+                            <span className="text-xs text-muted-foreground">one of</span>
+                            {options.map((types, j) => {
+                              const met = types.every((t) => shown.includes(t));
+                              return (
+                                <span
+                                  key={j}
+                                  className={
+                                    types.length > 1
+                                      ? "inline-flex items-center gap-0.5 rounded-md border border-ink/10 p-0.5"
+                                      : "inline-flex items-center gap-0.5"
+                                  }
+                                >
+                                  {types.map((t, k) => (
+                                    <Fragment key={t}>
+                                      {k > 0 && <span className="text-xs text-muted-foreground">+</span>}
+                                      <Badge variant={met ? "role" : "outline"}>{t}</Badge>
+                                    </Fragment>
+                                  ))}
+                                </span>
+                              );
+                            })}
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
                 </DetailItem>

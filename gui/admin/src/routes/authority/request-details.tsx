@@ -30,7 +30,8 @@ import {
   CardTitle,
 } from "@eunomia/ui";
 import { FormatDate } from "@eunomia/ui";
-import { customInstance } from "shared/src/data/orval-mutator";
+import { customInstance, customInstanceRaw } from "shared/src/data/orval-mutator";
+import { PendingPresentation } from "shared/src/components/PresentationReview";
 import { reportOutcome, type AgentResponse } from "shared/src/data/agentOutcome";
 import { formatUrn, getFriendlyVCType } from "@eunomia/ui";
 import {
@@ -56,7 +57,7 @@ interface SentGrant {
   status: string;
   final_token?: string | null;
   /**
-   * Each entry is the string id of a VcTypeConfig, e.g. "gx_VatId_jwt_vc_json".
+   * Each entry is the string id of a VcTypeConfig, e.g. "gx_VatID_jwt_vc_json".
    * Comes from the backend's `impl_serde_via_str!(VcTypeConfig)`.
    */
   vc_type_config?: string[] | null;
@@ -146,7 +147,8 @@ function RequestDetailsPage() {
     if (!grant) return;
     setIsProcessing(true);
     try {
-      const res = await customInstance<AgentResponse>(`${path}/${encodeURIComponent(grant.id)}`, {
+      // Read whole: reportOutcome tells both a refusal and a failed presentation.
+      const res = await customInstanceRaw<AgentResponse>(`${path}/${encodeURIComponent(grant.id)}`, {
         method: "POST",
         data: { uri },
       });
@@ -493,42 +495,19 @@ function RequestDetailsPage() {
                 </DetailItem>
               </div>
 
-              {verification.uri &&
-                verification.status?.toLowerCase() !== "verified" &&
-                verification.status?.toLowerCase() !== "failed" && (
-                  <div className="pt-4 border-t">
-                    <DetailItem
-                      label="Verification URI (Authentication)"
-                      labelClassName="text-amber-500"
-                    >
-                      <div className="mt-2 flex flex-col sm:flex-row gap-6 items-start">
-                        <div className="p-3 bg-white rounded-lg shadow-sm border border-stroke flex-shrink-0">
-                          <QRCode value={verification.uri} size={120} />
-                        </div>
-                        <div className="flex-1 w-full space-y-3">
-                          <p className="text-xs text-muted-foreground italic">
-                            Use this QR if you need to authenticate with the authority before
-                            receiving the VC.
-                          </p>
-                          <UriDisplay uri={verification.uri} />
-                          <Button
-                            className="w-full sm:w-auto bg-amber-600 hover:bg-amber-700 text-white"
-                            size="sm"
-                            onClick={() => handleAction("/vc-request/oid4vp", verification.uri)}
-                            disabled={isProcessing}
-                          >
-                            {isProcessing ? (
-                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            ) : (
-                              <Key className="mr-2 h-4 w-4" />
-                            )}
-                            Present in Agent
-                          </Button>
-                        </div>
-                      </div>
-                    </DetailItem>
-                  </div>
-                )}
+              {grant && verification.status?.toLowerCase() === "pending" && (
+                <div className="pt-4 border-t">
+                  <DetailItem label="Presentation requested" labelClassName="text-amber-500">
+                    <div className="mt-2 max-w-md">
+                      <PendingPresentation
+                        path={`/vc-request/oid4vp/${encodeURIComponent(grant.id)}`}
+                        nick={grant.participant_nick || "The authority"}
+                        onDone={() => queryClient.invalidateQueries({ queryKey })}
+                      />
+                    </div>
+                  </DetailItem>
+                </div>
+              )}
             </CardContent>
           </Card>
         ) : interaction ? (

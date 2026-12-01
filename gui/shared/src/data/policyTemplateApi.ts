@@ -24,7 +24,7 @@ import type {
   PolicyTemplateParameterDefinition,
   TemplatePreviewDto,
 } from "./orval/model";
-import { CatalogResources } from "./catalogResources";
+import { CatalogResources, answered } from "./catalogResources";
 
 type Answer = { status: number; data: unknown };
 
@@ -49,30 +49,30 @@ export const CONTROL_POINTS: { value: ControlPoint; label: string; hint: string 
 
 export const PolicyTemplateApi = {
   async create(input: NewPolicyTemplateDto): Promise<PolicyTemplateDto> {
-    const answer = (await createPolicyTemplate(input)) as Answer;
+    const answer = await answered(createPolicyTemplate(input));
     CatalogResources.check(answer, "save the template");
     return answer.data as PolicyTemplateDto;
   },
 
   async remove(id: string, version: string): Promise<void> {
-    const answer = (await deletePolicyTemplateByIdAndVersion(id, version)) as Answer;
+    const answer = await answered(deletePolicyTemplateByIdAndVersion(id, version));
     CatalogResources.check(answer, "delete the template version");
   },
 
   async preview(request: TemplatePreviewDto): Promise<PolicyPreviewDto> {
-    const answer = (await previewPolicyTemplate(request)) as Answer;
+    const answer = await answered(previewPolicyTemplate(request));
     CatalogResources.check(answer, "preview the template");
     return answer.data as PolicyPreviewDto;
   },
 
   async previewParts(parts: PolicyPart[]): Promise<PolicyPreviewDto> {
-    const answer = (await previewOdrlPolicyComposition({ parts })) as Answer;
+    const answer = await answered(previewOdrlPolicyComposition({ parts }));
     CatalogResources.check(answer, "preview the policy");
     return answer.data as PolicyPreviewDto;
   },
 
   async compose(input: NewPolicyCompositionDto): Promise<OdrlPolicyDto> {
-    const answer = (await composeOdrlPolicy(input)) as Answer;
+    const answer = await answered(composeOdrlPolicy(input));
     CatalogResources.check(answer, "add the policy");
     return answer.data as OdrlPolicyDto;
   },

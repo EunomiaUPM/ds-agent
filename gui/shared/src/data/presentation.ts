@@ -1,4 +1,4 @@
-import { customInstance } from "shared/src/data/orval-mutator";
+import { customInstanceRaw as customInstance } from "shared/src/data/orval-mutator";
 import type { AgentResponse } from "shared/src/data/agentOutcome";
 
 /** Who asks for the presentation, as the agent checked it against the peer. */
@@ -83,4 +83,4 @@ export const presentToDispatcher = (uri: string, choice?: Choice) =>
   customInstance<{ status: number; data: DispatcherOutcome }>("/gaia/dispatcher", {
     method: "POST",
     data: { uri, choice },
-  }).then((res) => res.data);
+  });

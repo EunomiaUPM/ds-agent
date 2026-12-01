@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { GrantAccess, GrantAccessCard } from "shared/src/components/GrantAccessCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customInstance } from "shared/src/data/orval-mutator";
+import { toast } from "sonner";
 import { PageSection } from "@eunomia/ui";
 import {
   Card,
@@ -131,7 +132,7 @@ function ReceivedRequestDetails() {
       });
       await queryClient.invalidateQueries({ queryKey });
     } catch (err) {
-      console.error(err);
+      toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       setIsProcessing(false);
     }

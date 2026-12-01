@@ -30,7 +30,7 @@ import {
   CardTitle,
 } from "@eunomia/ui";
 import { FormatDate } from "@eunomia/ui";
-import { customInstance } from "shared/src/data/orval-mutator";
+import { customInstance, customInstanceRaw } from "shared/src/data/orval-mutator";
 import { PendingPresentation } from "shared/src/components/PresentationReview";
 import { reportOutcome, type AgentResponse } from "shared/src/data/agentOutcome";
 import { formatUrn, getFriendlyVCType } from "@eunomia/ui";
@@ -147,7 +147,8 @@ function RequestDetailsPage() {
     if (!grant) return;
     setIsProcessing(true);
     try {
-      const res = await customInstance<AgentResponse>(`${path}/${encodeURIComponent(grant.id)}`, {
+      // Read whole: reportOutcome tells both a refusal and a failed presentation.
+      const res = await customInstanceRaw<AgentResponse>(`${path}/${encodeURIComponent(grant.id)}`, {
         method: "POST",
         data: { uri },
       });

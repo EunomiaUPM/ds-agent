@@ -2,6 +2,7 @@
 // edits name the version they started from (`If-Match`) and errors become readable messages.
 
 import type { QueryClient } from "@tanstack/react-query";
+import { HttpError } from "./orval-mutator";
 import {
   createDataset,
   deleteDataset,
@@ -38,6 +39,16 @@ export interface LoadedDocument {
 }
 
 type Answer = { status: number; data: unknown; headers?: Headers };
+
+/** What the agent answered, also when it refused: the mutator throws a failed action. */
+export async function answered(call: Promise<unknown>): Promise<Answer> {
+  try {
+    return (await call) as Answer;
+  } catch (err) {
+    if (err instanceof HttpError) return { status: err.status, data: err.data };
+    throw err;
+  }
+}
 
 const VISIBILITY_HEADER = "Eunomia-Visibility";
 
@@ -82,13 +93,13 @@ export const CatalogResources = {
   } as Record<CatalogResourceKind, string>,
 
   async load(kind: CatalogResourceKind, id: string): Promise<LoadedDocument> {
-    const answer = (await API[kind].get(id)) as Answer;
+    const answer = await answered(API[kind].get(id));
     CatalogResources.check(answer, `load the ${CatalogResources.noun[kind]}`);
     return { doc: answer.data as DcatDocument, etag: answer.headers?.get("ETag") ?? undefined };
   },
 
   async create(kind: CatalogResourceKind, doc: DcatDocument): Promise<DcatDocument> {
-    const answer = (await API[kind].create(doc as never)) as Answer;
+    const answer = await answered(API[kind].create(doc as never));
     CatalogResources.check(answer, `create the ${CatalogResources.noun[kind]}`);
     return answer.data as DcatDocument;
   },
@@ -101,13 +112,13 @@ export const CatalogResources = {
     etag?: string,
   ): Promise<DcatDocument> {
     const options = etag ? { headers: { "If-Match": etag } } : undefined;
-    const answer = (await API[kind].update(id, doc as never, options)) as Answer;
+    const answer = await answered(API[kind].update(id, doc as never, options));
     CatalogResources.check(answer, `save the ${CatalogResources.noun[kind]}`);
     return answer.data as DcatDocument;
   },
 
   async remove(kind: CatalogResourceKind, id: string): Promise<void> {
-    const answer = (await API[kind].remove(id)) as Answer;
+    const answer = await answered(API[kind].remove(id));
     CatalogResources.check(answer, `delete the ${CatalogResources.noun[kind]}`);
   },
 
@@ -126,7 +137,7 @@ export const CatalogResources = {
     const { doc, etag } = await CatalogResources.load(kind, id);
     const headers: Record<string, string> = { [VISIBILITY_HEADER]: visibility };
     if (etag) headers["If-Match"] = etag;
-    const answer = (await API[kind].update(id, doc as never, { headers })) as Answer;
+    const answer = await answered(API[kind].update(id, doc as never, { headers }));
     CatalogResources.check(answer, `change who sees the ${CatalogResources.noun[kind]}`);
   },
 
@@ -144,12 +155,12 @@ export const CatalogResources = {
         : draft
           ? draftDistribution
           : publishDistribution;
-    const answer = (await action(id)) as Answer;
+    const answer = await answered(action(id));
     CatalogResources.check(answer, draft ? `move the ${kind} to draft` : `publish the ${kind}`);
   },
 
   async removePolicy(id: string): Promise<void> {
-    const answer = (await deleteOdrlPolicyById(id)) as Answer;
+    const answer = await answered(deleteOdrlPolicyById(id));
     CatalogResources.check(answer, "delete the policy");
   },
 

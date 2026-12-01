@@ -41,6 +41,7 @@ import {
 import { WizardDialog } from "@eunomia/ui";
 import { GlobalInfoContext } from "shared/src/context/GlobalInfoContext";
 import { customInstance } from "shared/src/data/orval-mutator";
+import { toast } from "sonner";
 import { useGetAllParticipants } from "shared/src/data/orval/participants/participants";
 
 import { formatIdentifier, getFriendlyVCType } from "@eunomia/ui";
@@ -249,7 +250,7 @@ function NewAuthorityRequest() {
 
       (navigate as any)({ to: "/authority" });
     } catch (err) {
-      console.error(err);
+      toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       setIsSubmitting(false);
     }

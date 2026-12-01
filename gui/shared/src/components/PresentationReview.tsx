@@ -490,7 +490,11 @@ export const DispatcherPresentation = ({
     nick="the Gaia-X Dispatcher"
     resolve={() => resolveDispatcher(uri)}
     present={async (choice) => {
-      await onPresented(await presentToDispatcher(uri, choice));
+      const res = await presentToDispatcher(uri, choice);
+      // A refusal is shown in the review itself.
+      const failure = outcomeFailure(res);
+      if (failure) return failure;
+      await onPresented(res.data);
       return null;
     }}
   />

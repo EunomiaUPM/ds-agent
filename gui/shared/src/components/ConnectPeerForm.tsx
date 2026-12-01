@@ -12,7 +12,7 @@ import {
 import { FormatDid } from "shared/src/components/ui/format-did";
 import { Visibility } from "shared/src/data/orval/model/visibility";
 import { connectToPeer } from "shared/src/data/orval/onboard/onboard";
-import { customInstance } from "shared/src/data/orval-mutator";
+import { customInstanceRaw as customInstance } from "shared/src/data/orval-mutator";
 import { outcomeFailure, reportOutcome, type AgentResponse } from "shared/src/data/agentOutcome";
 import { discoverPeer } from "shared/src/data/peerConnection";
 import { PresentationReview } from "shared/src/components/PresentationReview";

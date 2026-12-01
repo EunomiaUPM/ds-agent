@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@eunomia/ui";
 import { customInstance } from "shared/src/data/orval-mutator";
+import { toast } from "sonner";
 import { useFederatedCatalog } from "shared/src/data/useFederatedCatalog";
 import { DiscoveredPeer, discoverPeer } from "shared/src/data/peerConnection";
 import * as z from "zod";
@@ -148,7 +149,7 @@ function NewSentConnection() {
 
       (navigate as any)({ to: "/connections/sent" });
     } catch (err) {
-      console.error(err);
+      toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       setIsSubmitting(false);
     }

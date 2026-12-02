@@ -7318,8 +7318,8 @@ checksum = "cfe53a6657fd280eaa890a3bc59152892ffa3e30101319d168b781ed6529b049"
 
 [[package]]
 name = "ymir"
-version = "0.8.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=5b850337b55a007101ebfbcec769f905362c3435#5b850337b55a007101ebfbcec769f905362c3435"
+version = "0.9.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=34a8b0ae00149a1850d82470a5e4e51e641198fe#34a8b0ae00149a1850d82470a5e4e51e641198fe"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -7370,12 +7370,47 @@ dependencies = [
  "uuid",
  "vaultrs",
  "x509-parser",
+ "ymir-core",
+]
+
+[[package]]
+name = "ymir-core"
+version = "0.9.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=34a8b0ae00149a1850d82470a5e4e51e641198fe#34a8b0ae00149a1850d82470a5e4e51e641198fe"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64",
+ "bs58",
+ "chrono",
+ "ed25519-dalek",
+ "flate2",
+ "http",
+ "json-canon",
+ "opentelemetry",
+ "p256",
+ "pkcs8 0.11.0",
+ "rand 0.8.6",
+ "reqwest 0.13.4",
+ "rsa",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "sha2 0.10.9",
+ "tokio",
+ "tracing",
+ "tracing-opentelemetry",
+ "url",
+ "urn",
+ "uuid",
+ "x509-parser",
 ]
 
 [[package]]
 name = "ymir-events"
-version = "0.8.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=5b850337b55a007101ebfbcec769f905362c3435#5b850337b55a007101ebfbcec769f905362c3435"
+version = "0.9.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=34a8b0ae00149a1850d82470a5e4e51e641198fe#34a8b0ae00149a1850d82470a5e4e51e641198fe"
 dependencies = [
  "async-trait",
  "axum",

@@ -7319,7 +7319,7 @@ checksum = "cfe53a6657fd280eaa890a3bc59152892ffa3e30101319d168b781ed6529b049"
 [[package]]
 name = "ymir"
 version = "0.9.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=34a8b0ae00149a1850d82470a5e4e51e641198fe#34a8b0ae00149a1850d82470a5e4e51e641198fe"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=c69a1e06505294243749d28a88dfaa5b6ba4e53a#c69a1e06505294243749d28a88dfaa5b6ba4e53a"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -7376,7 +7376,7 @@ dependencies = [
 [[package]]
 name = "ymir-core"
 version = "0.9.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=34a8b0ae00149a1850d82470a5e4e51e641198fe#34a8b0ae00149a1850d82470a5e4e51e641198fe"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=c69a1e06505294243749d28a88dfaa5b6ba4e53a#c69a1e06505294243749d28a88dfaa5b6ba4e53a"
 dependencies = [
  "async-trait",
  "axum",
@@ -7410,7 +7410,7 @@ dependencies = [
 [[package]]
 name = "ymir-events"
 version = "0.9.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=34a8b0ae00149a1850d82470a5e4e51e641198fe#34a8b0ae00149a1850d82470a5e4e51e641198fe"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=c69a1e06505294243749d28a88dfaa5b6ba4e53a#c69a1e06505294243749d28a88dfaa5b6ba4e53a"
 dependencies = [
  "async-trait",
  "axum",

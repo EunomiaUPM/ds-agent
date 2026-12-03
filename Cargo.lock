@@ -7318,81 +7318,88 @@ checksum = "cfe53a6657fd280eaa890a3bc59152892ffa3e30101319d168b781ed6529b049"
 
 [[package]]
 name = "ymir"
-version = "0.9.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=c69a1e06505294243749d28a88dfaa5b6ba4e53a#c69a1e06505294243749d28a88dfaa5b6ba4e53a"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
 dependencies = [
- "arc-swap",
+ "ymir-boot",
+ "ymir-config",
+ "ymir-core",
+ "ymir-crypto",
+ "ymir-data",
+ "ymir-gaiax",
+ "ymir-gnap",
+ "ymir-http",
+ "ymir-issuer",
+ "ymir-module-loader",
+ "ymir-oauth",
+ "ymir-oid4vc",
+ "ymir-vault",
+ "ymir-vc",
+ "ymir-verifier",
+ "ymir-wallet-client",
+]
+
+[[package]]
+name = "ymir-boot"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
  "async-trait",
  "axum",
  "axum-server",
- "base64",
- "bs58",
- "bytes",
- "chrono",
  "clap",
- "ed25519-dalek",
- "flate2",
- "http",
- "json-canon",
- "json_to_table",
- "jsonschema",
- "mockall",
- "opentelemetry",
- "opentelemetry-otlp",
- "opentelemetry_sdk",
- "p256",
- "pkcs8 0.11.0",
- "prost-types",
- "rand 0.8.6",
  "redis",
- "reqwest 0.13.4",
- "rsa",
  "rustls",
  "sea-orm",
  "sea-orm-migration",
  "serde",
  "serde_json",
- "serde_norway",
- "serde_urlencoded",
- "sha2 0.10.9",
  "tokio",
  "tokio-util",
  "tonic",
  "tonic-reflection",
- "tower",
- "tower-http",
  "tracing",
- "tracing-opentelemetry",
- "tracing-subscriber",
- "url",
- "urlencoding",
  "urn",
- "uuid",
- "vaultrs",
- "x509-parser",
+ "ymir-config",
  "ymir-core",
+ "ymir-http",
+ "ymir-module-loader",
+ "ymir-vault",
+]
+
+[[package]]
+name = "ymir-config"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "http",
+ "json_to_table",
+ "serde",
+ "serde_json",
+ "serde_norway",
+ "tracing",
+ "url",
+ "uuid",
+ "ymir-core",
+ "ymir-oid4vc",
+ "ymir-vc",
 ]
 
 [[package]]
 name = "ymir-core"
-version = "0.9.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=c69a1e06505294243749d28a88dfaa5b6ba4e53a#c69a1e06505294243749d28a88dfaa5b6ba4e53a"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
 dependencies = [
+ "arc-swap",
  "async-trait",
  "axum",
  "base64",
- "bs58",
+ "bytes",
  "chrono",
- "ed25519-dalek",
- "flate2",
  "http",
- "json-canon",
  "opentelemetry",
- "p256",
- "pkcs8 0.11.0",
  "rand 0.8.6",
  "reqwest 0.13.4",
- "rsa",
  "sea-orm",
  "serde",
  "serde_json",
@@ -7404,13 +7411,63 @@ dependencies = [
  "url",
  "urn",
  "uuid",
+]
+
+[[package]]
+name = "ymir-crypto"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "async-trait",
+ "base64",
+ "bs58",
+ "chrono",
+ "ed25519-dalek",
+ "http",
+ "json-canon",
+ "p256",
+ "pkcs8 0.11.0",
+ "rand 0.8.6",
+ "rsa",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
  "x509-parser",
+ "ymir-core",
+]
+
+[[package]]
+name = "ymir-data"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "async-trait",
+ "base64",
+ "chrono",
+ "jsonschema",
+ "mockall",
+ "rand 0.8.6",
+ "sea-orm",
+ "sea-orm-migration",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "sha2 0.10.9",
+ "url",
+ "urn",
+ "uuid",
+ "ymir-core",
+ "ymir-crypto",
+ "ymir-gnap",
+ "ymir-oid4vc",
+ "ymir-vc",
 ]
 
 [[package]]
 name = "ymir-events"
-version = "0.9.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=c69a1e06505294243749d28a88dfaa5b6ba4e53a#c69a1e06505294243749d28a88dfaa5b6ba4e53a"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
 dependencies = [
  "async-trait",
  "axum",
@@ -7438,7 +7495,231 @@ dependencies = [
  "url",
  "urn",
  "uuid",
- "ymir",
+ "ymir-config",
+ "ymir-core",
+ "ymir-data",
+ "ymir-http",
+ "ymir-module-loader",
+ "ymir-oauth",
+]
+
+[[package]]
+name = "ymir-gaiax"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ymir-core",
+ "ymir-crypto",
+ "ymir-vc",
+]
+
+[[package]]
+name = "ymir-gnap"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "ymir-core",
+ "ymir-crypto",
+ "ymir-vc",
+]
+
+[[package]]
+name = "ymir-http"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "axum",
+ "chrono",
+ "http",
+ "opentelemetry",
+ "opentelemetry-otlp",
+ "opentelemetry_sdk",
+ "prost-types",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tonic",
+ "tower",
+ "tower-http",
+ "tracing",
+ "tracing-opentelemetry",
+ "tracing-subscriber",
+ "urn",
+ "uuid",
+ "ymir-core",
+ "ymir-data",
+ "ymir-gnap",
+]
+
+[[package]]
+name = "ymir-issuer"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "mockall",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "urlencoding",
+ "ymir-config",
+ "ymir-core",
+ "ymir-crypto",
+ "ymir-data",
+ "ymir-gnap",
+ "ymir-oid4vc",
+ "ymir-vault",
+ "ymir-vc",
+ "ymir-wallet-client",
+]
+
+[[package]]
+name = "ymir-module-loader"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "async-trait",
+ "axum",
+ "redis",
+ "sea-orm",
+ "sea-orm-migration",
+ "tokio",
+ "tokio-util",
+ "tonic",
+ "tracing",
+ "ymir-config",
+ "ymir-core",
+ "ymir-http",
+ "ymir-oauth",
+ "ymir-vault",
+]
+
+[[package]]
+name = "ymir-oauth"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "mockall",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tonic",
+ "tower",
+ "ymir-config",
+ "ymir-core",
+ "ymir-crypto",
+ "ymir-data",
+]
+
+[[package]]
+name = "ymir-oid4vc"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "url",
+ "ymir-core",
+ "ymir-crypto",
+ "ymir-vc",
+]
+
+[[package]]
+name = "ymir-vault"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "async-trait",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tracing",
+ "vaultrs",
+ "ymir-config",
+ "ymir-core",
+ "ymir-crypto",
+]
+
+[[package]]
+name = "ymir-vc"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "base64",
+ "chrono",
+ "flate2",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tracing",
+ "ymir-core",
+ "ymir-crypto",
+]
+
+[[package]]
+name = "ymir-verifier"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "mockall",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "urlencoding",
+ "ymir-config",
+ "ymir-core",
+ "ymir-crypto",
+ "ymir-data",
+ "ymir-gaiax",
+ "ymir-http",
+ "ymir-oid4vc",
+ "ymir-vault",
+ "ymir-vc",
+ "ymir-wallet-client",
+]
+
+[[package]]
+name = "ymir-wallet-client"
+version = "0.10.0"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=8209e14945a82c8095310f5a6774e614ba321224#8209e14945a82c8095310f5a6774e614ba321224"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "mockall",
+ "reqwest 0.13.4",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "urlencoding",
+ "uuid",
+ "ymir-config",
+ "ymir-core",
+ "ymir-crypto",
+ "ymir-data",
+ "ymir-gaiax",
+ "ymir-http",
+ "ymir-oid4vc",
+ "ymir-vault",
+ "ymir-vc",
 ]
 
 [[package]]

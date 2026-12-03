@@ -95,8 +95,8 @@ rudof_rdf = { version = "0.3.35", default-features = false }
 oxrdf = "0.3.5"
 oxttl = "0.2.5"
 oxrdfxml = "0.2.5"
-ymir = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "c69a1e06505294243749d28a88dfaa5b6ba4e53a", features = ["grpc", "redis"] }
-events = { package = "ymir-events", git = "https://github.com/EunomiaUPM/ymir.git", rev = "c69a1e06505294243749d28a88dfaa5b6ba4e53a", features = ["kafka"] }
+ymir = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "8209e14945a82c8095310f5a6774e614ba321224", features = ["grpc", "redis"] }
+events = { package = "ymir-events", git = "https://github.com/EunomiaUPM/ymir.git", rev = "8209e14945a82c8095310f5a6774e614ba321224", features = ["kafka"] }
 #ymir = { path = "../ymir/crates/ymir", features = ["grpc", "redis"] }
 #events = { package = "ymir-events", path = "../ymir/crates/ymir-events", features = ["kafka"] }
 #ymir = {git = "https://github.com/EunomiaUPM/ymir.git", tag = "v0.8.6"}

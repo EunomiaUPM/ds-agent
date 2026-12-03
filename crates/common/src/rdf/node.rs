@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 
 use serde_json::Value;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::rdf::traits::FromRdf;
 

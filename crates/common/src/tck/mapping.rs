@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use serde_json::Value;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 /// Environment variable naming the TCK mapping file; set, it turns TCK mode on.
 pub const TCK_MAPPING_ENV: &str = "DSP_TCK_MAPPING";

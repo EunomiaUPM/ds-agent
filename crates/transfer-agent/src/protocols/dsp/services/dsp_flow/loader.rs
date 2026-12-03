@@ -24,7 +24,7 @@ use common::dsp_common::persistence::DspPersistenceTrait;
 use common::dsp_common::DspCaller;
 
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::entities::protocol::{TransferDirection, TransferRole};
 use crate::entities::transfer_process::TransferProcess;

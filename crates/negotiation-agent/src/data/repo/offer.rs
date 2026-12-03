@@ -18,14 +18,14 @@
 //! Offer repository.
 
 use crate::data::sea_orm::orm::offer;
-use ymir::oauth::{Owner, OwnerScope};
+use ymir_oauth::{Owner, OwnerScope};
 use crate::data::sea_orm::orm::offer::NewOfferModel;
 use crate::entities::filters::OfferFilter;
-use ymir::paginated_spec::{Page, Sort};
+use ymir_data::paginated_spec::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
-use ymir::errors::Outcome;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::Outcome;
+use ymir_core::errors::RepoIntoErrors;
 
 /// Persistence of offers, within the owner scope each call gives.
 #[mockall::automock]

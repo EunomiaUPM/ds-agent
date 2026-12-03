@@ -18,9 +18,9 @@
 //! NegotiationAgentAgreementGrpc: auth, URN parsing, DTO mapping and paging.
 
 
-use ymir::errors::ResourceError;
-use ymir::grpc::JsonValueExt;
-use ymir::paginated_spec::Paginated;
+use ymir_core::errors::ResourceError;
+use ymir_http::grpc::JsonValueExt;
+use ymir_data::paginated_spec::Paginated;
 use common::test_utils::grpc::GrpcRequests;
 use negotiation_agent::grpc::agreement::NegotiationAgentAgreementGrpc;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_agreements_service_server::NegotiationAgentAgreementsService;

@@ -25,8 +25,8 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use urn::Urn;
-use ymir::errors::Errors;
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::Errors;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::facades::catalog::remote::CatalogRemoteFacade;

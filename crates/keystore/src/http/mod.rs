@@ -25,7 +25,7 @@ use crate::services::config::ConfigStore;
 use crate::services::parameters::ParameterStore;
 use crate::services::secrets::SecretStore;
 use axum::Router;
-use ymir::services::token_validator::OauthTokenValidatorTrait;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use common::routes::keystore as routes;
 
 pub struct KeystoreRouter {
@@ -61,7 +61,7 @@ impl KeystoreRouter {
             .nest(routes::config::PREFIX, config_router)
             .route_layer(axum::middleware::from_fn_with_state(
                 self.validator,
-                ymir::http::OauthHttpMiddleware::run,
+                ymir_oauth::OauthHttpMiddleware::run,
             ))
     }
 }

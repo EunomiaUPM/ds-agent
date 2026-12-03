@@ -43,8 +43,8 @@ use common::rdf::JsonLdType;
 use sea_orm::prelude::DateTimeWithTimeZone;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use ymir::errors::Outcome;
-use ymir::oauth::Owner;
+use ymir_core::errors::Outcome;
+use ymir_oauth::Owner;
 
 /// Display and versioning metadata for a connector template.
 #[derive(Debug, Clone, Serialize, Deserialize)]

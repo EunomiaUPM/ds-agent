@@ -20,7 +20,7 @@
 pub mod rpc;
 
 use serde::{Deserialize, Serialize};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::dsp_common::well_known_types::{DSPProtocolVersions, VersionPath, VersionResponse};
 

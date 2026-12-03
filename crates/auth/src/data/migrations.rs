@@ -18,9 +18,9 @@
 //! Auth migrations.
 
 use sea_orm_migration::MigrationTrait;
-use ymir::data::migrations::received;
-use ymir::data::migrations::sent;
-use ymir::data::migrations::shared;
+use ymir_data::migrations::received;
+use ymir_data::migrations::sent;
+use ymir_data::migrations::shared;
 
 /// Auth tables, in creation order.
 pub fn get_auth_migrations() -> Vec<Box<dyn MigrationTrait>> {

@@ -106,7 +106,7 @@
 //! ```
 
 use serde::{Deserialize, Serialize};
-use ymir::types::gnap::grant_request::access::AccessNeed;
+use ymir_gnap::grant_request::access::AccessNeed;
 
 pub mod catalog;
 pub mod grants_facade;

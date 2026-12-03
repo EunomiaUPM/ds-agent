@@ -21,7 +21,7 @@ use chrono::{Duration, Utc};
 use negotiation_agent::entities::filters::{
     AgreementFilter, NegotiationMessageFilter, NegotiationProcessFilter, OfferFilter,
 };
-use ymir::query::{QueryFilter, QuerySpec};
+use ymir_data::query::{QueryFilter, QuerySpec};
 
 /// A default process filter is empty; a filled one is valid unless its date range is
 /// reversed.

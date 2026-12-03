@@ -23,7 +23,7 @@ pub mod noop;
 pub mod redis_cache;
 
 use serde_json::Value;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub use noop::NoopCatalogCache;
 pub use redis_cache::RedisCatalogCache;
@@ -74,7 +74,7 @@ impl CatalogCacheFactory {
     ) -> Outcome<std::sync::Arc<dyn CatalogCacheTrait>> {
         use common::config::types::cache::CacheType;
         use common::config::types::traits::CacheConfigTrait;
-        use ymir::errors::Errors;
+        use ymir_core::errors::Errors;
 
         match config.cache_config().cache_type {
             CacheType::Redis => {

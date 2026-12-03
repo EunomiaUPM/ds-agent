@@ -17,7 +17,7 @@
 
 //! `TransferStartMessage` received (DSP 9.2.2): the transfer starts, or resumes after a suspension.
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;

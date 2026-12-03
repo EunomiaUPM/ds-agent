@@ -25,8 +25,8 @@ use catalog_agent::entities::vocab::Vocab;
 use common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
 use common::test_utils::scopes::TestUsers;
 use serde_json::json;
-use ymir::errors::Errors;
-use ymir::types::participants::Visibility;
+use ymir_core::errors::Errors;
+use ymir_core::types::participants::Visibility;
 
 use crate::support::builders::{catalog, data_service, dataset, main_catalog, titled, urn};
 use crate::support::context::TestContext;

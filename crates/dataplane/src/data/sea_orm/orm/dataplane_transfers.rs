@@ -18,9 +18,9 @@
 //! Dataplane processes table.
 
 use common::config::types::roles::RoleConfig;
-use ymir::oauth::Owner;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use sea_orm::entity::prelude::*;
 use sea_orm::ActiveValue;
 use serde::{Deserialize, Serialize};
@@ -29,7 +29,7 @@ use urn::{Urn, UrnBuilder};
 use crate::engine::dataplane_manager::dataplane_commands::DataplaneInitCommandTypes;
 use crate::errors::DataplaneError;
 use strum::Display;
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 /// Side of the transfer this dataplane serves.
 #[derive(
@@ -165,7 +165,7 @@ impl Related<super::dataplane_transfer_logs::Entity> for Entity {
 
 impl ActiveModelBehavior for ActiveModel {}
 
-ymir::impl_owned!(Model);
+ymir_oauth::impl_owned!(Model);
 
 /// New process; without `id` a `urn:dataplane-process:<uuid>` is minted.
 #[derive(Clone)]

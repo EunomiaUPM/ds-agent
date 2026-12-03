@@ -23,31 +23,30 @@
 
 use chrono::Utc;
 use serde_json::json;
-use ymir::data::entities::received;
-use ymir::data::entities::sent;
-use ymir::data::entities::shared::{participant, participant_relation, resource_req};
-use ymir::data::entities::wallet::vc;
-use ymir::types::gnap::access_token::{BoundToken, TokenManagement};
-use ymir::types::gnap::grant_request::access::ResourceAccess;
-use ymir::types::gnap::grant_request::client::{Client, ClientKey, KeyProof};
-use ymir::types::gnap::grant_request::interact::{
-    FinishMethod, HashMethod, InteractStart,
-};
-use ymir::types::gnap::grant_request::{GrantKind, GrantRequest};
-use ymir::types::gnap::grant_response::GrantResponse;
-use ymir::types::gnap::GrantStatus;
-use ymir::types::issuance::VcBody;
-// use ymir::types::vcs::VCJwtClaims;
-use ymir::types::jwt::{Jwt, JwtClaims};
-use ymir::types::vcs::VcPayload;
-use ymir::types::keys::DbKeySource;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::{ParticipantType, Visibility};
-use ymir::types::vcs::{VcFormat, VcType, VcTypeConfig};
-use ymir::types::verification::VerificationStatus;
-use ymir::utils::encode_url_safe_no_pad;
+use ymir_data::entities::received;
+use ymir_data::entities::sent;
+use ymir_data::entities::shared::{participant, participant_relation, resource_req};
+use ymir_data::entities::wallet::vc;
+use ymir_gnap::access_token::{BoundToken, TokenManagement};
+use ymir_gnap::grant_request::access::ResourceAccess;
+use ymir_gnap::grant_request::client::{Client, ClientKey, KeyProof};
+use ymir_gnap::grant_request::interact::{FinishMethod, HashMethod, InteractStart};
+use ymir_gnap::grant_request::{GrantKind, GrantRequest};
+use ymir_gnap::grant_response::GrantResponse;
+use ymir_gnap::GrantStatus;
+use ymir_oid4vc::issuance::VcBody;
+// use ymir_vc::VCJwtClaims;
+use ymir_crypto::jwt::{Jwt, JwtClaims};
+use ymir_vc::VcPayload;
+use ymir_crypto::keys::DbKeySource;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::{ParticipantType, Visibility};
+use ymir_vc::{VcFormat, VcTypeConfig};
+use ymir_oid4vc::verification::VerificationStatus;
+use ymir_core::utils::encode_url_safe_no_pad;
 
 use auth::types::entities::{ReachAuthority, ReachProvider};
+use ymir_gaiax::vc_types as gx;
 
 /// Role path from a literal of the tests.
 pub fn role(path: &str) -> RolePath {
@@ -185,7 +184,7 @@ pub fn sent_verification_plan(id: &str) -> sent::verification::Plan {
 
 pub fn issued_token_response(token: &str, req: &resource_req::Model) -> GrantResponse {
     let managing = TokenManagement::new("http://peer/gate/token/m-1", BoundToken::new("managing"));
-    GrantResponse::token_issued(token, req, 3600, managing, None)
+    GrantResponse::token_issued(req.access_token(token), 3600, managing, None)
 }
 
 pub fn resource_req(id: &str) -> resource_req::Model {
@@ -281,7 +280,7 @@ pub fn recv_verification(id: &str, holder: Option<&str>) -> received::verificati
         grant_id: id.to_string(),
         state: "state-1".to_string(),
         nonce: "nonce".to_string(),
-        vc_type: vec![VcType::LegalPerson.into()],
+        vc_type: vec![gx::LEGAL_PERSON.into()],
         audience: "http://me/verify".to_string(),
         holder: holder.map(str::to_string),
         vpt: None,
@@ -296,7 +295,7 @@ pub fn recv_verification_plan(id: &str) -> received::verification::Plan {
     received::verification::Plan {
         grant_id: id.to_string(),
         audience: "http://me/verify".to_string(),
-        vc_type: vec![VcType::LegalPerson.into()],
+        vc_type: vec![gx::LEGAL_PERSON.into()],
     }
 }
 
@@ -359,7 +358,7 @@ pub fn reach_authority() -> ReachAuthority {
         id: "did:web:authority".to_string(),
         nick: "authority".to_string(),
         url: "http://authority".to_string(),
-        vc_type: VcTypeConfig::new(VcType::LegalPerson, VcFormat::JwtVcJson),
+        vc_type: VcTypeConfig::new(gx::LEGAL_PERSON, VcFormat::JwtVcJson),
         method: InteractStart::Oid4VP,
         auto: Some(true),
     }
@@ -375,7 +374,7 @@ pub fn grant_request() -> GrantRequest {
     GrantRequest::new_token(
         client,
         vec![ResourceAccess::datasets_of("http://me/dsp/current/catalog/datasets")],
-        &sent_interaction("g-1"),
+        sent_interaction("g-1").interact_request(),
     )
 }
 
@@ -408,7 +407,7 @@ pub fn stored_vc() -> vc::Model {
     vc::Model {
         id: "vc-1".to_string(),
         vc_body: VcBody::Jwt("signed.jwt".to_string()),
-        vc_type: VcType::LegalPerson,
+        vc_type: gx::LEGAL_PERSON,
         vc_format: VcFormat::JwtVcJson,
         holder_did: "did:web:me".to_string(),
         issuer_did: "did:web:me".to_string(),

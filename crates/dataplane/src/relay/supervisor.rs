@@ -24,8 +24,8 @@ use std::time::Duration;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
-use ymir::errors::Outcome;
-use ymir::services::client::ClientService;
+use ymir_core::errors::Outcome;
+use ymir_core::client::ClientService;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::proxy::DeliveryTracker;

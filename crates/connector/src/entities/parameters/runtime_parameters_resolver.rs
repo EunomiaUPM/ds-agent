@@ -27,7 +27,7 @@ use crate::entities::parameters::{
 use crate::entities::resource::{HttpSpec, KafkaSpec, ProtocolSpec};
 use crate::ConnectorInstanceDto;
 use regex::Regex;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 /// Contextual position of a string field during runtime placeholder resolution.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

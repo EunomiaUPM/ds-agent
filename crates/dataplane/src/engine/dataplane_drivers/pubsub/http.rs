@@ -34,9 +34,9 @@ use connector::{
 use serde_json::{json, Value};
 use std::str::FromStr;
 use std::sync::Arc;
-use ymir::errors::Outcome;
-use ymir::services::client::ClientExt;
-use ymir::utils::http_client;
+use ymir_core::errors::Outcome;
+use ymir_core::client::ClientExt;
+use ymir_core::utils::http_client;
 
 pub struct HttpPubSubscriber {
     keystore: Option<Arc<dyn KeystoreLookup>>,

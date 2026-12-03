@@ -20,11 +20,11 @@ use common::config::services::SsiAuthConfig;
 use common::well_known::WellKnownModule;
 use events::{EventsModule, StandaloneEventsModule};
 use sea_orm_migration::MigrationTrait;
-use ymir::boot::BootstrapServiceTrait;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::errors::Outcome;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_composer::ServiceComposer;
+use ymir_boot::BootstrapServiceTrait;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_core::errors::Outcome;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_composer::ServiceComposer;
 
 /// Standalone SSI auth agent: wallet, GNAP gatekeeper, verifier and issuer.
 pub struct AuthBoot;

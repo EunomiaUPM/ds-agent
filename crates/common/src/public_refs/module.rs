@@ -20,8 +20,8 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir::config::types::{CommonConfig, HostType};
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_config::types::{CommonConfig, HostType};
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;

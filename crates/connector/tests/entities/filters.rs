@@ -21,7 +21,7 @@ use chrono::{Duration, Utc};
 use connector::entities::filters::{ConnectorInstanceFilter, ConnectorTemplateFilter};
 use std::str::FromStr;
 use urn::Urn;
-use ymir::query::{QueryFilter, QuerySpec, Sort};
+use ymir_data::query::{QueryFilter, QuerySpec, Sort};
 
 /// A default template filter is empty, and a filled one is valid.
 #[test]

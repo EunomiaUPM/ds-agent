@@ -20,12 +20,12 @@ use crate::types::events::AuthEvents;
 use events::schemas::identity::{GrantAction, VerificationAction};
 use async_trait::async_trait;
 use chrono::Utc;
-use ymir::data::entities::received::verification;
-use ymir::errors::{Errors, Outcome};
-use ymir::services::HasVerifier;
-use ymir::types::gnap::{GrantStatus, InteractionFinishResponse};
-use ymir::types::vcs::VPDef;
-use ymir::types::verification::{VerificationStatus, VerifyPayload};
+use ymir_data::entities::received::verification;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_verifier::HasVerifier;
+use ymir_gnap::{GrantStatus, InteractionFinishResponse};
+use ymir_oid4vc::verification::vp_def::VPDef;
+use ymir_oid4vc::verification::{VerificationStatus, VerifyPayload};
 
 /// Verifying the presentations peers send during onboarding.
 #[async_trait]

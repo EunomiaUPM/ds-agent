@@ -23,10 +23,10 @@ use axum::extract::Query;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::routes::auth::gaia;
-use ymir::data::entities::wallet::vc;
-use ymir::errors::AppResult;
-use ymir::types::oauth::UserInfo;
-use ymir::types::wallet::OidcUri;
+use ymir_data::entities::wallet::vc;
+use ymir_core::errors::AppResult;
+use ymir_core::types::oauth::UserInfo;
+use ymir_wallet_client::types::OidcUri;
 
 use crate::types::gaia::{
     ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome, DispatcherPresent,

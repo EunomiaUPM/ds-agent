@@ -16,16 +16,16 @@
  */
 
 use serde::{Deserialize, Serialize};
-use ymir::config::traits::ConnectionConfigTrait;
-use ymir::config::types::ConnectionConfig;
-use ymir::errors::Outcome;
+use ymir_config::traits::ConnectionConfigTrait;
+use ymir_config::types::ConnectionConfig;
+use ymir_core::errors::Outcome;
 
 use crate::config::services::traits::TransferConfigTrait;
-use ymir::config::types::CommonConfig;
+use ymir_config::types::CommonConfig;
 use crate::config::types::cache::CacheConfig;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::{CacheConfigTrait, GlobalConfigLoader};
-use ymir::config::traits::{CommonConfigTrait, ConfigLoader};
+use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
 
 /// `transfer` section: transfer agent config.
 #[derive(Serialize, Deserialize, Clone, Debug)]

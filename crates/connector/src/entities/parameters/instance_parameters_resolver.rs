@@ -20,7 +20,7 @@ use crate::entities::connector_template::ConnectorTemplateDto;
 use crate::entities::parameters::connector_template_walker::ConnectorTemplateWalker;
 use regex::Regex;
 use std::collections::HashMap;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 pub struct InstanceParametersResolver<'a> {
     connector_template: &'a ConnectorTemplateDto,

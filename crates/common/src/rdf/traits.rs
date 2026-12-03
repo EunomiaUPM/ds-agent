@@ -17,7 +17,7 @@
 
 //! Trait definition for deserializing typed domain structures from expanded RDF nodes.
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::rdf::node::RdfNode;
 

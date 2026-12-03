@@ -17,7 +17,7 @@
 
 //! Unified high-level RDF engine for JSON-LD expansion, canonicalization, and typed extraction.
 
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::rdf::canonical::{RdfCanonicalizer, RdfExpansion};
 use crate::rdf::loader::RdfContextLoader;

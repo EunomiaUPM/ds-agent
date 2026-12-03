@@ -21,10 +21,10 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 use tonic::service::RoutesBuilder;
-use ymir::config::traits::ApiConfigTrait;
+use ymir_config::traits::ApiConfigTrait;
 
 use crate::SERVICE_NAME;
 use crate::grpc::agreement::NegotiationAgentAgreementGrpc;
@@ -87,7 +87,7 @@ impl ServiceModuleTrait for NegotiationAdminModule {
             )
             .route_layer(axum::middleware::from_fn_with_state(
                 ctx.oauth_validator.clone(),
-                ymir::http::OauthHttpMiddleware::run,
+                ymir_oauth::OauthHttpMiddleware::run,
             ));
         Some((self.base_path(), router))
     }

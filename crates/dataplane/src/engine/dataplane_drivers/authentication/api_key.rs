@@ -22,7 +22,7 @@ use crate::engine::dataplane_manager::dataplane_runtime::{
 };
 use crate::errors::DataplaneError;
 use connector::AuthenticationConfig;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 #[derive(Debug)]
 pub struct ApiKeyAuthenticator;

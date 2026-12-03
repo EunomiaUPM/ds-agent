@@ -21,7 +21,7 @@ use std::fmt::{Display, Formatter};
 
 use crate::dsp_common::well_known_types::DSPProtocolVersions;
 use serde::{Deserialize, Serialize};
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 /// DSP 2025-1 context put on outgoing messages.
 pub static CONTEXT: &str = "https://w3id.org/dspace/2025/1/context.jsonld";

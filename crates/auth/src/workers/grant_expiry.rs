@@ -21,8 +21,8 @@ use std::time::Duration;
 use chrono::Utc;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
-use ymir::boot::workers::BackgroundWorker;
-use ymir::errors::Outcome;
+use ymir_module_loader::workers::BackgroundWorker;
+use ymir_core::errors::Outcome;
 
 use crate::modules::{GateKeeperModule, PeerConnectorModule};
 use crate::types::token_lifetimes::SWEEP_INTERVAL_SECS;

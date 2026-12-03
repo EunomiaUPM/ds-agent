@@ -21,7 +21,7 @@
 use std::fmt::{Debug, Display};
 
 use serde_json::{json, Map, Value};
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::rdf::engine::RdfEngine;
 use crate::rdf::node::{ExpandedDoc, RdfNode};

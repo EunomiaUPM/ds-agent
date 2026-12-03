@@ -19,8 +19,8 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use ymir::errors::Outcome;
-use ymir::query::{validate_date_range, QueryFilter};
+use ymir_core::errors::Outcome;
+use ymir_data::query::{QueryFilter, validate_date_range};
 
 use crate::data::sea_orm::orm::dataplane_transfers::{
     InteractionMode, TransferRole, TransferState,

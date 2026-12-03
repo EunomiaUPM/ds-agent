@@ -26,21 +26,21 @@ use auth::types::token::IssuedToken;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
 use common::test_utils::scopes::TestUsers;
-use ymir::errors::Errors;
-use ymir::types::gnap::access_token::{BoundToken, TokenManagement};
-use ymir::types::gnap::grant_request::access::AccessNeed;
-use ymir::types::gnap::grant_response::{GrantResponse, GrantResponseKind};
-use ymir::types::gnap::GrantStatus;
-use ymir::types::participants::Visibility;
-use ymir::types::vcs::VcType;
-use ymir::types::verification::VerificationStatus;
-use ymir::utils::hash_token;
+use ymir_core::errors::Errors;
+use ymir_gnap::access_token::{BoundToken, TokenManagement};
+use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_gnap::grant_response::{GrantResponse, GrantResponseKind};
+use ymir_gnap::GrantStatus;
+use ymir_core::types::participants::Visibility;
+use ymir_oid4vc::verification::VerificationStatus;
+use ymir_core::utils::hash_token;
 
 use crate::support::builders::{
     grant_request, participant, participant_plan, recv_grant, recv_grant_plan, recv_interaction,
     recv_interaction_plan, recv_verification, recv_verification_plan, relation, resource_req,
 };
 use crate::support::mocks::Doubles;
+use ymir_gaiax::vc_types as gx;
 
 /// The peer's continuation `cont-1` for grant `g-1`, handled by the root, verified with `holder`.
 fn continuation(d: &mut Doubles, holder: Option<&'static str>) {
@@ -107,10 +107,10 @@ async fn grant_request_is_stored_and_answered_with_the_verification_uri() {
     d.repos.resource_req.expect_create().times(1).returning(Ok);
     d.gatekeeper
         .expect_required_vcs()
-        .returning(|_| vec![VcType::LegalPerson.into()]);
+        .returning(|_| vec![gx::LEGAL_PERSON.into()]);
     d.verifier
         .expect_build_vp_plan()
-        .withf(|id, vcs| id == "g-1" && vcs == [VcType::LegalPerson.into()])
+        .withf(|id, vcs| id == "g-1" && vcs == [gx::LEGAL_PERSON.into()])
         .returning(|id, _| Ok(recv_verification_plan(id)));
     d.repos
         .recv_verification
@@ -379,13 +379,13 @@ async fn unknown_token_is_rejected() {
 #[tokio::test]
 async fn incremental_dataset_registration_delegates_to_upsert_and_delete() {
     let mut d = Doubles::default();
-    let sample = ymir::data::entities::shared::registered_dataset::Model {
+    let sample = ymir_data::entities::shared::registered_dataset::Model {
         id: "urn:dataset:1".into(),
         catalog_id: "urn:catalog:1".into(),
         location: "https://provider.example/dsp/catalog/datasets".into(),
         requirements: Vec::new(),
         owner_user_id: "u-1".into(),
-        owner_role: ymir::types::oauth::RolePath::root(),
+        owner_role: ymir_core::types::oauth::RolePath::root(),
         owner_visibility: Visibility::Public,
         updated_at: chrono::Utc::now(),
     };

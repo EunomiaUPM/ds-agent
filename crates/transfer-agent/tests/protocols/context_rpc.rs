@@ -24,7 +24,7 @@ use transfer_agent::protocols::dsp::entities::context_rpc::{
     TransferRpcBody, TransferRpcRaw, TransferRpcRdf, TransferRpcTyped,
 };
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType::{
     TransferCompletionMessage, TransferRequestMessage, TransferStartMessage,
     TransferTerminationMessage,

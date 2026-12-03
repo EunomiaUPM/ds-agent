@@ -29,9 +29,9 @@ use transfer_agent::grpc::api::transfer_messages::{
 use chrono::Utc;
 use tonic::Code;
 
-use ymir::errors::ResourceError;
-use ymir::grpc::JsonValueExt;
-use ymir::query::Paginated;
+use ymir_core::errors::ResourceError;
+use ymir_http::grpc::JsonValueExt;
+use ymir_data::query::Paginated;
 use transfer_agent::entities::ids::{MessageId, TransferProcessId};
 use transfer_agent::entities::message_envelope::MessageEnvelope;
 use transfer_agent::entities::protocol::{ProtocolId, ProtocolMessageType};
@@ -50,8 +50,8 @@ fn view() -> TransferMessageView {
         id: MessageId::generate(),
         transfer_process_id: TransferProcessId::generate(),
         user_id: TENANT.to_string(),
-        user_role: ymir::types::oauth::RolePath::root(),
-        visibility: ymir::types::participants::Visibility::Private,
+        user_role: ymir_core::types::oauth::RolePath::root(),
+        visibility: ymir_core::types::participants::Visibility::Private,
         direction: Direction::Outbound,
         protocol: ProtocolId::Dsp2025_1,
         message_type: ProtocolMessageType("TransferRequestMessage".into()),

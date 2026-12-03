@@ -21,11 +21,11 @@ use crate::data::sea_orm::orm::dataplane_transfers::{
     self, EditDataplaneTransferModel, NewDataplaneTransferModel,
 };
 use crate::entities::filters::DataplaneTransferFilter;
-use ymir::oauth::OwnerScope;
-use ymir::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
+use ymir_data::query::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 /// Persistence of dataplane processes, one per transfer process.
 #[mockall::automock]

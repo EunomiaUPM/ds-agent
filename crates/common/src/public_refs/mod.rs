@@ -24,7 +24,7 @@ pub mod remote;
 pub mod router;
 
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub use document::{PublicDocument, PublicQuery};
 pub use module::PublicRefsModule;

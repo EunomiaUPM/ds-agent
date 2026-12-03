@@ -18,9 +18,9 @@
 //! Process identifiers table (pids under their keys).
 
 use sea_orm::ActiveValue;
-use ymir::oauth::Owner;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use sea_orm::{
     ActiveModelBehavior, DeriveEntityModel, DerivePrimaryKey, DeriveRelation, EntityTrait,
     EnumIter, PrimaryKeyTrait, Related, RelationDef, RelationTrait,
@@ -62,7 +62,7 @@ impl Related<super::negotiation_process::Entity> for Entity {
 
 impl ActiveModelBehavior for ActiveModel {}
 
-ymir::impl_owned!(Model);
+ymir_oauth::impl_owned!(Model);
 
 #[derive(Clone)]
 pub struct NewNegotiationIdentifierModel {

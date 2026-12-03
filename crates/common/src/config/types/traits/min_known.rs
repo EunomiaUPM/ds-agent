@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::config::types::HostType;
+use ymir_config::types::HostType;
 
 /// Address of another agent.
 pub trait MinKnownConfigTrait {

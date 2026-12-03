@@ -18,7 +18,7 @@
 //! `ContractNegotiationEventMessage` sent: ACCEPTED by the consumer (DSP 8.2.4), FINALIZED by the provider (DSP 8.3.6).
 
 use serde_json::Value;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcOutcome};
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;

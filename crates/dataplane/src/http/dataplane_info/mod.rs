@@ -29,12 +29,12 @@ use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
-use ymir::types::oauth::UserInfo;
-use ymir::http_tracing::ExtractedHeaders;
-use ymir::batch_requests::BatchRequests;
-use ymir::query::{Paginated, QuerySpec, Sort};
-use ymir::errors::AppResult;
-use ymir::utils::{extract_path_urn, extract_payload};
+use ymir_core::types::oauth::UserInfo;
+use ymir_http::http_tracing::ExtractedHeaders;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Paginated, QuerySpec, Sort};
+use ymir_core::errors::AppResult;
+use ymir_http::extract::{extract_path_urn, extract_payload};
 use common::routes::dataplane as routes;
 
 /// Query string of the process listing.

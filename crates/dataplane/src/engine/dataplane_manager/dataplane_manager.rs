@@ -30,7 +30,7 @@ use common::config::services::TransferConfig;
 use connector::ConnectorInstanceFacadeTrait;
 use keystore::SecretStore;
 use std::sync::Arc;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// Runs dataplane commands: moves the process state and drives the matching driver.
 pub struct DataplaneManager {

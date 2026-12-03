@@ -16,7 +16,7 @@
  */
 
 use thiserror::Error;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::RepoIntoErrors;
 
 #[derive(Error, Debug)]
 pub enum ConnectorAgentRepoErrors {

@@ -21,14 +21,14 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
-use ymir::types::oauth::UserInfo;
-use ymir::batch_requests::BatchRequests;
-use ymir::errors::NotFoundExt;
-use ymir::paginated_spec::Cursor;
-use ymir::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_core::errors::NotFoundExt;
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::data::sea_orm::orm::negotiation_process::{
     EditNegotiationProcessModel, Model as NegotiationProcessModel, NewNegotiationProcessModel,
@@ -328,7 +328,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
                 if identifier_model.is_none() {
                     self.identifiers_repo()
                         .create_identifier(&NewNegotiationIdentifierModel {
-                            id: Some(ymir::utils::get_urn(None)),
+                            id: Some(ymir_core::utils::get_urn(None)),
                             owner: updated_process.owner(),
                             negotiation_agent_process_id: process_urn.clone(),
                             id_key: key.clone(),

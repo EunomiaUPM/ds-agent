@@ -22,7 +22,7 @@ use common::dsp_common::context_field::ContextField;
 use common::dsp_common::rdf::DspProfile;
 use common::rdf::{RdfCanonicalizer, RdfEngine, RdfNode, RdfProtocolTrait};
 use serde_json::{Map, Value};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
 use crate::protocols::dsp::entities::protocol_fields::{

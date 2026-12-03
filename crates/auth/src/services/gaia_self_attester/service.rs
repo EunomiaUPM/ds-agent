@@ -23,17 +23,16 @@ use serde_json::Value;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
-use ymir::errors::Outcome;
-use ymir::types::jwt::JwtClaims;
-use ymir::types::vcs::{VcJwtClaimsBuilder, VcPayload};
-use ymir::types::vcs::doc::VcDocumentBuilder;
-use ymir::types::vcs::vc_specs::gx_issuer::{GxIssuerCredSub, GAIA_X_TERMS_HASH};
-use ymir::types::vcs::vc_specs::legal_person::{
-    Address, LegalPersonCredentialSubject, RegistrationNumberRef,
-};
-use ymir::types::vcs::VcType;
-use ymir::types::vcs::{VcIssuer, W3cDataModelVersion};
-use ymir::types::wallet::Identity;
+use ymir_core::errors::Outcome;
+use ymir_crypto::jwt::JwtClaims;
+use ymir_vc::{VcJwtClaimsBuilder, VcPayload};
+use ymir_vc::doc::VcDocumentBuilder;
+use ymir_gaiax::gx_issuer::{GAIA_X_TERMS_HASH, GxIssuerCredSub};
+use ymir_gaiax::legal_person::{Address, LegalPersonCredentialSubject, RegistrationNumberRef};
+use ymir_vc::VcType;
+use ymir_vc::{VcIssuer, W3cDataModelVersion};
+use ymir_wallet_client::types::Identity;
+use ymir_gaiax::vc_types as gx;
 
 /// Gaia-X self-attester over the configured legal person and the wallet identity.
 pub struct GaiaSelfAttester {
@@ -58,7 +57,7 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
             gaiax_terms_and_conditions: GAIA_X_TERMS_HASH.to_string(),
         };
         let value = serde_json::to_value(cred_subj)?;
-        Ok(self.build(value, VcType::GxIssuer, true).await)
+        Ok(self.build(value, gx::ISSUER, true).await)
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
@@ -95,7 +94,7 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
         };
 
         let value = serde_json::to_value(cred_subj)?;
-        Ok(self.build(value, VcType::LegalPerson, false).await)
+        Ok(self.build(value, gx::LEGAL_PERSON, false).await)
     }
 }
 

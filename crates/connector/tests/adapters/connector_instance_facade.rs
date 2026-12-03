@@ -22,10 +22,10 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use axum::Router;
-use ymir::oauth::OwnerScope;
-use ymir::services::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
-use ymir::types::oauth::{RolePath, UserInfo};
-use ymir::types::participants::Visibility;
+use ymir_oauth::OwnerScope;
+use ymir_oauth::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
+use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::participants::Visibility;
 use common::config::types::min_known_config::MinKnownConfig;
 use connector::http::connector_instance::ConnectorInstanceRouter;
 use connector::{
@@ -35,7 +35,7 @@ use connector::{
     PullLifecycle, TemplateVecString,
 };
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 const TENANT_A: &str = "tenant-a";
 
@@ -134,7 +134,7 @@ async fn remote_facade(svc: Arc<FakeInstances>) -> ConnectorInstanceRemoteFacade
         .router()
         .route_layer(axum::middleware::from_fn_with_state(
             validator,
-            ymir::http::OauthHttpMiddleware::run,
+            ymir_oauth::OauthHttpMiddleware::run,
         ));
     let app = Router::new().nest("/api/v1/connector/instances", instances);
 

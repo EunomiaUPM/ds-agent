@@ -24,7 +24,7 @@ use redis::aio::MultiplexedConnection;
 use redis::AsyncCommands;
 use serde_json::Value;
 use tracing::warn;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::cache::{CatalogCacheTrait, ProjectionKey};
 

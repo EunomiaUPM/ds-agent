@@ -21,7 +21,7 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 /// Who caused the current state, such as `BY_PROVIDER`.
 #[derive(Debug, Serialize, Deserialize, Clone)]

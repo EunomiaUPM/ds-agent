@@ -18,7 +18,7 @@
 use crate::protocols::dsp::facades::well_known_rpc_facade::WellKnownRPCFacadeTrait;
 use common::well_known::rpc::{WellKnownRPCRequest, WellKnownRPCTrait};
 use std::sync::Arc;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// Resolves a peer's DSP path with the well-known RPC service in-process, never via our own host.
 pub struct WellKnownRPCFacadeForDSProtocol {

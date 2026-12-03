@@ -18,11 +18,11 @@
 //! The party acting on a DSP process: a remote peer over the protocol or a local user over RPC.
 
 use urn::Urn;
-use ymir::errors::{Errors, Outcome};
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::facades::grants_facade::VerifiedPeer;
-use ymir::oauth::{Owner, OwnershipTrait};
+use ymir_oauth::{Owner, OwnershipTrait};
 
 /// Who is acting on a DSP process, as established by authentication.
 #[derive(Debug, Clone)]

@@ -23,8 +23,8 @@ use std::sync::RwLock;
 use std::time::{Duration, Instant};
 
 use urn::Urn;
-use ymir::cache::{EntityCacheTrait, LookupCacheTrait};
-use ymir::errors::Outcome;
+use ymir_boot::cache::{EntityCacheTrait, LookupCacheTrait};
+use ymir_core::errors::Outcome;
 
 use crate::entities::dataplane_transfers::DataplaneTransferDto;
 

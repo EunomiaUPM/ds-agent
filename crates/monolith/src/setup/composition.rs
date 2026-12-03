@@ -29,18 +29,18 @@ use common::public_refs::PublicResolverTrait;
 use events::setup::EventsModule;
 use keystore::KeystoreModule;
 use negotiation_agent::setup::{NegotiationAgentModule, NegotiationPorts};
-use ymir::boot::seeders::BootSeeder;
-use ymir::boot::workers::BackgroundWorker;
-use ymir::config::traits::{ApiConfigTrait, CommonConfigTrait};
-use ymir::module_loader::module_group::ModuleGroup;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::seeders::BootSeeder;
+use ymir_module_loader::workers::BackgroundWorker;
+use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
+use ymir_module_loader::module_group::ModuleGroup;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 // The built-in OAuth crate is disabled (identity from Keycloak or the static user).
 // use oauth::setup::OAuthModule;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
 use transfer_agent::setup::{TransferAgentModule, TransferPorts};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::http::LandingRouter;
 

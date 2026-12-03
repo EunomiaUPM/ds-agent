@@ -16,8 +16,8 @@
  */
 
 use crate::config::types::{DisplayInfo, EntityClientConfig};
-use ymir::errors::Outcome;
-use ymir::types::gnap::grant_request::client::{Client, ClientKey, KeyProof};
+use ymir_core::errors::Outcome;
+use ymir_gnap::grant_request::client::{Client, ClientKey, KeyProof};
 
 /// Access to the client identity this participant uses with the authority.
 pub trait EntityClientTrait {

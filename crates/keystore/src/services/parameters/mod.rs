@@ -25,10 +25,10 @@ use crate::entities::entry::Entry;
 use crate::entities::filters::PrefixFilter;
 use crate::entities::key::{Key, KeyPrefix};
 use crate::entities::version::Version;
-use ymir::types::oauth::UserInfo;
+use ymir_core::types::oauth::UserInfo;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// Per-user parameters, the non-secret settings connectors and services read.
 #[async_trait::async_trait]

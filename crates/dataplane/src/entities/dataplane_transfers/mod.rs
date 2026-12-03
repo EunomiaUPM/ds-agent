@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use urn::Urn;
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 
 /// Dataplane process as returned by the API, with its fields.
 #[derive(Debug, Serialize, Deserialize, Clone)]

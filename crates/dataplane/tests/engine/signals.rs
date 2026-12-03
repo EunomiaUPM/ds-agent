@@ -55,8 +55,8 @@ use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 use urn::Urn;
-use ymir::oauth::Owner;
-use ymir::types::oauth::UserInfo;
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::UserInfo;
 
 const DP_ID: &str = "urn:dataplane-transfer:sig-1";
 const TP_ID: &str = "urn:transfer-process:sig-tp-1";
@@ -105,8 +105,8 @@ fn transfer_dto(
     DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir::types::oauth::RolePath::root(),
-            visibility: ymir::types::participants::Visibility::Private,
+            user_role: ymir_core::types::oauth::RolePath::root(),
+            visibility: ymir_core::types::participants::Visibility::Private,
             id: DP_ID.to_string(),
             transfer_process_id: TP_ID.to_string(),
             role,
@@ -473,8 +473,8 @@ async fn subscribe_hook_failure_emits_failed_and_termination_is_idempotent() {
         let dto = DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir::types::oauth::RolePath::root(),
-                visibility: ymir::types::participants::Visibility::Private,
+                user_role: ymir_core::types::oauth::RolePath::root(),
+                visibility: ymir_core::types::participants::Visibility::Private,
                 id: new_dto.id.as_ref().unwrap().to_string(),
                 transfer_process_id: new_dto.transfer_process_id.clone(),
                 role: new_dto.role.clone(),

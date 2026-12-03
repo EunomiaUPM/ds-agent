@@ -18,7 +18,7 @@
 //! Request bodies shared by the routers.
 
 use serde::Deserialize;
-use ymir::types::wallet::PresentationChoice;
+use ymir_wallet_client::types::PresentationChoice;
 
 /// What the holder chose to present.
 #[derive(Deserialize)]

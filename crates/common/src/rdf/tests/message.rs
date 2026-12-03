@@ -18,7 +18,7 @@
 //! RdfMessage over a toy protocol on the DSP engine: build, read, read_as and canonical hash.
 
 use serde_json::{json, Map, Value};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::dsp_common::rdf::{DspProfile, DSP_CONTEXT_URL};
 use crate::rdf::{RdfEngine, RdfMessage, RdfNode, RdfProtocolTrait};

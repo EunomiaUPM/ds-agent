@@ -16,8 +16,8 @@
  */
 
 use crate::entities::ids::{MessageId, ParticipantId, TransferProcessId};
-use ymir::oauth::Owner;
-use ymir::types::participants::Visibility;
+use ymir_oauth::Owner;
+use ymir_core::types::participants::Visibility;
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{
     ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata, TransferRole,

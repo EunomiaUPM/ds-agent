@@ -34,7 +34,13 @@ async-trait = { workspace = true }
 uuid = { workspace = true }
 url = { workspace = true }
 urlencoding = { workspace = true }
-ymir = { workspace = true }
+ymir-core = { workspace = true }
+ymir-config = { workspace = true }
+ymir-http = { workspace = true }
+ymir-data = { workspace = true }
+ymir-oauth = { workspace = true }
+ymir-module-loader = { workspace = true }
+ymir-boot = { workspace = true }
 reqwest = { workspace = true }
 events = { workspace = true }
 redis = { workspace = true }

@@ -20,8 +20,8 @@
 use std::sync::{Arc, OnceLock};
 
 use common::config::services::ContractsConfig;
-use ymir::module_loader::root_context::RootContext;
-use ymir::services::token_validator::OauthTokenValidatorTrait;
+use ymir_module_loader::root_context::RootContext;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use events::EventSinkTrait;
 
 use crate::data::factory::DataFactory;

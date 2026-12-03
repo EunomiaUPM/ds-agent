@@ -23,8 +23,8 @@
 
 use std::borrow::Cow;
 use std::fmt::{self, Display, Formatter};
-use ymir::errors::{ErrorReason, Errors};
-use ymir::registry::Origin;
+use ymir_core::errors::{ErrorReason, Errors};
+use ymir_core::registry::Origin;
 
 /// Where in the subject the problem is, e.g. `dataAddress.endpointProperties[0].name`.
 /// Literal paths allocate nothing; only nested and indexed ones build a string.

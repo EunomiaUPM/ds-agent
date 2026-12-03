@@ -22,7 +22,7 @@ use common::config::services::{
 };
 use std::ops::Deref;
 use std::sync::Arc;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub struct ConfigPassthroughRepo {
     config: Arc<ApplicationConfig>,

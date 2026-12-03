@@ -31,9 +31,9 @@ use common::eunomia::{
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use uuid::Uuid;
-use ymir::services::client::{ClientService, ClientTrait};
-use ymir::types::http::HttpBody;
-use ymir::utils::{bearer_headers, http_client};
+use ymir_core::client::{ClientService, ClientTrait};
+use ymir_core::types::http::HttpBody;
+use ymir_core::utils::{bearer_headers, http_client};
 
 use crate::negotiation::negotiate_to_finalized;
 use crate::support::dataspace::{Dataspace, PROVIDER_DID, TO_CONSUMER, TO_PROVIDER};
@@ -367,7 +367,7 @@ async fn proxy_get(url: &str, token: Option<&str>) -> (u16, String) {
             let text = resp.text().await.unwrap_or_default();
             (status, text)
         }
-        Err(ymir::errors::Errors::PetitionError { ctx, reason, .. }) => {
+        Err(ymir_core::errors::Errors::PetitionError { ctx, reason, .. }) => {
             let status = ctx.http_code.map(|c| c.as_u16()).unwrap_or(502);
             (status, reason)
         }

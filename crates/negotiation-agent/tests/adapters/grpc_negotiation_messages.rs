@@ -19,8 +19,8 @@
 //! agreement.
 
 
-use ymir::errors::ResourceError;
-use ymir::paginated_spec::Paginated;
+use ymir_core::errors::ResourceError;
+use ymir_data::paginated_spec::Paginated;
 use common::test_utils::grpc::GrpcRequests;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_messages_service_server::NegotiationAgentMessagesService;
 use negotiation_agent::grpc::api::negotiation_agent::{

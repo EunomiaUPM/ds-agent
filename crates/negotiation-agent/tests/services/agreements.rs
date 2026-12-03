@@ -19,9 +19,9 @@
 
 use crate::support::context::TestContext;
 use chrono::Utc;
-use ymir::batch_requests::BatchRequests;
-use ymir::query::{Page, Sort};
-use ymir::oauth::OwnerScope;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 use common::test_utils::scopes::TestUsers;
 use negotiation_agent::data::sea_orm::orm::agreement::Model as AgreementModel;
 use negotiation_agent::data::repo::agreement::{
@@ -33,7 +33,7 @@ use negotiation_agent::services::agreement::AgreementServiceTrait;
 use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::RepoIntoErrors;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!(
@@ -46,8 +46,8 @@ fn make_agreement_model(id: &Urn, tenant_id: &str) -> AgreementModel {
     AgreementModel {
         id: id.to_string(),
         user_id: tenant_id.to_string(),
-        user_role: ymir::types::oauth::RolePath::root(),
-        visibility: ymir::types::participants::Visibility::Private,
+        user_role: ymir_core::types::oauth::RolePath::root(),
+        visibility: ymir_core::types::participants::Visibility::Private,
         negotiation_agent_process_id: "urn:uuid:process-1".to_string(),
         negotiation_agent_message_id: "urn:uuid:message-1".to_string(),
         consumer_participant_id: "urn:uuid:consumer-1".to_string(),

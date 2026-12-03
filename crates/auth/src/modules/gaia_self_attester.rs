@@ -24,23 +24,25 @@ use crate::types::gaia::{
 use crate::types::response::{ResolvedPresentation, VerifierCheck};
 use async_trait::async_trait;
 use serde_json::Value;
-use ymir::data::entities::wallet::vc;
+use ymir_data::entities::wallet::vc;
 use axum::http::{HeaderMap, StatusCode};
 use axum::http::header::ACCEPT;
 use url::Url;
 use uuid::Uuid;
-use ymir::capabilities::Verifier;
-use ymir::errors::{BadFormat, Errors, Outcome, PetitionFailure};
-use ymir::types::jwt::Jwt;
-use ymir::types::vcs::VcPayload;
-use ymir::services::client::ClientTrait;
-use ymir::utils::{ParseHeaderExt, ResponseExt, protocol_client};
-use ymir::services::{HasIssuer, HasWallet};
-use ymir::types::issuance::VcBody;
-use ymir::types::oauth::{RoleTrait, UserInfo};
-use ymir::types::vcs::VcType;
-use ymir::types::verification::VerifierProof;
-use ymir::types::wallet::{ComplianceRequest, OidcUri};
+use ymir_crypto::capabilities::Verifier;
+use ymir_core::errors::{BadFormat, Errors, Outcome, PetitionFailure};
+use ymir_crypto::jwt::Jwt;
+use ymir_vc::VcPayload;
+use ymir_core::client::ClientTrait;
+use ymir_core::utils::{ParseHeaderExt, ResponseExt, protocol_client};
+use ymir_issuer::HasIssuer;
+use ymir_wallet_client::HasWallet;
+use ymir_oid4vc::issuance::VcBody;
+use ymir_core::types::oauth::{RoleTrait, UserInfo};
+use ymir_oid4vc::verification::VerifierProof;
+use ymir_gaiax::ComplianceRequest;
+use ymir_wallet_client::types::OidcUri;
+use ymir_gaiax::vc_types as gx;
 
 /// Issuing this participant's own Gaia-X credentials.
 #[async_trait]
@@ -91,7 +93,7 @@ pub trait GaiaSelfAttesterModule:
         let request = ComplianceRequest {
             url: form.url,
             vcid: form.vcid.filter(|vcid| !vcid.trim().is_empty()),
-            types: vec![VcType::LegalPerson, VcType::GxIssuer, registration],
+            types: vec![gx::LEGAL_PERSON, gx::ISSUER, registration],
         };
         let stored = self.wallet().request_compliance(&request).await?;
         self.compliance_event(&stored).await;
@@ -127,7 +129,7 @@ pub trait GaiaSelfAttesterModule:
             .claims()
             .vc_doc()
             .specialized_type()
-            .is_some_and(|t| t.is_legal_registration_number());
+            .is_some_and(|t| gx::is_registration_number(&t));
         if !is_number {
             return Err(Errors::forbidden("The notary did not issue a registration number", None));
         }
@@ -232,7 +234,7 @@ pub trait GaiaSelfAttesterModule:
             .retrieve_all_vcs()
             .await?
             .into_iter()
-            .filter(|vc| vc.vc_type.is_legal_registration_number())
+            .filter(|vc| gx::is_registration_number(&vc.vc_type))
             .max_by_key(|vc| vc.added_on)
             .ok_or_else(|| Errors::forbidden("Request a registration number credential first", None))
     }

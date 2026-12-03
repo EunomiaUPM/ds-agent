@@ -31,10 +31,10 @@ use common::routes::auth;
 use futures_util::TryStreamExt;
 use tracing::error;
 use uuid::Uuid;
-use ymir::config::types::HostType;
-use ymir::services::client::ClientTrait;
-use ymir::types::http::StreamBody;
-use ymir::utils::stream_client;
+use ymir_config::types::HostType;
+use ymir_core::client::ClientTrait;
+use ymir_core::types::http::StreamBody;
+use ymir_core::utils::stream_client;
 
 /// Upstream calls other than event streams must answer within this time.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);

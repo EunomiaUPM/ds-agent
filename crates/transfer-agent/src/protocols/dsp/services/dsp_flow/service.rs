@@ -21,7 +21,7 @@ use std::sync::Arc;
 use common::dsp_common::DspCaller;
 use common::flow::{FlowCx, FlowTrait};
 use serde_json::Value;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::protocols::dsp::entities::context_dsp::{
     TransferDspDomain, TransferDspOutcome, TransferDspTyped,

@@ -22,8 +22,8 @@ pub mod service;
 pub mod views;
 
 use common::rdf::RdfSyntax;
-use ymir::errors::Outcome;
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::commands::ImportCatalogCommand;
 use crate::services::catalog_import::views::ImportReport;

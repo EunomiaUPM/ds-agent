@@ -23,7 +23,7 @@ use common::config::services::traits::CatalogConfigTrait;
 use common::config::services::CatalogConfig;
 use common::facades::AuthPorts;
 use connector::ActiveTransferGuard;
-use ymir::module_loader::root_context::RootContext;
+use ymir_module_loader::root_context::RootContext;
 
 /// Ports the catalog agent consumes: auth and an optional active-transfer guard for connectors.
 #[derive(Clone)]

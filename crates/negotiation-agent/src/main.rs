@@ -17,8 +17,8 @@
 
 use negotiation_agent::setup::NegotiationAgentBoot;
 use negotiation_agent::{SERVICE_BIG_NAME, SERVICE_NAME};
-use ymir::boot::cli::AgentCli;
-use ymir::errors::Outcome;
+use ymir_boot::cli::AgentCli;
+use ymir_core::errors::Outcome;
 
 #[tokio::main]
 async fn main() -> Outcome<()> {

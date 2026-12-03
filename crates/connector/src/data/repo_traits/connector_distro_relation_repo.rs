@@ -16,8 +16,8 @@
  */
 
 use crate::data::entities::connector_distro_relation;
-use ymir::oauth::{Owner, OwnerScope};
-use ymir::errors::Outcome;
+use ymir_oauth::{Owner, OwnerScope};
+use ymir_core::errors::Outcome;
 
 #[mockall::automock]
 #[async_trait::async_trait]

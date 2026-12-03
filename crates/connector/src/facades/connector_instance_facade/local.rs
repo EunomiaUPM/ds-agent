@@ -19,9 +19,9 @@
 
 use std::sync::Arc;
 
-use ymir::types::oauth::UserInfo;
+use ymir_core::types::oauth::UserInfo;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::entities::connector_instance::ConnectorInstanceDto;
 use crate::facades::connector_instance_facade::ConnectorInstanceFacadeTrait;

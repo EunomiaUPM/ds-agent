@@ -20,11 +20,11 @@
 use chrono::Utc;
 use sea_orm::entity::prelude::*;
 use sea_orm::ActiveValue::Set;
-use ymir::errors::Outcome;
-use ymir::oauth::Owner;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
-use ymir::utils::parse_urn;
+use ymir_core::errors::Outcome;
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
+use ymir_core::utils::parse_urn;
 
 use crate::entities::odrl_offer::OdrlOffer;
 

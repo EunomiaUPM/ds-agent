@@ -22,9 +22,9 @@ use std::sync::Arc;
 use serde_json::json;
 use tracing::warn;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::types::oauth::UserInfo;
-use ymir::types::participants::Visibility;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::participants::Visibility;
 
 use crate::entities::admin_document::AdminDocument;
 use crate::entities::commands::{NewOdrlOfferCommand, NewResourceCommand};

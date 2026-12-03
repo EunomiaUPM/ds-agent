@@ -18,7 +18,7 @@
 //! Transition log repository.
 
 use std::sync::Arc;
-use ymir::oauth::OwnerScope;
+use ymir_oauth::OwnerScope;
 
 use crate::data::repo::dataplane_transfer_log::{
     DataplaneTransferLogsRepo, DataplaneTransferLogsRepoErrors,
@@ -30,7 +30,7 @@ use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 pub struct DataplaneTransferLogsRepoForSql {
     db: Arc<DatabaseConnection>,

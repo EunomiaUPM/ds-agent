@@ -26,7 +26,7 @@
 use crate::entities::parameters::TemplateString;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 /// Describes where a secret credential is stored.
 #[derive(Debug, Clone, Serialize, Deserialize)]

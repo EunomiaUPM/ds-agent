@@ -21,7 +21,7 @@ use crate::entities::auth_config::AuthenticationConfig;
 use crate::entities::parameters::{TemplateMapString, TemplateString};
 use crate::TemplateVecString;
 use serde::{Deserialize, Serialize};
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 /// Safe allowlist of optional `librdkafka` consumer properties permitted in `KafkaSpec.clientProperties`.
 /// Credentials and dynamic library hooks (`plugin.library.paths`, `sasl.*`) are strictly forbidden here.

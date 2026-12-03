@@ -16,9 +16,9 @@
  */
 
 use async_trait::async_trait;
-use ymir::errors::Outcome;
-use ymir::types::jwt::JwtClaims;
-use ymir::types::vcs::VcPayload;
+use ymir_core::errors::Outcome;
+use ymir_crypto::jwt::JwtClaims;
+use ymir_vc::VcPayload;
 
 /// Building the Gaia-X credentials this participant attests about itself.
 #[mockall::automock]

@@ -24,7 +24,7 @@ use common::dsp_common::rdf::DspProfile;
 use common::eunomia::EUNOMIA_NS;
 use common::rdf::{RdfCanonicalizer, RdfEngine, RdfNode, RdfProtocolTrait};
 use serde_json::{json, Value};
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::protocol_fields::TransferProtocolFields;

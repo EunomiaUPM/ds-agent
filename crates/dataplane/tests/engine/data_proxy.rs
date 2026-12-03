@@ -99,8 +99,8 @@ fn build_transfer_dto(
     DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir::types::oauth::RolePath::root(),
-            visibility: ymir::types::participants::Visibility::Private,
+            user_role: ymir_core::types::oauth::RolePath::root(),
+            visibility: ymir_core::types::participants::Visibility::Private,
             id: DP_ID.to_string(),
             transfer_process_id: "urn:transfer-process:proxy-sec-1".to_string(),
             role,
@@ -427,7 +427,7 @@ struct CaptureSink(Mutex<Vec<EventEnvelope>>);
 
 #[async_trait::async_trait]
 impl EventSinkTrait for CaptureSink {
-    async fn emit_envelope(&self, envelope: EventEnvelope) -> ymir::errors::Outcome<()> {
+    async fn emit_envelope(&self, envelope: EventEnvelope) -> ymir_core::errors::Outcome<()> {
         self.0.lock().unwrap().push(envelope);
         Ok(())
     }

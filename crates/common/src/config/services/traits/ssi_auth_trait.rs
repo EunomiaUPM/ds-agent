@@ -15,10 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::config::traits::{DidConfigTrait, VerifyReqConfigTrait, WalletConfigTrait};
+use ymir_config::traits::{DidConfigTrait, VerifyReqConfigTrait, WalletConfigTrait};
 
 use crate::config::types::traits::{EntityClientTrait, GaiaConfigTrait};
-use ymir::config::traits::{CommonConfigTrait, ConfigLoader};
+use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
 
 /// What the auth agent reads from its config.
 pub trait SsiAuthConfigTrait:

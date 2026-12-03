@@ -20,12 +20,12 @@
 use auth::modules::GaiaSelfAttesterModule;
 use common::test_utils::scopes::TestUsers;
 use serde_json::json;
-use ymir::data::entities::wallet::vc;
-use ymir::types::issuance::VcBody;
-use ymir::types::vcs::VcType;
+use ymir_data::entities::wallet::vc;
+use ymir_oid4vc::issuance::VcBody;
 
 use crate::support::builders::{signed_vc, stored_vc, vc_claims};
 use crate::support::mocks::Doubles;
+use ymir_gaiax::vc_types as gx;
 
 /// Both credentials are signed and stored in the wallet as JWTs.
 #[tokio::test]
@@ -33,7 +33,7 @@ async fn root_signs_and_stores_both_credentials() {
     let mut d = Doubles::default();
     d.wallet.expect_retrieve_all_vcs().returning(|| {
         Ok(vec![vc::Model {
-            vc_type: VcType::VatId,
+            vc_type: gx::VAT_ID,
             parsed_document: json!({ "credentialSubject": { "id": "did:web:me" } }),
             ..stored_vc()
         }])

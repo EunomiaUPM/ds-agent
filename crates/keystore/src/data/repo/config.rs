@@ -20,7 +20,7 @@ use common::config::services::{
     CatalogConfig, ContractsConfig, GatewayConfig, MonolithConfig, TransferConfig,
 };
 use thiserror::Error;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 #[mockall::automock]
 #[async_trait::async_trait]

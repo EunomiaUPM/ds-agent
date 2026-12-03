@@ -22,8 +22,8 @@ use std::sync::Arc;
 
 use common::public_refs::{PublicDocument, PublicQuery, PublicResolverTrait};
 use urn::Urn;
-use ymir::errors::Outcome;
-use ymir::json_schema::JSON_SCHEMA_MEDIA_TYPE;
+use ymir_core::errors::Outcome;
+use ymir_data::json_schema::JSON_SCHEMA_MEDIA_TYPE;
 
 use crate::setup::context::AppContext;
 

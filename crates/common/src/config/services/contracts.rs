@@ -16,15 +16,15 @@
  */
 
 use serde::{Deserialize, Serialize};
-use ymir::config::traits::ConnectionConfigTrait;
-use ymir::config::types::ConnectionConfig;
-use ymir::errors::Outcome;
+use ymir_config::traits::ConnectionConfigTrait;
+use ymir_config::types::ConnectionConfig;
+use ymir_core::errors::Outcome;
 
 use crate::config::services::traits::ContractsConfigTrait;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::GlobalConfigLoader;
-use ymir::config::traits::{CommonConfigTrait, ConfigLoader};
-use ymir::config::types::CommonConfig;
+use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
+use ymir_config::types::CommonConfig;
 
 /// `contracts` section: negotiation agent config.
 #[derive(Serialize, Deserialize, Clone, Debug)]

@@ -21,8 +21,8 @@
 pub mod service;
 
 use urn::Urn;
-use ymir::errors::Outcome;
-use ymir::oauth::OwnerScope;
+use ymir_core::errors::Outcome;
+use ymir_oauth::OwnerScope;
 
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_set::ResourceSet;

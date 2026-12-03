@@ -19,7 +19,7 @@
 //! the transaction behind it arrives with the integrity stage, keeping this API.
 
 use std::sync::Mutex;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 type CommitHook = Box<dyn FnOnce() + Send>;
 

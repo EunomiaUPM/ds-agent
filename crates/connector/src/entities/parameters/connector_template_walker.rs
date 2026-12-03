@@ -22,7 +22,7 @@ use crate::entities::connector_template::ConnectorTemplateDto;
 use crate::entities::interaction::{InteractionConfig, PullLifecycle, PushLifecycle};
 use crate::entities::resource::{HttpSpec, KafkaSpec};
 use crate::{ProtocolSpec, TemplateVecString};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub trait ConnectorTemplateWalker {
     fn on_string(&mut self, field: &mut TemplateString) -> Outcome<()>;

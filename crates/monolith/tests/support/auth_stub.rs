@@ -25,14 +25,14 @@ use common::facades::grants_facade::{GrantsFacadeTrait, PeerToken, VerifiedPeer}
 use common::facades::mates_facade::MatesFacadeTrait;
 use common::facades::registry_facade::RegistryFacadeTrait;
 use common::facades::AuthPorts;
-use ymir::data::entities::shared::registered_dataset::Model as RegisteredDataset;
-use ymir::services::token_validator::OauthTokenValidatorTrait;
-use ymir::types::gnap::grant_request::access::AccessNeed;
-use ymir::types::oauth::{RolePath, UserInfo};
-use ymir::types::participants::Visibility;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::{Errors, Outcome};
-use ymir::types::participants::ParticipantType;
+use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
+use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::participants::Visibility;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::participants::ParticipantType;
 
 /// What one participant knows: itself, its peer, the token it presents to that peer and the
 /// token that peer must present.

@@ -20,10 +20,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::rdf::JsonLdType;
-use ymir::utils::get_urn;
+use ymir_core::utils::get_urn;
 // use sea_orm_migration::prelude::ValueType;
 
 /// Policy type of an ODRL document.

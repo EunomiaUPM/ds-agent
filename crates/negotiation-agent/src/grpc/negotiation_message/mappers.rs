@@ -26,8 +26,8 @@ use crate::grpc::api::negotiation_agent::{
 use crate::services::negotiation_message::views::NegotiationMessageView;
 use serde_json::Value as Json;
 use tonic::Status;
-use ymir::grpc::{JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoField};
-use ymir::paginated_spec::Paginated;
+use ymir_http::grpc::{JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoField};
+use ymir_data::paginated_spec::Paginated;
 
 impl TryFrom<ListNegotiationMessagesRequest> for ListParams<NegotiationMessageFilter> {
     type Error = Status;

@@ -20,8 +20,8 @@
 use crate::data::sea_orm::orm::negotiation_process::Model as NegotiationProcessModel;
 use crate::entities::negotiation_process::NegotiationCorrelation;
 use chrono::{DateTime, Utc};
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use std::collections::HashMap;
@@ -46,7 +46,7 @@ pub struct NegotiationProcessView {
     pub version: u64,
 }
 
-ymir::impl_owned!(NegotiationProcessView);
+ymir_oauth::impl_owned!(NegotiationProcessView);
 
 impl NegotiationProcessView {
     /// View of `process` with its stored `identifiers`.

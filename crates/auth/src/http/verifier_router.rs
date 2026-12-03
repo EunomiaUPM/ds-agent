@@ -25,13 +25,13 @@ use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Form, Json, Router};
 use serde_json::json;
-use ymir::errors::AppResult;
-use ymir::http::routes::verifier;
-use ymir::types::gnap::InteractionFinishResponse;
-use ymir::types::vcs::VPDef;
-use ymir::types::verification::request_object::REQUEST_OBJECT_MEDIA_TYPE;
-use ymir::types::verification::{DirectPostResponse, RequestUriPost, VerifyPayload};
-use ymir::utils::extract_form_payload;
+use ymir_core::errors::AppResult;
+use ymir_http::routes::verifier;
+use ymir_gnap::InteractionFinishResponse;
+use ymir_oid4vc::verification::vp_def::VPDef;
+use ymir_oid4vc::verification::request_object::REQUEST_OBJECT_MEDIA_TYPE;
+use ymir_oid4vc::verification::{DirectPostResponse, RequestUriPost, VerifyPayload};
+use ymir_http::extract::extract_form_payload;
 
 use crate::modules::VerifierModule;
 

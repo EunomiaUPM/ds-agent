@@ -260,11 +260,11 @@ async fn commit_hooks_only_run_on_commit() {
 #[test]
 fn ymir_errors_map_to_flow_errors() {
     let missing: FlowError =
-        ymir::errors::Errors::missing_resource("x", "process not found", None).into();
+        ymir_core::errors::Errors::missing_resource("x", "process not found", None).into();
     assert_eq!(missing.status(), 404);
-    let parse: FlowError = ymir::errors::Errors::parse("bad", None).into();
+    let parse: FlowError = ymir_core::errors::Errors::parse("bad", None).into();
     assert_eq!(parse.status(), 400);
-    let db: FlowError = ymir::errors::Errors::db("down", None).into();
+    let db: FlowError = ymir_core::errors::Errors::db("down", None).into();
     assert_eq!(db.status(), 500);
     assert_eq!(db.reasons(), vec!["internal error"]);
 }
@@ -272,11 +272,11 @@ fn ymir_errors_map_to_flow_errors() {
 /// A peer's refusal is reported as a 502 that carries what the peer answered.
 #[test]
 fn peer_failures_map_to_bad_gateway() {
-    let refused = ymir::errors::Errors::petition(
+    let refused = ymir_core::errors::Errors::petition(
         "http://peer/transfers/request",
         "POST",
         Some(axum::http::StatusCode::BAD_REQUEST),
-        ymir::errors::PetitionFailure::HttpStatus(axum::http::StatusCode::BAD_REQUEST),
+        ymir_core::errors::PetitionFailure::HttpStatus(axum::http::StatusCode::BAD_REQUEST),
         "code: is required",
         None,
     );

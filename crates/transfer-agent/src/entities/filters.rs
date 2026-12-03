@@ -21,9 +21,9 @@ use crate::entities::transfer_message::Direction;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
-use ymir::query::{QueryFilter, validate_date_range};
+use ymir_data::query::{QueryFilter, validate_date_range};
 
 /// Filter for `TransferProcess` related requests
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

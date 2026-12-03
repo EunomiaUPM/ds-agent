@@ -20,7 +20,7 @@
 use std::backtrace::Backtrace;
 
 use axum::http::StatusCode;
-use ymir::errors::{ErrorInfo, Errors};
+use ymir_core::errors::{ErrorInfo, Errors};
 
 /// Constructors of the connector's HTTP 409 conflict failures.
 pub struct ConnectorErrors;

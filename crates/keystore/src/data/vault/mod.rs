@@ -20,9 +20,9 @@ use std::sync::Arc;
 
 use futures_util::future::try_join_all;
 use serde_json::Value;
-use ymir::errors::Outcome;
-use ymir::services::vault::VaultService;
-use ymir::services::vault::VaultTrait;
+use ymir_core::errors::Outcome;
+use ymir_vault::VaultService;
+use ymir_vault::VaultTrait;
 
 use crate::data::repo::secrets::SecretRepoTrait;
 use crate::entities::commands::{EditSecretCommand, NewSecretCommand};
@@ -68,7 +68,7 @@ impl VaultSecretRepo {
             let value = self
                 .vault_read(&entry.metadata.user_id, &entry.metadata.key)
                 .await?;
-            Ok::<SecretEntry, ymir::errors::Errors>(Entry {
+            Ok::<SecretEntry, ymir_core::errors::Errors>(Entry {
                 metadata: entry.metadata,
                 value,
             })

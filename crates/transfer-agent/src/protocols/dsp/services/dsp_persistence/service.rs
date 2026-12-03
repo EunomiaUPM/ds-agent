@@ -20,10 +20,10 @@
 use std::sync::Arc;
 
 use common::dsp_common::persistence::{DspPersistenceTrait, INITIAL_STATE};
-use ymir::oauth::OwnerScope;
-use ymir::types::oauth::UserInfo;
+use ymir_oauth::OwnerScope;
+use ymir_core::types::oauth::UserInfo;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::entities::commands::{
     EditTransferProcessCommand, NewTransferMessageCommand, NewTransferProcessCommand,

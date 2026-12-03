@@ -30,10 +30,10 @@ use connector::{
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use urn::Urn;
-use ymir::boot::workers::BackgroundWorker;
-use ymir::errors::Outcome;
-use ymir::oauth::{OwnedTrait, OwnerScope};
-use ymir::query::{Page, Sort};
+use ymir_module_loader::workers::BackgroundWorker;
+use ymir_core::errors::Outcome;
+use ymir_oauth::{OwnedTrait, OwnerScope};
+use ymir_data::query::{Page, Sort};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::dataplane_transfers::{

@@ -27,19 +27,19 @@ use auth::services::gaia_self_attester::MockGaiaSelfAttesterTrait;
 use auth::services::gatekeeper::MockGateKeeperTrait;
 use auth::services::peer_connector::MockPeerConnectorTrait;
 use auth::services::vc_requester::MockVcRequesterTrait;
-use ymir::services::issuer::MockIssuerTrait;
-use ymir::services::repo::traits::received::{
+use ymir_issuer::MockIssuerTrait;
+use ymir_data::repo::traits::received::{
     MockRecvGrantRepoTrait, MockRecvInteractionRepoTrait, MockRecvVerificationRepoTrait,
 };
-use ymir::services::repo::traits::sent::{
+use ymir_data::repo::traits::sent::{
     MockSentGrantRepoTrait, MockSentInteractionRepoTrait, MockSentVerificationRepoTrait,
 };
-use ymir::services::repo::traits::shared::{
+use ymir_data::repo::traits::shared::{
     MockParticipantRelationRepoTrait, MockParticipantRepoTrait, MockRegisteredDatasetRepoTrait,
     MockResourceReqRepoTrait,
 };
-use ymir::services::verifier::MockVerifierTrait;
-use ymir::services::wallet::MockWalletTrait;
+use ymir_verifier::MockVerifierTrait;
+use ymir_wallet_client::MockWalletTrait;
 
 use crate::support::fixtures::config;
 

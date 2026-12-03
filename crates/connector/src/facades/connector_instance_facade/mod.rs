@@ -19,7 +19,7 @@
 
 use crate::entities::connector_instance::ConnectorInstanceDto;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub mod local;
 pub mod remote;

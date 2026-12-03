@@ -20,7 +20,7 @@ use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::engine::dataplane_manager::dataplane_proxy::{
     DataplaneProxy, DataplaneProxyEgress, DataplaneProxyIngress,
 };
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 #[derive(Debug)]
 pub struct HttpConsumerPullConfigurator;

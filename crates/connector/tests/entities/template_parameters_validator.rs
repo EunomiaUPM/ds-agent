@@ -20,7 +20,7 @@
 
 use connector::entities::parameters::FoundParameter;
 use connector::entities::parameters::{FoundParameterType, ParameterDefinition, ParameterType};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use connector::entities::parameters::template_parameters_validator::TemplateParametersValidator;
 

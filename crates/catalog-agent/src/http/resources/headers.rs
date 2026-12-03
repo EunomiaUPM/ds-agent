@@ -21,10 +21,10 @@
 use axum::http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use ymir::paginated_spec::Paginated;
+use ymir_data::paginated_spec::Paginated;
 use serde_json::json;
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::types::participants::Visibility;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::participants::Visibility;
 
 use crate::entities::admin_document::AdminDocument;
 use crate::entities::resource::CatalogResource;

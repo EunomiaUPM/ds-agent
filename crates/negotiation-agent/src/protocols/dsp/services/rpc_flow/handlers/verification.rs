@@ -18,7 +18,7 @@
 //! `ContractAgreementVerificationMessage` sent by the consumer (DSP 8.2.5).
 
 use serde_json::Value;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcOutcome};
 use crate::protocols::dsp::entities::state::NegotiationState;

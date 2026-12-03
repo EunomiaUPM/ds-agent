@@ -20,23 +20,23 @@
 use std::sync::Arc;
 
 use sea_orm::DatabaseConnection;
-use ymir::services::repo::postgres::received::{
+use ymir_data::repo::postgres::received::{
     RecvGrantPostgresRepo, RecvInteractionPostgresRepo, RecvVerificationPostgresRepo,
 };
-use ymir::services::repo::postgres::sent::{
+use ymir_data::repo::postgres::sent::{
     SentGrantPostgresRepo, SentInteractionPostgresRepo, SentVerificationPostgresRepo,
 };
-use ymir::services::repo::postgres::shared::{
+use ymir_data::repo::postgres::shared::{
     ParticipantPostgresRepo, ParticipantRelationPostgresRepo, RegisteredDatasetPostgresRepo,
     ResourceReqPostgresRepo,
 };
-use ymir::services::repo::traits::received::{
+use ymir_data::repo::traits::received::{
     RecvGrantRepoTrait, RecvInteractionRepoTrait, RecvVerificationRepoTrait,
 };
-use ymir::services::repo::traits::sent::{
+use ymir_data::repo::traits::sent::{
     SentGrantRepoTrait, SentInteractionRepoTrait, SentVerificationRepoTrait,
 };
-use ymir::services::repo::traits::shared::{
+use ymir_data::repo::traits::shared::{
     ParticipantRelationRepoTrait, ParticipantRepoTrait, RegisteredDatasetRepoTrait,
     ResourceReqRepoTrait,
 };

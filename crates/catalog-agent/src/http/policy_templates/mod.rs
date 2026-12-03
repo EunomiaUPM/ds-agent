@@ -32,12 +32,12 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use ymir::batch_requests::BatchRequestsAsString;
-use ymir::query::QuerySpec;
+use ymir_data::batch_requests::BatchRequestsAsString;
+use ymir_data::query::QuerySpec;
 use common::routes::catalog as routes;
 use serde::Deserialize;
 use std::sync::Arc;
-use ymir::utils::extract_payload;
+use ymir_http::extract::extract_payload;
 
 #[derive(Clone)]
 pub struct PolicyTemplateEntityRouter {
@@ -81,7 +81,7 @@ impl PolicyTemplateEntityRouter {
 
     async fn handle_get_all_policy_templates(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir::types::oauth::UserInfo,
+        user: ymir_core::types::oauth::UserInfo,
         Query(query): Query<PolicyTemplateQuery>,
     ) -> impl IntoResponse {
         match state
@@ -96,7 +96,7 @@ impl PolicyTemplateEntityRouter {
     }
     async fn handle_get_batch_policy_templates(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir::types::oauth::UserInfo,
+        user: ymir_core::types::oauth::UserInfo,
         input: Result<Json<BatchRequestsAsString>, JsonRejection>,
     ) -> impl IntoResponse {
         let input = match extract_payload(input) {
@@ -115,7 +115,7 @@ impl PolicyTemplateEntityRouter {
     }
     async fn handle_get_policy_template_by_id(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir::types::oauth::UserInfo,
+        user: ymir_core::types::oauth::UserInfo,
         Path(id): Path<String>,
     ) -> impl IntoResponse {
         match state.ctx.templates().get_policies_template_by_id(&user, &id).await {
@@ -125,7 +125,7 @@ impl PolicyTemplateEntityRouter {
     }
     async fn handle_get_policy_template_by_id_and_version(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir::types::oauth::UserInfo,
+        user: ymir_core::types::oauth::UserInfo,
         Path((id, version)): Path<(String, String)>,
     ) -> impl IntoResponse {
         match state
@@ -140,7 +140,7 @@ impl PolicyTemplateEntityRouter {
     }
     async fn handle_create_policy_template(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir::types::oauth::UserInfo,
+        user: ymir_core::types::oauth::UserInfo,
         Query(params): Query<SilentParams>,
         input: Result<Json<NewPolicyTemplateDto>, JsonRejection>,
     ) -> impl IntoResponse {
@@ -170,7 +170,7 @@ impl PolicyTemplateEntityRouter {
     }
     async fn handle_delete_policy_template_by_id_and_version(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir::types::oauth::UserInfo,
+        user: ymir_core::types::oauth::UserInfo,
         Path((id, version)): Path<(String, String)>,
     ) -> impl IntoResponse {
         match state
@@ -186,7 +186,7 @@ impl PolicyTemplateEntityRouter {
 
     async fn handle_instantiate_offer(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir::types::oauth::UserInfo,
+        user: ymir_core::types::oauth::UserInfo,
         input: Result<Json<NewPolicyInstantiationDto>, JsonRejection>,
     ) -> impl IntoResponse {
         let input = match extract_payload(input) {
@@ -201,7 +201,7 @@ impl PolicyTemplateEntityRouter {
 
     async fn handle_usages(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir::types::oauth::UserInfo,
+        user: ymir_core::types::oauth::UserInfo,
         Path((id, version)): Path<(String, String)>,
     ) -> impl IntoResponse {
         match state.ctx.templates().usages(&user, &id, &version).await {
@@ -212,7 +212,7 @@ impl PolicyTemplateEntityRouter {
 
     async fn handle_preview(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir::types::oauth::UserInfo,
+        user: ymir_core::types::oauth::UserInfo,
         input: Result<Json<TemplatePreviewDto>, JsonRejection>,
     ) -> impl IntoResponse {
         let input = match extract_payload(input) {

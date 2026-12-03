@@ -22,13 +22,13 @@ use common::config::services::GatewayConfig;
 use common::config::types::traits::MinKnownConfigTrait;
 use common::public_refs::{PublicRefsModule, RemotePublicResolver};
 use common::well_known::WellKnownModule;
-use ymir::config::types::HostType;
+use ymir_config::types::HostType;
 use sea_orm_migration::MigrationTrait;
-use ymir::boot::BootstrapServiceTrait;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::errors::Outcome;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_composer::ServiceComposer;
+use ymir_boot::BootstrapServiceTrait;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_core::errors::Outcome;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_composer::ServiceComposer;
 
 use crate::setup::composition::BffModule;
 

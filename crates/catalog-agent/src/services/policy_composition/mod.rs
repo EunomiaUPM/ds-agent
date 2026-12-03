@@ -20,8 +20,8 @@
 pub mod service;
 
 use serde_json::Value;
-use ymir::errors::Outcome;
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::odrl_offer::OdrlOffer;
 use crate::entities::policy_composition::NewPolicyCompositionDto;

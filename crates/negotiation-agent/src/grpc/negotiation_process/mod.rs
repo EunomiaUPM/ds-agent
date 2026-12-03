@@ -30,11 +30,11 @@ use crate::grpc::api::negotiation_agent::{
     PutNegotiationProcessRequest,
 };
 use crate::setup::context::AppContext;
-use ymir::oauth::grpc::GrpcAuth;
-use ymir::batch_requests::BatchRequests;
-use ymir::grpc::{IntoStatus, ListParams, ProtoField};
+use ymir_oauth::grpc::GrpcAuth;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
 use tonic::{Request, Response, Status};
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 /// gRPC adapter of the process service.
 pub struct NegotiationAgentProcessesGrpc {

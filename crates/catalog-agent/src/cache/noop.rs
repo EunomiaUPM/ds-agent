@@ -18,7 +18,7 @@
 //! No cache: every projection is computed, no peer catalog is kept.
 
 use serde_json::Value;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::cache::CatalogCacheTrait;
 

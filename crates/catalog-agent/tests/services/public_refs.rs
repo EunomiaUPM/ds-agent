@@ -27,9 +27,9 @@ use catalog_agent::facades::CatalogPublicResolver;
 use common::public_refs::{PublicQuery, PublicResolverTrait};
 use serde_json::json;
 use urn::Urn;
-use ymir::oauth::OwnerScope;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_oauth::OwnerScope;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 use crate::support::builders::{provider_set, urn};
 use crate::support::context::TestContext;

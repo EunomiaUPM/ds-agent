@@ -25,9 +25,9 @@ use common::eunomia::EunomiaProfile;
 use common::rdf::shacl::ShapeSet;
 use common::rdf::{RdfGraph, RdfSyntax};
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::oauth::{Owner, OwnerScope};
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_oauth::{Owner, OwnerScope};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::data::repo::resource::{ImportWrite, ResourceRepoTrait};
 use crate::entities::admin_document::AdminDocument;

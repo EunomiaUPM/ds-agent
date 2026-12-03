@@ -27,8 +27,8 @@ use axum::{Json, Router};
 use common::rdf::RdfMessage;
 use common::routes::catalog as routes;
 use serde_json::Value;
-use ymir::http::OauthHttpMiddleware;
-use ymir::types::oauth::UserInfo;
+use ymir_oauth::OauthHttpMiddleware;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_rpc::EunomiaCatalog;

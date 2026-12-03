@@ -21,9 +21,9 @@
 use axum::http::{header, HeaderMap, HeaderValue};
 use serde_json::Value;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::services::client::ClientTrait;
-use ymir::utils::http_client;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::client::ClientTrait;
+use ymir_core::utils::http_client;
 
 use crate::public_refs::{PublicDocument, PublicQuery, PublicResolverTrait};
 use crate::routes;

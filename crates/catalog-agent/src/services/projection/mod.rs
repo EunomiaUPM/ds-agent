@@ -23,8 +23,8 @@ pub mod views;
 
 use common::rdf::RdfSyntax;
 use urn::Urn;
-use ymir::errors::Outcome;
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::resource_kind::ResourceKind;
 use crate::services::projection::views::Projection;

@@ -19,7 +19,7 @@
 
 use crate::validation::{codes, Violations};
 use std::fmt::{self, Display, Formatter};
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 /// Failure kinds a codec turns into a status and a body.
 #[derive(Debug)]

@@ -23,7 +23,7 @@ use std::marker::PhantomData;
 use common::rdf::shacl::{ShapeSet, ShapeSource};
 use common::rdf::RdfGraph;
 use serde_json::{json, Value};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::entities::graph::ResourceGraph;
 use crate::entities::jsonld::{Compactor, TermTable};

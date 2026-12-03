@@ -36,8 +36,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info, warn};
 use url::Host;
 use urn::Urn;
-use ymir::oauth::Owner;
-use ymir::services::client::ClientService;
+use ymir_oauth::Owner;
+use ymir_core::client::ClientService;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::transfer_event::{LogLevel, NewTransferEvent};

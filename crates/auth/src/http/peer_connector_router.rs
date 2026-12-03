@@ -25,23 +25,23 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::Value;
-use ymir::data::entities::sent::{grant, verification};
-use ymir::errors::AppResult;
-use ymir::types::gnap::CallbackBody;
-use ymir::types::oauth::UserInfo;
-use ymir::types::wallet::OidcUri;
-use ymir::utils::extract_payload;
+use ymir_data::entities::sent::{grant, verification};
+use ymir_core::errors::AppResult;
+use ymir_gnap::CallbackBody;
+use ymir_core::types::oauth::UserInfo;
+use ymir_wallet_client::types::OidcUri;
+use ymir_http::extract::extract_payload;
 
 use crate::entities::filters::SentGrantFilter;
-use ymir::http::PathId;
+use ymir_http::PathId;
 use crate::modules::PeerConnectorModule;
 use crate::types::entities::ReachProvider;
 use crate::types::request::PresentBody;
 use crate::types::response::{ResolvedPresentation, SentGrantView};
 use common::facades::grants_facade::PeerToken;
 use common::facades::{HeldTokenRequest, PeerTokenRequest};
-use ymir::paginated_spec::Paginated;
-use ymir::query::{QueryFilter, QuerySpec};
+use ymir_data::paginated_spec::Paginated;
+use ymir_data::query::{QueryFilter, QuerySpec};
 use common::routes::auth::peer_connection;
 
 pub type PeerConnectorQuery = QuerySpec<SentGrantFilter>;
@@ -159,7 +159,7 @@ impl OnboarderRouter {
         ))
     }
 
-    /// The caller's token towards peer `id` (in base64url, see `ymir::http::PathId`), for the grants
+    /// The caller's token towards peer `id` (in base64url, see `ymir_http::PathId`), for the grants
     /// facade: `200` with the token, or `202` while the grant obtained for it completes.
     async fn peer_token(
         State(peer_connector): State<Arc<dyn PeerConnectorModule>>,

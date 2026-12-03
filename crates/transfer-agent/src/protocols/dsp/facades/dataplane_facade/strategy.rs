@@ -23,7 +23,7 @@ use crate::protocols::dsp::facades::dataplane_facade::{
     provider_pull::ProviderPullStrategy, provider_push::ProviderPushStrategy,
 };
 use dataplane::DataplaneManager;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 #[async_trait::async_trait]
 pub(super) trait DataPlaneStrategy: Send + Sync {

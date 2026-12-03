@@ -24,9 +24,9 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use connector::ApiKeyLocation;
 use std::str::FromStr;
-use ymir::errors::Outcome;
-use ymir::services::client::{ClientService, ClientTrait, TraceContext};
-use ymir::types::http::{Method, Response, StreamBody};
+use ymir_core::errors::Outcome;
+use ymir_core::client::{ClientService, ClientTrait, TraceContext};
+use ymir_core::types::http::{Method, Response, StreamBody};
 
 /// Forwarding of proxied requests to the upstream with resolved connector credentials.
 pub struct HttpProxyDriver;

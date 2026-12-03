@@ -21,7 +21,7 @@ use std::sync::{Arc, OnceLock};
 
 use common::facades::catalog::CatalogFacadeTrait;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// Port queried before deleting a connector instance so in-flight transfers are never orphaned.
 #[mockall::automock]

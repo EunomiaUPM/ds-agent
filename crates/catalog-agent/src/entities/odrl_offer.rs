@@ -25,7 +25,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use urn::Urn;
-use ymir::oauth::{OwnedTrait, Owner};
+use ymir_oauth::{OwnedTrait, Owner};
 
 use crate::entities::resource_kind::ResourceKind;
 

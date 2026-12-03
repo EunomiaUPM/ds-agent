@@ -18,9 +18,9 @@
 //! Negotiation messages table.
 
 use sea_orm::prelude::{DateTimeWithTimeZone, Json};
-use ymir::oauth::Owner;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use sea_orm::{
     ActiveModelBehavior, ActiveValue, DeriveEntityModel, DerivePrimaryKey, DeriveRelation,
     EntityTrait, EnumIter, PrimaryKeyTrait, Related, RelationDef, RelationTrait,
@@ -83,7 +83,7 @@ impl Related<super::agreement::Entity> for Entity {
 
 impl ActiveModelBehavior for ActiveModel {}
 
-ymir::impl_owned!(Model);
+ymir_oauth::impl_owned!(Model);
 
 #[derive(Clone)]
 pub struct NewNegotiationMessageModel {

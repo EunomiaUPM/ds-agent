@@ -20,8 +20,8 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use urn::Urn;
-use ymir::errors::Outcome;
-use ymir::query::{validate_date_range, QueryFilter};
+use ymir_core::errors::Outcome;
+use ymir_data::query::{QueryFilter, validate_date_range};
 
 /// Filter criteria for querying connector templates.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

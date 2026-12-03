@@ -21,10 +21,10 @@ pub mod views;
 use crate::entities::commands::NewTransferMessageCommand;
 use crate::entities::filters::TransferMessageFilter;
 use crate::services::transfer_message::views::TransferMessageView;
-use ymir::types::oauth::UserInfo;
-use ymir::query::{Page, Paginated, Sort};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::query::{Page, Paginated, Sort};
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 #[mockall::automock]
 #[async_trait::async_trait]

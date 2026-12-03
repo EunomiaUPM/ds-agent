@@ -16,7 +16,7 @@
  */
 
 use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 use crate::data::repo::secrets::{SecretRepoErrors, SecretRepoTrait};
 use crate::data::sea_orm::orm::secret;

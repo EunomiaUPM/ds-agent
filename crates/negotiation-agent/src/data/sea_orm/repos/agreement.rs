@@ -16,18 +16,18 @@
  */
 
 use crate::data::sea_orm::orm::agreement;
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use crate::data::sea_orm::orm::agreement::{EditAgreementModel, Model, NewAgreementModel};
 use crate::data::repo::agreement::{AgreementRepoErrors, AgreementRepoTrait};
 use crate::entities::filters::AgreementFilter;
-use ymir::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir::query::FilterApplier;
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait,
     QueryFilter, Select,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 impl FilterApplier<Select<agreement::Entity>> for AgreementFilter {
     fn apply_to(&self, mut q: Select<agreement::Entity>) -> Select<agreement::Entity> {

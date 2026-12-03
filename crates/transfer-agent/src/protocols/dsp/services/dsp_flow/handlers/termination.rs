@@ -17,7 +17,7 @@
 
 //! `TransferTerminationMessage` received (DSP 9.2.5): the transfer ends for good.
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;

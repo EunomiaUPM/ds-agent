@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::profiles::dcat_ap::DcatAp;
 use crate::profiles::shared::dcat::DcatAdapter;

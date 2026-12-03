@@ -24,9 +24,9 @@ use crate::entities::filters::PolicyTemplateFilter;
 use crate::entities::policy_composition::{TemplateLibrary, TemplatePreviewDto};
 use crate::entities::policy_templates::{NewPolicyTemplateDto, PolicyTemplateDto};
 use crate::services::policy_templates::views::{PolicyPreviewView, TemplateUsagesView};
-use ymir::paginated_spec::{Page, Paginated, Sort};
-use ymir::errors::Outcome;
-use ymir::types::oauth::UserInfo;
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 /// Management of policy templates and their versions.
 #[mockall::automock]

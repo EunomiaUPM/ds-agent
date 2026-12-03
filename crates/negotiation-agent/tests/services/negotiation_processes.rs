@@ -19,9 +19,9 @@
 
 use crate::support::context::TestContext;
 use chrono::Utc;
-use ymir::batch_requests::BatchRequests;
-use ymir::query::{Page, Sort};
-use ymir::oauth::OwnerScope;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 use common::test_utils::scopes::TestUsers;
 use negotiation_agent::data::sea_orm::orm::negotiation_process::Model as NegotiationProcessModel;
 use negotiation_agent::data::repo::agreement::MockAgreementRepoTrait;
@@ -39,7 +39,7 @@ use negotiation_agent::services::negotiation_process::NegotiationProcessServiceT
 use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::RepoIntoErrors;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!(
@@ -52,8 +52,8 @@ fn make_process_model(id: &Urn, tenant_id: &str) -> NegotiationProcessModel {
     NegotiationProcessModel {
         id: id.to_string(),
         user_id: tenant_id.to_string(),
-        user_role: ymir::types::oauth::RolePath::root(),
-        visibility: ymir::types::participants::Visibility::Private,
+        user_role: ymir_core::types::oauth::RolePath::root(),
+        visibility: ymir_core::types::participants::Visibility::Private,
         state: "REQUESTED".to_string(),
         state_attribute: None,
         associated_agent_peer: "urn:peer:1".to_string(),

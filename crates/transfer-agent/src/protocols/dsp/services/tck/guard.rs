@@ -21,7 +21,7 @@ use common::dsp_common::DspCaller;
 
 use common::flow::FlowGuardTrait;
 use common::tck::TckQueue;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::entities::protocol::TransferRole;
 use crate::protocols::dsp::entities::context_dsp::TransferDspOutcome;

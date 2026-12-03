@@ -23,12 +23,12 @@
 //! guard).
 //!
 //! Every path goes after the agent's API version (`get_api_version()`). Paths with a parameter
-//! are axum templates; to build a URL, fill them with [`ymir::http::routes::fill`]. Routes of
-//! ymir's own routers and of the OID4VP verifier live in [`ymir::http::routes`].
+//! are axum templates; to build a URL, fill them with [`ymir_http::routes::fill`]. Routes of
+//! ymir's own routers and of the OID4VP verifier live in [`ymir_http::routes`].
 
 /// SSI auth agent: one module per capability, each with its mount `PREFIX` and its routes.
 pub mod auth {
-    /// The agent's wallet; its routes are ymir's ([`ymir::http::routes::wallet`]).
+    /// The agent's wallet; its routes are ymir's ([`ymir_http::routes::wallet`]).
     pub mod wallet {
         pub const PREFIX: &str = "/wallet";
     }
@@ -114,7 +114,7 @@ pub mod auth {
         pub const DISPATCHER_AUTHORIZE: &str = "/dispatcher/authorize";
     }
 
-    /// API documentation; its routes are ymir's ([`ymir::http::routes::openapi`]).
+    /// API documentation; its routes are ymir's ([`ymir_http::routes::openapi`]).
     pub mod docs {
         pub const PREFIX: &str = "/docs";
     }

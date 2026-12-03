@@ -61,11 +61,11 @@ use tokio::sync::Semaphore;
 use tracing::{debug, error};
 use url::{Host, Url};
 use urn::Urn;
-use ymir::errors::{Errors, Outcome};
-use ymir::oauth::OwnedTrait;
-use ymir::types::http::{Response as UpstreamResponse, StreamBody};
-use ymir::types::oauth::UserInfo;
-use ymir::utils::get_urn_from_string;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_oauth::OwnedTrait;
+use ymir_core::types::http::{Response as UpstreamResponse, StreamBody};
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::utils::get_urn_from_string;
 
 /// Maximum request body we buffer before forwarding upstream (2 MiB).
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
@@ -77,9 +77,9 @@ const UPSTREAM_TIMEOUT: Duration = Duration::from_secs(30);
 const PROXY_CLIENT_CONCURRENCY: usize = 256;
 /// Maximum idle connections and concurrent streams to any single upstream host.
 const PROXY_PER_HOST_CONCURRENCY: usize = 128;
-/// Idle connection keep-alive pool timeout matching `ymir::services::client::ClientService`.
+/// Idle connection keep-alive pool timeout matching `ymir_core::client::ClientService`.
 const PROXY_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
-/// TCP keepalive interval matching `ymir::services::client::ClientService`.
+/// TCP keepalive interval matching `ymir_core::client::ClientService`.
 const PROXY_TCP_KEEPALIVE: Duration = Duration::from_secs(60);
 /// Maximum redirects followed on outbound proxy calls when private egress is disabled.
 const MAX_PROXY_REDIRECTS: usize = 10;

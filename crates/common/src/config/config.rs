@@ -17,10 +17,10 @@
 
 use serde::{Deserialize, Serialize};
 use tracing::debug;
-use ymir::config::traits::ConnectionConfigTrait;
-use ymir::config::types::ConnectionConfig;
-use ymir::errors::{Errors, Outcome};
-use ymir::utils::read;
+use ymir_config::traits::ConnectionConfigTrait;
+use ymir_config::types::ConnectionConfig;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::utils::read;
 
 use crate::config::services::traits::CatalogConfigTrait;
 use crate::config::services::{
@@ -28,8 +28,8 @@ use crate::config::services::{
 };
 use crate::eunomia::EUNOMIA_KEYSTORE_CONTEXT_URL;
 use crate::rdf::JsonLdType;
-use ymir::config::traits::{CommonConfigTrait, ConfigLoader};
-use ymir::config::types::CommonConfig;
+use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
+use ymir_config::types::CommonConfig;
 
 /// The whole config file of the monolith: its own section plus one optional section per agent.
 #[derive(Serialize, Deserialize, Clone, Debug)]

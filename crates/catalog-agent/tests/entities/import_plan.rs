@@ -27,7 +27,7 @@ use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
 use serde_json::json;
 use urn::Urn;
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 
 use crate::support::fixtures::{dcat_ap_graph, dcat_ap_names, graph_of};
 

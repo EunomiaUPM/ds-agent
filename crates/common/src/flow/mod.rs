@@ -50,8 +50,8 @@ pub use runner::{FlowRunner, FlowRunnerBuilder};
 pub use uow::{AutocommitUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait};
 
 use serde_json::Value;
-use ymir::errors::Outcome;
-use ymir::registry::RegistryKey;
+use ymir_core::errors::Outcome;
+use ymir_core::registry::RegistryKey;
 
 /// What a controller does for one agent and direction; the runner decides when.
 #[async_trait::async_trait]

@@ -21,9 +21,9 @@ pub mod service;
 pub mod views;
 
 use serde_json::Value;
-use ymir::errors::Outcome;
-use ymir::paginated_spec::{Page, Paginated, Sort};
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::Outcome;
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::filters::SchemaFilter;
 use crate::entities::schemas::{

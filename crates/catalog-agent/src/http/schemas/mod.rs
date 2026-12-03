@@ -27,11 +27,11 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::routes::catalog as routes;
-use ymir::errors::{BadFormat, Errors};
-use ymir::json_schema::JSON_SCHEMA_MEDIA_TYPE;
-use ymir::query::QuerySpec;
-use ymir::types::oauth::UserInfo;
-use ymir::utils::extract_payload;
+use ymir_core::errors::{BadFormat, Errors};
+use ymir_data::json_schema::JSON_SCHEMA_MEDIA_TYPE;
+use ymir_data::query::QuerySpec;
+use ymir_core::types::oauth::UserInfo;
+use ymir_http::extract::extract_payload;
 
 use crate::entities::filters::SchemaFilter;
 use crate::entities::schemas::{

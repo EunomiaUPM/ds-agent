@@ -18,7 +18,7 @@
 //! `TransferStartMessage` sent (DSP 9.2.2): the peer accepted our start; a provider set up its endpoint while loading.
 
 use serde_json::Value;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcDomain, TransferRpcOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;

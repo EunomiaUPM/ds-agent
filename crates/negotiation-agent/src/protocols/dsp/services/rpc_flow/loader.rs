@@ -21,18 +21,18 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use ymir::config::traits::CommonConfigTrait;
+use ymir_config::traits::CommonConfigTrait;
 use common::dsp_common::paths;
 use common::dsp_common::{DspActor, DspCaller};
-use ymir::oauth::Owner;
-use ymir::types::oauth::UserInfo;
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::UserInfo;
 use common::rdf::RdfMessage;
 use serde_json::{json, Map, Value};
 use urn::Urn;
-use ymir::config::traits::HostsConfigTrait;
-use ymir::config::types::HostType;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_config::traits::HostsConfigTrait;
+use ymir_config::types::HostType;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcTyped};
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;

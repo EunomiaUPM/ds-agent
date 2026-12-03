@@ -17,7 +17,7 @@
 
 //! `ContractNegotiationTerminationMessage` received (DSP 8.2.6, 8.3.7), from either side.
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_dsp::{NegotiationDspDomain, NegotiationDspOutcome};
 use crate::protocols::dsp::entities::state::NegotiationState;

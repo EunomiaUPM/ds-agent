@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::flow::idempotency::IdempotencyVerdict;
 use crate::flow::*;

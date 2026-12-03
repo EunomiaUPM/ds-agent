@@ -21,8 +21,8 @@
 //! Entries belong to one user: each caller reads and writes its own, and only the root lists
 //! everyone's (or one user's, with the `user_id` filter).
 
-use ymir::types::oauth::{RoleTrait, UserInfo};
-use ymir::errors::{Errors, Outcome};
+use ymir_core::types::oauth::{RoleTrait, UserInfo};
+use ymir_core::errors::{Errors, Outcome};
 
 pub mod config;
 pub mod parameters;

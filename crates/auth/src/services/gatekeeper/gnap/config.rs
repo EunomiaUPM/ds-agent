@@ -16,10 +16,10 @@
  */
 
 use common::config::services::SsiAuthConfig;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::config::traits::{ApiConfigTrait, HostsConfigTrait, VerifyReqConfigTrait};
-use ymir::config::types::CommonHostsConfig;
-use ymir::types::vcs::VcRequirement;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait, VerifyReqConfigTrait};
+use ymir_config::types::CommonHostsConfig;
+use ymir_vc::VcRequirement;
 
 /// Hosts and API prefix the gatekeeper advertises, and the credentials it asks of every peer.
 pub struct GnapGateKeeperConfig {

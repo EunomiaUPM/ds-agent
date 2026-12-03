@@ -35,7 +35,7 @@ use events::{EventSinkTrait, MockEventSinkTrait};
 use serde_json::json;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
-use ymir::boot::workers::BackgroundWorker;
+use ymir_module_loader::workers::BackgroundWorker;
 
 fn sample_event(seq: usize) -> NewTransferEvent {
     NewTransferEvent {
@@ -122,8 +122,8 @@ async fn proxy_audit_worker_flushes_mixed_events_and_envelopes_in_batches() {
     let dto = DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir::types::oauth::RolePath::root(),
-            visibility: ymir::types::participants::Visibility::Private,
+            user_role: ymir_core::types::oauth::RolePath::root(),
+            visibility: ymir_core::types::participants::Visibility::Private,
             id: "urn:dataplane-transfer:audit-1".to_string(),
             transfer_process_id: "urn:transfer-process:audit-1".to_string(),
             role: TransferRole::Provider,

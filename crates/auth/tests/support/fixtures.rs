@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use common::config::services::SsiAuthConfig;
-use ymir::config::traits::ConfigLoader;
+use ymir_config::traits::ConfigLoader;
 
 /// The `ssi_auth` section of `static/environment/config/dev/dev.provider.yaml`.
 pub fn config() -> Arc<SsiAuthConfig> {

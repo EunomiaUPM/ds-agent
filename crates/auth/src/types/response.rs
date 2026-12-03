@@ -25,10 +25,10 @@ pub enum VcWhatResponse {
 }
 
 use serde::Serialize;
-use ymir::data::entities::sent::grant;
-use ymir::types::gnap::grant_request::access::ResourceAccess;
-use ymir::types::verification::PresentationRequest;
-use ymir::types::wallet::PresentationPreview;
+use ymir_data::entities::sent::grant;
+use ymir_gnap::grant_request::access::ResourceAccess;
+use ymir_oid4vc::verification::PresentationRequest;
+use ymir_wallet_client::types::PresentationPreview;
 
 /// A grant sent to a peer with what the peer granted, as the lists show it.
 #[derive(Serialize, Debug, Clone)]

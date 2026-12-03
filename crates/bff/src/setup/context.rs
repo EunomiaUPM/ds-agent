@@ -17,9 +17,9 @@
 
 use std::sync::Arc;
 
-use ymir::services::token_validator::OauthTokenValidatorTrait;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use common::config::services::GatewayConfig;
-use ymir::module_loader::root_context::RootContext;
+use ymir_module_loader::root_context::RootContext;
 
 use crate::proxy::HttpProxyDispatcher;
 

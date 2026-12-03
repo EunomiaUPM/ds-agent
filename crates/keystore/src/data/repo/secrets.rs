@@ -23,7 +23,7 @@ use crate::entities::filters::PrefixFilter;
 use crate::entities::key::Key;
 use crate::entities::version::Version;
 use thiserror::Error;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 /// Persistence of secrets, keyed by user and path.
 #[mockall::automock]

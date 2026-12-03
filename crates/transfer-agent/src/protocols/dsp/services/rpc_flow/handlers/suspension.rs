@@ -18,7 +18,7 @@
 //! `TransferSuspensionMessage` sent (DSP 9.2.3): the peer accepted our suspension.
 
 use serde_json::Value;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcDomain, TransferRpcOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;

@@ -16,13 +16,13 @@
  */
 
 use crate::entities::commands::NewTransferMessageCommand;
-use ymir::oauth::{Owner, OwnerScope};
+use ymir_oauth::{Owner, OwnerScope};
 use crate::entities::filters::TransferMessageFilter;
 use crate::entities::transfer_message::TransferMessage;
-use ymir::query::{Page, Sort};
+use ymir_data::query::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 #[mockall::automock]
 #[async_trait::async_trait]

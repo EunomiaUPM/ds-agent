@@ -22,8 +22,8 @@ use axum::http::StatusCode;
 use axum::Router;
 use monolith::http::LandingRouter;
 use tokio::net::TcpListener;
-use ymir::services::client::ClientTrait;
-use ymir::utils::http_client;
+use ymir_core::client::ClientTrait;
+use ymir_core::utils::http_client;
 
 struct TestServer;
 

@@ -22,9 +22,9 @@ use std::sync::Arc;
 use axum::Router;
 use common::routes::catalog as routes;
 use tonic::service::RoutesBuilder;
-use ymir::config::traits::ApiConfigTrait;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_config::traits::ApiConfigTrait;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::entities::resource_kind::ResourceKind;
 use crate::grpc::api::catalog_agent::catalog_resource_service_server::CatalogResourceServiceServer;
@@ -115,7 +115,7 @@ impl ServiceModuleTrait for CatalogAdminModule {
             )
             .route_layer(axum::middleware::from_fn_with_state(
                 ctx.oauth_validator.clone(),
-                ymir::http::OauthHttpMiddleware::run,
+                ymir_oauth::OauthHttpMiddleware::run,
             ))
             // Merged after the auth layer: schema URLs are dereferenced by anyone.
             .nest(

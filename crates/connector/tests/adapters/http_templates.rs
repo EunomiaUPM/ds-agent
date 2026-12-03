@@ -27,8 +27,8 @@ use connector::http::connector_template::ConnectorTemplateRouter;
 use connector::MockConnectorTemplateServiceTrait;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-use ymir::services::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
-use ymir::types::oauth::UserInfo;
+use ymir_oauth::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
+use ymir_core::types::oauth::UserInfo;
 
 fn template(context: &str) -> Value {
     json!({
@@ -52,7 +52,7 @@ fn app(service: MockConnectorTemplateServiceTrait) -> Router {
         .router()
         .route_layer(axum::middleware::from_fn_with_state(
             validator,
-            ymir::http::OauthHttpMiddleware::run,
+            ymir_oauth::OauthHttpMiddleware::run,
         ))
 }
 

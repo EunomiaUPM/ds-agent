@@ -27,8 +27,8 @@ use axum::routing::post;
 use axum::{Json, Router};
 use common::routes::catalog as routes;
 use serde_json::json;
-use ymir::types::oauth::UserInfo;
-use ymir::utils::extract_payload;
+use ymir_core::types::oauth::UserInfo;
+use ymir_http::extract::extract_payload;
 
 use crate::entities::admin_document::AdminDocument;
 use crate::entities::dataset_offering::NewDatasetOfferingCommand;

@@ -19,12 +19,12 @@
 //! (RDF) and read (typed), then everything resolved to send it (domain), and what it produced.
 
 use axum::extract::Request;
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
 use serde_json::{json, Value};
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
 use crate::protocols::dsp::entities::process::NegotiationProcess;

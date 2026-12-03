@@ -17,7 +17,7 @@
 
 //! `ContractAgreementMessage` received by the consumer (DSP 8.3.5): the provider agreed.
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_dsp::{NegotiationDspDomain, NegotiationDspOutcome};
 use crate::protocols::dsp::entities::state::NegotiationState;
@@ -26,7 +26,7 @@ use crate::protocols::dsp::services::dsp_flow::handlers::InboundTransition;
 use crate::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence;
 use std::str::FromStr;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors};
+use ymir_core::errors::{BadFormat, Errors};
 
 /// Moves the process to AGREED and stores the agreement with both parties.
 pub struct AgreementHandler;

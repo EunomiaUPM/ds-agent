@@ -16,14 +16,14 @@
  */
 
 use serde::{Deserialize, Serialize};
-use ymir::config::traits::{DidConfigTrait, VerifyReqConfigTrait, WalletConfigTrait};
-use ymir::config::types::{DidConfig, VerifyReqConfig, WalletConfig};
-use ymir::errors::Outcome;
+use ymir_config::traits::{DidConfigTrait, VerifyReqConfigTrait, WalletConfigTrait};
+use ymir_config::types::{DidConfig, VerifyReqConfig, WalletConfig};
+use ymir_core::errors::Outcome;
 
 use crate::config::services::traits::SsiAuthConfigTrait;
-use ymir::config::types::CommonConfig;
+use ymir_config::types::CommonConfig;
 use crate::config::types::traits::{EntityClientTrait, GaiaConfigTrait, Oid4VpServiceTrait, GlobalConfigLoader};
-use ymir::config::traits::{CommonConfigTrait, ConfigLoader};
+use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
 use crate::config::types::{EntityClientConfig, GaiaConfig, Oid4VpService};
 
 /// `ssi_auth` section: wallet, DID, verification and client settings of the auth agent.

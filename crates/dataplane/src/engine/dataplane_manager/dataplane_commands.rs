@@ -27,13 +27,13 @@ use crate::signals::{DataplaneSignal, DataplaneSignalSender};
 use crate::DataplaneAddress;
 use common::config::services::traits::TransferConfigTrait;
 use common::config::services::TransferConfig;
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 use connector::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait, TransferLifetime};
 use keystore::SecretStore;
 use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// Command the control plane sends to move a dataplane process through its states.
 #[derive(Clone, Debug)]

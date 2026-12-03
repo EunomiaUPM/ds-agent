@@ -20,13 +20,13 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use ymir::grpc::{IntoStatus, PageParams, ProtoField, ProtoFieldList};
-use ymir::oauth::grpc::GrpcAuth;
-use ymir::paginated_spec::Paginated;
+use ymir_http::grpc::{IntoStatus, PageParams, ProtoField, ProtoFieldList};
+use ymir_oauth::grpc::GrpcAuth;
+use ymir_data::paginated_spec::Paginated;
 use serde_json::json;
 use tonic::{Request, Response, Status};
-use ymir::errors::Errors;
-use ymir::types::participants::Visibility;
+use ymir_core::errors::Errors;
+use ymir_core::types::participants::Visibility;
 
 use crate::entities::admin_document::AdminDocument;
 use crate::entities::filters::ResourceFilter;

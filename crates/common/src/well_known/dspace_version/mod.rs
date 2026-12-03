@@ -24,7 +24,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use urn::UrnBuilder;
 use uuid::Uuid;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::dsp_common::well_known_types::{
     Auth, AuthProtocolTypes, DSPBindings, DSPIdentifierTypes, DSPProtocolVersions, Version,

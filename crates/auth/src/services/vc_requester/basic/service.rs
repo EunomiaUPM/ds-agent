@@ -21,28 +21,28 @@ use async_trait::async_trait;
 use common::config::types::traits::EntityClientTrait;
 use common::routes::auth::vc_request;
 use tracing::info;
-use ymir::capabilities::HttpSig;
-use ymir::config::traits::HostsConfigTrait;
-use ymir::config::types::HostType;
-use ymir::data::entities::sent::{grant, interaction, verification};
-use ymir::data::entities::shared::{participant, participant_relation};
-use ymir::errors::{Errors, Outcome};
-use ymir::http::routes::fill;
-use ymir::services::client::ClientTrait;
-use ymir::services::vault::global::VaultService;
-use ymir::services::vault::VaultTrait;
-use ymir::types::gnap::grant_request::interact::{FinishMethod, InteractStart};
-use ymir::types::gnap::grant_request::{GrantKind, GrantRequest};
-use ymir::types::gnap::grant_response::{GrantResponse, GrantResponseKind};
-use ymir::types::gnap::GrantStatus;
-use ymir::types::http::HttpBody;
-use ymir::types::keys::{Certificate, KeySource, PrivateKey};
-use ymir::types::oauth::UserInfo;
-use ymir::types::participants::{ParticipantType, Visibility};
-use ymir::types::secrets::{PemHelper, StringHelper};
-use ymir::utils::{
-    expect_from_env, http_client, json_headers, require_field, trim_4_base,
-    ResponseExt,
+use ymir_crypto::capabilities::HttpSig;
+use ymir_config::traits::HostsConfigTrait;
+use ymir_config::types::HostType;
+use ymir_data::entities::sent::{grant, interaction, verification};
+use ymir_data::entities::shared::{participant, participant_relation};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_http::routes::fill;
+use ymir_core::client::ClientTrait;
+use ymir_vault::global::VaultService;
+use ymir_vault::VaultTrait;
+use ymir_gnap::grant_request::interact::{FinishMethod, InteractStart};
+use ymir_gnap::grant_request::{GrantKind, GrantRequest};
+use ymir_gnap::grant_response::{GrantResponse, GrantResponseKind};
+use ymir_gnap::GrantStatus;
+use ymir_core::types::http::HttpBody;
+use ymir_crypto::keys::{Certificate, KeySource, PrivateKey};
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::participants::{ParticipantType, Visibility};
+use ymir_crypto::PemHelper;
+use ymir_core::types::secrets::StringHelper;
+use ymir_core::utils::{
+    ResponseExt, expect_from_env, http_client, json_headers, require_field, trim_4_base,
 };
 
 use super::super::VcRequesterTrait;
@@ -149,7 +149,8 @@ impl VcRequesterTrait for VCReqService {
 
         let client = self.config.get_client(cert.data())?;
 
-        let grant_request = GrantRequest::new_vc(client, vc_type_config.clone(), interaction);
+        let grant_request =
+            GrantRequest::new_vc(client, vc_type_config.clone(), interaction.interact_request());
 
         let (body, body_bytes) = HttpBody::from_json_bytes(&grant_request)?;
 

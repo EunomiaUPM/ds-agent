@@ -16,7 +16,7 @@
  */
 
 use crate::data::sea_orm::orm::negotiation_process;
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use crate::data::sea_orm::orm::negotiation_process::{
     EditNegotiationProcessModel, Model, NewNegotiationProcessModel,
 };
@@ -25,14 +25,14 @@ use crate::data::repo::negotiation_process::{
     NegotiationProcessRepoErrors, NegotiationProcessRepoTrait,
 };
 use crate::entities::filters::NegotiationProcessFilter;
-use ymir::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir::query::FilterApplier;
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, JoinType,
     PaginatorTrait, QueryFilter, QuerySelect, RelationTrait, Select,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 impl FilterApplier<Select<negotiation_process::Entity>> for NegotiationProcessFilter {
     fn apply_to(

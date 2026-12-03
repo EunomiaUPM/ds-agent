@@ -18,13 +18,13 @@
 //! Diagnostic events.
 
 use crate::data::sea_orm::orm::transfer_event;
-use ymir::oauth::OwnerScope;
+use ymir_oauth::OwnerScope;
 use crate::data::sea_orm::orm::transfer_event::NewTransferEvent;
 use crate::entities::filters::TransferEventFilter;
-use ymir::query::{Page, Sort};
+use ymir_data::query::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 /// Persistence of diagnostic events emitted while a transfer runs.
 #[mockall::automock]

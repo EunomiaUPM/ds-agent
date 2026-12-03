@@ -22,10 +22,10 @@ use common::config::types::min_known_config::MinKnownConfig;
 use common::config::types::traits::MinKnownConfigTrait;
 use common::rdf::JsonLd;
 use urn::Urn;
-use ymir::config::types::HostType;
-use ymir::errors::{Errors, Outcome, PetitionFailure};
-use ymir::services::client::ClientExt;
-use ymir::utils::http_client;
+use ymir_config::types::HostType;
+use ymir_core::errors::{Errors, Outcome, PetitionFailure};
+use ymir_core::client::ClientExt;
+use ymir_core::utils::http_client;
 
 use crate::entities::connector_instance::ConnectorInstanceDto;
 use crate::facades::connector_instance_facade::ConnectorInstanceFacadeTrait;

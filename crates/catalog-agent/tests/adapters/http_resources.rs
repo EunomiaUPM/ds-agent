@@ -27,11 +27,11 @@ use catalog_agent::services::doctor::views::DoctorReport;
 use catalog_agent::services::doctor::MockDoctorServiceTrait;
 use catalog_agent::services::resources::MockResourceServiceTrait;
 use common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
-use ymir::paginated_spec::Paginated;
+use ymir_data::paginated_spec::Paginated;
 use common::test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-use ymir::types::participants::Visibility;
+use ymir_core::types::participants::Visibility;
 
 use crate::support::builders::{dataset, id};
 use crate::support::context::TestContext;

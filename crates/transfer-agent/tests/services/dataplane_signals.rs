@@ -63,10 +63,10 @@ use transfer_agent::services::transfer_message::views::TransferMessageView;
 use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
 use transfer_agent::services::transfer_process::views::TransferProcessView;
 use urn::Urn;
-use ymir::boot::workers::BackgroundWorker;
-use ymir::errors::Errors;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_module_loader::workers::BackgroundWorker;
+use ymir_core::errors::Errors;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 use crate::support::context::TestContext;
 

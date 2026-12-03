@@ -18,7 +18,7 @@
 //! What a catalog RPC body must carry before a peer is asked.
 
 use urn::Urn;
-use ymir::errors::{ErrorReason, Errors, Outcome};
+use ymir_core::errors::{ErrorReason, Errors, Outcome};
 
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
 use crate::protocols::dsp::entities::protocol_fields::CatalogProtocolFields;

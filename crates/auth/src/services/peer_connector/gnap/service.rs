@@ -31,30 +31,31 @@ use common::dsp_common::well_known_types::VersionResponse;
 use common::routes::auth::{gate, peer_connection};
 use serde_json::Value;
 use tracing::info;
-use ymir::capabilities::HttpSig;
-use ymir::config::traits::HostsConfigTrait;
-use ymir::config::types::HostType;
-use ymir::data::entities::sent::{grant, interaction, verification};
-use ymir::data::entities::shared::{participant, participant_relation, resource_req};
-use ymir::errors::{Errors, Outcome};
-use ymir::http::routes::{fill, wallet};
-use ymir::services::client::{ClientExt, ClientTrait};
-use ymir::services::vault::global::VaultService;
-use ymir::services::vault::VaultTrait;
-use ymir::types::gnap::access_token::AccessToken;
-use ymir::types::gnap::grant_request::access::{AccessTokenRequest, ResourceAccess};
-use ymir::types::gnap::grant_request::interact::{FinishMethod, InteractRequest, InteractStart};
-use ymir::types::gnap::grant_request::{GrantKind, GrantRequest};
-use ymir::types::gnap::grant_response::{ErrorCode, GrantResponse, GrantResponseKind};
-use ymir::types::gnap::{GrantStatus, ModifyRequest};
-use ymir::types::http::HttpBody;
-use ymir::types::keys::{Certificate, KeySource, PrivateKey};
-use ymir::types::oauth::UserInfo;
-use ymir::types::participants::ParticipantType;
-use ymir::types::secrets::{PemHelper, StringHelper};
-use ymir::utils::{
-    expect_from_env, http_client, json_headers, require_field, trim_4_base,
-    ParseHeaderExt, ResponseExt,
+use ymir_crypto::capabilities::HttpSig;
+use ymir_config::traits::HostsConfigTrait;
+use ymir_config::types::HostType;
+use ymir_data::entities::sent::{grant, interaction, verification};
+use ymir_data::entities::shared::{participant, participant_relation, resource_req};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_http::routes::{fill, wallet};
+use ymir_core::client::{ClientExt, ClientTrait};
+use ymir_vault::global::VaultService;
+use ymir_vault::VaultTrait;
+use ymir_gnap::access_token::AccessToken;
+use ymir_gnap::grant_request::access::{AccessTokenRequest, ResourceAccess};
+use ymir_gnap::grant_request::interact::{FinishMethod, InteractStart};
+use ymir_gnap::grant_request::{GrantKind, GrantRequest};
+use ymir_gnap::grant_response::{ErrorCode, GrantResponse, GrantResponseKind};
+use ymir_gnap::{GrantStatus, ModifyRequest};
+use ymir_core::types::http::HttpBody;
+use ymir_crypto::keys::{Certificate, KeySource, PrivateKey};
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::participants::ParticipantType;
+use ymir_crypto::PemHelper;
+use ymir_core::types::secrets::StringHelper;
+use ymir_core::utils::{
+    ParseHeaderExt, ResponseExt, expect_from_env, http_client, json_headers, require_field,
+    trim_4_base,
 };
 
 const DSPACE_VERSION: &str = "/.well-known/dspace-version";
@@ -216,8 +217,11 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
 
         let client = self.config.get_client(&cert)?;
 
-        let grant_request =
-            GrantRequest::new_token(client, resource_req.access.clone(), interaction);
+        let grant_request = GrantRequest::new_token(
+            client,
+            resource_req.access.clone(),
+            interaction.interact_request(),
+        );
 
         let (body, body_bytes) = HttpBody::from_json_bytes(&grant_request)?;
 
@@ -260,7 +264,7 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
                 label: resource_req.label.clone(),
                 flags: resource_req.flags.clone(),
             },
-            interact: Some(InteractRequest::new(round.clone())),
+            interact: Some(round.interact_request()),
         };
         let (body, body_bytes) = HttpBody::from_json_bytes(&modify)?;
 

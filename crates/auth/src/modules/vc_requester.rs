@@ -25,17 +25,17 @@ use crate::types::response::{ResolvedPresentation, VcWhatResponse};
 use async_trait::async_trait;
 use chrono::Utc;
 use serde_json::{json, Value};
-use ymir::data::entities::sent::{grant, interaction, verification};
-use ymir::errors::{Errors, Outcome};
-use ymir::paginated_spec::{Cursor, Page, Paginated, Sort};
-use ymir::services::HasWallet;
-use ymir::types::gnap::grant_request::GrantKind;
-use ymir::types::gnap::grant_response::GrantResponse;
-use ymir::types::gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus};
-use ymir::types::listing::{GrantSort, VcRequestListFilter};
-use ymir::types::oauth::{UserInfo, UserTrait};
-use ymir::types::verification::VerificationStatus;
-use ymir::types::wallet::{OidcUri, PresentationChoice};
+use ymir_data::entities::sent::{grant, interaction, verification};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_wallet_client::HasWallet;
+use ymir_gnap::grant_request::GrantKind;
+use ymir_gnap::grant_response::GrantResponse;
+use ymir_gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus};
+use ymir_data::listing::{GrantSort, VcRequestListFilter};
+use ymir_core::types::oauth::{UserInfo, UserTrait};
+use ymir_oid4vc::verification::VerificationStatus;
+use ymir_wallet_client::types::{OidcUri, PresentationChoice};
 
 /// Requesting credentials from an authority through GNAP, then OID4VCI or OID4VP.
 ///
@@ -355,7 +355,7 @@ pub trait VcRequesterModule:
                 return;
             }
         };
-        let action = if verification.status == ymir::types::verification::VerificationStatus::Verified {
+        let action = if verification.status == ymir_oid4vc::verification::VerificationStatus::Verified {
             VerificationAction::Verified
         } else {
             VerificationAction::Failed

@@ -18,7 +18,7 @@
 use super::FoundParameter;
 use super::{FoundParameterType, ParameterDefinition, ParameterType};
 use std::collections::{HashMap, HashSet};
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 pub struct TemplateParametersValidator<'a> {
     parameters_found: &'a [FoundParameter],

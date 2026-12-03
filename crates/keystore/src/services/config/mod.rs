@@ -15,9 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::types::oauth::UserInfo;
+use ymir_core::types::oauth::UserInfo;
 use common::config::ApplicationConfig;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub mod config;
 

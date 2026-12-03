@@ -26,8 +26,8 @@ use crate::entities::filters::PrefixFilter;
 use crate::entities::key::{Key, KeyPrefix};
 use crate::entities::secret_value::SecretValue;
 use crate::entities::version::Version;
-use ymir::types::oauth::UserInfo;
-use ymir::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::errors::Outcome;
 
 /// Per-user secrets: credentials connectors and services resolve at runtime.
 #[async_trait::async_trait]

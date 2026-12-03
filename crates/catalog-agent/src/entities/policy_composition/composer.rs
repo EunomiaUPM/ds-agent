@@ -21,7 +21,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde_json::{Map, Value};
 use urn::Urn;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::entities::policy_composition::resolver::CompositionResolver;
 use crate::entities::policy_composition::{OfferPart, TemplateLibrary, RULE_LISTS};

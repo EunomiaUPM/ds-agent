@@ -25,8 +25,8 @@ mod isolation;
 mod list_filters;
 mod list_paging;
 
-use ymir::batch_requests::BatchRequests;
-use ymir::query::{Page, Sort};
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Sort};
 use common::test_utils::scopes::TestUsers;
 use transfer_agent::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
 use transfer_agent::entities::filters::TransferProcessFilter;
@@ -54,7 +54,7 @@ use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::entities::transfer_process_identifier::TransferProcessIdentifier;
 use transfer_agent::services::transfer_process::TransferProcessServiceTrait;
 use transfer_agent::services::transfer_process::service::TransferProcessService;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::RepoIntoErrors;
 
 fn p_urn(n: u32) -> Urn {
     Urn::from_str(&format!("urn:uuid:{n:08x}-0000-0000-0000-000000000000")).expect("static URN")

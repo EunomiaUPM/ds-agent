@@ -18,9 +18,9 @@
 //! Participants known by the connector.
 
 use async_trait::async_trait;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::Outcome;
-use ymir::types::oauth::UserInfo;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 pub mod remote;
 

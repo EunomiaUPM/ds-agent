@@ -23,13 +23,13 @@ use std::sync::Arc;
 use axum::Router;
 use common::config::services::traits::TransferConfigTrait;
 use common::config::services::TransferConfig;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 use sea_orm_migration::MigrationTrait;
-use ymir::config::traits::{ApiConfigTrait, HostsConfigTrait};
-use ymir::config::types::HostType;
-use ymir::errors::Outcome;
+use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait};
+use ymir_config::types::HostType;
+use ymir_core::errors::Outcome;
 
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use crate::engine::dataplane_manager::dataplane_proxy::HTTP_LISTENER_PATH;
@@ -109,7 +109,7 @@ impl DataplaneModule {
             .nest(routes::transfer_events::PREFIX, events_router.events_sub_router())
             .route_layer(axum::middleware::from_fn_with_state(
                 ctx.oauth_validator.clone(),
-                ymir::http::OauthHttpMiddleware::run,
+                ymir_oauth::OauthHttpMiddleware::run,
             ))
     }
 
@@ -148,9 +148,9 @@ impl ServiceModuleTrait for DataplaneModule {
         Some((String::new(), router))
     }
 
-    fn workers(&self) -> Vec<Box<dyn ymir::boot::workers::BackgroundWorker>> {
+    fn workers(&self) -> Vec<Box<dyn ymir_module_loader::workers::BackgroundWorker>> {
         let ks: Arc<dyn connector::KeystoreLookup> = self.ctx.keystore_lookup.clone();
-        let mut workers: Vec<Box<dyn ymir::boot::workers::BackgroundWorker>> =
+        let mut workers: Vec<Box<dyn ymir_module_loader::workers::BackgroundWorker>> =
             vec![Box::new(KafkaRecoveryWorker::new(
                 self.ctx.repo.clone(),
                 self.ctx.connector.clone(),

@@ -19,8 +19,8 @@
 
 use crate::data::sea_orm::orm::negotiation_message::Model as NegotiationMessageModel;
 use chrono::{DateTime, Utc};
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
@@ -42,7 +42,7 @@ pub struct NegotiationMessageView {
     pub occurred_at: DateTime<Utc>,
 }
 
-ymir::impl_owned!(NegotiationMessageView);
+ymir_oauth::impl_owned!(NegotiationMessageView);
 
 impl NegotiationMessageView {
     pub fn assemble(msg: NegotiationMessageModel) -> Self {

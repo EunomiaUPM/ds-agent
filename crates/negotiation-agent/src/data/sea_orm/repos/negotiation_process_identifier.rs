@@ -27,7 +27,7 @@ use sea_orm::{
     QuerySelect,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 pub struct NegotiationProcessIdentifierRepoForSql {
     db_connection: DatabaseConnection,

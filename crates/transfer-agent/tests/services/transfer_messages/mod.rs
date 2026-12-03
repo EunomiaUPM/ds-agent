@@ -22,7 +22,7 @@ mod isolation;
 mod list;
 mod single;
 
-use ymir::query::{Page, Sort};
+use ymir_data::query::{Page, Sort};
 use common::test_utils::scopes::TestUsers;
 use transfer_agent::entities::commands::NewTransferMessageCommand;
 use transfer_agent::entities::filters::TransferMessageFilter;
@@ -44,7 +44,7 @@ use transfer_agent::entities::protocol::{ProtocolId, ProtocolMessageType, Protoc
 use transfer_agent::entities::transfer_message::{Direction, TransferMessage};
 use transfer_agent::services::transfer_message::TransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::service::TransferMessageService;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::RepoIntoErrors;
 
 fn p_urn(n: u32) -> Urn {
     Urn::from_str(&format!("urn:uuid:{n:08x}-0000-0000-0000-000000000000")).expect("static URN")

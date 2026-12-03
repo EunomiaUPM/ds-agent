@@ -21,14 +21,14 @@
 use std::sync::{Arc, Once};
 
 use catalog_agent::setup::{CatalogAgentModule, CatalogPorts};
-use ymir::boot::seeders::BootPhase;
-use ymir::boot::workers::WorkerSet;
+use ymir_module_loader::seeders::BootPhase;
+use ymir_module_loader::workers::WorkerSet;
 use common::config::services::{ContractsConfig, TransferConfig};
-use ymir::config::types::{CommonConfig, EventNodeIdentity, EventsConfig};
+use ymir_config::types::{CommonConfig, EventNodeIdentity, EventsConfig};
 use common::config::types::min_known_config::MinKnownConfig;
 use common::facades::AuthPorts;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_composer::ServiceComposer;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_composer::ServiceComposer;
 use common::well_known::WellKnownRoot;
 use events::setup::EventsModule;
 use negotiation_agent::setup::{NegotiationAgentModule, NegotiationPorts};
@@ -36,12 +36,12 @@ use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use transfer_agent::setup::{TransferAgentModule, TransferPorts};
-use ymir::services::client::ClientTrait;
-use ymir::types::http::HttpBody;
-use ymir::services::client::ClientExt;
-use ymir::services::vault::fake_vault::FakeVaultService;
-use ymir::services::vault::global::VaultService;
-use ymir::utils::{bearer_headers, http_client};
+use ymir_core::client::ClientTrait;
+use ymir_core::types::http::HttpBody;
+use ymir_core::client::ClientExt;
+use ymir_vault::fake_vault::FakeVaultService;
+use ymir_vault::global::VaultService;
+use ymir_core::utils::{bearer_headers, http_client};
 
 use super::auth_stub::OwnerValidator;
 use super::database::TestDatabase;

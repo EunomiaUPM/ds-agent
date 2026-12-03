@@ -23,7 +23,7 @@ use events::schemas::dataspace::{
 use events::{EventActor, EventContext, EventPayload, EventSinkTrait, TypedEventSink};
 use tracing::warn;
 use urn::Urn;
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 
 use crate::entities::transfer_message::Direction;
 use crate::services::transfer_message::views::TransferMessageView;

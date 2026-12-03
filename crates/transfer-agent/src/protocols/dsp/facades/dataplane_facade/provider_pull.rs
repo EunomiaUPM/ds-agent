@@ -24,7 +24,7 @@ use dataplane::{
     DataplaneCommand, DataplaneCommandResponse, DataplaneInitCommandDirection,
     DataplaneInitCommandTypes, DataplaneManager,
 };
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 pub(super) struct ProviderPullStrategy;
 

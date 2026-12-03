@@ -19,9 +19,9 @@
 //! result, whether it passed or not.
 
 use auth::modules::VerifierModule;
-use ymir::errors::Errors;
-use ymir::types::gnap::{GrantStatus, InteractionFinishResponse};
-use ymir::types::verification::{VerificationStatus, VerifyPayload};
+use ymir_core::errors::Errors;
+use ymir_gnap::{GrantStatus, InteractionFinishResponse};
+use ymir_oid4vc::verification::{VerificationStatus, VerifyPayload};
 
 use crate::support::builders::{recv_grant, recv_interaction, recv_verification};
 use crate::support::mocks::Doubles;

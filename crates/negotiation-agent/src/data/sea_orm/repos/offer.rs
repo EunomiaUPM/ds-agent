@@ -16,17 +16,17 @@
  */
 
 use crate::data::sea_orm::orm::offer;
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use crate::data::sea_orm::orm::offer::{Model, NewOfferModel};
 use crate::data::repo::offer::{OfferRepoErrors, OfferRepoTrait};
 use crate::entities::filters::OfferFilter;
-use ymir::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir::query::FilterApplier;
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 impl FilterApplier<Select<offer::Entity>> for OfferFilter {
     fn apply_to(&self, mut q: Select<offer::Entity>) -> Select<offer::Entity> {

@@ -29,7 +29,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use common::dsp_common::{paths, DspCaller};
-use ymir::types::oauth::UserInfo;
+use ymir_core::types::oauth::UserInfo;
 use http::header::HOST;
 use http::{HeaderMap, StatusCode};
 use serde::Deserialize;

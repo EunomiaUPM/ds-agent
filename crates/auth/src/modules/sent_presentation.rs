@@ -19,11 +19,11 @@ use crate::services::HasRepo;
 use crate::types::response::{ResolvedPresentation, VerifierCheck};
 use async_trait::async_trait;
 use chrono::Utc;
-use ymir::data::entities::sent::{grant, verification};
-use ymir::errors::{Errors, Outcome};
-use ymir::services::HasWallet;
-use ymir::types::verification::{VerificationStatus, VerifierProof};
-use ymir::types::wallet::PresentationChoice;
+use ymir_data::entities::sent::{grant, verification};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_wallet_client::HasWallet;
+use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
+use ymir_wallet_client::types::PresentationChoice;
 
 /// The presentation request of a sent grant (to a peer or an authority), answered by the holder:
 /// resolved with who asks for it checked against the grant's counterpart and what the wallet would

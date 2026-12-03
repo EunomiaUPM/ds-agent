@@ -16,19 +16,19 @@
  */
 
 use crate::data::sea_orm::orm::negotiation_message;
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use crate::data::sea_orm::orm::negotiation_message::{Model, NewNegotiationMessageModel};
 use crate::data::repo::negotiation_message::{
     NegotiationMessageRepoErrors, NegotiationMessageRepoTrait,
 };
 use crate::entities::filters::NegotiationMessageFilter;
-use ymir::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir::query::FilterApplier;
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 impl FilterApplier<Select<negotiation_message::Entity>> for NegotiationMessageFilter {
     fn apply_to(

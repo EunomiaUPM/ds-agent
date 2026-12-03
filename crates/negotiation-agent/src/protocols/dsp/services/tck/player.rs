@@ -22,9 +22,9 @@ use std::sync::Arc;
 use common::dsp_common::persistence::DspPersistenceTrait;
 use common::dsp_common::DspCaller;
 use common::flow::{FlowError, FlowRunner};
-use ymir::types::oauth::UserInfo;
+use ymir_core::types::oauth::UserInfo;
 use common::tck::TckPlayerTrait;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcBody, NegotiationRpcTyped};
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;

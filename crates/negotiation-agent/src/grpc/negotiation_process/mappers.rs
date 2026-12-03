@@ -27,9 +27,11 @@ use crate::grpc::api::negotiation_agent::{
 use crate::services::negotiation_process::views::NegotiationProcessView;
 use std::collections::HashMap;
 use tonic::Status;
-use ymir::batch_requests::BatchRequests;
-use ymir::grpc::{JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoField, ProtoFieldList};
-use ymir::paginated_spec::Paginated;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_http::grpc::{
+    JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoField, ProtoFieldList,
+};
+use ymir_data::paginated_spec::Paginated;
 
 impl TryFrom<ListNegotiationProcessesRequest> for ListParams<NegotiationProcessFilter> {
     type Error = Status;

@@ -23,8 +23,8 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, Path, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ymir::errors::AppResult;
-use ymir::utils::extract_payload;
+use ymir_core::errors::AppResult;
+use ymir_http::extract::extract_payload;
 
 use crate::dsp_common::well_known_types::{Version, VersionPath, VersionResponse};
 use crate::well_known::dspace_version::dspace_version::WellKnownDSpaceVersionService;

@@ -19,7 +19,7 @@
 
 use crate::entities::key::KeyPrefix;
 use serde::{Deserialize, Serialize};
-use ymir::query::QueryFilter;
+use ymir_data::query::QueryFilter;
 
 /// Filter criteria for querying keystore entries by key prefix and user.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

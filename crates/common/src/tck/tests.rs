@@ -27,7 +27,7 @@ use crate::flow::FlowError;
 use crate::tck::{
     TckMapping, TckPeer, TckPlayerTrait, TckQueue, TckScriptTrait, TckStep, TckWorker,
 };
-use ymir::boot::workers::BackgroundWorker;
+use ymir_module_loader::workers::BackgroundWorker;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Message {

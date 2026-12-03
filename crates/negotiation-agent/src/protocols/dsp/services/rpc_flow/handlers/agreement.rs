@@ -18,7 +18,7 @@
 //! `ContractAgreementMessage` sent by the provider (DSP 8.3.5).
 
 use serde_json::Value;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcOutcome};
 use crate::protocols::dsp::entities::state::NegotiationState;
@@ -27,7 +27,7 @@ use crate::protocols::dsp::services::dsp_persistence::service::NegotiationDspPer
 use crate::protocols::dsp::services::rpc_flow::handlers::OutboundTransition;
 use std::str::FromStr;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors};
+use ymir_core::errors::{BadFormat, Errors};
 
 /// Moves our process to AGREED and stores the agreement as sent.
 pub struct AgreementHandler;

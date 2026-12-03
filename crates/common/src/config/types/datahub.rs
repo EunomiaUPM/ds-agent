@@ -16,10 +16,10 @@
  */
 
 use serde::{Deserialize, Serialize};
-use ymir::config::types::HostConfig;
+use ymir_config::types::HostConfig;
 
 use crate::config::types::traits::DatahubConfigTrait;
-use ymir::secret::Secret;
+use ymir_core::secret::Secret;
 
 /// Datahub the catalog reads from when `is_datahub` is set.
 #[derive(Serialize, Deserialize, Clone, Debug)]

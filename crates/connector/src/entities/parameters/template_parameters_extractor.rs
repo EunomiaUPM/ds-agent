@@ -21,7 +21,7 @@ use super::{FoundParameterType, TemplateMapString, TemplateString};
 use crate::entities::parameters::connector_template_walker::ConnectorTemplateWalker;
 use crate::TemplateVecString;
 use std::collections::HashMap;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub struct TemplateParametersExtractor {
     found_parameters: Vec<FoundParameter>,

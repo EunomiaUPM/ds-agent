@@ -16,9 +16,9 @@
  */
 
 use urn::Urn;
-use ymir::oauth::Owner;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 /// Extra Identifiers for TransferProcess in case there is some dependence of
 /// protocol-dependant identifiers

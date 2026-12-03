@@ -21,9 +21,9 @@
 
 use std::time::Duration;
 
-use ymir::services::client::ClientExt;
-use ymir::telemetry::Telemetry;
-use ymir::utils::http_client;
+use ymir_core::client::ClientExt;
+use ymir_http::telemetry::Telemetry;
+use ymir_core::utils::http_client;
 
 const SERVICE: &str = "otlp-export-smoke";
 

@@ -25,16 +25,16 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::routes::auth::mates;
 use serde::Deserialize;
-use ymir::batch_requests::BatchRequestsAsString;
-use ymir::data::entities::shared::participant::{Model, Plan};
-use ymir::data::entities::shared::participant_relation;
-use ymir::errors::AppResult;
-use ymir::http::PathId;
-use ymir::paginated_spec::Paginated;
-use ymir::query::{QueryFilter, QuerySpec};
-use ymir::types::oauth::UserInfo;
-use ymir::types::participants::Visibility;
-use ymir::utils::extract_payload;
+use ymir_data::batch_requests::BatchRequestsAsString;
+use ymir_data::entities::shared::participant::{Model, Plan};
+use ymir_data::entities::shared::participant_relation;
+use ymir_core::errors::AppResult;
+use ymir_http::PathId;
+use ymir_data::paginated_spec::Paginated;
+use ymir_data::query::{QueryFilter, QuerySpec};
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::participants::Visibility;
+use ymir_http::extract::extract_payload;
 
 pub type ParticipantQuery = QuerySpec<ParticipantFilter>;
 
@@ -81,7 +81,7 @@ impl ParticipantRouter {
         ))
     }
 
-    /// `id` comes in base64url (see `ymir::http::PathId`).
+    /// `id` comes in base64url (see `ymir_http::PathId`).
     async fn get_by_id(
         State(manager): State<Arc<dyn ParticipantModule>>,
         user: UserInfo,
@@ -120,7 +120,7 @@ impl ParticipantRouter {
     // Internal requests: users, behind the OAuth guard (actions)
     // ==========================================================================================
 
-    /// `id` comes in base64url (see `ymir::http::PathId`).
+    /// `id` comes in base64url (see `ymir_http::PathId`).
     async fn update_by_id(
         State(manager): State<Arc<dyn ParticipantModule>>,
         user: UserInfo,

@@ -17,12 +17,12 @@
 
 //! `catalog_policy_templates` rows.
 
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 use sea_orm::entity::prelude::*;
 use sea_orm::ActiveValue::Set;
-use ymir::errors::{Outcome, RepoIntoErrors};
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 use crate::data::repo::policy_template::PolicyTemplateRepoErrors;
 use crate::entities::commands::NewPolicyTemplateCommand;

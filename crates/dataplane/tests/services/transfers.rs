@@ -22,9 +22,9 @@ use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
 use events::{EventEnvelope, EventSeverity, EventSinkTrait};
-use ymir::batch_requests::BatchRequests;
-use ymir::query::{Page, Sort};
-use ymir::oauth::OwnerScope;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 use common::test_utils::scopes::TestUsers;
 use dataplane::cache::NoopCache;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
@@ -47,7 +47,7 @@ use dataplane::services::dataplane_transfers::{
     DataplaneTransferService, DataplaneTransferServiceTrait,
 };
 use urn::Urn;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::RepoIntoErrors;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!("urn:uuid:{n:08x}-0000-0000-0000-000000000000")).expect("valid URN")
@@ -57,8 +57,8 @@ fn make_transfer_model(n: u32, tenant: &str) -> TransferModel {
     TransferModel {
         id: test_urn(n).to_string(),
         user_id: tenant.to_string(),
-        user_role: ymir::types::oauth::RolePath::root(),
-        visibility: ymir::types::participants::Visibility::Private,
+        user_role: ymir_core::types::oauth::RolePath::root(),
+        visibility: ymir_core::types::participants::Visibility::Private,
         transfer_process_id: format!("urn:uuid:{n:08x}-0000-0000-0000-000000000001"),
         role: TransferRole::Provider,
         interaction_mode: InteractionMode::Pull,
@@ -102,8 +102,8 @@ fn default_logs_repo() -> MockDataplaneTransferLogsRepo {
         Ok(LogModel {
             id: test_urn(999).to_string(),
             user_id: cmd.owner.user_id.clone(),
-            user_role: ymir::types::oauth::RolePath::root(),
-            visibility: ymir::types::participants::Visibility::Private,
+            user_role: ymir_core::types::oauth::RolePath::root(),
+            visibility: ymir_core::types::participants::Visibility::Private,
             dataplane_process_id: cmd.dataplane_process_id,
             previous_state: None,
             new_state: cmd.new_state,
@@ -252,8 +252,8 @@ async fn create_forces_caller_tenant_for_non_admin() {
             Ok(TransferModel {
                 id: test_urn(10).to_string(),
                 user_id: cmd.owner.user_id.clone(),
-                user_role: ymir::types::oauth::RolePath::root(),
-                visibility: ymir::types::participants::Visibility::Private,
+                user_role: ymir_core::types::oauth::RolePath::root(),
+                visibility: ymir_core::types::participants::Visibility::Private,
                 transfer_process_id: cmd.transfer_process_id.clone(),
                 role: cmd.role.clone(),
                 interaction_mode: cmd.interaction_mode.clone(),
@@ -361,7 +361,7 @@ impl CaptureSink {
 
 #[async_trait::async_trait]
 impl EventSinkTrait for CaptureSink {
-    async fn emit_envelope(&self, envelope: EventEnvelope) -> ymir::errors::Outcome<()> {
+    async fn emit_envelope(&self, envelope: EventEnvelope) -> ymir_core::errors::Outcome<()> {
         self.0.lock().unwrap().push(envelope);
         Ok(())
     }
@@ -406,8 +406,8 @@ async fn create_and_edit_propagate_normalized_reason_to_transfer_logs_and_events
         Ok(LogModel {
             id: test_urn(900).to_string(),
             user_id: cmd.owner.user_id,
-            user_role: ymir::types::oauth::RolePath::root(),
-            visibility: ymir::types::participants::Visibility::Private,
+            user_role: ymir_core::types::oauth::RolePath::root(),
+            visibility: ymir_core::types::participants::Visibility::Private,
             dataplane_process_id: cmd.dataplane_process_id,
             previous_state: cmd.previous_state,
             new_state: cmd.new_state,

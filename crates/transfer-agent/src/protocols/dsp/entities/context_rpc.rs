@@ -23,13 +23,13 @@ use axum::extract::Request;
 
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
 use serde_json::{json, Value};
 use urn::Urn;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::entities::protocol::{TransferDirection, TransferRole};
 use crate::entities::transfer_process::TransferProcess;

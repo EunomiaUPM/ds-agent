@@ -36,7 +36,7 @@
 //!
 //! ```rust,ignore
 //! use common::rdf::{FromRdf, RdfNode};
-//! use ymir::errors::Outcome;
+//! use ymir_core::errors::Outcome;
 //!
 //! pub struct EndpointProperty {
 //!     pub name: String,
@@ -84,7 +84,7 @@
 //! ```rust,ignore
 //! use common::rdf::RdfEngine;
 //!
-//! async fn process_message(json_payload: &serde_json::Value) -> ymir::errors::Outcome<()> {
+//! async fn process_message(json_payload: &serde_json::Value) -> ymir_core::errors::Outcome<()> {
 //!     // Use RdfEngine::dsp() for Dataspace Protocol (or RdfEngine::new() for generic RDF)
 //!     let engine = RdfEngine::dsp();
 //!
@@ -108,7 +108,7 @@
 //! ```rust,ignore
 //! use common::rdf::RdfEngine;
 //!
-//! async fn compute_identity(json_payload: &serde_json::Value) -> ymir::errors::Outcome<()> {
+//! async fn compute_identity(json_payload: &serde_json::Value) -> ymir_core::errors::Outcome<()> {
 //!     let engine = RdfEngine::dsp();
 //!
 //!     // Deterministic canonical n-quads:
@@ -130,7 +130,7 @@
 //! ```rust,ignore
 //! use common::rdf::{ExpandedDoc, RdfEngine};
 //!
-//! async fn inspect_expanded(json_payload: &serde_json::Value) -> ymir::errors::Outcome<()> {
+//! async fn inspect_expanded(json_payload: &serde_json::Value) -> ymir_core::errors::Outcome<()> {
 //!     let expansion = RdfEngine::dsp().expand(json_payload).await?;
 //!     let doc = ExpandedDoc::new(&expansion.expanded).expect("valid expanded array");
 //!

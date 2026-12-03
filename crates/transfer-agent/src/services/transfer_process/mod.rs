@@ -18,11 +18,11 @@
 use crate::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
 use crate::entities::filters::TransferProcessFilter;
 use crate::services::transfer_process::views::TransferProcessView;
-use ymir::types::oauth::UserInfo;
-use ymir::batch_requests::BatchRequests;
-use ymir::query::{Page, Paginated, Sort};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Paginated, Sort};
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub mod service;
 pub mod views;

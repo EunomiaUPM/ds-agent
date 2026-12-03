@@ -20,9 +20,9 @@
 use std::collections::HashMap;
 
 use chrono::Utc;
-use ymir::errors::ResourceError;
-use ymir::grpc::JsonValueExt;
-use ymir::paginated_spec::Paginated;
+use ymir_core::errors::ResourceError;
+use ymir_http::grpc::JsonValueExt;
+use ymir_data::paginated_spec::Paginated;
 use common::test_utils::grpc::{GrpcRequests, TENANT};
 use negotiation_agent::data::sea_orm::orm::negotiation_process;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_processes_service_server::NegotiationAgentProcessesService;
@@ -36,7 +36,7 @@ use negotiation_agent::services::negotiation_process::MockNegotiationProcessServ
 use negotiation_agent::services::negotiation_process::views::NegotiationProcessView;
 use serde_json::json;
 use tonic::Code;
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 use crate::support::context::TestContext;
 use crate::support::fixtures::urn;
@@ -50,8 +50,8 @@ fn view(n: u32) -> NegotiationProcessView {
         negotiation_process::Model {
             id: urn(n),
             user_id: TENANT.to_string(),
-            user_role: ymir::types::oauth::RolePath::root(),
-            visibility: ymir::types::participants::Visibility::Private,
+            user_role: ymir_core::types::oauth::RolePath::root(),
+            visibility: ymir_core::types::participants::Visibility::Private,
             state: "REQUESTED".into(),
             state_attribute: None,
             associated_agent_peer: "peer".into(),

@@ -18,16 +18,16 @@
 //! Address of another agent.
 
 use serde::{Deserialize, Serialize};
-use ymir::config::traits::{ApiConfigTrait, HostsConfigTrait};
-use ymir::config::types::{CommonHostsConfig, HostType};
+use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait};
+use ymir_config::types::{CommonHostsConfig, HostType};
 
 use crate::config::services::{
     CatalogConfig, ContractsConfig, GatewayConfig, SsiAuthConfig, TransferConfig,
 };
 use crate::config::types::traits::MinKnownConfigTrait;
 use crate::config::ApplicationConfig;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::config::types::CommonConfig;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_config::types::CommonConfig;
 
 /// What an agent needs to reach another one: its hosts, API version and service client.
 #[derive(Serialize, Deserialize, Clone, Debug)]

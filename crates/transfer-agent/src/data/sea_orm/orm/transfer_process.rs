@@ -16,13 +16,13 @@
  */
 
 use chrono::Utc;
-use ymir::oauth::Owner;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use compact_str::CompactString;
 use sea_orm::ActiveValue::Set;
 use sea_orm::entity::prelude::*;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::data::sea_orm::orm::helpers::OrmCodec;
 use crate::entities::commands::NewTransferProcessCommand;
@@ -31,7 +31,7 @@ use crate::entities::protocol::{
     ProtocolId, ProtocolState, StateMetadata, TransferCorrelation, TransferRole,
 };
 use crate::entities::transfer_process::TransferProcess;
-use ymir::utils::parse_urn;
+use ymir_core::utils::parse_urn;
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "transfer_processes")]
@@ -93,7 +93,7 @@ impl ActiveModel {
     pub fn from_cmd(cmd: &NewTransferProcessCommand) -> Outcome<Self> {
         let id = cmd.id.clone().unwrap_or_else(TransferProcessId::generate);
         let owner = cmd.owner.clone().ok_or_else(|| {
-            ymir::errors::Errors::crazy("owner must be resolved before reaching the repo", None)
+            ymir_core::errors::Errors::crazy("owner must be resolved before reaching the repo", None)
         })?;
         let now = chrono::Utc::now();
         // The pids live in the identifiers table too; keeping them here lets a read answer DSP.
@@ -154,4 +154,4 @@ pub enum Relation {}
 
 impl ActiveModelBehavior for ActiveModel {}
 
-ymir::impl_owned!(Model);
+ymir_oauth::impl_owned!(Model);

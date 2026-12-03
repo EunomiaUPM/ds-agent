@@ -23,10 +23,10 @@ use std::time::{Duration, Instant};
 
 use events::schemas::dataspace::{KeystoreAuditPayload, ResourceAction};
 use events::{EventContext, EventSinkTrait, NoopEventSink, TypedEventSink};
-use ymir::errors::{NotFoundExt, Outcome};
-use ymir::query::QueryFilter;
-use ymir::types::oauth::UserInfo;
-use ymir::types::participants::Visibility;
+use ymir_core::errors::{NotFoundExt, Outcome};
+use ymir_data::query::QueryFilter;
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::participants::Visibility;
 
 use crate::data::repo::secrets::SecretRepoTrait;
 use crate::entities::commands::{EditSecretCommand, NewSecretCommand};

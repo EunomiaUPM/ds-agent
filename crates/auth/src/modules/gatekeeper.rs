@@ -26,27 +26,28 @@ use axum::body::Bytes;
 use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, Utc};
 use common::facades::grants_facade::VerifiedPeer;
-use ymir::oauth::OwnershipTrait;
-use ymir::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_oauth::OwnershipTrait;
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use serde_json::{json, Value};
-use ymir::data::entities::received::{grant, interaction};
-use ymir::data::entities::shared::{registered_dataset, resource_req};
-use ymir::errors::Errors;
-use ymir::errors::Outcome;
-use ymir::services::HasVerifier;
-use ymir::types::gnap::access_token::BoundToken;
-use ymir::types::gnap::grant_request::GrantKind;
-use ymir::types::gnap::grant_request::access::{
-    dsp_base, location_matches, AccessNeed, AccessType, ResourceAccess,
+use ymir_data::entities::received::{grant, interaction};
+use ymir_data::entities::shared::{registered_dataset, resource_req};
+use ymir_core::errors::Errors;
+use ymir_core::errors::Outcome;
+use ymir_verifier::HasVerifier;
+use ymir_gnap::access_token::BoundToken;
+use ymir_gnap::grant_request::GrantKind;
+use ymir_gnap::grant_request::access::{
+    AccessNeed, AccessType, ResourceAccess, dsp_base, location_matches,
 };
-use ymir::types::gnap::grant_response::{Continuation, ErrorCode, ErrorResponse, GrantResponse};
-use ymir::types::gnap::GrantStatus;
-use ymir::types::listing::{GrantSort, RecvGrantListFilter};
-use ymir::types::oauth::{RolePath, RoleTrait, UserInfo};
-use ymir::types::jwt::Jwt;
-use ymir::types::vcs::{VcPayload, VcRequirement, VcType};
-use ymir::types::verification::VerificationStatus;
-use ymir::utils::{create_opaque_token, errors_to_error_code, hash_token, require_field};
+use ymir_gnap::grant_response::{Continuation, ErrorCode, ErrorResponse, GrantResponse};
+use ymir_gnap::GrantStatus;
+use ymir_data::listing::{GrantSort, RecvGrantListFilter};
+use ymir_core::types::oauth::{RolePath, RoleTrait, UserInfo};
+use ymir_crypto::jwt::Jwt;
+use ymir_vc::{VcPayload, VcRequirement, VcType};
+use ymir_oid4vc::verification::VerificationStatus;
+use ymir_core::utils::{create_opaque_token, hash_token, require_field};
+use ymir_http::extract::errors_to_error_code;
 use crate::types::token::IssuedToken;
 
 /// Answering GNAP grant requests from peers: each one is verified with an OID4VP presentation.

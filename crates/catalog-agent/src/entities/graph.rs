@@ -21,7 +21,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::entities::resource_kind::ResourceKind;
 use crate::entities::vocab::Vocab;

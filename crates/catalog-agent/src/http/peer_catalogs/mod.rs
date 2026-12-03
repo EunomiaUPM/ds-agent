@@ -25,9 +25,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use common::routes::catalog as routes;
-use ymir::errors::Errors;
-use ymir::http::PathId;
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::Errors;
+use ymir_http::PathId;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::setup::context::AppContext;
 

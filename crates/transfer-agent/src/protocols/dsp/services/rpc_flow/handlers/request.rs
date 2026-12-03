@@ -22,11 +22,11 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use common::dsp_common::persistence::{DspPersistenceTrait, RecordedMessage};
 
-use ymir::types::oauth::UserInfo;
+use ymir_core::types::oauth::UserInfo;
 use serde_json::{json, Value};
 use url::Url;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::{ParticipantId, TransferProcessId};

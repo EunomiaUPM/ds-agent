@@ -18,12 +18,12 @@
 use crate::types::entities::ReachProvider;
 use crate::types::response::{RotationOutcome, TokenWhatResponse};
 use async_trait::async_trait;
-use ymir::data::entities::sent::{grant, interaction, verification};
-use ymir::data::entities::shared::{participant, participant_relation, resource_req};
-use ymir::errors::Outcome;
-use ymir::types::gnap::grant_request::access::ResourceAccess;
-use ymir::types::gnap::grant_response::GrantResponse;
-use ymir::types::oauth::UserInfo;
+use ymir_data::entities::sent::{grant, interaction, verification};
+use ymir_data::entities::shared::{participant, participant_relation, resource_req};
+use ymir_core::errors::Outcome;
+use ymir_gnap::grant_request::access::ResourceAccess;
+use ymir_gnap::grant_response::GrantResponse;
+use ymir_core::types::oauth::UserInfo;
 
 /// Client side of GNAP towards a peer: building, sending and reading grant requests.
 #[mockall::automock]

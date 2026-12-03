@@ -21,15 +21,15 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::http::StatusCode;
-use ymir::config::types::HostType;
-use ymir::errors::Outcome;
-use ymir::http::routes::fill;
-use ymir::services::client::{ClientExt, ClientTrait};
-use ymir::types::gnap::grant_request::access::AccessNeed;
-use ymir::types::http::HttpBody;
-use ymir::types::oauth::UserInfo;
-use ymir::http::PathId;
-use ymir::utils::{http_client, ResponseExt};
+use ymir_config::types::HostType;
+use ymir_core::errors::Outcome;
+use ymir_http::routes::fill;
+use ymir_core::client::{ClientExt, ClientTrait};
+use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_core::types::http::HttpBody;
+use ymir_core::types::oauth::UserInfo;
+use ymir_http::PathId;
+use ymir_core::utils::{ResponseExt, http_client};
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;

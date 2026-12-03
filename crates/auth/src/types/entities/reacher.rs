@@ -16,10 +16,10 @@
  */
 
 use serde::{Deserialize, Serialize};
-use ymir::types::gnap::grant_request::access::ResourceAccess;
-use ymir::types::gnap::grant_request::interact::InteractStart;
-use ymir::types::participants::Visibility;
-use ymir::types::vcs::VcTypeConfig;
+use ymir_gnap::grant_request::access::ResourceAccess;
+use ymir_gnap::grant_request::interact::InteractStart;
+use ymir_core::types::participants::Visibility;
+use ymir_vc::VcTypeConfig;
 
 /// Credential request to an authority; `auto` skips the manual steps.
 #[derive(Serialize, Deserialize, Debug)]

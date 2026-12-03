@@ -19,13 +19,13 @@
 
 use std::sync::Arc;
 
-use ymir::services::repo::traits::received::{
+use ymir_data::repo::traits::received::{
     RecvGrantRepoTrait, RecvInteractionRepoTrait, RecvVerificationRepoTrait,
 };
-use ymir::services::repo::traits::sent::{
+use ymir_data::repo::traits::sent::{
     SentGrantRepoTrait, SentInteractionRepoTrait, SentVerificationRepoTrait,
 };
-use ymir::services::repo::traits::shared::{
+use ymir_data::repo::traits::shared::{
     ParticipantRelationRepoTrait, ParticipantRepoTrait, RegisteredDatasetRepoTrait,
     ResourceReqRepoTrait,
 };

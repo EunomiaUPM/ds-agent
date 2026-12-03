@@ -22,7 +22,7 @@ use crate::entities::parameters::template_parameters_extractor::TemplateParamete
 use crate::ConnectorInstanceDto;
 use serde_json::json;
 use std::collections::HashMap;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 pub struct InstanceParametersMap {
     inner: HashMap<String, serde_json::Value>,

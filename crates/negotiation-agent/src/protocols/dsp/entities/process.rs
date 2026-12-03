@@ -21,8 +21,8 @@ use std::collections::HashMap;
 use std::str::FromStr;
 
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::oauth::{OwnedTrait, Owner};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_oauth::{OwnedTrait, Owner};
 
 use crate::data::sea_orm::orm::negotiation_process::Model;
 use crate::entities::negotiation_process::NegotiationCorrelation;

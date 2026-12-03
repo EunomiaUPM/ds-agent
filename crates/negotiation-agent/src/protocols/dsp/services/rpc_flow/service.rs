@@ -25,11 +25,11 @@ use common::facades::grants_facade::send_with_peer_token;
 use common::flow::{FlowCx, FlowTrait};
 use common::rdf::RdfMessage;
 use serde_json::{json, Value};
-use ymir::errors::{Errors, Outcome, PetitionFailure};
-use ymir::services::client::ClientTrait;
-use ymir::types::gnap::grant_request::access::AccessNeed;
-use ymir::types::http::HttpBody;
-use ymir::utils::http_client;
+use ymir_core::errors::{Errors, Outcome, PetitionFailure};
+use ymir_core::client::ClientTrait;
+use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_core::types::http::HttpBody;
+use ymir_core::utils::http_client;
 
 use crate::protocols::dsp::entities::context_rpc::{
     NegotiationRpcDomain, NegotiationRpcOutcome, NegotiationRpcTyped,

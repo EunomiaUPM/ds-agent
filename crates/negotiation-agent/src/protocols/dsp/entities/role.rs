@@ -20,7 +20,7 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
 

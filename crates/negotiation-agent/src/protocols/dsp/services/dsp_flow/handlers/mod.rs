@@ -27,7 +27,7 @@ pub mod verification;
 use std::collections::HashMap;
 
 use common::dsp_common::persistence::StateChange;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::entities::negotiation_process::NewNegotiationProcessDto;
 use crate::protocols::dsp::entities::context_common::NegotiationProcessSlot;

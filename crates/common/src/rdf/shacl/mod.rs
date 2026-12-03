@@ -29,7 +29,7 @@ use shacl::ir::IRSchema;
 use shacl::validator::processor::{GraphValidation, ShaclProcessor};
 use shacl::validator::store::Graph;
 use shacl::validator::{ShaclConfig, ShaclValidationMode};
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::rdf::graph::RdfGraph;
 

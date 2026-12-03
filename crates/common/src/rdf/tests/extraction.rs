@@ -18,7 +18,7 @@
 //! Typed extraction through `FromRdf`, with sample DSP message types.
 
 use serde_json::json;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use super::sample_transfer_request;
 use crate::rdf::{FromRdf, RdfEngine, RdfNode};

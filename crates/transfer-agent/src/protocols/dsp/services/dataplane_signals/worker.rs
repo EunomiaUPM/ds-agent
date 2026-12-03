@@ -30,9 +30,9 @@ use dataplane::{DataplaneSignal, DataplaneSignalReceiver};
 use serde_json::json;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
-use ymir::boot::workers::BackgroundWorker;
-use ymir::errors::Outcome;
-use ymir::types::oauth::UserInfo;
+use ymir_module_loader::workers::BackgroundWorker;
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::commands::EditTransferProcessCommand;
 use crate::entities::protocol::{ProtocolState, StateMetadata, TransferDirection, TransferRole};

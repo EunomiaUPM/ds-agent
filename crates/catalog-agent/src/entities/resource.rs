@@ -20,7 +20,7 @@
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use urn::Urn;
-use ymir::oauth::{OwnedTrait, Owner};
+use ymir_oauth::{OwnedTrait, Owner};
 
 use crate::entities::graph::ResourceGraph;
 use crate::entities::resource_kind::ResourceKind;

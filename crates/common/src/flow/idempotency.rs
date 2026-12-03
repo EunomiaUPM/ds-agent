@@ -24,12 +24,12 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, Utc};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::flow::{FlowCx, FlowError, FlowGuardTrait, FlowTrait, GuardVerdict};
 use crate::validation::{codes, violation};
 
-ymir::str_id!(IdempotencyKey, String);
+ymir_core::str_id!(IdempotencyKey, String);
 
 /// What the store knows about a key it has seen before.
 #[derive(Debug, Clone)]

@@ -27,10 +27,10 @@ use catalog_agent::entities::schemas::{
 };
 use common::test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
-use ymir::errors::Errors;
-use ymir::oauth::OwnerScope;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_core::errors::Errors;
+use ymir_oauth::OwnerScope;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 use crate::support::builders::{dataset, provider_set, urn};
 use crate::support::context::TestContext;

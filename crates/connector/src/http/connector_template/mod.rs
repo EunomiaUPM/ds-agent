@@ -27,16 +27,16 @@ use axum::{Json, Router};
 use common::rdf::JsonLd;
 use common::routes::connector as routes;
 use std::sync::Arc;
-use ymir::query::QuerySpec;
-use ymir::types::oauth::UserInfo;
-use ymir::utils::extract_payload;
+use ymir_data::query::QuerySpec;
+use ymir_core::types::oauth::UserInfo;
+use ymir_http::extract::extract_payload;
 
 #[derive(Clone)]
 pub struct ConnectorTemplateRouter {
     service: Arc<dyn ConnectorTemplateServiceTrait>,
 }
 
-pub use ymir::paginated_spec::PaginationParams;
+pub use ymir_data::paginated_spec::PaginationParams;
 pub type ConnectorTemplateQuery = QuerySpec<ConnectorTemplateFilter>;
 
 impl FromRef<ConnectorTemplateRouter> for Arc<dyn ConnectorTemplateServiceTrait> {
@@ -126,7 +126,7 @@ impl ConnectorTemplateRouter {
             Ok(Some(template)) => (StatusCode::OK, Json(JsonLd(template))).into_response(),
             Ok(None) => {
                 let err =
-                    ymir::errors::Errors::missing_resource("template", "Template not found", None);
+                    ymir_core::errors::Errors::missing_resource("template", "Template not found", None);
                 err.into_response()
             }
             Err(err) => err.into_response(),

@@ -17,7 +17,7 @@
 
 //! `ContractNegotiationEventMessage` received (DSP 8.2.4, 8.3.6): ACCEPTED by the provider, FINALIZED by the consumer.
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_dsp::{NegotiationDspDomain, NegotiationDspOutcome};
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;

@@ -22,8 +22,8 @@ pub mod views;
 
 use async_trait::async_trait;
 use urn::Urn;
-use ymir::errors::Outcome;
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 pub use views::{CatalogDataset, CatalogDistribution, CatalogOffer};
 

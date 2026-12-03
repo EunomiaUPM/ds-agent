@@ -16,15 +16,15 @@
  */
 
 use sea_orm::ActiveValue::Set;
-use ymir::oauth::Owner;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use sea_orm::entity::prelude::*;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::entities::transfer_process_identifier::TransferProcessIdentifier;
-use ymir::utils::parse_urn;
+use ymir_core::utils::parse_urn;
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "transfer_identifiers")]

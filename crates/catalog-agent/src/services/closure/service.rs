@@ -22,8 +22,8 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use urn::Urn;
-use ymir::errors::{Errors, Outcome};
-use ymir::oauth::OwnerScope;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_oauth::OwnerScope;
 
 use crate::entities::filters::ResourceFilter;
 use crate::entities::resource::CatalogResource;

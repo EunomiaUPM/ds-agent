@@ -22,7 +22,7 @@ use connector::{template_runtime_secret_regex, ApiKeyLocation, KeystoreLookup, T
 use keystore::{Key, KeyPrefix, SecretStore, SecretValue};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// Runtime delivery and retry policy persisted inside `dataplane_transfers.flow_control`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,8 +103,8 @@ impl<'a> RuntimeSecretVault<'a> {
         Self { store, user_id }
     }
 
-    fn owner_scope(&self) -> ymir::types::oauth::UserInfo {
-        ymir::oauth::acting_as(self.user_id)
+    fn owner_scope(&self) -> ymir_core::types::oauth::UserInfo {
+        ymir_oauth::acting_as(self.user_id)
     }
 
     /// Vaults ephemeral credentials in `runtime` that are not owned by the connector config.

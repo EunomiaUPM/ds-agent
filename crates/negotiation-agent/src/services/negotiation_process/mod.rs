@@ -23,11 +23,11 @@ pub mod views;
 use crate::entities::filters::NegotiationProcessFilter;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
 use crate::services::negotiation_process::views::NegotiationProcessView;
-use ymir::types::oauth::UserInfo;
-use ymir::batch_requests::BatchRequests;
-use ymir::paginated_spec::{Page, Paginated, Sort};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// Management of negotiation processes.
 #[mockall::automock]

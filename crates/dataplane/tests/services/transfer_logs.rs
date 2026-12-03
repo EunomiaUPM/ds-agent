@@ -21,7 +21,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::Utc;
-use ymir::oauth::OwnerScope;
+use ymir_oauth::OwnerScope;
 use common::test_utils::scopes::TestUsers;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::dataplane_transfer_log::{
@@ -42,8 +42,8 @@ fn make_log_model(n: u32, tenant: &str) -> LogModel {
     LogModel {
         id: test_urn(n).to_string(),
         user_id: tenant.to_string(),
-        user_role: ymir::types::oauth::RolePath::root(),
-        visibility: ymir::types::participants::Visibility::Private,
+        user_role: ymir_core::types::oauth::RolePath::root(),
+        visibility: ymir_core::types::participants::Visibility::Private,
         dataplane_process_id: test_urn(1).to_string(),
         previous_state: None,
         new_state: TransferState::Init,

@@ -31,9 +31,9 @@ use common::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-use ymir::errors::Errors;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_core::errors::Errors;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 use crate::support::context::TestContext;
 

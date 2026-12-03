@@ -23,8 +23,8 @@ use crate::data::sea_orm::orm::negotiation_process_identifier::{
 };
 use thiserror::Error;
 use urn::Urn;
-use ymir::errors::Outcome;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::Outcome;
+use ymir_core::errors::RepoIntoErrors;
 
 /// Persistence of process identifiers.
 #[mockall::automock]

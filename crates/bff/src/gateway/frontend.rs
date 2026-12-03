@@ -26,9 +26,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::Json;
 use rust_embed::Embed;
 use serde_json::json;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::config::traits::HostsConfigTrait;
-use ymir::config::types::HostType;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_config::traits::HostsConfigTrait;
+use ymir_config::types::HostType;
 
 use crate::setup::context::AppContext;
 

@@ -18,7 +18,7 @@
 //! Process repository.
 
 use std::sync::Arc;
-use ymir::oauth::OwnerScope;
+use ymir_oauth::OwnerScope;
 
 use crate::data::repo::dataplane_transfer::{DataplaneTransfersRepo, DataplaneTransfersRepoErrors};
 use crate::data::sea_orm::orm::dataplane_transfers::{
@@ -31,9 +31,9 @@ use sea_orm::{
     QueryFilter, QueryOrder, QuerySelect,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
-use ymir::paginated_spec::Cursor;
-use ymir::query::{Page, Sort};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{Page, Sort};
 
 pub struct DataplaneTransfersRepoForSql {
     db: Arc<DatabaseConnection>,
@@ -49,7 +49,7 @@ impl DataplaneTransfersRepoForSql {
         Self { db: Arc::new(db) }
     }
 
-    fn fetch_err(e: sea_orm::DbErr) -> ymir::errors::Errors {
+    fn fetch_err(e: sea_orm::DbErr) -> ymir_core::errors::Errors {
         DataplaneTransfersRepoErrors::ErrorFetchingDataplaneTransfer(Box::new(e)).into_errors()
     }
 

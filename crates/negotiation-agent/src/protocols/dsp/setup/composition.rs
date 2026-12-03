@@ -23,8 +23,8 @@ use std::sync::{Arc, Mutex};
 use axum::Router;
 use common::dsp_common::paths;
 use common::tck::TckWorker;
-use ymir::boot::workers::BackgroundWorker;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::protocols::dsp::entities::tck::TckMessage;
 use crate::protocols::dsp::http::bff::NegotiationBffRouter;
@@ -63,7 +63,7 @@ impl ServiceModuleTrait for DspModule {
             .merge(NegotiationBffRouter::new(self.ctx.clone()).router())
             .route_layer(axum::middleware::from_fn_with_state(
                 self.ctx.app.oauth_validator.clone(),
-                ymir::http::OauthHttpMiddleware::run,
+                ymir_oauth::OauthHttpMiddleware::run,
             ));
         let mut routes = users.merge(dsp);
         // The TCK trigger is a test hook without user auth: only served in TCK mode.

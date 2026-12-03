@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use urn::Urn;
-use ymir::errors::{Errors, Outcome};
-use ymir::oauth::OwnerScope;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_oauth::OwnerScope;
 
 use crate::cache::ProjectionKey;
 use crate::entities::resource_kind::ResourceKind;

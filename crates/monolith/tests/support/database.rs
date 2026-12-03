@@ -20,7 +20,7 @@
 use monolith::setup::CoreBoot;
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use uuid::Uuid;
-use ymir::boot::migrations::SetupMigrator;
+use ymir_boot::migrations::SetupMigrator;
 
 /// Database `test_<uuid>` with every monolith migration applied; dropped with the value.
 pub struct TestDatabase {

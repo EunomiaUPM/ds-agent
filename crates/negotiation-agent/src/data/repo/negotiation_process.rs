@@ -18,16 +18,16 @@
 //! Process repository.
 
 use crate::data::sea_orm::orm::negotiation_process;
-use ymir::oauth::{Owner, OwnerScope};
+use ymir_oauth::{Owner, OwnerScope};
 use crate::data::sea_orm::orm::negotiation_process::{
     EditNegotiationProcessModel, NewNegotiationProcessModel,
 };
 use crate::entities::filters::NegotiationProcessFilter;
-use ymir::paginated_spec::{Page, Sort};
+use ymir_data::paginated_spec::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
-use ymir::errors::Outcome;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::Outcome;
+use ymir_core::errors::RepoIntoErrors;
 
 /// Persistence of negotiation processes, within the owner scope each call gives.
 #[mockall::automock]

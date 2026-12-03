@@ -19,7 +19,7 @@
 
 pub mod service;
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::entities::resource::CatalogResource;
 

@@ -182,8 +182,8 @@ async fn set_subscribing_persists_subscription_and_unsubscribe_resolves_runtime_
     let persisted = Arc::new(Mutex::new(DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir::types::oauth::RolePath::root(),
-            visibility: ymir::types::participants::Visibility::Private,
+            user_role: ymir_core::types::oauth::RolePath::root(),
+            visibility: ymir_core::types::participants::Visibility::Private,
             id: "urn:dataplane-transfer:push-1".to_string(),
             transfer_process_id: tp_urn.to_string(),
             role: TransferRole::Provider,
@@ -348,8 +348,8 @@ async fn build_http_pubsub_context(
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir::types::oauth::RolePath::root(),
-                visibility: ymir::types::participants::Visibility::Private,
+                user_role: ymir_core::types::oauth::RolePath::root(),
+                visibility: ymir_core::types::participants::Visibility::Private,
                 id: "urn:dataplane-transfer:push-hardening".to_string(),
                 transfer_process_id: tp_urn_str.clone(),
                 role: TransferRole::Provider,

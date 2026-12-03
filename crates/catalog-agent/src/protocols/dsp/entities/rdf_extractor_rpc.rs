@@ -20,7 +20,7 @@
 use common::eunomia::{EunomiaProfile, EUNOMIA_CONTEXT_URL, EUNOMIA_NS};
 use common::rdf::{RdfEngine, RdfNode, RdfProtocolTrait};
 use serde_json::{json, Value};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::entities::vocab::Vocab;
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;

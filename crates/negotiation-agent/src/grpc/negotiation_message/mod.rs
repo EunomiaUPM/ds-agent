@@ -28,10 +28,10 @@ use crate::grpc::api::negotiation_agent::{
     ListNegotiationMessagesRequest, NegotiationMessageListResponse, NegotiationMessageResponse,
 };
 use crate::setup::context::AppContext;
-use ymir::oauth::grpc::GrpcAuth;
-use ymir::grpc::{IntoStatus, ListParams, ProtoField};
+use ymir_oauth::grpc::GrpcAuth;
+use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
 use tonic::{Request, Response, Status};
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 /// gRPC adapter of the message service.
 pub struct NegotiationAgentMessagesGrpc {

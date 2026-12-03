@@ -18,7 +18,7 @@
 //! `ContractNegotiationTerminationMessage` sent (DSP 8.2.6, 8.3.7), by either side.
 
 use serde_json::Value;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcOutcome};
 use crate::protocols::dsp::entities::state::NegotiationState;

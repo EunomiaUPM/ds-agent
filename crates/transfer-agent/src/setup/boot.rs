@@ -17,14 +17,14 @@
 
 use common::config::services::TransferConfig;
 use common::well_known::WellKnownModule;
-use ymir::boot::BootstrapServiceTrait;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_composer::ServiceComposer;
+use ymir_boot::BootstrapServiceTrait;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_composer::ServiceComposer;
 // The built-in OAuth crate is disabled (identity from Keycloak or the static user).
 // use oauth::setup::{AdminSeeder, OAuthModule};
 use sea_orm_migration::MigrationTrait;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::setup::{TransferAgentModule, TransferPorts};
 

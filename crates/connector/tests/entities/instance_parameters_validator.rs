@@ -20,7 +20,7 @@
 
 use connector::entities::parameters::{ParameterDefinition, ParameterType};
 use std::collections::HashMap;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use connector::entities::parameters::instance_parameters_validator::*;
 use serde_json::json;

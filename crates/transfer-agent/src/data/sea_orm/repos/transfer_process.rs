@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use std::sync::Arc;
 
 use crate::data::repo::transfer_process::{TransferProcessRepoErrors, TransferProcessRepoTrait};
@@ -24,15 +24,15 @@ use crate::data::sea_orm::orm::transfer_process as orm;
 use crate::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
 use crate::entities::filters::TransferProcessFilter;
 use crate::entities::transfer_process::TransferProcess;
-use ymir::paginated_spec::Cursor;
-use ymir::query::{Page, Sort};
-use ymir::utils::parse_urn;
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{Page, Sort};
+use ymir_core::utils::parse_urn;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter,
     QueryOrder, QuerySelect, TransactionTrait,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 pub struct SeaOrmTransferProcessRepo {
     db: Arc<DatabaseConnection>,
@@ -43,7 +43,7 @@ impl SeaOrmTransferProcessRepo {
         Self { db }
     }
 
-    fn fetch_err(e: sea_orm::DbErr) -> ymir::errors::Errors {
+    fn fetch_err(e: sea_orm::DbErr) -> ymir_core::errors::Errors {
         TransferProcessRepoErrors::ErrorFetchingTransferProcess(Box::new(e)).into_errors()
     }
 

@@ -29,10 +29,10 @@ use crate::services::parameters::ParameterStore;
 use crate::services::parameters::service::ParameterStoreImpl;
 use crate::services::secrets::SecretStore;
 use crate::services::secrets::service::SecretStoreImpl;
-use ymir::services::token_validator::OauthTokenValidatorTrait;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use common::config::ApplicationConfig;
-use ymir::module_loader::root_context::RootContext;
-use ymir::services::vault::VaultService;
+use ymir_module_loader::root_context::RootContext;
+use ymir_vault::VaultService;
 
 #[derive(Clone)]
 pub struct AppContext {

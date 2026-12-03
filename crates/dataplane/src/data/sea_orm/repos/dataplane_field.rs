@@ -18,7 +18,7 @@
 //! Field repository.
 
 use std::sync::Arc;
-use ymir::oauth::{Owner, OwnerScope};
+use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::dataplane_field::{DataplaneFieldRepoErrors, DataplaneFieldRepoTrait};
 use crate::data::sea_orm::orm::dataplane_field::{
@@ -28,7 +28,7 @@ use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 pub struct DataplaneFieldRepoForSql {
     db: Arc<DatabaseConnection>,

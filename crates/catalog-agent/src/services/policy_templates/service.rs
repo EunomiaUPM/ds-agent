@@ -21,12 +21,12 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ymir::errors::NotFoundExt;
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
-use ymir::paginated_spec::{Cursor, Page, Paginated, Sort};
-use ymir::query::QueryFilter;
-use ymir::errors::{Errors, Outcome};
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::NotFoundExt;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::errors::CatalogErrors;
 use crate::entities::filters::PolicyTemplateFilter;
@@ -77,7 +77,7 @@ impl PolicyTemplateService {
             id: draft.id.clone().unwrap_or_else(|| "draft".into()),
             user_id: user.id().to_string(),
             user_role: user.role().clone(),
-            visibility: draft.visibility.clone().unwrap_or(ymir::types::participants::Visibility::Private),
+            visibility: draft.visibility.clone().unwrap_or(ymir_core::types::participants::Visibility::Private),
             version: draft.version.clone().unwrap_or_else(|| "0".into()),
             kind: draft.kind,
             control_points: draft.control_points.clone(),

@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::config::traits::{CommonConfigTrait, ConfigLoader};
+use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
 
 /// Marker for the monolith config; it needs nothing beyond the common section.
 pub trait MonolithConfigTrait: ConfigLoader + CommonConfigTrait {}

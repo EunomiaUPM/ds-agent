@@ -20,7 +20,7 @@ use crate::entities::policy_templates::NewPolicyTemplateDto;
 use regex::Regex;
 use std::collections::HashSet;
 use thiserror::Error;
-use ymir::errors::{Errors, Outcome, RepoIntoErrors};
+use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
 
 const REGEX_ID: &str = r"^[a-zA-Z0-9\-:._]+$";
 const REGEX_VERSION: &str = r"^[a-zA-Z0-9.]+$";

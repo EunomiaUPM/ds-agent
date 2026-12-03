@@ -22,10 +22,10 @@ use std::sync::{Arc, Mutex};
 use auth::modules::VcRequesterModule;
 use auth::types::response::VcWhatResponse;
 use common::test_utils::scopes::TestUsers;
-use ymir::types::gnap::GrantStatus;
-use ymir::types::oauth::UserInfo;
-use ymir::types::participants::ParticipantType;
-use ymir::types::wallet::OidcUri;
+use ymir_gnap::GrantStatus;
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::participants::ParticipantType;
+use ymir_wallet_client::types::OidcUri;
 
 use crate::support::builders::{
     issued_token_response, participant, participant_plan, reach_authority, relation, resource_req,

@@ -26,9 +26,9 @@ use negotiation_agent::data::sea_orm::orm::agreement::Model as AgreementModel;
 use negotiation_agent::facades::NegotiationPublicResolver;
 use serde_json::{json, Value};
 use urn::Urn;
-use ymir::oauth::OwnerScope;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_oauth::OwnerScope;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 use crate::support::context::TestContext;
 

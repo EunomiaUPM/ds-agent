@@ -16,20 +16,20 @@
  */
 
 use chrono::Utc;
-use ymir::oauth::Owner;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use compact_str::CompactString;
 use sea_orm::ActiveValue::Set;
 use sea_orm::entity::prelude::*;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::data::sea_orm::orm::helpers::OrmCodec;
 use crate::entities::ids::MessageId;
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{ProtocolId, ProtocolMessageType};
 use crate::entities::transfer_message::{Direction, TransferMessage};
-use ymir::utils::parse_urn;
+use ymir_core::utils::parse_urn;
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "transfer_messages")]
@@ -101,4 +101,4 @@ pub enum Relation {}
 
 impl ActiveModelBehavior for ActiveModel {}
 
-ymir::impl_owned!(Model);
+ymir_oauth::impl_owned!(Model);

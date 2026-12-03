@@ -26,11 +26,11 @@ use crate::grpc::api::transfer_processes::{
     transfer_processes_ref_server::TransferProcessesRef,
 };
 use crate::setup::context::AppContext;
-use ymir::oauth::grpc::GrpcAuth;
-use ymir::batch_requests::BatchRequests;
-use ymir::grpc::{IntoStatus, ListParams, ProtoField};
+use ymir_oauth::grpc::GrpcAuth;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
 use tonic::{Request, Response, Status};
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 pub struct TransferProcessGrpc {
     ctx: Arc<AppContext>,

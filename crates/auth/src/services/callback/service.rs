@@ -23,19 +23,20 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use sha2::{Digest, Sha256, Sha384, Sha512};
 use tracing::info;
-use ymir::capabilities::HttpSig;
-use ymir::data::entities::sent::{grant, interaction};
-use ymir::errors::{Errors, Outcome};
-use ymir::services::client::ClientTrait;
-use ymir::services::vault::{VaultService, VaultTrait};
-use ymir::types::gnap::grant_request::interact::HashMethod;
-use ymir::types::gnap::grant_response::GrantResponse;
-use ymir::types::gnap::{ApprovedCallbackBody, ContinueRequest};
-use ymir::types::http::HttpBody;
-use ymir::types::keys::{Certificate, KeySource, PrivateKey};
-use ymir::types::secrets::{PemHelper, StringHelper};
-use ymir::utils::{
-    expect_from_env, http_client, json_headers, require_field, ParseHeaderExt, ResponseExt,
+use ymir_crypto::capabilities::HttpSig;
+use ymir_data::entities::sent::{grant, interaction};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::client::ClientTrait;
+use ymir_vault::{VaultService, VaultTrait};
+use ymir_gnap::grant_request::interact::HashMethod;
+use ymir_gnap::grant_response::GrantResponse;
+use ymir_gnap::{ApprovedCallbackBody, ContinueRequest};
+use ymir_core::types::http::HttpBody;
+use ymir_crypto::keys::{Certificate, KeySource, PrivateKey};
+use ymir_crypto::PemHelper;
+use ymir_core::types::secrets::StringHelper;
+use ymir_core::utils::{
+    ParseHeaderExt, ResponseExt, expect_from_env, http_client, json_headers, require_field,
 };
 
 use crate::services::callback::CallbackTrait;

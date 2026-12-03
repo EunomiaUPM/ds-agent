@@ -21,9 +21,9 @@ use std::sync::Arc;
 
 use common::config::types::traits::MinKnownConfigTrait;
 use common::config::services::traits::CatalogConfigTrait;
-use ymir::config::types::HostType;
-use ymir::errors::Outcome;
-use ymir::types::oauth::{RoleTrait, UserInfo};
+use ymir_config::types::HostType;
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::{RoleTrait, UserInfo};
 
 use crate::entities::commands::NewResourceCommand;
 use crate::entities::graph::ResourceGraph;

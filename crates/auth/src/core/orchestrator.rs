@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::modules::WalletModuleTrait;
+use ymir_wallet_client::WalletModuleTrait;
 
 use crate::modules::{
     GaiaSelfAttesterModule, GateKeeperModule, ParticipantModule, PeerConnectorModule,

@@ -65,7 +65,7 @@ use dataplane::{DataplaneAddress, DataplaneSignal, DataplaneSignalSender};
 use tokio::net::TcpListener;
 use tokio::sync::Notify;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 const DP_URN: &str = "urn:dataplane-transfer:kafka-1";
 const TP_URN: &str = "urn:transfer-process:kafka-1";
@@ -224,8 +224,8 @@ fn dataplane_model_fixture(sink_url: &str, policy: DeliveryPolicy) -> dataplane_
     };
     dataplane_transfers::Model {
         user_id: "tenant-1".to_string(),
-        user_role: ymir::types::oauth::RolePath::root(),
-        visibility: ymir::types::participants::Visibility::Private,
+        user_role: ymir_core::types::oauth::RolePath::root(),
+        visibility: ymir_core::types::participants::Visibility::Private,
         id: DP_URN.to_string(),
         transfer_process_id: TP_URN.to_string(),
         role: TransferRole::Provider,
@@ -327,8 +327,8 @@ async fn driver_factory_resolves_kafka_provider_push_and_rejects_kafka_pull() {
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir::types::oauth::RolePath::root(),
-                visibility: ymir::types::participants::Visibility::Private,
+                user_role: ymir_core::types::oauth::RolePath::root(),
+                visibility: ymir_core::types::participants::Visibility::Private,
                 id: DP_URN.to_string(),
                 transfer_process_id: TP_URN.to_string(),
                 role: TransferRole::Provider,

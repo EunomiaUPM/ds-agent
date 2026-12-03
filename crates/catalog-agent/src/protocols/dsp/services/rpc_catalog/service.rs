@@ -25,11 +25,11 @@ use common::facades::grants_facade::read_with_peer_token;
 use common::rdf::{ExpandedDoc, RdfMessage};
 use common::well_known::rpc::WellKnownRPCRequest;
 use serde_json::{json, Map, Value};
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::services::client::ClientExt;
-use ymir::types::gnap::grant_request::access::AccessNeed;
-use ymir::types::oauth::UserInfo;
-use ymir::utils::http_client;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::client::ClientExt;
+use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::utils::http_client;
 
 use crate::entities::vocab::Vocab;
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;

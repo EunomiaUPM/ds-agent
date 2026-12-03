@@ -19,10 +19,10 @@
 
 use std::sync::Arc;
 
-use ymir::oauth::OwnerScope;
+use ymir_oauth::OwnerScope;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::resource_kind::ResourceKind;
 use crate::services::doctor::views::DoctorReport;

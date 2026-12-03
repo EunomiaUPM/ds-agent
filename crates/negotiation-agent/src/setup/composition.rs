@@ -30,13 +30,13 @@ use axum::Router;
 use common::config::services::ContractsConfig;
 use common::facades::negotiation::NegotiationFacadeTrait;
 use common::public_refs::PublicResolverTrait;
-use ymir::module_loader::module_group::ModuleGroup;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::module_group::ModuleGroup;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// Negotiation agent as a module: management API and DSP negotiation.
 pub struct NegotiationAgentModule {
@@ -96,7 +96,7 @@ impl ServiceModuleTrait for NegotiationAgentModule {
         self.modules.grpc_descriptors()
     }
 
-    fn workers(&self) -> Vec<Box<dyn ymir::boot::workers::BackgroundWorker>> {
+    fn workers(&self) -> Vec<Box<dyn ymir_module_loader::workers::BackgroundWorker>> {
         self.modules.workers()
     }
 }

@@ -40,7 +40,7 @@ use connector::{
     AuthenticationConfig, ConnectorInstanceDto, InteractionConfig, KeystoreLookup, ProtocolSpec,
 };
 use std::sync::Arc;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub struct DataplaneDriverFactory {
     keystore: Option<Arc<dyn KeystoreLookup>>,

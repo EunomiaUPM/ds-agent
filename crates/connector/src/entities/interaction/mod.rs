@@ -33,7 +33,7 @@ pub use push::*;
 
 use crate::entities::resource::ProtocolSpec;
 use serde::{Deserialize, Serialize};
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 /// Maximum `maxRetries` accepted on an interaction lifecycle so misconfigurations cannot stall
 /// transfers indefinitely.

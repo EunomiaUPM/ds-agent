@@ -435,7 +435,7 @@ async fn continuation_not_found_returns_err() {
         .expect_get_by_process_id()
         .times(1)
         .returning(|_, _| {
-            Err(ymir::errors::Errors::missing_resource(
+            Err(ymir_core::errors::Errors::missing_resource(
                 "dataplane transfer",
                 "not found",
                 None,

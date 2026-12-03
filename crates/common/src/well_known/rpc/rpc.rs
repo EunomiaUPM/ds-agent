@@ -19,12 +19,12 @@
 
 use std::sync::Arc;
 
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::{Errors, Outcome};
-use ymir::services::client::ClientExt;
-use ymir::types::oauth::UserInfo;
-use ymir::types::participants::ParticipantType;
-use ymir::utils::http_client;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::client::ClientExt;
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::participants::ParticipantType;
+use ymir_core::utils::http_client;
 
 use crate::dsp_common::well_known_types::{VersionPath, VersionResponse};
 use crate::facades::mates_facade::MatesFacadeTrait;

@@ -21,10 +21,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use common::facades::mates_facade::MatesFacadeTrait;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::Outcome;
-use ymir::query::QuerySpec;
-use ymir::types::oauth::UserInfo;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::Outcome;
+use ymir_data::query::QuerySpec;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::filters::ParticipantFilter;
 use crate::modules::ParticipantModule;

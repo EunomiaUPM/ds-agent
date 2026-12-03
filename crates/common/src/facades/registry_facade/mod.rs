@@ -21,8 +21,8 @@
 pub mod remote;
 
 use async_trait::async_trait;
-use ymir::data::entities::shared::registered_dataset::Model as RegisteredDataset;
-use ymir::errors::Outcome;
+use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
+use ymir_core::errors::Outcome;
 
 /// What the catalog tells the auth agent about the datasets it publishes.
 #[mockall::automock]

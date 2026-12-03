@@ -25,7 +25,12 @@ sea-orm-migration = { workspace = true }
 mockall = { workspace = true }
 uuid = { workspace = true }
 async-trait = { workspace = true }
-ymir = { workspace = true }
+ymir-core = { workspace = true }
+ymir-config = { workspace = true }
+ymir-http = { workspace = true }
+ymir-data = { workspace = true }
+ymir-oauth = { workspace = true }
+ymir-module-loader = { workspace = true }
 regex = { workspace = true }
 futures-util = { workspace = true }
 jaq-interpret = { workspace = true }

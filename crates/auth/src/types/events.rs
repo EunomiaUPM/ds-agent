@@ -26,9 +26,11 @@ use events::{
     TypedEventSink,
 };
 use tracing::warn;
-use ymir::data::entities::{received, sent};
-use ymir::oauth::Owner;
-use ymir::types::{gnap::GrantStatus, vcs::VcTypeConfig, verification::VerificationStatus};
+use ymir_data::entities::{received, sent};
+use ymir_oauth::Owner;
+use ymir_gnap::GrantStatus;
+use ymir_vc::VcTypeConfig;
+use ymir_oid4vc::verification::VerificationStatus;
 
 /// Stateless helper namespace translating `auth` domain models into typed `ymir-events` payloads.
 pub struct AuthEvents;

@@ -24,7 +24,7 @@ use common::dsp_common::odrl::{OdrlOffer, OdrlPolicyInfo, OdrlTypes};
 use common::dsp_common::rdf::DspProfile;
 use common::rdf::RdfEngine;
 use serde_json::{json, Map, Value};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::entities::graph::{ResourceGraph, Term};
 use crate::entities::jsonld::{Compactor, TermTable};

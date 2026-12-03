@@ -22,7 +22,7 @@ use std::sync::Arc;
 use common::config::services::traits::TransferConfigTrait;
 use common::config::services::TransferConfig;
 use connector::{ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
-use ymir::module_loader::root_context::RootContext;
+use ymir_module_loader::root_context::RootContext;
 
 use crate::signals::DataplaneSignalSender;
 

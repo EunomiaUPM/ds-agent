@@ -16,10 +16,10 @@
  */
 
 use async_trait::async_trait;
-use ymir::data::entities::sent::{grant, interaction};
-use ymir::errors::Outcome;
-use ymir::types::gnap::grant_response::GrantResponse;
-use ymir::types::gnap::ApprovedCallbackBody;
+use ymir_data::entities::sent::{grant, interaction};
+use ymir_core::errors::Outcome;
+use ymir_gnap::grant_response::GrantResponse;
+use ymir_gnap::ApprovedCallbackBody;
 
 /// GNAP callbacks: what the other side sends back at the end of an interaction.
 #[mockall::automock]

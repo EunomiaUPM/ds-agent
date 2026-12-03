@@ -19,10 +19,10 @@
 
 use auth::entities::filters::{ParticipantFilter, RecvGrantFilter, SentGrantFilter};
 use chrono::{Duration, Utc};
-use ymir::query::{QueryFilter, QuerySpec, Sort};
-use ymir::types::gnap::grant_request::GrantKind;
-use ymir::types::gnap::GrantStatus;
-use ymir::types::participants::ParticipantType;
+use ymir_data::query::{QueryFilter, QuerySpec, Sort};
+use ymir_gnap::grant_request::GrantKind;
+use ymir_gnap::GrantStatus;
+use ymir_core::types::participants::ParticipantType;
 
 /// A default participant filter is empty, and a filled one is not; both are valid.
 #[test]

@@ -24,7 +24,7 @@ use common::eunomia::{EunomiaProfile, EUNOMIA_CATALOG_CONTEXT_URL};
 use common::rdf::RdfCanonicalizer;
 use serde_json::{json, Map, Value};
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::entities::graph::ResourceGraph;
 use crate::entities::jsonld::{Coercion, Compactor, TermDef, TermTable};

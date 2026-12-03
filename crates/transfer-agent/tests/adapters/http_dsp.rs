@@ -54,9 +54,9 @@ use transfer_agent::services::transfer_process::views::TransferProcessView;
 use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
 use transfer_agent::setup::context::AppContext;
 use urn::Urn;
-use ymir::errors::Errors;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_core::errors::Errors;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 const CONSUMER_PID: &str = "urn:uuid:32541fe6-c580-409e-85a8-8a9a32fbe833";
 

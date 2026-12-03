@@ -22,7 +22,7 @@ use catalog_agent::facades::CatalogLocalFacade;
 use catalog_agent::services::odrl_policies::MockOdrlPolicyServiceTrait;
 use catalog_agent::services::resources::MockResourceServiceTrait;
 use common::facades::catalog::CatalogFacadeTrait;
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 use crate::support::builders::{dataset, offer, urn};
 use crate::support::context::TestContext;

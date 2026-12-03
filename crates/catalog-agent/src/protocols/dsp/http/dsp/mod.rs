@@ -33,7 +33,7 @@ use common::rdf::RdfMessage;
 use common::routes::catalog as routes;
 use serde_json::Value;
 use urn::Urn;
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 use crate::protocols::dsp::entities::catalog_error::CatalogErrorDto;
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;

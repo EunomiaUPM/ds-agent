@@ -73,7 +73,7 @@
 
 use std::sync::Arc;
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::facades::mates_facade::remote::MatesRemoteFacade;

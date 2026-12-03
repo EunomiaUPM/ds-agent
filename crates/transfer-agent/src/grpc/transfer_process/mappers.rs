@@ -32,12 +32,12 @@ use crate::grpc::api::transfer_processes::{
     TransferProcessListResponse, TransferProcessResponse, TransferRole as ProtoTransferRole,
 };
 use crate::services::transfer_process::views::TransferProcessView;
-use ymir::batch_requests::BatchRequests;
-use ymir::grpc::{
+use ymir_data::batch_requests::BatchRequests;
+use ymir_http::grpc::{
     InvalidField, JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoEnum, ProtoField,
     ProtoFieldList,
 };
-use ymir::query::Paginated;
+use ymir_data::query::Paginated;
 use tonic::Status;
 use url::Url;
 

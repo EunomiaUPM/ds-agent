@@ -20,9 +20,9 @@
 pub mod service;
 
 use crate::entities::connector_instance::{ConnectorInstanceDto, ConnectorInstantiationDto};
-use ymir::types::oauth::UserInfo;
+use ymir_core::types::oauth::UserInfo;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// Service interface for connector instance operations.
 #[mockall::automock]

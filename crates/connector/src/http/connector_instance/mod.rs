@@ -24,15 +24,15 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use ymir::types::oauth::UserInfo;
+use ymir_core::types::oauth::UserInfo;
 use common::rdf::JsonLd;
-use ymir::query::QuerySpec;
+use ymir_data::query::QuerySpec;
 use std::sync::Arc;
-use ymir::errors::Errors;
-use ymir::utils::{extract_path_urn, extract_payload};
+use ymir_core::errors::Errors;
+use ymir_http::extract::{extract_path_urn, extract_payload};
 use common::routes::connector as routes;
 
-pub use ymir::paginated_spec::PaginationParams;
+pub use ymir_data::paginated_spec::PaginationParams;
 pub type ConnectorInstanceQuery = QuerySpec<ConnectorInstanceFilter>;
 
 #[derive(Clone)]

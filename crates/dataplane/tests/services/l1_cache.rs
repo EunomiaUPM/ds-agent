@@ -30,8 +30,8 @@ use dataplane::entities::dataplane_transfers::{
 };
 use serde_json::json;
 use urn::Urn;
-use ymir::cache::{EntityCacheTrait, LookupCacheTrait};
-use ymir::errors::Outcome;
+use ymir_boot::cache::{EntityCacheTrait, LookupCacheTrait};
+use ymir_core::errors::Outcome;
 
 struct CountingCache {
     map: Mutex<HashMap<Urn, DataplaneTransferDto>>,
@@ -147,8 +147,8 @@ fn dto(id: &Urn, state: TransferState) -> DataplaneTransferDto {
     DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir::types::oauth::RolePath::root(),
-            visibility: ymir::types::participants::Visibility::Private,
+            user_role: ymir_core::types::oauth::RolePath::root(),
+            visibility: ymir_core::types::participants::Visibility::Private,
             id: id.to_string(),
             transfer_process_id: "urn:transfer-process:1".to_string(),
             role: TransferRole::Provider,

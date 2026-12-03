@@ -20,16 +20,16 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use ymir::config::types::HostType;
-use ymir::errors::Outcome;
-use ymir::services::client::ClientExt;
-use ymir::utils::http_client;
+use ymir_config::types::HostType;
+use ymir_core::errors::Outcome;
+use ymir_core::client::ClientExt;
+use ymir_core::utils::http_client;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;
 use crate::facades::ssi_auth_facade::SSIAuthFacadeTrait;
 use crate::facades::VerifyTokenRequest;
-use ymir::data::entities::shared::participant::Model as Mates;
+use ymir_data::entities::shared::participant::Model as Mates;
 
 /// Path of the token verification under the auth agent's API version.
 const SSI_AUTH_FACADE_VERIFICATION_PATH: &str = "/mates/token";

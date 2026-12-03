@@ -22,8 +22,8 @@ use std::str::FromStr;
 
 use crate::config::types::traits::CacheConfigTrait;
 use serde::{Deserialize, Serialize};
-use ymir::errors::Errors;
-use ymir::secret::Secret;
+use ymir_core::errors::Errors;
+use ymir_core::secret::Secret;
 
 /// Where the cache lives and how to log in.
 #[derive(Serialize, Deserialize, Clone, Debug)]

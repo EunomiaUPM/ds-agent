@@ -16,8 +16,8 @@
  */
 
 use sea_orm::entity::prelude::*;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Deserialize, Serialize)]

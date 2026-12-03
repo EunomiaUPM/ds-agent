@@ -18,7 +18,7 @@
 //! Requests and answers of the Gaia-X compliance actions.
 
 use serde::{Deserialize, Serialize};
-use ymir::types::wallet::PresentationChoice;
+use ymir_wallet_client::types::PresentationChoice;
 
 /// A Gaia-X compliance service to POST the presentation to, and the id of the credential to issue.
 #[derive(Deserialize, Serialize, Debug, Clone)]

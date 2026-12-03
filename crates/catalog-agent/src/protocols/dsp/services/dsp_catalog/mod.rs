@@ -22,7 +22,7 @@ pub mod service;
 
 use serde_json::Value;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::protocol_fields::CatalogProtocolFields;
 

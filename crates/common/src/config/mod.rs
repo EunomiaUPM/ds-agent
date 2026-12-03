@@ -62,7 +62,7 @@
 //!
 //! ```rust,ignore
 //! use common::config::services::TransferConfig;
-//! use ymir::config::traits::ConfigLoader;
+//! use ymir_config::traits::ConfigLoader;
 //!
 //! let config = TransferConfig::load("../../static/environment/config/dev/dev.provider.yaml")?;
 //! ```
@@ -78,9 +78,9 @@
 //! with the sections it needs.
 //!
 //! ```rust,ignore
-//! use ymir::config::traits::CommonConfigTrait;
-//! use ymir::config::traits::{ApiConfigTrait, HostsConfigTrait};
-//! use ymir::config::types::HostType;
+//! use ymir_config::traits::CommonConfigTrait;
+//! use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait};
+//! use ymir_config::types::HostType;
 //!
 //! let common = config.common();
 //! let host = common.get_host(HostType::Http);       // "http://127.0.0.1:1200"

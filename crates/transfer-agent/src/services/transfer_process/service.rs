@@ -15,16 +15,16 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::oauth::{Owner, OwnerScope};
-use ymir::types::oauth::UserInfo;
-use ymir::batch_requests::BatchRequests;
-use ymir::errors::NotFoundExt;
-use ymir::paginated_spec::Cursor;
-use ymir::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
+use ymir_oauth::{Owner, OwnerScope};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_core::errors::NotFoundExt;
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
 use std::collections::HashMap;
 use std::sync::Arc;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::data::repo::transfer_process::TransferProcessRepoTrait;
 use crate::data::repo::transfer_process_identifier::TransferIdentifierRepoTrait;

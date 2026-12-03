@@ -19,11 +19,11 @@ use common::config::services::ContractsConfig;
 use common::public_refs::PublicRefsModule;
 use common::well_known::WellKnownModule;
 use sea_orm_migration::MigrationTrait;
-use ymir::boot::BootstrapServiceTrait;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::errors::Outcome;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_composer::ServiceComposer;
+use ymir_boot::BootstrapServiceTrait;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_core::errors::Outcome;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_composer::ServiceComposer;
 
 use crate::setup::{NegotiationAgentModule, NegotiationPorts};
 

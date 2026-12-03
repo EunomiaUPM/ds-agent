@@ -29,7 +29,7 @@ use events::schemas::dataspace::{ConnectorLifecyclePayload, ResourceAction};
 use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink, TypedEventSink};
 use log::error;
 use std::sync::Arc;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 pub struct ConnectorTemplateService {
     repo: Arc<dyn ConnectorRepoTrait>,
@@ -120,10 +120,10 @@ impl ConnectorTemplateService {
 }
 
 use crate::entities::filters::ConnectorTemplateFilter;
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
-use ymir::types::oauth::UserInfo;
-use ymir::paginated_spec::{Cursor, Page, Paginated, Sort};
-use ymir::query::QueryFilter;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
 
 #[async_trait::async_trait]
 impl ConnectorTemplateServiceTrait for ConnectorTemplateService {

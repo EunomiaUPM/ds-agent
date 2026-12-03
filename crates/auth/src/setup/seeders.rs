@@ -21,11 +21,11 @@ use std::sync::Arc;
 
 use crate::core::AuthCore;
 use crate::modules::ParticipantModule;
-use ymir::config::types::EventNodeIdentity;
-use ymir::boot::seeders::{BootPhase, BootSeeder};
-use ymir::errors::{Errors, Outcome};
-use ymir::modules::WalletModuleTrait;
-use ymir::types::oauth::UserInfo;
+use ymir_config::types::EventNodeIdentity;
+use ymir_module_loader::seeders::{BootPhase, BootSeeder};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_wallet_client::WalletModuleTrait;
+use ymir_core::types::oauth::UserInfo;
 
 /// Links the agent's own wallet as a participant when the auth plane does not know it yet.
 #[derive(Clone)]

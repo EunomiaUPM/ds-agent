@@ -19,8 +19,8 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use ymir::errors::Outcome;
-use ymir::query::{DateRange, QueryFilter};
+use ymir_core::errors::Outcome;
+use ymir_data::query::{DateRange, QueryFilter};
 
 use crate::entities::policy_templates::{ControlPoint, PolicyTemplateKind};
 use crate::entities::resource_kind::ResourceKind;

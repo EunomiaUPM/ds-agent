@@ -22,7 +22,7 @@ use crate::data::sea_orm::orm::transfer_event::{LogLevel, NewTransferEvent};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use urn::Urn;
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 
 /// Diagnostic event as returned by the API.
 #[derive(Debug, Serialize, Deserialize)]

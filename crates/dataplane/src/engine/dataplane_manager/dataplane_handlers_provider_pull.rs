@@ -26,7 +26,7 @@ use common::config::services::TransferConfig;
 use connector::ConnectorInstanceFacadeTrait;
 use keystore::SecretStore;
 use std::sync::Arc;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub struct DataplaneHandlerProviderPull {
     dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,

@@ -16,7 +16,7 @@
  */
 
 use crate::data::entities::connector_instances;
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use crate::data::entities::connector_instances::NewConnectorInstanceModel;
 use crate::data::repo_traits::connector_instance_repo::ConnectorInstanceRepoTrait;
 use crate::data::repo_traits::connector_repo_errors::{
@@ -25,7 +25,7 @@ use crate::data::repo_traits::connector_repo_errors::{
 use sea_orm::{
     ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, RuntimeErr, SqlxError,
 };
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 pub struct ConnectorInstanceRepoForSql {
     db_connection: DatabaseConnection,

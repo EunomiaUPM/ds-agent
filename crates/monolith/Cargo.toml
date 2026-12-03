@@ -38,7 +38,15 @@ tokio-util = { workspace = true }
 tonic = { workspace = true }
 async-trait = { workspace = true }
 urn = { workspace = true }
-ymir = { workspace = true }
+ymir-core = { workspace = true }
+ymir-gnap = { workspace = true }
+ymir-config = { workspace = true }
+ymir-http = { workspace = true }
+ymir-data = { workspace = true }
+ymir-vault = { workspace = true }
+ymir-oauth = { workspace = true }
+ymir-module-loader = { workspace = true }
+ymir-boot = { workspace = true }
 
 [dev-dependencies]
 chrono = { workspace = true }

@@ -19,11 +19,11 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use ymir::errors::Outcome;
-use ymir::query::{validate_date_range, QueryFilter};
-use ymir::types::gnap::grant_request::GrantKind;
-use ymir::types::gnap::GrantStatus;
-use ymir::types::participants::ParticipantType;
+use ymir_core::errors::Outcome;
+use ymir_data::query::{QueryFilter, validate_date_range};
+use ymir_gnap::grant_request::GrantKind;
+use ymir_gnap::GrantStatus;
+use ymir_core::types::participants::ParticipantType;
 
 /// Filter criteria for querying participants/mates.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

@@ -17,11 +17,11 @@
 
 //! Persistence of ODRL offers.
 
-use ymir::oauth::OwnerScope;
-use ymir::paginated_spec::{Page, Sort};
+use ymir_oauth::OwnerScope;
+use ymir_data::paginated_spec::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 use crate::entities::filters::OdrlPolicyFilter;
 use crate::entities::odrl_offer::OdrlOffer;

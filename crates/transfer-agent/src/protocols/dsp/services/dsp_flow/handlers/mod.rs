@@ -24,7 +24,7 @@ pub mod suspension;
 pub mod termination;
 
 use common::dsp_common::persistence::{DspPersistenceTrait, StateChange};
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::entities::transfer_message::Direction;
 use crate::entities::transfer_process::TransferProcess;

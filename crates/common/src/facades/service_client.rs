@@ -19,10 +19,10 @@
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use ymir::errors::Outcome;
-use ymir::services::client::ClientExt;
-use ymir::types::http::HttpBody;
-use ymir::utils::http_client;
+use ymir_core::errors::Outcome;
+use ymir_core::client::ClientExt;
+use ymir_core::types::http::HttpBody;
+use ymir_core::utils::http_client;
 
 /// HTTP client for calls between agents. Calls go without token: agents trust their internal
 /// network, and carrying the user across agents is up to each remote facade.

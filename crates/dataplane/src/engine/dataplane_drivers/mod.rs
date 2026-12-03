@@ -24,7 +24,7 @@ pub mod pubsub;
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use std::fmt::Debug;
 use std::sync::Arc;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 #[derive(Clone, Debug)]
 pub struct DataplaneDriver {

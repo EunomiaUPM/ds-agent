@@ -25,13 +25,13 @@ use bytes::Bytes;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::facades::grants_facade::VerifiedPeer;
 use common::flow::{IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait};
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 use common::rdf::RdfProtocolTrait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{ProtocolId, TransferDirection, TransferRole};

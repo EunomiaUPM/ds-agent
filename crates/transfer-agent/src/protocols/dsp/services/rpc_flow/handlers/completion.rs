@@ -18,7 +18,7 @@
 //! `TransferCompletionMessage` sent (DSP 9.2.4): the peer accepted our completion.
 
 use serde_json::Value;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcDomain, TransferRpcOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;

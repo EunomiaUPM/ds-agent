@@ -17,7 +17,7 @@
 
 use crate::engine::dataplane_drivers::DriverProxyConfiguratorTrait;
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 #[derive(Debug)]
 pub struct NoOpProxyConfigurator;

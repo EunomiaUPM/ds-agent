@@ -29,7 +29,7 @@ use keystore::entities::secret_value::SecretValue;
 use keystore::entities::version::Version;
 use keystore::services::secrets::SecretStore;
 use keystore::services::secrets::service::SecretStoreImpl;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::RepoIntoErrors;
 
 use crate::support::fixtures::metadata;
 

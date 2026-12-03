@@ -23,8 +23,8 @@ use events::{
 };
 use serde_json::Value;
 use tracing::warn;
-use ymir::oauth::{OwnedTrait, Owner};
-use ymir::types::oauth::UserInfo;
+use ymir_oauth::{OwnedTrait, Owner};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::odrl_offer::OdrlOffer;
 use crate::entities::policy_templates::types::LocalizedText;

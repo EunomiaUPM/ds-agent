@@ -23,13 +23,13 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 use urn::Urn;
-use ymir::errors::NotFoundExt;
-use ymir::errors::{BadFormat, ErrorReason, Errors, Outcome};
-use ymir::oauth::{Owner, OwnerScope};
-use ymir::paginated_spec::{Cursor, Page, Paginated, Sort};
-use ymir::query::QueryFilter;
-use ymir::types::oauth::{RoleTrait, UserInfo};
-use ymir::types::participants::Visibility;
+use ymir_core::errors::NotFoundExt;
+use ymir_core::errors::{BadFormat, ErrorReason, Errors, Outcome};
+use ymir_oauth::{Owner, OwnerScope};
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
+use ymir_core::types::oauth::{RoleTrait, UserInfo};
+use ymir_core::types::participants::Visibility;
 
 use crate::data::repo::resource::ResourceRepoTrait;
 use crate::entities::admin_document::AdminDocument;

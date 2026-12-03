@@ -19,10 +19,10 @@
 
 use std::sync::Arc;
 
-use ymir::grpc::{IntoStatus, PageParams, ProtoField};
-use ymir::oauth::grpc::GrpcAuth;
+use ymir_http::grpc::{IntoStatus, PageParams, ProtoField};
+use ymir_oauth::grpc::GrpcAuth;
 use tonic::{Request, Response, Status};
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 use crate::entities::commands::NewOdrlOfferCommand;
 use crate::entities::filters::OdrlPolicyFilter;

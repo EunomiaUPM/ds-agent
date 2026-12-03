@@ -15,14 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::oauth::{Owner, OwnerScope};
-use ymir::types::oauth::UserInfo;
-use ymir::errors::NotFoundExt;
-use ymir::paginated_spec::Cursor;
-use ymir::query::{Page, Paginated, QueryFilter, Sort};
+use ymir_oauth::{Owner, OwnerScope};
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::errors::NotFoundExt;
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{Page, Paginated, QueryFilter, Sort};
 use std::sync::Arc;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::data::repo::transfer_message::TransferMessageRepoTrait;
 use crate::entities::commands::NewTransferMessageCommand;

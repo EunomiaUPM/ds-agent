@@ -281,10 +281,10 @@ mod caller {
     use axum::{middleware, Extension, Router};
     use chrono::Utc;
     use tower::ServiceExt;
-    use ymir::data::entities::shared::participant::Model as Mates;
-    use ymir::errors::Errors;
-    use ymir::types::oauth::{RolePath, UserInfo};
-    use ymir::types::participants::{ParticipantType, Visibility};
+    use ymir_data::entities::shared::participant::Model as Mates;
+    use ymir_core::errors::Errors;
+    use ymir_core::types::oauth::{RolePath, UserInfo};
+    use ymir_core::types::participants::{ParticipantType, Visibility};
 
     use crate::dsp_common::{DspCaller, PeerAuth};
     use crate::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};

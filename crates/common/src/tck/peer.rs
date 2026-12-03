@@ -17,8 +17,8 @@
 
 //! How the DSP TCK authenticates in TCK mode: its fixed participant id is also its token.
 
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 use crate::facades::grants_facade::VerifiedPeer;
 use crate::tck::TCK_MAPPING_ENV;

@@ -21,20 +21,20 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir::boot::seeders::BootSeeder;
-use ymir::boot::workers::BackgroundWorker;
+use ymir_module_loader::seeders::BootSeeder;
+use ymir_module_loader::workers::BackgroundWorker;
 use common::config::services::traits::CatalogConfigTrait;
 use common::config::services::CatalogConfig;
 use common::facades::catalog::CatalogFacadeTrait;
 use common::public_refs::PublicResolverTrait;
-use ymir::module_loader::module_group::ModuleGroup;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::module_group::ModuleGroup;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 use connector::{ConnectorInstanceFacadeTrait, ConnectorModule, ConnectorPorts};
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::cache::CatalogCacheFactory;
 use crate::data::sea_orm::migrations::CatalogMigrations;

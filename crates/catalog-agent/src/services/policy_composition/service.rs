@@ -24,8 +24,8 @@ use common::dsp_common::odrl::OdrlPolicyInfo;
 use common::rdf::JsonLd;
 use serde_json::{json, Value};
 use urn::Urn;
-use ymir::errors::{Errors, Outcome};
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::commands::NewOdrlOfferCommand;
 use crate::entities::odrl_offer::{CatalogEntityTypes, OdrlOffer};
@@ -49,7 +49,7 @@ struct Target<'r> {
     entity_id: &'r Urn,
     entity_type: CatalogEntityTypes,
     description: Option<String>,
-    visibility: Option<ymir::types::participants::Visibility>,
+    visibility: Option<ymir_core::types::participants::Visibility>,
     parts: &'r [Value],
     source_template: Option<(String, String, Value)>,
 }

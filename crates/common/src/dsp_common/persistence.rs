@@ -17,7 +17,7 @@
 
 //! How an agent stores a DSP process: the same three operations for transfer and negotiation.
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// A process moving to `target`, the peer's code and reason if any, and the message that moved it.
 #[derive(Debug, Clone)]

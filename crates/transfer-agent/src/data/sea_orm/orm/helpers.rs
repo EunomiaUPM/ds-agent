@@ -17,7 +17,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 /// Enum and JSON column codecs shared by the ORM models and repositories.
 pub(crate) struct OrmCodec;

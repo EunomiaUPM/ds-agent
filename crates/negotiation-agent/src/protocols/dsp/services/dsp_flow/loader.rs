@@ -24,7 +24,7 @@ use common::dsp_common::persistence::DspPersistenceTrait;
 use common::dsp_common::DspCaller;
 use common::facades::catalog::CatalogOffer;
 use urn::Urn;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::protocols::dsp::entities::context_common::NegotiationProcessSlot;
 use crate::protocols::dsp::entities::context_dsp::{NegotiationDspDomain, NegotiationDspTyped};

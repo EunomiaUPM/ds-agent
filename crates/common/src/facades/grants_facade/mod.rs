@@ -28,14 +28,14 @@ use async_trait::async_trait;
 use axum::http::{HeaderMap, StatusCode};
 use serde::{Deserialize, Serialize};
 use tokio::time::Instant;
-use ymir::errors::{Errors, Outcome, PetitionFailure};
-use ymir::types::gnap::grant_request::access::AccessNeed;
-use ymir::types::oauth::{RolePath, UserInfo};
-use ymir::types::participants::Visibility;
-use ymir::utils::bearer_headers;
+use ymir_core::errors::{Errors, Outcome, PetitionFailure};
+use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::participants::Visibility;
+use ymir_core::utils::bearer_headers;
 
 use crate::tck::TckPeer;
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 
 pub mod remote;
 

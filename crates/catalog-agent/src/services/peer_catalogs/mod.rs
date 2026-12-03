@@ -20,9 +20,9 @@
 pub mod service;
 
 use serde_json::Value;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::Outcome;
-use ymir::types::oauth::UserInfo;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 /// Catalogs fetched from peers, kept per user.
 #[mockall::automock]

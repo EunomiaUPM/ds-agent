@@ -22,8 +22,8 @@ use std::sync::{Arc, OnceLock};
 
 use common::config::services::CatalogConfig;
 use events::EventSinkTrait;
-use ymir::module_loader::root_context::RootContext;
-use ymir::services::token_validator::OauthTokenValidatorTrait;
+use ymir_module_loader::root_context::RootContext;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::cache::CatalogCacheTrait;
 use crate::data::factory::DataFactory;

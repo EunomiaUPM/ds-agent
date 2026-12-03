@@ -18,8 +18,8 @@
 //! `dataplane_fields` table.
 
 use sea_orm::entity::prelude::*;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use serde::{Deserialize, Serialize};
 
 /// `dataplane_fields` row: one key/value field of a process.
@@ -57,7 +57,7 @@ impl Related<super::dataplane_transfers::Entity> for Entity {
 
 impl ActiveModelBehavior for ActiveModel {}
 
-ymir::impl_owned!(Model);
+ymir_oauth::impl_owned!(Model);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct NewDataPlaneFieldModel {

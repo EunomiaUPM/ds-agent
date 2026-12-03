@@ -19,10 +19,10 @@
 
 use std::sync::Arc;
 
-use ymir::oauth::OwnerScope;
-use ymir::types::oauth::UserInfo;
+use ymir_oauth::OwnerScope;
+use ymir_core::types::oauth::UserInfo;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::entities::dataplane_transfer_logs::DataplaneTransferLogDto;

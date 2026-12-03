@@ -20,11 +20,11 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use ymir::oauth::AccessScope;
+use ymir_oauth::AccessScope;
 use common::facades::ssi_auth_facade::SSIAuthFacadeTrait;
 use common::facades::VerifyTokenRequest;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::Outcome;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::Outcome;
 
 use crate::modules::ParticipantModule;
 

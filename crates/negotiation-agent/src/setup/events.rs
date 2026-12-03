@@ -26,7 +26,7 @@ use events::{
 };
 use tracing::warn;
 use urn::Urn;
-use ymir::oauth::{OwnedTrait, Owner};
+use ymir_oauth::{OwnedTrait, Owner};
 
 use crate::services::agreement::views::AgreementView;
 use crate::services::negotiation_message::views::NegotiationMessageView;

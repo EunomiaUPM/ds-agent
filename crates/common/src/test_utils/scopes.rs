@@ -19,8 +19,8 @@
 
 use serde_json::Map;
 
-use ymir::oauth::Owner;
-use ymir::types::oauth::{RolePath, UserInfo};
+use ymir_oauth::Owner;
+use ymir_core::types::oauth::{RolePath, UserInfo};
 
 /// Ready-made users for service tests.
 pub struct TestUsers;

@@ -17,7 +17,7 @@
 
 //! The RDF syntaxes the catalog reads and writes, named by media type.
 
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 /// One RDF serialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

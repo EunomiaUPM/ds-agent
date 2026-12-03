@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::config::traits::ConfigLoader;
-use ymir::errors::Outcome;
+use ymir_config::traits::ConfigLoader;
+use ymir_core::errors::Outcome;
 
 use crate::config::ApplicationConfig;
 

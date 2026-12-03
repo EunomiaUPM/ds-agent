@@ -28,8 +28,8 @@ use json_syntax::{Parse, Value as JsonSyntaxValue};
 use locspan::Location;
 use sophia_iri::Iri;
 use sophia_jsonld::vocabulary::ArcIri;
-use ymir::services::client::ClientTrait;
-use ymir::utils::http_client;
+use ymir_core::client::ClientTrait;
+use ymir_core::utils::http_client;
 
 use crate::rdf::context_cache::RdfContextCache;
 use crate::rdf::loader::{MetaVal, RdfLoaderError};

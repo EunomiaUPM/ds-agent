@@ -34,7 +34,7 @@ use sophia_jsonld::parser::RdfTerm;
 use sophia_jsonld::vocabulary::{ArcIri, ArcVoc};
 use sha2::{Digest, Sha256};
 use sophia_term::ArcTerm;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::rdf::loader::RdfContextLoader;
 

@@ -23,8 +23,8 @@ use common::facades::catalog::{
     CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogOffer,
 };
 use urn::Urn;
-use ymir::errors::{Errors, Outcome};
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::odrl_offer::OdrlOffer;
 use crate::entities::resource::CatalogResource;

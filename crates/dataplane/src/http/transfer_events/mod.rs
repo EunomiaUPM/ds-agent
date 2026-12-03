@@ -25,10 +25,10 @@ use axum::extract::{FromRef, Path, State};
 use axum::http::HeaderMap;
 use axum::routing::get;
 use axum::{Json, Router};
-use ymir::types::oauth::UserInfo;
-use ymir::http_tracing::ExtractedHeaders;
-use ymir::errors::AppResult;
-use ymir::utils::extract_path_urn;
+use ymir_core::types::oauth::UserInfo;
+use ymir_http::http_tracing::ExtractedHeaders;
+use ymir_core::errors::AppResult;
+use ymir_http::extract::extract_path_urn;
 use common::routes::dataplane as routes;
 
 /// Routes of diagnostic events, by process and by id.

@@ -35,7 +35,14 @@ async-trait = { workspace = true }
 tokio-util = { workspace = true }
 uuid = { workspace = true }
 tower-http = { workspace = true }
-ymir = { workspace = true }
+ymir-core = { workspace = true }
+ymir-gnap = { workspace = true }
+ymir-config = { workspace = true }
+ymir-http = { workspace = true }
+ymir-data = { workspace = true }
+ymir-oauth = { workspace = true }
+ymir-module-loader = { workspace = true }
+ymir-boot = { workspace = true }
 url = { version = "2.5.7", features = ["serde"] }
 bytes = { workspace = true }
 compact_str = { workspace = true }

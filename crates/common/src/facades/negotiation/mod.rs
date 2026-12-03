@@ -22,7 +22,7 @@ pub mod views;
 
 use async_trait::async_trait;
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::dsp_common::odrl::OdrlAgreement;
 

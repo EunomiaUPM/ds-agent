@@ -26,10 +26,10 @@ use axum::http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
 use tracing::{debug, warn};
-use ymir::http::USER_TOKEN_HEADER;
-use ymir::services::client::ClientTrait;
-use ymir::types::http::{Method, StreamBody};
-use ymir::utils::stream_client;
+use ymir_core::types::http::USER_TOKEN_HEADER;
+use ymir_core::client::ClientTrait;
+use ymir_core::types::http::{Method, StreamBody};
+use ymir_core::utils::stream_client;
 
 use crate::setup::context::AppContext;
 

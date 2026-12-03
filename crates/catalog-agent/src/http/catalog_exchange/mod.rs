@@ -31,8 +31,8 @@ use common::rdf::RdfSyntax;
 use common::routes::catalog::catalogs as routes;
 use serde::Deserialize;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::commands::{ImportCatalogCommand, ImportMode};
 use crate::entities::resource_kind::ResourceKind;

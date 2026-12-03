@@ -25,7 +25,7 @@ use transfer_agent::grpc::api::transfer_processes::{
     ListTransferProcessesRequest, ResourceIdRequest,
     transfer_processes_ref_server::TransferProcessesRef,
 };
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 use std::collections::HashMap;
 
@@ -33,9 +33,9 @@ use chrono::Utc;
 use prost_types::Struct;
 use tonic::Code;
 
-use ymir::errors::ResourceError;
-use ymir::grpc::JsonValueExt;
-use ymir::query::Paginated;
+use ymir_core::errors::ResourceError;
+use ymir_http::grpc::JsonValueExt;
+use ymir_data::query::Paginated;
 use transfer_agent::entities::ids::{ParticipantId, TransferProcessId};
 use transfer_agent::entities::protocol::{
     ProtocolId, ProtocolState, StateMetadata, TransferCorrelation, TransferRole,
@@ -55,8 +55,8 @@ fn view() -> TransferProcessView {
     TransferProcessView {
         id: TransferProcessId::generate(),
         user_id: TENANT.to_string(),
-        user_role: ymir::types::oauth::RolePath::root(),
-        visibility: ymir::types::participants::Visibility::Private,
+        user_role: ymir_core::types::oauth::RolePath::root(),
+        visibility: ymir_core::types::participants::Visibility::Private,
         role: TransferRole::Provider,
         protocol: ProtocolId::Dsp2025_1,
         state: ProtocolState("REQUESTED".into()),

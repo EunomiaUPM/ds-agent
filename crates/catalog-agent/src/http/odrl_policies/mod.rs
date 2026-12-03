@@ -25,11 +25,11 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ymir::batch_requests::BatchRequests;
-use ymir::query::QuerySpec;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::QuerySpec;
 use common::routes::catalog as routes;
-use ymir::types::oauth::UserInfo;
-use ymir::utils::{extract_path_urn, extract_payload};
+use ymir_core::types::oauth::UserInfo;
+use ymir_http::extract::{extract_path_urn, extract_payload};
 
 use crate::entities::commands::NewOdrlOfferCommand;
 use crate::entities::filters::OdrlPolicyFilter;

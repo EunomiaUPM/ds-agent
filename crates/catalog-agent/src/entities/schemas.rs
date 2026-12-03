@@ -21,8 +21,8 @@
 use chrono::{DateTime, FixedOffset};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::Visibility;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 /// One stored version of a schema.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -42,7 +42,7 @@ pub struct DataSchema {
     pub sha256: String,
 }
 
-ymir::impl_owned!(DataSchema);
+ymir_oauth::impl_owned!(DataSchema);
 
 /// A new schema, stored as its version 1.
 #[derive(Debug, Clone, Serialize, Deserialize)]

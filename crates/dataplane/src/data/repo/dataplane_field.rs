@@ -18,11 +18,11 @@
 //! Process fields.
 
 use crate::data::sea_orm::orm::dataplane_field;
-use ymir::oauth::{Owner, OwnerScope};
+use ymir_oauth::{Owner, OwnerScope};
 use crate::data::sea_orm::orm::dataplane_field::{EditDataPlaneFieldModel, NewDataPlaneFieldModel};
 use thiserror::Error;
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 /// Persistence of the key/value fields attached to a dataplane process.
 #[mockall::automock]

@@ -18,7 +18,7 @@
 //! Event repository.
 
 use std::sync::Arc;
-use ymir::oauth::OwnerScope;
+use ymir_oauth::OwnerScope;
 
 use crate::data::repo::transfer_event::{TransferEventRepo, TransferEventRepoErrors};
 use crate::data::sea_orm::orm::transfer_event::{
@@ -30,9 +30,9 @@ use sea_orm::{
     QuerySelect,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
-use ymir::paginated_spec::Cursor;
-use ymir::query::{Page, Sort};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{Page, Sort};
 
 pub struct TransferEventRepoForSql {
     db: Arc<DatabaseConnection>,
@@ -48,7 +48,7 @@ impl TransferEventRepoForSql {
         Self { db: Arc::new(db) }
     }
 
-    fn fetch_err(e: sea_orm::DbErr) -> ymir::errors::Errors {
+    fn fetch_err(e: sea_orm::DbErr) -> ymir_core::errors::Errors {
         TransferEventRepoErrors::ErrorFetchingTransferEvent(Box::new(e)).into_errors()
     }
 

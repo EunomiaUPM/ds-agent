@@ -27,14 +27,14 @@ use common::facades::catalog::CatalogFacadeTrait;
 use common::facades::catalog::remote::CatalogRemoteFacade;
 use common::facades::negotiation::NegotiationFacadeTrait;
 use common::facades::negotiation::remote::NegotiationRemoteFacade;
-use ymir::module_loader::root_context::RootContext;
+use ymir_module_loader::root_context::RootContext;
 use connector::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
 use dataplane::setup::{DataplaneModule, DataplanePorts};
 use dataplane::{
     DataplaneSignalReceiver, DataplaneSignalSender, DEFAULT_SIGNAL_CHANNEL_CAPACITY,
 };
 use urn::Urn;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::protocols::dsp::facades::dataplane_facade::DataPlaneFacadeTrait;
 use crate::protocols::dsp::facades::dataplane_facade::local::DataPlaneLocalFacade;

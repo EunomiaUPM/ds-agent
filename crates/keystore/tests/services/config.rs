@@ -23,7 +23,7 @@ use common::test_utils::scopes::TestUsers;
 use keystore::data::repo::config::MockKeystoreConfigRepo;
 use keystore::services::config::ConfigStore;
 use keystore::services::config::config::ConfigStoreImpl;
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 /// Owners and readers are rejected before the repository is touched.
 #[tokio::test]

@@ -25,10 +25,10 @@ use connector::{AuthenticationConfig, OAuthGrantType, TemplateVecString, TokenEx
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
-use ymir::errors::Outcome;
-use ymir::services::client::ClientTrait;
-use ymir::types::http::HttpBody;
-use ymir::utils::http_client;
+use ymir_core::errors::Outcome;
+use ymir_core::client::ClientTrait;
+use ymir_core::types::http::HttpBody;
+use ymir_core::utils::http_client;
 
 /// Response body returned by an OAuth 2.0 token endpoint.
 #[derive(Debug, Deserialize)]

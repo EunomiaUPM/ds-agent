@@ -24,9 +24,9 @@ use sea_orm::{
     ColumnTrait, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
     Select,
 };
-use ymir::errors::{Errors, Outcome, RepoIntoErrors};
-use ymir::oauth::OwnerScope;
-use ymir::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
+use ymir_oauth::OwnerScope;
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
 
 use crate::data::repo::schema::{SchemaRepoErrors, SchemaRepoTrait};
 use crate::data::sea_orm::orm::schema as orm;

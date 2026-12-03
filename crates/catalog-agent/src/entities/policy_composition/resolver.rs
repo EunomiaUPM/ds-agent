@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 
 use serde_json::{Map, Value};
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::entities::policy_composition::{
     Slot, TemplateLibrary, TemplateRef, INCLUDE, REF, RULE_LISTS, WITH,

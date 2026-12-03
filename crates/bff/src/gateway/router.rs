@@ -23,7 +23,7 @@ use axum::middleware::from_fn_with_state;
 use axum::response::Response;
 use axum::routing::{any, get};
 use axum::Router;
-use ymir::http::OauthHttpMiddleware;
+use ymir_oauth::OauthHttpMiddleware;
 use tower_http::cors::{Any, CorsLayer};
 
 use crate::gateway::discovery::DiscoveryHandlers;

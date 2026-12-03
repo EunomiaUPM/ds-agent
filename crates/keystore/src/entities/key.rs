@@ -18,7 +18,7 @@
 //! Keys and key prefixes.
 
 use serde::{Deserialize, Serialize};
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 /// Path-like key such as `/connectors/http/token`, validated on creation.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]

@@ -39,8 +39,8 @@ impl KeystoreClientImpl {
 
 impl KeystoreClientImpl {
     /// Lookups only read, and only the entries of `user_id` (the keystore is per user).
-    fn reader_scope(user_id: &str) -> ymir::types::oauth::UserInfo {
-        ymir::oauth::acting_as(user_id)
+    fn reader_scope(user_id: &str) -> ymir_core::types::oauth::UserInfo {
+        ymir_oauth::acting_as(user_id)
     }
 }
 

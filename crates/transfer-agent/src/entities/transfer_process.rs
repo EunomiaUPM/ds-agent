@@ -17,12 +17,12 @@
 
 use crate::entities::commands::EditTransferProcessCommand;
 use crate::entities::ids::TransferProcessId;
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 use crate::entities::protocol::{
     ProtocolId, ProtocolState, StateMetadata, TransferCorrelation, TransferRole,
 };
 use chrono::{DateTime, Utc};
-use ymir::utils::json_merge;
+use ymir_config::values::json_merge;
 
 /// TransferProcess domain entity
 #[derive(Debug, Clone)]

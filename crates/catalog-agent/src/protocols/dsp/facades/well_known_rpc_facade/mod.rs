@@ -16,7 +16,7 @@
  */
 
 use common::well_known::rpc::WellKnownRPCRequest;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 pub mod well_known_rpc_facade;
 

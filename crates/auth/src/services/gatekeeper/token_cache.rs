@@ -23,10 +23,10 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use common::facades::grants_facade::VerifiedPeer;
-use ymir::data::entities::received::grant;
-use ymir::errors::Outcome;
-use ymir::types::gnap::grant_request::access::ResourceAccess;
-use ymir::utils::require_field;
+use ymir_data::entities::received::grant;
+use ymir_core::errors::Outcome;
+use ymir_gnap::grant_request::access::ResourceAccess;
+use ymir_core::utils::require_field;
 
 /// Cached authorization snapshot for an approved bearer token hash.
 #[derive(Clone)]

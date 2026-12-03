@@ -21,10 +21,10 @@ use crate::services::config::ConfigStore;
 use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
-use ymir::types::oauth::UserInfo;
+use ymir_core::types::oauth::UserInfo;
 use common::config::ApplicationConfig;
 use common::rdf::JsonLd;
-use ymir::errors::AppResult;
+use ymir_core::errors::AppResult;
 use common::routes::keystore as routes;
 
 #[derive(Clone)]

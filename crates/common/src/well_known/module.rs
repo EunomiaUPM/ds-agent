@@ -18,9 +18,9 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir::config::types::CommonConfig;
-use ymir::errors::Outcome;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_config::types::CommonConfig;
+use ymir_core::errors::Outcome;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::facades::mates_facade::MatesFacadeTrait;

@@ -22,7 +22,7 @@ use std::ops::Not;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 /// Role a participant plays in a DSP process; `!` gives the other side.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Copy)]

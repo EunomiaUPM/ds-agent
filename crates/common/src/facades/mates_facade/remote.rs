@@ -20,20 +20,20 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use ymir::config::types::HostType;
-use ymir::errors::Outcome;
-use ymir::http::routes::fill;
-use ymir::http::PathId;
-use ymir::services::client::ClientExt;
-use ymir::types::oauth::UserInfo;
-use ymir::utils::http_client;
+use ymir_config::types::HostType;
+use ymir_core::errors::Outcome;
+use ymir_http::routes::fill;
+use ymir_http::PathId;
+use ymir_core::client::ClientExt;
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::utils::http_client;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;
 use crate::facades::mates_facade::MatesFacadeTrait;
 use crate::routes::auth::mates;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::paginated_spec::Paginated;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_data::paginated_spec::Paginated;
 
 /// Participants read from the auth agent's `/mates` API ([`mates`]).
 ///

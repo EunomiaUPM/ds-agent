@@ -17,7 +17,7 @@
 
 //! `ContractRequestMessage` received by the provider (DSP 8.2.2, 8.2.3): opens the negotiation or counters an offer.
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_common::NegotiationProcessSlot;
 use crate::protocols::dsp::entities::context_dsp::{NegotiationDspDomain, NegotiationDspOutcome};

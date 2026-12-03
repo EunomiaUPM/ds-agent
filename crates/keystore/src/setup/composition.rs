@@ -27,10 +27,10 @@ use axum::Router;
 use common::config::ApplicationConfig;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
-use ymir::config::traits::ApiConfigTrait;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_config::traits::ApiConfigTrait;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 /// Keystore as a module: parameters, secrets and the config passthrough under `{api}/keystore`.
 pub struct KeystoreModule {

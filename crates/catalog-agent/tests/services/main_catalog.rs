@@ -22,8 +22,8 @@ use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
 use common::facades::mates_facade::MockMatesFacadeTrait;
 use common::test_utils::scopes::TestUsers;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::types::participants::ParticipantType;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::types::participants::ParticipantType;
 
 use crate::support::builders::{data_service, main_catalog};
 use crate::support::context::TestContext;

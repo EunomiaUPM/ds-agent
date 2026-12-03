@@ -29,8 +29,8 @@ use common::rdf::RdfProtocolTrait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::oauth::Owner;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_oauth::Owner;
 
 use crate::protocols::dsp::entities::ack::NegotiationAck;
 use crate::protocols::dsp::entities::context_common::NegotiationProcessSlot;

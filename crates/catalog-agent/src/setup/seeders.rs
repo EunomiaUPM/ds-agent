@@ -20,12 +20,12 @@
 
 use std::sync::Arc;
 
-use ymir::boot::seeders::{BootPhase, BootSeeder};
-use ymir::oauth::Owner;
+use ymir_module_loader::seeders::{BootPhase, BootSeeder};
+use ymir_oauth::Owner;
 use serde_json::Value;
 use tokio::fs;
-use ymir::errors::{Errors, Outcome};
-use ymir::types::oauth::UserInfo;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::errors::CatalogErrors;
 use crate::entities::policy_templates::NewPolicyTemplateDto;

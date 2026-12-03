@@ -24,7 +24,7 @@ use events::schemas::dataspace::{
 use events::{EventActor, EventContext, EventEnvelope, EventPayload, EventSinkTrait, EventSource};
 use serde_json::Value;
 use tracing::warn;
-use ymir::oauth::OwnedTrait;
+use ymir_oauth::OwnedTrait;
 
 use crate::data::sea_orm::orm::dataplane_transfers as dataplane_transfers_model;
 use crate::entities::dataplane_transfers::DataplaneTransferDto;

@@ -18,9 +18,9 @@
 use common::config::services::SsiAuthConfig;
 use common::config::types::traits::EntityClientTrait;
 use common::config::types::EntityClientConfig;
-use ymir::config::traits::CommonConfigTrait;
-use ymir::config::traits::{ApiConfigTrait, HostsConfigTrait};
-use ymir::config::types::CommonHostsConfig;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait};
+use ymir_config::types::CommonHostsConfig;
 
 pub struct VCRequesterConfig {
     hosts: CommonHostsConfig,

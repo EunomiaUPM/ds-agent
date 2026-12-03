@@ -22,7 +22,7 @@ use crate::engine::dataplane_manager::dataplane_proxy::{
 };
 use crate::errors::DataplaneError;
 use connector::{InteractionConfig, ProtocolSpec};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 #[derive(Debug)]
 pub struct HttpProviderPullConfigurator;

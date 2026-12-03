@@ -18,8 +18,8 @@
 //! Verification of peer tokens on DSP endpoints.
 
 use async_trait::async_trait;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::Outcome;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::Outcome;
 
 pub mod remote;
 

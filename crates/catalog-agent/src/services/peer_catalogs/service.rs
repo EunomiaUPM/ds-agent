@@ -21,9 +21,9 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use tracing::warn;
-use ymir::data::entities::shared::participant::Model as Mates;
-use ymir::errors::Outcome;
-use ymir::types::oauth::UserInfo;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::services::peer_catalogs::PeerCatalogServiceTrait;
 use crate::setup::context::AppContext;

@@ -22,8 +22,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::Value;
-use ymir::services::client::ClientTrait;
-use ymir::utils::http_client;
+use ymir_core::client::ClientTrait;
+use ymir_core::utils::http_client;
 
 pub struct DiscoveryHandlers;
 
@@ -33,7 +33,7 @@ impl DiscoveryHandlers {
         let target = format!(
             "{}{}",
             url.trim_end_matches('/'),
-            ymir::http::routes::wallet::DID_DOC
+            ymir_http::routes::wallet::DID_DOC
         );
         Self::fetch_json(&target, "DID document").await
     }

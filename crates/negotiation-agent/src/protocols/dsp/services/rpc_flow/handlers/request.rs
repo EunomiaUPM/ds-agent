@@ -17,9 +17,9 @@
 
 //! `ContractRequestMessage` sent by the consumer (DSP 8.2.2, 8.2.3): opening a negotiation or countering an offer.
 
-use ymir::types::oauth::UserInfo;
+use ymir_core::types::oauth::UserInfo;
 use serde_json::Value;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcOutcome};
 use crate::protocols::dsp::entities::state::NegotiationState;

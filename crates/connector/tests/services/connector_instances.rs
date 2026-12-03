@@ -18,9 +18,9 @@
 //! ConnectorInstanceService with mocked repositories and catalog facade: instantiation from a
 //! template, owner isolation and role checks.
 
-use ymir::oauth::{Owner, OwnerScope};
-use ymir::types::oauth::{RolePath, UserInfo};
-use ymir::types::participants::Visibility;
+use ymir_oauth::{Owner, OwnerScope};
+use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::participants::Visibility;
 use common::test_utils::scopes::TestUsers;
 use connector::data::entities::{
     connector_distro_relation, connector_instances, connector_templates,
@@ -47,7 +47,7 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use urn::Urn;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::RepoIntoErrors;
 
 fn tenant_2() -> UserInfo {
     TestUsers::user("tenant-2", "/admin/tenant-2")
@@ -439,7 +439,7 @@ async fn upsert_with_template_not_visible_is_not_found() {
 
     assert!(matches!(
         err,
-        ymir::errors::Errors::MissingResourceError { .. }
+        ymir_core::errors::Errors::MissingResourceError { .. }
     ));
 }
 
@@ -514,7 +514,7 @@ struct CaptureSink(Mutex<Vec<EventEnvelope>>);
 
 #[async_trait]
 impl EventSinkTrait for CaptureSink {
-    async fn emit_envelope(&self, envelope: EventEnvelope) -> ymir::errors::Outcome<()> {
+    async fn emit_envelope(&self, envelope: EventEnvelope) -> ymir_core::errors::Outcome<()> {
         self.0.lock().unwrap().push(envelope);
         Ok(())
     }

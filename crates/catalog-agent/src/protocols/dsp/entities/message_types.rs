@@ -21,7 +21,7 @@ use std::fmt::Display;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
-use ymir::errors::{BadFormat, Errors};
+use ymir_core::errors::{BadFormat, Errors};
 
 /// DSP catalog messages this agent sends and receives.
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Hash)]

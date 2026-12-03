@@ -21,7 +21,7 @@
 //! no inbound HTTP listener is exposed (`DataplaneProxyIngress::NoOp`), while egress targets the
 //! Consumer's `DataAddress` HTTP sink (`DataplaneProxyEgress::HttpProxy`).
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::engine::dataplane_drivers::DriverProxyConfiguratorTrait;
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;

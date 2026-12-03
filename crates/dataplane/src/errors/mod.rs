@@ -17,7 +17,7 @@
 
 use axum::http::StatusCode;
 use thiserror::Error;
-use ymir::errors::{BadFormat, Errors, PetitionFailure};
+use ymir_core::errors::{BadFormat, Errors, PetitionFailure};
 
 #[derive(Debug, Error)]
 pub enum DataplaneError {

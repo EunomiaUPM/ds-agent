@@ -24,7 +24,7 @@ use crate::validation::rule::Rule;
 use crate::validation::validator::Validator;
 use crate::validation::violation::{codes, Path, Violation, Violations};
 use serde_json::Value;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 /// A compiled JSON Schema; each schema error becomes a `MALFORMED` violation at its path.
 pub struct SchemaRule {

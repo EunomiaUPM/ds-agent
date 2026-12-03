@@ -19,7 +19,7 @@ use common::rdf::{RdfMessage, RdfProtocolTrait};
 use sea_orm::prelude::Json;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use ymir::serde_utils::serialize_opt_hash_hex;
+use ymir_core::serde_utils::serialize_opt_hash_hex;
 
 // Message envelope
 

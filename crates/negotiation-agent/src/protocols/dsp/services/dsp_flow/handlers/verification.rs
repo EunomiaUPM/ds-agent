@@ -17,7 +17,7 @@
 
 //! `ContractAgreementVerificationMessage` received by the provider (DSP 8.2.5).
 
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_dsp::{NegotiationDspDomain, NegotiationDspOutcome};
 use crate::protocols::dsp::entities::state::NegotiationState;

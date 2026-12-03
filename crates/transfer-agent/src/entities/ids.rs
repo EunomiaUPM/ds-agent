@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::{str_id, urn_id};
+use ymir_core::{str_id, urn_id};
 
 urn_id!(TransferProcessId, gen = "transfer-process");
 urn_id!(MessageId, gen = "transfer-message");

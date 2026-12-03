@@ -34,7 +34,7 @@ use rdkafka::consumer::{
 };
 use rdkafka::message::Message;
 use rdkafka::topic_partition_list::{Offset, TopicPartitionList};
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::engine::dataplane_manager::dataplane_runtime::ResolvedAuthCredentials;
 use crate::errors::DataplaneError;

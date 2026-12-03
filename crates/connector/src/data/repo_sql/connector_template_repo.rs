@@ -16,7 +16,7 @@
  */
 
 use crate::data::entities::connector_templates;
-use ymir::oauth::OwnerScope;
+use ymir_oauth::OwnerScope;
 use crate::data::entities::connector_templates::NewConnectorTemplateModel;
 use crate::data::repo_traits::connector_repo_errors::{
     ConnectorAgentRepoErrors, ConnectorTemplateRepoErrors,
@@ -24,12 +24,12 @@ use crate::data::repo_traits::connector_repo_errors::{
 use crate::data::repo_traits::connector_template_repo::ConnectorTemplateRepoTrait;
 use crate::entities::errors::ConnectorErrors;
 use crate::entities::filters::ConnectorTemplateFilter;
-use ymir::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir::query::FilterApplier;
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, Select, SqlErr,
 };
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 impl FilterApplier<Select<connector_templates::Entity>> for ConnectorTemplateFilter {
     fn apply_to(

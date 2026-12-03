@@ -30,19 +30,19 @@ use chrono::{DateTime, Duration, Utc};
 use common::facades::grants_facade::PeerToken;
 use common::well_known::rpc::rpc::federated_dsp_base;
 use serde_json::{json, Value};
-use ymir::data::entities::sent::{grant, interaction, verification};
-use ymir::errors::{Errors, Outcome};
-use ymir::paginated_spec::{Cursor, Page, Paginated, Sort};
-use ymir::services::HasWallet;
-use ymir::types::gnap::grant_request::access::{AccessNeed, ResourceAccess};
-use ymir::types::gnap::grant_request::GrantKind;
-use ymir::types::gnap::grant_response::GrantResponse;
-use ymir::types::gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus};
-use ymir::types::listing::{GrantSort, SentGrantListFilter};
-use ymir::types::oauth::{UserInfo, UserTrait};
-use ymir::types::participants::Visibility;
-use ymir::types::verification::VerificationStatus;
-use ymir::types::wallet::{OidcUri, PresentationChoice};
+use ymir_data::entities::sent::{grant, interaction, verification};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_wallet_client::HasWallet;
+use ymir_gnap::grant_request::access::{AccessNeed, ResourceAccess};
+use ymir_gnap::grant_request::GrantKind;
+use ymir_gnap::grant_response::GrantResponse;
+use ymir_gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus};
+use ymir_data::listing::{GrantSort, SentGrantListFilter};
+use ymir_core::types::oauth::{UserInfo, UserTrait};
+use ymir_core::types::participants::Visibility;
+use ymir_oid4vc::verification::VerificationStatus;
+use ymir_wallet_client::types::{OidcUri, PresentationChoice};
 
 /// Onboarding with a peer through GNAP, presenting our credentials over OID4VP when asked.
 #[async_trait]
@@ -547,7 +547,7 @@ pub trait PeerConnectorModule:
     }
 
     async fn peer_presented_event(&self, grant: &grant::Model, verification: &verification::Model) {
-        let action = if verification.status == ymir::types::verification::VerificationStatus::Verified {
+        let action = if verification.status == ymir_oid4vc::verification::VerificationStatus::Verified {
             VerificationAction::Verified
         } else {
             VerificationAction::Failed

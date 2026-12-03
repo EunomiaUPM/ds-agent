@@ -19,8 +19,8 @@ use std::sync::Arc;
 
 use axum::Router;
 use common::config::services::GatewayConfig;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::gateway::GatewayHttpRouter;
 use crate::setup::context::AppContext;

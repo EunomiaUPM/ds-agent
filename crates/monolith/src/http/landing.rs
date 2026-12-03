@@ -23,7 +23,7 @@ use axum::response::{Html, IntoResponse};
 use axum::routing::get;
 use axum::Router;
 use common::routes::{auth, bff};
-use ymir::http::routes::openapi;
+use ymir_http::routes::openapi;
 
 const LANDING_HTML: &str = include_str!("landing.html");
 

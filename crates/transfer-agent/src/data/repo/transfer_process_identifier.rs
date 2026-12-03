@@ -18,7 +18,7 @@
 use crate::entities::transfer_process_identifier::TransferProcessIdentifier;
 use thiserror::Error;
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 #[mockall::automock]
 #[async_trait::async_trait]

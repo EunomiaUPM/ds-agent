@@ -22,10 +22,10 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use common::config::services::traits::CatalogConfigTrait;
 use common::config::types::traits::MinKnownConfigTrait;
-use ymir::oauth::OwnerScope;
-use ymir::config::types::HostType;
-use ymir::data::entities::shared::registered_dataset::Model as RegisteredDataset;
-use ymir::errors::Outcome;
+use ymir_oauth::OwnerScope;
+use ymir_config::types::HostType;
+use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
+use ymir_core::errors::Outcome;
 
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::ResourceKind;

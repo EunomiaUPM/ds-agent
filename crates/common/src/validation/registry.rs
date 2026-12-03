@@ -24,7 +24,7 @@ use crate::validation::stage::Stage;
 use crate::validation::validator::Validator;
 use crate::validation::violation::{codes, violation, Violations};
 use std::sync::Arc;
-use ymir::registry::{MultiRegistry, Origin, RegistrationId, RegistryKey};
+use ymir_core::registry::{MultiRegistry, Origin, RegistrationId, RegistryKey};
 
 /// A validator and the stage it belongs to.
 pub struct StagedValidator<S> {

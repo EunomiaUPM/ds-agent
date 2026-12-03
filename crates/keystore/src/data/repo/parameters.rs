@@ -24,7 +24,7 @@ use crate::entities::key::Key;
 use crate::entities::version::Version;
 use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 /// Persistence of parameters, keyed by user and path.
 #[mockall::automock(type Value = serde_json::Value;)]

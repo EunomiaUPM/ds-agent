@@ -21,7 +21,7 @@
 use auth::modules::ParticipantModule;
 use common::test_utils::scopes::TestUsers;
 use serde_json::json;
-use ymir::types::participants::Visibility;
+use ymir_core::types::participants::Visibility;
 
 use crate::support::builders::{participant, participant_plan};
 use crate::support::mocks::Doubles;
@@ -102,7 +102,7 @@ async fn participant_not_seen_is_not_found() {
     d.repos
         .participant
         .expect_get_visible()
-        .returning(|_, id| Err(ymir::errors::Errors::missing_resource(id, "not found", None)));
+        .returning(|_, id| Err(ymir_core::errors::Errors::missing_resource(id, "not found", None)));
 
     let result = ParticipantModule::get_by_id(
         &d.core(),

@@ -26,7 +26,7 @@ use catalog_agent::services::schemas::MockSchemaServiceTrait;
 use common::test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-use ymir::errors::Errors;
+use ymir_core::errors::Errors;
 
 use crate::support::context::TestContext;
 

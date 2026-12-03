@@ -17,8 +17,8 @@
 
 use crate::data::entities::connector_instances;
 use crate::data::entities::connector_instances::NewConnectorInstanceModel;
-use ymir::oauth::{Owner, OwnerScope};
-use ymir::errors::Outcome;
+use ymir_oauth::{Owner, OwnerScope};
+use ymir_core::errors::Outcome;
 
 /// Persistence of connector instances.
 #[mockall::automock]

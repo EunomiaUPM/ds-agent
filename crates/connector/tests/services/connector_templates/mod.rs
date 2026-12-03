@@ -21,9 +21,9 @@
 mod isolation;
 mod validation;
 
-use ymir::oauth::{Owner, OwnerScope};
-use ymir::types::oauth::UserInfo;
-use ymir::paginated_spec::{Page, Sort};
+use ymir_oauth::{Owner, OwnerScope};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::paginated_spec::{Page, Sort};
 use common::test_utils::scopes::TestUsers;
 use connector::data::entities::connector_templates;
 use connector::data::factory_trait::MockConnectorRepoTrait;
@@ -37,7 +37,7 @@ use connector::services::connector_template::service::ConnectorTemplateService;
 use connector::services::connector_template::ConnectorTemplateServiceTrait;
 use serde_json::json;
 use std::sync::Arc;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::RepoIntoErrors;
 
 /// Service whose repo echoes created templates back; validation failures never reach it.
 fn mock_entities() -> ConnectorTemplateService {

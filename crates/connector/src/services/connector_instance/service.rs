@@ -39,7 +39,7 @@ use std::str::FromStr;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 use urn::Urn;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 #[derive(Default)]
 struct InstanceL1Cache {
@@ -221,8 +221,8 @@ impl ConnectorInstanceService {
     }
 }
 
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
-use ymir::types::oauth::UserInfo;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_core::types::oauth::UserInfo;
 
 #[async_trait::async_trait]
 impl ConnectorInstanceServiceTrait for ConnectorInstanceService {

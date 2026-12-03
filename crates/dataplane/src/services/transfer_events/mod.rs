@@ -21,11 +21,11 @@ pub mod service;
 
 pub use service::TransferEventsService;
 
-use ymir::types::oauth::UserInfo;
-use ymir::batch_requests::BatchRequests;
-use ymir::query::{Page, Paginated, Sort};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Paginated, Sort};
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 use crate::entities::filters::TransferEventFilter;
 use crate::entities::transfer_events::{NewTransferEventDto, TransferEventDto};

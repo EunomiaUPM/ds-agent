@@ -18,7 +18,7 @@
 //! Tenant isolation and role checks.
 
 use super::*;
-use ymir::oauth::OwnerScope;
+use ymir_oauth::OwnerScope;
 
 /// Reading a record of another tenant is not found: the lookup only searches the
 /// caller's tenant.

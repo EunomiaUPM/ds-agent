@@ -17,9 +17,9 @@
 
 use axum::Router;
 use common::config::services::TransferConfig;
-use ymir::module_loader::module_group::ModuleGroup;
-use ymir::module_loader::root_context::RootContext;
-use ymir::module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::module_group::ModuleGroup;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 use dataplane::setup::DataplaneModule;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
@@ -88,7 +88,7 @@ impl ServiceModuleTrait for TransferAgentModule {
         self.modules.grpc_descriptors()
     }
 
-    fn workers(&self) -> Vec<Box<dyn ymir::boot::workers::BackgroundWorker>> {
+    fn workers(&self) -> Vec<Box<dyn ymir_module_loader::workers::BackgroundWorker>> {
         self.modules.workers()
     }
 }

@@ -28,7 +28,7 @@ use keystore::entities::key::Key;
 use keystore::entities::version::Version;
 use keystore::services::parameters::ParameterStore;
 use keystore::services::parameters::service::ParameterStoreImpl;
-use ymir::errors::RepoIntoErrors;
+use ymir_core::errors::RepoIntoErrors;
 
 use crate::support::fixtures::metadata;
 

@@ -21,8 +21,8 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::get;
 use axum::{Json, Router};
-use ymir::types::oauth::UserInfo;
-use ymir::errors::AppResult;
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::errors::AppResult;
 
 use crate::entities::commands::{EditSecretCommand, NewSecretCommand};
 use crate::entities::filters::PrefixFilter;
@@ -30,7 +30,7 @@ use crate::entities::key::Key;
 use crate::services::secrets::SecretStore;
 use crate::services::secrets::views::{SecretView, VersionResponse};
 use common::rdf::JsonLd;
-use ymir::query::QuerySpec;
+use ymir_data::query::QuerySpec;
 use common::routes::keystore as routes;
 
 #[derive(Clone)]

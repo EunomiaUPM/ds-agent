@@ -26,10 +26,10 @@ use crate::services::transfer_message::TransferMessageServiceTrait;
 use crate::services::transfer_process::service::TransferProcessService;
 use crate::services::transfer_process::TransferProcessServiceTrait;
 use crate::setup::ports::TransferPorts;
-use ymir::services::token_validator::OauthTokenValidatorTrait;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use events::EventSinkTrait;
 use common::config::services::TransferConfig;
-use ymir::module_loader::root_context::RootContext;
+use ymir_module_loader::root_context::RootContext;
 
 /// The transfer agent's context; every service, router, flow and loader keeps it whole.
 pub struct AppContext {

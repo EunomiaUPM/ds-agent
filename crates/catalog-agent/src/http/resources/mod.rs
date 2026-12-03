@@ -33,11 +33,11 @@ use common::routes::catalog as routes;
 use serde::Deserialize;
 use serde_json::Value;
 use urn::Urn;
-use ymir::batch_requests::BatchRequests;
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::query::QuerySpec;
-use ymir::types::oauth::UserInfo;
-use ymir::utils::extract_payload;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_data::query::QuerySpec;
+use ymir_core::types::oauth::UserInfo;
+use ymir_http::extract::extract_payload;
 
 use crate::entities::filters::ResourceFilter;
 use crate::entities::resource::CatalogResource;

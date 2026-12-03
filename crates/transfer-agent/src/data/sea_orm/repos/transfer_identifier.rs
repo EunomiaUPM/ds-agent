@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 use crate::data::repo::transfer_process_identifier::{
     TransferIdentifierRepoErrors, TransferIdentifierRepoTrait,
@@ -36,7 +36,7 @@ impl SeaOrmTransferIdentifierRepo {
         Self { db }
     }
 
-    fn db_err(e: sea_orm::DbErr) -> ymir::errors::Errors {
+    fn db_err(e: sea_orm::DbErr) -> ymir_core::errors::Errors {
         TransferIdentifierRepoErrors::ErrorFetchingTransferIdentifier(Box::new(e)).into_errors()
     }
 }

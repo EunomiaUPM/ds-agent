@@ -31,8 +31,8 @@ use connector::{
 };
 use serde_json::json;
 use urn::Urn;
-use ymir::errors::Outcome;
-use ymir::oauth::OwnedTrait;
+use ymir_core::errors::Outcome;
+use ymir_oauth::OwnedTrait;
 
 use crate::engine::dataplane_drivers::DriverPubSubTrait;
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;

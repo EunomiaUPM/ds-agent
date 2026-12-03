@@ -25,7 +25,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::entities::policy_templates::{ControlPoint, PolicyTemplateDto, PolicyTemplateKind};
 
@@ -249,7 +249,7 @@ pub struct NewPolicyCompositionDto {
     pub description: Option<String>,
     /// Who else sees it; private by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub visibility: Option<ymir::types::participants::Visibility>,
+    pub visibility: Option<ymir_core::types::participants::Visibility>,
     pub parts: Vec<Value>,
 }
 

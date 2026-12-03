@@ -23,15 +23,15 @@ use std::sync::Arc;
 
 use futures_util::future::try_join_all;
 
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
-use ymir::types::oauth::UserInfo;
-use ymir::batch_requests::BatchRequests;
-use ymir::errors::NotFoundExt;
-use ymir::paginated_spec::Cursor;
-use ymir::query::{Page, Paginated, QueryFilter, Sort, MAX_BATCH_IDS};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_core::errors::NotFoundExt;
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
 use tracing::error;
 use urn::Urn;
-use ymir::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::repo::dataplane_transfer::DataplaneTransfersRepo;
@@ -47,7 +47,7 @@ use crate::entities::filters::DataplaneTransferFilter;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::setup::DataplaneEvents;
 use events::{EventActor, EventSinkTrait, NoopEventSink};
-use ymir::cache::EntityCacheTrait;
+use ymir_boot::cache::EntityCacheTrait;
 
 /// Process service that writes through to the cache.
 pub struct DataplaneTransferService {

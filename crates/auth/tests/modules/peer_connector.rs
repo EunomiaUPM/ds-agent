@@ -22,11 +22,11 @@ use auth::modules::PeerConnectorModule;
 use auth::types::response::TokenWhatResponse;
 use common::facades::grants_facade::PeerToken;
 use common::test_utils::scopes::TestUsers;
-use ymir::errors::Errors;
-use ymir::types::gnap::grant_request::access::AccessNeed;
-use ymir::types::gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus, RejectedCallbackBody};
-use ymir::types::verification::VerificationStatus;
-use ymir::types::wallet::OidcUri;
+use ymir_core::errors::Errors;
+use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus, RejectedCallbackBody};
+use ymir_oid4vc::verification::VerificationStatus;
+use ymir_wallet_client::types::OidcUri;
 
 use crate::support::builders::{
     issued_token_response, participant, participant_plan, reach_provider, relation, resource_req,
@@ -79,7 +79,7 @@ fn presentation_requested(d: &mut Doubles) {
         .returning(|plan| Ok(sent_verification(&plan.grant_id)));
 }
 
-fn ana() -> ymir::types::oauth::UserInfo {
+fn ana() -> ymir_core::types::oauth::UserInfo {
     TestUsers::user("ana", "/admin/upm")
 }
 

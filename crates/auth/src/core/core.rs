@@ -33,11 +33,13 @@ use crate::services::{
 use common::config::services::SsiAuthConfig;
 use events::{EventSinkTrait, NoopEventSink};
 use std::sync::Arc;
-use ymir::modules::WalletModuleTrait;
-use ymir::services::issuer::IssuerTrait;
-use ymir::services::verifier::VerifierTrait;
-use ymir::services::wallet::WalletTrait;
-use ymir::services::{HasIssuer, HasVerifier, HasWallet};
+use ymir_wallet_client::WalletModuleTrait;
+use ymir_issuer::IssuerTrait;
+use ymir_verifier::VerifierTrait;
+use ymir_wallet_client::WalletTrait;
+use ymir_issuer::HasIssuer;
+use ymir_verifier::HasVerifier;
+use ymir_wallet_client::HasWallet;
 
 /// Every auth service of the agent wired together; implements all the capability modules.
 pub struct AuthCore {

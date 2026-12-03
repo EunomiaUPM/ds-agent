@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::types::gnap::access_token::TokenManagement;
+use ymir_gnap::access_token::TokenManagement;
 
 pub struct IssuedToken {
     pub final_token: String,

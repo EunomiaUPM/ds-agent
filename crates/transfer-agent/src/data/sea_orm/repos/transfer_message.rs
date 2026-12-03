@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir::oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use std::sync::Arc;
 
 use crate::data::repo::transfer_message::{TransferMessageRepoErrors, TransferMessageRepoTrait};
@@ -24,14 +24,14 @@ use crate::data::sea_orm::orm::transfer_message as orm;
 use crate::entities::commands::NewTransferMessageCommand;
 use crate::entities::filters::TransferMessageFilter;
 use crate::entities::transfer_message::TransferMessage;
-use ymir::paginated_spec::Cursor;
-use ymir::query::{Page, Sort};
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{Page, Sort};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter,
     QueryOrder, QuerySelect,
 };
 use urn::Urn;
-use ymir::errors::{Outcome, RepoIntoErrors};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 pub struct SeaOrmTransferMessageRepo {
     db: Arc<DatabaseConnection>,
@@ -42,7 +42,7 @@ impl SeaOrmTransferMessageRepo {
         Self { db }
     }
 
-    fn fetch_err(e: sea_orm::DbErr) -> ymir::errors::Errors {
+    fn fetch_err(e: sea_orm::DbErr) -> ymir_core::errors::Errors {
         TransferMessageRepoErrors::ErrorFetchingTransferMessage(Box::new(e)).into_errors()
     }
 

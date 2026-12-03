@@ -28,10 +28,10 @@ use crate::protocols::dsp::entities::context_common::TransferContextConnectorRol
 use crate::protocols::dsp::entities::data_address::{DataAddressDto, EndpointPropertyDto};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use common::dsp_common::data_address::DataAddress;
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 use dataplane::{DataplaneAddress, DataplaneContinuation};
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// What the dataplane hooks need about a transfer, whichever side and direction drives it.
 #[derive(Debug)]

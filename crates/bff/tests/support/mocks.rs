@@ -17,10 +17,10 @@
 
 //! Hand-written stubs.
 
-use ymir::services::token_validator::OauthTokenValidatorTrait;
-use ymir::types::oauth::{RolePath, UserInfo};
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
+use ymir_core::types::oauth::{RolePath, UserInfo};
 use serde_json::Map;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 /// Accepts `valid-jwt-token` and any `pat_` token as the root `user-admin-123`.
 pub struct StubTokenValidator;

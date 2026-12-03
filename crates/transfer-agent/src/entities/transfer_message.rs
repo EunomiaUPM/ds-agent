@@ -16,13 +16,13 @@
  */
 
 use chrono::{DateTime, Utc};
-use ymir::oauth::Owner;
+use ymir_oauth::Owner;
 
 use crate::entities::commands::NewTransferMessageCommand;
 use crate::entities::ids::{MessageId, TransferProcessId};
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{ProtocolId, ProtocolMessageType};
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 /// A protocol message of a transfer process, inbound or outbound, kept for traceability.
 #[derive(Clone)]

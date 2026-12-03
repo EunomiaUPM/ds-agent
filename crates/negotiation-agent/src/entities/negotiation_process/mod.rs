@@ -21,8 +21,8 @@ use crate::data::sea_orm::orm::negotiation_process::{
     EditNegotiationProcessModel, NewNegotiationProcessModel,
 };
 use serde::{Deserialize, Serialize};
-use ymir::oauth::Owner;
-use ymir::types::participants::Visibility;
+use ymir_oauth::Owner;
+use ymir_core::types::participants::Visibility;
 use std::collections::HashMap;
 use urn::Urn;
 

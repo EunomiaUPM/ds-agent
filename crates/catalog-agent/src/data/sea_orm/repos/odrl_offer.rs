@@ -19,14 +19,14 @@
 
 use std::sync::Arc;
 
-use ymir::oauth::OwnerScope;
-use ymir::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_oauth::OwnerScope;
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
 use sea_orm::{
     ColumnTrait, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
     QuerySelect, Select, SqlErr, TransactionTrait,
 };
 use urn::Urn;
-use ymir::errors::{Errors, Outcome, RepoIntoErrors};
+use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
 
 use crate::data::repo::odrl_offer::{OdrlOfferRepoErrors, OdrlOfferRepoTrait};
 use crate::data::sea_orm::orm::odrl_offer as orm;

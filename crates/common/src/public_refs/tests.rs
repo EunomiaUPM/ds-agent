@@ -261,8 +261,8 @@ async fn remote_maps_not_found_and_bad_request() {
     let mut mock = MockPublicResolverTrait::new();
     mock.expect_resolve().returning(|urn, _| match urn.nid() {
         "dataset" => Ok(None),
-        _ => Err(ymir::errors::Errors::format(
-            ymir::errors::BadFormat::Received,
+        _ => Err(ymir_core::errors::Errors::format(
+            ymir_core::errors::BadFormat::Received,
             "unknown profile",
             None,
         )),

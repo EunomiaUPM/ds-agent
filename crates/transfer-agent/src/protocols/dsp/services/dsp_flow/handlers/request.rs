@@ -22,7 +22,7 @@ use common::dsp_common::persistence::{DspPersistenceTrait, RecordedMessage};
 
 use serde_json::json;
 use url::Url;
-use ymir::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::{ParticipantId, TransferProcessId};

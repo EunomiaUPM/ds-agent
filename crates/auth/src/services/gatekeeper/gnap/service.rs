@@ -25,35 +25,32 @@ use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, Utc};
 use common::routes::auth::gate;
 use tracing::info;
-use ymir::capabilities::HttpSig;
-use ymir::config::traits::HostsConfigTrait;
-use ymir::config::types::HostType;
-use ymir::data::entities::received::grant::FinalRotation;
-use ymir::data::entities::received::{grant, interaction};
-use ymir::data::entities::shared::participant_relation::VERIFICATION_USER_ID;
-use ymir::data::entities::shared::{participant, participant_relation, resource_req};
-use ymir::errors::{BadFormat, Errors, Outcome};
-use ymir::http::routes::{base, fill};
-use ymir::services::client::ClientTrait;
-use ymir::types::gnap::access_token::{BoundToken, TokenManagement};
-use ymir::types::gnap::grant_request::client::{Client, KeyMaterial, KeyProof};
-use ymir::types::gnap::grant_request::interact::{
-    FinishMethod, HashMethod, InteractRequest, InteractStart,
+use ymir_crypto::capabilities::HttpSig;
+use ymir_config::traits::HostsConfigTrait;
+use ymir_config::types::HostType;
+use ymir_data::entities::received::grant::FinalRotation;
+use ymir_data::entities::received::{grant, interaction};
+use ymir_data::entities::shared::participant_relation::VERIFICATION_USER_ID;
+use ymir_data::entities::shared::{participant, participant_relation, resource_req};
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_http::routes::{base, fill};
+use ymir_core::client::ClientTrait;
+use ymir_gnap::access_token::{BoundToken, TokenManagement};
+use ymir_gnap::grant_request::client::{Client, KeyMaterial, KeyProof};
+use ymir_gnap::grant_request::interact::{FinishMethod, HashMethod, InteractRequest, InteractStart};
+use ymir_gnap::grant_request::{GrantKind, GrantRequest, GrantRequestKind};
+use ymir_gnap::{
+    ApprovedCallbackBody, CallbackBody, ContinueRequest, InteractionFinishResponse, ModifyRequest,
+    RejectedCallbackBody,
 };
-use ymir::types::gnap::grant_request::{GrantKind, GrantRequest, GrantRequestKind};
-use ymir::types::gnap::{
-    ApprovedCallbackBody, CallbackBody, ContinueRequest, InteractionFinishResponse,
-    ModifyRequest, RejectedCallbackBody,
-};
-use ymir::types::http::HttpBody;
-use ymir::types::keys::{Certificate, DbKeySource, KeySource, PublicKey};
-use ymir::types::oauth::RolePath;
-use ymir::types::participants::{ParticipantType, Visibility};
-use ymir::types::vcs::{VcRequirement, VcType};
-use ymir::types::verification::Rejection;
-use ymir::utils::{
-    create_opaque_token, extract_gnap_token, hash_token, http_client, json_headers, trim_4_base,
-};
+use ymir_core::types::http::HttpBody;
+use ymir_crypto::keys::{Certificate, DbKeySource, KeySource, PublicKey};
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::{ParticipantType, Visibility};
+use ymir_vc::{VcRequirement, VcType};
+use ymir_vc::Rejection;
+use ymir_core::utils::{create_opaque_token, hash_token, http_client, json_headers, trim_4_base};
+use ymir_http::extract::extract_gnap_token;
 
 /// GNAP gatekeeper.
 pub struct GnapGateKeeperService {

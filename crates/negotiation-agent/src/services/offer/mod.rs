@@ -23,11 +23,11 @@ pub mod views;
 use crate::entities::filters::OfferFilter;
 use crate::entities::offer::NewOfferDto;
 use crate::services::offer::views::OfferView;
-use ymir::types::oauth::UserInfo;
-use ymir::batch_requests::BatchRequests;
-use ymir::paginated_spec::{Page, Paginated, Sort};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
 use urn::Urn;
-use ymir::errors::Outcome;
+use ymir_core::errors::Outcome;
 
 /// Management of offers.
 #[mockall::automock]

@@ -19,7 +19,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::fmt::Display;
-use ymir::errors::{BadFormat, Errors};
+use ymir_core::errors::{BadFormat, Errors};
 
 /// DSP transfer messages this agent sends and receives.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, Hash)]

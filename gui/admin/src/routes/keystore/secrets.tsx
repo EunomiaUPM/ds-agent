@@ -6,7 +6,10 @@ import {
   useDeleteSecret,
   useUpdateSecret,
   getListSecretsQueryKey,
+  getSecret,
 } from "shared/src/data/orval/keystore-secrets/keystore-secrets";
+import { toast } from "sonner";
+import { isConflict } from "shared/src/lib/conflict";
 import { KeystoreSecretView } from "shared/src/data/orval/model";
 import { PageSection } from "@eunomia/ui";
 import { DataTable } from "@eunomia/ui";
@@ -23,7 +26,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@eunomia/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { KEYSTORE_CONTEXT } from "shared/src/data/jsonld";
 import { Eye, EyeOff, Trash2, Pencil, Plus } from "lucide-react";
 
@@ -157,14 +160,50 @@ const EditSecretDialog = ({ secret, open, onClose }: EditSecretDialogProps) => {
   const [description, setDescription] = useState(secret.description ?? "");
   const [jsonError, setJsonError] = useState<string | null>(null);
 
+  // The value being saved, to save it again over a newer version.
+  const pending = useRef<unknown>(null);
+  // Shown in the dialog: a toast would sit under its overlay, out of reach.
+  const [conflict, setConflict] = useState(false);
   const { mutate: update, isPending } = useUpdateSecret({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListSecretsQueryKey() });
         onClose();
       },
+      onError: (err) => {
+        if (!isConflict(err)) {
+          toast.error(err instanceof Error ? err.message : "Not saved");
+          return;
+        }
+        setConflict(true);
+      },
     },
   });
+
+  const reload = () => {
+    queryClient.invalidateQueries({ queryKey: getListSecretsQueryKey() });
+    onClose();
+  };
+
+  const saveAnyway = async () => {
+    setConflict(false);
+    const res = await getSecret(secret.key.replace(/^\//, ""));
+    if (res.status === 200) save(pending.current, res.data.version);
+  };
+
+  const save = (value: unknown, expectedVersion: number) => {
+    pending.current = value;
+    update({
+      key: secret.key.replace(/^\//, ""),
+      data: {
+        "@context": KEYSTORE_CONTEXT,
+        "@type": "Secret",
+        value: value as never,
+        expectedVersion,
+        description: description || null,
+      },
+    });
+  };
 
   const handleSubmit = () => {
     if (!valueStr.trim()) {
@@ -181,16 +220,7 @@ const EditSecretDialog = ({ secret, open, onClose }: EditSecretDialogProps) => {
       parsed = valueStr;
     }
 
-    update({
-      key: secret.key.replace(/^\//, ""),
-      data: {
-        "@context": KEYSTORE_CONTEXT,
-        "@type": "Secret",
-        value: parsed,
-        expectedVersion: secret.version,
-        description: description || null,
-      },
-    });
+    save(parsed, secret.version);
   };
 
   return (
@@ -233,6 +263,17 @@ const EditSecretDialog = ({ secret, open, onClose }: EditSecretDialogProps) => {
           </p>
         </div>
 
+        {conflict && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs">
+            <span className="flex-1">It changed meanwhile: someone saved it after you opened it.</span>
+            <Button size="sm" variant="outline" onClick={reload}>
+              Reload
+            </Button>
+            <Button size="sm" onClick={saveAnyway}>
+              Save anyway
+            </Button>
+          </div>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel

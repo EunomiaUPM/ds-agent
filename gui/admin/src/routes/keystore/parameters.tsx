@@ -6,7 +6,10 @@ import {
   useDeleteParameter,
   useUpdateParameter,
   getListParametersQueryKey,
+  getParameter,
 } from "shared/src/data/orval/keystore-parameters/keystore-parameters";
+import { toast } from "sonner";
+import { isConflict } from "shared/src/lib/conflict";
 import { KeystoreParameterView } from "shared/src/data/orval/model";
 import { PageSection } from "@eunomia/ui";
 import { DataTable } from "@eunomia/ui";
@@ -23,7 +26,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@eunomia/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { KEYSTORE_CONTEXT } from "shared/src/data/jsonld";
 import { Eye, Trash2, Pencil, Plus } from "lucide-react";
 
@@ -151,14 +154,50 @@ const EditParameterDialog = ({ param, open, onClose }: EditParameterDialogProps)
   const [description, setDescription] = useState(param.description ?? "");
   const [jsonError, setJsonError] = useState<string | null>(null);
 
+  // The value being saved, to save it again over a newer version.
+  const pending = useRef<unknown>(null);
+  // Shown in the dialog: a toast would sit under its overlay, out of reach.
+  const [conflict, setConflict] = useState(false);
   const { mutate: update, isPending } = useUpdateParameter({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListParametersQueryKey() });
         onClose();
       },
+      onError: (err) => {
+        if (!isConflict(err)) {
+          toast.error(err instanceof Error ? err.message : "Not saved");
+          return;
+        }
+        setConflict(true);
+      },
     },
   });
+
+  const reload = () => {
+    queryClient.invalidateQueries({ queryKey: getListParametersQueryKey() });
+    onClose();
+  };
+
+  const saveAnyway = async () => {
+    setConflict(false);
+    const res = await getParameter(param.key.replace(/^\//, ""));
+    if (res.status === 200) save(pending.current, res.data.version);
+  };
+
+  const save = (value: unknown, expectedVersion: number) => {
+    pending.current = value;
+    update({
+      key: param.key.replace(/^\//, ""),
+      data: {
+        "@context": KEYSTORE_CONTEXT,
+        "@type": "Parameter",
+        value: value as never,
+        expectedVersion,
+        description: description || null,
+      },
+    });
+  };
 
   const handleSubmit = () => {
     let parsed: unknown;
@@ -170,16 +209,7 @@ const EditParameterDialog = ({ param, open, onClose }: EditParameterDialogProps)
       return;
     }
 
-    update({
-      key: param.key.replace(/^\//, ""),
-      data: {
-        "@context": KEYSTORE_CONTEXT,
-        "@type": "Parameter",
-        value: parsed,
-        expectedVersion: param.version,
-        description: description || null,
-      },
-    });
+    save(parsed, param.version);
   };
 
   return (
@@ -218,6 +248,17 @@ const EditParameterDialog = ({ param, open, onClose }: EditParameterDialogProps)
           </p>
         </div>
 
+        {conflict && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs">
+            <span className="flex-1">It changed meanwhile: someone saved it after you opened it.</span>
+            <Button size="sm" variant="outline" onClick={reload}>
+              Reload
+            </Button>
+            <Button size="sm" onClick={saveAnyway}>
+              Save anyway
+            </Button>
+          </div>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Cancel

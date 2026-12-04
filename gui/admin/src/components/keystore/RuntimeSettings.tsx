@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button, Badge, Textarea } from "@eunomia/ui";
 import { SlidersHorizontal, Save, RotateCcw } from "lucide-react";
 import { customInstance } from "shared/src/data/orval-mutator";
+import { conflictToast, isConflict } from "shared/src/lib/conflict";
 
 /** What `GET /keystore/live` answers: the values in use and, once saved, their version. */
 type LiveView = { value: Record<string, unknown>; version: number | null };
@@ -30,7 +31,8 @@ export const RuntimeSettings = () => {
     load().catch(() => setUnavailable(true));
   }, []);
 
-  const save = async () => {
+  /** Saves over `expectedVersion` (the one loaded, unless saving over a newer one). */
+  const save = async (expectedVersion: number | null = view?.version ?? null) => {
     let value: unknown;
     try {
       value = JSON.parse(text);
@@ -42,13 +44,23 @@ export const RuntimeSettings = () => {
     try {
       const res = await customInstance<{ status: number; data: LiveView }>(URL, {
         method: "PUT",
-        data: { value, expectedVersion: view?.version ?? null },
+        data: { value, expectedVersion },
       });
       setView(res.data);
       setText(JSON.stringify(res.data.value, null, 2));
       toast.success(`Runtime settings saved (version ${res.data.version})`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "The settings were not saved");
+      if (isConflict(err)) {
+        conflictToast(
+          () => load(),
+          async () => {
+            const res = await customInstance<{ status: number; data: LiveView }>(URL);
+            if (res.status === 200) save(res.data.version);
+          },
+        );
+      } else {
+        toast.error(err instanceof Error ? err.message : "The settings were not saved");
+      }
     } finally {
       setIsSaving(false);
     }
@@ -76,7 +88,7 @@ export const RuntimeSettings = () => {
             <RotateCcw className="mr-1 h-3.5 w-3.5" />
             Undo
           </Button>
-          <Button size="sm" disabled={!changed || isSaving} onClick={save}>
+          <Button size="sm" disabled={!changed || isSaving} onClick={() => save()}>
             <Save className="mr-1 h-3.5 w-3.5" />
             Save
           </Button>

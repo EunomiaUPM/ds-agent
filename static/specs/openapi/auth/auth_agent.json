@@ -1074,6 +1074,99 @@
         }
       }
     },
+    "/api/v1/vc-request/oid4vp/{id}/resolve": {
+      "post": {
+        "tags": [
+          "VC Requests"
+        ],
+        "operationId": "resolveVcRequestOid4vp",
+        "summary": "Resolve the pending presentation request of a VC request, without answering it",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StringPathId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request, who asks for it and what the wallet would present",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedPresentation"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/vc-request/oid4vp/{id}/present": {
+      "post": {
+        "tags": [
+          "VC Requests"
+        ],
+        "operationId": "presentVcRequestOid4vp",
+        "summary": "Present to the pending request, unless who asks for it is not the authority",
+        "description": "With a `choice`, the credentials chosen; without it, the wallet's own. A choice that does not answer the request is refused to the verifier, with the reason.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StringPathId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Presentation sent, or the reason it failed"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/vc-request/oid4vp/{id}/refuse": {
+      "post": {
+        "tags": [
+          "VC Requests"
+        ],
+        "operationId": "refuseVcRequestOid4vp",
+        "summary": "Refuse the pending presentation request of a VC request",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StringPathId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Refusal sent"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/api/v1/vc-request/oid4vp/{id}": {
       "post": {
         "tags": [
@@ -1361,6 +1454,99 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/peer-connection/oid4vp/{id}/resolve": {
+      "post": {
+        "tags": [
+          "Peer Connection"
+        ],
+        "operationId": "resolvePeerConnectionOid4vp",
+        "summary": "Resolve the pending presentation request of an onboarding, without answering it",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StringPathId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request, who asks for it and what the wallet would present",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedPresentation"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/peer-connection/oid4vp/{id}/present": {
+      "post": {
+        "tags": [
+          "Peer Connection"
+        ],
+        "operationId": "presentPeerConnectionOid4vp",
+        "summary": "Present to the pending request, unless who asks for it is not the peer",
+        "description": "With a `choice`, the credentials chosen; without it, the wallet's own. A choice that does not answer the request is refused to the verifier, with the reason.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StringPathId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Presentation sent, or the reason it failed"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/peer-connection/oid4vp/{id}/refuse": {
+      "post": {
+        "tags": [
+          "Peer Connection"
+        ],
+        "operationId": "refusePeerConnectionOid4vp",
+        "summary": "Refuse the pending presentation request of an onboarding",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StringPathId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Refusal sent"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -1743,6 +1929,258 @@
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/gaia/compliance": {
+      "post": {
+        "tags": [
+          "Gaia Self-Attester"
+        ],
+        "operationId": "requestGaiaCompliance",
+        "summary": "Ask a Gaia-X compliance service for a compliance credential",
+        "description": "The wallet sends the legal person, the gx:Issuer and the newest registration number in\none presentation (application/vp+jwt, ?vcid=) and stores the credential it gets back.\nRoot only.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GaiaComplianceForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The compliance credential, stored in the wallet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletCredential"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/gaia/notary": {
+      "post": {
+        "tags": [
+          "Gaia Self-Attester"
+        ],
+        "operationId": "requestGaiaNotary",
+        "summary": "Ask a Gaia-X Notary for a registration number credential",
+        "description": "The Notary checks that the number exists (VIES, GLEIF, the EORI service or\nOpenCorporates), not that it belongs to this participant. The credential is verified\nand stored in the wallet. Root only.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GaiaNotaryForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The registration number credential, stored in the wallet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletCredential"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/gaia/dispatcher/extensions": {
+      "get": {
+        "tags": [
+          "Gaia Self-Attester"
+        ],
+        "operationId": "listGaiaDispatcherExtensions",
+        "summary": "List the trust scopes of a Gaia-X Dispatcher",
+        "description": "Its compliance extensions, as the Dispatcher's /api/ecosystem-compliance/extensions lists them. Root only.",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "description": "Base URL of the Dispatcher",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "https://compliance-dispatcher.lab.gaia-x.eu/development"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One entry per extension",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GaiaDispatcherExtension"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/gaia/dispatcher/authorize": {
+      "post": {
+        "tags": [
+          "Gaia Self-Attester"
+        ],
+        "operationId": "authorizeGaiaDispatcher",
+        "summary": "Get a Gaia-X Dispatcher's presentation request for a trust scope",
+        "description": "The openid4vp:// request the Dispatcher makes for the trust scope (and level), to review and present. Root only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GaiaDispatcherAuthorize"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The request, as `{ uri }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "uri"
+                  ],
+                  "properties": {
+                    "uri": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/v1/gaia/dispatcher": {
+      "post": {
+        "tags": [
+          "Gaia Self-Attester"
+        ],
+        "operationId": "presentToGaiaDispatcher",
+        "summary": "Answer a Gaia-X Dispatcher presentation request",
+        "description": "Presents to the openid4vp request the Dispatcher shows the credentials chosen (the\nwallet's own without a `choice`) and, when it answers with a credential offer, claims\nthe credential. Root only.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GaiaDispatcherPresent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Presented",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GaiaDispatcherOutcome"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/v1/gaia/dispatcher/resolve": {
+      "post": {
+        "tags": [
+          "Gaia Self-Attester"
+        ],
+        "operationId": "resolveGaiaDispatcher",
+        "summary": "Resolve a Gaia-X Dispatcher presentation request, without answering it",
+        "description": "Who signs the request and what the wallet would present. Root only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcUri"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The request, who signs it and what the wallet would present",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedPresentation"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           }
         }
       }
@@ -2614,6 +3052,280 @@
           "Rejected",
           "Finalized"
         ]
+      },
+      "GaiaComplianceForm": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Compliance service that takes the presentation by POST",
+            "examples": [
+              "https://compliance.lab.gaia-x.eu/main/api/credential-offers/standard-compliance"
+            ]
+          },
+          "vcid": {
+            "type": "string",
+            "description": "Id of the credential to issue; a new urn:uuid when absent"
+          }
+        }
+      },
+      "GaiaNotaryForm": {
+        "type": "object",
+        "required": [
+          "url",
+          "kind",
+          "number"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Base URL of the Gaia-X Notary",
+            "examples": [
+              "https://registrationnumber.notary.lab.gaia-x.eu/v2"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "vat-id",
+              "lei-code",
+              "eori",
+              "tax-id",
+              "country-company-number"
+            ]
+          },
+          "number": {
+            "type": "string",
+            "examples": [
+              "ESQ2818015F"
+            ]
+          },
+          "vcid": {
+            "type": "string",
+            "description": "Id of the credential to issue; a new urn:uuid when absent"
+          }
+        }
+      },
+      "GaiaDispatcherExtension": {
+        "type": "object",
+        "required": [
+          "trustScope",
+          "oid4vc"
+        ],
+        "properties": {
+          "trustScope": {
+            "type": "string",
+            "examples": [
+              "SILLY_GOOSE_COMPLIANCE"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "complianceLevels": {
+            "type": "array",
+            "description": "Absent or null when it takes any",
+            "items": {
+              "type": "string"
+            }
+          },
+          "oid4vc": {
+            "type": "boolean",
+            "description": "Whether it can be reached by OID4VP and OID4VCI"
+          }
+        }
+      },
+      "GaiaDispatcherAuthorize": {
+        "type": "object",
+        "required": [
+          "url",
+          "trust_scope"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "examples": [
+              "https://compliance-dispatcher.lab.gaia-x.eu/development"
+            ]
+          },
+          "trust_scope": {
+            "type": "string"
+          },
+          "compliance_level": {
+            "type": "string",
+            "description": "For extensions with levels, such as Loire's standard-compliance"
+          },
+          "vcid": {
+            "type": "string",
+            "description": "Id of the credential to issue; a new urn:uuid when absent"
+          }
+        }
+      },
+      "GaiaDispatcherPresent": {
+        "type": "object",
+        "description": "A Dispatcher's openid4vp request and what the holder chose to present.",
+        "required": [
+          "uri"
+        ],
+        "properties": {
+          "uri": {
+            "type": "string",
+            "examples": [
+              "openid4vp://?request_uri=..."
+            ]
+          },
+          "choice": {
+            "$ref": "#/components/schemas/PresentationChoice"
+          }
+        }
+      },
+      "GaiaDispatcherOutcome": {
+        "type": "object",
+        "required": [
+          "received"
+        ],
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "description": "Whether the Dispatcher answered with a credential offer that was claimed"
+          },
+          "redirect_uri": {
+            "type": "string",
+            "description": "Where the Dispatcher continues, when it sent no offer"
+          }
+        }
+      },
+      "ResolvedPresentation": {
+        "type": "object",
+        "description": "A pending presentation request, resolved without answering it.",
+        "required": [
+          "uri",
+          "verifier"
+        ],
+        "properties": {
+          "uri": {
+            "description": "The `openid4vp://` request as the peer or the authority sent it.",
+            "type": "string"
+          },
+          "request": {
+            "description": "The request as the wallet resolved it; none when it is not authentic.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "verifier": {
+            "type": "object",
+            "description": "Who asks, checked against the peer or the authority (`signed` when there is none to check it against, as with a Gaia-X Dispatcher).",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "signed",
+                  "mismatch",
+                  "same_origin",
+                  "unsigned",
+                  "untrusted"
+                ]
+              },
+              "did": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "preview": {
+            "description": "What the wallet holds for the request and presents by default; none when the wallet cannot tell.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PresentationPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PresentBody": {
+        "type": "object",
+        "description": "What the holder chose to present; without it the wallet chooses.",
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/PresentationChoice"
+          }
+        }
+      },
+      "PresentationChoice": {
+        "type": "object",
+        "description": "Per credential query id, the ids of the stored credentials that answer it. Queries left out are not answered.",
+        "additionalProperties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "PresentationPreview": {
+        "type": "object",
+        "description": "What the wallet holds for a request, and what it presents unless told otherwise.",
+        "required": [
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "object",
+            "description": "Per credential query id, the stored credentials that answer it and can be presented, newest first.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "types"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What the wallet presents when nothing is chosen; none when it cannot present.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PresentationChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "description": "Why it cannot present, when it cannot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "OidcUri": {
         "type": "object",

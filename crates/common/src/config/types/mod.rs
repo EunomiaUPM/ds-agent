@@ -28,5 +28,5 @@ pub mod traits;
 
 pub use datahub::DatahubConfig;
 pub use entity_client::*;
-pub use gaia_config::GaiaConfig;
+pub use gaia_config::{AddressInfo, GaiaConfig, LegalPersonInfo};
 pub use oid4vp_service::Oid4VpService;

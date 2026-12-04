@@ -15,17 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Stored value with its metadata.
+import { createFileRoute } from "@tanstack/react-router";
+import { Overview } from "../components/home/Overview";
 
-use crate::entities::metadata::Metadata;
-use crate::entities::secret_value::SecretValue;
-use serde::Serialize;
-
-/// A stored value with its metadata.
-#[derive(Clone, Debug, Serialize)]
-pub struct Entry<T> {
-    pub metadata: Metadata,
-    pub value: T,
-}
-
-pub type SecretEntry = Entry<SecretValue>;
+export const Route = createFileRoute("/home")({
+  component: Overview,
+});

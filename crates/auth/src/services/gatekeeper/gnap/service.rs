@@ -196,7 +196,7 @@ impl GnapGateKeeperService {
 #[async_trait]
 impl GateKeeperTrait for GnapGateKeeperService {
     fn required_vcs(&self, extras: &[VcType]) -> Vec<VcRequirement> {
-        let mut vcs = self.config.base_vcs().to_vec();
+        let mut vcs = self.config.base_vcs();
         for extra in extras {
             let extra = VcRequirement::from(extra.clone());
             if !vcs.contains(&extra) {

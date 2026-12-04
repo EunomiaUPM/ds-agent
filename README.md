@@ -187,6 +187,10 @@ cargo run setup -e ../../static/environment/config/dev/dev.provider.yaml   # vau
 cargo run start -e ../../static/environment/config/dev/dev.provider.yaml   # seed, then serve
 ```
 
+`setup` writes only the vault secrets that are missing, from their file or, without it, from its
+`.example` (stored without the suffix, so nothing tracked by git is written). `setup --overwrite-secrets`
+writes them all again, losing what was changed at runtime (such as a replaced certificate).
+
 ### Seed data
 
 ```bash

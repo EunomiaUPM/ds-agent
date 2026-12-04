@@ -37,6 +37,7 @@ use ymir_module_loader::workers::BackgroundWorker;
 use common::config::services::SsiAuthConfig;
 use common::config::types::traits::{GaiaConfigTrait, Oid4VpServiceTrait};
 use ymir_config::traits::CommonConfigTrait;
+use common::config::live::AgentLive;
 use common::config::types::Oid4VpService;
 use common::facades::AuthPorts;
 use ymir_module_loader::root_context::RootContext;
@@ -52,7 +53,7 @@ use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use ymir_vault::VaultService;
 use ymir_verifier::{VerifierTrait, oid4vp_1_0, oid4vp_draft20};
 use ymir_wallet_client::fafnir::{FafnirConfig, FafnirService};
-use ymir_wallet_client::WalletTrait;
+use ymir_wallet_client::{HasWallet, WalletTrait};
 use ymir_crypto::dids::{DidService, DidServiceType};
 use ymir_wallet_client::types::WalletInstance;
 
@@ -77,9 +78,17 @@ impl AuthModule {
         // ===== CONFIG ============================================================================
         let vault = root.vault.clone();
         let db_connection = root.db.clone();
-        let vc_req_config = VCRequesterConfig::from(config);
-        let peer_connector_config = GnapPeerConnectorConfig::from(config);
-        let gatekeeper_config = GnapGateKeeperConfig::from(config);
+        let mut vc_req_config = VCRequesterConfig::from(config);
+        let mut peer_connector_config = GnapPeerConnectorConfig::from(config);
+        let mut gatekeeper_config = GnapGateKeeperConfig::from(config);
+        // The runtime config, when the process installed one (the monolith does).
+        let live = AgentLive::installed();
+        if let Some(live) = live {
+            vc_req_config = vc_req_config.with_live_class_id(live.view(|l| l.class_id.clone()));
+            peer_connector_config =
+                peer_connector_config.with_live_class_id(live.view(|l| l.class_id.clone()));
+            gatekeeper_config = gatekeeper_config.with_live_vcs(live.view(|l| l.vcs_requested.clone()));
+        }
         let core_config = Arc::new(config.clone());
 
         // ===== WALLET ============================================================================
@@ -115,10 +124,11 @@ impl AuthModule {
             Some(gaia_config) => {
                 let issuer_config = oid4vci_1_0::IssuerConfig::from(config);
 
-                let gaia: Arc<dyn GaiaSelfAttesterTrait> = Arc::new(GaiaSelfAttester::new(
-                    gaia_config.clone(),
-                    arc_identity.clone(),
-                ));
+                let mut attester = GaiaSelfAttester::new(gaia_config.clone(), arc_identity.clone());
+                if let Some(live) = live {
+                    attester = attester.with_live_legal_person(live.view(|l| l.legal_person.clone()));
+                }
+                let gaia: Arc<dyn GaiaSelfAttesterTrait> = Arc::new(attester);
 
                 let issuer: Arc<dyn IssuerTrait> = Arc::new(oid4vci_1_0::IssuerService::new(
                     issuer_config,
@@ -182,6 +192,11 @@ impl AuthModule {
     }
 
     /// Onboards this agent's own wallet as a participant; registered by the monolith only.
+    /// This agent's wallet, e.g. to rebind its identity when the certificate changes.
+    pub fn wallet_handle(&self) -> Arc<dyn WalletTrait> {
+        self.core.wallet()
+    }
+
     pub fn self_participant_onboarder(&self) -> SelfParticipantOnboarder {
         SelfParticipantOnboarder::new(self.core.clone(), self.node_identity.clone())
     }

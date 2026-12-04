@@ -22,9 +22,13 @@ use ymir_gnap::grant_request::client::{Client, ClientKey, KeyProof};
 /// Access to the client identity this participant uses with the authority.
 pub trait EntityClientTrait {
     fn client_config(&self) -> &EntityClientConfig;
-    /// Class this participant claims, such as `Provider`.
-    fn get_clas_id(&self) -> &str {
-        &self.client_config().class_id
+    /// Class this participant claims, such as `Provider`; owned, so it may come from the runtime
+    /// config.
+    // fn get_clas_id(&self) -> &str {
+    //     &self.client_config().class_id
+    // }
+    fn get_clas_id(&self) -> String {
+        self.client_config().class_id.clone()
     }
     fn get_display_info(&self) -> Option<&DisplayInfo> {
         self.client_config().display.as_ref()
@@ -38,7 +42,7 @@ pub trait EntityClientTrait {
 
         Ok(Client {
             key: ClientKey::cert(KeyProof::HttpSig, clean_cert),
-            class_id: Some(self.get_clas_id().to_string()),
+            class_id: Some(self.get_clas_id()),
             display: None,
         })
     }

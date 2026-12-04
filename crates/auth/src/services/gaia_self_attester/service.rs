@@ -16,15 +16,18 @@
  */
 
 use crate::services::gaia_self_attester::GaiaSelfAttesterTrait;
+use crate::types::gaia::{CertificateNumber, NotaryNumber};
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
-use common::config::types::GaiaConfig;
+use common::config::types::{GaiaConfig, LegalPersonInfo};
+use ymir_config::live::LiveView;
 use serde_json::Value;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_crypto::jwt::JwtClaims;
+use ymir_gaiax::cert_numbers;
 use ymir_vc::{VcJwtClaimsBuilder, VcPayload};
 use ymir_vc::doc::VcDocumentBuilder;
 use ymir_gaiax::gx_issuer::{GAIA_X_TERMS_HASH, GxIssuerCredSub};
@@ -36,13 +39,25 @@ use ymir_gaiax::vc_types as gx;
 
 /// Gaia-X self-attester over the configured legal person and the wallet identity.
 pub struct GaiaSelfAttester {
-    config: GaiaConfig,
+    // config: GaiaConfig,
+    /// `config.legal_person`, or the runtime one.
+    legal_person: LiveView<Option<LegalPersonInfo>>,
     identity: Arc<RwLock<Identity>>,
 }
 
 impl GaiaSelfAttester {
     pub fn new(config: GaiaConfig, identity: Arc<RwLock<Identity>>) -> GaiaSelfAttester {
-        GaiaSelfAttester { config, identity }
+        // GaiaSelfAttester { config, identity }
+        GaiaSelfAttester {
+            legal_person: LiveView::fixed(Some(config.legal_person)),
+            identity,
+        }
+    }
+
+    /// Reads the legal person from the runtime config.
+    pub fn with_live_legal_person(mut self, legal_person: LiveView<Option<LegalPersonInfo>>) -> Self {
+        self.legal_person = legal_person;
+        self
     }
 }
 
@@ -65,7 +80,10 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
         let identity = self.identity.read().await;
         let holder_did = identity.did().id().to_string();
 
-        let lp = &self.config.legal_person;
+        // let lp = &self.config.legal_person;
+        let lp = self.legal_person.get().ok_or_else(|| {
+            Errors::missing_resource("legal_person", "No Gaia-X legal person configured", None)
+        })?;
         let cred_subj = LegalPersonCredentialSubject {
             id: holder_did,
             gx_registration_number: RegistrationNumberRef {
@@ -95,6 +113,24 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
 
         let value = serde_json::to_value(cred_subj)?;
         Ok(self.build(value, gx::LEGAL_PERSON, false).await)
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err)]
+    async fn certificate_numbers(&self) -> Outcome<Vec<CertificateNumber>> {
+        let identity = self.identity.read().await;
+        let cert = identity.did_doc().first_cert().ok_or_else(|| {
+            Errors::missing_resource(
+                identity.did().id().to_string(),
+                "Your DID document publishes no certificate (x5c)",
+                None,
+            )
+        })?;
+        Ok(cert_numbers::registration_numbers(&cert)
+            .into_iter()
+            .filter_map(|(t, number)| {
+                NotaryNumber::from_vc_type(&t).map(|kind| CertificateNumber { kind, number })
+            })
+            .collect())
     }
 }
 

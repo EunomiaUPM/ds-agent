@@ -18,6 +18,7 @@
 use common::config::services::SsiAuthConfig;
 use ymir_config::traits::CommonConfigTrait;
 use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait, VerifyReqConfigTrait};
+use ymir_config::live::LiveView;
 use ymir_config::types::CommonHostsConfig;
 use ymir_vc::VcRequirement;
 
@@ -25,7 +26,8 @@ use ymir_vc::VcRequirement;
 pub struct GnapGateKeeperConfig {
     hosts: CommonHostsConfig,
     api_path: String,
-    base_vcs: Vec<VcRequirement>,
+    // base_vcs: Vec<VcRequirement>,
+    base_vcs: LiveView<Vec<VcRequirement>>,
 }
 
 impl From<&SsiAuthConfig> for GnapGateKeeperConfig {
@@ -33,7 +35,7 @@ impl From<&SsiAuthConfig> for GnapGateKeeperConfig {
         Self {
             hosts: value.common().hosts().clone(),
             api_path: value.common().get_api_version(),
-            base_vcs: value.get_requested_vcs().to_vec(),
+            base_vcs: LiveView::fixed(value.get_requested_vcs().to_vec()),
         }
     }
 }
@@ -48,7 +50,15 @@ impl GnapGateKeeperConfig {
     pub fn get_api_path(&self) -> &str {
         &self.api_path
     }
-    pub fn base_vcs(&self) -> &[VcRequirement] {
-        &self.base_vcs
+    // pub fn base_vcs(&self) -> &[VcRequirement] {
+    //     &self.base_vcs
+    // }
+    pub fn base_vcs(&self) -> Vec<VcRequirement> {
+        self.base_vcs.get()
+    }
+    /// Reads the requested credentials from the runtime config.
+    pub fn with_live_vcs(mut self, vcs: LiveView<Vec<VcRequirement>>) -> Self {
+        self.base_vcs = vcs;
+        self
     }
 }

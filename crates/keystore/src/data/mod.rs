@@ -15,10 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Repositories and their SeaORM adapter.
+//! The application config, read from memory.
 
 pub mod config;
-pub mod factory;
 pub mod repo;
-pub mod sea_orm;
-pub mod vault;

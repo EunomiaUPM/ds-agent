@@ -16,6 +16,7 @@ import { Route as CatalogRouteRouteImport } from './routes/catalog/route'
 import { Route as ConnectionsRouteRouteImport } from './routes/connections/route'
 import { Route as ContractNegotiationRouteRouteImport } from './routes/contract-negotiation/route'
 import { Route as EventsRouteRouteImport } from './routes/events/route'
+import { Route as HomeRouteImport } from './routes/home'
 import { Route as KeystoreRouteRouteImport } from './routes/keystore/route'
 import { Route as MyCatalogRouteRouteImport } from './routes/my-catalog/route'
 import { Route as ParticipantsRouteRouteImport } from './routes/participants/route'
@@ -115,6 +116,11 @@ const ContractNegotiationRouteRoute =
 const EventsRouteRoute = EventsRouteRouteImport.update({
   id: '/events',
   path: '/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HomeRoute = HomeRouteImport.update({
+  id: '/home',
+  path: '/home',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KeystoreRouteRoute = KeystoreRouteRouteImport.update({
@@ -474,6 +480,7 @@ export interface FileRoutesByFullPath {
   '/participants': typeof ParticipantsRouteRouteWithChildren
   '/transfer-process': typeof TransferProcessRouteRouteWithChildren
   '/wallet': typeof WalletRouteRouteWithChildren
+  '/home': typeof HomeRoute
   '/catalog/$catalogId': typeof CatalogCatalogIdRouteRouteWithChildren
   '/catalog/participant': typeof CatalogParticipantRouteRouteWithChildren
   '/connections/received': typeof ConnectionsReceivedRouteRouteWithChildren
@@ -536,6 +543,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/home': typeof HomeRoute
   '/catalog/participant': typeof CatalogParticipantRouteRouteWithChildren
   '/agreements/$agreementId': typeof AgreementsAgreementIdRoute
   '/authority/new': typeof AuthorityNewRoute
@@ -604,6 +612,7 @@ export interface FileRoutesById {
   '/participants': typeof ParticipantsRouteRouteWithChildren
   '/transfer-process': typeof TransferProcessRouteRouteWithChildren
   '/wallet': typeof WalletRouteRouteWithChildren
+  '/home': typeof HomeRoute
   '/catalog/$catalogId': typeof CatalogCatalogIdRouteRouteWithChildren
   '/catalog/participant': typeof CatalogParticipantRouteRouteWithChildren
   '/connections/received': typeof ConnectionsReceivedRouteRouteWithChildren
@@ -679,6 +688,7 @@ export interface FileRouteTypes {
     | '/participants'
     | '/transfer-process'
     | '/wallet'
+    | '/home'
     | '/catalog/$catalogId'
     | '/catalog/participant'
     | '/connections/received'
@@ -741,6 +751,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/home'
     | '/catalog/participant'
     | '/agreements/$agreementId'
     | '/authority/new'
@@ -808,6 +819,7 @@ export interface FileRouteTypes {
     | '/participants'
     | '/transfer-process'
     | '/wallet'
+    | '/home'
     | '/catalog/$catalogId'
     | '/catalog/participant'
     | '/connections/received'
@@ -882,6 +894,7 @@ export interface RootRouteChildren {
   ParticipantsRouteRoute: typeof ParticipantsRouteRouteWithChildren
   TransferProcessRouteRoute: typeof TransferProcessRouteRouteWithChildren
   WalletRouteRoute: typeof WalletRouteRouteWithChildren
+  HomeRoute: typeof HomeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -933,6 +946,13 @@ declare module '@tanstack/react-router' {
       path: '/events'
       fullPath: '/events'
       preLoaderRoute: typeof EventsRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/home': {
+      id: '/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof HomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/keystore': {
@@ -1717,6 +1737,7 @@ const rootRouteChildren: RootRouteChildren = {
   ParticipantsRouteRoute: ParticipantsRouteRouteWithChildren,
   TransferProcessRouteRoute: TransferProcessRouteRouteWithChildren,
   WalletRouteRoute: WalletRouteRouteWithChildren,
+  HomeRoute: HomeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

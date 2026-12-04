@@ -15,9 +15,50 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The keystore as a module.
+//! The keystore as a module: `ymir-keystore` plus the application config under `/config`.
 
-mod composition;
-pub mod context;
+use std::sync::Arc;
 
-pub use composition::KeystoreModule;
+use crate::data::config::ConfigPassthroughRepo;
+use crate::http::config::ConfigRouter;
+use crate::services::config::config::ConfigStoreImpl;
+use common::config::ApplicationConfig;
+use common::routes::keystore as routes;
+use sea_orm_migration::MigrationTrait;
+use events::EventSinkTrait;
+use ymir_keystore::{ParameterStore, SecretStore};
+use ymir_module_loader::root_context::RootContext;
+
+/// Builds ymir's keystore module with this agent's config passthrough.
+pub struct KeystoreModule;
+
+impl KeystoreModule {
+    /// Parameters and secrets under `{api}/keystore`, and the config under `{api}/keystore/config`.
+    pub fn compose(
+        config: &ApplicationConfig,
+        root: &RootContext,
+        events: Arc<dyn EventSinkTrait>,
+    ) -> ymir_keystore::KeystoreModule {
+        let config_svc = Arc::new(ConfigStoreImpl::new(Arc::new(ConfigPassthroughRepo::new(
+            Arc::new(config.clone()),
+        ))));
+        ymir_keystore::KeystoreModule::compose(config, root, events)
+            .with_routes(routes::config::PREFIX, ConfigRouter::new(config_svc).router())
+    }
+
+    /// Parameter and secret stores alone, for crates that read the keystore in-process.
+    pub fn build_stores(
+        root: &RootContext,
+        events: Arc<dyn EventSinkTrait>,
+    ) -> (
+        Arc<dyn ParameterStore<serde_json::Value>>,
+        Arc<dyn SecretStore>,
+    ) {
+        ymir_keystore::KeystoreModule::build_stores(root, events)
+    }
+
+    /// Static, so the hosting agent's migrator can list them.
+    pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+        ymir_keystore::KeystoreModule::migrations()
+    }
+}

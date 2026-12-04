@@ -15,25 +15,18 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Keystore: versioned parameters and secrets used by connectors and services.
+//! Keystore: `ymir-keystore` (versioned parameters and secrets, per user and of the system) plus
+//! this agent's application config, served read-only under `{api}/keystore/config`.
 //!
-//! Secrets live in the database, or in Vault when a real Vault is configured. Other crates read
-//! them in-process through [`SecretStore`] and [`ParameterStore`]; [`KeystoreModule`] also serves
-//! them, together with the application config, under `{api}/keystore`.
-//!
-//! Modules: [`entities`] (keys, entries, versions, secret values), [`services`], [`data`],
-//! [`http`], [`setup`].
+//! Modules: [`data`], [`services`], [`http`] (the config) and [`setup`].
 
 pub mod data;
-pub mod entities;
 pub mod http;
 pub mod services;
 pub mod setup;
 
-pub use data::sea_orm::migrations::get_keystore_migrations;
-pub use entities::entry::{Entry, SecretEntry};
-pub use entities::key::{Key, KeyPrefix};
-pub use entities::secret_value::SecretValue;
-pub use services::parameters::ParameterStore;
-pub use services::secrets::SecretStore;
 pub use setup::KeystoreModule;
+pub use ymir_keystore::{
+    Entry, Key, KeyPrefix, ParameterStore, SecretEntry, SecretStore, SecretValue, entities,
+    get_keystore_migrations,
+};

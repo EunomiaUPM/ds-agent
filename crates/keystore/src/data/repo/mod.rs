@@ -15,8 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Repository ports and their errors.
+//! Repository port of the application config.
 
 pub mod config;
-pub mod parameters;
-pub mod secrets;

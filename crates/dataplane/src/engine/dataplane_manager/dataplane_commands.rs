@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use common::config::live::AgentLive;
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactoryTrait;
 use crate::engine::dataplane_manager::dataplane_runtime::{
@@ -176,7 +177,12 @@ pub trait DataplaneCommandStateMachine: Send + Sync {
     async fn configure_driver(&self, context: DataplaneContext) -> Outcome<DataplaneContext> {
         let driver = self.driver_factory().get_or_create_driver(&context)?;
         let mut context = driver.proxy_configurator.configure_proxy(&context).await?;
-        let default_retries = self.transfer_config().proxy_max_retries();
+        // let default_retries = self.transfer_config().proxy_max_retries();
+        // The runtime value when the process installed one, else the config file's. Read here and
+        // not passed in: the four handlers are built far from the composition.
+        let default_retries = AgentLive::current()
+            .map(|live| live.proxy_max_retries)
+            .unwrap_or_else(|| self.transfer_config().proxy_max_retries());
         let delivery_policy = match context.connector_instance() {
             Some(connector) => {
                 let lifetime = connector.interaction.lifetime();

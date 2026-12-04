@@ -23,6 +23,8 @@ use crate::data::config::ConfigPassthroughRepo;
 use crate::http::config::ConfigRouter;
 use crate::services::config::config::ConfigStoreImpl;
 use common::config::ApplicationConfig;
+use common::config::live::AgentLive;
+use ymir_keystore::LiveConfig;
 use common::routes::keystore as routes;
 use sea_orm_migration::MigrationTrait;
 use events::EventSinkTrait;
@@ -33,7 +35,8 @@ use ymir_module_loader::root_context::RootContext;
 pub struct KeystoreModule;
 
 impl KeystoreModule {
-    /// Parameters and secrets under `{api}/keystore`, and the config under `{api}/keystore/config`.
+    /// Parameters and secrets under `{api}/keystore`, the config under `{api}/keystore/config` and
+    /// the runtime config under `{api}/keystore/live`.
     pub fn compose(
         config: &ApplicationConfig,
         root: &RootContext,
@@ -42,8 +45,16 @@ impl KeystoreModule {
         let config_svc = Arc::new(ConfigStoreImpl::new(Arc::new(ConfigPassthroughRepo::new(
             Arc::new(config.clone()),
         ))));
-        ymir_keystore::KeystoreModule::compose(config, root, events)
-            .with_routes(routes::config::PREFIX, ConfigRouter::new(config_svc).router())
+        let module = ymir_keystore::KeystoreModule::compose(config, root, events)
+            .with_routes(routes::config::PREFIX, ConfigRouter::new(config_svc).router());
+        // The runtime config, when the process installed one (the monolith does).
+        match AgentLive::installed() {
+            Some(live) => {
+                let live = LiveConfig::new(live, module.parameter_store(), AgentLive::validate);
+                module.with_routes(ymir_keystore::routes::live::PREFIX, live.router())
+            }
+            None => module,
+        }
     }
 
     /// Parameter and secret stores alone, for crates that read the keystore in-process.

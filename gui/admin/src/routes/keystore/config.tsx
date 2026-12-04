@@ -10,6 +10,7 @@ import { Badge } from "@eunomia/ui";
 import { Input } from "@eunomia/ui";
 import { cn } from "@eunomia/ui";
 import { toast } from "sonner";
+import { RuntimeSettings } from "../../components/keystore/RuntimeSettings";
 import { useState, useMemo } from "react";
 import {
   Server,
@@ -936,6 +937,9 @@ const KeystoreConfig = () => {
 
   return (
     <div className="w-full space-y-6">
+      {/* 0. What changes without a restart */}
+      <RuntimeSettings />
+
       {/* 1. Metric Stat Cards */}
       <MetricsOverview cfg={cfg} />
 

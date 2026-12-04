@@ -24,6 +24,8 @@ use axum::Router;
 use bff::BffModule;
 use catalog_agent::setup::{CatalogAgentModule, CatalogPorts};
 use common::config::ApplicationConfig;
+use common::config::live::AgentLive;
+use keystore::LiveConfig;
 use common::facades::AuthPorts;
 use common::public_refs::PublicResolverTrait;
 use events::setup::EventsModule;
@@ -59,6 +61,12 @@ impl MonolithModule {
     pub async fn compose(config: &ApplicationConfig, root: &RootContext) -> Outcome<Self> {
         let events = EventsModule::try_compose(root)?;
         let sink = events.event_sink();
+        // The runtime config first: the saved one, else the file's; the modules read it from here.
+        let (parameters, _) = KeystoreModule::build_stores(root, sink.clone());
+        let from_file = AgentLive::from_config(config)?;
+        AgentLive::install(
+            LiveConfig::saved_or(&*parameters, AgentLive::validate, from_file).await,
+        );
         let auth = AuthModule::compose(config.ssi_auth()?, root, sink.clone()).await?;
         let auth_ports = auth.local_ports();
         let self_participant = auth.self_participant_onboarder();

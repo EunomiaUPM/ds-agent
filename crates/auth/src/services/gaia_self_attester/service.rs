@@ -19,7 +19,8 @@ use crate::services::gaia_self_attester::GaiaSelfAttesterTrait;
 use crate::types::gaia::{CertificateNumber, NotaryNumber};
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
-use common::config::types::GaiaConfig;
+use common::config::types::{GaiaConfig, LegalPersonInfo};
+use ymir_config::live::LiveView;
 use serde_json::Value;
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -38,13 +39,25 @@ use ymir_gaiax::vc_types as gx;
 
 /// Gaia-X self-attester over the configured legal person and the wallet identity.
 pub struct GaiaSelfAttester {
-    config: GaiaConfig,
+    // config: GaiaConfig,
+    /// `config.legal_person`, or the runtime one.
+    legal_person: LiveView<Option<LegalPersonInfo>>,
     identity: Arc<RwLock<Identity>>,
 }
 
 impl GaiaSelfAttester {
     pub fn new(config: GaiaConfig, identity: Arc<RwLock<Identity>>) -> GaiaSelfAttester {
-        GaiaSelfAttester { config, identity }
+        // GaiaSelfAttester { config, identity }
+        GaiaSelfAttester {
+            legal_person: LiveView::fixed(Some(config.legal_person)),
+            identity,
+        }
+    }
+
+    /// Reads the legal person from the runtime config.
+    pub fn with_live_legal_person(mut self, legal_person: LiveView<Option<LegalPersonInfo>>) -> Self {
+        self.legal_person = legal_person;
+        self
     }
 }
 
@@ -67,7 +80,10 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
         let identity = self.identity.read().await;
         let holder_did = identity.did().id().to_string();
 
-        let lp = &self.config.legal_person;
+        // let lp = &self.config.legal_person;
+        let lp = self.legal_person.get().ok_or_else(|| {
+            Errors::missing_resource("legal_person", "No Gaia-X legal person configured", None)
+        })?;
         let cred_subj = LegalPersonCredentialSubject {
             id: holder_did,
             gx_registration_number: RegistrationNumberRef {

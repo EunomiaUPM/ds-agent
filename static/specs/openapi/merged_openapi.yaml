@@ -1264,6 +1264,63 @@ paths:
           $ref: '#/components/responses/InternalServerError'
       security:
       - bearerAuth: []
+  /api/v1/keystore/live:
+    get:
+      tags:
+      - Keystore Config
+      operationId: getRuntimeConfig
+      summary: Settings that change without a restart
+      description: |
+        The values in use and, once saved, their version. Saved as the system parameter
+        `/config/live`; until then, the config file's. Root only.
+      responses:
+        '200':
+          description: The runtime settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeystoreLiveConfigView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - Keystore Config
+      operationId: putRuntimeConfig
+      summary: Change the settings that apply without a restart
+      description: |
+        The whole value is validated, saved (audited like any parameter) and applied at once.
+        `expectedVersion` is the version it replaces, absent the first time. Root only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeystoreLiveConfigEdit'
+      responses:
+        '200':
+          description: The settings now in use
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeystoreLiveConfigView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security:
+      - bearerAuth: []
   /api/v1/keystore/config:
     get:
       tags:
@@ -13559,6 +13616,54 @@ components:
           type:
           - string
           - 'null'
+    KeystoreLiveConfig:
+      type: object
+      description: What changes at runtime in the monolith; the rest of the config needs a restart.
+      required:
+      - vcs_requested
+      - class_id
+      - proxy_max_retries
+      properties:
+        vcs_requested:
+          type: array
+          description: Credentials asked to peers, as `ssi_auth.verify_req_config.vcs_requested`
+          items: {}
+        class_id:
+          type: string
+          description: Class this participant claims as a GNAP client
+        legal_person:
+          type:
+          - object
+          - 'null'
+          description: Gaia-X legal person, as `ssi_auth.gaia_config.legal_person`; null without Gaia-X
+        proxy_max_retries:
+          type: integer
+          minimum: 0
+          description: Default retries of the dataplane proxy
+    KeystoreLiveConfigEdit:
+      type: object
+      required:
+      - value
+      properties:
+        value:
+          $ref: '#/components/schemas/KeystoreLiveConfig'
+        expectedVersion:
+          type:
+          - integer
+          - 'null'
+          description: Version it replaces; absent or null the first time
+    KeystoreLiveConfigView:
+      type: object
+      required:
+      - value
+      properties:
+        value:
+          $ref: '#/components/schemas/KeystoreLiveConfig'
+        version:
+          type:
+          - integer
+          - 'null'
+          description: Null while the values are still the config file's
     KeystoreNewParameterCommand:
       type: object
       required:

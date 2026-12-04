@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::types::gaia::CertificateNumber;
 use async_trait::async_trait;
 use ymir_core::errors::Outcome;
 use ymir_crypto::jwt::JwtClaims;
@@ -29,4 +30,6 @@ pub trait GaiaSelfAttesterTrait: Send + Sync + 'static {
     /// Legal person credential, from the configured company data, linked to the subject of its
     /// registration number credential.
     async fn generate_legal_person(&self, registration_number: &str) -> Outcome<JwtClaims<VcPayload>>;
+    /// The registration numbers in the certificate of the wallet identity (`x5c` of its DID).
+    async fn certificate_numbers(&self) -> Outcome<Vec<CertificateNumber>>;
 }

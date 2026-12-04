@@ -649,7 +649,31 @@ const RegistrationDialog = ({
   const [number, setNumber] = useState("");
   const [url, setUrl] = useState(NOTARY_LAB);
   const [isSending, setIsSending] = useState(false);
+  const [isReadingCert, setIsReadingCert] = useState(false);
   const ready = number.trim() !== "" && url.trim() !== "";
+
+  /** Fills the number from the organizationIdentifier of our certificate. */
+  const fromCertificate = async () => {
+    setIsReadingCert(true);
+    try {
+      const found = await request<Array<{ kind: string; number: string }>>("/gaia/notary/certificate");
+      const match = found.find((n) => n.kind === kind) ?? found[0];
+      if (!match) {
+        toast.error("Your certificate has no registration number");
+        return;
+      }
+      if (match.kind !== kind) {
+        const label = NOTARY_NUMBERS.find((n) => n.kind === match.kind)?.label ?? match.kind;
+        toast.info(`Your certificate has no ${NOTARY_NUMBERS.find((n) => n.kind === kind)?.label}; using its ${label}`);
+        setKind(match.kind);
+      }
+      setNumber(match.number);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "The certificate could not be read");
+    } finally {
+      setIsReadingCert(false);
+    }
+  };
 
   const send = async () => {
     setIsSending(true);
@@ -724,6 +748,11 @@ const RegistrationDialog = ({
                 onChange={(e) => setNumber(e.target.value)}
                 placeholder={NOTARY_NUMBERS.find((n) => n.kind === kind)?.placeholder}
               />
+              <div>
+                <MinorAction onClick={fromCertificate} disabled={isReadingCert}>
+                  From my certificate
+                </MinorAction>
+              </div>
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">

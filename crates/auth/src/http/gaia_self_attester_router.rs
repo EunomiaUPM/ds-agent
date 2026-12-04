@@ -29,8 +29,8 @@ use ymir_core::types::oauth::UserInfo;
 use ymir_wallet_client::types::OidcUri;
 
 use crate::types::gaia::{
-    ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome, DispatcherPresent,
-    DispatcherQuery, NotaryForm,
+    CertificateNumber, ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome,
+    DispatcherPresent, DispatcherQuery, NotaryForm,
 };
 use crate::types::response::ResolvedPresentation;
 
@@ -54,6 +54,7 @@ impl GaiaSelfAttesterRouter {
             .route(gaia::GENERATE, post(Self::generate))
             .route(gaia::COMPLIANCE, post(Self::compliance))
             .route(gaia::NOTARY, post(Self::notary))
+            .route(gaia::NOTARY_CERTIFICATE, get(Self::certificate_numbers))
             .route(gaia::DISPATCHER, post(Self::dispatcher))
             .route(gaia::DISPATCHER_RESOLVE, post(Self::resolve_dispatcher))
             .route(gaia::DISPATCHER_EXTENSIONS, get(Self::dispatcher_extensions))
@@ -86,6 +87,13 @@ impl GaiaSelfAttesterRouter {
         Json(form): Json<NotaryForm>,
     ) -> AppResult<Json<vc::Model>> {
         Ok(Json(gaia.request_notary(&user, form).await?))
+    }
+
+    async fn certificate_numbers(
+        State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
+        user: UserInfo,
+    ) -> AppResult<Json<Vec<CertificateNumber>>> {
+        Ok(Json(gaia.certificate_numbers(&user).await?))
     }
 
     async fn dispatcher_extensions(

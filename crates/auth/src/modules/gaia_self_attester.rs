@@ -18,8 +18,8 @@
 use crate::services::{HasEventSink, HasGaiaSelfAttester};
 use crate::types::events::AuthEvents;
 use crate::types::gaia::{
-    ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome, DispatcherPresent,
-    NotaryForm,
+    CertificateNumber, ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome,
+    DispatcherPresent, NotaryForm,
 };
 use crate::types::response::{ResolvedPresentation, VerifierCheck};
 use async_trait::async_trait;
@@ -98,6 +98,13 @@ pub trait GaiaSelfAttesterModule:
         let stored = self.wallet().request_compliance(&request).await?;
         self.compliance_event(&stored).await;
         Ok(stored)
+    }
+
+    /// The numbers in this participant's certificate, to fill the notary form.
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn certificate_numbers(&self, user: &UserInfo) -> Outcome<Vec<CertificateNumber>> {
+        user.require_root()?;
+        self.gaia().certificate_numbers().await
     }
 
     /// A registration number credential from the Gaia-X Notary at `form.url`, stored in the wallet.

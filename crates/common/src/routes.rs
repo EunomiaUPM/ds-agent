@@ -108,6 +108,8 @@ pub mod auth {
         pub const GENERATE: &str = "/generate";
         pub const COMPLIANCE: &str = "/compliance";
         pub const NOTARY: &str = "/notary";
+        /// Numbers of the own certificate, to fill the notary form.
+        pub const NOTARY_CERTIFICATE: &str = "/notary/certificate";
         pub const DISPATCHER: &str = "/dispatcher";
         pub const DISPATCHER_RESOLVE: &str = "/dispatcher/resolve";
         pub const DISPATCHER_EXTENSIONS: &str = "/dispatcher/extensions";

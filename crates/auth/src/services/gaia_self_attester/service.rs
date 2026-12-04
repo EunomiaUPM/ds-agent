@@ -16,6 +16,7 @@
  */
 
 use crate::services::gaia_self_attester::GaiaSelfAttesterTrait;
+use crate::types::gaia::{CertificateNumber, NotaryNumber};
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
 use common::config::types::GaiaConfig;
@@ -23,8 +24,9 @@ use serde_json::Value;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_crypto::jwt::JwtClaims;
+use ymir_gaiax::cert_numbers;
 use ymir_vc::{VcJwtClaimsBuilder, VcPayload};
 use ymir_vc::doc::VcDocumentBuilder;
 use ymir_gaiax::gx_issuer::{GAIA_X_TERMS_HASH, GxIssuerCredSub};
@@ -95,6 +97,24 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
 
         let value = serde_json::to_value(cred_subj)?;
         Ok(self.build(value, gx::LEGAL_PERSON, false).await)
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err)]
+    async fn certificate_numbers(&self) -> Outcome<Vec<CertificateNumber>> {
+        let identity = self.identity.read().await;
+        let cert = identity.did_doc().first_cert().ok_or_else(|| {
+            Errors::missing_resource(
+                identity.did().id().to_string(),
+                "Your DID document publishes no certificate (x5c)",
+                None,
+            )
+        })?;
+        Ok(cert_numbers::registration_numbers(&cert)
+            .into_iter()
+            .filter_map(|(t, number)| {
+                NotaryNumber::from_vc_type(&t).map(|kind| CertificateNumber { kind, number })
+            })
+            .collect())
     }
 }
 

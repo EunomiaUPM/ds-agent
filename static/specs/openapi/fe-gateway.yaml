@@ -4348,6 +4348,33 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /gaia/notary/certificate:
+    get:
+      tags:
+      - Gaia
+      operationId: listGaiaCertificateNumbers
+      summary: Registration numbers in this participant's certificate
+      description: |
+        Read from the organizationIdentifier (ETSI EN 319 412-1) of the certificate published as
+        x5c in the wallet DID, to fill the notary form. Only the kinds a Notary checks; EORI is
+        never in a certificate. Root only.
+      responses:
+        '200':
+          description: The numbers found, possibly none
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GaiaCertificateNumber'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /gaia/dispatcher/extensions:
     get:
       tags:
@@ -13045,6 +13072,25 @@ components:
         vcid:
           type: string
           description: Id of the credential to issue; a new urn:uuid when absent
+    GaiaCertificateNumber:
+      type: object
+      required:
+      - kind
+      - number
+      properties:
+        kind:
+          type: string
+          enum:
+          - vat-id
+          - lei-code
+          - eori
+          - tax-id
+          - country-company-number
+        number:
+          type: string
+          description: As the Notary expects it in its path
+          examples:
+          - ESQ2818015F
     GaiaDispatcherExtension:
       type: object
       required:

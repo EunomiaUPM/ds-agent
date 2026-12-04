@@ -18,6 +18,8 @@
 //! Requests and answers of the Gaia-X compliance actions.
 
 use serde::{Deserialize, Serialize};
+use ymir_gaiax::vc_types as gx;
+use ymir_vc::VcType;
 use ymir_wallet_client::types::PresentationChoice;
 
 /// A Gaia-X compliance service to POST the presentation to, and the id of the credential to issue.
@@ -49,7 +51,31 @@ pub enum NotaryNumber {
     CountryCompanyNumber,
 }
 
+/// A number read from this participant's certificate, to fill the notary form.
+#[derive(Deserialize, Serialize, Debug, Clone)]
+pub struct CertificateNumber {
+    pub kind: NotaryNumber,
+    pub number: String,
+}
+
 impl NotaryNumber {
+    /// The notary path for a Gaia-X registration number type, if a notary checks it.
+    pub fn from_vc_type(vc_type: &VcType) -> Option<Self> {
+        if *vc_type == gx::VAT_ID {
+            Some(NotaryNumber::VatId)
+        } else if *vc_type == gx::LEI_CODE {
+            Some(NotaryNumber::LeiCode)
+        } else if *vc_type == gx::EORI {
+            Some(NotaryNumber::Eori)
+        } else if *vc_type == gx::TAX_ID {
+            Some(NotaryNumber::TaxId)
+        } else if *vc_type == gx::COUNTRY_COMPANY_NUMBER {
+            Some(NotaryNumber::CountryCompanyNumber)
+        } else {
+            None
+        }
+    }
+
     pub fn path(&self) -> &'static str {
         match self {
             NotaryNumber::VatId => "vat-id",

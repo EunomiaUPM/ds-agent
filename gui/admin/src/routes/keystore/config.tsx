@@ -11,6 +11,7 @@ import { Input } from "@eunomia/ui";
 import { cn } from "@eunomia/ui";
 import { toast } from "sonner";
 import { RuntimeSettings } from "../../components/keystore/RuntimeSettings";
+import { IdentityCertificateCard } from "../../components/keystore/IdentityCertificate";
 import { useState, useMemo } from "react";
 import {
   Server,
@@ -937,7 +938,8 @@ const KeystoreConfig = () => {
 
   return (
     <div className="w-full space-y-6">
-      {/* 0. What changes without a restart */}
+      {/* 0. The certificate in use, and what changes without a restart */}
+      <IdentityCertificateCard />
       <RuntimeSettings />
 
       {/* 1. Metric Stat Cards */}

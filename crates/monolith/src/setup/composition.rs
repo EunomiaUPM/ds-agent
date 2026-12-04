@@ -25,7 +25,7 @@ use bff::BffModule;
 use catalog_agent::setup::{CatalogAgentModule, CatalogPorts};
 use common::config::ApplicationConfig;
 use common::config::live::AgentLive;
-use keystore::LiveConfig;
+use keystore::{IDENTITY_KEY, KeystoreListener, LiveConfig};
 use common::facades::AuthPorts;
 use common::public_refs::PublicResolverTrait;
 use events::setup::EventsModule;
@@ -69,6 +69,12 @@ impl MonolithModule {
         );
         let auth = AuthModule::compose(config.ssi_auth()?, root, sink.clone()).await?;
         let auth_ports = auth.local_ports();
+        // When the certificate changes (`{api}/keystore/identity`), the wallet takes the new key.
+        let wallet = auth.wallet_handle();
+        let rebind = KeystoreListener::new("identity-rebind", events.event_bus(), IDENTITY_KEY, move || {
+            let wallet = wallet.clone();
+            async move { wallet.rebind_identity().await }
+        });
         let self_participant = auth.self_participant_onboarder();
         let transfer_guard = Arc::new(connector::LateBoundTransferGuard::new());
         let catalog_ports =
@@ -113,7 +119,11 @@ impl MonolithModule {
             ))
             .register(events)
             .register(BffModule::compose(config.gateway()?, root).without_root())
-            .register(KeystoreModule::compose(config, root, sink));
+            .register(
+                KeystoreModule::compose(config, root, sink)
+                    .with_identity()
+                    .with_listener(rebind),
+            );
         let api_base = config.common().get_api_version();
         Ok(Self {
             modules,

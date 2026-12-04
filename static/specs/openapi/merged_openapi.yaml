@@ -1264,6 +1264,84 @@ paths:
           $ref: '#/components/responses/InternalServerError'
       security:
       - bearerAuth: []
+  /api/v1/keystore/identity/certificate:
+    get:
+      tags:
+      - Keystore Config
+      operationId: getIdentityCertificate
+      summary: The certificate this agent uses
+      description: Subject, issuer, validity, fingerprint and whether it is one of the example certificates
+        of the repos. Root only.
+      responses:
+        '200':
+          description: The certificate in use
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeystoreCertificateInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - Keystore Config
+      operationId: putIdentityCertificate
+      summary: Replace the certificate and its private key
+      description: |
+        Both in PEM. The agent checks that the certificate holds this key and is valid now, writes
+        them where the boot loaded the old ones (VAULT_APP_CERT, VAULT_APP_PRIV_KEY) and records the
+        change as the system parameter /identity/certificate; on its audit event the wallet gets a
+        new key and a DID over it. Root only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeystoreCertificateUpload'
+      responses:
+        '200':
+          description: The certificate now in use
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeystoreCertificateInfo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security:
+      - bearerAuth: []
+  /api/v1/keystore/identity/certificate/keep-test:
+    post:
+      tags:
+      - Keystore Config
+      operationId: keepTestCertificate
+      summary: Keep the test certificate
+      description: The console stops asking to replace it. Root only.
+      responses:
+        '200':
+          description: The certificate in use
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeystoreCertificateInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      security:
+      - bearerAuth: []
   /api/v1/keystore/live:
     get:
       tags:
@@ -13554,6 +13632,58 @@ components:
           type:
           - object
           - 'null'
+    KeystoreCertificateInfo:
+      type: object
+      required:
+      - subject
+      - issuer
+      - fingerprint
+      - selfSigned
+      - isTest
+      - testKept
+      properties:
+        subject:
+          type: string
+        issuer:
+          type: string
+        notBefore:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        notAfter:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        fingerprint:
+          type: string
+          description: SHA-256 of the DER, base64url
+        organizationIdentifier:
+          type:
+          - string
+          - 'null'
+          description: ETSI EN 319 412-1 legal person identifier, e.g. VATES-B12345678
+        selfSigned:
+          type: boolean
+        isTest:
+          type: boolean
+          description: One of the example certificates of the repos
+        testKept:
+          type: boolean
+          description: The root chose to keep the test certificate
+    KeystoreCertificateUpload:
+      type: object
+      required:
+      - certificate
+      - privateKey
+      properties:
+        certificate:
+          type: string
+          description: PEM certificate
+        privateKey:
+          type: string
+          description: Its PEM private key; never returned
     KeystoreEditParameterCommand:
       type: object
       required:

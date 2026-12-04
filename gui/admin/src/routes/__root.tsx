@@ -16,6 +16,7 @@ import {
   UNAUTHORIZED_EVENT,
 } from "@eunomia/ui";
 import { AppSidebar } from "shared/src/components/AppSidebar";
+import { TestCertificateBanner } from "../components/keystore/IdentityCertificate";
 import { Header } from "shared/src/components/header";
 import { LiveProvider } from "@eunomia/ui/events";
 import { EVENT_INVALIDATIONS, liveEventsUrl } from "shared/src/lib/eventTopics";
@@ -89,6 +90,7 @@ function RootComponent() {
           <SidebarInset>
             <Header user={user} onSignOut={signOut} />
             <div className="flex flex-1 flex-col gap-4 px-3 pt-1 pb-4 items-start justify-start w-full h-full min-w-0">
+              <TestCertificateBanner />
               <Outlet />
             </div>
           </SidebarInset>

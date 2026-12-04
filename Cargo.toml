@@ -95,24 +95,24 @@ rudof_rdf = { version = "0.3.35", default-features = false }
 oxrdf = "0.3.5"
 oxttl = "0.2.5"
 oxrdfxml = "0.2.5"
-ymir-core = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["axum", "client", "sea-orm"] }
-ymir-crypto = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["client", "sea-orm"] }
-ymir-vc = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["client", "sea-orm"] }
-ymir-oid4vc = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["sea-orm"] }
-ymir-gnap = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["sea-orm"] }
-ymir-gaiax = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868" }
-ymir-config = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868" }
-ymir-http = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["grpc"] }
-ymir-data = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868" }
-ymir-vault = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868" }
-ymir-oauth = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["grpc"] }
-ymir-module-loader = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["grpc", "redis"] }
-ymir-boot = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["grpc", "redis"] }
-ymir-issuer = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868" }
-ymir-verifier = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868" }
-ymir-wallet-client = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["sea-orm"] }
-ymir-keystore = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868" }
-events = { package = "ymir-events", git = "https://github.com/EunomiaUPM/ymir.git", rev = "3e3453e8eaa114b942b8b0916d3ea58ebbc37868", features = ["kafka"] }
+ymir-core = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["axum", "client", "sea-orm"] }
+ymir-crypto = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["client", "sea-orm"] }
+ymir-vc = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["client", "sea-orm"] }
+ymir-oid4vc = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["sea-orm"] }
+ymir-gnap = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["sea-orm"] }
+ymir-gaiax = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1" }
+ymir-config = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1" }
+ymir-http = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["grpc"] }
+ymir-data = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1" }
+ymir-vault = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1" }
+ymir-oauth = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["grpc"] }
+ymir-module-loader = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["grpc", "redis"] }
+ymir-boot = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["grpc", "redis"] }
+ymir-issuer = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1" }
+ymir-verifier = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1" }
+ymir-wallet-client = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["sea-orm"] }
+ymir-keystore = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1" }
+events = { package = "ymir-events", git = "https://github.com/EunomiaUPM/ymir.git", rev = "2c109d809cbf7a05ca1c1fbc30d0c6a9fa0643a1", features = ["kafka"] }
 # Local ymir: a [patch] with every ymir crate used (see ymir's README).
 #events = { package = "ymir-events", path = "../ymir/crates/ymir-events", features = ["kafka"] }
 #ymir = {git = "https://github.com/EunomiaUPM/ymir.git", tag = "v0.8.6"}

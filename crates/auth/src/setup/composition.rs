@@ -53,7 +53,7 @@ use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use ymir_vault::VaultService;
 use ymir_verifier::{VerifierTrait, oid4vp_1_0, oid4vp_draft20};
 use ymir_wallet_client::fafnir::{FafnirConfig, FafnirService};
-use ymir_wallet_client::WalletTrait;
+use ymir_wallet_client::{HasWallet, WalletTrait};
 use ymir_crypto::dids::{DidService, DidServiceType};
 use ymir_wallet_client::types::WalletInstance;
 
@@ -192,6 +192,11 @@ impl AuthModule {
     }
 
     /// Onboards this agent's own wallet as a participant; registered by the monolith only.
+    /// This agent's wallet, e.g. to rebind its identity when the certificate changes.
+    pub fn wallet_handle(&self) -> Arc<dyn WalletTrait> {
+        self.core.wallet()
+    }
+
     pub fn self_participant_onboarder(&self) -> SelfParticipantOnboarder {
         SelfParticipantOnboarder::new(self.core.clone(), self.node_identity.clone())
     }

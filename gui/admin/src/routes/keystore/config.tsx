@@ -846,7 +846,8 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
 // MAIN COMPONENT
 // =============================================================================
 
-const KeystoreConfig = () => {
+/** Everything the agent runs with, read-only. */
+const AllConfiguration = () => {
   const queryClient = useQueryClient();
   const { data: response, isLoading, error, refetch, isFetching } = useGetApplicationConfig();
 
@@ -938,10 +939,6 @@ const KeystoreConfig = () => {
 
   return (
     <div className="w-full space-y-6">
-      {/* 0. The certificate in use, and what changes without a restart */}
-      <IdentityCertificateCard />
-      <RuntimeSettings />
-
       {/* 1. Metric Stat Cards */}
       <MetricsOverview cfg={cfg} />
 
@@ -1139,6 +1136,45 @@ const KeystoreConfig = () => {
               defaultExpanded={allExpanded}
             />
           ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+type ConfigView = "all" | "live";
+
+/** Config: everything the agent runs with, or only what changes without a restart. */
+const KeystoreConfig = () => {
+  const [view, setView] = useState<ConfigView>("all");
+  const options: Array<{ id: ConfigView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: "all", label: "All configuration", icon: ListTree },
+    { id: "live", label: "Live", icon: SlidersHorizontal },
+  ];
+  return (
+    <div className="w-full space-y-4">
+      <div className="inline-flex rounded-xl border border-ink/10 bg-card/60 p-1 gap-1">
+        {options.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setView(id)}
+            className={cn(
+              "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors",
+              view === id ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:bg-ink/5",
+            )}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "all" ? (
+        <AllConfiguration />
+      ) : (
+        <div className="space-y-4">
+          <IdentityCertificateCard />
+          <RuntimeSettings />
         </div>
       )}
     </div>

@@ -22,11 +22,11 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use ymir_core::errors::NotFoundExt;
-use ymir_oauth::{Owner, OwnerScope};
-use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
-use ymir_data::query::QueryFilter;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
+use ymir_oauth::{Owner, OwnerScope};
 
 use crate::entities::errors::CatalogErrors;
 use crate::entities::filters::PolicyTemplateFilter;
@@ -47,13 +47,19 @@ impl PolicyTemplateService {
     }
 
     /// Loads the pieces below what the library holds, one query per level.
-    async fn descend(&self, library: &mut TemplateLibrary, mut level: Vec<PolicyTemplateDto>) -> Outcome<()> {
+    async fn descend(
+        &self,
+        library: &mut TemplateLibrary,
+        mut level: Vec<PolicyTemplateDto>,
+    ) -> Outcome<()> {
         let repo = self.ctx.repos.policy_template_repo();
         let mut seen: HashSet<String> = HashSet::new();
         for _ in 0..=CompositionResolver::MAX_DEPTH {
             let mut keys = Vec::new();
             for template in &level {
-                for (reference, _) in CompositionResolver::references(template.kind, &template.content)? {
+                for (reference, _) in
+                    CompositionResolver::references(template.kind, &template.content)?
+                {
                     if !library.contains(&reference) && seen.insert(reference.name()) {
                         keys.push((reference.id, reference.version));
                     }
@@ -77,7 +83,10 @@ impl PolicyTemplateService {
             id: draft.id.clone().unwrap_or_else(|| "draft".into()),
             user_id: user.id().to_string(),
             user_role: user.role().clone(),
-            visibility: draft.visibility.clone().unwrap_or(ymir_core::types::participants::Visibility::Private),
+            visibility: draft
+                .visibility
+                .clone()
+                .unwrap_or(ymir_core::types::participants::Visibility::Private),
             version: draft.version.clone().unwrap_or_else(|| "0".into()),
             kind: draft.kind,
             control_points: draft.control_points.clone(),
@@ -164,13 +173,20 @@ impl PolicyTemplateServiceTrait for PolicyTemplateService {
         let owner = Owner::for_new(user, template.owner.take(), template.visibility.clone());
         let mut command = template.into_command(owner)?;
         let references = CompositionResolver::references(command.kind, &command.content)?;
-        let keys: Vec<(String, String)> =
-            references.iter().map(|(r, _)| (r.id.clone(), r.version.clone())).collect();
+        let keys: Vec<(String, String)> = references
+            .iter()
+            .map(|(r, _)| (r.id.clone(), r.version.clone()))
+            .collect();
         let library = self.library(user, keys.clone()).await?;
         let parameters = new_policy_template.parameters.clone();
         CompositionResolver::new(&library).check(command.kind, &command.content, &parameters)?;
         command.references = keys;
-        let stored = self.ctx.repos.policy_template_repo().insert(&command).await?;
+        let stored = self
+            .ctx
+            .repos
+            .policy_template_repo()
+            .insert(&command)
+            .await?;
         crate::setup::CatalogEvents::policy_template_created(self.ctx.events.as_ref(), &stored)
             .await;
         Ok(stored)
@@ -184,6 +200,9 @@ impl PolicyTemplateServiceTrait for PolicyTemplateService {
         version_id: &str,
     ) -> Outcome<()> {
         let repo = self.ctx.repos.policy_template_repo();
+        repo.get_version(&OwnerScope::acting(user), template_id, version_id)
+            .await?
+            .or_not_found(format!("{template_id}:{version_id}"), "policy template")?;
         let dependents = repo.dependents(template_id, version_id).await?;
         if !dependents.is_empty() {
             return Err(CatalogErrors::conflict(format!(
@@ -191,7 +210,8 @@ impl PolicyTemplateServiceTrait for PolicyTemplateService {
                 dependents.join(", ")
             )));
         }
-        repo.delete_version(&OwnerScope::acting(user), template_id, version_id).await?;
+        repo.delete_version(&OwnerScope::acting(user), template_id, version_id)
+            .await?;
         crate::setup::CatalogEvents::policy_template_deleted(
             self.ctx.events.as_ref(),
             user,
@@ -209,30 +229,55 @@ impl PolicyTemplateServiceTrait for PolicyTemplateService {
         template_id: &str,
         version_id: &str,
     ) -> Outcome<TemplateUsagesView> {
-        self.get_policies_template_by_version_and_id(user, template_id, version_id).await?;
-        let templates = self.ctx.repos.policy_template_repo().dependents(template_id, version_id).await?;
+        self.get_policies_template_by_version_and_id(user, template_id, version_id)
+            .await?;
+        let templates = self
+            .ctx
+            .repos
+            .policy_template_repo()
+            .dependents(template_id, version_id)
+            .await?;
         let offers = self
             .ctx
             .repos
             .odrl_offer_repo()
             .using_template(&OwnerScope::seeing(user), template_id, version_id)
             .await?;
-        Ok(TemplateUsagesView { templates, offers: offers.iter().map(ToString::to_string).collect() })
+        Ok(TemplateUsagesView {
+            templates,
+            offers: offers.iter().map(ToString::to_string).collect(),
+        })
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn preview(&self, user: &UserInfo, request: &TemplatePreviewDto) -> Outcome<PolicyPreviewView> {
+    async fn preview(
+        &self,
+        user: &UserInfo,
+        request: &TemplatePreviewDto,
+    ) -> Outcome<PolicyPreviewView> {
         let (template, mut library) = match (&request.template, &request.id, &request.version) {
             (Some(draft), None, None) => {
                 let template = Self::draft(user, draft)?;
-                let mut library = TemplateLibrary::default();
-                self.descend(&mut library, vec![template.clone()]).await?;
-                CompositionResolver::new(&library).check(template.kind, &template.content, &template.parameters)?;
+                let references = CompositionResolver::references(template.kind, &template.content)?;
+                let keys: Vec<(String, String)> = references
+                    .iter()
+                    .map(|(r, _)| (r.id.clone(), r.version.clone()))
+                    .collect();
+                let library = self.library(user, keys).await?;
+                CompositionResolver::new(&library).check(
+                    template.kind,
+                    &template.content,
+                    &template.parameters,
+                )?;
                 (template, library)
             }
             (None, Some(id), Some(version)) => {
-                let library = self.library(user, vec![(id.clone(), version.clone())]).await?;
-                let template = self.get_policies_template_by_version_and_id(user, id, version).await?;
+                let library = self
+                    .library(user, vec![(id.clone(), version.clone())])
+                    .await?;
+                let template = self
+                    .get_policies_template_by_version_and_id(user, id, version)
+                    .await?;
                 (template, library)
             }
             _ => {
@@ -246,11 +291,18 @@ impl PolicyTemplateServiceTrait for PolicyTemplateService {
         let values = template.resolve_values(&request.values())?;
         let odrl = CompositionResolver::new(&library).expand(&template, &values)?;
         let control_points = library.control_points(&template).into_iter().collect();
-        Ok(PolicyPreviewView { odrl, control_points })
+        Ok(PolicyPreviewView {
+            odrl,
+            control_points,
+        })
     }
 
     #[tracing::instrument(level = "debug", skip_all, err, fields(user = %user.id()))]
-    async fn library(&self, user: &UserInfo, keys: Vec<(String, String)>) -> Outcome<TemplateLibrary> {
+    async fn library(
+        &self,
+        user: &UserInfo,
+        keys: Vec<(String, String)>,
+    ) -> Outcome<TemplateLibrary> {
         let roots = self
             .ctx
             .repos

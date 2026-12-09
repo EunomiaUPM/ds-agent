@@ -627,11 +627,9 @@ function SecretField({
         </div>
       }
       hint={
-        current.type === "ENV_VAR"
-          ? "Name of the environment variable on the dataplane host."
-          : current.type === "BASE64"
-            ? "Base64-encoded secret value or keystore / template placeholder."
-            : "Prefer {{__RUNTIME_SECRET_{/path}__}} to read from the keystore on each transfer."
+        current.type === "BASE64"
+          ? "Base64-encoded secret value or keystore / template placeholder."
+          : "Prefer {{__RUNTIME_SECRET_{/path}__}} to read from the keystore on each transfer."
       }
     >
       <div className="grid grid-cols-[9rem_1fr] gap-1.5">
@@ -642,14 +640,11 @@ function SecretField({
           options={[
             { value: "PLAIN", label: "As written" },
             { value: "BASE64", label: "Base64" },
-            { value: "ENV_VAR", label: "Env variable" },
           ]}
         />
         <Input
           className="h-8 font-mono text-xs"
-          placeholder={
-            current.type === "ENV_VAR" ? "BACKEND_API_TOKEN" : "{{__RUNTIME_SECRET_{/my/secret}__}}"
-          }
+          placeholder="{{__RUNTIME_SECRET_{/my/secret}__}}"
           value={current.content}
           onChange={(e) => onChange({ ...current, content: e.target.value })}
         />

@@ -24,5 +24,6 @@ mod instance_parameters_validator;
 mod interaction;
 mod kafka_spec;
 mod runtime_parameters_resolver;
+mod secret_management;
 mod template_parameters_extractor;
 mod template_parameters_validator;

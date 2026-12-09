@@ -218,10 +218,7 @@ async fn runtime_json_in_url_template_neutralizes_traversal_and_query_injection(
     let params = json!({ "subscription": { "id": "../admin?x=1" } });
     let result = resolve_helper(&instance, params).await;
     let resolved = subscribe_url(&result);
-    assert_eq!(
-        resolved,
-        "https://api.example.com/hooks/..%2Fadmin%3Fx%3D1"
-    );
+    assert_eq!(resolved, "https://api.example.com/hooks/..%2Fadmin%3Fx%3D1");
     assert!(!resolved.contains("?x=1"));
 }
 
@@ -244,9 +241,8 @@ async fn runtime_ingress_preserves_slashes_and_query_token() {
     let mut instance = push_instance("http://provider.local{{__RUNTIME_INGRESS__}}", None);
     if let InteractionConfig::Push(lc) = &mut instance.interaction {
         if let ProtocolSpec::Http(spec) = &mut lc.subscribe {
-            spec.body_template = Some(
-                r#"{"callback":"http://provider.local{{__RUNTIME_INGRESS__}}"}"#.to_string(),
-            );
+            spec.body_template =
+                Some(r#"{"callback":"http://provider.local{{__RUNTIME_INGRESS__}}"}"#.to_string());
         }
     }
     let resolved = RuntimeParametersResolver::new(&instance, &json!({}))
@@ -276,9 +272,8 @@ async fn runtime_json_in_body_template_escapes_json_string_injection() {
     let mut instance = push_instance("https://api.example.com/hooks", None);
     if let InteractionConfig::Push(lc) = &mut instance.interaction {
         if let ProtocolSpec::Http(spec) = &mut lc.subscribe {
-            spec.body_template = Some(
-                r#"{"subscriptionId":"{{__RUNTIME_JSON_{.subscription.id}__}}"}"#.to_string(),
-            );
+            spec.body_template =
+                Some(r#"{"subscriptionId":"{{__RUNTIME_JSON_{.subscription.id}__}}"}"#.to_string());
         }
     }
     let malicious = r#"","injected":true"#;
@@ -364,10 +359,7 @@ fn detects_unresolved_runtime_placeholders_in_http_and_kafka_specs() {
                 "topic".to_string(),
                 "{{__RUNTIME_JSON_{.topic}__}}".to_string(),
             ),
-            (
-                "groupId".to_string(),
-                "{{__RUNTIME_INGRESS__}}".to_string(),
-            ),
+            ("groupId".to_string(), "{{__RUNTIME_INGRESS__}}".to_string(),),
             (
                 "clientProperties.ssl.ca.location".to_string(),
                 "{{__RUNTIME_PARAMETER_{/kafka/ca}__}}".to_string(),

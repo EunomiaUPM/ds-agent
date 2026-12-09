@@ -19,5 +19,4 @@ export type SecretStringType = typeof SecretStringType[keyof typeof SecretString
 export const SecretStringType = {
   PLAIN: 'PLAIN',
   BASE64: 'BASE64',
-  ENV_VAR: 'ENV_VAR',
 } as const;

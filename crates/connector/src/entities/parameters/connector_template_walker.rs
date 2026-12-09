@@ -33,7 +33,6 @@ pub trait ConnectorTemplateWalker {
         match &mut secret.source {
             SecretSource::Plain(s) => self.on_string(s),
             SecretSource::Base64(s) => self.on_string(s),
-            SecretSource::EnvVar(s) => self.on_string(s),
         }
     }
 

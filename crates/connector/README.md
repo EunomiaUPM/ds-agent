@@ -94,7 +94,7 @@ signalling termination).
 allowlist of safe `librdkafka` `clientProperties`, and cross-validates `AuthenticationConfig`
 (`NO_AUTH` for non-SASL, `BASIC_AUTH` for `PLAIN`/`SCRAM_SHA_*`, `BEARER_TOKEN`/`OAUTH2` for
 `OAUTHBEARER`), plus resolved `host:port` brokers and Kafka topic syntax on instantiation. Secret
-fields (`SecretString`) can come as `PLAIN`, `BASE64`, or from `ENV_VAR`, and their content can
+fields (`SecretString`) can come as `PLAIN` or `BASE64`, and their content can
 hold placeholders (including `{{__RUNTIME_SECRET_{/key}__}}` backed by the keystore/Vault) too.
 
 ## Instances

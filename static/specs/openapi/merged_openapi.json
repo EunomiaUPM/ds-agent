@@ -26589,8 +26589,7 @@
             "type": "string",
             "enum": [
               "PLAIN",
-              "BASE64",
-              "ENV_VAR"
+              "BASE64"
             ]
           },
           "content": {

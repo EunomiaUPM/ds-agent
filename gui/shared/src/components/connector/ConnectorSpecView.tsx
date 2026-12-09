@@ -95,7 +95,7 @@ function maskValue(val: unknown, reveal: boolean, parentKey = ""): unknown {
   if (reveal || val == null) return val;
   if (typeof val === "object" && !Array.isArray(val)) {
     const rec = val as Record<string, unknown>;
-    // `SecretString` wire representation: `{ type: "PLAIN" | "BASE64" | "ENV_VAR", content: "..." }`
+    // `SecretString` wire representation: `{ type: "PLAIN" | "BASE64", content: "..." }`
     if (typeof rec.type === "string" && typeof rec.content === "string") {
       const isRuntimeRef = rec.content.includes("{{__");
       return {

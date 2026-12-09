@@ -825,7 +825,6 @@ components:
           enum:
           - PLAIN
           - BASE64
-          - ENV_VAR
         content:
           type: string
     TemplateMapString:

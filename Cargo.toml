@@ -113,9 +113,28 @@ ymir-verifier = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "ef73be8
 ymir-wallet-client = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "ef73be8c75d5dff04db28086012fed9c92331df3", features = ["sea-orm"] }
 ymir-keystore = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "ef73be8c75d5dff04db28086012fed9c92331df3" }
 events = { package = "ymir-events", git = "https://github.com/EunomiaUPM/ymir.git", rev = "ef73be8c75d5dff04db28086012fed9c92331df3", features = ["kafka"] }
-# Local ymir: a [patch] with every ymir crate used (see ymir's README).
-#events = { package = "ymir-events", path = "../ymir/crates/ymir-events", features = ["kafka"] }
-#ymir = {git = "https://github.com/EunomiaUPM/ymir.git", tag = "v0.8.6"}
+
+# Local ymir patch pointing at `../ymir` (`fix/trl6-hardening` @ f294b7205f67b35b00c5cc1e4ecc4d1db8beb50f).
+# Once pushed to GitHub, update `rev` above to `f294b7205f67b35b00c5cc1e4ecc4d1db8beb50f` and remove `[patch]`.
+[patch."https://github.com/EunomiaUPM/ymir.git"]
+ymir-core = { path = "../ymir/crates/ymir-core" }
+ymir-crypto = { path = "../ymir/crates/ymir-crypto" }
+ymir-vc = { path = "../ymir/crates/ymir-vc" }
+ymir-oid4vc = { path = "../ymir/crates/ymir-oid4vc" }
+ymir-gnap = { path = "../ymir/crates/ymir-gnap" }
+ymir-gaiax = { path = "../ymir/crates/ymir-gaiax" }
+ymir-config = { path = "../ymir/crates/ymir-config" }
+ymir-http = { path = "../ymir/crates/ymir-http" }
+ymir-data = { path = "../ymir/crates/ymir-data" }
+ymir-vault = { path = "../ymir/crates/ymir-vault" }
+ymir-oauth = { path = "../ymir/crates/ymir-oauth" }
+ymir-module-loader = { path = "../ymir/crates/ymir-module-loader" }
+ymir-boot = { path = "../ymir/crates/ymir-boot" }
+ymir-issuer = { path = "../ymir/crates/ymir-issuer" }
+ymir-verifier = { path = "../ymir/crates/ymir-verifier" }
+ymir-wallet-client = { path = "../ymir/crates/ymir-wallet-client" }
+ymir-keystore = { path = "../ymir/crates/ymir-keystore" }
+ymir-events = { path = "../ymir/crates/ymir-events" }
 
 # Keep workspace incremental builds fast while optimizing heavy RDF, SHACL, crypto, and DB deps.
 [profile.dev]

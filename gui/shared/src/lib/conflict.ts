@@ -1,9 +1,19 @@
 import { toast } from "sonner";
+import { HttpError } from "../data/orval-mutator";
 
-/** A save that met a newer version: the keystore's "Version conflict", the runtime config's
- *  "changed meanwhile". */
-export const isConflict = (err: unknown): boolean =>
-  /version conflict|changed meanwhile/i.test(err instanceof Error ? err.message : String(err ?? ""));
+/** Detects an optimistic concurrency conflict (HTTP 409/412 or legacy conflict message). */
+export const isConflict = (err: unknown): boolean => {
+  if (err instanceof HttpError && (err.status === 409 || err.status === 412)) {
+    return true;
+  }
+  const status = (err as { status?: unknown } | null)?.status;
+  if (status === 409 || status === 412) {
+    return true;
+  }
+  return /version conflict|changed meanwhile/i.test(
+    err instanceof Error ? err.message : String(err ?? ""),
+  );
+};
 
 /** Says it changed meanwhile and offers to reload it or to save over it. */
 export function conflictToast(onReload: () => void, onSaveAnyway: () => void) {

@@ -54,6 +54,15 @@ use tower::ServiceExt;
 use urn::Urn;
 
 const DP_ID: &str = "urn:dataplane-transfer:proxy-sec-1";
+const TEST_CAP_TOKEN: &str = "test-ingress-cap-token";
+
+fn authed_ingress() -> DataplaneProxyIngress {
+    DataplaneProxyIngress::HttpListener {
+        path: format!("/dataplane/proxy/{DP_ID}"),
+        token_type: Some("Bearer".to_string()),
+        token: Some(TEST_CAP_TOKEN.to_string()),
+    }
+}
 
 #[derive(Clone, Default)]
 struct CapturedUpstream {
@@ -279,7 +288,7 @@ async fn blocks_private_loopback_and_metadata_egress_by_default() {
         let dto = build_transfer_dto(
             TransferRole::Provider,
             InteractionMode::Pull,
-            DataplaneProxyIngress::NoOp,
+            authed_ingress(),
             DataplaneProxyEgress::HttpProxy {
                 path: blocked_target.to_string(),
                 token_type: None,
@@ -297,6 +306,7 @@ async fn blocks_private_loopback_and_metadata_egress_by_default() {
             .oneshot(
                 Request::builder()
                     .uri(format!("/{DP_ID}"))
+                    .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
                     .body(Body::empty())
                     .unwrap(),
             )
@@ -372,7 +382,7 @@ async fn redacts_sensitive_query_params_in_transfer_events() {
     let dto = build_transfer_dto(
         TransferRole::Provider,
         InteractionMode::Pull,
-        DataplaneProxyIngress::NoOp,
+        authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
             path: format!("{upstream_url}/query?token=raw-arcgis-secret&format=geojson"),
             token_type: None,
@@ -402,6 +412,7 @@ async fn redacts_sensitive_query_params_in_transfer_events() {
         .oneshot(
             Request::builder()
                 .uri(format!("/{DP_ID}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -413,7 +424,8 @@ async fn redacts_sensitive_query_params_in_transfer_events() {
     assert_eq!(events.len(), 1);
     let serialized = serde_json::to_string(&events[0].data).unwrap();
     assert!(
-        !serialized.contains("raw-arcgis-secret") && !events[0].message.contains("raw-arcgis-secret"),
+        !serialized.contains("raw-arcgis-secret")
+            && !events[0].message.contains("raw-arcgis-secret"),
         "raw query token must be redacted in transfer events: {serialized}"
     );
     assert!(
@@ -518,7 +530,10 @@ async fn proxy_emits_canonical_policy_decision_obligation_and_data_access_envelo
     assert_eq!(captured[1].outcome, Some(EventOutcome::Denied));
     assert_eq!(captured[2].event_type, EventCategory::UsageControl);
     assert_eq!(captured[2].outcome, Some(EventOutcome::Success));
-    assert_eq!(captured[3].topic.as_str(), "usage_control:obligation:executed");
+    assert_eq!(
+        captured[3].topic.as_str(),
+        "usage_control:obligation:executed"
+    );
     assert_eq!(captured[4].event_type, EventCategory::DataAccess);
     assert_eq!(captured[4].outcome, Some(EventOutcome::Success));
 }
@@ -529,11 +544,7 @@ async fn ssrf_rejection_records_warning_transfer_event_with_reason() {
     let dto = build_transfer_dto(
         TransferRole::Consumer,
         InteractionMode::Pull,
-        DataplaneProxyIngress::HttpListener {
-            path: "/dataplane/proxy/urn:dataplane-transfer:proxy-sec-1".to_string(),
-            token_type: None,
-            token: None,
-        },
+        authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
             path: "http://127.0.0.1:1200/dataplane/proxy/urn:dataplane-transfer:upstream-1?ingress_token=secret"
                 .to_string(),
@@ -554,6 +565,7 @@ async fn ssrf_rejection_records_warning_transfer_event_with_reason() {
         .oneshot(
             Request::builder()
                 .uri(format!("/{DP_ID}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -563,12 +575,20 @@ async fn ssrf_rejection_records_warning_transfer_event_with_reason() {
 
     let events = recorded.lock().unwrap();
     assert_eq!(events.len(), 1);
-    assert_eq!(events[0].level, dataplane::data::sea_orm::orm::transfer_event::LogLevel::Warn);
-    assert!(events[0].message.contains("private, loopback, or reserved target IP blocked"));
+    assert_eq!(
+        events[0].level,
+        dataplane::data::sea_orm::orm::transfer_event::LogLevel::Warn
+    );
+    assert!(events[0]
+        .message
+        .contains("private, loopback, or reserved target IP blocked"));
     assert!(!events[0].message.contains("secret"));
     let data = events[0].data.as_ref().unwrap();
     assert_eq!(data["status"], json!(403));
-    assert_eq!(data["reason"], json!("private, loopback, or reserved target IP blocked"));
+    assert_eq!(
+        data["reason"],
+        json!("private, loopback, or reserved target IP blocked")
+    );
 }
 
 /// Consumer+Pull enforces its own Bearer ingress capability and replaces it with the provider's egress token.
@@ -648,7 +668,9 @@ async fn spawn_slow_streaming_upstream() -> (String, Arc<AtomicUsize>) {
             "/stream",
             any(|State(hits): State<Arc<AtomicUsize>>| async move {
                 hits.fetch_add(1, Ordering::SeqCst);
-                let first = stream::once(async { Ok::<Bytes, std::io::Error>(Bytes::from_static(b"partial-chunk-")) });
+                let first = stream::once(async {
+                    Ok::<Bytes, std::io::Error>(Bytes::from_static(b"partial-chunk-"))
+                });
                 let tail = stream::pending::<Result<Bytes, std::io::Error>>();
                 Body::from_stream(futures_util::StreamExt::chain(first, tail))
             }),
@@ -670,7 +692,7 @@ async fn finite_drop_before_eof_with_zero_retries_emits_failed_and_blocks_redown
     let dto = build_transfer_dto(
         TransferRole::Provider,
         InteractionMode::Pull,
-        DataplaneProxyIngress::NoOp,
+        authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
             path: upstream_url,
             token_type: None,
@@ -702,6 +724,7 @@ async fn finite_drop_before_eof_with_zero_retries_emits_failed_and_blocks_redown
         .oneshot(
             Request::builder()
                 .uri(format!("/{DP_ID}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -712,7 +735,10 @@ async fn finite_drop_before_eof_with_zero_retries_emits_failed_and_blocks_redown
     // Read only the first chunk, then drop the response body before EOF.
     let mut body = res.into_body();
     let frame = body.frame().await.expect("first chunk").unwrap();
-    assert_eq!(frame.into_data().unwrap(), Bytes::from_static(b"partial-chunk-"));
+    assert_eq!(
+        frame.into_data().unwrap(),
+        Bytes::from_static(b"partial-chunk-")
+    );
     drop(body);
 
     match sig_rx
@@ -739,6 +765,7 @@ async fn finite_drop_before_eof_with_zero_retries_emits_failed_and_blocks_redown
         .oneshot(
             Request::builder()
                 .uri(format!("/{DP_ID}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -755,7 +782,7 @@ async fn finite_drop_before_eof_with_one_retry_allows_single_retry_then_fails() 
     let dto = build_transfer_dto(
         TransferRole::Provider,
         InteractionMode::Pull,
-        DataplaneProxyIngress::NoOp,
+        authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
             path: upstream_url,
             token_type: None,
@@ -788,6 +815,7 @@ async fn finite_drop_before_eof_with_one_retry_allows_single_retry_then_fails() 
         .oneshot(
             Request::builder()
                 .uri(format!("/{DP_ID}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -808,6 +836,7 @@ async fn finite_drop_before_eof_with_one_retry_allows_single_retry_then_fails() 
         .oneshot(
             Request::builder()
                 .uri(format!("/{DP_ID}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -834,6 +863,7 @@ async fn finite_drop_before_eof_with_one_retry_allows_single_retry_then_fails() 
         .oneshot(
             Request::builder()
                 .uri(format!("/{DP_ID}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -898,11 +928,17 @@ impl HostDnsLookup for ScriptedDnsLookup {
 #[tokio::test]
 async fn ssrf_dns_resolver_blocks_private_metadata_and_pins_validated_ips_against_rebinding() {
     let lookup = Arc::new(ScriptedDnsLookup::new(vec![
-        ("metadata.attacker.test", vec![Ipv4Addr::new(169, 254, 169, 254)]),
+        (
+            "metadata.attacker.test",
+            vec![Ipv4Addr::new(169, 254, 169, 254)],
+        ),
         ("loopback.attacker.test", vec![Ipv4Addr::new(127, 0, 0, 1)]),
         (
             "mixed.attacker.test",
-            vec![Ipv4Addr::new(93, 184, 216, 34), Ipv4Addr::new(169, 254, 169, 254)],
+            vec![
+                Ipv4Addr::new(93, 184, 216, 34),
+                Ipv4Addr::new(169, 254, 169, 254),
+            ],
         ),
         ("rebind.example.test", vec![Ipv4Addr::new(93, 184, 216, 34)]),
     ]));
@@ -934,12 +970,18 @@ async fn ssrf_dns_resolver_blocks_private_metadata_and_pins_validated_ips_agains
         .expect("global IP must pass validation");
     assert_eq!(
         pinned,
-        vec![SocketAddr::new(IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34)), 0)]
+        vec![SocketAddr::new(
+            IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34)),
+            0
+        )]
     );
     assert_eq!(lookup.call_count(), calls_before + 1);
 
     // Simulate DNS rebinding immediately flipping the record to AWS metadata IP.
-    lookup.set_ips("rebind.example.test", vec![Ipv4Addr::new(169, 254, 169, 254)]);
+    lookup.set_ips(
+        "rebind.example.test",
+        vec![Ipv4Addr::new(169, 254, 169, 254)],
+    );
 
     // reqwest socket resolution reuses the pinned validated IP without a second DNS query.
     let resolved_for_socket: Vec<SocketAddr> = resolver
@@ -956,7 +998,9 @@ async fn ssrf_dns_resolver_blocks_private_metadata_and_pins_validated_ips_agains
 
     // Once TTL expires, re-resolution observes the rebound metadata IP and blocks it.
     tokio::time::sleep(Duration::from_millis(100)).await;
-    let after_ttl = resolver.resolve("rebind.example.test".parse().unwrap()).await;
+    let after_ttl = resolver
+        .resolve("rebind.example.test".parse().unwrap())
+        .await;
     assert!(
         after_ttl.is_err(),
         "rebound metadata IP must be blocked once L1 TTL expires"
@@ -973,14 +1017,20 @@ async fn ssrf_dns_resolver_blocks_private_metadata_and_pins_validated_ips_agains
         .send()
         .await
         .expect_err("reqwest client must reject metadata host via SsrfSafeDnsResolver");
-    assert!(req_err.is_connect(), "expected DNS/connect error, got: {req_err}");
+    assert!(
+        req_err.is_connect(),
+        "expected DNS/connect error, got: {req_err}"
+    );
 }
 
 /// HttpDataProxy blocks domains resolving to metadata or loopback IPs via the pinned DNS resolver.
 #[tokio::test]
 async fn proxy_blocks_domain_resolving_to_metadata_or_loopback_ip() {
     let (local_upstream_url, captured) = spawn_upstream().await;
-    let local_port = url::Url::parse(&local_upstream_url).unwrap().port().unwrap();
+    let local_port = url::Url::parse(&local_upstream_url)
+        .unwrap()
+        .port()
+        .unwrap();
 
     let lookup = Arc::new(ScriptedDnsLookup::new(vec![
         ("meta.evil.test", vec![Ipv4Addr::new(169, 254, 169, 254)]),
@@ -998,7 +1048,7 @@ async fn proxy_blocks_domain_resolving_to_metadata_or_loopback_ip() {
         let dto = build_transfer_dto(
             TransferRole::Provider,
             InteractionMode::Pull,
-            DataplaneProxyIngress::NoOp,
+            authed_ingress(),
             DataplaneProxyEgress::HttpProxy {
                 path: target.clone(),
                 token_type: None,
@@ -1020,6 +1070,7 @@ async fn proxy_blocks_domain_resolving_to_metadata_or_loopback_ip() {
             .oneshot(
                 Request::builder()
                     .uri(format!("/{DP_ID}"))
+                    .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
                     .body(Body::empty())
                     .unwrap(),
             )
@@ -1038,5 +1089,55 @@ async fn proxy_blocks_domain_resolving_to_metadata_or_loopback_ip() {
     assert!(
         captured.uri.lock().unwrap().is_empty(),
         "local upstream must never be contacted when domain resolves to loopback"
+    );
+}
+
+/// Active Kafka push transfers (`DataplaneProxyIngress::NoOp`) and malformed ingress configs
+/// fail closed with 403 Forbidden and never forward spoofed HTTP requests to the consumer sink.
+#[tokio::test]
+async fn rejects_noop_kafka_and_malformed_ingress_with_403_without_forwarding() {
+    let (consumer_sink_url, captured) = spawn_upstream().await;
+    let kafka_dto = build_transfer_dto(
+        TransferRole::Provider,
+        InteractionMode::Push,
+        DataplaneProxyIngress::NoOp,
+        DataplaneProxyEgress::HttpProxy {
+            path: format!("{consumer_sink_url}/sink"),
+            token_type: Some("Bearer".to_string()),
+            token: Some("consumer-sink-secret".to_string()),
+        },
+        None,
+    );
+    let mut corrupt_dto = kafka_dto.clone();
+    corrupt_dto.inner.ingress_config = json!({"unexpected": true});
+
+    for dto in [kafka_dto, corrupt_dto] {
+        let mut svc = MockDataplaneTransferServiceTrait::new();
+        svc.expect_get_one().returning(move |_, _| Ok(dto.clone()));
+        let repo = mock_repo_recording_events(Arc::new(Mutex::new(Vec::new())));
+        let router = HttpDataProxy::new(Arc::new(svc), repo)
+            .with_allow_private_egress(true)
+            .router();
+
+        for req in [
+            Request::builder()
+                .method("POST")
+                .uri(format!("/{DP_ID}"))
+                .body(Body::from(r#"{"spoofed":true}"#))
+                .unwrap(),
+            Request::builder()
+                .method("POST")
+                .uri(format!("/{DP_ID}?ingress_token=anything"))
+                .header("Authorization", "Bearer anything")
+                .body(Body::from(r#"{"spoofed":true}"#))
+                .unwrap(),
+        ] {
+            let res = router.clone().oneshot(req).await.unwrap();
+            assert_eq!(res.status(), StatusCode::FORBIDDEN);
+        }
+    }
+    assert!(
+        captured.uri.lock().unwrap().is_empty(),
+        "consumer sink must never receive HTTP proxy requests for a NoOp/corrupt ingress"
     );
 }

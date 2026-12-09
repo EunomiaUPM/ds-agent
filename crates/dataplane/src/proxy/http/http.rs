@@ -35,8 +35,6 @@ use crate::proxy::tracker::{DeliveryTracker, ReserveOutcome};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::setup::DataplaneEvents;
 use crate::signals::{DataplaneSignal, DataplaneSignalSender};
-use events::schemas::dataspace::PolicyDecisionOutcome;
-use events::{EventSinkTrait, NoopEventSink};
 use axum::body::{to_bytes, Body, Bytes};
 use axum::extract::{FromRef, Path, Request, State};
 use axum::http::header::{AUTHORIZATION, CONTENT_LENGTH, TRANSFER_ENCODING};
@@ -47,6 +45,8 @@ use axum::{Json, Router};
 use chrono::{DateTime, FixedOffset};
 use common::routes::dataplane as routes;
 use connector::{KeystoreLookup, TransferLifetime};
+use events::schemas::dataspace::PolicyDecisionOutcome;
+use events::{EventSinkTrait, NoopEventSink};
 use futures_util::Stream;
 use hyper::Method;
 use reqwest::redirect::Policy as RedirectPolicy;
@@ -62,10 +62,10 @@ use tracing::{debug, error};
 use url::{Host, Url};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_oauth::OwnedTrait;
 use ymir_core::types::http::{Response as UpstreamResponse, StreamBody};
 use ymir_core::types::oauth::UserInfo;
 use ymir_core::utils::get_urn_from_string;
+use ymir_oauth::OwnedTrait;
 
 /// Maximum request body we buffer before forwarding upstream (2 MiB).
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
@@ -108,6 +108,7 @@ enum ProxyError {
     DataplaneNotFound,
     DataplaneLookupFailed,
     NotStarted(TransferState),
+    ForbiddenIngress,
     MissingIngressAuth,
     InvalidIngressAuth,
     InvalidEgressConfig,
@@ -135,6 +136,10 @@ impl IntoResponse for ProxyError {
             ProxyError::NotStarted(state) => (
                 StatusCode::FORBIDDEN,
                 format!("Transfer is not STARTED (current: {state:?})"),
+            ),
+            ProxyError::ForbiddenIngress => (
+                StatusCode::FORBIDDEN,
+                "dataplane transfer does not expose an HTTP ingress".to_string(),
             ),
             ProxyError::MissingIngressAuth => (
                 StatusCode::UNAUTHORIZED,
@@ -207,7 +212,9 @@ impl ProxyHttpClient {
         }
 
         Self {
-            client: builder.build().expect("Failed to build proxy reqwest client"),
+            client: builder
+                .build()
+                .expect("Failed to build proxy reqwest client"),
             global_limiter: Arc::new(Semaphore::new(PROXY_CLIENT_CONCURRENCY)),
             host_limiters: RwLock::new(HashMap::new()),
         }
@@ -290,12 +297,18 @@ impl ProxyHttpClient {
     }
 }
 
+#[derive(Clone)]
+enum IngressAuthPolicy {
+    RequireToken { scheme: String, token: String },
+    Forbidden,
+}
+
 struct CompiledRoute {
     updated_at: Option<DateTime<FixedOffset>>,
     raw_ingress: Value,
     raw_egress: Value,
     raw_flow_control: Option<Value>,
-    ingress_auth: Option<(String, String)>,
+    ingress_auth: IngressAuthPolicy,
     ingress_label: &'static str,
     delivery_policy: DeliveryPolicy,
     runtime: Option<DataplaneRuntime>,
@@ -389,11 +402,19 @@ impl ProxyCaches {
                 let scheme = token_type
                     .filter(|s| !s.is_empty())
                     .unwrap_or_else(|| "Bearer".to_string());
-                ("HttpListener", Some((scheme, expected)))
+                (
+                    "HttpListener",
+                    IngressAuthPolicy::RequireToken {
+                        scheme,
+                        token: expected,
+                    },
+                )
             }
-            Some(DataplaneProxyIngress::HttpListener { .. }) => ("HttpListener", None),
-            Some(DataplaneProxyIngress::NoOp) => ("NoOp", None),
-            None => ("Unknown", None),
+            Some(DataplaneProxyIngress::HttpListener { .. }) => {
+                ("HttpListener", IngressAuthPolicy::Forbidden)
+            }
+            Some(DataplaneProxyIngress::NoOp) => ("NoOp", IngressAuthPolicy::Forbidden),
+            None => ("Unknown", IngressAuthPolicy::Forbidden),
         };
         let runtime = dp
             .inner
@@ -749,11 +770,9 @@ impl HttpDataProxy {
         // Capture the query string before the body consumes the request.
         let req_method = req.method().clone();
         let raw_query = req.uri().query().map(str::to_owned);
-        if let Err(err) = Self::verify_ingress_auth(
-            route.ingress_auth.as_ref(),
-            req.headers(),
-            raw_query.as_deref(),
-        ) {
+        if let Err(err) =
+            Self::verify_ingress_auth(&route.ingress_auth, req.headers(), raw_query.as_deref())
+        {
             let status_code = match err {
                 ProxyError::MissingIngressAuth => 401,
                 _ => 403,
@@ -1021,17 +1040,19 @@ impl HttpDataProxy {
         Ok(dataplane)
     }
 
-    /// Enforces per-transfer ingress capability authentication when the transfer's
-    /// `HttpListener` defines a non-empty token. Accepts either an `Authorization`
-    /// header (`<token_type> <token>`, defaulting to `Bearer`) or an `ingress_token`
-    /// query parameter (used by backend webhook callbacks).
+    /// Enforces fail-closed per-transfer ingress authentication. Transfers with `NoOp` ingress
+    /// (such as Kafka relays), malformed ingress configs, or missing tokens are rejected with 403.
     fn verify_ingress_auth(
-        ingress_auth: Option<&(String, String)>,
+        ingress_auth: &IngressAuthPolicy,
         headers: &HeaderMap,
         raw_query: Option<&str>,
     ) -> Result<(), ProxyError> {
-        let Some((expected_scheme, expected)) = ingress_auth else {
-            return Ok(());
+        let IngressAuthPolicy::RequireToken {
+            scheme: expected_scheme,
+            token: expected,
+        } = ingress_auth
+        else {
+            return Err(ProxyError::ForbiddenIngress);
         };
 
         if let Some(raw_header) = headers.get(AUTHORIZATION) {
@@ -1247,8 +1268,7 @@ impl HttpDataProxy {
         // Resolve vaulted placeholders when a keystore is configured.
         let runtime = match (runtime, &self.keystore) {
             (Some(rt), Some(lookup)) => Some(
-                RuntimeSecretVault::resolve_with_lookup(rt, lookup, &dataplane.inner.user_id)
-                    .await,
+                RuntimeSecretVault::resolve_with_lookup(rt, lookup, &dataplane.inner.user_id).await,
             ),
             (rt, _) => rt,
         };
@@ -1359,13 +1379,7 @@ impl HttpDataProxy {
         let method = outbound.method;
         let response = self
             .client
-            .forward(
-                method.clone(),
-                target,
-                headers,
-                outbound.body,
-                credentials,
-            )
+            .forward(method.clone(), target, headers, outbound.body, credentials)
             .await;
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
 
@@ -1511,7 +1525,8 @@ impl HttpDataProxy {
             })),
         };
 
-        self.persist_transfer_event(event, "rejection transfer").await;
+        self.persist_transfer_event(event, "rejection transfer")
+            .await;
     }
 
     async fn persist_transfer_event(&self, event: NewTransferEvent, label: &'static str) {
@@ -1558,13 +1573,8 @@ impl HttpDataProxy {
                     "Upstream {} {} -> {} | sent=[{}] keystore={} | body: {}",
                     method, safe_target, status, auth_preview, keystore_present, body_text
                 );
-                self.classify_upstream_client_error(
-                    dataplane,
-                    policy,
-                    is_provider_finite,
-                    status,
-                )
-                .await;
+                self.classify_upstream_client_error(dataplane, policy, is_provider_finite, status)
+                    .await;
                 (status, Json(json!({"error": "upstream error"}))).into_response()
             }
             Ok(res) if res.status().is_server_error() => {
@@ -1836,7 +1846,10 @@ impl HttpDataProxy {
         if parsed.password().is_some() {
             let _ = parsed.set_password(Some("[REDACTED]"));
         }
-        if parsed.query().is_some() && parsed.query_pairs().any(|(k, _)| Self::is_sensitive_key(&k))
+        if parsed.query().is_some()
+            && parsed
+                .query_pairs()
+                .any(|(k, _)| Self::is_sensitive_key(&k))
         {
             let redacted: Vec<(String, String)> = parsed
                 .query_pairs()

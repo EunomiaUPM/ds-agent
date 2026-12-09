@@ -27,7 +27,6 @@ use auth::services::gaia_self_attester::MockGaiaSelfAttesterTrait;
 use auth::services::gatekeeper::MockGateKeeperTrait;
 use auth::services::peer_connector::MockPeerConnectorTrait;
 use auth::services::vc_requester::MockVcRequesterTrait;
-use ymir_issuer::MockIssuerTrait;
 use ymir_data::repo::traits::received::{
     MockRecvGrantRepoTrait, MockRecvInteractionRepoTrait, MockRecvVerificationRepoTrait,
 };
@@ -38,6 +37,7 @@ use ymir_data::repo::traits::shared::{
     MockParticipantRelationRepoTrait, MockParticipantRepoTrait, MockRegisteredDatasetRepoTrait,
     MockResourceReqRepoTrait,
 };
+use ymir_issuer::MockIssuerTrait;
 use ymir_verifier::MockVerifierTrait;
 use ymir_wallet_client::MockWalletTrait;
 
@@ -125,6 +125,23 @@ impl Doubles {
             Arc::new(self.wallet),
             Some(Arc::new(self.gaia)),
             Some(Arc::new(self.issuer)),
+            config(),
+            None,
+        )
+    }
+
+    /// `AuthCore` without Gaia-X self-attester or local issuer configured.
+    pub fn core_without_gaia(self) -> AuthCore {
+        AuthCore::new(
+            Arc::new(self.vc_requester),
+            Arc::new(self.peer_connector),
+            Arc::new(self.callback),
+            Arc::new(self.gatekeeper),
+            Arc::new(self.verifier),
+            Arc::new(self.repos.factory()),
+            Arc::new(self.wallet),
+            None,
+            None,
             config(),
             None,
         )

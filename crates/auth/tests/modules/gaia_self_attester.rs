@@ -17,10 +17,18 @@
 
 //! GaiaSelfAttesterModule: issuing the connector's own Gaia-X credentials into its wallet.
 
+use std::sync::Arc;
+
+use auth::http::AuthRouter;
 use auth::modules::GaiaSelfAttesterModule;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
 use common::test_utils::scopes::TestUsers;
 use serde_json::json;
+use tower::ServiceExt;
+use ymir_core::errors::Errors;
 use ymir_data::entities::wallet::vc;
+use ymir_oauth::token_validator::MockOauthTokenValidatorTrait;
 use ymir_oid4vc::issuance::VcBody;
 
 use crate::support::builders::{signed_vc, stored_vc, vc_claims};
@@ -69,4 +77,43 @@ async fn other_users_cannot_issue_them() {
         .generate_gaia_vcs(&TestUsers::user("ana", "/admin/upm"))
         .await;
     assert!(result.is_err());
+}
+
+/// Calling Gaia-X methods when unconfigured returns `FeatureNotImplError` (501) instead of panicking.
+#[tokio::test]
+async fn unconfigured_gaia_returns_not_implemented_without_panicking() {
+    let core = Doubles::default().core_without_gaia();
+    assert!(!core.has_gaia());
+
+    let err = core
+        .generate_gaia_vcs(&TestUsers::root())
+        .await
+        .expect_err("unconfigured gaia should fail cleanly");
+    assert!(matches!(err, Errors::FeatureNotImplError { .. }));
+
+    let cert_err = core
+        .certificate_numbers(&TestUsers::root())
+        .await
+        .expect_err("unconfigured gaia certificate_numbers should fail cleanly");
+    assert!(matches!(cert_err, Errors::FeatureNotImplError { .. }));
+}
+
+/// `AuthRouter` omits `/api/v1/gaia/*` routes (returning 404) when Gaia-X is not configured.
+#[tokio::test]
+async fn auth_router_returns_404_for_gaia_routes_when_unconfigured() {
+    let core = Arc::new(Doubles::default().core_without_gaia());
+    let mut validator = MockOauthTokenValidatorTrait::new();
+    validator
+        .expect_validate_token()
+        .returning(|_| Ok(TestUsers::root()));
+    let router = AuthRouter::new(core, Arc::new(validator)).router();
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/gaia/generate-vcs")
+        .header("authorization", "Bearer test-root-token")
+        .body(Body::empty())
+        .unwrap();
+    let resp = router.oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 }

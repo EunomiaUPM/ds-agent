@@ -17,26 +17,26 @@
 
 use std::sync::Arc;
 
+use crate::entities::filters::RecvGrantFilter;
+use crate::modules::GateKeeperModule;
 use axum::body::Bytes;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
-use serde_json::Value;
-use ymir_data::entities::received::grant;
-use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
-use ymir_core::errors::AppResult;
-use ymir_gnap::grant_response::GrantResponse;
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::extract::extract_payload;
-use crate::entities::filters::RecvGrantFilter;
-use crate::modules::GateKeeperModule;
 use common::facades::grants_facade::VerifiedPeer;
 use common::facades::{AuthorizeTokenRequest, VerifyTokenRequest};
+use common::routes::auth::gate;
+use serde_json::Value;
+use ymir_core::errors::AppResult;
+use ymir_core::types::oauth::{RoleTrait, UserInfo};
+use ymir_data::entities::received::grant;
+use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
 use ymir_data::paginated_spec::Paginated;
 use ymir_data::query::{QueryFilter, QuerySpec};
-use common::routes::auth::gate;
+use ymir_gnap::grant_response::GrantResponse;
+use ymir_http::extract::extract_payload;
 
 pub type GateKeeperQuery = QuerySpec<RecvGrantFilter>;
 
@@ -58,7 +58,10 @@ impl GateKeeperRouter {
     pub fn external(&self) -> Router {
         Router::new()
             .route(gate::ACCESS, post(Self::manage_req))
-            .route(gate::CONTINUE, post(Self::continue_req).patch(Self::modify_req))
+            .route(
+                gate::CONTINUE,
+                post(Self::continue_req).patch(Self::modify_req),
+            )
             .route(
                 gate::TOKEN,
                 post(Self::rotate_token).delete(Self::revoke_token),
@@ -78,7 +81,10 @@ impl GateKeeperRouter {
                 gate::REGISTRY_DATASETS,
                 put(Self::register_datasets).post(Self::upsert_datasets),
             )
-            .route(gate::REGISTRY_DATASETS_REMOVE, post(Self::unregister_datasets))
+            .route(
+                gate::REGISTRY_DATASETS_REMOVE,
+                post(Self::unregister_datasets),
+            )
             .with_state(self.gatekeeper.clone())
     }
 
@@ -185,40 +191,56 @@ impl GateKeeperRouter {
 
     async fn verify_token(
         State(gatekeeper): State<Arc<dyn GateKeeperModule>>,
+        user: UserInfo,
         payload: Result<Json<VerifyTokenRequest>, JsonRejection>,
     ) -> AppResult<Json<VerifiedPeer>> {
+        user.require_root()?;
         let payload = extract_payload(payload)?;
         Ok(Json(gatekeeper.verify_token(&payload.token).await?))
     }
 
     async fn authorize(
         State(gatekeeper): State<Arc<dyn GateKeeperModule>>,
+        user: UserInfo,
         payload: Result<Json<AuthorizeTokenRequest>, JsonRejection>,
     ) -> AppResult<Json<VerifiedPeer>> {
+        user.require_root()?;
         let payload = extract_payload(payload)?;
-        Ok(Json(gatekeeper.authorize(&payload.token, &payload.need).await?))
+        Ok(Json(
+            gatekeeper.authorize(&payload.token, &payload.need).await?,
+        ))
     }
 
     async fn register_datasets(
         State(gatekeeper): State<Arc<dyn GateKeeperModule>>,
+        user: UserInfo,
         payload: Result<Json<Vec<RegisteredDataset>>, JsonRejection>,
     ) -> AppResult<Json<Value>> {
-        gatekeeper.register_datasets(extract_payload(payload)?).await?;
+        user.require_root()?;
+        gatekeeper
+            .register_datasets(extract_payload(payload)?)
+            .await?;
         Ok(Json(Value::Null))
     }
 
     async fn upsert_datasets(
         State(gatekeeper): State<Arc<dyn GateKeeperModule>>,
+        user: UserInfo,
         payload: Result<Json<Vec<RegisteredDataset>>, JsonRejection>,
     ) -> AppResult<Json<Value>> {
-        gatekeeper.upsert_datasets(extract_payload(payload)?).await?;
+        user.require_root()?;
+        gatekeeper
+            .upsert_datasets(extract_payload(payload)?)
+            .await?;
         Ok(Json(Value::Null))
     }
 
     async fn unregister_datasets(
         State(gatekeeper): State<Arc<dyn GateKeeperModule>>,
+        user: UserInfo,
         payload: Result<Json<Vec<String>>, JsonRejection>,
     ) -> AppResult<Json<Value>> {
+        user.require_root()?;
         let ids = extract_payload(payload)?;
         gatekeeper.unregister_datasets(&ids).await?;
         Ok(Json(Value::Null))

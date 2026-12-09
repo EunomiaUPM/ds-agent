@@ -54,6 +54,7 @@ json_value_merge = {workspace = true}
 mockall = { workspace = true }
 
 [dev-dependencies]
+tower = { workspace = true }
 ymir-data = { workspace = true, features = ["mock"] }
 ymir-oauth = { workspace = true, features = ["mock"] }
 ymir-issuer = { workspace = true, features = ["mock"] }

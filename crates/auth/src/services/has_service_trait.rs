@@ -24,6 +24,8 @@ use crate::services::vc_requester::VcRequesterTrait;
 use common::config::services::SsiAuthConfig;
 use events::EventSinkTrait;
 use std::sync::Arc;
+use ymir_core::errors::Outcome;
+use ymir_issuer::IssuerTrait;
 
 /// Access to the auth config, for the default methods of the modules.
 pub trait HasConfig {
@@ -59,9 +61,10 @@ pub trait HasVcRequester {
     fn vc_requester(&self) -> Arc<dyn VcRequesterTrait>;
 }
 
-/// Access to the Gaia-X self-attester.
+/// Access to the optional Gaia-X self-attester and local issuer.
 pub trait HasGaiaSelfAttester {
-    fn gaia(&self) -> Arc<dyn GaiaSelfAttesterTrait>;
+    fn gaia(&self) -> Outcome<Arc<dyn GaiaSelfAttesterTrait>>;
+    fn try_issuer(&self) -> Outcome<Arc<dyn IssuerTrait>>;
 }
 
 pub trait HasEventSink {

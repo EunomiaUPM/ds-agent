@@ -25,32 +25,34 @@ use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, Utc};
 use common::routes::auth::gate;
 use tracing::info;
-use ymir_crypto::capabilities::HttpSig;
 use ymir_config::traits::HostsConfigTrait;
 use ymir_config::types::HostType;
+use ymir_core::client::ClientTrait;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::http::HttpBody;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::{ParticipantType, Visibility};
+use ymir_core::utils::{create_opaque_token, hash_token, http_client, json_headers, trim_4_base};
+use ymir_crypto::capabilities::HttpSig;
+use ymir_crypto::keys::{Certificate, DbKeySource, KeySource, PublicKey};
 use ymir_data::entities::received::grant::FinalRotation;
 use ymir_data::entities::received::{grant, interaction};
 use ymir_data::entities::shared::participant_relation::VERIFICATION_USER_ID;
 use ymir_data::entities::shared::{participant, participant_relation, resource_req};
-use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_http::routes::{base, fill};
-use ymir_core::client::ClientTrait;
 use ymir_gnap::access_token::{BoundToken, TokenManagement};
 use ymir_gnap::grant_request::client::{Client, KeyMaterial, KeyProof};
-use ymir_gnap::grant_request::interact::{FinishMethod, HashMethod, InteractRequest, InteractStart};
+use ymir_gnap::grant_request::interact::{
+    FinishMethod, HashMethod, InteractRequest, InteractStart,
+};
 use ymir_gnap::grant_request::{GrantKind, GrantRequest, GrantRequestKind};
 use ymir_gnap::{
     ApprovedCallbackBody, CallbackBody, ContinueRequest, InteractionFinishResponse, ModifyRequest,
     RejectedCallbackBody,
 };
-use ymir_core::types::http::HttpBody;
-use ymir_crypto::keys::{Certificate, DbKeySource, KeySource, PublicKey};
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::{ParticipantType, Visibility};
-use ymir_vc::{VcRequirement, VcType};
-use ymir_vc::Rejection;
-use ymir_core::utils::{create_opaque_token, hash_token, http_client, json_headers, trim_4_base};
 use ymir_http::extract::extract_gnap_token;
+use ymir_http::routes::{base, fill};
+use ymir_vc::Rejection;
+use ymir_vc::{VcRequirement, VcType};
 
 /// GNAP gatekeeper.
 pub struct GnapGateKeeperService {
@@ -164,6 +166,18 @@ impl GnapGateKeeperService {
 
     fn seconds_until(at: DateTime<Utc>, now: DateTime<Utc>) -> u64 {
         (at - now).num_seconds().max(0) as u64
+    }
+
+    /// Compares two secret byte slices without early-exit branching on byte mismatches.
+    fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+        if a.len() != b.len() {
+            return false;
+        }
+        let diff = a
+            .iter()
+            .zip(b.iter())
+            .fold(0u8, |acc, (&lhs, &rhs)| acc | (lhs ^ rhs));
+        std::hint::black_box(diff) == 0
     }
 
     fn new_tokens(
@@ -365,25 +379,16 @@ impl GateKeeperTrait for GnapGateKeeperService {
             payload,
         )?;
 
-        if continue_req.interact_ref != interaction.interact_ref {
-            return Err(Errors::security(
-                format!(
-                    "Interact reference '{}' does not match '{}'",
-                    continue_req.interact_ref, interaction.interact_ref,
-                ),
-                None,
-            ));
+        if !Self::constant_time_eq(
+            continue_req.interact_ref.as_bytes(),
+            interaction.interact_ref.as_bytes(),
+        ) {
+            return Err(Errors::security("Interact reference mismatch", None));
         }
 
         let token = extract_gnap_token(headers)?;
-        if token != interaction.continuation_token {
-            return Err(Errors::security(
-                format!(
-                    "Token '{}' does not match '{}'",
-                    token, interaction.continuation_token
-                ),
-                None,
-            ));
+        if !Self::constant_time_eq(token.as_bytes(), interaction.continuation_token.as_bytes()) {
+            return Err(Errors::security("Continuation token mismatch", None));
         }
         Ok(())
     }
@@ -404,8 +409,9 @@ impl GateKeeperTrait for GnapGateKeeperService {
             payload,
         )?;
 
-        if extract_gnap_token(headers)? != interaction.continuation_token {
-            return Err(Errors::security("Continuation token does not match", None));
+        let token = extract_gnap_token(headers)?;
+        if !Self::constant_time_eq(token.as_bytes(), interaction.continuation_token.as_bytes()) {
+            return Err(Errors::security("Continuation token mismatch", None));
         }
 
         let modify: ModifyRequest = serde_json::from_slice(payload)?;
@@ -539,8 +545,11 @@ impl GateKeeperTrait for GnapGateKeeperService {
         )?;
 
         let token = extract_gnap_token(headers)?;
-        if grant.managing_token_hash.as_deref() != Some(hash_token(&token).as_str()) {
-            return Err(Errors::security("Managing token does not match", None));
+        let token_hash = hash_token(&token);
+        if grant.managing_token_hash.as_deref().is_none_or(|expected| {
+            !Self::constant_time_eq(expected.as_bytes(), token_hash.as_bytes())
+        }) {
+            return Err(Errors::security("Managing token mismatch", None));
         }
         Ok(())
     }

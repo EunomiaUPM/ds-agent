@@ -19,36 +19,36 @@ use crate::entities::filters::RecvGrantFilter;
 use crate::services::gatekeeper::TokenAuthCache;
 use crate::services::{HasEventSink, HasGateKeeper, HasRepo};
 use crate::types::events::AuthEvents;
-use events::EventActor;
+use crate::types::token::IssuedToken;
 use crate::types::token_lifetimes::PENDING_GRANT_TTL_SECS;
 use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, Utc};
 use common::facades::grants_facade::VerifiedPeer;
-use ymir_oauth::OwnershipTrait;
-use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use events::EventActor;
 use serde_json::{json, Value};
-use ymir_data::entities::received::{grant, interaction};
-use ymir_data::entities::shared::{registered_dataset, resource_req};
 use ymir_core::errors::Errors;
 use ymir_core::errors::Outcome;
-use ymir_verifier::HasVerifier;
+use ymir_core::types::oauth::{RolePath, RoleTrait, UserInfo};
+use ymir_core::utils::{create_opaque_token, hash_token, require_field};
+use ymir_crypto::jwt::Jwt;
+use ymir_data::entities::received::{grant, interaction};
+use ymir_data::entities::shared::{registered_dataset, resource_req};
+use ymir_data::listing::{GrantSort, RecvGrantListFilter};
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_gnap::access_token::BoundToken;
-use ymir_gnap::grant_request::GrantKind;
 use ymir_gnap::grant_request::access::{
-    AccessNeed, AccessType, ResourceAccess, dsp_base, location_matches,
+    dsp_base, location_matches, AccessNeed, AccessType, ResourceAccess,
 };
+use ymir_gnap::grant_request::GrantKind;
 use ymir_gnap::grant_response::{Continuation, ErrorCode, ErrorResponse, GrantResponse};
 use ymir_gnap::GrantStatus;
-use ymir_data::listing::{GrantSort, RecvGrantListFilter};
-use ymir_core::types::oauth::{RolePath, RoleTrait, UserInfo};
-use ymir_crypto::jwt::Jwt;
-use ymir_vc::{VcPayload, VcRequirement, VcType};
-use ymir_oid4vc::verification::VerificationStatus;
-use ymir_core::utils::{create_opaque_token, hash_token, require_field};
 use ymir_http::extract::errors_to_error_code;
-use crate::types::token::IssuedToken;
+use ymir_oauth::OwnershipTrait;
+use ymir_oid4vc::verification::VerificationStatus;
+use ymir_vc::{VcPayload, VcRequirement, VcType};
+use ymir_verifier::HasVerifier;
 
 /// Answering GNAP grant requests from peers: each one is verified with an OID4VP presentation.
 ///
@@ -109,7 +109,9 @@ pub trait GateKeeperModule:
         let seen = user.ensure_sees_team(&grant.role, &grant.visibility, id);
         if seen.is_err() {
             let granted = self.repo().resource_req().get_by_id(id).await?.granted;
-            let datasets = self.granted_datasets(granted.as_deref().unwrap_or_default()).await?;
+            let datasets = self
+                .granted_datasets(granted.as_deref().unwrap_or_default())
+                .await?;
             if !datasets.iter().any(|d| sees_dataset(user, d)) {
                 seen?;
             }
@@ -138,8 +140,21 @@ pub trait GateKeeperModule:
                     .collect(),
             );
         }
-        let interaction = self.repo().recv_interaction().get_latest_by_grant(id).await.ok();
-        let verifications = self.repo().recv_verification().get_all_by_grant(id).await?;
+        let handles = user.handles(&grant.role);
+        let interaction = if handles {
+            self.repo()
+                .recv_interaction()
+                .get_latest_by_grant(id)
+                .await
+                .ok()
+        } else {
+            None
+        };
+        let verifications = if handles {
+            self.repo().recv_verification().get_all_by_grant(id).await?
+        } else {
+            Vec::new()
+        };
         Ok(json!({
             "grant": grant,
             "resource_req": resource_req,
@@ -177,11 +192,16 @@ pub trait GateKeeperModule:
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn authorize(&self, token: &str, need: &AccessNeed) -> Outcome<VerifiedPeer> {
         let token_hash = hash_token(token);
-        if let Some((grant_id, peer, granted)) =
-            self.token_cache().and_then(|c| c.get_authorized(&token_hash))
+        if let Some((grant_id, peer, granted)) = self
+            .token_cache()
+            .and_then(|c| c.get_authorized(&token_hash))
         {
             if !need.covered_by(&granted) {
-                return Err(Errors::missing_resource(&grant_id, "access not granted", None));
+                return Err(Errors::missing_resource(
+                    &grant_id,
+                    "access not granted",
+                    None,
+                ));
             }
             return Ok(peer);
         }
@@ -202,7 +222,11 @@ pub trait GateKeeperModule:
             cache.put_authorized(token_hash, &grant, peer.clone(), granted.clone());
         }
         if !need.covered_by(&granted) {
-            return Err(Errors::missing_resource(&grant.id, "access not granted", None));
+            return Err(Errors::missing_resource(
+                &grant.id,
+                "access not granted",
+                None,
+            ));
         }
         Ok(peer)
     }
@@ -285,7 +309,11 @@ pub trait GateKeeperModule:
         headers: HeaderMap,
     ) -> Outcome<()> {
         let mut grant = self.get_managed_grant(managing_id).await?;
-        let interaction = self.repo().recv_interaction().get_latest_by_grant(&grant.id).await?;
+        let interaction = self
+            .repo()
+            .recv_interaction()
+            .get_latest_by_grant(&grant.id)
+            .await?;
         self.gatekeeper().validate_managing_req(
             &grant,
             &interaction,
@@ -384,7 +412,11 @@ pub trait GateKeeperModule:
         headers: HeaderMap,
     ) -> Outcome<GrantResponse> {
         let mut grant = self.get_managed_grant(managing_id).await?;
-        let interaction = self.repo().recv_interaction().get_latest_by_grant(&grant.id).await?;
+        let interaction = self
+            .repo()
+            .recv_interaction()
+            .get_latest_by_grant(&grant.id)
+            .await?;
         self.gatekeeper().validate_managing_req(
             &grant,
             &interaction,
@@ -456,9 +488,11 @@ pub trait GateKeeperModule:
     ) -> Outcome<GrantResponse> {
         let grant_request = self.gatekeeper().validate_grant_req(&payload, &headers)?;
 
-        let grant =
-            self.gatekeeper()
-                .build_grant_plan(None, None, grant_request.client.class_id.clone())?;
+        let grant = self.gatekeeper().build_grant_plan(
+            None,
+            None,
+            grant_request.client.class_id.clone(),
+        )?;
         let interaction = self.gatekeeper().build_interaction_plan(
             &grant.id,
             grant_request.client,
@@ -475,7 +509,10 @@ pub trait GateKeeperModule:
 
         let verification = self.verifier().build_vp_plan(&grant.id, &vcs)?;
         let verification = self.repo().recv_verification().create(verification).await?;
-        let uri = self.verifier().generate_verification_uri(&verification).await?;
+        let uri = self
+            .verifier()
+            .generate_verification_uri(&verification)
+            .await?;
         self.gate_event(&grant, "requested").await;
         Ok(interaction.pending_response(uri))
     }
@@ -499,7 +536,11 @@ pub trait GateKeeperModule:
         self.gatekeeper()
             .validate_cont_req(&interaction, &payload, &headers)?;
 
-        let mut grant = self.repo().recv_grant().get_by_id(&interaction.grant_id).await?;
+        let mut grant = self
+            .repo()
+            .recv_grant()
+            .get_by_id(&interaction.grant_id)
+            .await?;
         let verification = self
             .repo()
             .recv_verification()
@@ -527,7 +568,10 @@ pub trait GateKeeperModule:
             );
             self.repo().participant().create_if_absent(mate).await?;
             let relation = self.gatekeeper().build_mate_rel_plan(&grant.role, &holder);
-            self.repo().participant_relation().force_update(relation).await?;
+            self.repo()
+                .participant_relation()
+                .force_update(relation)
+                .await?;
 
             let issued = self.gatekeeper().issue_token(&mut grant, now);
             grant.participant_id = Some(holder);
@@ -568,9 +612,16 @@ pub trait GateKeeperModule:
             .gatekeeper()
             .validate_modify_req(&interaction, &payload, &headers)?;
 
-        let mut grant = self.repo().recv_grant().get_by_id(&interaction.grant_id).await?;
+        let mut grant = self
+            .repo()
+            .recv_grant()
+            .get_by_id(&interaction.grant_id)
+            .await?;
         if grant.status != GrantStatus::Approved {
-            return Err(Errors::security("Only an approved grant can be modified", None));
+            return Err(Errors::security(
+                "Only an approved grant can be modified",
+                None,
+            ));
         }
 
         let mut resource_req = self.repo().resource_req().get_by_id(&grant.id).await?;
@@ -585,11 +636,16 @@ pub trait GateKeeperModule:
         let missing = self.missing_credentials(&grant.id, required).await?;
         let covered = missing.is_empty();
         if !covered && modify.interact.is_some() {
-            let round = self.gatekeeper().build_round_plan(&interaction, modify.interact)?;
+            let round = self
+                .gatekeeper()
+                .build_round_plan(&interaction, modify.interact)?;
             let round = self.repo().recv_interaction().create(round).await?;
             let verification = self.verifier().build_vp_plan(&grant.id, &missing)?;
             let verification = self.repo().recv_verification().create(verification).await?;
-            let uri = self.verifier().generate_verification_uri(&verification).await?;
+            let uri = self
+                .verifier()
+                .generate_verification_uri(&verification)
+                .await?;
             self.gate_event(&grant, "modifying").await;
             return Ok(round.pending_response(uri));
         }
@@ -647,7 +703,10 @@ pub trait GateKeeperModule:
     /// Inserts or updates a changed subset of published datasets in auth's registry.
     #[tracing::instrument(level = "info", skip_all, err, fields(datasets = datasets.len()))]
     async fn upsert_datasets(&self, datasets: Vec<registered_dataset::Model>) -> Outcome<()> {
-        self.repo().registered_dataset().upsert_datasets(datasets).await
+        self.repo()
+            .registered_dataset()
+            .upsert_datasets(datasets)
+            .await
     }
 
     /// Removes `ids` from auth's dataset registry without touching unrelated rows.
@@ -685,7 +744,8 @@ pub trait GateKeeperModule:
     async fn grant_requested(&self, grant: &mut grant::Model) -> Outcome<resource_req::Model> {
         let mut resource_req = self.repo().resource_req().get_by_id(&grant.id).await?;
         let shown = self.shown_credentials(&grant.id).await?;
-        let covers = |d: &registered_dataset::Model| d.requirements.iter().all(|vc| shown.contains(vc));
+        let covers =
+            |d: &registered_dataset::Model| d.requirements.iter().all(|vc| shown.contains(vc));
         let is_dataset = |e: &ResourceAccess| e.r#type == AccessType::Dataset;
         let locations: Vec<String> = resource_req
             .access
@@ -715,7 +775,12 @@ pub trait GateKeeperModule:
         };
         let by_id: Vec<_> = match ids.is_empty() {
             true => Vec::new(),
-            false => registry.get_by_ids(&ids).await?.into_iter().filter(covers).collect(),
+            false => registry
+                .get_by_ids(&ids)
+                .await?
+                .into_iter()
+                .filter(covers)
+                .collect(),
         };
         if !by_location.is_empty() {
             let roles: Vec<RolePath> = by_location.iter().map(|d| d.owner_role.clone()).collect();
@@ -728,8 +793,17 @@ pub trait GateKeeperModule:
             .iter()
             .filter(|e| !is_dataset(e))
             .cloned()
-            .chain(locations.iter().map(|l| ResourceAccess::catalog(dsp_base(l))))
-            .chain(by_location.iter().chain(&by_id).map(|d| ResourceAccess::dataset(d.id.clone())));
+            .chain(
+                locations
+                    .iter()
+                    .map(|l| ResourceAccess::catalog(dsp_base(l))),
+            )
+            .chain(
+                by_location
+                    .iter()
+                    .chain(&by_id)
+                    .map(|d| ResourceAccess::dataset(d.id.clone())),
+            );
         for element in elements {
             if !granted.contains(&element) {
                 granted.push(element);
@@ -742,9 +816,16 @@ pub trait GateKeeperModule:
     /// The credentials the grant's verified presentations have shown: what each asked for and, of
     /// alternatives, the option presented.
     async fn shown_credentials(&self, grant_id: &str) -> Outcome<Vec<VcType>> {
-        let verifications = self.repo().recv_verification().get_all_by_grant(grant_id).await?;
+        let verifications = self
+            .repo()
+            .recv_verification()
+            .get_all_by_grant(grant_id)
+            .await?;
         let mut shown = Vec::new();
-        for v in verifications.into_iter().filter(|v| v.status == VerificationStatus::Verified) {
+        for v in verifications
+            .into_iter()
+            .filter(|v| v.status == VerificationStatus::Verified)
+        {
             let presented = presented_types(&v.vcs)?;
             for wanted in &v.vc_type {
                 match wanted.single() {
@@ -763,11 +844,17 @@ pub trait GateKeeperModule:
         required: Vec<VcRequirement>,
     ) -> Outcome<Vec<VcRequirement>> {
         let shown = self.shown_credentials(grant_id).await?;
-        Ok(required.into_iter().filter(|wanted| !wanted.is_met_by(&shown)).collect())
+        Ok(required
+            .into_iter()
+            .filter(|wanted| !wanted.is_met_by(&shown))
+            .collect())
     }
 
     /// New continuation token; the old interaction reference stops working.
-    async fn rotate_continuation(&self, mut interaction: interaction::Model) -> Outcome<Continuation> {
+    async fn rotate_continuation(
+        &self,
+        mut interaction: interaction::Model,
+    ) -> Outcome<Continuation> {
         interaction.continuation_token = create_opaque_token();
         interaction.interact_ref = create_opaque_token();
         let interaction = self.repo().recv_interaction().update(interaction).await?;
@@ -781,21 +868,37 @@ pub trait GateKeeperModule:
 
 /// Whether `user` sees `dataset` inside the connector, by its owner.
 fn sees_dataset(user: &UserInfo, dataset: &registered_dataset::Model) -> bool {
-    user.sees_record(&dataset.owner_user_id, &dataset.owner_role, &dataset.owner_visibility)
+    user.sees_record(
+        &dataset.owner_user_id,
+        &dataset.owner_role,
+        &dataset.owner_visibility,
+    )
 }
 
 /// The longest role path every one of `roles` is or hangs from; the root when they share none.
 fn common_root(roles: &[RolePath]) -> RolePath {
-    let segments = |role: &RolePath| role.as_str().split('/').skip(1).map(str::to_string).collect::<Vec<_>>();
+    let segments = |role: &RolePath| {
+        role.as_str()
+            .split('/')
+            .skip(1)
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
     let Some((first, rest)) = roles.split_first() else {
         return RolePath::root();
     };
     let mut common = segments(first);
     for role in rest {
-        let shared = common.iter().zip(segments(role)).take_while(|(a, b)| **a == *b).count();
+        let shared = common
+            .iter()
+            .zip(segments(role))
+            .take_while(|(a, b)| **a == *b)
+            .count();
         common.truncate(shared);
     }
-    format!("/{}", common.join("/")).parse().unwrap_or_else(|_| RolePath::root())
+    format!("/{}", common.join("/"))
+        .parse()
+        .unwrap_or_else(|_| RolePath::root())
 }
 
 /// The types of presented credentials, already verified.

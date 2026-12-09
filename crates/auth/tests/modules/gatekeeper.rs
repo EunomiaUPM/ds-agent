@@ -21,19 +21,27 @@
 
 use std::sync::{Arc, Mutex};
 
+use auth::http::AuthRouter;
 use auth::modules::GateKeeperModule;
+use auth::services::gatekeeper::gnap::{GnapGateKeeperConfig, GnapGateKeeperService};
+use auth::services::gatekeeper::GateKeeperTrait;
 use auth::types::token::IssuedToken;
-use axum::body::Bytes;
-use axum::http::HeaderMap;
+use axum::body::{Body, Bytes};
+use axum::http::{header::AUTHORIZATION, HeaderMap, HeaderValue, Request, StatusCode};
 use common::test_utils::scopes::TestUsers;
+use serde_json::json;
+use tower::ServiceExt;
 use ymir_core::errors::Errors;
+use ymir_core::types::participants::Visibility;
+use ymir_core::utils::{hash_token, json_headers};
+use ymir_crypto::capabilities::HttpSig;
+use ymir_crypto::keys::{DbKeySource, KeySource, PrivateKey};
 use ymir_gnap::access_token::{BoundToken, TokenManagement};
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_gnap::grant_response::{GrantResponse, GrantResponseKind};
-use ymir_gnap::GrantStatus;
-use ymir_core::types::participants::Visibility;
+use ymir_gnap::{ContinueRequest, GrantStatus};
+use ymir_oauth::token_validator::MockOauthTokenValidatorTrait;
 use ymir_oid4vc::verification::VerificationStatus;
-use ymir_core::utils::hash_token;
 
 use crate::support::builders::{
     grant_request, participant, participant_plan, recv_grant, recv_grant_plan, recv_interaction,
@@ -179,17 +187,20 @@ async fn continuation_approves_the_grant_with_a_token_for_the_peer() {
         .expect_force_update()
         .times(1)
         .returning(Ok);
-    d.gatekeeper.expect_issue_token().times(1).returning(|grant, _| {
-        grant.final_token_hash = Some(hash_token("peer-token"));
-        IssuedToken {
-            final_token: "peer-token".to_string(),
-            final_expires_in: 3600,
-            manage: TokenManagement::new(
-                "http://me/gate/token/g-1",
-                BoundToken::new("managing-token"),
-            ),
-        }
-    });
+    d.gatekeeper
+        .expect_issue_token()
+        .times(1)
+        .returning(|grant, _| {
+            grant.final_token_hash = Some(hash_token("peer-token"));
+            IssuedToken {
+                final_token: "peer-token".to_string(),
+                final_expires_in: 3600,
+                manage: TokenManagement::new(
+                    "http://me/gate/token/g-1",
+                    BoundToken::new("managing-token"),
+                ),
+            }
+        });
     let stored_token = Arc::new(Mutex::new(None));
     let seen = stored_token.clone();
     d.repos
@@ -292,8 +303,7 @@ async fn private_grant_of_another_branch_is_not_visible() {
         .returning(|id| Ok(resource_req(id)));
 
     let result =
-        GateKeeperModule::get_by_id(&d.core(), &TestUsers::user("ana", "/admin/upm"), "g-1")
-            .await;
+        GateKeeperModule::get_by_id(&d.core(), &TestUsers::user("ana", "/admin/upm"), "g-1").await;
 
     assert!(result.is_err());
 }
@@ -308,8 +318,7 @@ async fn public_grant_is_visible_to_anyone() {
         .returning(|id| Ok(recv_grant("/admin/acme", id)));
 
     let result =
-        GateKeeperModule::get_by_id(&d.core(), &TestUsers::user("ana", "/admin/upm"), "g-1")
-            .await;
+        GateKeeperModule::get_by_id(&d.core(), &TestUsers::user("ana", "/admin/upm"), "g-1").await;
 
     assert!(result.is_ok());
 }
@@ -325,8 +334,7 @@ async fn private_grant_is_visible_to_its_role() {
     });
 
     let result =
-        GateKeeperModule::get_by_id(&d.core(), &TestUsers::user("ana", "/admin/upm"), "g-1")
-            .await;
+        GateKeeperModule::get_by_id(&d.core(), &TestUsers::user("ana", "/admin/upm"), "g-1").await;
 
     assert!(result.is_ok());
 }
@@ -450,11 +458,7 @@ async fn authorize_caches_grant_and_invalidates_on_revoke() {
             grant.final_token_hash = Some(hash_token("peer-token"));
             Ok(grant)
         });
-    d.repos
-        .recv_grant
-        .expect_update()
-        .times(1)
-        .returning(Ok);
+    d.repos.recv_grant.expect_update().times(1).returning(Ok);
 
     let core = d.core();
     let first = core.authorize("peer-token", &need).await.unwrap();
@@ -469,4 +473,144 @@ async fn authorize_caches_grant_and_invalidates_on_revoke() {
     // After revocation, cache entry is invalidated so authorize queries the repo again.
     let third = core.authorize("peer-token", &need).await.unwrap();
     assert_eq!(third.participant_id, "did:web:peer");
+}
+
+/// Non-handling users viewing a public grant via `get_by_id_with_details` do not receive
+/// secret continuation interaction tokens or raw verification payloads.
+#[tokio::test]
+async fn get_by_id_with_details_redacts_interaction_and_verifications_for_non_handler() {
+    let mut d = Doubles::default();
+    d.repos
+        .recv_grant
+        .expect_get_by_id()
+        .times(1)
+        .returning(|id| Ok(recv_grant("/admin/acme", id)));
+    d.repos
+        .resource_req
+        .expect_get_by_id()
+        .returning(|id| Ok(resource_req(id)));
+
+    // Non-handling viewer (`ana` in `/admin/upm` viewing a public grant owned by `/admin/acme`):
+    // `recv_interaction` and `recv_verification` have zero expectations and must not be queried.
+    let core = d.core();
+    let details = core
+        .get_by_id_with_details(&TestUsers::user("ana", "/admin/upm"), "g-1")
+        .await
+        .unwrap();
+    assert!(details["interaction"].is_null());
+    assert_eq!(details["verifications"], json!([]));
+}
+
+/// Internal gatekeeper facade routes require root privileges and reject regular OAuth users.
+#[tokio::test]
+async fn internal_gatekeeper_facade_routes_reject_non_root_users_with_403() {
+    let core = Arc::new(Doubles::default().core());
+    let mut validator = MockOauthTokenValidatorTrait::new();
+    validator
+        .expect_user_header()
+        .return_const(ymir_oauth::USER_TOKEN_HEADER.to_string());
+    validator
+        .expect_validate_token()
+        .returning(|_| Ok(TestUsers::user("ana", "/admin/upm")));
+    let router = AuthRouter::new(core, Arc::new(validator)).router();
+
+    let replace_req = Request::builder()
+        .method("PUT")
+        .uri("/api/v1/gate/registry/datasets")
+        .header(AUTHORIZATION, "Bearer user-token")
+        .header("content-type", "application/json")
+        .body(Body::from("[]"))
+        .unwrap();
+    let replace_resp = router.clone().oneshot(replace_req).await.unwrap();
+    assert_eq!(replace_resp.status(), StatusCode::FORBIDDEN);
+
+    let verify_req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/gate/token/verify")
+        .header(AUTHORIZATION, "Bearer user-token")
+        .header("content-type", "application/json")
+        .body(Body::from(r#"{"token":"peer-token"}"#))
+        .unwrap();
+    let verify_resp = router.oneshot(verify_req).await.unwrap();
+    assert_eq!(verify_resp.status(), StatusCode::FORBIDDEN);
+}
+
+/// Continuation validation rejects wrong `interact_ref` and `continuation_token` without
+/// echoing either the supplied value or the stored secret in the error message.
+#[test]
+fn validate_cont_req_never_leaks_secret_tokens_in_error_messages() {
+    let cfg = crate::support::fixtures::config();
+    let gnap_cfg = GnapGateKeeperConfig::from(cfg.as_ref());
+    let service = GnapGateKeeperService::new(gnap_cfg);
+
+    let priv_key = PrivateKey::generate_ed25519();
+    let key_source = KeySource::PublicKey(priv_key.public_key());
+    let mut interaction = recv_interaction("g-1");
+    interaction.key_source = DbKeySource::PublicKey(priv_key.public_jwk());
+    interaction.interact_ref = "stored-secret-interact-ref".to_string();
+    interaction.continuation_token = "stored-secret-cont-token".to_string();
+
+    // Case 1: wrong interact_ref
+    let bad_ref_body = Bytes::from(
+        serde_json::to_vec(&ContinueRequest {
+            interact_ref: "attacker-interact-ref".to_string(),
+        })
+        .unwrap(),
+    );
+    let mut bad_ref_headers = json_headers();
+    bad_ref_headers.insert(
+        AUTHORIZATION,
+        HeaderValue::from_static("GNAP stored-secret-cont-token"),
+    );
+    bad_ref_headers.extend(
+        HttpSig::build(
+            &key_source,
+            &priv_key,
+            None,
+            "POST",
+            &interaction.continuation_endpoint,
+            &bad_ref_body,
+            "application/json",
+            Some("stored-secret-cont-token"),
+        )
+        .unwrap(),
+    );
+    let ref_err = service
+        .validate_cont_req(&interaction, &bad_ref_body, &bad_ref_headers)
+        .expect_err("wrong interact_ref must fail");
+    let ref_msg = format!("{ref_err:?}");
+    assert!(!ref_msg.contains("stored-secret-interact-ref"));
+    assert!(!ref_msg.contains("attacker-interact-ref"));
+
+    // Case 2: matching interact_ref, wrong continuation_token
+    let good_ref_body = Bytes::from(
+        serde_json::to_vec(&ContinueRequest {
+            interact_ref: "stored-secret-interact-ref".to_string(),
+        })
+        .unwrap(),
+    );
+    let mut bad_tok_headers = json_headers();
+    bad_tok_headers.insert(
+        AUTHORIZATION,
+        HeaderValue::from_static("GNAP attacker-cont-token"),
+    );
+    bad_tok_headers.extend(
+        HttpSig::build(
+            &key_source,
+            &priv_key,
+            None,
+            "POST",
+            &interaction.continuation_endpoint,
+            &good_ref_body,
+            "application/json",
+            Some("attacker-cont-token"),
+        )
+        .unwrap(),
+    );
+    let tok_err = service
+        .validate_cont_req(&interaction, &good_ref_body, &bad_tok_headers)
+        .expect_err("wrong continuation_token must fail");
+    let tok_msg = format!("{tok_err:?}");
+    assert!(!tok_msg.contains("stored-secret-cont-token"));
+    assert!(!tok_msg.contains("attacker-cont-token"));
 }

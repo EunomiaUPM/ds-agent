@@ -33,13 +33,11 @@ use crate::services::{
 use common::config::services::SsiAuthConfig;
 use events::{EventSinkTrait, NoopEventSink};
 use std::sync::Arc;
-use ymir_wallet_client::WalletModuleTrait;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_issuer::IssuerTrait;
-use ymir_verifier::VerifierTrait;
-use ymir_wallet_client::WalletTrait;
-use ymir_issuer::HasIssuer;
 use ymir_verifier::HasVerifier;
-use ymir_wallet_client::HasWallet;
+use ymir_verifier::VerifierTrait;
+use ymir_wallet_client::{HasWallet, WalletModuleTrait, WalletTrait};
 
 /// Every auth service of the agent wired together; implements all the capability modules.
 pub struct AuthCore {
@@ -86,6 +84,11 @@ impl AuthCore {
             event_sink: events.unwrap_or_else(|| Arc::new(NoopEventSink)),
             token_cache: TokenAuthCache::default(),
         }
+    }
+
+    /// Whether the optional Gaia-X self-attester and local issuer are configured.
+    pub fn has_gaia(&self) -> bool {
+        self.gaia.is_some() && self.issuer.is_some()
     }
 }
 
@@ -148,17 +151,16 @@ impl HasVerifier for AuthCore {
 }
 
 impl HasGaiaSelfAttester for AuthCore {
-    fn gaia(&self) -> Arc<dyn GaiaSelfAttesterTrait> {
-        self.gaia.as_ref().expect("Gaia Module not active").clone()
-    }
-}
-
-impl HasIssuer for AuthCore {
-    fn issuer(&self) -> Arc<dyn IssuerTrait> {
-        self.issuer
-            .as_ref()
-            .expect("Issuer Module not active")
+    fn gaia(&self) -> Outcome<Arc<dyn GaiaSelfAttesterTrait>> {
+        self.gaia
             .clone()
+            .ok_or_else(|| Errors::not_impl("Gaia-X module is not configured", None))
+    }
+
+    fn try_issuer(&self) -> Outcome<Arc<dyn IssuerTrait>> {
+        self.issuer
+            .clone()
+            .ok_or_else(|| Errors::not_impl("Gaia-X issuer module is not configured", None))
     }
 }
 

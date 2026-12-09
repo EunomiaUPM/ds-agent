@@ -28,18 +28,18 @@ use axum::http::StatusCode;
 use axum::middleware::from_fn_with_state;
 use axum::response::IntoResponse;
 use axum::Router;
-use ymir_config::traits::CommonConfigTrait;
 use common::routes::auth::{docs, gaia, gate, mates, peer_connection, vc_request, wallet};
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::{DefaultOnResponse, TraceLayer};
 use tracing::{error, info, Level};
 use uuid::Uuid;
 use ymir_config::traits::ApiConfigTrait;
+use ymir_config::traits::CommonConfigTrait;
 use ymir_http::routes::verifier;
-use ymir_oauth::OauthHttpMiddleware;
 use ymir_http::OpenapiRouter;
-use ymir_wallet_client::WalletRouter;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
+use ymir_oauth::OauthHttpMiddleware;
+use ymir_wallet_client::WalletRouter;
 
 /// Every auth route, plus the OpenAPI document; panics on a bad OpenAPI path.
 pub struct AuthRouter {
@@ -74,7 +74,6 @@ impl AuthRouter {
         let mate_r = ParticipantRouter::new(self.core.clone());
         let verifier_r = VerifierRouter::new(self.core.clone());
         let peer_r = OnboarderRouter::new(self.core.clone());
-        let gaia_r = GaiaSelfAttesterRouter::new(self.core.clone());
         let openapi_r = OpenapiRouter::new(self.openapi.clone());
 
         let api_path = self.core.config().common().get_api_version();
@@ -104,22 +103,24 @@ impl AuthRouter {
             .nest(peer_connection::PREFIX, peer_r.external());
 
         // ===== INTERNAL: users, behind the OAuth guard ===========================================
-        let internal = Router::new()
+        let mut internal = Router::new()
             .nest(wallet::PREFIX, wallet_r.internal())
             .nest(mates::PREFIX, mate_r.internal())
             .nest(vc_request::PREFIX, vc_router.internal())
             .nest(gate::PREFIX, gatekeeper_r.internal())
-            .nest(peer_connection::PREFIX, peer_r.internal())
-            .nest(gaia::PREFIX, gaia_r.internal())
-            .route_layer(guard);
+            .nest(peer_connection::PREFIX, peer_r.internal());
+        if self.core.has_gaia() {
+            let gaia_r = GaiaSelfAttesterRouter::new(self.core.clone());
+            internal = internal.nest(gaia::PREFIX, gaia_r.internal());
+        }
+        let internal = internal.route_layer(guard);
 
         // ===== OPEN: API docs ====================================================================
-        let open = Router::new()
-            .nest(docs::PREFIX, openapi_r.router());
+        let open = Router::new().nest(docs::PREFIX, openapi_r.router());
 
         // ===== ALL TOGETHER: well-known at the root, the rest under the API version ==============
         let api = Router::new().merge(external).merge(internal).merge(open);
-        
+
         Router::new()
             .merge(well_known)
             .nest(&api_path, api)

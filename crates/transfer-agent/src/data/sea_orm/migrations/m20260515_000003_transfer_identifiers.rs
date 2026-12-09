@@ -73,6 +73,17 @@ impl MigrationTrait for Migration {
                     )
                     .to_owned(),
             )
+            .await?;
+
+        manager
+            .create_index(
+                Index::create()
+                    .if_not_exists()
+                    .table(TransferIdentifiers::Table)
+                    .col(TransferIdentifiers::Value)
+                    .name("idx_transfer_identifiers_value")
+                    .to_owned(),
+            )
             .await
     }
 

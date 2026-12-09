@@ -20,8 +20,7 @@
 
 use std::sync::Arc;
 
-use common::flow::{AutocommitUnitOfWorkFactory, FlowRunner};
-use common::flow::{IdempotencyGuard, InMemoryIdempotencyStore};
+use common::flow::{FlowRunner, IdempotencyGuard};
 use common::tck::{TckMapping, TckQueue, TckWorker};
 use ymir_module_loader::workers::BackgroundWorker;
 
@@ -101,13 +100,11 @@ impl DspContext {
     ) -> Arc<FlowRunner<TransferDspFlow>> {
         let mut runner = FlowRunner::builder(
             Arc::new(TransferDspFlow::new(app.clone())),
-            Arc::new(AutocommitUnitOfWorkFactory),
+            app.units.clone(),
             Arc::new(TransferDspRules::input_rules()),
             Arc::new(TransferDspRules::fact_rules()),
         )
-        .guard(Arc::new(IdempotencyGuard::new(Arc::new(
-            InMemoryIdempotencyStore::new(),
-        ))))
+        .guard(Arc::new(IdempotencyGuard::new(app.idempotency.clone())))
         .guard(Arc::new(auto_start));
         if let Some(guard) = tck {
             runner = runner.guard(Arc::new(guard.clone()));
@@ -119,7 +116,7 @@ impl DspContext {
     fn outbound(app: &Arc<AppContext>, tck: Option<&TckGuard>) -> Arc<FlowRunner<TransferRpcFlow>> {
         let mut runner = FlowRunner::builder(
             Arc::new(TransferRpcFlow::new(app.clone())),
-            Arc::new(AutocommitUnitOfWorkFactory),
+            app.units.clone(),
             Arc::new(TransferRpcRules::input_rules()),
             Arc::new(TransferRpcRules::fact_rules()),
         )

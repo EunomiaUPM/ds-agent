@@ -131,6 +131,7 @@ impl MigrationTrait for Migration {
         manager
             .create_index(
                 Index::create()
+                    .if_not_exists()
                     .table(TransferProcesses::Table)
                     .col(TransferProcesses::UserId)
                     .name("idx_tp_user_id")
@@ -141,9 +142,76 @@ impl MigrationTrait for Migration {
         manager
             .create_index(
                 Index::create()
+                    .if_not_exists()
                     .table(TransferProcesses::Table)
                     .col(TransferProcesses::CreatedAt)
                     .name("idx_tp_created_at")
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
+            .create_table(
+                Table::create()
+                    .table(DspIdempotencyRecords::Table)
+                    .if_not_exists()
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::Agent)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::Key)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::CanonicalHash)
+                            .binary()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::FirstSeenAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::ProcessVersionAtClaim)
+                            .big_integer()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::ProcessVersionAfter)
+                            .big_integer()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::Response)
+                            .json_binary()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::ExpiresAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
+                    .primary_key(
+                        Index::create()
+                            .col(DspIdempotencyRecords::Agent)
+                            .col(DspIdempotencyRecords::Key),
+                    )
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
+            .create_index(
+                Index::create()
+                    .if_not_exists()
+                    .table(DspIdempotencyRecords::Table)
+                    .col(DspIdempotencyRecords::Agent)
+                    .col(DspIdempotencyRecords::ExpiresAt)
+                    .name("idx_dsp_idempotency_expires")
                     .to_owned(),
             )
             .await
@@ -154,6 +222,19 @@ impl MigrationTrait for Migration {
             .drop_table(Table::drop().table(TransferProcesses::Table).to_owned())
             .await
     }
+}
+
+#[derive(Iden)]
+enum DspIdempotencyRecords {
+    Table,
+    Agent,
+    Key,
+    CanonicalHash,
+    FirstSeenAt,
+    ProcessVersionAtClaim,
+    ProcessVersionAfter,
+    Response,
+    ExpiresAt,
 }
 
 #[derive(Iden)]

@@ -34,24 +34,37 @@ use crate::entities::transfer_process_identifier::TransferProcessIdentifier;
 use crate::services::transfer_process::TransferProcessServiceTrait;
 use crate::services::transfer_process::views::TransferProcessView;
 use crate::setup::TransferEvents;
-use crate::setup::context::AppContext;
+use crate::setup::context::{AppContext, CtxRef};
+use common::db::ScopedContextTrait;
 use events::EventActor;
 
 pub struct TransferProcessService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl TransferProcessService {
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     fn process_repo(&self) -> Arc<dyn TransferProcessRepoTrait> {
-        self.ctx.repos.transfer_process_repo()
+        self.ctx().repos.transfer_process_repo()
     }
 
     fn identifiers_repo(&self) -> Arc<dyn TransferIdentifierRepoTrait> {
-        self.ctx.repos.transfer_identifier_repo()
+        self.ctx().repos.transfer_identifier_repo()
     }
 }
 
@@ -104,7 +117,12 @@ impl TransferProcessServiceTrait for TransferProcessService {
             })
             .collect();
         Ok(Paginated::from_page(items, &page, Some(total), |p| {
-            Cursor::encode_sorted(&p.created_at, &p.updated_at, sort)
+            Cursor::encode_sorted_with_id(
+                &p.created_at,
+                &p.updated_at,
+                sort,
+                Some(p.id.as_urn().as_str()),
+            )
         }))
     }
 
@@ -200,36 +218,36 @@ impl TransferProcessServiceTrait for TransferProcessService {
             cmd.owner.take(),
             cmd.visibility.clone(),
         ));
-        // Create in db
-        let process = self.process_repo().create_transfer_process(&cmd).await?;
-        // if extra identifiers in cmd upsert identifiers
-        if let Some(identifiers) = &cmd.identifiers {
-            for (key, value) in identifiers {
-                let identifier = TransferProcessIdentifier::with_owner(
-                    process.owner().clone(),
-                    process.id().as_urn().clone(),
-                    key.clone(),
-                    Some(value.clone()),
-                );
-                self.identifiers_repo()
-                    .upsert_identifier(process.id().as_urn(), &identifier)
+        let actor = EventActor::human(user);
+        self.ctx()
+            .atomically(|ctx| async move {
+                let process = ctx
+                    .repos
+                    .transfer_process_repo()
+                    .create_transfer_process(&cmd)
                     .await?;
-            }
-        }
-        // Zip identifiers
-        let extra: HashMap<String, String> = cmd.identifiers.clone().unwrap_or_default();
-        // Assemble and serve view
-        let owner = process.owner().clone();
-        let view = TransferProcessView::assemble(process, extra);
-        TransferEvents::process(
-            self.ctx.events.as_ref(),
-            owner,
-            &view,
-            "create",
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+                if let Some(identifiers) = &cmd.identifiers {
+                    let id_repo = ctx.repos.transfer_identifier_repo();
+                    for (key, value) in identifiers {
+                        let identifier = TransferProcessIdentifier::with_owner(
+                            process.owner().clone(),
+                            process.id().as_urn().clone(),
+                            key.clone(),
+                            Some(value.clone()),
+                        );
+                        id_repo
+                            .upsert_identifier(process.id().as_urn(), &identifier)
+                            .await?;
+                    }
+                }
+                let extra: HashMap<String, String> = cmd.identifiers.unwrap_or_default();
+                let owner = process.owner().clone();
+                let view = TransferProcessView::assemble(process, extra);
+                TransferEvents::process(ctx.events.as_ref(), owner, &view, "create", Some(actor))
+                    .await;
+                Ok(view)
+            })
+            .await
     }
 
     /// Edit a transfer process
@@ -240,47 +258,41 @@ impl TransferProcessServiceTrait for TransferProcessService {
         id: &Urn,
         cmd: &EditTransferProcessCommand,
     ) -> Outcome<TransferProcessView> {
-        // Hit db
-        let process = self
-            .process_repo()
-            .put_transfer_process(&OwnerScope::acting(user), id, cmd)
-            .await?;
-        // if extra identifiers in cmd upsert identifiers
-        if let Some(identifiers) = &cmd.identifiers {
-            for (key, value) in identifiers {
-                let identifier = TransferProcessIdentifier::with_owner(
-                    process.owner().clone(),
-                    id.clone(),
-                    key.clone(),
-                    Some(value.clone()),
-                );
-                self.identifiers_repo()
-                    .upsert_identifier(id, &identifier)
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        let cmd = cmd.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let process = ctx
+                    .repos
+                    .transfer_process_repo()
+                    .put_transfer_process(&scope, &id, &cmd)
                     .await?;
-            }
-        }
-        // if extra identifiers in cmd upsert identifiers
-        let raw_identifiers = self
-            .identifiers_repo()
-            .get_identifiers_by_process_id(id)
-            .await?;
-        // Zip identifiers
-        let extra: HashMap<String, String> = raw_identifiers
-            .into_iter()
-            .filter_map(|i| i.value.map(|v| (i.key, v)))
-            .collect();
-        // Assemble and serve view
-        let owner = process.owner().clone();
-        let view = TransferProcessView::assemble(process, extra);
-        TransferEvents::process(
-            self.ctx.events.as_ref(),
-            owner,
-            &view,
-            "edit",
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+                let id_repo = ctx.repos.transfer_identifier_repo();
+                if let Some(identifiers) = &cmd.identifiers {
+                    for (key, value) in identifiers {
+                        let identifier = TransferProcessIdentifier::with_owner(
+                            process.owner().clone(),
+                            id.clone(),
+                            key.clone(),
+                            Some(value.clone()),
+                        );
+                        id_repo.upsert_identifier(&id, &identifier).await?;
+                    }
+                }
+                let raw_identifiers = id_repo.get_identifiers_by_process_id(&id).await?;
+                let extra: HashMap<String, String> = raw_identifiers
+                    .into_iter()
+                    .filter_map(|i| i.value.map(|v| (i.key, v)))
+                    .collect();
+                let owner = process.owner().clone();
+                let view = TransferProcessView::assemble(process, extra);
+                TransferEvents::process(ctx.events.as_ref(), owner, &view, "edit", Some(actor))
+                    .await;
+                Ok(view)
+            })
+            .await
     }
 
     /// Delete a transfer process
@@ -291,18 +303,19 @@ impl TransferProcessServiceTrait for TransferProcessService {
         fields(user = %user.id(), id = %id)
     )]
     async fn delete(&self, user: &UserInfo, id: &Urn) -> Outcome<()> {
-        // Hit db
-        let owner = self
-            .process_repo()
-            .delete_transfer_process(&OwnerScope::acting(user), id)
-            .await?;
-        TransferEvents::process_deleted(
-            self.ctx.events.as_ref(),
-            owner,
-            id,
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(())
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let owner = ctx
+                    .repos
+                    .transfer_process_repo()
+                    .delete_transfer_process(&scope, &id)
+                    .await?;
+                TransferEvents::process_deleted(ctx.events.as_ref(), owner, &id, Some(actor)).await;
+                Ok(())
+            })
+            .await
     }
 }

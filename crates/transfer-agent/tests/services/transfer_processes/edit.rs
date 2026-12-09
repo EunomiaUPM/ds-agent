@@ -249,3 +249,28 @@ async fn edit_propagates_identifier_fetch_error() {
         .is_err()
     );
 }
+
+/// Version conflicts in the repository map to HTTP 409 Conflict errors.
+#[tokio::test]
+async fn edit_maps_version_conflict_to_409() {
+    let mut proc_repo = MockTransferProcessRepoTrait::new();
+    proc_repo
+        .expect_put_transfer_process()
+        .returning(|_, _, _| Err(TransferProcessRepoErrors::VersionConflict.into_errors()));
+    let id_repo = MockTransferIdentifierRepoTrait::new();
+
+    let svc = make_svc(proc_repo, id_repo);
+    let err = svc
+        .edit(
+            &TestUsers::user("tenant-1", "/admin"),
+            &p_urn(1),
+            &make_edit_cmd(Some("STARTED"), None),
+        )
+        .await
+        .err()
+        .expect("version conflict must fail");
+    assert!(matches!(
+        err,
+        ymir_core::errors::Errors::ConflictError { .. }
+    ));
+}

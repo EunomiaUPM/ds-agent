@@ -15,9 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use std::sync::Arc;
-
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use common::db::Executor;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 
@@ -28,11 +27,11 @@ use crate::data::sea_orm::orm::transfer_identifier as orm;
 use crate::entities::transfer_process_identifier::TransferProcessIdentifier;
 
 pub struct SeaOrmTransferIdentifierRepo {
-    db: Arc<DatabaseConnection>,
+    db: Executor,
 }
 
 impl SeaOrmTransferIdentifierRepo {
-    pub fn new(db: Arc<DatabaseConnection>) -> Self {
+    pub fn new(db: Executor) -> Self {
         Self { db }
     }
 
@@ -50,7 +49,7 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
     ) -> Outcome<Vec<TransferProcessIdentifier>> {
         orm::Entity::find()
             .filter(orm::Column::TransferProcessId.eq(process_id.to_string()))
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::db_err)?
             .into_iter()
@@ -69,7 +68,7 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
         let ids: Vec<String> = process_id_batch.iter().map(|u| u.to_string()).collect();
         orm::Entity::find()
             .filter(orm::Column::TransferProcessId.is_in(ids))
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::db_err)?
             .into_iter()
@@ -86,7 +85,7 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
         orm::Entity::find()
             .filter(orm::Column::TransferProcessId.eq(process_id.to_string()))
             .filter(orm::Column::Key.eq(key))
-            .one(self.db.as_ref())
+            .one(&self.db)
             .await
             .map_err(Self::db_err)?
             .map(orm::Model::into_domain)
@@ -108,7 +107,7 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
                     .update_column(orm::Column::Value)
                     .to_owned(),
             )
-            .exec(self.db.as_ref())
+            .exec(&self.db)
             .await
             .map_err(|e| {
                 TransferIdentifierRepoErrors::ErrorUpsertingTransferIdentifier(Box::new(e))
@@ -125,7 +124,7 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
         orm::Entity::delete_many()
             .filter(orm::Column::TransferProcessId.eq(process_id.to_string()))
             .filter(orm::Column::Key.eq(key))
-            .exec(self.db.as_ref())
+            .exec(&self.db)
             .await
             .map_err(|e| {
                 TransferIdentifierRepoErrors::ErrorDeletingTransferIdentifier(Box::new(e))

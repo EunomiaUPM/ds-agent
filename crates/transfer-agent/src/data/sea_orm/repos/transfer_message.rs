@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use std::sync::Arc;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::data::repo::transfer_message::{TransferMessageRepoErrors, TransferMessageRepoTrait};
@@ -24,9 +23,10 @@ use crate::data::sea_orm::orm::transfer_message as orm;
 use crate::entities::commands::NewTransferMessageCommand;
 use crate::entities::filters::TransferMessageFilter;
 use crate::entities::transfer_message::TransferMessage;
+use common::db::Executor;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter,
-    QueryOrder, QuerySelect,
+    ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
+    QuerySelect,
 };
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
@@ -34,11 +34,11 @@ use ymir_data::paginated_spec::Cursor;
 use ymir_data::query::{Page, Sort};
 
 pub struct SeaOrmTransferMessageRepo {
-    db: Arc<DatabaseConnection>,
+    db: Executor,
 }
 
 impl SeaOrmTransferMessageRepo {
-    pub fn new(db: Arc<DatabaseConnection>) -> Self {
+    pub fn new(db: Executor) -> Self {
         Self { db }
     }
 
@@ -121,7 +121,7 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
         let q = Self::apply_base_filters(orm::Entity::find(), scope, filters);
         let q = self.apply_page_and_sort(q, page, sort)?;
         q.limit(page.limit as u64)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .into_iter()
@@ -136,7 +136,7 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
         filters: &TransferMessageFilter,
     ) -> Outcome<u64> {
         Self::apply_base_filters(orm::Entity::find(), scope, filters)
-            .count(self.db.as_ref())
+            .count(&self.db)
             .await
             .map_err(Self::fetch_err)
     }
@@ -155,7 +155,7 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
         let q = Self::apply_base_filters(q, scope, filters);
         let q = self.apply_page_and_sort(q, page, sort)?;
         q.limit(page.limit as u64)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .into_iter()
@@ -174,7 +174,7 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
             orm::Column::UserRole,
             orm::Column::Visibility,
         ));
-        q.one(self.db.as_ref())
+        q.one(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .map(orm::Model::into_domain)
@@ -187,7 +187,7 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
         cmd: &NewTransferMessageCommand,
     ) -> Outcome<TransferMessage> {
         orm::ActiveModel::from_domain(&TransferMessage::from_cmd(cmd)?)
-            .insert(self.db.as_ref())
+            .insert(&self.db)
             .await
             .map_err(|e| {
                 TransferMessageRepoErrors::ErrorCreatingTransferMessage(Box::new(e)).into_errors()
@@ -204,7 +204,7 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
                 orm::Column::UserRole,
                 orm::Column::Visibility,
             ));
-        let rows = q.exec_with_returning(self.db.as_ref()).await.map_err(|e| {
+        let rows = q.exec_with_returning(&self.db).await.map_err(|e| {
             TransferMessageRepoErrors::ErrorDeletingTransferMessage(Box::new(e)).into_errors()
         })?;
         rows.into_iter()

@@ -50,6 +50,7 @@ use transfer_agent::setup::TransferPorts;
 use transfer_agent::setup::context::{AppContext, TransferServices};
 
 /// The repos a test hands in.
+#[derive(Clone)]
 struct StubRepos {
     processes: Arc<dyn TransferProcessRepoTrait>,
     messages: Arc<dyn TransferMessageRepoTrait>,
@@ -67,6 +68,10 @@ impl DataFactory for StubRepos {
 
     fn transfer_identifier_repo(&self) -> Arc<dyn TransferIdentifierRepoTrait> {
         self.identifiers.clone()
+    }
+
+    fn scoped(&self, _exec: &common::db::Executor) -> Arc<dyn DataFactory> {
+        Arc::new(self.clone())
     }
 }
 
@@ -186,16 +191,20 @@ impl TestContext {
             ports,
             Arc::new(StubTokenValidator),
         );
-        let processes = self
-            .processes
-            .unwrap_or_else(|| Arc::new(TransferProcessService::new(ctx.clone())));
-        let messages = self
-            .messages
-            .unwrap_or_else(|| Arc::new(TransferMessageService::new(ctx.clone())));
-        ctx.attach(TransferServices {
-            processes,
-            messages,
-        });
+        if self.processes.is_none() && self.messages.is_none() {
+            ctx.attach_own(TransferServices::own(&ctx));
+        } else {
+            let processes = self
+                .processes
+                .unwrap_or_else(|| Arc::new(TransferProcessService::new(ctx.clone())));
+            let messages = self
+                .messages
+                .unwrap_or_else(|| Arc::new(TransferMessageService::new(ctx.clone())));
+            ctx.attach(TransferServices {
+                processes,
+                messages,
+            });
+        }
         ctx
     }
 }

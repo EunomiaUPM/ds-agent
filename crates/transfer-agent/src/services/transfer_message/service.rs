@@ -30,20 +30,33 @@ use crate::entities::filters::TransferMessageFilter;
 use crate::services::transfer_message::TransferMessageServiceTrait;
 use crate::services::transfer_message::views::TransferMessageView;
 use crate::setup::TransferEvents;
-use crate::setup::context::AppContext;
+use crate::setup::context::{AppContext, CtxRef};
+use common::db::ScopedContextTrait;
 use events::EventActor;
 
 pub struct TransferMessageService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl TransferMessageService {
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     fn message_repo(&self) -> Arc<dyn TransferMessageRepoTrait> {
-        self.ctx.repos.transfer_message_repo()
+        self.ctx().repos.transfer_message_repo()
     }
 
     // Refactors
@@ -156,19 +169,20 @@ impl TransferMessageServiceTrait for TransferMessageService {
             cmd.owner.take(),
             cmd.visibility.clone(),
         ));
-        // Create in db
-        let message = self.message_repo().create_transfer_message(&cmd).await?;
-        // Assemble into view
-        let owner = message.owner().clone();
-        let view = TransferMessageView::assemble(message);
-        TransferEvents::message(
-            self.ctx.events.as_ref(),
-            owner,
-            &view,
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+        let actor = EventActor::human(user);
+        self.ctx()
+            .atomically(|ctx| async move {
+                let message = ctx
+                    .repos
+                    .transfer_message_repo()
+                    .create_transfer_message(&cmd)
+                    .await?;
+                let owner = message.owner().clone();
+                let view = TransferMessageView::assemble(message);
+                TransferEvents::message(ctx.events.as_ref(), owner, &view, Some(actor)).await;
+                Ok(view)
+            })
+            .await
     }
 
     /// Delete a transfer message
@@ -179,18 +193,19 @@ impl TransferMessageServiceTrait for TransferMessageService {
         fields(user = %user.id(), id = %id)
     )]
     async fn delete(&self, user: &UserInfo, id: &Urn) -> Outcome<()> {
-        // Hit db
-        let owner = self
-            .message_repo()
-            .delete_transfer_message(&OwnerScope::acting(user), id)
-            .await?;
-        TransferEvents::message_deleted(
-            self.ctx.events.as_ref(),
-            owner,
-            id,
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(())
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let owner = ctx
+                    .repos
+                    .transfer_message_repo()
+                    .delete_transfer_message(&scope, &id)
+                    .await?;
+                TransferEvents::message_deleted(ctx.events.as_ref(), owner, &id, Some(actor)).await;
+                Ok(())
+            })
+            .await
     }
 }

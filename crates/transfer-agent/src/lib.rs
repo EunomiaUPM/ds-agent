@@ -27,9 +27,11 @@
 //! [`setup`].
 
 /// Service id used in logs and telemetry.
-pub const SERVICE_NAME: &str = "transfer-agent-ref";
+pub const SERVICE_NAME: &str = "transfer-agent";
+/// Legacy HTTP mount prefix kept as a backwards-compatible alias.
+pub const LEGACY_SERVICE_ALIAS: &str = "transfer-agent-ref";
 /// Name shown in the boot banner.
-pub const SERVICE_BIG_NAME: &str = "Transfer Agent Ref";
+pub const SERVICE_BIG_NAME: &str = "Transfer Agent";
 /// Domain name of the transfer events.
 pub const EVENT_DOMAIN: &str = "transfers";
 

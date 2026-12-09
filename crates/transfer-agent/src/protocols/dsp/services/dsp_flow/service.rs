@@ -17,6 +17,7 @@
 
 //! The inbound transfer flow: load with the loader, apply with the message's handler.
 
+use common::db::ScopedContextTrait;
 use common::dsp_common::DspCaller;
 use common::flow::{FlowCx, FlowTrait};
 use serde_json::Value;
@@ -40,14 +41,12 @@ use crate::setup::context::AppContext;
 pub struct TransferDspFlow {
     ctx: Arc<AppContext>,
     loader: TransferDspLoader,
-    persistence: TransferDspPersistence,
 }
 
 impl TransferDspFlow {
     pub fn new(ctx: Arc<AppContext>) -> Self {
         Self {
             loader: TransferDspLoader::new(ctx.clone()),
-            persistence: TransferDspPersistence::new(ctx.clone()),
             ctx,
         }
     }
@@ -76,19 +75,21 @@ impl FlowTrait for TransferDspFlow {
 
     async fn apply(
         &self,
-        _cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, DspCaller>,
         domain: TransferDspDomain,
         _reply: Option<Value>,
     ) -> Outcome<TransferDspOutcome> {
         use TransferDSPMessageType::*;
-        let (ctx, persistence) = (self.ctx.as_ref(), &self.persistence);
+        let scoped = self.ctx.scoped(cx.uow);
+        let persistence = TransferDspPersistence::new(scoped.clone());
+        let ctx = scoped.as_ref();
         match domain.typed.message {
-            TransferRequestMessage => RequestHandler::handle(ctx, persistence, domain).await,
-            TransferStartMessage => StartHandler::handle(ctx, persistence, domain).await,
-            TransferCompletionMessage => CompletionHandler::handle(ctx, persistence, domain).await,
-            TransferSuspensionMessage => SuspensionHandler::handle(ctx, persistence, domain).await,
+            TransferRequestMessage => RequestHandler::handle(ctx, &persistence, domain).await,
+            TransferStartMessage => StartHandler::handle(ctx, &persistence, domain).await,
+            TransferCompletionMessage => CompletionHandler::handle(ctx, &persistence, domain).await,
+            TransferSuspensionMessage => SuspensionHandler::handle(ctx, &persistence, domain).await,
             TransferTerminationMessage => {
-                TerminationHandler::handle(ctx, persistence, domain).await
+                TerminationHandler::handle(ctx, &persistence, domain).await
             }
             other => Err(Errors::crazy(
                 format!("{other} is not an inbound message"),

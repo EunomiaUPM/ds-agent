@@ -36,7 +36,6 @@ use crate::support::context::TestContext;
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use base64::Engine;
 use chrono::{Duration, Utc};
 use compact_str::CompactString;
 

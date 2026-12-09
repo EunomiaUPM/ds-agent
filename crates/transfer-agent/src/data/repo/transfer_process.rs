@@ -73,6 +73,8 @@ pub trait TransferProcessRepoTrait: Send + Sync {
 pub enum TransferProcessRepoErrors {
     #[error("Transfer Process not found")]
     TransferProcessNotFound,
+    #[error("Transfer Process version conflict")]
+    VersionConflict,
     #[error("Invalid pagination cursor")]
     InvalidCursor,
     #[error("Error fetching transfer process. {0}")]
@@ -85,4 +87,16 @@ pub enum TransferProcessRepoErrors {
     ErrorUpdatingTransferProcess(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for TransferProcessRepoErrors {}
+impl RepoIntoErrors for TransferProcessRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::{BadFormat, Errors};
+        match self {
+            Self::TransferProcessNotFound => {
+                Errors::missing_resource("transfer_process", self.to_string(), None)
+            }
+            Self::VersionConflict => Errors::conflict(self.to_string(), None),
+            Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string(), None),
+            other => Errors::db(other.to_string(), Some(Box::new(other))),
+        }
+    }
+}

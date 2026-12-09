@@ -18,11 +18,12 @@
 //! The outbound transfer flow: load with the loader, send to the peer, apply with the
 //! message's handler.
 
+use common::db::ScopedContextTrait;
 use common::dsp_common::DspCaller;
 use common::facades::grants_facade::send_with_peer_token;
 use std::sync::Arc;
 
-use common::flow::{FlowCx, FlowTrait};
+use common::flow::{FlowCx, FlowTrait, RollbackFuture};
 use common::rdf::RdfMessage;
 use serde_json::{Value, json};
 use ymir_core::client::ClientTrait;
@@ -50,14 +51,12 @@ use crate::setup::context::AppContext;
 pub struct TransferRpcFlow {
     ctx: Arc<AppContext>,
     loader: TransferRpcLoader,
-    persistence: TransferDspPersistence,
 }
 
 impl TransferRpcFlow {
     pub fn new(ctx: Arc<AppContext>) -> Self {
         Self {
             loader: TransferRpcLoader::new(ctx.clone()),
-            persistence: TransferDspPersistence::new(ctx.clone()),
             ctx,
         }
     }
@@ -142,26 +141,49 @@ impl FlowTrait for TransferRpcFlow {
     ) -> Outcome<TransferRpcOutcome> {
         use TransferDSPMessageType::*;
         let reply = reply.unwrap_or(Value::Null);
-        let (ctx, persistence) = (self.ctx.as_ref(), &self.persistence);
+        let scoped = self.ctx.scoped(cx.uow);
+        let persistence = TransferDspPersistence::new(scoped.clone());
+        let ctx = scoped.as_ref();
         match domain.typed.message {
             TransferRequestMessage => {
                 let user = cx.caller.user()?;
-                RequestHandler::handle(ctx, persistence, user, domain, &reply).await
+                RequestHandler::handle(ctx, &persistence, user, domain, &reply).await
             }
-            TransferStartMessage => StartHandler::handle(ctx, persistence, domain, &reply).await,
+            TransferStartMessage => StartHandler::handle(ctx, &persistence, domain, &reply).await,
             TransferCompletionMessage => {
-                CompletionHandler::handle(ctx, persistence, domain, &reply).await
+                CompletionHandler::handle(ctx, &persistence, domain, &reply).await
             }
             TransferSuspensionMessage => {
-                SuspensionHandler::handle(ctx, persistence, domain, &reply).await
+                SuspensionHandler::handle(ctx, &persistence, domain, &reply).await
             }
             TransferTerminationMessage => {
-                TerminationHandler::handle(ctx, persistence, domain, &reply).await
+                TerminationHandler::handle(ctx, &persistence, domain, &reply).await
             }
             other => Err(Errors::crazy(
                 format!("{other} is not an outbound message"),
                 None,
             )),
         }
+    }
+
+    fn on_rollback(
+        &self,
+        _caller: &DspCaller,
+        key: &TransferDSPMessageType,
+        domain: &TransferRpcDomain,
+    ) -> Option<RollbackFuture> {
+        if *key != TransferDSPMessageType::TransferRequestMessage {
+            return None;
+        }
+        let mut hooks = domain.hooks(domain.outgoing.fields.data_address.clone());
+        hooks.reason = Some("Compensating outbound TransferRequestMessage rollback".to_string());
+        let dataplane = self.ctx.ports.dataplane.clone();
+        Some(Box::pin(async move {
+            let _ = dataplane.on_transfer_termination_pre(&hooks).await;
+            dataplane
+                .on_transfer_termination_post(&hooks)
+                .await
+                .map(|_| ())
+        }))
     }
 }

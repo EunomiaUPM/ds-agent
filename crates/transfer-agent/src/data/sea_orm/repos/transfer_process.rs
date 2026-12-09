@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use std::sync::Arc;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::data::repo::transfer_process::{TransferProcessRepoErrors, TransferProcessRepoTrait};
@@ -24,32 +23,26 @@ use crate::data::sea_orm::orm::transfer_process as orm;
 use crate::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
 use crate::entities::filters::TransferProcessFilter;
 use crate::entities::transfer_process::TransferProcess;
-use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter,
-    QueryOrder, QuerySelect, TransactionTrait,
-};
+use common::db::Executor;
+use sea_orm::ActiveValue::NotSet;
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_core::utils::parse_urn;
-use ymir_data::paginated_spec::Cursor;
+use ymir_data::paginated_spec::{Cursor, SelectCursorExt};
 use ymir_data::query::{Page, Sort};
 
 pub struct SeaOrmTransferProcessRepo {
-    db: Arc<DatabaseConnection>,
+    db: Executor,
 }
 
 impl SeaOrmTransferProcessRepo {
-    pub fn new(db: Arc<DatabaseConnection>) -> Self {
+    pub fn new(db: Executor) -> Self {
         Self { db }
     }
 
     fn fetch_err(e: sea_orm::DbErr) -> ymir_core::errors::Errors {
         TransferProcessRepoErrors::ErrorFetchingTransferProcess(Box::new(e)).into_errors()
-    }
-
-    fn decode_cursor(&self, cursor: &str) -> Outcome<chrono::DateTime<chrono::FixedOffset>> {
-        Cursor::decode_timestamp(cursor)
-            .map_err(|_| TransferProcessRepoErrors::InvalidCursor.into_errors())
     }
 
     fn apply_base_filters(
@@ -106,37 +99,18 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         page: &Page,
         sort: &Sort,
     ) -> Outcome<Vec<TransferProcess>> {
-        let mut q = Self::apply_base_filters(orm::Entity::find(), scope, filters);
-
         if let Some(cursor) = &page.cursor {
-            let cursor_dt = self.decode_cursor(cursor)?;
-            q = match sort {
-                Sort::CreatedAtAsc => q.filter(orm::Column::CreatedAt.gt(cursor_dt)),
-                Sort::UpdatedAtAsc => q.filter(orm::Column::UpdatedAt.gt(cursor_dt)),
-                Sort::UpdatedAtDesc => q.filter(orm::Column::UpdatedAt.lt(cursor_dt)),
-                _ => q.filter(orm::Column::CreatedAt.lt(cursor_dt)),
-            };
-        } else if let Some(p) = page.page.filter(|p| *p > 1) {
-            q = q.offset(u64::from(p - 1) * u64::from(page.limit));
+            Cursor::decode(cursor)
+                .map_err(|_| TransferProcessRepoErrors::InvalidCursor.into_errors())?;
         }
-
-        q = match sort {
-            Sort::CreatedAtAsc => q
-                .order_by_asc(orm::Column::CreatedAt)
-                .order_by_asc(orm::Column::Id),
-            Sort::UpdatedAtAsc => q
-                .order_by_asc(orm::Column::UpdatedAt)
-                .order_by_asc(orm::Column::Id),
-            Sort::UpdatedAtDesc => q
-                .order_by_desc(orm::Column::UpdatedAt)
-                .order_by_desc(orm::Column::Id),
-            _ => q
-                .order_by_desc(orm::Column::CreatedAt)
-                .order_by_desc(orm::Column::Id),
+        let q = Self::apply_base_filters(orm::Entity::find(), scope, filters);
+        let time_col = match sort {
+            Sort::UpdatedAtAsc | Sort::UpdatedAtDesc => orm::Column::UpdatedAt,
+            _ => orm::Column::CreatedAt,
         };
+        let q = q.apply_cursor_pagination_with_tie_break(page, sort, time_col, orm::Column::Id);
 
-        q.limit(page.limit as u64)
-            .all(self.db.as_ref())
+        q.all(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .into_iter()
@@ -151,7 +125,7 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         filters: &TransferProcessFilter,
     ) -> Outcome<u64> {
         Self::apply_base_filters(orm::Entity::find(), scope, filters)
-            .count(self.db.as_ref())
+            .count(&self.db)
             .await
             .map_err(Self::fetch_err)
     }
@@ -173,7 +147,7 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
                 orm::Column::UserRole,
                 orm::Column::Visibility,
             ));
-        q.all(self.db.as_ref())
+        q.all(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .into_iter()
@@ -192,7 +166,7 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
             orm::Column::UserRole,
             orm::Column::Visibility,
         ));
-        q.one(self.db.as_ref())
+        q.one(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .map(orm::Model::into_domain)
@@ -210,7 +184,7 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         // Pids are global: find the identifier whoever owns it, then the process in `scope`.
         let ident = ident_orm::Entity::find()
             .filter(ident_orm::Column::Value.eq(value))
-            .one(self.db.as_ref())
+            .one(&self.db)
             .await
             .map_err(Self::fetch_err)?;
 
@@ -229,7 +203,7 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         cmd: &NewTransferProcessCommand,
     ) -> Outcome<TransferProcess> {
         orm::ActiveModel::from_cmd(cmd)?
-            .insert(self.db.as_ref())
+            .insert(&self.db)
             .await
             .map_err(|e| {
                 TransferProcessRepoErrors::ErrorCreatingTransferProcess(Box::new(e)).into_errors()
@@ -250,28 +224,37 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
             orm::Column::Visibility,
         ));
         let existing = q
-            .one(self.db.as_ref())
+            .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .ok_or_else(|| TransferProcessRepoErrors::TransferProcessNotFound.into_errors())?;
 
+        let expected_version = existing.version;
         let mut process = existing.into_domain()?;
         process.apply_edit(edit_model.clone());
 
-        orm::ActiveModel::from_domain(&process)
-            .update(self.db.as_ref())
+        let mut active = orm::ActiveModel::from_domain(&process);
+        active.id = NotSet;
+        active.created_at = NotSet;
+
+        let res = orm::Entity::update_many()
+            .set(active)
+            .filter(orm::Column::Id.eq(id.to_string()))
+            .filter(orm::Column::Version.eq(expected_version))
+            .exec(&self.db)
             .await
             .map_err(|e| {
                 TransferProcessRepoErrors::ErrorUpdatingTransferProcess(Box::new(e)).into_errors()
-            })
-            .and_then(orm::Model::into_domain)
+            })?;
+
+        if res.rows_affected == 0 {
+            return Err(TransferProcessRepoErrors::VersionConflict.into_errors());
+        }
+        Ok(process)
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete_transfer_process(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner> {
-        let txn = self.db.begin().await.map_err(|e| {
-            TransferProcessRepoErrors::ErrorDeletingTransferProcess(Box::new(e)).into_errors()
-        })?;
         let q = orm::Entity::delete_many()
             .filter(orm::Column::Id.eq(id.to_string()))
             .filter(scope.condition(
@@ -279,7 +262,7 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
                 orm::Column::UserRole,
                 orm::Column::Visibility,
             ));
-        let rows = q.exec_with_returning(&txn).await.map_err(|e| {
+        let rows = q.exec_with_returning(&self.db).await.map_err(|e| {
             TransferProcessRepoErrors::ErrorDeletingTransferProcess(Box::new(e)).into_errors()
         })?;
         let owner = rows
@@ -291,15 +274,11 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         use crate::data::sea_orm::orm::transfer_identifier as ident_orm;
         ident_orm::Entity::delete_many()
             .filter(ident_orm::Column::TransferProcessId.eq(id.to_string()))
-            .exec(&txn)
+            .exec(&self.db)
             .await
             .map_err(|e| {
                 TransferProcessRepoErrors::ErrorDeletingTransferProcess(Box::new(e)).into_errors()
             })?;
-
-        txn.commit().await.map_err(|e| {
-            TransferProcessRepoErrors::ErrorDeletingTransferProcess(Box::new(e)).into_errors()
-        })?;
 
         Ok(owner)
     }

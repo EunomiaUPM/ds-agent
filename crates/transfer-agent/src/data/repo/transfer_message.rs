@@ -78,4 +78,15 @@ pub enum TransferMessageRepoErrors {
     ErrorDeletingTransferMessage(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for TransferMessageRepoErrors {}
+impl RepoIntoErrors for TransferMessageRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::{BadFormat, Errors};
+        match self {
+            Self::TransferMessageNotFound => {
+                Errors::missing_resource("transfer_message", self.to_string(), None)
+            }
+            Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string(), None),
+            other => Errors::db(other.to_string(), Some(Box::new(other))),
+        }
+    }
+}

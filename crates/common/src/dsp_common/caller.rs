@@ -174,9 +174,26 @@ impl PeerAuth {
             .map_err(|e| Errors::format(BadFormat::Received, e.to_string(), None))?;
         let target = serde_json::from_slice::<Value>(&bytes)
             .ok()
-            .and_then(|body| body["offer"]["target"].as_str().map(str::to_string));
+            .and_then(|body| Self::extract_offer_target(&body));
         let need = target.map(|target| AccessNeed::of_call(&path, Some(&target), false));
         Ok((Request::from_parts(parts, Body::from(bytes)), need))
+    }
+
+    /// Reads the requested offer target across unprefixed, compact (`dspace:`/`odrl:`), and `@id` forms.
+    pub(crate) fn extract_offer_target(body: &Value) -> Option<String> {
+        let offer = body
+            .get("offer")
+            .or_else(|| body.get("dspace:offer"))
+            .or_else(|| body.get("https://w3id.org/dspace/2025/1/offer"))?;
+        let target = offer
+            .get("target")
+            .or_else(|| offer.get("odrl:target"))
+            .or_else(|| offer.get("http://www.w3.org/ns/odrl/2/target"))?;
+        target
+            .as_str()
+            .or_else(|| target.get("@id").and_then(Value::as_str))
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
     }
 }
 

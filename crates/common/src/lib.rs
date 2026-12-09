@@ -28,6 +28,7 @@
 //! - HTTP and tests: [`middleware`], [`test_utils`].
 
 pub mod config;
+pub mod db;
 pub mod dsp_common;
 pub mod eunomia;
 pub mod facades;

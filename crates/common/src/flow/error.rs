@@ -72,6 +72,11 @@ impl From<Errors> for FlowError {
     fn from(err: Errors) -> Self {
         match err {
             Errors::MissingResourceError { .. } => Self::NotFound(err.reason().to_string()),
+            Errors::ConflictError { .. } => Self::Conflict(crate::validation::violation(
+                "version",
+                codes::STALE,
+                err.reason().to_string(),
+            )),
             Errors::PetitionError { ctx, reason, .. } => Self::Peer {
                 status: ctx.http_code.map(|c| c.as_u16()).unwrap_or(0),
                 answer: reason,

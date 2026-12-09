@@ -23,8 +23,8 @@
 //! validating or validate against facts it did not load:
 //!
 //! ```text
-//! adapter.extract → Input ─input rules─▶ begin unit of work → load → Facts ─guards─▶
-//!   ─fact rules─▶ send (optional) ─reply rules─▶ apply → commit → guards → adapter.respond
+//! adapter.extract → Input ─input rules─▶ load → Facts ─guards─▶ ─fact rules─▶
+//!   send (optional) ─reply rules─▶ begin unit of work → apply → commit → guards → adapter.respond
 //! ```
 //!
 //! ```rust,ignore
@@ -43,15 +43,24 @@ mod uow;
 pub use adapter::FlowAdapterTrait;
 pub use error::FlowError;
 pub use idempotency::{
-    IdempotencyGuard, IdempotencyKey, IdempotencyStoreTrait, IdempotentFactsTrait,
-    IdempotentOutputTrait, InMemoryIdempotencyStore,
+    ClaimOutcome, IdempotencyGuard, IdempotencyKey, IdempotencyStoreTrait, IdempotentFactsTrait,
+    IdempotentOutputTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore,
 };
 pub use runner::{FlowRunner, FlowRunnerBuilder};
-pub use uow::{AutocommitUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait};
+pub use uow::{
+    AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, SeaOrmUnitOfWorkFactory, UnitOfWork,
+    UnitOfWorkFactoryTrait,
+};
+
+use std::future::Future;
+use std::pin::Pin;
 
 use serde_json::Value;
 use ymir_core::errors::Outcome;
 use ymir_core::registry::RegistryKey;
+
+/// Lazy cleanup or compensation callback awaited only when a flow run aborts or rolls back.
+pub type RollbackFuture = Pin<Box<dyn Future<Output = Outcome<()>> + Send>>;
 
 /// What a controller does for one agent and direction; the runner decides when.
 #[async_trait::async_trait]
@@ -88,6 +97,16 @@ pub trait FlowTrait: Send + Sync + 'static {
         facts: Self::Facts,
         reply: Option<Value>,
     ) -> Outcome<Self::Output>;
+
+    /// Optional compensation prepared after `load` and awaited if any later stage fails.
+    fn on_rollback(
+        &self,
+        _caller: &Self::Caller,
+        _key: &Self::Key,
+        _facts: &Self::Facts,
+    ) -> Option<RollbackFuture> {
+        None
+    }
 }
 
 /// What a flow sees while it runs: who acts and the unit of work its writes join.
@@ -117,6 +136,16 @@ pub trait FlowGuardTrait<F: FlowTrait>: Send + Sync {
         _output: &F::Output,
     ) -> Outcome<()> {
         Ok(())
+    }
+
+    /// Optional cleanup prepared once `after_load` continues and awaited if any later stage fails.
+    fn after_rollback(
+        &self,
+        _caller: &F::Caller,
+        _key: &F::Key,
+        _facts: &F::Facts,
+    ) -> Option<RollbackFuture> {
+        None
     }
 }
 

@@ -19,25 +19,26 @@
 
 use std::sync::Arc;
 
-use ymir_oauth::{Owner, OwnerScope};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_core::errors::NotFoundExt;
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
 use common::dsp_common::context_field::CONTEXT;
 use serde_json::{Map, Value};
 use urn::Urn;
+use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::participants::Visibility;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{Page, Paginated, QueryFilter, Sort, MAX_BATCH_IDS};
+use ymir_oauth::{Owner, OwnerScope};
 
-use crate::data::sea_orm::orm::agreement::{EditAgreementModel, NewAgreementModel};
 use crate::data::repo::agreement::AgreementRepoTrait;
+use crate::data::sea_orm::orm::agreement::{EditAgreementModel, NewAgreementModel};
 use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
 use crate::entities::filters::AgreementFilter;
+use crate::services::agreement::views::AgreementView;
+use crate::services::agreement::AgreementServiceTrait;
 use crate::setup::context::AppContext;
 use crate::setup::NegotiationEvents;
-use crate::services::agreement::AgreementServiceTrait;
-use crate::services::agreement::views::AgreementView;
 use events::EventActor;
 
 /// Agreement service over the context's repos, emitting `negotiations:` events.
@@ -119,7 +120,11 @@ impl AgreementServiceTrait for AgreementService {
             .agreement_repo()
             .get_agreement_by_id(&OwnerScope::All, id)
             .await?;
-        Ok(agreement.map(|a| Self::with_context(a.agreement_content)))
+        let active_state =
+            crate::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence::AGREEMENT_ACTIVE;
+        Ok(agreement
+            .filter(|a| a.visibility == Visibility::Public && a.state == active_state)
+            .map(|a| Self::with_context(a.agreement_content)))
     }
 
     #[tracing::instrument(
@@ -128,17 +133,10 @@ impl AgreementServiceTrait for AgreementService {
         err,
         fields(user = %user.id(), process_id = %process_id)
     )]
-    async fn get_by_process(
-        &self,
-        user: &UserInfo,
-        process_id: &Urn,
-    ) -> Outcome<AgreementView> {
+    async fn get_by_process(&self, user: &UserInfo, process_id: &Urn) -> Outcome<AgreementView> {
         let agreement = self
             .agreement_repo()
-            .get_agreement_by_negotiation_process(
-                &OwnerScope::seeing(user),
-                process_id,
-            )
+            .get_agreement_by_negotiation_process(&OwnerScope::seeing(user), process_id)
             .await?
             .or_not_found(process_id, "agreement")?;
 
@@ -151,17 +149,10 @@ impl AgreementServiceTrait for AgreementService {
         err,
         fields(user = %user.id(), message_id = %message_id)
     )]
-    async fn get_by_message(
-        &self,
-        user: &UserInfo,
-        message_id: &Urn,
-    ) -> Outcome<AgreementView> {
+    async fn get_by_message(&self, user: &UserInfo, message_id: &Urn) -> Outcome<AgreementView> {
         let agreement = self
             .agreement_repo()
-            .get_agreement_by_negotiation_message(
-                &OwnerScope::seeing(user),
-                message_id,
-            )
+            .get_agreement_by_negotiation_message(&OwnerScope::seeing(user), message_id)
             .await?
             .or_not_found(message_id, "agreement")?;
 
@@ -260,7 +251,6 @@ impl AgreementServiceTrait for AgreementService {
         id: &Urn,
         cmd: &EditAgreementDto,
     ) -> Outcome<AgreementView> {
-
         let edit_model: EditAgreementModel = cmd.clone().into();
         let updated = self
             .agreement_repo()

@@ -19,21 +19,21 @@
 
 use crate::support::context::TestContext;
 use chrono::Utc;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
-use ymir_oauth::OwnerScope;
+use common::facades::negotiation::NegotiationFacadeTrait;
 use common::test_utils::scopes::TestUsers;
+use negotiation_agent::data::repo::agreement::{AgreementRepoErrors, MockAgreementRepoTrait};
 use negotiation_agent::data::sea_orm::orm::agreement::Model as AgreementModel;
-use negotiation_agent::data::repo::agreement::{
-    AgreementRepoErrors, MockAgreementRepoTrait,
-};
 use negotiation_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
 use negotiation_agent::entities::filters::AgreementFilter;
+use negotiation_agent::facades::NegotiationLocalFacade;
 use negotiation_agent::services::agreement::AgreementServiceTrait;
 use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!(
@@ -76,15 +76,16 @@ async fn get_one_foreign_tenant_returns_not_found() {
     let id = test_urn(1);
     agreement_repo
         .expect_get_agreement_by_id()
-        .withf(move |scope, aid| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && aid == &test_urn(1))
+        .withf(move |scope, aid| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && aid == &test_urn(1)
+        })
         .returning(|_, _| Ok(None));
 
     let svc = make_service(agreement_repo);
-    assert!(
-        svc.get_one(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
-            .await
-            .is_err()
-    );
+    assert!(svc
+        .get_one(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
+        .await
+        .is_err());
 }
 
 /// Narrowing a listing to another user stays within what the caller sees.
@@ -122,18 +123,19 @@ async fn edit_foreign_tenant_returns_not_found_without_mutating() {
     let id = test_urn(1);
     agreement_repo
         .expect_put_agreement()
-        .withf(move |scope, aid, _| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && aid == &test_urn(1))
+        .withf(move |scope, aid, _| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && aid == &test_urn(1)
+        })
         .returning(|_, _, _| Err(AgreementRepoErrors::AgreementNotFound.into_errors()));
 
     let svc = make_service(agreement_repo);
     let cmd = EditAgreementDto {
         state: Some("FINALIZED".to_string()),
     };
-    assert!(
-        svc.edit(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id, &cmd)
-            .await
-            .is_err()
-    );
+    assert!(svc
+        .edit(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id, &cmd)
+        .await
+        .is_err());
 }
 
 /// Deleting a record of another tenant is not found.
@@ -143,15 +145,16 @@ async fn delete_foreign_tenant_returns_not_found() {
     let id = test_urn(1);
     agreement_repo
         .expect_delete_agreement()
-        .withf(move |scope, aid| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && aid == &test_urn(1))
+        .withf(move |scope, aid| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && aid == &test_urn(1)
+        })
         .returning(|_, _| Err(AgreementRepoErrors::AgreementNotFound.into_errors()));
 
     let svc = make_service(agreement_repo);
-    assert!(
-        svc.delete(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
-            .await
-            .is_err()
-    );
+    assert!(svc
+        .delete(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
+        .await
+        .is_err());
 }
 
 /// A batch read only returns records of the caller's tenant.
@@ -161,7 +164,9 @@ async fn batch_filters_out_foreign_tenant_records() {
     let id = test_urn(1);
     agreement_repo
         .expect_get_batch_agreements()
-        .withf(move |scope, ids| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && *ids == [test_urn(1)])
+        .withf(move |scope, ids| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && *ids == [test_urn(1)]
+        })
         .returning(|_, _| Ok(vec![]));
 
     let svc = make_service(agreement_repo);
@@ -203,4 +208,35 @@ async fn create_forces_caller_tenant_for_non_admin() {
         .await
         .unwrap();
     assert_eq!(view.inner.user_id, "tenant-2");
+}
+
+/// NegotiationLocalFacade rejects unfinalized agreements and returns ACTIVE ones for transfers.
+#[tokio::test]
+async fn local_facade_rejects_unfinalized_agreement_and_accepts_active() {
+    let id = test_urn(11);
+    let id_unfinalized = id.clone();
+    let mut repo_unfinalized = MockAgreementRepoTrait::new();
+    repo_unfinalized
+        .expect_get_agreement_by_id()
+        .returning(move |_, _| {
+            let mut m = make_agreement_model(&id_unfinalized, "tenant-1");
+            m.state = "REQUESTED".to_string();
+            Ok(Some(m))
+        });
+    let facade = NegotiationLocalFacade::new(make_service(repo_unfinalized));
+    let err = facade.get_agreement(&id).await.unwrap_err();
+    assert_eq!(err.info().status_code.as_u16(), 400);
+
+    let id_active = id.clone();
+    let mut repo_active = MockAgreementRepoTrait::new();
+    repo_active
+        .expect_get_agreement_by_id()
+        .returning(move |_, _| {
+            let mut m = make_agreement_model(&id_active, "tenant-1");
+            m.state = "ACTIVE".to_string();
+            Ok(Some(m))
+        });
+    let facade = NegotiationLocalFacade::new(make_service(repo_active));
+    let agreement = facade.get_agreement(&id).await.unwrap();
+    assert_eq!(agreement.id, id);
 }

@@ -21,10 +21,11 @@ use std::sync::Arc;
 
 use common::dsp_common::odrl::OdrlAgreement;
 use common::facades::negotiation::{NegotiationFacadeTrait, StoredAgreement};
-use ymir_core::types::oauth::UserInfo;
 use urn::Urn;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
+use crate::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence;
 use crate::services::agreement::AgreementServiceTrait;
 
 /// The negotiation agent's agreements for the agents sharing its process.
@@ -47,6 +48,15 @@ impl NegotiationFacadeTrait for NegotiationLocalFacade {
             .get_one(&UserInfo::system(), agreement_id)
             .await?
             .inner;
+        if stored.state != NegotiationDspPersistence::AGREEMENT_ACTIVE {
+            return Err(Errors::validation(
+                format!(
+                    "agreement {agreement_id} is not finalized (state: {})",
+                    stored.state
+                ),
+                None,
+            ));
+        }
         StoredAgreement {
             id: stored.id,
             target: stored.target,

@@ -34,6 +34,7 @@ pub const SERVICE_BIG_NAME: &str = "SSI-Auth Agent";
 pub mod core;
 pub mod data;
 pub mod entities;
+pub mod errors;
 pub mod facades;
 pub mod http;
 pub mod modules;

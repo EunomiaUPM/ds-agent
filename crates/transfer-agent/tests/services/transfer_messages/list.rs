@@ -26,7 +26,8 @@ async fn get_all_empty_result() {
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_all_transfer_messages()
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let svc = make_svc(repo);
     let result = svc
@@ -55,7 +56,8 @@ async fn get_all_full_page_produces_cursor_from_occurred_at() {
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_all_transfer_messages()
         .returning(move |_, _, _, _| Ok(vec![mc.clone()]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(1));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(1));
 
     let svc = make_svc(repo);
     let result = svc
@@ -80,7 +82,8 @@ async fn get_all_partial_page_no_cursor() {
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_all_transfer_messages()
         .returning(move |_, _, _, _| Ok(vec![mcc.clone()]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(1));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(1));
 
     let svc = make_svc(repo);
     let result = svc
@@ -102,7 +105,8 @@ async fn get_all_total_forwarded_from_count() {
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_all_transfer_messages()
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(77));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(77));
 
     let svc = make_svc(repo);
     let result = svc
@@ -125,7 +129,8 @@ async fn get_all_filter_by_direction_passed_through() {
     repo.expect_get_all_transfer_messages()
         .withf(|_, f, _, _| f.direction == Some(Direction::Outbound))
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let filter = TransferMessageFilter {
         direction: Some(Direction::Outbound),
@@ -149,7 +154,8 @@ async fn get_all_filter_by_protocol_passed_through() {
     repo.expect_get_all_transfer_messages()
         .withf(|_, f, _, _| f.protocol == Some(ProtocolId::Dsp2025_1))
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let filter = TransferMessageFilter {
         protocol: Some(ProtocolId::Dsp2025_1),
@@ -171,9 +177,12 @@ async fn get_all_filter_by_protocol_passed_through() {
 async fn get_all_filter_by_state_transition_to_passed_through() {
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_all_transfer_messages()
-        .withf(|_, f, _, _| f.state_transition_to.as_ref().map(|s| s.0.as_str()) == Some("COMPLETED"))
+        .withf(|_, f, _, _| {
+            f.state_transition_to.as_ref().map(|s| s.0.as_str()) == Some("COMPLETED")
+        })
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let filter = TransferMessageFilter {
         state_transition_to: Some(ProtocolState(CompactString::from("COMPLETED"))),
@@ -197,7 +206,8 @@ async fn get_all_filter_by_tenant_id_passed_through() {
     repo.expect_get_all_transfer_messages()
         .withf(|scope, f, _, _| *scope == OwnerScope::All && f.user_id.as_deref() == Some("t1"))
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let filter = TransferMessageFilter {
         user_id: Some("t1".to_string()),
@@ -223,7 +233,8 @@ async fn get_all_filter_by_date_range_passed_through() {
     repo.expect_get_all_transfer_messages()
         .withf(move |_, f, _, _| f.created_after == Some(after) && f.created_before == Some(before))
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let filter = TransferMessageFilter {
         created_after: Some(after),
@@ -248,7 +259,8 @@ async fn get_all_sort_created_at_asc_passed_through() {
     repo.expect_get_all_transfer_messages()
         .withf(|_, _, _, s| matches!(s, Sort::CreatedAtAsc))
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let svc = make_svc(repo);
     svc.get_all(
@@ -268,7 +280,8 @@ async fn get_all_sort_updated_at_desc_passed_through() {
     repo.expect_get_all_transfer_messages()
         .withf(|_, _, _, s| matches!(s, Sort::UpdatedAtDesc))
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let svc = make_svc(repo);
     svc.get_all(
@@ -288,7 +301,8 @@ async fn get_all_page_limit_and_cursor_passed_through() {
     repo.expect_get_all_transfer_messages()
         .withf(|_, _, p, _| p.limit == 5 && p.cursor.as_deref() == Some("abc"))
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let svc = make_svc(repo);
     svc.get_all(
@@ -309,7 +323,8 @@ async fn get_all_propagates_message_repo_error() {
         .returning(|_, _, _, _| {
             Err(TransferMessageRepoErrors::ErrorFetchingTransferMessage(io_err()).into_errors())
         });
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let svc = make_svc(repo);
     assert!(

@@ -20,8 +20,8 @@
 use async_trait::async_trait;
 use urn::Urn;
 use ymir_config::types::HostType;
-use ymir_core::errors::Outcome;
 use ymir_core::client::ClientExt;
+use ymir_core::errors::Outcome;
 use ymir_core::utils::http_client;
 
 use crate::config::types::min_known_config::MinKnownConfig;

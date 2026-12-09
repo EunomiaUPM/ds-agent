@@ -23,15 +23,15 @@ use std::sync::Arc;
 
 use futures_util::future::try_join_all;
 
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_core::errors::NotFoundExt;
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
 use tracing::error;
 use urn::Urn;
+use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{Page, Paginated, QueryFilter, Sort, MAX_BATCH_IDS};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::repo::dataplane_transfer::DataplaneTransfersRepo;
@@ -170,7 +170,6 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn get_one(&self, user: &UserInfo, id: &Urn) -> Outcome<DataplaneTransferDto> {
-
         if let Some(cached) = self.cache.get_single(id).await? {
             if OwnerScope::seeing(user).admits_owner(&cached.inner.owner()) {
                 return Ok(cached);
@@ -220,7 +219,6 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
         user: &UserInfo,
         req: &BatchRequests,
     ) -> Outcome<Vec<DataplaneTransferDto>> {
-
         if req.ids.len() > MAX_BATCH_IDS {
             return Err(Errors::format(
                 BadFormat::Received,
@@ -297,7 +295,6 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
         id: &Urn,
         cmd: &EditDataplaneTransferDto,
     ) -> Outcome<DataplaneTransferDto> {
-
         // Authorize before writing anything; every row below belongs to the transfer's owner.
         let current = self
             .repo()
@@ -320,7 +317,11 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
                         key: key.clone(),
                         value: Some(value.clone()),
                     };
-                    async move { fields_repo.create_dataplane_field(&owner, id, &new_field).await }
+                    async move {
+                        fields_repo
+                            .create_dataplane_field(&owner, id, &new_field)
+                            .await
+                    }
                 }))
                 .await?;
             }
@@ -375,7 +376,10 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
             .await;
         }
 
-        let enriched = match (cmd.fields.as_ref(), self.cache.get_single(id).await.ok().flatten()) {
+        let enriched = match (
+            cmd.fields.as_ref(),
+            self.cache.get_single(id).await.ok().flatten(),
+        ) {
             (None, Some(mut cached)) => {
                 cached.inner = updated_process;
                 if let Some(log) = appended_log {

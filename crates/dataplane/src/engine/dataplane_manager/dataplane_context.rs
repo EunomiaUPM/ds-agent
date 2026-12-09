@@ -33,17 +33,17 @@ use crate::entities::dataplane_transfers::{
 use crate::errors::DataplaneError;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::DataplaneAddress;
-use ymir_core::types::oauth::UserInfo;
 use common::config::services::TransferConfig;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::traits::HostsConfigTrait;
-use ymir_config::types::HostType;
 use connector::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait};
 use serde_json::json;
 use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_config::traits::HostsConfigTrait;
+use ymir_config::types::HostType;
 use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 #[derive(Clone, Debug)]
 pub struct DataplaneContext {
@@ -172,9 +172,7 @@ impl DataplaneContext {
         let connector = match connector_id {
             Some(connector_id) => {
                 let connector_urn = Urn::from_str(connector_id)?;
-                connector_service
-                    .get_instance_by_id(&connector_urn)
-                    .await?
+                connector_service.get_instance_by_id(&connector_urn).await?
             }
             None => None,
         };

@@ -94,9 +94,8 @@ impl<'t> Compactor<'t> {
 
     /// A language map, or plain strings when none is tagged; anything else goes to the IRI.
     fn language_map(&self, values: &[Value]) -> (Option<Value>, Vec<Value>) {
-        let plain = |v: &Value| {
-            v.get("@value").is_some_and(Value::is_string) && v.get("@type").is_none()
-        };
+        let plain =
+            |v: &Value| v.get("@value").is_some_and(Value::is_string) && v.get("@type").is_none();
         if !values.iter().all(plain) {
             return (None, values.to_vec());
         }
@@ -126,7 +125,9 @@ impl<'t> Compactor<'t> {
 
     /// One value under a coerced term: plain when the coercion reads it, explicit otherwise.
     fn coerced(&self, term: &TermDef, value: &Value) -> Value {
-        let iri_only = value.as_object().is_some_and(|o| o.len() == 1 && o.contains_key("@id"));
+        let iri_only = value
+            .as_object()
+            .is_some_and(|o| o.len() == 1 && o.contains_key("@id"));
         match term.coercion {
             Coercion::Id | Coercion::Vocab if iri_only => value["@id"].clone(),
             Coercion::Typed(datatype)

@@ -16,9 +16,9 @@
  */
 
 use common::config::services::SsiAuthConfig;
+use ymir_config::live::LiveView;
 use ymir_config::traits::CommonConfigTrait;
 use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait, VerifyReqConfigTrait};
-use ymir_config::live::LiveView;
 use ymir_config::types::CommonHostsConfig;
 use ymir_vc::VcRequirement;
 

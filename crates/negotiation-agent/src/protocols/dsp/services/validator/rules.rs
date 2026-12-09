@@ -19,7 +19,7 @@
 
 use common::dsp_common::DspRules;
 use common::facades::catalog::CatalogOffer;
-use common::validation::{codes, violation, Path, Violations};
+use common::validation::{Path, Violations, codes, violation};
 
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
 use crate::protocols::dsp::entities::protocol_fields::OfferFields;

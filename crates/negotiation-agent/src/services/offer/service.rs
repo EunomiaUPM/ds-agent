@@ -19,23 +19,23 @@
 
 use std::sync::Arc;
 
-use ymir_oauth::{Owner, OwnerScope};
+use urn::Urn;
+use ymir_core::errors::NotFoundExt;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
-use ymir_core::errors::NotFoundExt;
 use ymir_data::paginated_spec::Cursor;
 use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
-use urn::Urn;
-use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_oauth::{Owner, OwnerScope};
 
-use crate::data::sea_orm::orm::offer::NewOfferModel;
 use crate::data::repo::offer::OfferRepoTrait;
+use crate::data::sea_orm::orm::offer::NewOfferModel;
 use crate::entities::filters::OfferFilter;
 use crate::entities::offer::NewOfferDto;
-use crate::setup::context::AppContext;
-use crate::setup::NegotiationEvents;
 use crate::services::offer::OfferServiceTrait;
 use crate::services::offer::views::OfferView;
+use crate::setup::NegotiationEvents;
+use crate::setup::context::AppContext;
 use events::EventActor;
 
 /// Offer service over the context's repos, emitting `negotiations:` events.
@@ -136,17 +136,10 @@ impl OfferServiceTrait for OfferService {
         err,
         fields(user = %user.id(), process_id = %process_id)
     )]
-    async fn get_by_process(
-        &self,
-        user: &UserInfo,
-        process_id: &Urn,
-    ) -> Outcome<Vec<OfferView>> {
+    async fn get_by_process(&self, user: &UserInfo, process_id: &Urn) -> Outcome<Vec<OfferView>> {
         let offers = self
             .offer_repo()
-            .get_offers_by_negotiation_process(
-                &OwnerScope::seeing(user),
-                process_id,
-            )
+            .get_offers_by_negotiation_process(&OwnerScope::seeing(user), process_id)
             .await?;
 
         Ok(offers.into_iter().map(OfferView::assemble).collect())
@@ -158,17 +151,10 @@ impl OfferServiceTrait for OfferService {
         err,
         fields(user = %user.id(), process_id = %process_id)
     )]
-    async fn get_last_by_process(
-        &self,
-        user: &UserInfo,
-        process_id: &Urn,
-    ) -> Outcome<OfferView> {
+    async fn get_last_by_process(&self, user: &UserInfo, process_id: &Urn) -> Outcome<OfferView> {
         let offer = self
             .offer_repo()
-            .get_last_offer_by_negotiation_process(
-                &OwnerScope::seeing(user),
-                process_id,
-            )
+            .get_last_offer_by_negotiation_process(&OwnerScope::seeing(user), process_id)
             .await?
             .or_not_found(process_id, "offer")?;
         Ok(OfferView::assemble(offer))

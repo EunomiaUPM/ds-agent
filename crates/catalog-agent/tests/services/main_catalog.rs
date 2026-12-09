@@ -22,8 +22,8 @@ use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
 use common::facades::mates_facade::MockMatesFacadeTrait;
 use common::test_utils::scopes::TestUsers;
-use ymir_data::entities::shared::participant::Model as Mates;
 use ymir_core::types::participants::ParticipantType;
+use ymir_data::entities::shared::participant::Model as Mates;
 
 use crate::support::builders::{data_service, main_catalog};
 use crate::support::context::TestContext;
@@ -48,11 +48,22 @@ async fn fresh_connector_is_provisioned() {
     let stored = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let mains = stored.clone();
     repo.expect_get_main().returning(move |kind| {
-        Ok(mains.lock().unwrap().iter().find(|r: &&catalog_agent::entities::resource::CatalogResource| r.kind() == kind).cloned())
+        Ok(mains
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|r: &&catalog_agent::entities::resource::CatalogResource| r.kind() == kind)
+            .cloned())
     });
     let parents = stored.clone();
-    repo.expect_get_by_id()
-        .returning(move |_, id| Ok(parents.lock().unwrap().iter().find(|r| r.id() == id).cloned()));
+    repo.expect_get_by_id().returning(move |_, id| {
+        Ok(parents
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|r| r.id() == id)
+            .cloned())
+    });
     let inserted = stored.clone();
     repo.expect_insert().returning(move |r| {
         inserted.lock().unwrap().push(r.clone());
@@ -62,14 +73,25 @@ async fn fresh_connector_is_provisioned() {
     mates.expect_get_me_mate().returning(|| Ok(me()));
     let ctx = TestContext::new().resource_repo(repo).mates(mates).build();
 
-    let main = ctx.main_catalog().provision(&TestUsers::root()).await.unwrap();
+    let main = ctx
+        .main_catalog()
+        .provision(&TestUsers::root())
+        .await
+        .unwrap();
 
     assert!(main.catalog.is_main() && main.data_service.is_main());
     assert_eq!(
-        main.catalog.description().first_iri(Vocab::DSPACE_PARTICIPANT_ID),
+        main.catalog
+            .description()
+            .first_iri(Vocab::DSPACE_PARTICIPANT_ID),
         Some("did:web:provider.example")
     );
-    assert!(main.data_service.description().first_iri(Vocab::DCAT_ENDPOINT_URL).unwrap().ends_with("/dsp/current"));
+    assert!(main
+        .data_service
+        .description()
+        .first_iri(Vocab::DCAT_ENDPOINT_URL)
+        .unwrap()
+        .ends_with("/dsp/current"));
     assert_eq!(main.data_service.catalog_id(), Some(main.catalog.id()));
 }
 
@@ -78,11 +100,19 @@ async fn fresh_connector_is_provisioned() {
 async fn provisioning_is_idempotent() {
     let mut repo = MockResourceRepoTrait::new();
     repo.expect_get_main().returning(|kind| {
-        Ok(Some(if kind == ResourceKind::Catalog { main_catalog(1) } else { data_service(2, 1) }))
+        Ok(Some(if kind == ResourceKind::Catalog {
+            main_catalog(1)
+        } else {
+            data_service(2, 1)
+        }))
     });
     let ctx = TestContext::new().resource_repo(repo).build();
 
-    let main = ctx.main_catalog().provision(&TestUsers::root()).await.unwrap();
+    let main = ctx
+        .main_catalog()
+        .provision(&TestUsers::root())
+        .await
+        .unwrap();
 
     assert_eq!(main.catalog.id(), main_catalog(1).id());
 }

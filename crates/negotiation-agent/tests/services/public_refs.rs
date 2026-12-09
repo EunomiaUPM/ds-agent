@@ -24,7 +24,7 @@ use common::public_refs::{PublicQuery, PublicResolverTrait};
 use negotiation_agent::data::repo::agreement::MockAgreementRepoTrait;
 use negotiation_agent::data::sea_orm::orm::agreement::Model as AgreementModel;
 use negotiation_agent::facades::NegotiationPublicResolver;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use urn::Urn;
 use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;

@@ -21,15 +21,13 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
-use axum::Router;
 use chrono::Utc;
 use common::facades::catalog::{CatalogOffer, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use http::StatusCode;
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
 use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
@@ -37,17 +35,19 @@ use negotiation_agent::data::repo::offer::MockOfferRepoTrait;
 use negotiation_agent::data::sea_orm::orm::negotiation_process::Model as ProcessModel;
 use negotiation_agent::protocols::dsp::http::dsp::DspRouter;
 use negotiation_agent::protocols::dsp::setup::context::DspContext;
-use negotiation_agent::services::agreement::views::AgreementView;
 use negotiation_agent::services::agreement::MockAgreementServiceTrait;
-use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
+use negotiation_agent::services::agreement::views::AgreementView;
 use negotiation_agent::services::negotiation_message::MockNegotiationMessageServiceTrait;
-use negotiation_agent::services::negotiation_process::views::NegotiationProcessView;
+use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
 use negotiation_agent::services::negotiation_process::MockNegotiationProcessServiceTrait;
-use negotiation_agent::services::offer::views::OfferView;
+use negotiation_agent::services::negotiation_process::views::NegotiationProcessView;
 use negotiation_agent::services::offer::MockOfferServiceTrait;
-use serde_json::{json, Value};
+use negotiation_agent::services::offer::views::OfferView;
+use serde_json::{Value, json};
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 use crate::support::context::TestContext;
 use crate::support::fixtures::{agreement_row, message_row, offer_row, process_row};
@@ -221,9 +221,9 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
         .expect_get_mate_by_id()
         .returning(|_, id| Err(Errors::missing_resource(id, "not a mate", None)));
     let mut messages = MockNegotiationMessageServiceTrait::new();
-    messages.expect_create().returning(|_, _| {
-        Ok(NegotiationMessageView::assemble(message_row(200)))
-    });
+    messages
+        .expect_create()
+        .returning(|_, _| Ok(NegotiationMessageView::assemble(message_row(200))));
     let mut offers = MockOfferServiceTrait::new();
     offers
         .expect_create()

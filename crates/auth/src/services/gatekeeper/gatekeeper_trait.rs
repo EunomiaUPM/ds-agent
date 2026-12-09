@@ -20,16 +20,16 @@ use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 use ymir_data::entities::received::grant::FinalRotation;
 use ymir_data::entities::received::{grant, interaction};
 use ymir_data::entities::shared::{participant, participant_relation, resource_req};
-use ymir_core::errors::Outcome;
 use ymir_gnap::grant_request::client::Client;
 use ymir_gnap::grant_request::interact::InteractRequest;
 use ymir_gnap::grant_request::{GrantRequest, GrantRequestKind};
 use ymir_gnap::{InteractionFinishResponse, ModifyRequest};
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use ymir_vc::{VcRequirement, VcType};
 
 /// Gatekeeper side of GNAP: building and checking what peers send.

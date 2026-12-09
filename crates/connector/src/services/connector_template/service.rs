@@ -120,10 +120,10 @@ impl ConnectorTemplateService {
 }
 
 use crate::entities::filters::ConnectorTemplateFilter;
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 #[async_trait::async_trait]
 impl ConnectorTemplateServiceTrait for ConnectorTemplateService {

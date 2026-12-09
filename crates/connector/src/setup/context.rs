@@ -25,12 +25,12 @@ use crate::services::connector_instance::ConnectorInstanceServiceTrait;
 use crate::services::connector_template::service::ConnectorTemplateService;
 use crate::services::connector_template::ConnectorTemplateServiceTrait;
 use crate::setup::ports::ConnectorPorts;
-use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use common::config::services::CatalogConfig;
 use ymir_config::traits::CommonConfigTrait;
-use ymir_module_loader::root_context::RootContext;
 use ymir_config::traits::HostsConfigTrait;
 use ymir_config::types::HostType;
+use ymir_module_loader::root_context::RootContext;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 #[derive(Clone)]
 pub struct AppContext {

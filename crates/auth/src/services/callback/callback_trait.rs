@@ -16,8 +16,8 @@
  */
 
 use async_trait::async_trait;
-use ymir_data::entities::sent::{grant, interaction};
 use ymir_core::errors::Outcome;
+use ymir_data::entities::sent::{grant, interaction};
 use ymir_gnap::grant_response::GrantResponse;
 use ymir_gnap::ApprovedCallbackBody;
 

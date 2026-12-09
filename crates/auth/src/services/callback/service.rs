@@ -23,21 +23,21 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use sha2::{Digest, Sha256, Sha384, Sha512};
 use tracing::info;
-use ymir_crypto::capabilities::HttpSig;
-use ymir_data::entities::sent::{grant, interaction};
-use ymir_core::errors::{Errors, Outcome};
 use ymir_core::client::ClientTrait;
-use ymir_vault::{VaultService, VaultTrait};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::http::HttpBody;
+use ymir_core::types::secrets::StringHelper;
+use ymir_core::utils::{
+    expect_from_env, http_client, json_headers, require_field, ParseHeaderExt, ResponseExt,
+};
+use ymir_crypto::capabilities::HttpSig;
+use ymir_crypto::keys::{Certificate, KeySource, PrivateKey};
+use ymir_crypto::PemHelper;
+use ymir_data::entities::sent::{grant, interaction};
 use ymir_gnap::grant_request::interact::HashMethod;
 use ymir_gnap::grant_response::GrantResponse;
 use ymir_gnap::{ApprovedCallbackBody, ContinueRequest};
-use ymir_core::types::http::HttpBody;
-use ymir_crypto::keys::{Certificate, KeySource, PrivateKey};
-use ymir_crypto::PemHelper;
-use ymir_core::types::secrets::StringHelper;
-use ymir_core::utils::{
-    ParseHeaderExt, ResponseExt, expect_from_env, http_client, json_headers, require_field,
-};
+use ymir_vault::{VaultService, VaultTrait};
 
 use crate::services::callback::CallbackTrait;
 
@@ -114,7 +114,10 @@ impl CallbackTrait for BasicCallbackService {
     async fn send_continue_req(&self, interaction: &interaction::Model) -> Outcome<GrantResponse> {
         info!("Continuing grant request");
 
-        let url = require_field(interaction.continuation_endpoint.as_ref(), "continue-endpoint")?;
+        let url = require_field(
+            interaction.continuation_endpoint.as_ref(),
+            "continue-endpoint",
+        )?;
         let token = require_field(interaction.continuation_token.as_ref(), "continue token")?;
 
         let cert = expect_from_env("VAULT_APP_CERT");

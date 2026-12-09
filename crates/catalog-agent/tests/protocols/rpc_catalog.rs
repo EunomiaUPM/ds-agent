@@ -34,14 +34,18 @@ use serde_json::{json, Value};
 use crate::support::context::TestContext;
 
 async fn request(body: Value) -> RdfMessage<EunomiaCatalog> {
-    RdfMessage::<EunomiaCatalog>::read_as(&CatalogDspMessageType::CatalogRequestMessage, body).await.unwrap()
+    RdfMessage::<EunomiaCatalog>::read_as(&CatalogDspMessageType::CatalogRequestMessage, body)
+        .await
+        .unwrap()
 }
 
 /// A cached peer catalog answers without resolving or calling the peer.
 #[tokio::test]
 async fn cached_peer_catalog_answers_without_the_network() {
     let mut cache = MockCatalogCacheTrait::new();
-    cache.expect_get_peer_catalog().returning(|_, _| Ok(Some(json!({"@type": "Catalog"}))));
+    cache
+        .expect_get_peer_catalog()
+        .returning(|_, _| Ok(Some(json!({"@type": "Catalog"}))));
     let ctx = TestContext::new().cache(cache).build();
     let service = RpcCatalogService::new(ctx, Arc::new(MockWellKnownRPCFacadeTrait::new()));
     let body = json!({
@@ -50,7 +54,10 @@ async fn cached_peer_catalog_answers_without_the_network() {
         "associatedAgentPeer": "did:web:provider.example"
     });
 
-    let result = service.request_catalog(&TestUsers::alone("ana"), &request(body.clone()).await).await.unwrap();
+    let result = service
+        .request_catalog(&TestUsers::alone("ana"), &request(body.clone()).await)
+        .await
+        .unwrap();
 
     assert_eq!(result.kind, "RpcCatalogResult");
     assert_eq!(result.request, body);
@@ -64,7 +71,10 @@ async fn request_needs_a_peer() {
     let service = RpcCatalogService::new(ctx, Arc::new(MockWellKnownRPCFacadeTrait::new()));
     let body = json!({"@context": EUNOMIA_CONTEXT_URL, "@type": "RpcCatalogRequestMessage"});
 
-    let refused = service.request_catalog(&TestUsers::alone("ana"), &request(body).await).await.unwrap_err();
+    let refused = service
+        .request_catalog(&TestUsers::alone("ana"), &request(body).await)
+        .await
+        .unwrap_err();
 
     assert_eq!(refused.info().status_code.as_u16(), 400);
 }

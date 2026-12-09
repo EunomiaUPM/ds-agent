@@ -136,8 +136,16 @@ async fn catalog_dataset_expands_with_languages_and_reverse_membership() {
     assert_eq!(node["@type"][0], "http://www.w3.org/ns/dcat#Dataset");
     let titles = node["http://purl.org/dc/terms/title"].as_array().unwrap();
     assert_eq!(titles.len(), 2);
-    assert!(titles.iter().any(|t| t["@language"] == "es" && t["@value"] == "Lecturas"));
-    assert_eq!(node["http://www.w3.org/ns/dcat#keyword"].as_array().unwrap().len(), 2);
+    assert!(titles
+        .iter()
+        .any(|t| t["@language"] == "es" && t["@value"] == "Lecturas"));
+    assert_eq!(
+        node["http://www.w3.org/ns/dcat#keyword"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
     assert_eq!(
         node["@reverse"]["http://www.w3.org/ns/dcat#dataset"][0]["@id"],
         "urn:catalog:1"
@@ -170,7 +178,11 @@ async fn catalog_membership_term_depends_on_the_type() {
 #[tokio::test]
 async fn api_contexts_are_embedded() {
     let loader = EunomiaProfile::shared().loader();
-    for url in [EUNOMIA_CONNECTOR_CONTEXT_URL, EUNOMIA_KEYSTORE_CONTEXT_URL, ODRL_CONTEXT_URL] {
+    for url in [
+        EUNOMIA_CONNECTOR_CONTEXT_URL,
+        EUNOMIA_KEYSTORE_CONTEXT_URL,
+        ODRL_CONTEXT_URL,
+    ] {
         assert!(loader.is_cached(url).await, "{url}");
     }
 }
@@ -178,10 +190,14 @@ async fn api_contexts_are_embedded() {
 /// An ODRL offer expands through the embedded W3C context into ODRL terms.
 #[tokio::test]
 async fn odrl_offer_expands_to_odrl_terms() {
-    let offer = json!({"@context": ODRL_CONTEXT_URL, "@type": "Offer", "permission": [{"action": "use"}]});
+    let offer =
+        json!({"@context": ODRL_CONTEXT_URL, "@type": "Offer", "permission": [{"action": "use"}]});
     let expansion = EunomiaProfile::shared().expand(&offer).await.unwrap();
     let node = &expansion.expanded[0];
     assert_eq!(node["@type"][0], "http://www.w3.org/ns/odrl/2/Offer");
     let permission = &node["http://www.w3.org/ns/odrl/2/permission"][0];
-    assert_eq!(permission["http://www.w3.org/ns/odrl/2/action"][0]["@id"], "http://www.w3.org/ns/odrl/2/use");
+    assert_eq!(
+        permission["http://www.w3.org/ns/odrl/2/action"][0]["@id"],
+        "http://www.w3.org/ns/odrl/2/use"
+    );
 }

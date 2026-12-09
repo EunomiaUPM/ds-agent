@@ -32,9 +32,21 @@ impl MigrationTrait for Migration {
             .create_table(
                 Table::create()
                     .table(ConnectorTemplates::Table)
-                    .col(ColumnDef::new(ConnectorTemplates::UserId).string().not_null())
-                    .col(ColumnDef::new(ConnectorTemplates::UserRole).string_len(255).not_null())
-                    .col(ColumnDef::new(ConnectorTemplates::Visibility).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(ConnectorTemplates::UserId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(ConnectorTemplates::UserRole)
+                            .string_len(255)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(ConnectorTemplates::Visibility)
+                            .string_len(16)
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(ConnectorTemplates::Name).string().not_null())
                     .col(
                         ColumnDef::new(ConnectorTemplates::Version)

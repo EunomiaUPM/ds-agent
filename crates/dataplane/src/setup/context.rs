@@ -19,14 +19,14 @@
 
 use std::sync::{Arc, Mutex};
 
-use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use common::config::services::traits::TransferConfigTrait;
 use common::config::services::TransferConfig;
 use common::config::types::traits::CacheConfigTrait;
 use connector::{ConnectorInstanceFacadeTrait, KeystoreLookup};
-use ymir_module_loader::root_context::RootContext;
 use keystore::KeystoreModule;
 use ymir_core::errors::{Errors, Outcome};
+use ymir_module_loader::root_context::RootContext;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::cache::cache_redis::dataplane_transfer_cache::DataplaneTransferCacheForRedis;
 use crate::cache::L1DataplaneTransferCache;
@@ -87,8 +87,9 @@ impl AppContext {
         let (audit_tx, audit_worker) =
             ProxyAuditWorker::open(repo.clone(), ProxyAuditWorker::DEFAULT_CAPACITY);
         let audit_worker = audit_worker.with_events(events.clone());
-        let transfer_svc =
-            Arc::new(DataplaneTransferService::new(repo.clone(), cache).with_events(events.clone()));
+        let transfer_svc = Arc::new(
+            DataplaneTransferService::new(repo.clone(), cache).with_events(events.clone()),
+        );
 
         // The lookup feeds drivers and proxy; the secret store also goes to the manager.
         let (parameter_store, secret_store) = KeystoreModule::build_stores(root, events.clone());

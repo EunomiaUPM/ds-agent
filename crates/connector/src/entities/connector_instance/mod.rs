@@ -36,10 +36,10 @@ use crate::entities::connector_template::ConnectorMetadata;
 use crate::entities::interaction::InteractionConfig;
 use common::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
 use common::rdf::JsonLdType;
-use ymir_core::types::participants::Visibility;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use urn::Urn;
+use ymir_core::types::participants::Visibility;
 
 /// Request payload for creating or updating a connector instance.
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -42,7 +42,11 @@ impl TransferEvents {
         actor: Option<EventActor>,
     ) {
         let transfer_id = view.id.to_string();
-        let agreement_id = view.correlation.agreement_id.as_ref().map(ToString::to_string);
+        let agreement_id = view
+            .correlation
+            .agreement_id
+            .as_ref()
+            .map(ToString::to_string);
         let dataset_id = view
             .properties
             .get("datasetId")

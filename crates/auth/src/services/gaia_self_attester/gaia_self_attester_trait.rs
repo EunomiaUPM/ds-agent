@@ -29,7 +29,10 @@ pub trait GaiaSelfAttesterTrait: Send + Sync + 'static {
     async fn generate_terms_cons_vc(&self) -> Outcome<JwtClaims<VcPayload>>;
     /// Legal person credential, from the configured company data, linked to the subject of its
     /// registration number credential.
-    async fn generate_legal_person(&self, registration_number: &str) -> Outcome<JwtClaims<VcPayload>>;
+    async fn generate_legal_person(
+        &self,
+        registration_number: &str,
+    ) -> Outcome<JwtClaims<VcPayload>>;
     /// The registration numbers in the certificate of the wallet identity (`x5c` of its DID).
     async fn certificate_numbers(&self) -> Outcome<Vec<CertificateNumber>>;
 }

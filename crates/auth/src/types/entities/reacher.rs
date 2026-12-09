@@ -16,9 +16,9 @@
  */
 
 use serde::{Deserialize, Serialize};
+use ymir_core::types::participants::Visibility;
 use ymir_gnap::grant_request::access::ResourceAccess;
 use ymir_gnap::grant_request::interact::InteractStart;
-use ymir_core::types::participants::Visibility;
 use ymir_vc::VcTypeConfig;
 
 /// Credential request to an authority; `auto` skips the manual steps.

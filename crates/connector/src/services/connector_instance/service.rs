@@ -78,7 +78,11 @@ impl ConnectorInstanceService {
     }
 
     fn cache_key(user: &UserInfo, id: &str) -> (String, String, String) {
-        (user.id().to_string(), user.role().to_string(), id.to_string())
+        (
+            user.id().to_string(),
+            user.role().to_string(),
+            id.to_string(),
+        )
     }
 
     fn read_by_id(&self, user: &UserInfo, id: &str) -> Option<ConnectorInstanceDto> {
@@ -95,24 +99,20 @@ impl ConnectorInstanceService {
         (ts.elapsed() < Self::L1_TTL).then(|| dto.clone())
     }
 
-    fn write_l1(
-        &self,
-        user: &UserInfo,
-        distro_id: Option<&str>,
-        dto: &ConnectorInstanceDto,
-    ) {
+    fn write_l1(&self, user: &UserInfo, distro_id: Option<&str>, dto: &ConnectorInstanceDto) {
         if let Ok(mut guard) = self.l1.write() {
             let now = Instant::now();
             if guard.by_id.len() >= Self::L1_MAX_ENTRIES {
                 guard.by_id.retain(|_, (ts, _)| ts.elapsed() < Self::L1_TTL);
             }
             if guard.by_distro.len() >= Self::L1_MAX_ENTRIES {
-                guard.by_distro.retain(|_, (ts, _)| ts.elapsed() < Self::L1_TTL);
+                guard
+                    .by_distro
+                    .retain(|_, (ts, _)| ts.elapsed() < Self::L1_TTL);
             }
-            guard.by_id.insert(
-                Self::cache_key(user, dto.id.as_ref()),
-                (now, dto.clone()),
-            );
+            guard
+                .by_id
+                .insert(Self::cache_key(user, dto.id.as_ref()), (now, dto.clone()));
             if let Some(d) = distro_id {
                 guard
                     .by_distro
@@ -221,8 +221,8 @@ impl ConnectorInstanceService {
     }
 }
 
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 #[async_trait::async_trait]
 impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
@@ -274,10 +274,7 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
         let result = self
             .repo
             .get_instances_repo()
-            .get_instance_by_id(
-                &OwnerScope::seeing(user),
-                &relation.connector_instance_id,
-            )
+            .get_instance_by_id(&OwnerScope::seeing(user), &relation.connector_instance_id)
             .await?;
 
         let dto = result.map(Self::map_model_to_dto).transpose()?;
@@ -446,9 +443,8 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
         let guard_checked = if let Some(guard) = &self.transfer_guard {
             let active = guard.count_active_transfers(id).await?;
             if active > 0 {
-                let reason = format!(
-                    "connector instance {id} is referenced by {active} active transfer(s)"
-                );
+                let reason =
+                    format!("connector instance {id} is referenced by {active} active transfer(s)");
                 self.emit_guard_decision(
                     EventContext::for_user(user).with_correlation(id.to_string()),
                     PolicyDecisionOutcome::Deny,

@@ -16,7 +16,6 @@
  */
 
 use crate::data::entities::connector_templates;
-use ymir_oauth::OwnerScope;
 use crate::data::entities::connector_templates::NewConnectorTemplateModel;
 use crate::data::repo_traits::connector_repo_errors::{
     ConnectorAgentRepoErrors, ConnectorTemplateRepoErrors,
@@ -24,12 +23,13 @@ use crate::data::repo_traits::connector_repo_errors::{
 use crate::data::repo_traits::connector_template_repo::ConnectorTemplateRepoTrait;
 use crate::entities::errors::ConnectorErrors;
 use crate::entities::filters::ConnectorTemplateFilter;
-use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir_data::query::FilterApplier;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, Select, SqlErr,
 };
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
+use ymir_oauth::OwnerScope;
 
 impl FilterApplier<Select<connector_templates::Entity>> for ConnectorTemplateFilter {
     fn apply_to(
@@ -97,7 +97,11 @@ impl ConnectorTemplateRepoTrait for ConnectorTemplateRepoForSql {
     ) -> Outcome<Vec<connector_templates::Model>> {
         let result = connector_templates::Entity::find()
             .filter(connector_templates::Column::Name.eq(template_name))
-            .filter(scope.condition(connector_templates::Column::UserId, connector_templates::Column::UserRole, connector_templates::Column::Visibility))
+            .filter(scope.condition(
+                connector_templates::Column::UserId,
+                connector_templates::Column::UserRole,
+                connector_templates::Column::Visibility,
+            ))
             .all(&self.db_connection)
             .await;
 
@@ -119,7 +123,11 @@ impl ConnectorTemplateRepoTrait for ConnectorTemplateRepoForSql {
     ) -> Outcome<Option<connector_templates::Model>> {
         let result =
             connector_templates::Entity::find_by_id((name.to_string(), version.to_string()))
-                .filter(scope.condition(connector_templates::Column::UserId, connector_templates::Column::UserRole, connector_templates::Column::Visibility))
+                .filter(scope.condition(
+                    connector_templates::Column::UserId,
+                    connector_templates::Column::UserRole,
+                    connector_templates::Column::Visibility,
+                ))
                 .one(&self.db_connection)
                 .await;
         match result {
@@ -182,7 +190,11 @@ impl ConnectorTemplateRepoTrait for ConnectorTemplateRepoForSql {
         let result = connector_templates::Entity::delete_many()
             .filter(connector_templates::Column::Name.eq(name))
             .filter(connector_templates::Column::Version.eq(version))
-            .filter(scope.condition(connector_templates::Column::UserId, connector_templates::Column::UserRole, connector_templates::Column::Visibility))
+            .filter(scope.condition(
+                connector_templates::Column::UserId,
+                connector_templates::Column::UserRole,
+                connector_templates::Column::Visibility,
+            ))
             .exec(&self.db_connection)
             .await;
 

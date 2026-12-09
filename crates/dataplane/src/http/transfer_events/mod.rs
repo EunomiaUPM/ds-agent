@@ -25,11 +25,11 @@ use axum::extract::{FromRef, Path, State};
 use axum::http::HeaderMap;
 use axum::routing::get;
 use axum::{Json, Router};
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::http_tracing::ExtractedHeaders;
-use ymir_core::errors::AppResult;
-use ymir_http::extract::extract_path_urn;
 use common::routes::dataplane as routes;
+use ymir_core::errors::AppResult;
+use ymir_core::types::oauth::UserInfo;
+use ymir_http::extract::extract_path_urn;
+use ymir_http::http_tracing::ExtractedHeaders;
 
 /// Routes of diagnostic events, by process and by id.
 #[derive(Clone)]
@@ -61,7 +61,10 @@ impl TransferEventsRouter {
     /// `/{event_id}`, mounted under the global events route.
     pub fn events_sub_router(self) -> Router {
         Router::new()
-            .route(routes::transfer_events::BY_ID, get(Self::handle_get_event_by_id))
+            .route(
+                routes::transfer_events::BY_ID,
+                get(Self::handle_get_event_by_id),
+            )
             .with_state(self)
     }
 
@@ -72,10 +75,7 @@ impl TransferEventsRouter {
         Path(dataplane_process_id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<Vec<TransferEventDto>>)> {
         let process_urn = extract_path_urn(&dataplane_process_id)?;
-        let events = state
-            .service
-            .get_by_process_id(&user, &process_urn)
-            .await?;
+        let events = state.service.get_by_process_id(&user, &process_urn).await?;
 
         Ok((headers.response_headers(), Json(events)))
     }

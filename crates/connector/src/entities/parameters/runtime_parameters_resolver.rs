@@ -155,8 +155,7 @@ impl RuntimeParametersResolver<'_> {
     fn runtime_ingress_regex() -> &'static Regex {
         static REGEX: OnceLock<Regex> = OnceLock::new();
         REGEX.get_or_init(|| {
-            Regex::new(r"\{\{\s*__RUNTIME_INGRESS__\s*\}\}")
-                .expect("Invalid RUNTIME_INGRESS regex")
+            Regex::new(r"\{\{\s*__RUNTIME_INGRESS__\s*\}\}").expect("Invalid RUNTIME_INGRESS regex")
         })
     }
 
@@ -213,7 +212,12 @@ impl<'a> RuntimeParametersResolver<'a> {
             self.fetch_keystore(template_runtime_secret_regex(), &json, false)
         );
 
-        self.resolve_value(&mut value, FieldContext::Generic, &param_cache, &secret_cache)?;
+        self.resolve_value(
+            &mut value,
+            FieldContext::Generic,
+            &param_cache,
+            &secret_cache,
+        )?;
         serde_json::from_value(value).map_err(|e| {
             Errors::crazy(
                 format!("Failed to deserialize resolved connector instance: {e}"),

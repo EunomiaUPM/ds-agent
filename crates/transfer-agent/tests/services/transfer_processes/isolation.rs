@@ -30,15 +30,20 @@ async fn get_one_foreign_tenant_returns_not_found() {
     let mut proc_repo = MockTransferProcessRepoTrait::new();
     proc_repo
         .expect_get_transfer_process_by_id()
-        .withf(|scope, id| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &p_urn(1))
+        .withf(|scope, id| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &p_urn(1)
+        })
         .returning(|_, _| Ok(None));
     let id_repo = MockTransferIdentifierRepoTrait::new();
 
     let svc = make_svc(proc_repo, id_repo);
     assert!(
-        svc.get_one(&TestUsers::user("tenant-2", "/admin/tenant-2"), p.id().as_urn())
-            .await
-            .is_err()
+        svc.get_one(
+            &TestUsers::user("tenant-2", "/admin/tenant-2"),
+            p.id().as_urn()
+        )
+        .await
+        .is_err()
     );
 }
 
@@ -53,7 +58,9 @@ async fn get_all_of_another_user_stays_within_what_the_caller_sees() {
                 && f.user_id.as_deref() == Some("tenant-foreign")
         })
         .returning(|_, _, _, _| Ok(vec![]));
-    proc_repo.expect_count_transfer_processes().returning(|_, _| Ok(0));
+    proc_repo
+        .expect_count_transfer_processes()
+        .returning(|_, _| Ok(0));
     let id_repo = MockTransferIdentifierRepoTrait::new();
     let svc = make_svc(proc_repo, id_repo);
 
@@ -90,9 +97,12 @@ async fn create_forces_caller_tenant_for_non_admin() {
 
     let svc = make_svc(proc_repo, id_repo);
     // make_new_cmd sets tenant_id = tenant-1; the scope must override it.
-    svc.create(&TestUsers::user("tenant-2", "/admin/tenant-2"), &make_new_cmd(None))
-        .await
-        .unwrap();
+    svc.create(
+        &TestUsers::user("tenant-2", "/admin/tenant-2"),
+        &make_new_cmd(None),
+    )
+    .await
+    .unwrap();
 }
 
 /// Editing a record of another tenant is not found and changes nothing.
@@ -102,7 +112,9 @@ async fn edit_foreign_tenant_returns_not_found_without_mutating() {
     let mut proc_repo = MockTransferProcessRepoTrait::new();
     proc_repo
         .expect_put_transfer_process()
-        .withf(|scope, id, _| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && id == &p_urn(1))
+        .withf(|scope, id, _| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && id == &p_urn(1)
+        })
         .returning(|_, _, _| Err(TransferProcessRepoErrors::TransferProcessNotFound.into_errors()));
     let id_repo = MockTransferIdentifierRepoTrait::new();
 
@@ -125,7 +137,9 @@ async fn delete_foreign_tenant_returns_not_found() {
     let mut proc_repo = MockTransferProcessRepoTrait::new();
     proc_repo
         .expect_delete_transfer_process()
-        .withf(|scope, id| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && id == &p_urn(1))
+        .withf(|scope, id| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && id == &p_urn(1)
+        })
         .returning(|_, _| Err(TransferProcessRepoErrors::TransferProcessNotFound.into_errors()));
     let id_repo = MockTransferIdentifierRepoTrait::new();
 
@@ -144,7 +158,9 @@ async fn batch_filters_out_foreign_tenant_records() {
     let mut proc_repo = MockTransferProcessRepoTrait::new();
     proc_repo
         .expect_get_batch_transfer_processes()
-        .withf(|scope, ids| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && ids == [p_urn(1)])
+        .withf(|scope, ids| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && ids == [p_urn(1)]
+        })
         .returning(|_, _| Ok(vec![]));
     let mut id_repo = MockTransferIdentifierRepoTrait::new();
     id_repo

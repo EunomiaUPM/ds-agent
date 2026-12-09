@@ -31,7 +31,11 @@ pub struct DataAddress {
     #[serde(rename = "endpoint", skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
     /// Optional too (DSP Appendix A); an empty list is left out, the schema wants at least one.
-    #[serde(rename = "endpointProperties", default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        rename = "endpointProperties",
+        default,
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub endpoint_properties: Vec<EndpointProperty>,
 }
 

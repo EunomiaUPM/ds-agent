@@ -21,9 +21,9 @@ pub mod service;
 
 use crate::entities::connector_template::ConnectorTemplateDto;
 use crate::entities::filters::ConnectorTemplateFilter;
+use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::paginated_spec::{Page, Paginated, Sort};
-use ymir_core::errors::Outcome;
 
 /// Service interface for connector template CRUD operations.
 #[mockall::automock]

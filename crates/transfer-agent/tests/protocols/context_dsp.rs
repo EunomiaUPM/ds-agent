@@ -20,13 +20,13 @@
 
 use axum::extract::Request;
 use common::facades::grants_facade::VerifiedPeer;
-use ymir_core::types::oauth::RolePath;
 use transfer_agent::entities::protocol::ProtocolId;
 use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,
 };
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::RolePath;
 
 fn mate() -> VerifiedPeer {
     VerifiedPeer {
@@ -290,7 +290,10 @@ fn dataplane_hook_reason_formats_dsp_lifecycle_and_error_fields() {
             &TransferDSPMessageType::TransferTerminationMessage,
             "local RPC",
             Some(" DATAPLANE_FORBIDDEN_TARGET "),
-            &[" ".into(), "private, loopback, or reserved target IP blocked".into()],
+            &[
+                " ".into(),
+                "private, loopback, or reserved target IP blocked".into()
+            ],
             false,
         )
         .as_deref(),

@@ -49,7 +49,12 @@ fn connection(d: &mut Doubles, auto: bool, what: TokenWhatResponse) {
         .withf(|_, access| !access.is_empty())
         .returning(|id, _| resource_req(id));
     d.repos.sent_grant.expect_create().returning(move |plan| {
-        Ok(sent_grant(&plan.user_id, plan.role.as_str(), &plan.id, auto))
+        Ok(sent_grant(
+            &plan.user_id,
+            plan.role.as_str(),
+            &plan.id,
+            auto,
+        ))
     });
     d.repos
         .sent_interaction

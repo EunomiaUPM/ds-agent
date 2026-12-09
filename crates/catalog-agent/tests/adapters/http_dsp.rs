@@ -50,10 +50,14 @@ fn router() -> Router {
         })
     });
     let mut mates = MockMatesFacadeTrait::new();
-    mates.expect_get_mate_by_id().returning(|_, id| Err(Errors::missing_resource(id, "not a mate", None)));
+    mates
+        .expect_get_mate_by_id()
+        .returning(|_, id| Err(Errors::missing_resource(id, "not a mate", None)));
     let app = TestContext::new().grants(grants).mates(mates).build();
     let mut catalog = MockDspCatalogServiceTrait::new();
-    catalog.expect_catalog().returning(|_, _| Ok(json!({"@type": "Catalog"})));
+    catalog
+        .expect_catalog()
+        .returning(|_, _| Ok(json!({"@type": "Catalog"})));
     catalog
         .expect_dataset()
         .returning(|_, _| Err(Errors::missing_resource(DATASET, "dataset not found", None)));
@@ -71,11 +75,16 @@ async fn send(method: &str, path: &str, body: Option<Value>) -> (StatusCode, Val
         .uri(path)
         .header("authorization", "Bearer tok")
         .header("content-type", "application/json")
-        .body(body.map(|b| Body::from(b.to_string())).unwrap_or_else(Body::empty))
+        .body(
+            body.map(|b| Body::from(b.to_string()))
+                .unwrap_or_else(Body::empty),
+        )
         .unwrap();
     let response = router().oneshot(request).await.unwrap();
     let status = response.status();
-    let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+    let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+        .await
+        .unwrap();
     (status, serde_json::from_slice(&bytes).unwrap())
 }
 

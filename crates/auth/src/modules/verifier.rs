@@ -17,15 +17,15 @@
 
 use crate::services::{HasEventSink, HasGateKeeper, HasRepo};
 use crate::types::events::AuthEvents;
-use events::schemas::identity::{GrantAction, VerificationAction};
 use async_trait::async_trait;
 use chrono::Utc;
-use ymir_data::entities::received::verification;
+use events::schemas::identity::{GrantAction, VerificationAction};
 use ymir_core::errors::{Errors, Outcome};
-use ymir_verifier::HasVerifier;
+use ymir_data::entities::received::verification;
 use ymir_gnap::{GrantStatus, InteractionFinishResponse};
 use ymir_oid4vc::verification::vp_def::VPDef;
 use ymir_oid4vc::verification::{VerificationStatus, VerifyPayload};
+use ymir_verifier::HasVerifier;
 
 /// Verifying the presentations peers send during onboarding.
 #[async_trait]
@@ -43,7 +43,9 @@ pub trait VerifierModule:
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn request_object(&self, state: String, wallet_nonce: Option<String>) -> Outcome<String> {
         let verification = self.repo().recv_verification().get_by_state(&state).await?;
-        self.verifier().request_object(&verification, wallet_nonce).await
+        self.verifier()
+            .request_object(&verification, wallet_nonce)
+            .await
     }
     /// Verifies the presentation and finishes the GNAP interaction with the result.
     #[tracing::instrument(level = "info", skip_all, err)]
@@ -113,7 +115,12 @@ pub trait VerifierModule:
         action: VerificationAction,
         failure_reason: Option<String>,
     ) {
-        let grant = match self.repo().recv_grant().get_by_id(&verification.grant_id).await {
+        let grant = match self
+            .repo()
+            .recv_grant()
+            .get_by_id(&verification.grant_id)
+            .await
+        {
             Ok(grant) => grant,
             Err(e) => {
                 tracing::warn!("No grant for verification {}: {e}", verification.id);

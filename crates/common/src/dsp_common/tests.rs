@@ -169,12 +169,18 @@ fn stored_agreement_reads_rules_leniently() {
 #[test]
 fn numeric_right_operand_keeps_the_constraint() {
     use crate::dsp_common::odrl::{OdrlConstraint, OdrlRightOperand};
-    let constraint: OdrlConstraint =
-        serde_json::from_value(json!({"leftOperand": "odrl:count", "operator": "lteq", "rightOperand": 10}))
-            .unwrap();
-    let OdrlConstraint::Atomic(atomic) = &constraint else { panic!("parsed as {constraint:?}") };
+    let constraint: OdrlConstraint = serde_json::from_value(
+        json!({"leftOperand": "odrl:count", "operator": "lteq", "rightOperand": 10}),
+    )
+    .unwrap();
+    let OdrlConstraint::Atomic(atomic) = &constraint else {
+        panic!("parsed as {constraint:?}")
+    };
     assert_eq!(atomic.right_operand, OdrlRightOperand::Number(10.into()));
-    assert_eq!(serde_json::to_value(&constraint).unwrap()["rightOperand"], json!(10));
+    assert_eq!(
+        serde_json::to_value(&constraint).unwrap()["rightOperand"],
+        json!(10)
+    );
 }
 
 /// A malformed constraint is refused rather than read as an empty logical one.
@@ -192,8 +198,8 @@ fn process_pids_must_match_the_stored_ones() {
     let stored = (Some("urn:uuid:c"), Some("urn:uuid:p"));
     assert!(DspRules::correlate_process_pids(stored, stored, "pids").is_ok());
 
-    let other = DspRules::correlate_process_pids(stored, (Some("urn:uuid:c"), None), "pids")
-        .unwrap_err();
+    let other =
+        DspRules::correlate_process_pids(stored, (Some("urn:uuid:c"), None), "pids").unwrap_err();
     assert_eq!(other.code(), Some(codes::NOT_ALLOWED));
 }
 
@@ -281,10 +287,10 @@ mod caller {
     use axum::{middleware, Extension, Router};
     use chrono::Utc;
     use tower::ServiceExt;
-    use ymir_data::entities::shared::participant::Model as Mates;
     use ymir_core::errors::Errors;
     use ymir_core::types::oauth::{RolePath, UserInfo};
     use ymir_core::types::participants::{ParticipantType, Visibility};
+    use ymir_data::entities::shared::participant::Model as Mates;
 
     use crate::dsp_common::{DspCaller, PeerAuth};
     use crate::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
@@ -405,7 +411,10 @@ mod caller {
             (StatusCode::OK, "TCK_PARTICIPANT false".to_string())
         );
         let off = auth(false).tck_mode(false);
-        assert_eq!(call(app(off), Some("TCK_PARTICIPANT")).await.0, StatusCode::NOT_FOUND);
+        assert_eq!(
+            call(app(off), Some("TCK_PARTICIPANT")).await.0,
+            StatusCode::NOT_FOUND
+        );
     }
 
     /// The OAuth user counts as the caller on RPC routes; with neither, it is a wiring error.

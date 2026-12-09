@@ -20,11 +20,11 @@
 use crate::data::sea_orm::orm::negotiation_process::Model as NegotiationProcessModel;
 use crate::entities::negotiation_process::NegotiationCorrelation;
 use chrono::{DateTime, Utc};
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use std::collections::HashMap;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 /// Management view of a negotiation process with its correlation.
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -50,9 +50,14 @@ ymir_oauth::impl_owned!(NegotiationProcessView);
 
 impl NegotiationProcessView {
     /// View of `process` with its stored `identifiers`.
-    pub fn assemble(process: NegotiationProcessModel, identifiers: HashMap<String, String>) -> Self {
+    pub fn assemble(
+        process: NegotiationProcessModel,
+        identifiers: HashMap<String, String>,
+    ) -> Self {
         let created_at = process.created_at.with_timezone(&Utc);
-        let updated_at = process.updated_at.map_or(created_at, |at| at.with_timezone(&Utc));
+        let updated_at = process
+            .updated_at
+            .map_or(created_at, |at| at.with_timezone(&Utc));
         let correlation = NegotiationCorrelation::new(
             identifiers,
             process.callback_address,

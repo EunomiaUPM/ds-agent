@@ -19,6 +19,7 @@
 
 use std::collections::HashMap;
 
+use common::dsp_common::persistence::INITIAL_STATE;
 use common::dsp_common::persistence::{DspPersistenceTrait, StateChange};
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
 use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
@@ -30,15 +31,14 @@ use negotiation_agent::protocols::dsp::entities::state_change::{
     AgreementRecord, MessageDirection, NegotiationAttachment, NegotiationMessageRecord, OfferRecord,
 };
 use negotiation_agent::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence;
-use negotiation_agent::services::agreement::views::AgreementView;
 use negotiation_agent::services::agreement::MockAgreementServiceTrait;
-use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
+use negotiation_agent::services::agreement::views::AgreementView;
 use negotiation_agent::services::negotiation_message::MockNegotiationMessageServiceTrait;
-use negotiation_agent::services::negotiation_process::views::NegotiationProcessView;
+use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
 use negotiation_agent::services::negotiation_process::MockNegotiationProcessServiceTrait;
-use negotiation_agent::services::offer::views::OfferView;
+use negotiation_agent::services::negotiation_process::views::NegotiationProcessView;
 use negotiation_agent::services::offer::MockOfferServiceTrait;
-use common::dsp_common::persistence::INITIAL_STATE;
+use negotiation_agent::services::offer::views::OfferView;
 use serde_json::json;
 
 use crate::support::context::TestContext;
@@ -93,9 +93,7 @@ fn messages(
                 && cmd.direction == "INBOUND"
         })
         .times(1)
-        .returning(|_, _| {
-            Ok(NegotiationMessageView::assemble(message_row(200)))
-        });
+        .returning(|_, _| Ok(NegotiationMessageView::assemble(message_row(200))));
     messages
 }
 
@@ -177,7 +175,11 @@ async fn opening_stores_process_message_and_offer() {
     // The stored process is read back by its pid after the write.
     let ctx = stored("Provider", "REQUESTED")
         .processes(processes)
-        .messages(messages("ContractRequestMessage", INITIAL_STATE, "REQUESTED"))
+        .messages(messages(
+            "ContractRequestMessage",
+            INITIAL_STATE,
+            "REQUESTED",
+        ))
         .offers(offers)
         .build();
     let cmd = negotiation_agent::entities::negotiation_process::NewNegotiationProcessDto {

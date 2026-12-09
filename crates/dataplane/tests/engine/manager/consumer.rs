@@ -61,7 +61,9 @@ async fn set_started() {
         Arc::new(mock_connector),
         transfer_config_fixture(),
     )
-    .execute_command(DataplaneCommand::SetStarted(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetStarted(DataplaneContinuation::new(
+        tp_id,
+    )))
     .await;
 
     assert!(matches!(result.unwrap(), DataplaneCommandResponse::Ok));
@@ -94,7 +96,9 @@ async fn set_started_rejected_when_consumer_pull_not_stopped() {
         Arc::new(mock_connector),
         transfer_config_fixture(),
     )
-    .execute_command(DataplaneCommand::SetStarted(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetStarted(DataplaneContinuation::new(
+        tp_id,
+    )))
     .await;
 
     assert!(result.is_err());
@@ -142,7 +146,9 @@ async fn set_stopped() {
         Arc::new(mock_connector),
         transfer_config_fixture(),
     )
-    .execute_command(DataplaneCommand::SetStopped(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetStopped(DataplaneContinuation::new(
+        tp_id,
+    )))
     .await;
 
     assert!(result.is_ok());
@@ -190,7 +196,9 @@ async fn set_terminating() {
         Arc::new(mock_connector),
         transfer_config_fixture(),
     )
-    .execute_command(DataplaneCommand::SetTerminating(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetTerminating(
+        DataplaneContinuation::new(tp_id),
+    ))
     .await;
 
     assert!(result.is_ok());
@@ -223,7 +231,9 @@ async fn set_subscribing_rejected_for_consumer_pull() {
         Arc::new(mock_connector),
         transfer_config_fixture(),
     )
-    .execute_command(DataplaneCommand::SetSubscribing(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetSubscribing(
+        DataplaneContinuation::new(tp_id),
+    ))
     .await;
 
     assert!(result.is_err());
@@ -256,7 +266,9 @@ async fn set_unsubscribing_rejected_for_consumer_pull() {
         Arc::new(mock_connector),
         transfer_config_fixture(),
     )
-    .execute_command(DataplaneCommand::SetUnsubscribing(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetUnsubscribing(
+        DataplaneContinuation::new(tp_id),
+    ))
     .await;
 
     assert!(result.is_err());
@@ -307,7 +319,9 @@ async fn set_subscribing_consumer_push() {
         Arc::new(mock_connector),
         transfer_config_fixture(),
     )
-    .execute_command(DataplaneCommand::SetSubscribing(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetSubscribing(
+        DataplaneContinuation::new(tp_id),
+    ))
     .await;
 
     assert!(matches!(result.unwrap(), DataplaneCommandResponse::Ok));
@@ -363,7 +377,9 @@ async fn set_terminating_consumer_push_unsubscribes_before_terminated() {
         Arc::new(mock_connector),
         transfer_config_fixture(),
     )
-    .execute_command(DataplaneCommand::SetTerminating(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetTerminating(
+        DataplaneContinuation::new(tp_id),
+    ))
     .await;
 
     assert!(matches!(result.unwrap(), DataplaneCommandResponse::Ok));
@@ -398,12 +414,16 @@ async fn set_started_and_stopped_rejected_for_consumer_push() {
     );
 
     assert!(mgr
-        .execute_command(DataplaneCommand::SetStarted(DataplaneContinuation::new(tp_id.clone())))
+        .execute_command(DataplaneCommand::SetStarted(DataplaneContinuation::new(
+            tp_id.clone()
+        )))
         .await
         .is_err());
 
     assert!(mgr
-        .execute_command(DataplaneCommand::SetStopped(DataplaneContinuation::new(tp_id)))
+        .execute_command(DataplaneCommand::SetStopped(DataplaneContinuation::new(
+            tp_id
+        )))
         .await
         .is_err());
 }
@@ -447,7 +467,9 @@ async fn continuation_not_found_returns_err() {
         Arc::new(mock_connector),
         transfer_config_fixture(),
     )
-    .execute_command(DataplaneCommand::SetStarted(DataplaneContinuation::new(Urn::from_str("urn:transfer-process:99").unwrap())))
+    .execute_command(DataplaneCommand::SetStarted(DataplaneContinuation::new(
+        Urn::from_str("urn:transfer-process:99").unwrap(),
+    )))
     .await;
 
     assert!(result.is_err());
@@ -470,7 +492,9 @@ async fn consumer_pull_records_redacted_stage_reasons_and_termination_reason() {
         TransferState::Init,
         None,
     )));
-    let recorded = Arc::new(Mutex::new(Vec::<(Option<TransferState>, Option<String>)>::new()));
+    let recorded = Arc::new(Mutex::new(
+        Vec::<(Option<TransferState>, Option<String>)>::new(),
+    ));
 
     let current_get = current.clone();
     mock_entity
@@ -510,8 +534,9 @@ async fn consumer_pull_records_redacted_stage_reasons_and_termination_reason() {
         ),
         DataplaneAddress {
             endpoint_type: "HTTP".to_string(),
-            endpoint: "https://user:secretpass@provider.example/dataplane/proxy/p1?ingress_token=leaked-q"
-                .to_string(),
+            endpoint:
+                "https://user:secretpass@provider.example/dataplane/proxy/p1?ingress_token=leaked-q"
+                    .to_string(),
             authorization_type: Some("Bearer".to_string()),
             authorization: Some("secret-bearer-token".to_string()),
         },
@@ -539,8 +564,12 @@ async fn consumer_pull_records_redacted_stage_reasons_and_termination_reason() {
 
     assert_eq!(entries[0].0, Some(TransferState::Configuring));
     let cfg_reason = entries[0].1.as_deref().unwrap();
-    assert!(cfg_reason.contains("HttpListener(/dataplane/proxy/urn:dataplane-transfer:18, auth=true)"));
-    assert!(cfg_reason.contains("HttpProxy(https://provider.example/dataplane/proxy/p1, auth=true)"));
+    assert!(
+        cfg_reason.contains("HttpListener(/dataplane/proxy/urn:dataplane-transfer:18, auth=true)")
+    );
+    assert!(
+        cfg_reason.contains("HttpProxy(https://provider.example/dataplane/proxy/p1, auth=true)")
+    );
     assert!(cfg_reason.contains("Transfer started (DSP peer: TransferStartMessage)"));
     assert!(!cfg_reason.contains("secretpass"));
     assert!(!cfg_reason.contains("leaked-q"));
@@ -556,16 +585,30 @@ async fn consumer_pull_records_redacted_stage_reasons_and_termination_reason() {
     assert!(!cfg_reason.contains(generated_token));
 
     assert_eq!(entries[1].0, Some(TransferState::Auth));
-    assert!(entries[1].1.as_deref().unwrap().contains("Authentication completed"));
+    assert!(entries[1]
+        .1
+        .as_deref()
+        .unwrap()
+        .contains("Authentication completed"));
 
     assert_eq!(entries[2].0, Some(TransferState::Ready));
     assert!(entries[2].1.as_deref().unwrap().contains("Dataplane ready"));
 
     assert_eq!(entries[3].0, Some(TransferState::Started));
-    assert!(entries[3].1.as_deref().unwrap().contains("Transfer started (handler=ConsumerPull"));
+    assert!(entries[3]
+        .1
+        .as_deref()
+        .unwrap()
+        .contains("Transfer started (handler=ConsumerPull"));
 
     assert_eq!(entries[4].0, Some(TransferState::Stopped));
     assert!(entries[4].1.as_deref().unwrap().contains(term_reason));
 
-    assert_eq!(entries[5], (Some(TransferState::Terminated), Some(term_reason.to_string())));
+    assert_eq!(
+        entries[5],
+        (
+            Some(TransferState::Terminated),
+            Some(term_reason.to_string())
+        )
+    );
 }

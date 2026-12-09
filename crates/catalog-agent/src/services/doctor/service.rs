@@ -19,10 +19,10 @@
 
 use std::sync::Arc;
 
-use ymir_oauth::OwnerScope;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::OwnerScope;
 
 use crate::entities::resource_kind::ResourceKind;
 use crate::services::doctor::views::DoctorReport;
@@ -69,7 +69,9 @@ impl DoctorServiceTrait for DoctorService {
             .resource(&OwnerScope::seeing(user), id)
             .await?
             .filter(|(root, _)| root.kind() == kind)
-            .ok_or_else(|| Errors::missing_resource(id.to_string(), format!("{} not found", kind.term()), None))?;
+            .ok_or_else(|| {
+                Errors::missing_resource(id.to_string(), format!("{} not found", kind.term()), None)
+            })?;
         let checked = if deep {
             set.ids()
         } else {

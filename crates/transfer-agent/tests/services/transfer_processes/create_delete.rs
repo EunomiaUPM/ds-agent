@@ -66,7 +66,10 @@ async fn create_with_one_identifier_upserts_once() {
 
     let svc = make_svc(proc_repo, id_repo);
     let view = svc
-        .create(&TestUsers::user("tenant-1", "/admin"), &make_new_cmd(Some(ids)))
+        .create(
+            &TestUsers::user("tenant-1", "/admin"),
+            &make_new_cmd(Some(ids)),
+        )
         .await
         .unwrap();
 
@@ -157,9 +160,12 @@ async fn create_propagates_identifier_upsert_error() {
     ids.insert("k".to_string(), "v".to_string());
     let svc = make_svc(proc_repo, id_repo);
     assert!(
-        svc.create(&TestUsers::user("tenant-1", "/admin"), &make_new_cmd(Some(ids)))
-            .await
-            .is_err()
+        svc.create(
+            &TestUsers::user("tenant-1", "/admin"),
+            &make_new_cmd(Some(ids))
+        )
+        .await
+        .is_err()
     );
 }
 

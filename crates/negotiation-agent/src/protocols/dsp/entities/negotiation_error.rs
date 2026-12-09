@@ -17,8 +17,8 @@
 
 //! The `ContractNegotiationError` a peer gets when a message is rejected (DSP 8.3.2).
 
-use common::dsp_common::context_field::ContextField;
 use common::dsp_common::DspErrorBody;
+use common::dsp_common::context_field::ContextField;
 use serde::{Deserialize, Serialize};
 
 /// `ContractNegotiationError` body: the pids it refers to, a code and every reason found.

@@ -24,7 +24,9 @@ use std::str::FromStr;
 use catalog_agent::entities::policy_composition::composer::OfferComposer;
 use catalog_agent::entities::policy_composition::resolver::CompositionResolver;
 use catalog_agent::entities::policy_composition::{OfferPart, Slot, TemplateLibrary};
-use catalog_agent::entities::policy_templates::{ControlPoint, PolicyTemplateDto, PolicyTemplateKind};
+use catalog_agent::entities::policy_templates::{
+    ControlPoint, PolicyTemplateDto, PolicyTemplateKind,
+};
 use serde_json::{json, Value};
 use urn::Urn;
 
@@ -86,7 +88,10 @@ fn get(library: &TemplateLibrary, name: &str) -> PolicyTemplateDto {
 }
 
 fn values(pairs: &[(&str, Value)]) -> HashMap<String, Value> {
-    pairs.iter().map(|(k, v)| (k.to_string(), v.clone())).collect()
+    pairs
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.clone()))
+        .collect()
 }
 
 /// References are listed with the slot they sit in: a constraint, a rule list, an include.
@@ -114,10 +119,14 @@ fn misplaced_references_are_refused() {
     let in_operand = json!({"permission": [{"action": "use", "constraint": [
         {"leftOperand": "x", "operator": "eq", "rightOperand": {"@ref": "use@1"}}
     ]}]});
-    let include_in_rule = json!({"permission": [{"action": "use", "@include": [{"@ref": "use@1"}]}]});
+    let include_in_rule =
+        json!({"permission": [{"action": "use", "@include": [{"@ref": "use@1"}]}]});
     let no_version = json!({"permission": [{"@ref": "use"}]});
     for content in [in_operand, include_in_rule, no_version] {
-        assert!(CompositionResolver::references(PolicyTemplateKind::Policy, &content).is_err(), "{content}");
+        assert!(
+            CompositionResolver::references(PolicyTemplateKind::Policy, &content).is_err(),
+            "{content}"
+        );
     }
 }
 
@@ -146,8 +155,12 @@ fn composed_policy_flattens_like_handwritten_odrl() {
         json!({"$days": {"dataType": "duration"}}),
         json!([]),
     );
-    let values = template.resolve_values(&values(&[("$days", json!("P7D"))])).unwrap();
-    let flat = CompositionResolver::new(&library).expand(&template, &values).unwrap();
+    let values = template
+        .resolve_values(&values(&[("$days", json!("P7D"))]))
+        .unwrap();
+    let flat = CompositionResolver::new(&library)
+        .expand(&template, &values)
+        .unwrap();
     assert_eq!(
         flat,
         json!({
@@ -173,7 +186,12 @@ fn piece_of_the_wrong_kind_is_refused() {
     let constraint_as_rule = json!({"permission": [{"@ref": "expires-after@1"}]});
     let prohibition_as_permission = json!({"permission": [{"@ref": "no-redistribution@1"}]});
     for content in [constraint_as_rule, prohibition_as_permission] {
-        assert!(resolver.check(PolicyTemplateKind::Policy, &content, &HashMap::new()).is_err(), "{content}");
+        assert!(
+            resolver
+                .check(PolicyTemplateKind::Policy, &content, &HashMap::new())
+                .is_err(),
+            "{content}"
+        );
     }
 }
 
@@ -183,15 +201,24 @@ fn piece_of_the_wrong_kind_is_refused() {
 fn bindings_are_checked_before_storing() {
     let library = library();
     let resolver = CompositionResolver::new(&library);
-    let declared: HashMap<_, _> = serde_json::from_value(json!({"$t": {"dataType": "iri"}})).unwrap();
+    let declared: HashMap<_, _> =
+        serde_json::from_value(json!({"$t": {"dataType": "iri"}})).unwrap();
     let unbound = json!({"leftOperand": "a", "operator": "eq", "rightOperand": "b", "and": [{"@ref": "credential-type@1"}]});
-    let unknown = json!({"and": [{"@ref": "credential-type@1", "with": {"$type": "x:y", "$other": 1}}]});
+    let unknown =
+        json!({"and": [{"@ref": "credential-type@1", "with": {"$type": "x:y", "$other": 1}}]});
     let undeclared = json!({"and": [{"@ref": "credential-type@1", "with": {"$type": "$nope"}}]});
     let fine = json!({"and": [{"@ref": "credential-type@1", "with": {"$type": "$t"}}]});
     for content in [unbound, unknown, undeclared] {
-        assert!(resolver.check(PolicyTemplateKind::Constraint, &content, &declared).is_err(), "{content}");
+        assert!(
+            resolver
+                .check(PolicyTemplateKind::Constraint, &content, &declared)
+                .is_err(),
+            "{content}"
+        );
     }
-    assert!(resolver.check(PolicyTemplateKind::Constraint, &fine, &declared).is_ok());
+    assert!(resolver
+        .check(PolicyTemplateKind::Constraint, &fine, &declared)
+        .is_ok());
 }
 
 /// A value bound to a piece is checked against the piece's own parameter type.
@@ -205,30 +232,53 @@ fn bound_values_follow_the_piece_types() {
         json!({}),
         json!([]),
     );
-    assert!(CompositionResolver::new(&library).expand(&template, &HashMap::new()).is_err());
+    assert!(CompositionResolver::new(&library)
+        .expand(&template, &HashMap::new())
+        .is_err());
 }
 
 /// A cycle between pieces is reported, not followed forever.
 #[test]
 fn cycles_are_reported() {
     let library = TemplateLibrary::new([
-        piece("a", "constraint", json!({"and": [{"@ref": "b@1"}]}), json!({}), json!([])),
-        piece("b", "constraint", json!({"or": [{"@ref": "a@1"}]}), json!({}), json!([])),
+        piece(
+            "a",
+            "constraint",
+            json!({"and": [{"@ref": "b@1"}]}),
+            json!({}),
+            json!([]),
+        ),
+        piece(
+            "b",
+            "constraint",
+            json!({"or": [{"@ref": "a@1"}]}),
+            json!({}),
+            json!([]),
+        ),
     ]);
     let a = get(&library, "a@1");
-    assert!(CompositionResolver::new(&library).expand(&a, &HashMap::new()).is_err());
+    assert!(CompositionResolver::new(&library)
+        .expand(&a, &HashMap::new())
+        .is_err());
 }
 
 /// Control points add up over every piece below a template.
 #[test]
 fn control_points_add_up() {
     let library = library();
-    let points: Vec<ControlPoint> = library.control_points(&get(&library, "members-only@1")).into_iter().collect();
+    let points: Vec<ControlPoint> = library
+        .control_points(&get(&library, "members-only@1"))
+        .into_iter()
+        .collect();
     assert_eq!(points, vec![ControlPoint::Negotiation]);
 }
 
 fn parts(values: Vec<Value>) -> Vec<OfferPart> {
-    values.iter().enumerate().map(|(i, v)| OfferPart::parse(v, &format!("parts[{i}]")).unwrap()).collect()
+    values
+        .iter()
+        .enumerate()
+        .map(|(i, v)| OfferPart::parse(v, &format!("parts[{i}]")).unwrap())
+        .collect()
 }
 
 /// An offer adds up a policy template, a rule, a constraint joining every permission, another
@@ -246,7 +296,8 @@ fn offer_parts_add_up() {
         json!({"@offer": other.to_string()}),
         json!({"permission": [{"action": "read"}]}),
     ]);
-    let expiry = json!({"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "P1M"});
+    let expiry =
+        json!({"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "P1M"});
     assert_eq!(
         composer.compose(&parts).unwrap(),
         json!({
@@ -261,10 +312,19 @@ fn offer_parts_add_up() {
             "obligation": [{"action": "delete"}]
         })
     );
-    let points: Vec<ControlPoint> = composer.control_points(&parts).unwrap().into_iter().collect();
+    let points: Vec<ControlPoint> = composer
+        .control_points(&parts)
+        .unwrap()
+        .into_iter()
+        .collect();
     assert_eq!(
         points,
-        vec![ControlPoint::Negotiation, ControlPoint::Transfer, ControlPoint::Validity, ControlPoint::Duties]
+        vec![
+            ControlPoint::Negotiation,
+            ControlPoint::Transfer,
+            ControlPoint::Validity,
+            ControlPoint::Duties
+        ]
     );
 }
 
@@ -274,9 +334,15 @@ fn constraint_parts_need_into_and_rules() {
     let library = library();
     let offers = HashMap::new();
     let composer = OfferComposer::new(&library, &offers);
-    let without_into = parts(vec![json!({"@ref": "use@1"}), json!({"@ref": "expires-after@1"})]);
+    let without_into = parts(vec![
+        json!({"@ref": "use@1"}),
+        json!({"@ref": "expires-after@1"}),
+    ]);
     let into_a_rule = parts(vec![json!({"@ref": "use@1", "into": "permission"})]);
-    let nothing_to_join = parts(vec![json!({"@ref": "expires-after@1", "into": "prohibition"}), json!({"@ref": "use@1"})]);
+    let nothing_to_join = parts(vec![
+        json!({"@ref": "expires-after@1", "into": "prohibition"}),
+        json!({"@ref": "use@1"}),
+    ]);
     for parts in [without_into, into_a_rule, nothing_to_join] {
         assert!(composer.compose(&parts).is_err(), "{parts:?}");
     }
@@ -287,20 +353,33 @@ fn constraint_parts_need_into_and_rules() {
 fn unseen_offer_part_is_refused() {
     let library = library();
     let offers = HashMap::new();
-    let parts = parts(vec![json!({"@offer": "urn:odrl-policy:00000000-0000-0000-0000-000000000001"})]);
-    assert!(OfferComposer::new(&library, &offers).compose(&parts).is_err());
+    let parts = parts(vec![
+        json!({"@offer": "urn:odrl-policy:00000000-0000-0000-0000-000000000001"}),
+    ]);
+    assert!(OfferComposer::new(&library, &offers)
+        .compose(&parts)
+        .is_err());
 }
 
 /// The library the connector seeds, read from `static/policy_templates` as stored versions.
 fn seeded_library() -> Vec<PolicyTemplateDto> {
-    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../static/policy_templates");
+    let folder =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../static/policy_templates");
     let mut templates = Vec::new();
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         let draft: catalog_agent::entities::policy_templates::NewPolicyTemplateDto =
             serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        draft.validate_dto().unwrap_or_else(|e| panic!("{path:?}: {e}"));
-        let mut stored = piece("x", draft.kind.as_str(), draft.stored_content().unwrap(), json!({}), json!([]));
+        draft
+            .validate_dto()
+            .unwrap_or_else(|e| panic!("{path:?}: {e}"));
+        let mut stored = piece(
+            "x",
+            draft.kind.as_str(),
+            draft.stored_content().unwrap(),
+            json!({}),
+            json!([]),
+        );
         stored.id = draft.id.clone().unwrap();
         stored.version = draft.version.clone().unwrap();
         stored.parameters = draft.parameters.clone();
@@ -331,7 +410,9 @@ fn seeded_research_policy_flattens() {
     let research = get(&library, "research-30-days@1.0");
     let values = research.resolve_values(&HashMap::new()).unwrap();
     assert_eq!(
-        CompositionResolver::new(&library).expand(&research, &values).unwrap(),
+        CompositionResolver::new(&library)
+            .expand(&research, &values)
+            .unwrap(),
         json!({
             "permission": [{"action": "use", "constraint": [
                 {"leftOperand": "odrl:purpose", "operator": "eq", "rightOperand": "research"},
@@ -343,6 +424,11 @@ fn seeded_research_policy_flattens() {
     let points: Vec<ControlPoint> = library.control_points(&research).into_iter().collect();
     assert_eq!(
         points,
-        vec![ControlPoint::Negotiation, ControlPoint::Transfer, ControlPoint::Validity, ControlPoint::Duties]
+        vec![
+            ControlPoint::Negotiation,
+            ControlPoint::Transfer,
+            ControlPoint::Validity,
+            ControlPoint::Duties
+        ]
     );
 }

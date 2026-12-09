@@ -18,8 +18,8 @@
 //! TransferProcessGrpc: auth, field parsing, enum and identifier mapping, error mapping and
 //! response shaping.
 
-use common::test_utils::grpc::{GrpcRequests, TENANT};
 use crate::support::context::TestContext;
+use common::test_utils::grpc::{GrpcRequests, TENANT};
 use transfer_agent::grpc::api::transfer_processes::{
     BatchTransferProcessesRequest, CreateTransferProcessRequest, EditTransferProcessRequest,
     ListTransferProcessesRequest, ResourceIdRequest,
@@ -33,9 +33,6 @@ use chrono::Utc;
 use prost_types::Struct;
 use tonic::Code;
 
-use ymir_core::errors::ResourceError;
-use ymir_http::grpc::JsonValueExt;
-use ymir_data::query::Paginated;
 use transfer_agent::entities::ids::{ParticipantId, TransferProcessId};
 use transfer_agent::entities::protocol::{
     ProtocolId, ProtocolState, StateMetadata, TransferCorrelation, TransferRole,
@@ -46,6 +43,9 @@ use transfer_agent::grpc::api::transfer_processes::{
 use transfer_agent::grpc::transfer_process::TransferProcessGrpc;
 use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
 use transfer_agent::services::transfer_process::views::TransferProcessView;
+use ymir_core::errors::ResourceError;
+use ymir_data::query::Paginated;
+use ymir_http::grpc::JsonValueExt;
 
 fn grpc(service: MockTransferProcessServiceTrait) -> TransferProcessGrpc {
     TransferProcessGrpc::new(TestContext::new().processes(service).build())
@@ -219,8 +219,7 @@ async fn create_maps_enums_struct_and_identifiers() {
             cmd.role == TransferRole::Consumer
                 && cmd.protocol == ProtocolId::Dsp2025_1
                 && cmd.agreement_id.to_string() == "urn:agreement:1"
-                && cmd.peer_participant_id
-                    == ParticipantId::new("urn:participant:1")
+                && cmd.peer_participant_id == ParticipantId::new("urn:participant:1")
                 && cmd.callback_address.as_ref().map(|u| u.as_str())
                     == Some("https://peer.example/cb")
                 && cmd.identifiers.as_ref().and_then(|m| m.get("consumerPid"))

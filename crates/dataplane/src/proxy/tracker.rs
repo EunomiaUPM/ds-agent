@@ -117,10 +117,7 @@ impl DeliveryTracker {
             return None;
         }
         let mut guard = self.memory.lock().unwrap_or_else(|e| e.into_inner());
-        let entry = guard
-            .failures
-            .entry(dataplane_id.to_string())
-            .or_insert(0);
+        let entry = guard.failures.entry(dataplane_id.to_string()).or_insert(0);
         *entry = entry.saturating_add(1);
         Some(*entry > max_retries)
     }
@@ -182,7 +179,12 @@ impl DeliveryTracker {
                 return 0
                 "#,
             );
-            if script.key(&key).invoke_async::<i32>(&mut conn).await.is_ok() {
+            if script
+                .key(&key)
+                .invoke_async::<i32>(&mut conn)
+                .await
+                .is_ok()
+            {
                 return;
             }
         }
@@ -277,10 +279,7 @@ impl DeliveryTracker {
         }
 
         let mut guard = self.memory.lock().unwrap_or_else(|e| e.into_inner());
-        let entry = guard
-            .failures
-            .entry(dataplane_id.to_string())
-            .or_insert(0);
+        let entry = guard.failures.entry(dataplane_id.to_string()).or_insert(0);
         *entry = entry.saturating_add(1);
         *entry > max_retries
     }

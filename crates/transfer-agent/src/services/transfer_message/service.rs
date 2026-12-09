@@ -15,22 +15,22 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir_oauth::{Owner, OwnerScope};
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::errors::NotFoundExt;
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{Page, Paginated, QueryFilter, Sort};
 use std::sync::Arc;
 use urn::Urn;
+use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{Page, Paginated, QueryFilter, Sort};
+use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::transfer_message::TransferMessageRepoTrait;
 use crate::entities::commands::NewTransferMessageCommand;
 use crate::entities::filters::TransferMessageFilter;
 use crate::services::transfer_message::TransferMessageServiceTrait;
-use crate::setup::context::AppContext;
-use crate::setup::TransferEvents;
 use crate::services::transfer_message::views::TransferMessageView;
+use crate::setup::TransferEvents;
+use crate::setup::context::AppContext;
 use events::EventActor;
 
 pub struct TransferMessageService {
@@ -151,7 +151,11 @@ impl TransferMessageServiceTrait for TransferMessageService {
         cmd: &NewTransferMessageCommand,
     ) -> Outcome<TransferMessageView> {
         let mut cmd = cmd.clone();
-        cmd.owner = Some(Owner::for_new(user, cmd.owner.take(), cmd.visibility.clone()));
+        cmd.owner = Some(Owner::for_new(
+            user,
+            cmd.owner.take(),
+            cmd.visibility.clone(),
+        ));
         // Create in db
         let message = self.message_repo().create_transfer_message(&cmd).await?;
         // Assemble into view

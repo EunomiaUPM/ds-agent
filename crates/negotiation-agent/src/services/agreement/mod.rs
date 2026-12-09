@@ -23,12 +23,12 @@ pub mod views;
 use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
 use crate::entities::filters::AgreementFilter;
 use crate::services::agreement::views::AgreementView;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::paginated_spec::{Page, Paginated, Sort};
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
 
 /// Management of agreements.
 #[mockall::automock]
@@ -49,26 +49,18 @@ pub trait AgreementServiceTrait: Send + Sync + 'static {
     async fn public(&self, id: &Urn) -> Outcome<Option<Value>>;
 
     /// Agreement reached in the process.
-    async fn get_by_process(&self, user: &UserInfo, process_id: &Urn)
-    -> Outcome<AgreementView>;
+    async fn get_by_process(&self, user: &UserInfo, process_id: &Urn) -> Outcome<AgreementView>;
 
     /// Agreement carried by the message.
-    async fn get_by_message(&self, user: &UserInfo, message_id: &Urn)
-    -> Outcome<AgreementView>;
+    async fn get_by_message(&self, user: &UserInfo, message_id: &Urn) -> Outcome<AgreementView>;
 
     /// Agreements where `assignee` is the consumer.
-    async fn get_by_assignee(
-        &self,
-        user: &UserInfo,
-        assignee: &str,
-    ) -> Outcome<Vec<AgreementView>>;
+    async fn get_by_assignee(&self, user: &UserInfo, assignee: &str)
+    -> Outcome<Vec<AgreementView>>;
 
     /// Agreements where `assigner` is the provider.
-    async fn get_by_assigner(
-        &self,
-        user: &UserInfo,
-        assigner: &str,
-    ) -> Outcome<Vec<AgreementView>>;
+    async fn get_by_assigner(&self, user: &UserInfo, assigner: &str)
+    -> Outcome<Vec<AgreementView>>;
 
     /// Agreements found among the requested ids.
     async fn batch(&self, user: &UserInfo, req: &BatchRequests) -> Outcome<Vec<AgreementView>>;

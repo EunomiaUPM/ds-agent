@@ -60,15 +60,21 @@ fn passive_tests_have_no_steps() {
     let path = mapping_file();
     write_mapping(&path);
     let scenarios = scenarios(&path);
-    assert!(scenarios
-        .steps("urn:agreement:p2", TckEvent::ProviderRequested)
-        .is_empty());
-    assert!(scenarios
-        .steps("urn:agreement:c5", TckEvent::ConsumerStarted)
-        .is_empty());
-    assert!(scenarios
-        .steps("urn:agreement:unknown", TckEvent::ProviderRequested)
-        .is_empty());
+    assert!(
+        scenarios
+            .steps("urn:agreement:p2", TckEvent::ProviderRequested)
+            .is_empty()
+    );
+    assert!(
+        scenarios
+            .steps("urn:agreement:c5", TckEvent::ConsumerStarted)
+            .is_empty()
+    );
+    assert!(
+        scenarios
+            .steps("urn:agreement:unknown", TckEvent::ProviderRequested)
+            .is_empty()
+    );
 }
 
 /// A consumer test can act right after its request, before any start.
@@ -88,9 +94,11 @@ fn consumer_scenario_can_follow_the_request() {
 fn the_mapping_is_read_when_needed() {
     let path = mapping_file();
     let scenarios = scenarios(&path);
-    assert!(scenarios
-        .steps("urn:agreement:p1", TckEvent::ProviderRequested)
-        .is_empty());
+    assert!(
+        scenarios
+            .steps("urn:agreement:p1", TckEvent::ProviderRequested)
+            .is_empty()
+    );
     write_mapping(&path);
     assert_eq!(
         scenarios

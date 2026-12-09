@@ -17,9 +17,9 @@
 
 //! `ContractRequestMessage` sent by the consumer (DSP 8.2.2, 8.2.3): opening a negotiation or countering an offer.
 
-use ymir_core::types::oauth::UserInfo;
 use serde_json::Value;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcOutcome};
 use crate::protocols::dsp::entities::state::NegotiationState;
@@ -39,8 +39,7 @@ impl RequestHandler {
     ) -> Outcome<NegotiationRpcOutcome> {
         let requested = NegotiationState::REQUESTED;
         if domain.process.is_none() {
-            return OutboundTransition::open(persistence, user, domain, reply, requested)
-                .await;
+            return OutboundTransition::open(persistence, user, domain, reply, requested).await;
         }
         let offer = OutboundTransition::offer(&domain)?;
         OutboundTransition::apply(persistence, domain, reply, requested, offer).await

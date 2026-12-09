@@ -37,9 +37,21 @@ impl MigrationTrait for Migration {
                             .not_null()
                             .primary_key(),
                     )
-                    .col(ColumnDef::new(NegotiationAgentOffers::UserId).string().not_null())
-                    .col(ColumnDef::new(NegotiationAgentOffers::UserRole).string_len(255).not_null())
-                    .col(ColumnDef::new(NegotiationAgentOffers::Visibility).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(NegotiationAgentOffers::UserId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(NegotiationAgentOffers::UserRole)
+                            .string_len(255)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(NegotiationAgentOffers::Visibility)
+                            .string_len(16)
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(NegotiationAgentOffers::NegotiationAgentProcessId)
                             .string()

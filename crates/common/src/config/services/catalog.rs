@@ -21,12 +21,12 @@ use ymir_config::types::ConnectionConfig;
 use ymir_core::errors::Outcome;
 
 use crate::config::services::traits::CatalogConfigTrait;
-use ymir_config::types::CommonConfig;
 use crate::config::types::cache::CacheConfig;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::{CacheConfigTrait, GlobalConfigLoader};
-use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
 use crate::config::types::DatahubConfig;
+use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
+use ymir_config::types::CommonConfig;
 
 /// `catalog` section: catalog agent config.
 #[derive(Serialize, Deserialize, Clone, Debug)]

@@ -49,9 +49,7 @@ use dataplane::engine::dataplane_manager::dataplane_driver_factory::{
 use dataplane::engine::dataplane_manager::dataplane_proxy::{
     DataplaneProxyEgress, DataplaneProxyIngress,
 };
-use dataplane::engine::dataplane_manager::dataplane_runtime::{
-    DataplaneRuntime, DeliveryPolicy,
-};
+use dataplane::engine::dataplane_manager::dataplane_runtime::{DataplaneRuntime, DeliveryPolicy};
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
@@ -184,7 +182,10 @@ impl KafkaConsumerFactory for MockKafkaBroker {
     }
 }
 
-fn kafka_connector_fixture(lifetime: TransferLifetime, max_retries: Option<u32>) -> ConnectorInstanceDto {
+fn kafka_connector_fixture(
+    lifetime: TransferLifetime,
+    max_retries: Option<u32>,
+) -> ConnectorInstanceDto {
     ConnectorInstanceDto {
         id: Urn::from_str(CONNECTOR_URN).unwrap(),
         user_id: "tenant-1".to_string(),
@@ -396,20 +397,30 @@ async fn kafka_relay_streams_records_with_headers_and_commits_offsets_through_su
     let broker = MockKafkaBroker::new(vec![record_1]);
 
     let supervisor = Arc::new(
-        KafkaRelaySupervisor::new(Arc::new(KafkaLeaseManager::in_memory()), Arc::new(broker.clone()))
-            .with_allow_private_egress(true)
-            .with_backoff_ms(vec![10]),
+        KafkaRelaySupervisor::new(
+            Arc::new(KafkaLeaseManager::in_memory()),
+            Arc::new(broker.clone()),
+        )
+        .with_allow_private_egress(true)
+        .with_backoff_ms(vec![10]),
     );
     let factory = DataplaneDriverFactory::new().with_kafka_supervisor(supervisor.clone());
 
     let connector = kafka_connector_fixture(TransferLifetime::Infinite, Some(2));
     let ctx = build_provider_context(connector, &sink_url, DeliveryPolicy::default()).await;
     let driver = factory.get_or_create_driver(&ctx).unwrap();
-    let ctx = driver.proxy_configurator.configure_proxy(&ctx).await.unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
     let subscriber = driver.subscriber.as_ref().unwrap();
 
     // Start (subscribe) -> record_1 relayed to HTTP sink.
-    let started_ctx = subscriber.subscribe(&ctx).await.expect("subscribe succeeds");
+    let started_ctx = subscriber
+        .subscribe(&ctx)
+        .await
+        .expect("subscribe succeeds");
     assert_eq!(
         started_ctx.runtime().unwrap().subscription["protocol"],
         "KAFKA"
@@ -436,10 +447,7 @@ async fn kafka_relay_streams_records_with_headers_and_commits_offsets_through_su
         assert_eq!(d.headers.get("x-kafka-topic").unwrap(), "telemetry.v1");
         assert_eq!(d.headers.get("x-kafka-partition").unwrap(), "2");
         assert_eq!(d.headers.get("x-kafka-offset").unwrap(), "41");
-        assert_eq!(
-            d.headers.get("x-kafka-timestamp").unwrap(),
-            "1762000123000"
-        );
+        assert_eq!(d.headers.get("x-kafka-timestamp").unwrap(), "1762000123000");
         assert_eq!(d.headers.get("x-kafka-key").unwrap(), "sensor-7");
     }
 
@@ -526,10 +534,13 @@ async fn kafka_relay_finite_lifetime_completes_after_single_record() {
 
     let (sig_tx, mut sig_rx) = DataplaneSignalSender::open(8);
     let supervisor = Arc::new(
-        KafkaRelaySupervisor::new(Arc::new(KafkaLeaseManager::in_memory()), Arc::new(broker.clone()))
-            .with_signals(sig_tx)
-            .with_tracker(Arc::new(DeliveryTracker::in_memory()))
-            .with_allow_private_egress(true),
+        KafkaRelaySupervisor::new(
+            Arc::new(KafkaLeaseManager::in_memory()),
+            Arc::new(broker.clone()),
+        )
+        .with_signals(sig_tx)
+        .with_tracker(Arc::new(DeliveryTracker::in_memory()))
+        .with_allow_private_egress(true),
     );
     let factory = DataplaneDriverFactory::new().with_kafka_supervisor(supervisor);
 
@@ -540,7 +551,11 @@ async fn kafka_relay_finite_lifetime_completes_after_single_record() {
     let connector = kafka_connector_fixture(TransferLifetime::Finite, Some(2));
     let ctx = build_provider_context(connector, &sink_url, policy).await;
     let driver = factory.get_or_create_driver(&ctx).unwrap();
-    let ctx = driver.proxy_configurator.configure_proxy(&ctx).await.unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
 
     driver
         .subscriber
@@ -584,11 +599,14 @@ async fn kafka_relay_transient_sink_failures_retry_and_emit_failed_when_max_retr
 
     let (sig_tx, mut sig_rx) = DataplaneSignalSender::open(8);
     let supervisor = Arc::new(
-        KafkaRelaySupervisor::new(Arc::new(KafkaLeaseManager::in_memory()), Arc::new(broker.clone()))
-            .with_signals(sig_tx)
-            .with_tracker(Arc::new(DeliveryTracker::in_memory()))
-            .with_allow_private_egress(true)
-            .with_backoff_ms(vec![10, 10, 10]),
+        KafkaRelaySupervisor::new(
+            Arc::new(KafkaLeaseManager::in_memory()),
+            Arc::new(broker.clone()),
+        )
+        .with_signals(sig_tx)
+        .with_tracker(Arc::new(DeliveryTracker::in_memory()))
+        .with_allow_private_egress(true)
+        .with_backoff_ms(vec![10, 10, 10]),
     );
     let factory = DataplaneDriverFactory::new().with_kafka_supervisor(supervisor);
 
@@ -599,7 +617,11 @@ async fn kafka_relay_transient_sink_failures_retry_and_emit_failed_when_max_retr
     let connector = kafka_connector_fixture(TransferLifetime::Infinite, Some(2));
     let ctx = build_provider_context(connector, &sink_url, policy).await;
     let driver = factory.get_or_create_driver(&ctx).unwrap();
-    let ctx = driver.proxy_configurator.configure_proxy(&ctx).await.unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
 
     driver
         .subscriber
@@ -644,10 +666,13 @@ async fn kafka_relay_permanent_sink_rejection_emits_failed_immediately() {
 
     let (sig_tx, mut sig_rx) = DataplaneSignalSender::open(8);
     let supervisor = Arc::new(
-        KafkaRelaySupervisor::new(Arc::new(KafkaLeaseManager::in_memory()), Arc::new(broker.clone()))
-            .with_signals(sig_tx)
-            .with_allow_private_egress(true)
-            .with_backoff_ms(vec![10]),
+        KafkaRelaySupervisor::new(
+            Arc::new(KafkaLeaseManager::in_memory()),
+            Arc::new(broker.clone()),
+        )
+        .with_signals(sig_tx)
+        .with_allow_private_egress(true)
+        .with_backoff_ms(vec![10]),
     );
     let factory = DataplaneDriverFactory::new().with_kafka_supervisor(supervisor);
 
@@ -658,7 +683,11 @@ async fn kafka_relay_permanent_sink_rejection_emits_failed_immediately() {
     let connector = kafka_connector_fixture(TransferLifetime::Infinite, Some(3));
     let ctx = build_provider_context(connector, &sink_url, policy).await;
     let driver = factory.get_or_create_driver(&ctx).unwrap();
-    let ctx = driver.proxy_configurator.configure_proxy(&ctx).await.unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
     driver
         .subscriber
         .as_ref()
@@ -702,7 +731,11 @@ async fn kafka_relay_blocks_ssrf_when_private_egress_disabled() {
     let connector = kafka_connector_fixture(TransferLifetime::Infinite, None);
     let ctx = build_provider_context(connector, &sink_url, DeliveryPolicy::default()).await;
     let driver = factory.get_or_create_driver(&ctx).unwrap();
-    let ctx = driver.proxy_configurator.configure_proxy(&ctx).await.unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
     driver
         .subscriber
         .as_ref()
@@ -810,7 +843,11 @@ async fn kafka_pub_subscriber_fails_fast_on_unresolved_runtime_placeholder() {
     )
     .await;
     let driver = factory.get_or_create_driver(&ctx).unwrap();
-    let ctx = driver.proxy_configurator.configure_proxy(&ctx).await.unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
 
     let err = driver
         .subscriber
@@ -925,7 +962,11 @@ async fn redpanda_live_kafka_push_end_to_end() {
 
     let ctx = build_provider_context(connector, &sink_url, DeliveryPolicy::default()).await;
     let driver = factory.get_or_create_driver(&ctx).unwrap();
-    let ctx = driver.proxy_configurator.configure_proxy(&ctx).await.unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
     let started = driver
         .subscriber
         .as_ref()

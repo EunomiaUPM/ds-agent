@@ -98,9 +98,7 @@ async fn create_belongs_to_the_caller() {
 
     let svc = ConnectorTemplateService::new(Arc::new(repo));
     let mut dto = valid_template_dto();
-    let result = svc
-        .create_template(&tenant_2(), &mut dto)
-        .await;
+    let result = svc.create_template(&tenant_2(), &mut dto).await;
 
     assert!(result.is_ok());
 }
@@ -148,7 +146,10 @@ async fn get_templates_by_id_scoped_to_what_the_caller_sees() {
 
     let svc = ConnectorTemplateService::new(Arc::new(repo));
     let res = svc
-        .get_templates_by_id(&TestUsers::user("tenant-1", "/admin/tenant-1"), "my-template")
+        .get_templates_by_id(
+            &TestUsers::user("tenant-1", "/admin/tenant-1"),
+            "my-template",
+        )
         .await
         .unwrap();
 

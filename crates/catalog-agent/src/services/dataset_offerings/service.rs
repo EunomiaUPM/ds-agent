@@ -55,7 +55,11 @@ impl DatasetOfferingService {
         if document.kind != kind {
             return Err(Errors::format(
                 BadFormat::Received,
-                format!("the {} of an offering must be a {}", kind.term(), kind.term()),
+                format!(
+                    "the {} of an offering must be a {}",
+                    kind.term(),
+                    kind.term()
+                ),
                 None,
             ));
         }
@@ -92,12 +96,17 @@ impl DatasetOfferingService {
                 None,
             ));
         }
-        let served = [Vocab::DCAT_ACCESS_SERVICE, Vocab::DCAT_ACCESS_URL, Vocab::DCAT_DOWNLOAD_URL];
+        let served = [
+            Vocab::DCAT_ACCESS_SERVICE,
+            Vocab::DCAT_ACCESS_URL,
+            Vocab::DCAT_DOWNLOAD_URL,
+        ];
         if !served.iter().any(|p| document.description.has(p)) {
             let service = self.main(ResourceKind::DataService).await?;
-            document
-                .description
-                .put(Vocab::DCAT_ACCESS_SERVICE, vec![ResourceGraph::iri(service.as_ref())]);
+            document.description.put(
+                Vocab::DCAT_ACCESS_SERVICE,
+                vec![ResourceGraph::iri(service.as_ref())],
+            );
         }
         let distribution = self
             .ctx
@@ -126,7 +135,10 @@ impl DatasetOfferingService {
         Ok((distribution, policy))
     }
 
-    fn policy_command(policy: &PolicyOfferingInput, dataset: &CatalogResource) -> Outcome<NewOdrlOfferCommand> {
+    fn policy_command(
+        policy: &PolicyOfferingInput,
+        dataset: &CatalogResource,
+    ) -> Outcome<NewOdrlOfferCommand> {
         let offer = json!({
             "profile": [policy.profile.as_deref().unwrap_or(Self::ODRL_PROFILE)],
             "permission": [{

@@ -27,10 +27,10 @@ use events::{
 };
 use tracing::warn;
 use ymir_data::entities::{received, sent};
-use ymir_oauth::Owner;
 use ymir_gnap::GrantStatus;
-use ymir_vc::VcTypeConfig;
+use ymir_oauth::Owner;
 use ymir_oid4vc::verification::VerificationStatus;
+use ymir_vc::VcTypeConfig;
 
 /// Stateless helper namespace translating `auth` domain models into typed `ymir-events` payloads.
 pub struct AuthEvents;
@@ -158,7 +158,11 @@ impl AuthEvents {
             direction: VerificationDirection::Incoming,
             holder_did: verification.holder.clone(),
             verifier_did: None,
-            vc_types: verification.vc_type.iter().map(ToString::to_string).collect(),
+            vc_types: verification
+                .vc_type
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
             presented_vc_ids,
             status: Self::verification_status_str(&verification.status).to_string(),
             failure_reason,
@@ -263,7 +267,10 @@ impl AuthEvents {
             "revoked" => (GrantAction::Revoked, None),
             "disconnected" => (GrantAction::Revoked, Some("disconnected".to_string())),
             "finalized" => (GrantAction::Finalized, None),
-            "issued" => (GrantAction::Finalized, Some("credential issued".to_string())),
+            "issued" => (
+                GrantAction::Finalized,
+                Some("credential issued".to_string()),
+            ),
             "rotated" => (GrantAction::Updated, Some("token rotated".to_string())),
             "modified" => (GrantAction::Updated, Some("grant modified".to_string())),
             "modifying" => (
@@ -313,7 +320,11 @@ impl AuthEvents {
         }
     }
 
-    async fn emit_typed<P: EventPayload>(sink: &dyn EventSinkTrait, ctx: &EventContext, payload: &P) {
+    async fn emit_typed<P: EventPayload>(
+        sink: &dyn EventSinkTrait,
+        ctx: &EventContext,
+        payload: &P,
+    ) {
         if let Err(err) = sink.emit(ctx, payload).await {
             warn!(topic = %payload.topic(), error = %err, "auth event emit failed");
         }

@@ -102,8 +102,7 @@ impl NegotiationRpcRules {
             .ensure_not_empty("associatedAgentPeer", |t: &NegotiationRpcTyped| {
                 t.body.associated_agent_peer.as_deref()
             });
-        let pid = Validator::new()
-            .ensure_urn("@id", |t: &NegotiationRpcTyped| t.process_id());
+        let pid = Validator::new().ensure_urn("@id", |t: &NegotiationRpcTyped| t.process_id());
         match message {
             NegotiationRpcMessage::RequestInit => offer(
                 peer.ensure_not_empty("providerAddress", |t: &NegotiationRpcTyped| {

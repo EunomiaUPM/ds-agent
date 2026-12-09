@@ -41,8 +41,14 @@ fn graph() -> ResourceGraph {
 fn text_prefers_the_asked_language() {
     let graph = graph();
 
-    assert_eq!(graph.text(Vocab::DCT_TITLE, &["en"]).as_deref(), Some("Readings"));
-    assert_eq!(graph.text(Vocab::DCT_TITLE, &["fr"]).as_deref(), Some("Lecturas"));
+    assert_eq!(
+        graph.text(Vocab::DCT_TITLE, &["en"]).as_deref(),
+        Some("Readings")
+    );
+    assert_eq!(
+        graph.text(Vocab::DCT_TITLE, &["fr"]).as_deref(),
+        Some("Lecturas")
+    );
 }
 
 /// IRIs, literals and inline nodes are told apart.
@@ -52,13 +58,19 @@ fn terms_are_told_apart() {
 
     assert_eq!(graph.first_iri(Vocab::DCT_PUBLISHER), Some("urn:agent:1"));
     assert_eq!(graph.literals(Vocab::DCT_TITLE).len(), 2);
-    assert!(matches!(graph.terms(Vocab::DCAT_CONTACT_POINT).first(), Some(Term::Node(_))));
+    assert!(matches!(
+        graph.terms(Vocab::DCAT_CONTACT_POINT).first(),
+        Some(Term::Node(_))
+    ));
 }
 
 /// Only `urn:` objects of link predicates are local links; outside IRIs are not.
 #[test]
 fn local_links_are_urn_objects_of_link_predicates() {
-    assert_eq!(graph().local_links(), vec![(Vocab::DCT_PUBLISHER, "urn:agent:1".to_string())]);
+    assert_eq!(
+        graph().local_links(),
+        vec![(Vocab::DCT_PUBLISHER, "urn:agent:1".to_string())]
+    );
 }
 
 /// Pushing a value already there keeps one; putting none removes the predicate.
@@ -75,10 +87,15 @@ fn push_deduplicates_and_empty_put_removes() {
 /// A class is made the first type, other types are kept.
 #[test]
 fn ensure_type_keeps_other_types() {
-    let mut graph = ResourceGraph::from_node(json!({"@type": ["http://xmlns.com/foaf/0.1/Organization"]})).unwrap();
+    let mut graph =
+        ResourceGraph::from_node(json!({"@type": ["http://xmlns.com/foaf/0.1/Organization"]}))
+            .unwrap();
     graph.ensure_type(Vocab::FOAF_AGENT);
 
-    assert_eq!(graph.types(), vec![Vocab::FOAF_AGENT, Vocab::FOAF_ORGANIZATION]);
+    assert_eq!(
+        graph.types(),
+        vec![Vocab::FOAF_AGENT, Vocab::FOAF_ORGANIZATION]
+    );
 }
 
 /// A description must be a node object.

@@ -40,17 +40,29 @@ async fn every_profile_is_asked() {
 
     let report = ctx
         .doctor()
-        .diagnose(&TestUsers::root(), ResourceKind::Dataset, &urn(ResourceKind::Dataset, 3), None, false)
+        .diagnose(
+            &TestUsers::root(),
+            ResourceKind::Dataset,
+            &urn(ResourceKind::Dataset, 3),
+            None,
+            false,
+        )
         .await
         .unwrap();
 
     let profiles: Vec<_> = report.profiles.iter().map(|p| p.profile.as_str()).collect();
     assert_eq!(profiles, vec!["dsp", "dcat3", "dcat-ap"]);
-    assert_eq!(report.checked, vec![urn(ResourceKind::Dataset, 3).to_string()]);
+    assert_eq!(
+        report.checked,
+        vec![urn(ResourceKind::Dataset, 3).to_string()]
+    );
     let dsp = &report.profiles[0];
     assert!(dsp.compliant, "{:#?}", dsp.findings);
     let dcat_ap = &report.profiles[2];
-    assert!(!dcat_ap.compliant, "a dataset without description breaks DCAT-AP");
+    assert!(
+        !dcat_ap.compliant,
+        "a dataset without description breaks DCAT-AP"
+    );
 }
 
 /// `deep` checks the whole closure; one profile can be asked alone.
@@ -60,7 +72,13 @@ async fn deep_and_single_profile() {
 
     let report = ctx
         .doctor()
-        .diagnose(&TestUsers::root(), ResourceKind::Catalog, &urn(ResourceKind::Catalog, 1), Some("dsp".into()), true)
+        .diagnose(
+            &TestUsers::root(),
+            ResourceKind::Catalog,
+            &urn(ResourceKind::Catalog, 1),
+            Some("dsp".into()),
+            true,
+        )
         .await
         .unwrap();
 
@@ -75,7 +93,13 @@ async fn unknown_profile_lists_the_available_ones() {
 
     let refused = ctx
         .doctor()
-        .diagnose(&TestUsers::root(), ResourceKind::Dataset, &urn(ResourceKind::Dataset, 3), Some("geodcat".into()), false)
+        .diagnose(
+            &TestUsers::root(),
+            ResourceKind::Dataset,
+            &urn(ResourceKind::Dataset, 3),
+            Some("geodcat".into()),
+            false,
+        )
         .await
         .unwrap_err();
 
@@ -90,7 +114,13 @@ async fn wrong_kind_is_not_found() {
 
     let missing = ctx
         .doctor()
-        .diagnose(&TestUsers::root(), ResourceKind::Catalog, &urn(ResourceKind::Dataset, 3), None, false)
+        .diagnose(
+            &TestUsers::root(),
+            ResourceKind::Catalog,
+            &urn(ResourceKind::Dataset, 3),
+            None,
+            false,
+        )
         .await
         .unwrap_err();
 

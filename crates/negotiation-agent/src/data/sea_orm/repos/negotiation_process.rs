@@ -15,24 +15,24 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::data::repo::negotiation_process::{
+    NegotiationProcessRepoErrors, NegotiationProcessRepoTrait,
+};
 use crate::data::sea_orm::orm::negotiation_process;
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use crate::data::sea_orm::orm::negotiation_process::{
     EditNegotiationProcessModel, Model, NewNegotiationProcessModel,
 };
 use crate::data::sea_orm::orm::negotiation_process_identifier;
-use crate::data::repo::negotiation_process::{
-    NegotiationProcessRepoErrors, NegotiationProcessRepoTrait,
-};
 use crate::entities::filters::NegotiationProcessFilter;
-use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir_data::query::FilterApplier;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, JoinType,
     PaginatorTrait, QueryFilter, QuerySelect, RelationTrait, Select,
 };
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 impl FilterApplier<Select<negotiation_process::Entity>> for NegotiationProcessFilter {
     fn apply_to(
@@ -135,7 +135,11 @@ impl NegotiationProcessRepoTrait for NegotiationProcessRepoForSql {
     ) -> Outcome<Vec<Model>> {
         let negotiation_ids = ids.iter().map(|t| t.to_string()).collect::<Vec<_>>();
         let negotiation_process = negotiation_process::Entity::find()
-            .filter(scope.condition(negotiation_process::Column::UserId, negotiation_process::Column::UserRole, negotiation_process::Column::Visibility))
+            .filter(scope.condition(
+                negotiation_process::Column::UserId,
+                negotiation_process::Column::UserRole,
+                negotiation_process::Column::Visibility,
+            ))
             .filter(negotiation_process::Column::Id.is_in(negotiation_ids))
             .all(&self.db_connection)
             .await;
@@ -156,7 +160,11 @@ impl NegotiationProcessRepoTrait for NegotiationProcessRepoForSql {
     ) -> Outcome<Option<Model>> {
         let pid = id.to_string();
         let negotiation_process = negotiation_process::Entity::find_by_id(pid)
-            .filter(scope.condition(negotiation_process::Column::UserId, negotiation_process::Column::UserRole, negotiation_process::Column::Visibility))
+            .filter(scope.condition(
+                negotiation_process::Column::UserId,
+                negotiation_process::Column::UserRole,
+                negotiation_process::Column::Visibility,
+            ))
             .one(&self.db_connection)
             .await;
         match negotiation_process {
@@ -184,10 +192,10 @@ impl NegotiationProcessRepoTrait for NegotiationProcessRepoForSql {
             .filter(negotiation_process_identifier::Column::IdKey.eq(key_id))
             .filter(negotiation_process_identifier::Column::IdValue.eq(id_str));
         q = q.filter(scope.condition(
-                negotiation_process::Column::UserId,
-                negotiation_process::Column::UserRole,
-                negotiation_process::Column::Visibility,
-            ));
+            negotiation_process::Column::UserId,
+            negotiation_process::Column::UserRole,
+            negotiation_process::Column::Visibility,
+        ));
         let negotiation_process = q.one(&self.db_connection).await;
         match negotiation_process {
             Ok(negotiation_process) => Ok(negotiation_process),
@@ -216,10 +224,10 @@ impl NegotiationProcessRepoTrait for NegotiationProcessRepoForSql {
                     .or(negotiation_process_identifier::Column::IdValue.eq(&id_str)),
             );
         q = q.filter(scope.condition(
-                negotiation_process::Column::UserId,
-                negotiation_process::Column::UserRole,
-                negotiation_process::Column::Visibility,
-            ));
+            negotiation_process::Column::UserId,
+            negotiation_process::Column::UserRole,
+            negotiation_process::Column::Visibility,
+        ));
         let negotiation_process = q.one(&self.db_connection).await;
         match negotiation_process {
             Ok(negotiation_process) => Ok(negotiation_process),
@@ -257,7 +265,11 @@ impl NegotiationProcessRepoTrait for NegotiationProcessRepoForSql {
     ) -> Outcome<Model> {
         let id_str = id.to_string();
         let old_model = negotiation_process::Entity::find_by_id(&id_str)
-            .filter(scope.condition(negotiation_process::Column::UserId, negotiation_process::Column::UserRole, negotiation_process::Column::Visibility))
+            .filter(scope.condition(
+                negotiation_process::Column::UserId,
+                negotiation_process::Column::UserRole,
+                negotiation_process::Column::Visibility,
+            ))
             .one(&self.db_connection)
             .await;
         let old_model = match old_model {
@@ -297,15 +309,15 @@ impl NegotiationProcessRepoTrait for NegotiationProcessRepoForSql {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn delete_negotiation_process(
-        &self,
-        scope: &OwnerScope,
-        id: &Urn,
-    ) -> Outcome<Owner> {
+    async fn delete_negotiation_process(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner> {
         let id_str = id.to_string();
         let delete_result = negotiation_process::Entity::delete_many()
             .filter(negotiation_process::Column::Id.eq(&id_str))
-            .filter(scope.condition(negotiation_process::Column::UserId, negotiation_process::Column::UserRole, negotiation_process::Column::Visibility))
+            .filter(scope.condition(
+                negotiation_process::Column::UserId,
+                negotiation_process::Column::UserRole,
+                negotiation_process::Column::Visibility,
+            ))
             .exec_with_returning(&self.db_connection)
             .await;
         match delete_result {

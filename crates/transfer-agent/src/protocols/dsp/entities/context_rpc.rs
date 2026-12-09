@@ -18,18 +18,18 @@
 //! An outbound transfer message stage by stage: the eunomia RPC body as sent (raw), expanded
 //! (RDF) and read (typed), then everything resolved to send it (domain), and what it produced.
 
-use std::str::FromStr;
 use axum::extract::Request;
+use std::str::FromStr;
 
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
-use ymir_oauth::Owner;
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use urn::Urn;
-use ymir_data::entities::shared::participant::Model as Mates;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_oauth::Owner;
 
 use crate::entities::protocol::{TransferDirection, TransferRole};
 use crate::entities::transfer_process::TransferProcess;
@@ -141,7 +141,10 @@ impl TransferRpcTyped {
     }
 
     /// Runs the stages on a body built in process, such as the TCK's.
-    pub async fn from_body(route: &TransferDSPMessageType, body: &TransferRpcBody) -> Outcome<Self> {
+    pub async fn from_body(
+        route: &TransferDSPMessageType,
+        body: &TransferRpcBody,
+    ) -> Outcome<Self> {
         let raw = TransferRpcRaw::new(route, body.to_json_ld(route));
         Self::from_rdf(TransferRpcRdf::from_raw(raw).await?)
     }

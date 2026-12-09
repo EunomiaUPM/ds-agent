@@ -36,7 +36,10 @@ async fn get_answers_the_document() {
     let grpc = CatalogResourceGrpc::new(TestContext::new().resources(service).build());
 
     let resource = grpc
-        .get(GrpcRequests::user(ResourceRef { kind: "dataset".into(), id: id(ResourceKind::Dataset, 3) }))
+        .get(GrpcRequests::user(ResourceRef {
+            kind: "dataset".into(),
+            id: id(ResourceKind::Dataset, 3),
+        }))
         .await
         .unwrap()
         .into_inner();
@@ -50,7 +53,11 @@ async fn get_answers_the_document() {
 /// A request without a token, an unknown kind or a document that is not JSON is refused.
 #[tokio::test]
 async fn bad_requests_are_refused() {
-    let grpc = CatalogResourceGrpc::new(TestContext::new().resources(MockResourceServiceTrait::new()).build());
+    let grpc = CatalogResourceGrpc::new(
+        TestContext::new()
+            .resources(MockResourceServiceTrait::new())
+            .build(),
+    );
     let create = |kind: &str, document: &str| CreateResourceRequest {
         kind: kind.into(),
         document: document.into(),
@@ -61,8 +68,14 @@ async fn bad_requests_are_refused() {
         .create(GrpcRequests::with_auth(create("dataset", "{}"), None))
         .await
         .unwrap_err();
-    let unknown = grpc.create(GrpcRequests::user(create("table", "{}"))).await.unwrap_err();
-    let not_json = grpc.create(GrpcRequests::user(create("dataset", "{"))).await.unwrap_err();
+    let unknown = grpc
+        .create(GrpcRequests::user(create("table", "{}")))
+        .await
+        .unwrap_err();
+    let not_json = grpc
+        .create(GrpcRequests::user(create("dataset", "{")))
+        .await
+        .unwrap_err();
 
     assert_eq!(anonymous.code(), Code::Unauthenticated);
     assert_eq!(unknown.code(), Code::InvalidArgument);

@@ -18,4 +18,3 @@
 //! Moved to `ymir_core::types::jsonld`; re-exported so the paths stay.
 
 pub use ymir_core::types::jsonld::{JsonLd, JsonLdType};
-

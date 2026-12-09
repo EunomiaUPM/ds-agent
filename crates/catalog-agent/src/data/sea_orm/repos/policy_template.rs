@@ -19,14 +19,14 @@
 
 use std::sync::Arc;
 
-use ymir_oauth::OwnerScope;
-use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait, QueryFilter,
     QueryOrder, Select, SqlErr, TransactionTrait,
 };
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_oauth::OwnerScope;
 
 use crate::data::repo::policy_template::{PolicyTemplateRepoErrors, PolicyTemplateRepoTrait};
 use crate::data::sea_orm::orm::policy_template as orm;
@@ -121,7 +121,11 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn get_batch(&self, scope: &OwnerScope, ids: &[String]) -> Outcome<Vec<PolicyTemplateDto>> {
+    async fn get_batch(
+        &self,
+        scope: &OwnerScope,
+        ids: &[String],
+    ) -> Outcome<Vec<PolicyTemplateDto>> {
         if ids.is_empty() {
             return Ok(vec![]);
         }
@@ -202,12 +206,15 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
             .map_err(create_err)?
             .into_domain()?;
         if !command.references.is_empty() {
-            let rows = command.references.iter().map(|(id, version)| refs::ActiveModel {
-                template_id: sea_orm::ActiveValue::Set(stored.id.clone()),
-                template_version: sea_orm::ActiveValue::Set(stored.version.clone()),
-                ref_id: sea_orm::ActiveValue::Set(id.clone()),
-                ref_version: sea_orm::ActiveValue::Set(version.clone()),
-            });
+            let rows = command
+                .references
+                .iter()
+                .map(|(id, version)| refs::ActiveModel {
+                    template_id: sea_orm::ActiveValue::Set(stored.id.clone()),
+                    template_version: sea_orm::ActiveValue::Set(stored.version.clone()),
+                    ref_id: sea_orm::ActiveValue::Set(id.clone()),
+                    ref_version: sea_orm::ActiveValue::Set(version.clone()),
+                });
             refs::Entity::insert_many(rows)
                 .on_conflict_do_nothing()
                 .exec(&txn)

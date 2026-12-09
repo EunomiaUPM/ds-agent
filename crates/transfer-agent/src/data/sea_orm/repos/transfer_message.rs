@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use std::sync::Arc;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::data::repo::transfer_message::{TransferMessageRepoErrors, TransferMessageRepoTrait};
 use crate::data::sea_orm::orm::OrmCodec;
@@ -24,14 +24,14 @@ use crate::data::sea_orm::orm::transfer_message as orm;
 use crate::entities::commands::NewTransferMessageCommand;
 use crate::entities::filters::TransferMessageFilter;
 use crate::entities::transfer_message::TransferMessage;
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{Page, Sort};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter,
     QueryOrder, QuerySelect,
 };
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{Page, Sort};
 
 pub struct SeaOrmTransferMessageRepo {
     db: Arc<DatabaseConnection>,
@@ -130,7 +130,11 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn count_transfer_messages(&self, scope: &OwnerScope, filters: &TransferMessageFilter) -> Outcome<u64> {
+    async fn count_transfer_messages(
+        &self,
+        scope: &OwnerScope,
+        filters: &TransferMessageFilter,
+    ) -> Outcome<u64> {
         Self::apply_base_filters(orm::Entity::find(), scope, filters)
             .count(self.db.as_ref())
             .await
@@ -165,8 +169,11 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
         scope: &OwnerScope,
         id: &Urn,
     ) -> Outcome<Option<TransferMessage>> {
-        let q = orm::Entity::find_by_id(id.to_string())
-            .filter(scope.condition(orm::Column::UserId, orm::Column::UserRole, orm::Column::Visibility));
+        let q = orm::Entity::find_by_id(id.to_string()).filter(scope.condition(
+            orm::Column::UserId,
+            orm::Column::UserRole,
+            orm::Column::Visibility,
+        ));
         q.one(self.db.as_ref())
             .await
             .map_err(Self::fetch_err)?
@@ -189,14 +196,14 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn delete_transfer_message(
-        &self,
-        scope: &OwnerScope,
-        id: &Urn,
-    ) -> Outcome<Owner> {
+    async fn delete_transfer_message(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner> {
         let q = orm::Entity::delete_many()
             .filter(orm::Column::Id.eq(id.to_string()))
-            .filter(scope.condition(orm::Column::UserId, orm::Column::UserRole, orm::Column::Visibility));
+            .filter(scope.condition(
+                orm::Column::UserId,
+                orm::Column::UserRole,
+                orm::Column::Visibility,
+            ));
         let rows = q.exec_with_returning(self.db.as_ref()).await.map_err(|e| {
             TransferMessageRepoErrors::ErrorDeletingTransferMessage(Box::new(e)).into_errors()
         })?;

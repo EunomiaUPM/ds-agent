@@ -97,8 +97,11 @@ impl<F: FlowTrait> FlowRunner<F> {
             Ok((caller, input)) => {
                 // error_context for further error messages if any
                 // runs all template stages in order with run
-                (adapter.error_context(&input), self.run(&caller, input).await)
-            },
+                (
+                    adapter.error_context(&input),
+                    self.run(&caller, input).await,
+                )
+            }
             Err(err) => (A::ErrorContext::default(), Err(err)),
         };
         // With the result of running or error, responds to caller or rejects

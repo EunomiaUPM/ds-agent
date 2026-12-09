@@ -16,13 +16,13 @@
  */
 
 use crate::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
-use ymir_oauth::{Owner, OwnerScope};
 use crate::entities::filters::TransferProcessFilter;
 use crate::entities::transfer_process::TransferProcess;
-use ymir_data::query::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::{Owner, OwnerScope};
 
 #[mockall::automock]
 #[async_trait::async_trait]
@@ -34,7 +34,11 @@ pub trait TransferProcessRepoTrait: Send + Sync {
         page: &Page,
         sort: &Sort,
     ) -> Outcome<Vec<TransferProcess>>;
-    async fn count_transfer_processes(&self, scope: &OwnerScope, filters: &TransferProcessFilter) -> Outcome<u64>;
+    async fn count_transfer_processes(
+        &self,
+        scope: &OwnerScope,
+        filters: &TransferProcessFilter,
+    ) -> Outcome<u64>;
     async fn get_batch_transfer_processes(
         &self,
         scope: &OwnerScope,
@@ -62,8 +66,7 @@ pub trait TransferProcessRepoTrait: Send + Sync {
         edit_model: &EditTransferProcessCommand,
     ) -> Outcome<TransferProcess>;
     /// Returns the owner of the removed record.
-    async fn delete_transfer_process(&self, scope: &OwnerScope, id: &Urn)
-    -> Outcome<Owner>;
+    async fn delete_transfer_process(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner>;
 }
 
 #[derive(Debug, Error)]

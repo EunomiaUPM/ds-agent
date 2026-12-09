@@ -19,12 +19,12 @@
 
 use std::sync::Arc;
 
-use common::dsp_common::persistence::DspPersistenceTrait;
 use common::dsp_common::DspCaller;
+use common::dsp_common::persistence::DspPersistenceTrait;
 use common::flow::{FlowError, FlowRunner};
-use ymir_core::types::oauth::UserInfo;
 use common::tck::TckPlayerTrait;
 use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcBody, NegotiationRpcTyped};
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
@@ -72,9 +72,13 @@ impl TckPlayerTrait<TckMessage> for NegotiationTckPlayer {
             }
             _ => None,
         };
-        let process = self.persistence.hydrate_process(pid).await?.ok_or_else(|| {
-            Errors::missing_resource(pid.to_string(), "negotiation not found", None)
-        })?;
+        let process = self
+            .persistence
+            .hydrate_process(pid)
+            .await?
+            .ok_or_else(|| {
+                Errors::missing_resource(pid.to_string(), "negotiation not found", None)
+            })?;
         let body = NegotiationRpcBody {
             id: Some(process.id()?.to_string()),
             offer,

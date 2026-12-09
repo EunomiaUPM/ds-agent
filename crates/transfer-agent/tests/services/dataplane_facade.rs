@@ -25,17 +25,17 @@ use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PushLifecycle, TemplateVecString,
 };
+use dataplane::DataplaneManager;
 use dataplane::data::sea_orm::orm::dataplane_transfers;
+use dataplane::engine::dataplane_drivers::DataplaneDriver;
 use dataplane::engine::dataplane_drivers::authentication::no_op::NoOpAuthenticator;
 use dataplane::engine::dataplane_drivers::configuration::no_op::NoOpProxyConfigurator;
 use dataplane::engine::dataplane_drivers::pubsub::no_op::NoOpPubSubscriber;
-use dataplane::engine::dataplane_drivers::DataplaneDriver;
 use dataplane::engine::dataplane_manager::dataplane_driver_factory::MockDataplaneDriverFactoryTrait;
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole as DpRole, TransferState,
 };
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
-use dataplane::DataplaneManager;
 use serde_json::json;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};

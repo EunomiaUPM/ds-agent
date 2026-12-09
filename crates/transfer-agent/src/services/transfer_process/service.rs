@@ -15,16 +15,16 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir_oauth::{Owner, OwnerScope};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_core::errors::NotFoundExt;
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
 use std::collections::HashMap;
 use std::sync::Arc;
 use urn::Urn;
+use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
+use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::transfer_process::TransferProcessRepoTrait;
 use crate::data::repo::transfer_process_identifier::TransferIdentifierRepoTrait;
@@ -32,9 +32,9 @@ use crate::entities::commands::{EditTransferProcessCommand, NewTransferProcessCo
 use crate::entities::filters::TransferProcessFilter;
 use crate::entities::transfer_process_identifier::TransferProcessIdentifier;
 use crate::services::transfer_process::TransferProcessServiceTrait;
-use crate::setup::context::AppContext;
-use crate::setup::TransferEvents;
 use crate::services::transfer_process::views::TransferProcessView;
+use crate::setup::TransferEvents;
+use crate::setup::context::AppContext;
 use events::EventActor;
 
 pub struct TransferProcessService {
@@ -157,10 +157,7 @@ impl TransferProcessServiceTrait for TransferProcessService {
         // Get data from db, within what the caller sees
         let processes = self
             .process_repo()
-            .get_batch_transfer_processes(
-                &OwnerScope::seeing(user),
-                &batch_request.ids,
-            )
+            .get_batch_transfer_processes(&OwnerScope::seeing(user), &batch_request.ids)
             .await?;
         // Fetch extra identifiers
         let urns: Vec<Urn> = processes.iter().map(|p| p.id().as_urn().clone()).collect();
@@ -198,7 +195,11 @@ impl TransferProcessServiceTrait for TransferProcessService {
         cmd: &NewTransferProcessCommand,
     ) -> Outcome<TransferProcessView> {
         let mut cmd = cmd.clone();
-        cmd.owner = Some(Owner::for_new(user, cmd.owner.take(), cmd.visibility.clone()));
+        cmd.owner = Some(Owner::for_new(
+            user,
+            cmd.owner.take(),
+            cmd.visibility.clone(),
+        ));
         // Create in db
         let process = self.process_repo().create_transfer_process(&cmd).await?;
         // if extra identifiers in cmd upsert identifiers

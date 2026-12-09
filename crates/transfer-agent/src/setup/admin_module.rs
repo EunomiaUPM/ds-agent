@@ -21,10 +21,10 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_module_loader::service_module::ServiceModuleTrait;
 use tonic::service::RoutesBuilder;
 use ymir_config::traits::ApiConfigTrait;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::SERVICE_NAME;
 use crate::grpc::api::FILE_DESCRIPTOR_SET;
@@ -84,8 +84,12 @@ impl ServiceModuleTrait for TransferAdminModule {
 
     fn grpc(&self, routes: &mut RoutesBuilder) {
         routes
-            .add_service(TransferProcessesRefServer::new(TransferProcessGrpc::new(self.ctx.clone())))
-            .add_service(TransferMessagesRefServer::new(TransferMessagesGrpc::new(self.ctx.clone())));
+            .add_service(TransferProcessesRefServer::new(TransferProcessGrpc::new(
+                self.ctx.clone(),
+            )))
+            .add_service(TransferMessagesRefServer::new(TransferMessagesGrpc::new(
+                self.ctx.clone(),
+            )));
     }
 
     fn grpc_descriptors(&self) -> Vec<&'static [u8]> {

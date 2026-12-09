@@ -28,11 +28,11 @@ use crate::grpc::api::negotiation_agent::{
     GetOffersByNegotiationProcessRequest, ListOffersRequest, OfferListResponse, OfferResponse,
 };
 use crate::setup::context::AppContext;
-use ymir_oauth::grpc::GrpcAuth;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Errors;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
+use ymir_oauth::grpc::GrpcAuth;
 
 /// gRPC adapter of the offer service.
 pub struct NegotiationAgentOfferGrpc {
@@ -57,7 +57,9 @@ impl NegotiationAgentOffersService for NegotiationAgentOfferGrpc {
     ) -> Result<Response<OfferListResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let params = ListParams::try_from(request.into_inner())?;
-        let result = self.ctx.offers()
+        let result = self
+            .ctx
+            .offers()
             .get_all(&user, &params.filter, &params.page, &params.sort)
             .await
             .map_err(Errors::into_status)?;
@@ -70,7 +72,9 @@ impl NegotiationAgentOffersService for NegotiationAgentOfferGrpc {
     ) -> Result<Response<OfferListResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let batch = BatchRequests::try_from(request.into_inner())?;
-        let views = self.ctx.offers()
+        let views = self
+            .ctx
+            .offers()
             .batch(&user, &batch)
             .await
             .map_err(Errors::into_status)?;
@@ -83,7 +87,9 @@ impl NegotiationAgentOffersService for NegotiationAgentOfferGrpc {
     ) -> Result<Response<OfferListResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let process_id = request.into_inner().process_id.urn("process_id")?;
-        let views = self.ctx.offers()
+        let views = self
+            .ctx
+            .offers()
             .get_by_process(&user, &process_id)
             .await
             .map_err(Errors::into_status)?;
@@ -96,7 +102,9 @@ impl NegotiationAgentOffersService for NegotiationAgentOfferGrpc {
     ) -> Result<Response<OfferResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let id = request.into_inner().id.urn("id")?;
-        let view = self.ctx.offers()
+        let view = self
+            .ctx
+            .offers()
             .get_one(&user, &id)
             .await
             .map_err(Errors::into_status)?;
@@ -109,7 +117,9 @@ impl NegotiationAgentOffersService for NegotiationAgentOfferGrpc {
     ) -> Result<Response<OfferResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let message_id = request.into_inner().message_id.urn("message_id")?;
-        let view = self.ctx.offers()
+        let view = self
+            .ctx
+            .offers()
             .get_by_negotiation_message(&user, &message_id)
             .await
             .map_err(Errors::into_status)?;
@@ -122,7 +132,9 @@ impl NegotiationAgentOffersService for NegotiationAgentOfferGrpc {
     ) -> Result<Response<OfferResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let offer_id = request.into_inner().offer_id.urn("offer_id")?;
-        let view = self.ctx.offers()
+        let view = self
+            .ctx
+            .offers()
             .get_by_offer_id(&user, &offer_id)
             .await
             .map_err(Errors::into_status)?;
@@ -135,7 +147,9 @@ impl NegotiationAgentOffersService for NegotiationAgentOfferGrpc {
     ) -> Result<Response<OfferResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let dto = request.into_inner().try_into()?;
-        let view = self.ctx.offers()
+        let view = self
+            .ctx
+            .offers()
             .create(&user, &dto)
             .await
             .map_err(Errors::into_status)?;
@@ -148,7 +162,8 @@ impl NegotiationAgentOffersService for NegotiationAgentOfferGrpc {
     ) -> Result<Response<()>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let id = request.into_inner().id.urn("id")?;
-        self.ctx.offers()
+        self.ctx
+            .offers()
             .delete(&user, &id)
             .await
             .map_err(Errors::into_status)?;

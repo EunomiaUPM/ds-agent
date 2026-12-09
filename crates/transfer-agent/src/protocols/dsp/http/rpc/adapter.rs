@@ -18,18 +18,18 @@
 //! The outbound flow's HTTP adapter: the eunomia body through its stages in, the
 //! `RpcTransferResult` or a `TransferError` out.
 
+use axum::Json;
 use axum::extract::Request;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use common::dsp_common::DspCaller;
 use common::flow::{FlowAdapterTrait, FlowError};
 use http::StatusCode;
 
-use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
-use crate::protocols::dsp::entities::transfer_error::TransferErrorDto;
 use crate::protocols::dsp::entities::context_rpc::{
     TransferRpcOutcome, TransferRpcRaw, TransferRpcRdf, TransferRpcTyped,
 };
+use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
+use crate::protocols::dsp::entities::transfer_error::TransferErrorDto;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
 use crate::protocols::dsp::services::rpc_flow::views::TransferRpcResult;
 
@@ -68,12 +68,7 @@ impl FlowAdapterTrait<TransferRpcFlow> for TransferRpcAdapter {
         (status, Json(TransferRpcResult::assemble(output))).into_response()
     }
 
-    fn reject(
-        &self,
-        _key: &TransferDSPMessageType,
-        _context: (),
-        error: FlowError,
-    ) -> Response {
+    fn reject(&self, _key: &TransferDSPMessageType, _context: (), error: FlowError) -> Response {
         let status =
             StatusCode::from_u16(error.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
         let body = TransferErrorDto::new(

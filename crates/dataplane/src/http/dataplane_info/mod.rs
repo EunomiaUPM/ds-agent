@@ -29,13 +29,13 @@ use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
+use common::routes::dataplane as routes;
+use ymir_core::errors::AppResult;
 use ymir_core::types::oauth::UserInfo;
-use ymir_http::http_tracing::ExtractedHeaders;
 use ymir_data::batch_requests::BatchRequests;
 use ymir_data::query::{Paginated, QuerySpec, Sort};
-use ymir_core::errors::AppResult;
 use ymir_http::extract::{extract_path_urn, extract_payload};
-use common::routes::dataplane as routes;
+use ymir_http::http_tracing::ExtractedHeaders;
 
 /// Query string of the process listing.
 pub type DataplaneTransferQuery = QuerySpec<DataplaneTransferFilter, Sort>;
@@ -65,10 +65,22 @@ impl DataPlaneProcessesRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::dataplane_processes::ROOT, get(Self::handle_get_all_dataplane_transfers))
-            .route(routes::dataplane_processes::ROOT, post(Self::handle_create_dataplane_transfer))
-            .route(routes::dataplane_processes::BATCH, post(Self::handle_get_batch_dataplane_transfers))
-            .route(routes::dataplane_processes::BY_ID, get(Self::handle_get_data_plane_by_id))
+            .route(
+                routes::dataplane_processes::ROOT,
+                get(Self::handle_get_all_dataplane_transfers),
+            )
+            .route(
+                routes::dataplane_processes::ROOT,
+                post(Self::handle_create_dataplane_transfer),
+            )
+            .route(
+                routes::dataplane_processes::BATCH,
+                post(Self::handle_get_batch_dataplane_transfers),
+            )
+            .route(
+                routes::dataplane_processes::BY_ID,
+                get(Self::handle_get_data_plane_by_id),
+            )
             .route(
                 routes::dataplane_processes::BY_ID,
                 put(Self::handle_put_dataplane_transfer_by_id),
@@ -77,7 +89,10 @@ impl DataPlaneProcessesRouter {
                 routes::dataplane_processes::BY_ID,
                 delete(Self::handle_delete_dataplane_transfer),
             )
-            .route(routes::dataplane_processes::INFO, get(Self::handle_get_dataplane_info))
+            .route(
+                routes::dataplane_processes::INFO,
+                get(Self::handle_get_dataplane_info),
+            )
             .route(
                 routes::dataplane_processes::BY_TRANSFER_PROCESS,
                 get(Self::handle_get_dataplane_transfer_by_process_id),
@@ -127,10 +142,7 @@ impl DataPlaneProcessesRouter {
         Path(transfer_process_id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<DataplaneTransferDto>)> {
         let process_urn = extract_path_urn(&transfer_process_id)?;
-        let transfer = state
-            .service
-            .get_by_process_id(&user, &process_urn)
-            .await?;
+        let transfer = state.service.get_by_process_id(&user, &process_urn).await?;
         Ok((headers.response_headers(), Json(transfer)))
     }
 
@@ -141,10 +153,7 @@ impl DataPlaneProcessesRouter {
         payload: Result<Json<NewDataplaneTransferDto>, JsonRejection>,
     ) -> AppResult<(StatusCode, HeaderMap, Json<DataplaneTransferDto>)> {
         let new_dataplane_transfer = extract_payload(payload)?;
-        let transfer = state
-            .service
-            .create(&user, &new_dataplane_transfer)
-            .await?;
+        let transfer = state.service.create(&user, &new_dataplane_transfer).await?;
         Ok((
             StatusCode::CREATED,
             headers.response_headers(),

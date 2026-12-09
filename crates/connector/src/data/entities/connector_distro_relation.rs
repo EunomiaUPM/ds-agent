@@ -16,9 +16,9 @@
  */
 
 use sea_orm::entity::prelude::*;
+use serde::{Deserialize, Serialize};
 use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;
-use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Deserialize, Serialize)]
 #[sea_orm(table_name = "connector_distro_relations")]

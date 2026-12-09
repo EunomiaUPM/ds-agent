@@ -16,8 +16,8 @@
  */
 
 use crate::data::entities::connector_distro_relation;
-use ymir_oauth::{Owner, OwnerScope};
 use ymir_core::errors::Outcome;
+use ymir_oauth::{Owner, OwnerScope};
 
 #[mockall::automock]
 #[async_trait::async_trait]
@@ -49,11 +49,11 @@ pub trait ConnectorDistroRelationRepoTrait: Send + Sync {
         instance: &str,
     ) -> Outcome<Option<connector_distro_relation::Model>>;
 
-    async fn delete_relation_by_distribution(&self, scope: &OwnerScope, distro: &str) -> Outcome<()>;
-
-    async fn delete_relation_by_instance(
+    async fn delete_relation_by_distribution(
         &self,
         scope: &OwnerScope,
-        instance: &str,
+        distro: &str,
     ) -> Outcome<()>;
+
+    async fn delete_relation_by_instance(&self, scope: &OwnerScope, instance: &str) -> Outcome<()>;
 }

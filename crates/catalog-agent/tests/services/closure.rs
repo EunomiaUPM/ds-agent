@@ -25,7 +25,9 @@ use catalog_agent::entities::vocab::Vocab;
 use common::test_utils::scopes::TestUsers;
 use ymir_oauth::OwnerScope;
 
-use crate::support::builders::{agent, catalog, data_service, dataset, distribution, id, main_catalog, offer, urn};
+use crate::support::builders::{
+    agent, catalog, data_service, dataset, distribution, id, main_catalog, offer, urn,
+};
 use crate::support::context::TestContext;
 
 /// The main catalog loads roots, members, distributions, linked resources and offers once
@@ -33,7 +35,9 @@ use crate::support::context::TestContext;
 #[tokio::test]
 async fn main_catalog_closure_takes_five_queries() {
     let mut repo = MockResourceRepoTrait::new();
-    repo.expect_get_main().times(1).returning(|_| Ok(Some(main_catalog(1))));
+    repo.expect_get_main()
+        .times(1)
+        .returning(|_| Ok(Some(main_catalog(1))));
     repo.expect_get_all().times(1).returning(|_, f| {
         assert_eq!(f.main, Some(false));
         Ok(vec![catalog(5)])
@@ -44,7 +48,10 @@ async fn main_catalog_closure_takes_five_queries() {
         .returning(|_, _, _| {
             let mut published = dataset(3, 1);
             let mut description = published.description().clone();
-            description.put(Vocab::DCT_PUBLISHER, vec![ResourceGraph::iri(&id(ResourceKind::Agent, 9))]);
+            description.put(
+                Vocab::DCT_PUBLISHER,
+                vec![ResourceGraph::iri(&id(ResourceKind::Agent, 9))],
+            );
             published = published.revise(description);
             Ok(vec![data_service(2, 1), published, dataset(6, 5)])
         });
@@ -57,10 +64,14 @@ async fn main_catalog_closure_takes_five_queries() {
         .withf(|_, ids| ids == [urn(ResourceKind::Agent, 9)])
         .returning(|_, _| Ok(vec![agent(9, "ACME")]));
     let mut offers = MockOdrlOfferRepoTrait::new();
-    offers.expect_get_by_entities()
+    offers
+        .expect_get_by_entities()
         .times(1)
         .returning(|_, _| Ok(vec![offer(1, &urn(ResourceKind::Dataset, 3))]));
-    let ctx = TestContext::new().resource_repo(repo).offer_repo(offers).build();
+    let ctx = TestContext::new()
+        .resource_repo(repo)
+        .offer_repo(offers)
+        .build();
 
     let (main, set) = ctx
         .closures()
@@ -71,7 +82,11 @@ async fn main_catalog_closure_takes_five_queries() {
     assert_eq!(main.id(), &urn(ResourceKind::Catalog, 1));
     assert_eq!(set.len(), 7);
     assert_eq!(set.offers_of(&id(ResourceKind::Dataset, 3)).len(), 1);
-    assert_eq!(set.children_of(&id(ResourceKind::Catalog, 5), ResourceKind::Dataset).len(), 1);
+    assert_eq!(
+        set.children_of(&id(ResourceKind::Catalog, 5), ResourceKind::Dataset)
+            .len(),
+        1
+    );
 }
 
 /// A resource the scope does not see has no closure.
@@ -83,7 +98,10 @@ async fn unseen_resource_has_no_closure() {
 
     let closure = ctx
         .closures()
-        .resource(&OwnerScope::seeing(&TestUsers::alone("peer")), &urn(ResourceKind::Dataset, 3))
+        .resource(
+            &OwnerScope::seeing(&TestUsers::alone("peer")),
+            &urn(ResourceKind::Dataset, 3),
+        )
         .await
         .unwrap();
 

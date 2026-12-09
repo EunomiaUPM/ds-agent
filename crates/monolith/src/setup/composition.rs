@@ -23,20 +23,20 @@ use auth::setup::{AuthModule, SelfParticipantOnboarder};
 use axum::Router;
 use bff::BffModule;
 use catalog_agent::setup::{CatalogAgentModule, CatalogPorts};
-use common::config::ApplicationConfig;
 use common::config::live::AgentLive;
-use keystore::{IDENTITY_KEY, KeystoreListener, LiveConfig};
+use common::config::ApplicationConfig;
 use common::facades::AuthPorts;
 use common::public_refs::PublicResolverTrait;
 use events::setup::EventsModule;
 use keystore::KeystoreModule;
+use keystore::{KeystoreListener, LiveConfig, IDENTITY_KEY};
 use negotiation_agent::setup::{NegotiationAgentModule, NegotiationPorts};
-use ymir_module_loader::seeders::BootSeeder;
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
 use ymir_module_loader::module_group::ModuleGroup;
 use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::seeders::BootSeeder;
 use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::workers::BackgroundWorker;
 // The built-in OAuth crate is disabled (identity from Keycloak or the static user).
 // use oauth::setup::OAuthModule;
 use sea_orm_migration::MigrationTrait;
@@ -71,10 +71,15 @@ impl MonolithModule {
         let auth_ports = auth.local_ports();
         // When the certificate changes (`{api}/keystore/identity`), the wallet takes the new key.
         let wallet = auth.wallet_handle();
-        let rebind = KeystoreListener::new("identity-rebind", events.event_bus(), IDENTITY_KEY, move || {
-            let wallet = wallet.clone();
-            async move { wallet.rebind_identity().await }
-        });
+        let rebind = KeystoreListener::new(
+            "identity-rebind",
+            events.event_bus(),
+            IDENTITY_KEY,
+            move || {
+                let wallet = wallet.clone();
+                async move { wallet.rebind_identity().await }
+            },
+        );
         let self_participant = auth.self_participant_onboarder();
         let transfer_guard = Arc::new(connector::LateBoundTransferGuard::new());
         let catalog_ports =

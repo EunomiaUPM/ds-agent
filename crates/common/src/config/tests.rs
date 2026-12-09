@@ -18,8 +18,8 @@
 use crate::config::services::TransferConfig;
 use crate::config::types::cache::CacheConfig;
 use crate::config::types::traits::CacheConfigTrait;
-use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
 use crate::config::ApplicationConfig;
+use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
 
 const DEV_PROVIDER: &str = "../../static/environment/config/dev/dev.provider.yaml";
 
@@ -71,7 +71,10 @@ fn cache_password_reaches_the_url_but_not_the_serialized_config() {
     }))
     .unwrap();
 
-    assert_eq!(cache.get_full_cache_url().unwrap(), "redis://:s3cr3t@localhost:6379");
+    assert_eq!(
+        cache.get_full_cache_url().unwrap(),
+        "redis://:s3cr3t@localhost:6379"
+    );
     assert!(!serde_json::to_string(&cache).unwrap().contains("s3cr3t"));
 }
 

@@ -25,11 +25,11 @@ use axum::http::{Extensions, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde_json::Value;
-use ymir_data::entities::shared::participant::Model as Mates;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_oauth::OauthHttpMiddleware;
-use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_core::types::oauth::UserInfo;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_oauth::OauthHttpMiddleware;
 
 use crate::dsp_common::DspActor;
 use crate::facades::grants_facade::{GrantsFacadeTrait, VerifiedPeer};

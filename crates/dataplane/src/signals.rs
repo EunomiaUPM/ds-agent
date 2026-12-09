@@ -71,10 +71,7 @@ impl DataplaneSignalSender {
     /// Opens a bounded `(sender, receiver)` pair.
     pub fn open(capacity: usize) -> (Self, DataplaneSignalReceiver) {
         let (tx, rx) = mpsc::channel(capacity.max(1));
-        (
-            Self { tx: Some(tx) },
-            DataplaneSignalReceiver { rx },
-        )
+        (Self { tx: Some(tx) }, DataplaneSignalReceiver { rx })
     }
 
     /// Emits `signal` without ever awaiting or blocking the HTTP data path.

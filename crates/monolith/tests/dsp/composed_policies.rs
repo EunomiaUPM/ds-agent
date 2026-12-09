@@ -81,13 +81,25 @@ async fn composed_offer_goes_out_as_plain_odrl() {
             }),
         )
         .await;
-    assert_eq!(composed["odrlOffer"]["permission"], expected_rules(), "{composed}");
-    assert_eq!(composed["controlPoints"], json!(["negotiation", "validity"]), "{composed}");
+    assert_eq!(
+        composed["odrlOffer"]["permission"],
+        expected_rules(),
+        "{composed}"
+    );
+    assert_eq!(
+        composed["controlPoints"],
+        json!(["negotiation", "validity"]),
+        "{composed}"
+    );
 
-    let usages = provider.get(&format!("{TEMPLATES}/test-expiry/1.0/usages")).await;
+    let usages = provider
+        .get(&format!("{TEMPLATES}/test-expiry/1.0/usages"))
+        .await;
     assert_eq!(usages["offers"], json!([composed["id"]]), "{usages}");
 
-    let version = consumer.get_unauthenticated("/.well-known/dspace-version/2025-1").await;
+    let version = consumer
+        .get_unauthenticated("/.well-known/dspace-version/2025-1")
+        .await;
     let init = provider
         .post(
             "/dsp/current/negotiations/rpc/setup-offer-init",

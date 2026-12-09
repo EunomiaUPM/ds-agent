@@ -19,12 +19,9 @@
 
 use crate::support::context::TestContext;
 use chrono::Utc;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
-use ymir_oauth::OwnerScope;
 use common::test_utils::scopes::TestUsers;
-use negotiation_agent::data::sea_orm::orm::offer::Model as OfferModel;
 use negotiation_agent::data::repo::offer::{MockOfferRepoTrait, OfferRepoErrors};
+use negotiation_agent::data::sea_orm::orm::offer::Model as OfferModel;
 use negotiation_agent::entities::filters::OfferFilter;
 use negotiation_agent::entities::offer::NewOfferDto;
 use negotiation_agent::services::offer::OfferServiceTrait;
@@ -32,6 +29,9 @@ use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!(
@@ -55,7 +55,11 @@ fn make_offer_model(id: &Urn, tenant_id: &str) -> OfferModel {
 }
 
 fn make_service(offer_repo: MockOfferRepoTrait) -> Arc<dyn OfferServiceTrait> {
-    TestContext::new().offer_repo(offer_repo).build().offers().clone()
+    TestContext::new()
+        .offer_repo(offer_repo)
+        .build()
+        .offers()
+        .clone()
 }
 
 /// Reading a record of another tenant is not found: the lookup only searches the
@@ -66,7 +70,9 @@ async fn get_one_foreign_tenant_returns_not_found() {
     let id = test_urn(1);
     offer_repo
         .expect_get_offer_by_id()
-        .withf(move |scope, oid| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && oid == &test_urn(1))
+        .withf(move |scope, oid| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && oid == &test_urn(1)
+        })
         .returning(|_, _| Ok(None));
 
     let svc = make_service(offer_repo);
@@ -112,7 +118,9 @@ async fn delete_foreign_tenant_returns_not_found() {
     let id = test_urn(1);
     offer_repo
         .expect_delete_offer()
-        .withf(move |scope, oid| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && oid == &test_urn(1))
+        .withf(move |scope, oid| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && oid == &test_urn(1)
+        })
         .returning(|_, _| Err(OfferRepoErrors::OfferNotFound.into_errors()));
 
     let svc = make_service(offer_repo);
@@ -130,7 +138,9 @@ async fn batch_filters_out_foreign_tenant_records() {
     let id = test_urn(1);
     offer_repo
         .expect_get_batch_offers()
-        .withf(move |scope, ids| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && *ids == [test_urn(1)])
+        .withf(move |scope, ids| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && *ids == [test_urn(1)]
+        })
         .returning(|_, _| Ok(vec![]));
 
     let svc = make_service(offer_repo);

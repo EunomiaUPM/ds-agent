@@ -17,8 +17,8 @@
 
 //! Atomic pure rules enforcing DSP 2025-1 transfer state machine and protocol invariants.
 
-use common::dsp_common::odrl::OdrlAgreement;
 use common::dsp_common::DspRules;
+use common::dsp_common::odrl::OdrlAgreement;
 use common::validation::{Path, Violations, codes, violation};
 use std::str::FromStr;
 
@@ -159,9 +159,11 @@ impl TransferRules {
                     codes::NOT_ALLOWED,
                     "only the role that suspended the transfer may resume it",
                 )),
-                (_, TransferRole::Relay) => {
-                    Err(violation(p, codes::NOT_ALLOWED, "Relay is not a transfer peer"))
-                }
+                (_, TransferRole::Relay) => Err(violation(
+                    p,
+                    codes::NOT_ALLOWED,
+                    "Relay is not a transfer peer",
+                )),
             },
             _ => Ok(()),
         }

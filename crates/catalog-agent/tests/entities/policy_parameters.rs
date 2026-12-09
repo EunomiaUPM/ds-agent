@@ -19,7 +19,9 @@
 //! each type; also the placeholders of template content.
 
 use catalog_agent::entities::policy_templates::placeholder::Placeholder;
-use catalog_agent::entities::policy_templates::ParameterValue::{self, Boolean, List, Number, Text};
+use catalog_agent::entities::policy_templates::ParameterValue::{
+    self, Boolean, List, Number, Text,
+};
 use catalog_agent::entities::policy_templates::PolicyTemplateDto;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -49,16 +51,23 @@ fn float(n: f64) -> ParameterValue {
 
 /// Template with one parameter of the given definition, named `$p`.
 fn single(definition: Value) -> PolicyTemplateDto {
-    policy_template(json!({ "$p": definition }), json!({"permission": [{"action": "use"}]}))
+    policy_template(
+        json!({ "$p": definition }),
+        json!({"permission": [{"action": "use"}]}),
+    )
 }
 
 fn accepts(definition: Value, value: ParameterValue) -> bool {
-    single(definition).resolve_values(&request(&[("$p", value)]))
+    single(definition)
+        .resolve_values(&request(&[("$p", value)]))
         .is_ok()
 }
 
 fn request(params: &[(&str, ParameterValue)]) -> HashMap<String, Value> {
-    params.iter().map(|(k, v)| (k.to_string(), v.to_json())).collect()
+    params
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_json()))
+        .collect()
 }
 
 /// Parameters without value fall back to their defaults; only the required one must be given.
@@ -71,18 +80,14 @@ fn defaults_cover_omitted_parameters() {
 /// A parameter the template does not define is rejected.
 #[test]
 fn unknown_parameter_is_rejected() {
-    let req = request(&[
-        ("$region", Text("eu".into())),
-        ("$other", Text("x".into())),
-    ]);
+    let req = request(&[("$region", Text("eu".into())), ("$other", Text("x".into()))]);
     assert!(template().resolve_values(&req).is_err());
 }
 
 /// A parameter without default must be given.
 #[test]
 fn missing_required_parameter_is_rejected() {
-    assert!(template().resolve_values(&request(&[]))
-        .is_err());
+    assert!(template().resolve_values(&request(&[])).is_err());
 }
 
 /// An integer must be a number within its range.
@@ -92,10 +97,7 @@ fn integer_out_of_range_or_not_a_number_is_rejected() {
         let req = request(&[("$region", Text("eu".into())), ("$maxUses", value)]);
         assert!(template().resolve_values(&req).is_err());
     }
-    let ok = request(&[
-        ("$region", Text("eu".into())),
-        ("$maxUses", int(10)),
-    ]);
+    let ok = request(&[("$region", Text("eu".into())), ("$maxUses", int(10))]);
     assert!(template().resolve_values(&ok).is_ok());
 }
 
@@ -114,10 +116,7 @@ fn string_breaking_regex_or_length_is_rejected() {
             ("$region", Text("eu".into())),
             ("$label", Text(label.into())),
         ]);
-        assert!(
-            template().resolve_values(&req).is_err(),
-            "{label}"
-        );
+        assert!(template().resolve_values(&req).is_err(), "{label}");
     }
 }
 
@@ -152,7 +151,10 @@ fn time_uses_its_own_format() {
 fn date_time_is_rfc3339() {
     for name in ["dateTime", "datetime"] {
         let def = json!({"dataType": name});
-        assert!(accepts(def.clone(), Text("2026-11-30T10:00:00+01:00".into())), "{name}");
+        assert!(
+            accepts(def.clone(), Text("2026-11-30T10:00:00+01:00".into())),
+            "{name}"
+        );
         assert!(!accepts(def, Text("2026-11-30".into())), "{name}");
     }
 }
@@ -175,7 +177,10 @@ fn list_checks_count_and_items() {
     let def = json!({"dataType": "list", "restrictions": {"minItems": 1, "maxItems": 2, "values": ["ES", "FR", "DE"]}});
     assert!(accepts(def.clone(), List(vec!["ES".into(), "FR".into()])));
     assert!(!accepts(def.clone(), List(vec![])));
-    assert!(!accepts(def.clone(), List(vec!["ES".into(), "FR".into(), "DE".into()])));
+    assert!(!accepts(
+        def.clone(),
+        List(vec!["ES".into(), "FR".into(), "DE".into()])
+    ));
     assert!(!accepts(def, List(vec!["IT".into()])));
 }
 
@@ -184,7 +189,10 @@ fn list_checks_count_and_items() {
 fn iri_needs_scheme_or_prefix() {
     let def = json!({"dataType": "iri"});
     assert!(accepts(def.clone(), Text("gx:LegalParticipant".into())));
-    assert!(accepts(def.clone(), Text("https://w3id.org/gaia-x/ovc/1/".into())));
+    assert!(accepts(
+        def.clone(),
+        Text("https://w3id.org/gaia-x/ovc/1/".into())
+    ));
     assert!(!accepts(def, Text("Legal Participant".into())));
 }
 
@@ -197,11 +205,17 @@ fn placeholders_fill_values_and_unescape_dollars() {
         {"leftOperand": "x", "operator": "isAnyOf", "rightOperand": "$regions"}
     ]});
     assert_eq!(Placeholder::collect(&content), vec!["$max", "$regions"]);
-    let values = [("$max".to_string(), json!(3)), ("$regions".to_string(), json!(["ES", "FR"]))]
-        .into_iter()
-        .collect();
+    let values = [
+        ("$max".to_string(), json!(3)),
+        ("$regions".to_string(), json!(["ES", "FR"])),
+    ]
+    .into_iter()
+    .collect();
     Placeholder::fill(&mut content, &values);
     assert_eq!(content["constraint"][0]["rightOperand"], json!(3));
     assert_eq!(content["constraint"][1]["rightOperand"], json!("$5"));
-    assert_eq!(content["constraint"][2]["rightOperand"], json!(["ES", "FR"]));
+    assert_eq!(
+        content["constraint"][2]["rightOperand"],
+        json!(["ES", "FR"])
+    );
 }

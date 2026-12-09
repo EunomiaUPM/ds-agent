@@ -25,8 +25,7 @@ pub const EUNOMIA_NS: &str = "https://w3id.org/eunomia/v1/";
 /// Context of the agents' own RPC messages.
 pub const EUNOMIA_CONTEXT_URL: &str = "https://w3id.org/eunomia/v1/context.jsonld";
 /// Context of the catalog agent's management API: DCAT resources in our own terms.
-pub const EUNOMIA_CATALOG_CONTEXT_URL: &str =
-    "https://w3id.org/eunomia/v1/catalog-context.jsonld";
+pub const EUNOMIA_CATALOG_CONTEXT_URL: &str = "https://w3id.org/eunomia/v1/catalog-context.jsonld";
 /// Context of the connector API: templates and instances.
 pub const EUNOMIA_CONNECTOR_CONTEXT_URL: &str =
     "https://w3id.org/eunomia/v1/connector-context.jsonld";

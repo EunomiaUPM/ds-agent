@@ -18,12 +18,12 @@
 //! Diagnostic events table.
 
 use sea_orm::entity::prelude::*;
-use ymir_oauth::Owner;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use sea_orm::ActiveValue;
 use serde::{Deserialize, Serialize};
 use urn::UrnBuilder;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 /// Severity of a diagnostic event.
 #[derive(Clone, Debug, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]

@@ -19,16 +19,13 @@
 
 use crate::support::context::TestContext;
 use chrono::Utc;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
-use ymir_oauth::OwnerScope;
 use common::test_utils::scopes::TestUsers;
-use negotiation_agent::data::sea_orm::orm::negotiation_message::Model as NegotiationMessageModel;
 use negotiation_agent::data::repo::agreement::MockAgreementRepoTrait;
 use negotiation_agent::data::repo::negotiation_message::{
     MockNegotiationMessageRepoTrait, NegotiationMessageRepoErrors,
 };
 use negotiation_agent::data::repo::offer::MockOfferRepoTrait;
+use negotiation_agent::data::sea_orm::orm::negotiation_message::Model as NegotiationMessageModel;
 use negotiation_agent::entities::filters::NegotiationMessageFilter;
 use negotiation_agent::entities::negotiation_message::NewNegotiationMessageDto;
 use negotiation_agent::services::negotiation_message::NegotiationMessageServiceTrait;
@@ -36,6 +33,9 @@ use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!(
@@ -83,7 +83,9 @@ async fn get_one_foreign_tenant_returns_not_found() {
     let id = test_urn(1);
     message_repo
         .expect_get_negotiation_message_by_id()
-        .withf(move |scope, mid| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && mid == &test_urn(1))
+        .withf(move |scope, mid| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && mid == &test_urn(1)
+        })
         .returning(|_, _| Ok(None));
 
     let svc = make_service(
@@ -137,7 +139,9 @@ async fn delete_foreign_tenant_returns_not_found() {
     let id = test_urn(1);
     message_repo
         .expect_delete_negotiation_message()
-        .withf(move |scope, mid| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && mid == &test_urn(1))
+        .withf(move |scope, mid| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && mid == &test_urn(1)
+        })
         .returning(|_, _| {
             Err(NegotiationMessageRepoErrors::NegotiationMessageNotFound.into_errors())
         });
@@ -161,7 +165,9 @@ async fn batch_filters_out_foreign_tenant_records() {
     let id = test_urn(1);
     message_repo
         .expect_get_batch_negotiation_messages()
-        .withf(move |scope, ids| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && *ids == [test_urn(1)])
+        .withf(move |scope, ids| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && *ids == [test_urn(1)]
+        })
         .returning(|_, _| Ok(vec![]));
 
     let svc = make_service(

@@ -51,7 +51,12 @@ impl CatalogCacheTrait for NoopCatalogCache {
         Ok(None)
     }
 
-    async fn put_peer_catalog(&self, _user_id: &str, _peer_id: &str, _catalog: &Value) -> Outcome<()> {
+    async fn put_peer_catalog(
+        &self,
+        _user_id: &str,
+        _peer_id: &str,
+        _catalog: &Value,
+    ) -> Outcome<()> {
         Ok(())
     }
 }

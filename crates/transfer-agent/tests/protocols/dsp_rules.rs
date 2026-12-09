@@ -17,7 +17,7 @@
 
 //! TransferRules and the registries of the inbound DSP flow.
 
-use common::validation::{codes, Rule};
+use common::validation::{Rule, codes};
 use transfer_agent::entities::protocol::TransferRole::{Consumer, Provider, Relay};
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType::{
     TransferCompletionMessage, TransferRequestMessage, TransferStartMessage,
@@ -50,12 +50,10 @@ fn transfer_rules_state_machine_transitions() {
         TransferRules::state_transition(Some(&STARTED), &TransferSuspensionMessage, "state")
             .is_ok()
     );
-    assert!(TransferRules::state_transition(
-        Some(&REQUESTED),
-        &TransferTerminationMessage,
-        "state"
-    )
-    .is_ok());
+    assert!(
+        TransferRules::state_transition(Some(&REQUESTED), &TransferTerminationMessage, "state")
+            .is_ok()
+    );
 
     // Illegal transitions
     let err_req =

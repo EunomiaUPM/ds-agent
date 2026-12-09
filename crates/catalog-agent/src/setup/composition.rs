@@ -21,20 +21,20 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir_module_loader::seeders::BootSeeder;
-use ymir_module_loader::workers::BackgroundWorker;
 use common::config::services::traits::CatalogConfigTrait;
 use common::config::services::CatalogConfig;
 use common::facades::catalog::CatalogFacadeTrait;
 use common::public_refs::PublicResolverTrait;
-use ymir_module_loader::module_group::ModuleGroup;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_module::ServiceModuleTrait;
 use connector::{ConnectorInstanceFacadeTrait, ConnectorModule, ConnectorPorts};
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
+use ymir_module_loader::module_group::ModuleGroup;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::seeders::BootSeeder;
+use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::workers::BackgroundWorker;
 
 use crate::cache::CatalogCacheFactory;
 use crate::data::sea_orm::migrations::CatalogMigrations;
@@ -68,17 +68,13 @@ impl CatalogAgentModule {
     ) -> Outcome<Self> {
         let cache = CatalogCacheFactory::from_config(config).await?;
         let ctx = AppContext::build(config, root, cache, events.clone(), ports.clone());
-        let catalog_facade: Arc<dyn CatalogFacadeTrait> = Arc::new(CatalogLocalFacade::new(ctx.clone()));
+        let catalog_facade: Arc<dyn CatalogFacadeTrait> =
+            Arc::new(CatalogLocalFacade::new(ctx.clone()));
         let mut connector_ports = ConnectorPorts::local(catalog_facade.clone());
         if let Some(guard) = &ports.transfer_guard {
             connector_ports = connector_ports.with_transfer_guard(guard.clone());
         }
-        let connector = ConnectorModule::compose(
-            config,
-            root,
-            events,
-            &connector_ports,
-        );
+        let connector = ConnectorModule::compose(config, root, events, &connector_ports);
         let connector_instances = connector.local_connector_instances();
         // A new profile is one more module here: its routes mount and the doctor sees it.
         let profiles = ProfileModules::new(ctx.clone())

@@ -16,13 +16,13 @@
  */
 
 use chrono::Utc;
-use ymir_oauth::Owner;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use compact_str::CompactString;
 use sea_orm::ActiveValue::Set;
 use sea_orm::entity::prelude::*;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 use crate::data::sea_orm::orm::helpers::OrmCodec;
 use crate::entities::ids::MessageId;
@@ -59,7 +59,8 @@ impl Model {
         let direction = OrmCodec::deser_enum::<Direction>(&self.direction)?;
         let protocol = OrmCodec::deser_enum::<ProtocolId>(&self.protocol)?;
         let message_type = ProtocolMessageType(CompactString::from(self.message_type));
-        let envelope = OrmCodec::deser_json::<MessageEnvelope>(self.envelope, "transfer_message.envelope")?;
+        let envelope =
+            OrmCodec::deser_json::<MessageEnvelope>(self.envelope, "transfer_message.envelope")?;
         let occurred_at = self.occurred_at.with_timezone(&Utc);
 
         Ok(TransferMessage {

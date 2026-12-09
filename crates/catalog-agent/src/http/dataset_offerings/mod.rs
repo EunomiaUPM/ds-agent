@@ -67,7 +67,12 @@ impl DatasetOfferingRouter {
             Ok(visibility) => visibility,
             Err(e) => return e.into_response(),
         };
-        match state.ctx.offerings().create_offering(&user, &input, visibility).await {
+        match state
+            .ctx
+            .offerings()
+            .create_offering(&user, &input, visibility)
+            .await
+        {
             Ok(offering) => (
                 StatusCode::CREATED,
                 Json(json!({

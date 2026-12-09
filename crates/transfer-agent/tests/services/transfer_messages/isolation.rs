@@ -28,7 +28,9 @@ async fn get_one_foreign_tenant_returns_not_found() {
     let id_urn = msg.id.as_urn().clone();
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_transfer_message_by_id()
-        .withf(|scope, id| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &p_urn(1001))
+        .withf(|scope, id| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &p_urn(1001)
+        })
         .returning(|_, _| Ok(None));
 
     let svc = make_svc(repo);
@@ -49,7 +51,8 @@ async fn get_all_of_another_user_stays_within_what_the_caller_sees() {
                 && f.user_id.as_deref() == Some("tenant-foreign")
         })
         .returning(|_, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
     let svc = make_svc(repo);
 
     let filter = TransferMessageFilter {
@@ -79,7 +82,8 @@ async fn get_all_by_process_of_another_user_stays_within_what_the_caller_sees() 
                 && f.user_id.as_deref() == Some("tenant-foreign")
         })
         .returning(|_, _, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
     let svc = make_svc(repo);
 
     let filter = TransferMessageFilter {
@@ -124,7 +128,9 @@ async fn delete_foreign_tenant_returns_not_found() {
     let id_urn = msg.id.as_urn().clone();
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_delete_transfer_message()
-        .withf(|scope, id| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && id == &p_urn(1001))
+        .withf(|scope, id| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && id == &p_urn(1001)
+        })
         .returning(|_, _| Err(TransferMessageRepoErrors::TransferMessageNotFound.into_errors()));
 
     let svc = make_svc(repo);

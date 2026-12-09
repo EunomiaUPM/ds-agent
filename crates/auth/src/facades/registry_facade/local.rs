@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use common::facades::registry_facade::RegistryFacadeTrait;
-use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
 use ymir_core::errors::Outcome;
+use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
 
 use crate::modules::GateKeeperModule;
 

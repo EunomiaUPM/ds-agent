@@ -27,8 +27,8 @@ use connector::http::connector_template::ConnectorTemplateRouter;
 use connector::MockConnectorTemplateServiceTrait;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-use ymir_oauth::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
 use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
 
 fn template(context: &str) -> Value {
     json!({
@@ -64,8 +64,13 @@ async fn post(app: Router, body: Value) -> (StatusCode, Value) {
         .unwrap();
     let response = app.oneshot(request).await.unwrap();
     let status = response.status();
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 /// A template in the connector context is stored and answered with its context and type.

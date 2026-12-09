@@ -36,18 +36,31 @@ use tower::ServiceExt;
 use crate::support::builders::{id, offer};
 use crate::support::context::TestContext;
 
-async fn call(router: axum::Router, method: Method, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
+async fn call(
+    router: axum::Router,
+    method: Method,
+    uri: &str,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
     let mut request = Request::builder()
         .method(method)
         .uri(uri)
         .header("content-type", "application/json")
-        .body(body.map(|b| Body::from(b.to_string())).unwrap_or_else(Body::empty))
+        .body(
+            body.map(|b| Body::from(b.to_string()))
+                .unwrap_or_else(Body::empty),
+        )
         .unwrap();
     request.extensions_mut().insert(TestUsers::alone("ana"));
     let response = router.oneshot(request).await.unwrap();
     let status = response.status();
-    let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 /// Usages answer the versions and offers built from a version.
@@ -57,13 +70,26 @@ async fn usages_route_answers_templates_and_offers() {
     templates
         .expect_usages()
         .withf(|_, id, version| id == "expires-after" && version == "1.0")
-        .returning(|_, _, _| Ok(TemplateUsagesView { templates: vec!["research-30-days@1.0".into()], offers: vec![] }));
+        .returning(|_, _, _| {
+            Ok(TemplateUsagesView {
+                templates: vec!["research-30-days@1.0".into()],
+                offers: vec![],
+            })
+        });
     let ctx = TestContext::new().templates(templates).build();
 
-    let (status, answer) =
-        call(PolicyTemplateEntityRouter::new(ctx).router(), Method::GET, "/expires-after/1.0/usages", None).await;
+    let (status, answer) = call(
+        PolicyTemplateEntityRouter::new(ctx).router(),
+        Method::GET,
+        "/expires-after/1.0/usages",
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{answer}");
-    assert_eq!(answer, json!({"templates": ["research-30-days@1.0"], "offers": []}));
+    assert_eq!(
+        answer,
+        json!({"templates": ["research-30-days@1.0"], "offers": []})
+    );
 }
 
 /// A preview answers the plain ODRL and its control points.
@@ -71,12 +97,21 @@ async fn usages_route_answers_templates_and_offers() {
 async fn preview_route_answers_odrl_and_control_points() {
     let mut templates = MockPolicyTemplateServiceTrait::new();
     templates.expect_preview().returning(|_, _| {
-        Ok(PolicyPreviewView { odrl: json!({"permission": [{"action": "use"}]}), control_points: vec![ControlPoint::Transfer] })
+        Ok(PolicyPreviewView {
+            odrl: json!({"permission": [{"action": "use"}]}),
+            control_points: vec![ControlPoint::Transfer],
+        })
     });
     let ctx = TestContext::new().templates(templates).build();
 
     let body = json!({"id": "use", "version": "1.0"});
-    let (status, answer) = call(PolicyTemplateEntityRouter::new(ctx).router(), Method::POST, "/preview", Some(body)).await;
+    let (status, answer) = call(
+        PolicyTemplateEntityRouter::new(ctx).router(),
+        Method::POST,
+        "/preview",
+        Some(body),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{answer}");
     assert_eq!(answer["controlPoints"], json!(["transfer"]));
 }
@@ -90,7 +125,13 @@ async fn deleting_a_referenced_version_is_a_conflict() {
         .returning(|_, _, _| Err(CatalogErrors::conflict("referenced")));
     let ctx = TestContext::new().templates(templates).build();
 
-    let (status, _) = call(PolicyTemplateEntityRouter::new(ctx).router(), Method::DELETE, "/use/1.0", None).await;
+    let (status, _) = call(
+        PolicyTemplateEntityRouter::new(ctx).router(),
+        Method::DELETE,
+        "/use/1.0",
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::CONFLICT);
 }
 
@@ -103,7 +144,8 @@ async fn compose_route_creates_the_offer() {
         .withf(|_, request| request.parts.len() == 2)
         .returning(|_, request| {
             let mut created = offer(1, &request.entity_id);
-            created.composition = Some(json!({"parts": request.parts, "controlPoints": ["validity"]}));
+            created.composition =
+                Some(json!({"parts": request.parts, "controlPoints": ["validity"]}));
             Ok(created)
         });
     let ctx = TestContext::new().composition(composition).build();
@@ -113,7 +155,13 @@ async fn compose_route_creates_the_offer() {
         "entityType": "Dataset",
         "parts": [{"@ref": "use@1.0"}, {"@ref": "expires-after@1.0", "into": "permission"}]
     });
-    let (status, answer) = call(OdrlOfferEntityRouter::new(ctx).router(), Method::POST, "/compose", Some(body)).await;
+    let (status, answer) = call(
+        OdrlOfferEntityRouter::new(ctx).router(),
+        Method::POST,
+        "/compose",
+        Some(body),
+    )
+    .await;
     assert_eq!(status, StatusCode::CREATED, "{answer}");
     assert_eq!(answer["composition"][1]["into"], "permission");
     assert_eq!(answer["controlPoints"], json!(["validity"]));

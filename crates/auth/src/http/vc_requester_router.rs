@@ -22,22 +22,22 @@ use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::Value;
+use ymir_core::errors::AppResult;
 use ymir_data::entities::sent::grant::Model;
 use ymir_data::entities::sent::verification;
-use ymir_core::errors::AppResult;
 use ymir_gnap::CallbackBody;
-use ymir_wallet_client::types::OidcUri;
 use ymir_http::extract::extract_payload;
+use ymir_wallet_client::types::OidcUri;
 
 use crate::entities::filters::SentGrantFilter;
-use crate::types::request::PresentBody;
 use crate::modules::VcRequesterModule;
-use crate::types::response::ResolvedPresentation;
 use crate::types::entities::ReachAuthority;
+use crate::types::request::PresentBody;
+use crate::types::response::ResolvedPresentation;
+use common::routes::auth::vc_request;
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::paginated_spec::Paginated;
 use ymir_data::query::{QueryFilter, QuerySpec};
-use common::routes::auth::vc_request;
 
 pub type VcRequesterQuery = QuerySpec<SentGrantFilter>;
 

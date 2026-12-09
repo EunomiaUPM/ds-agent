@@ -24,12 +24,12 @@ use common::dsp_common::DspCaller;
 use common::facades::grants_facade::send_with_peer_token;
 use common::flow::{FlowCx, FlowTrait};
 use common::rdf::RdfMessage;
-use serde_json::{json, Value};
-use ymir_core::errors::{Errors, Outcome, PetitionFailure};
+use serde_json::{Value, json};
 use ymir_core::client::ClientTrait;
-use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_core::errors::{Errors, Outcome, PetitionFailure};
 use ymir_core::types::http::HttpBody;
 use ymir_core::utils::http_client;
+use ymir_gnap::grant_request::access::AccessNeed;
 
 use crate::protocols::dsp::entities::context_rpc::{
     NegotiationRpcDomain, NegotiationRpcOutcome, NegotiationRpcTyped,
@@ -150,9 +150,7 @@ impl FlowTrait for NegotiationRpcFlow {
                 RequestHandler::handle(persistence, user, domain, &reply).await
             }
             OfferInit | Offer => OfferHandler::handle(persistence, user, domain, &reply).await,
-            Acceptance | Finalization => {
-                EventHandler::handle(persistence, domain, &reply).await
-            }
+            Acceptance | Finalization => EventHandler::handle(persistence, domain, &reply).await,
             Agreement => AgreementHandler::handle(persistence, domain, &reply).await,
             Verification => VerificationHandler::handle(persistence, domain, &reply).await,
             Termination => TerminationHandler::handle(persistence, domain, &reply).await,

@@ -30,14 +30,14 @@ use dataplane::{DataplaneSignal, DataplaneSignalReceiver};
 use serde_json::json;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::UserInfo;
+use ymir_module_loader::workers::BackgroundWorker;
 
 use crate::entities::commands::EditTransferProcessCommand;
 use crate::entities::protocol::{ProtocolState, StateMetadata, TransferDirection, TransferRole};
 use crate::protocols::dsp::entities::context_common::{
-    TransferContextConnectorRole, DIRECTION_PROPERTY,
+    DIRECTION_PROPERTY, TransferContextConnectorRole,
 };
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcBody, TransferRpcTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
@@ -259,7 +259,9 @@ impl DataplaneSignalWorker {
             _ => TransferDSPStateAttribute::ByConsumer,
         };
         let edit = EditTransferProcessCommand {
-            state: Some(ProtocolState(TransferDSPState::TERMINATED.to_string().into())),
+            state: Some(ProtocolState(
+                TransferDSPState::TERMINATED.to_string().into(),
+            )),
             state_metadata: Some(StateMetadata {
                 attribute: Some(attribute.to_string()),
                 reason: Some(vec![reason.to_string()]),
@@ -276,7 +278,11 @@ impl DataplaneSignalWorker {
 
         if let Err(err) = app
             .processes()
-            .edit(&TransferDspPersistence::actor(), process.id().as_urn(), &edit)
+            .edit(
+                &TransferDspPersistence::actor(),
+                process.id().as_urn(),
+                &edit,
+            )
             .await
         {
             tracing::error!(
@@ -309,8 +315,16 @@ impl DataplaneSignalWorker {
             is_restart: false,
             reason: Some(format!("Forced local termination [code={code}]: {reason}")),
         };
-        let _ = app.ports.dataplane.on_transfer_termination_pre(&hooks).await;
-        let _ = app.ports.dataplane.on_transfer_termination_post(&hooks).await;
+        let _ = app
+            .ports
+            .dataplane
+            .on_transfer_termination_pre(&hooks)
+            .await;
+        let _ = app
+            .ports
+            .dataplane
+            .on_transfer_termination_post(&hooks)
+            .await;
     }
 }
 

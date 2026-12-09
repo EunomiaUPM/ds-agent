@@ -33,9 +33,17 @@ use crate::services::policy_templates::views::PolicyPreviewView;
 #[async_trait::async_trait]
 pub trait PolicyCompositionServiceTrait: Send + Sync {
     /// Composes the parts and stores the offer with what it was composed from.
-    async fn compose(&self, user: &UserInfo, request: &NewPolicyCompositionDto) -> Outcome<OdrlOffer>;
+    async fn compose(
+        &self,
+        user: &UserInfo,
+        request: &NewPolicyCompositionDto,
+    ) -> Outcome<OdrlOffer>;
     /// The composed ODRL, without storing it.
     async fn preview(&self, user: &UserInfo, parts: &[Value]) -> Outcome<PolicyPreviewView>;
     /// One template filled with values, stored as an offer: a composition of one part.
-    async fn instantiate(&self, user: &UserInfo, request: &NewPolicyInstantiationDto) -> Outcome<OdrlOffer>;
+    async fn instantiate(
+        &self,
+        user: &UserInfo,
+        request: &NewPolicyInstantiationDto,
+    ) -> Outcome<OdrlOffer>;
 }

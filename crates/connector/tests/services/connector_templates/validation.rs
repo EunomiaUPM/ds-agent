@@ -367,4 +367,3 @@ async fn template_exceeding_max_retries_is_rejected() {
         "expected maxRetries error, got: {err:#}"
     );
 }
-

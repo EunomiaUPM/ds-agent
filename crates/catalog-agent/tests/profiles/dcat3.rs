@@ -30,7 +30,9 @@ use crate::support::builders::{id, provider_set, resource};
 #[test]
 fn provider_catalog_conforms() {
     let (main, set) = provider_set();
-    let diagnosis = DcatAdapter::<Dcat3>::default().diagnose(&set, &main, true).unwrap();
+    let diagnosis = DcatAdapter::<Dcat3>::default()
+        .diagnose(&set, &main, true)
+        .unwrap();
 
     assert!(diagnosis.compliant, "{:#?}", diagnosis.findings);
 }
@@ -40,23 +42,37 @@ fn provider_catalog_conforms() {
 fn literal_media_type_is_a_violation() {
     let (_, mut set) = provider_set();
     let mut description = ResourceGraph::default();
-    description.put(Vocab::DCAT_MEDIA_TYPE, vec![ResourceGraph::literal("text/csv", None)]);
+    description.put(
+        Vocab::DCAT_MEDIA_TYPE,
+        vec![ResourceGraph::literal("text/csv", None)],
+    );
     let distribution = resource(ResourceKind::Distribution, 7, None, Some(3), description);
     set.insert(distribution.clone());
-    let diagnosis = DcatAdapter::<Dcat3>::default().diagnose(&set, &distribution, false).unwrap();
+    let diagnosis = DcatAdapter::<Dcat3>::default()
+        .diagnose(&set, &distribution, false)
+        .unwrap();
 
-    assert!(diagnosis.findings.iter().any(|f| f.severity == Severity::Violation
-        && f.property.as_deref() == Some(Vocab::DCAT_MEDIA_TYPE)));
+    assert!(diagnosis
+        .findings
+        .iter()
+        .any(|f| f.severity == Severity::Violation
+            && f.property.as_deref() == Some(Vocab::DCAT_MEDIA_TYPE)));
 }
 
 /// The projection writes `dcterms:` the way the recommendation does, membership included.
 #[test]
 fn projection_uses_dcterms_and_lists_members() {
     let (main, set) = provider_set();
-    let document = DcatAdapter::<Dcat3>::default().project(&set, &main).unwrap();
+    let document = DcatAdapter::<Dcat3>::default()
+        .project(&set, &main)
+        .unwrap();
 
     assert_eq!(document["@context"]["dcterms"], Vocab::DCT);
     let catalog = &document["@graph"][0];
-    assert!(catalog["dataset"].as_array().unwrap().iter().any(|d| d == &serde_json::json!(id(ResourceKind::Dataset, 3))));
+    assert!(catalog["dataset"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d == &serde_json::json!(id(ResourceKind::Dataset, 3))));
     assert_eq!(catalog["catalog"][0], id(ResourceKind::Catalog, 5));
 }

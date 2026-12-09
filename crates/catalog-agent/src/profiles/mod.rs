@@ -33,11 +33,11 @@ use common::rdf::RdfEngine;
 use serde::Serialize;
 use serde_json::Value;
 use tonic::service::RoutesBuilder;
-use ymir_module_loader::seeders::BootSeeder;
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::module_group::ModuleGroup;
+use ymir_module_loader::seeders::BootSeeder;
 use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::workers::BackgroundWorker;
 
 pub use crate::entities::findings::{Finding, Severity};
 use crate::entities::resource::CatalogResource;

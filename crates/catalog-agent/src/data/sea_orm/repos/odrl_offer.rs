@@ -19,14 +19,14 @@
 
 use std::sync::Arc;
 
-use ymir_oauth::OwnerScope;
-use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
 use sea_orm::{
     ColumnTrait, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
     QuerySelect, Select, SqlErr, TransactionTrait,
 };
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_oauth::OwnerScope;
 
 use crate::data::repo::odrl_offer::{OdrlOfferRepoErrors, OdrlOfferRepoTrait};
 use crate::data::sea_orm::orm::odrl_offer as orm;
@@ -98,7 +98,12 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
         sort: &Sort,
     ) -> Outcome<Vec<OdrlOffer>> {
         let models = Self::filtered(scope, filter)
-            .apply_cursor_pagination_with_tie_break(page, sort, orm::Column::CreatedAt, orm::Column::Id)
+            .apply_cursor_pagination_with_tie_break(
+                page,
+                sort,
+                orm::Column::CreatedAt,
+                orm::Column::Id,
+            )
             .all(self.db.as_ref())
             .await
             .map_err(Self::fetch_err)?;
@@ -128,7 +133,11 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn get_by_entities(&self, scope: &OwnerScope, entities: &[Urn]) -> Outcome<Vec<OdrlOffer>> {
+    async fn get_by_entities(
+        &self,
+        scope: &OwnerScope,
+        entities: &[Urn],
+    ) -> Outcome<Vec<OdrlOffer>> {
         if entities.is_empty() {
             return Ok(vec![]);
         }
@@ -154,7 +163,11 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn insert(&self, offer: &OdrlOffer, references: &[(String, String)]) -> Outcome<OdrlOffer> {
+    async fn insert(
+        &self,
+        offer: &OdrlOffer,
+        references: &[(String, String)],
+    ) -> Outcome<OdrlOffer> {
         let create_err = |e: DbErr| match e.sql_err() {
             Some(SqlErr::ForeignKeyConstraintViolation(detail)) => CatalogErrors::conflict(
                 format!("the offer is on a resource or template that does not exist: {detail}"),
@@ -184,7 +197,12 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn using_template(&self, scope: &OwnerScope, id: &str, version: &str) -> Outcome<Vec<Urn>> {
+    async fn using_template(
+        &self,
+        scope: &OwnerScope,
+        id: &str,
+        version: &str,
+    ) -> Outcome<Vec<Urn>> {
         let offer_ids: Vec<String> = refs::Entity::find()
             .select_only()
             .column(refs::Column::OfferId)

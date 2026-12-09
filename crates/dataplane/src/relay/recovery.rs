@@ -30,10 +30,10 @@ use connector::{
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use urn::Urn;
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_core::errors::Outcome;
-use ymir_oauth::{OwnedTrait, OwnerScope};
 use ymir_data::query::{Page, Sort};
+use ymir_module_loader::workers::BackgroundWorker;
+use ymir_oauth::{OwnedTrait, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::dataplane_transfers::{
@@ -134,7 +134,8 @@ impl KafkaRecoveryWorker {
         let Ok(transfer_process_id) = Urn::from_str(&model.transfer_process_id) else {
             return;
         };
-        let Ok(egress) = serde_json::from_value::<DataplaneProxyEgress>(model.egress_config.clone())
+        let Ok(egress) =
+            serde_json::from_value::<DataplaneProxyEgress>(model.egress_config.clone())
         else {
             return;
         };

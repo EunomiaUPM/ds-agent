@@ -20,8 +20,8 @@
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_oauth::OwnerScope;
 use ymir_data::paginated_spec::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 use crate::entities::filters::ResourceFilter;
 use crate::entities::resource::CatalogResource;

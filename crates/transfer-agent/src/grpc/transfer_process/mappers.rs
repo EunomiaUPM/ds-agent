@@ -32,14 +32,14 @@ use crate::grpc::api::transfer_processes::{
     TransferProcessListResponse, TransferProcessResponse, TransferRole as ProtoTransferRole,
 };
 use crate::services::transfer_process::views::TransferProcessView;
+use tonic::Status;
+use url::Url;
 use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::Paginated;
 use ymir_http::grpc::{
     InvalidField, JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoEnum, ProtoField,
     ProtoFieldList,
 };
-use ymir_data::query::Paginated;
-use tonic::Status;
-use url::Url;
 
 impl TryFrom<ListTransferProcessesRequest> for ListParams<TransferProcessFilter> {
     type Error = Status;
@@ -51,10 +51,7 @@ impl TryFrom<ListTransferProcessesRequest> for ListParams<TransferProcessFilter>
             state: req.state.non_empty().map(|s| ProtocolState(s.into())),
             role: req.role.opt_parsed::<TransferRole>("role")?,
             agreement_id: req.agreement_id.opt_urn("agreement_id")?,
-            peer_participant_id: req
-                .peer_participant_id
-                .non_empty()
-                .map(ParticipantId::new),
+            peer_participant_id: req.peer_participant_id.non_empty().map(ParticipantId::new),
             created_after: req.created_after.opt_rfc3339("created_after")?,
             created_before: req.created_before.opt_rfc3339("created_before")?,
         };
@@ -100,7 +97,8 @@ impl TryFrom<CreateTransferProcessRequest> for NewTransferProcessCommand {
             connector_instance_id: None,
             agreement_id: req.agreement_id.urn("agreement_id")?,
             peer_participant_id: ParticipantId::new(
-                req.peer_participant_id.parsed::<String>("peer_participant_id")?,
+                req.peer_participant_id
+                    .parsed::<String>("peer_participant_id")?,
             ),
             identifiers: Self::opt_identifiers(req.identifiers),
             properties: req.properties.map(JsonStructExt::into_json),

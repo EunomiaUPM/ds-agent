@@ -145,24 +145,22 @@ fn a_requested_offer_must_be_published_on_its_target() {
         odrl_offer: json!({}),
     };
     let on = |target: &str| offer("urn:offer:1", Some(target));
-    assert!(NegotiationRules::offer_published(
-        Some(&published),
-        on("urn:dataset:1").as_ref(),
-        "offer"
-    )
-    .is_ok());
-    assert!(NegotiationRules::offer_published(
-        Some(&published),
-        offer("urn:offer:1", None).as_ref(),
-        "offer"
-    )
-    .is_ok());
-    assert!(NegotiationRules::offer_published(
-        Some(&published),
-        on("urn:dataset:2").as_ref(),
-        "offer"
-    )
-    .is_err());
+    assert!(
+        NegotiationRules::offer_published(Some(&published), on("urn:dataset:1").as_ref(), "offer")
+            .is_ok()
+    );
+    assert!(
+        NegotiationRules::offer_published(
+            Some(&published),
+            offer("urn:offer:1", None).as_ref(),
+            "offer"
+        )
+        .is_ok()
+    );
+    assert!(
+        NegotiationRules::offer_published(Some(&published), on("urn:dataset:2").as_ref(), "offer")
+            .is_err()
+    );
     assert!(
         NegotiationRules::offer_published(None, on("urn:dataset:1").as_ref(), "offer").is_err()
     );

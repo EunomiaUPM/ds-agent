@@ -23,8 +23,8 @@ use axum::middleware::from_fn_with_state;
 use axum::response::Response;
 use axum::routing::{any, get};
 use axum::Router;
-use ymir_oauth::OauthHttpMiddleware;
 use tower_http::cors::{Any, CorsLayer};
+use ymir_oauth::OauthHttpMiddleware;
 
 use crate::gateway::discovery::DiscoveryHandlers;
 use crate::gateway::frontend::FrontendHandlers;
@@ -77,10 +77,7 @@ impl GatewayHttpRouter {
     fn api_router(&self) -> Router {
         Router::new()
             .route(routes::FE_CONFIG, get(FrontendHandlers::fe_config))
-            .route(
-                routes::DSP,
-                any(Self::proxy_dsp),
-            )
+            .route(routes::DSP, any(Self::proxy_dsp))
             .route(routes::WELL_KNOWN_RPC, any(Self::proxy_well_known_rpc))
             .route(routes::SERVICE, any(Self::proxy))
             .route(routes::SERVICE_PATH, any(Self::proxy_with_extra))

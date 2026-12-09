@@ -180,23 +180,64 @@ pub(crate) async fn negotiate_to_finalized(ds: &Dataspace) -> Negotiated {
     let consumer_process = process_of(&init).clone();
     assert_eq!(consumer_process["state"], "REQUESTED", "{init}");
     let pids = consumer_process["correlation"]["identifiers"].clone();
-    assert!(pids["consumerPid"].is_string() && pids["providerPid"].is_string(), "{consumer_process}");
+    assert!(
+        pids["consumerPid"].is_string() && pids["providerPid"].is_string(),
+        "{consumer_process}"
+    );
     // Each side names the negotiation by its own process id, never by the DSP pids.
     let mine = consumer_process["id"].clone();
     let theirs = process_id_by_consumer_pid(provider, &pids["consumerPid"]).await;
     let with_offer = |kind: &str, id: &Value| {
-        rpc(kind, json!({"@id": id, "offer": offer(policy_id, target, "use")}))
+        rpc(
+            kind,
+            json!({"@id": id, "offer": offer(policy_id, target, "use")}),
+        )
     };
     let with_id = |kind: &str, id: &Value| rpc(kind, json!({"@id": id}));
 
     let steps: [(&Participant, &str, Value, &str); 7] = [
-        (provider, "setup-offer", with_offer("Offer", &theirs), "OFFERED"),
-        (consumer, "setup-request", with_offer("Request", &mine), "REQUESTED"),
-        (provider, "setup-offer", with_offer("Offer", &theirs), "OFFERED"),
-        (consumer, "setup-acceptance", with_id("Acceptance", &mine), "ACCEPTED"),
-        (provider, "setup-agreement", with_id("Agreement", &theirs), "AGREED"),
-        (consumer, "setup-verification", with_id("Verification", &mine), "VERIFIED"),
-        (provider, "setup-finalization", with_id("Finalization", &theirs), "FINALIZED"),
+        (
+            provider,
+            "setup-offer",
+            with_offer("Offer", &theirs),
+            "OFFERED",
+        ),
+        (
+            consumer,
+            "setup-request",
+            with_offer("Request", &mine),
+            "REQUESTED",
+        ),
+        (
+            provider,
+            "setup-offer",
+            with_offer("Offer", &theirs),
+            "OFFERED",
+        ),
+        (
+            consumer,
+            "setup-acceptance",
+            with_id("Acceptance", &mine),
+            "ACCEPTED",
+        ),
+        (
+            provider,
+            "setup-agreement",
+            with_id("Agreement", &theirs),
+            "AGREED",
+        ),
+        (
+            consumer,
+            "setup-verification",
+            with_id("Verification", &mine),
+            "VERIFIED",
+        ),
+        (
+            provider,
+            "setup-finalization",
+            with_id("Finalization", &theirs),
+            "FINALIZED",
+        ),
     ];
     let mut provider_process = Value::Null;
     for (who, step, body, expected) in steps {
@@ -223,8 +264,11 @@ pub(crate) async fn negotiate_to_finalized(ds: &Dataspace) -> Negotiated {
 async fn negotiation_reaches_finalized_with_an_agreement() {
     let ds = Dataspace::start().await;
     let negotiated = negotiate_to_finalized(&ds).await;
-    let (consumer_process, agreement, target) =
-        (&negotiated.consumer_process, &negotiated.agreement, &negotiated.target);
+    let (consumer_process, agreement, target) = (
+        &negotiated.consumer_process,
+        &negotiated.agreement,
+        &negotiated.target,
+    );
 
     let consumer_view = ds
         .consumer
@@ -236,14 +280,20 @@ async fn negotiation_reaches_finalized_with_an_agreement() {
     assert_eq!(consumer_view["state"], "FINALIZED", "{consumer_view}");
     assert_eq!(agreement["target"], *target, "{agreement}");
     let consumer_agreement = agreement_of(&ds.consumer, &consumer_process["id"]).await;
-    assert_eq!(consumer_agreement["id"], agreement["id"], "{consumer_agreement}");
+    assert_eq!(
+        consumer_agreement["id"], agreement["id"],
+        "{consumer_agreement}"
+    );
 
     // Opening request, offer, counter request, offer: the last is the newest of the four.
     let offers_path = format!(
         "/api/v1/negotiation-agent/offers/process/{}",
         consumer_process["id"].as_str().unwrap()
     );
-    let offers = ds.consumer.get(&format!("{offers_path}?sort=created_at_desc")).await;
+    let offers = ds
+        .consumer
+        .get(&format!("{offers_path}?sort=created_at_desc"))
+        .await;
     assert_eq!(offers["total"], 4, "{offers}");
     let last = ds.consumer.get(&format!("{offers_path}/last")).await;
     assert_eq!(last["id"], offers["items"][0]["id"], "{last}");
@@ -278,7 +328,10 @@ async fn an_offer_by_id_goes_out_with_its_rules_and_target() {
     let consumer_pid = &provider_process["correlation"]["identifiers"]["consumerPid"];
     let consumer_process = process_id_by_consumer_pid(consumer, consumer_pid).await;
 
-    for (side, process_id) in [(provider, &provider_process["id"]), (consumer, &consumer_process)] {
+    for (side, process_id) in [
+        (provider, &provider_process["id"]),
+        (consumer, &consumer_process),
+    ] {
         let offers = side
             .get(&format!(
                 "/api/v1/negotiation-agent/offers/process/{}",

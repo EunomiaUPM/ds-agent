@@ -21,8 +21,8 @@
 use std::sync::Arc;
 
 use crate::SERVICE_NAME;
-use crate::protocols::dsp::setup::DspModule;
 use crate::facades::{NegotiationLocalFacade, NegotiationPublicResolver};
+use crate::protocols::dsp::setup::DspModule;
 use crate::setup::admin_module::NegotiationAdminModule;
 use crate::setup::context::AppContext;
 use crate::setup::ports::NegotiationPorts;
@@ -30,13 +30,13 @@ use axum::Router;
 use common::config::services::ContractsConfig;
 use common::facades::negotiation::NegotiationFacadeTrait;
 use common::public_refs::PublicResolverTrait;
-use ymir_module_loader::module_group::ModuleGroup;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_module::ServiceModuleTrait;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
+use ymir_module_loader::module_group::ModuleGroup;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 /// Negotiation agent as a module: management API and DSP negotiation.
 pub struct NegotiationAgentModule {
@@ -66,7 +66,9 @@ impl NegotiationAgentModule {
 
     /// The agreements' public references, for the process's `PublicRefsModule`.
     pub fn public_resolver(&self) -> Arc<dyn PublicResolverTrait> {
-        Arc::new(NegotiationPublicResolver::new(self.ctx.agreements().clone()))
+        Arc::new(NegotiationPublicResolver::new(
+            self.ctx.agreements().clone(),
+        ))
     }
 
     /// Static, so the hosting agent's migrator can list them.

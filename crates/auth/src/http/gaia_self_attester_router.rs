@@ -18,14 +18,14 @@
 use std::sync::Arc;
 
 use crate::modules::GaiaSelfAttesterModule;
-use axum::extract::State;
 use axum::extract::Query;
+use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::routes::auth::gaia;
-use ymir_data::entities::wallet::vc;
 use ymir_core::errors::AppResult;
 use ymir_core::types::oauth::UserInfo;
+use ymir_data::entities::wallet::vc;
 use ymir_wallet_client::types::OidcUri;
 
 use crate::types::gaia::{
@@ -57,7 +57,10 @@ impl GaiaSelfAttesterRouter {
             .route(gaia::NOTARY_CERTIFICATE, get(Self::certificate_numbers))
             .route(gaia::DISPATCHER, post(Self::dispatcher))
             .route(gaia::DISPATCHER_RESOLVE, post(Self::resolve_dispatcher))
-            .route(gaia::DISPATCHER_EXTENSIONS, get(Self::dispatcher_extensions))
+            .route(
+                gaia::DISPATCHER_EXTENSIONS,
+                get(Self::dispatcher_extensions),
+            )
             .route(gaia::DISPATCHER_AUTHORIZE, post(Self::authorize_dispatcher))
             .with_state(self.gaia)
     }

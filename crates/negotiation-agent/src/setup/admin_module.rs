@@ -21,10 +21,10 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_module_loader::service_module::ServiceModuleTrait;
 use tonic::service::RoutesBuilder;
 use ymir_config::traits::ApiConfigTrait;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::SERVICE_NAME;
 use crate::grpc::agreement::NegotiationAgentAgreementGrpc;

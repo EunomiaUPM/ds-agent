@@ -20,20 +20,20 @@
 use std::sync::{Arc, OnceLock};
 
 use common::config::services::ContractsConfig;
+use events::EventSinkTrait;
 use ymir_module_loader::root_context::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
-use events::EventSinkTrait;
 
 use crate::data::factory::DataFactory;
 use crate::data::sea_orm::factory::SeaOrmDataFactory;
-use crate::services::agreement::service::AgreementService;
 use crate::services::agreement::AgreementServiceTrait;
-use crate::services::negotiation_message::service::NegotiationMessageService;
+use crate::services::agreement::service::AgreementService;
 use crate::services::negotiation_message::NegotiationMessageServiceTrait;
-use crate::services::negotiation_process::service::NegotiationProcessService;
+use crate::services::negotiation_message::service::NegotiationMessageService;
 use crate::services::negotiation_process::NegotiationProcessServiceTrait;
-use crate::services::offer::service::OfferService;
+use crate::services::negotiation_process::service::NegotiationProcessService;
 use crate::services::offer::OfferServiceTrait;
+use crate::services::offer::service::OfferService;
 use crate::setup::ports::NegotiationPorts;
 
 /// The negotiation agent's context; every service, router, flow and loader keeps it whole.

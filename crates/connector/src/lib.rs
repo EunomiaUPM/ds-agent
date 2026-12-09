@@ -38,6 +38,7 @@ pub use data::migrations::get_connector_migrations;
 pub use data::repo_traits::connector_instance_repo::ConnectorInstanceRepoTrait;
 pub use entities::connector_instance;
 pub use entities::connector_instance::{ConnectorInstanceDto, ConnectorInstantiationDto};
+pub use entities::errors::ConnectorErrors;
 pub use entities::interaction::{
     InteractionConfig, PullLifecycle, PushLifecycle, TransferLifetime, MAX_INTERACTION_RETRIES,
 };
@@ -51,7 +52,6 @@ pub use facades::connector_instance_facade::remote::ConnectorInstanceRemoteFacad
 pub use facades::connector_instance_facade::{
     ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait,
 };
-pub use entities::errors::ConnectorErrors;
 pub use setup::{
     ActiveTransferGuard, ConnectorModule, ConnectorPorts, LateBoundTransferGuard,
     MockActiveTransferGuard,

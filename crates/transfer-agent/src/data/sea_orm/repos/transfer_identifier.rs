@@ -104,12 +104,9 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
         use sea_orm::sea_query::OnConflict;
         orm::Entity::insert(active)
             .on_conflict(
-                OnConflict::columns([
-                    orm::Column::TransferProcessId,
-                    orm::Column::Key,
-                ])
-                .update_column(orm::Column::Value)
-                .to_owned(),
+                OnConflict::columns([orm::Column::TransferProcessId, orm::Column::Key])
+                    .update_column(orm::Column::Value)
+                    .to_owned(),
             )
             .exec(self.db.as_ref())
             .await

@@ -41,8 +41,16 @@ impl MigrationTrait for Migration {
                             .primary_key(),
                     )
                     .col(ColumnDef::new(TransferEvents::UserId).string().not_null())
-                    .col(ColumnDef::new(TransferEvents::UserRole).string_len(255).not_null())
-                    .col(ColumnDef::new(TransferEvents::Visibility).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(TransferEvents::UserRole)
+                            .string_len(255)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(TransferEvents::Visibility)
+                            .string_len(16)
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(TransferEvents::TransferId)
                             .string()

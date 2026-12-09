@@ -27,9 +27,7 @@ use catalog_agent::protocols::dsp::services::dsp_catalog::DspCatalogServiceTrait
 use catalog_agent::services::closure::MockClosureServiceTrait;
 use serde_json::json;
 
-use crate::support::builders::{
-    catalog, dataset, id, provider_set, provider_set_with_draft, urn,
-};
+use crate::support::builders::{catalog, dataset, id, provider_set, provider_set_with_draft, urn};
 use crate::support::context::TestContext;
 
 fn closures() -> MockClosureServiceTrait {

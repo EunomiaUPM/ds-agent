@@ -19,11 +19,11 @@ use crate::services::HasRepo;
 use crate::types::response::{ResolvedPresentation, VerifierCheck};
 use async_trait::async_trait;
 use chrono::Utc;
-use ymir_data::entities::sent::{grant, verification};
 use ymir_core::errors::{Errors, Outcome};
-use ymir_wallet_client::HasWallet;
+use ymir_data::entities::sent::{grant, verification};
 use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
 use ymir_wallet_client::types::PresentationChoice;
+use ymir_wallet_client::HasWallet;
 
 /// The presentation request of a sent grant (to a peer or an authority), answered by the holder:
 /// resolved with who asks for it checked against the grant's counterpart and what the wallet would
@@ -32,9 +32,17 @@ use ymir_wallet_client::types::PresentationChoice;
 pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
     /// The grant's pending presentation; missing-resource error when there is none.
     async fn pending_presentation(&self, grant: &grant::Model) -> Outcome<verification::Model> {
-        let verification = self.repo().sent_verification().get_latest_by_grant(&grant.id).await?;
+        let verification = self
+            .repo()
+            .sent_verification()
+            .get_latest_by_grant(&grant.id)
+            .await?;
         if verification.status != VerificationStatus::Pending {
-            return Err(Errors::missing_resource(&grant.id, "no pending presentation", None));
+            return Err(Errors::missing_resource(
+                &grant.id,
+                "no pending presentation",
+                None,
+            ));
         }
         Ok(verification)
     }
@@ -65,9 +73,16 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
         let mut verification = self.pending_presentation(grant).await?;
         let checked = self.check_presentation(grant, &verification.uri).await?;
         if checked.verifier.blocks() {
-            return Err(Errors::security("The presentation request is not the counterpart's", None));
+            return Err(Errors::security(
+                "The presentation request is not the counterpart's",
+                None,
+            ));
         }
-        verification.status = match self.wallet().present_oid4vp(&verification.uri, choice).await {
+        verification.status = match self
+            .wallet()
+            .present_oid4vp(&verification.uri, choice)
+            .await
+        {
             Ok(_) => VerificationStatus::Verified,
             Err(e) => {
                 e.log();
@@ -102,7 +117,9 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
                 return Ok(ResolvedPresentation {
                     uri: uri.to_string(),
                     request: None,
-                    verifier: VerifierCheck::Untrusted { reason: e.reason().to_string() },
+                    verifier: VerifierCheck::Untrusted {
+                        reason: e.reason().to_string(),
+                    },
                     preview: None,
                 })
             }
@@ -129,9 +146,16 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
     /// The grant's pending presentation, if `uri` is its request: the agent answers only what was
     /// asked of it.
     async fn pending_at(&self, grant: &grant::Model, uri: &str) -> Outcome<verification::Model> {
-        let verification = self.repo().sent_verification().get_latest_by_grant(&grant.id).await?;
+        let verification = self
+            .repo()
+            .sent_verification()
+            .get_latest_by_grant(&grant.id)
+            .await?;
         if verification.uri != uri {
-            return Err(Errors::security("The request is not the one this grant received", None));
+            return Err(Errors::security(
+                "The request is not the one this grant received",
+                None,
+            ));
         }
         Ok(verification)
     }

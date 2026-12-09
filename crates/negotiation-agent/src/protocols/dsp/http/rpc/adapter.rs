@@ -18,9 +18,9 @@
 //! The outbound flow's HTTP adapter: the eunomia body through its stages in, the
 //! `RpcNegotiationResult` or a `ContractNegotiationError` out.
 
+use axum::Json;
 use axum::extract::Request;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use common::dsp_common::DspCaller;
 use common::flow::{FlowAdapterTrait, FlowError};
 use http::StatusCode;
@@ -69,12 +69,7 @@ impl FlowAdapterTrait<NegotiationRpcFlow> for NegotiationRpcAdapter {
         (status, Json(NegotiationRpcResult::assemble(output))).into_response()
     }
 
-    fn reject(
-        &self,
-        _key: &NegotiationRpcMessage,
-        _context: (),
-        error: FlowError,
-    ) -> Response {
+    fn reject(&self, _key: &NegotiationRpcMessage, _context: (), error: FlowError) -> Response {
         let status =
             StatusCode::from_u16(error.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
         let body = NegotiationErrorDto::new(

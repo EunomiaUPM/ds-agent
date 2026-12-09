@@ -20,13 +20,13 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use ymir_http::grpc::{IntoStatus, PageParams, ProtoField, ProtoFieldList};
-use ymir_oauth::grpc::GrpcAuth;
-use ymir_data::paginated_spec::Paginated;
 use serde_json::json;
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Errors;
 use ymir_core::types::participants::Visibility;
+use ymir_data::paginated_spec::Paginated;
+use ymir_http::grpc::{IntoStatus, PageParams, ProtoField, ProtoFieldList};
+use ymir_oauth::grpc::GrpcAuth;
 
 use crate::entities::admin_document::AdminDocument;
 use crate::entities::filters::ResourceFilter;
@@ -61,7 +61,11 @@ impl CatalogResourceGrpc {
     fn visibility(visibility: Option<&str>) -> Result<Option<Visibility>, Status> {
         visibility
             .filter(|v| !v.is_empty())
-            .map(|v| serde_json::from_value(json!(v)).map_err(|_| Status::invalid_argument("visibility: Private, Anonymous or Public")))
+            .map(|v| {
+                serde_json::from_value(json!(v)).map_err(|_| {
+                    Status::invalid_argument("visibility: Private, Anonymous or Public")
+                })
+            })
             .transpose()
     }
 
@@ -99,7 +103,10 @@ impl CatalogResourceGrpc {
 
 #[tonic::async_trait]
 impl CatalogResourceService for CatalogResourceGrpc {
-    async fn list(&self, request: Request<ListResourcesRequest>) -> Result<Response<ResourceList>, Status> {
+    async fn list(
+        &self,
+        request: Request<ListResourcesRequest>,
+    ) -> Result<Response<ResourceList>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         let mut filter: ResourceFilter = match request.filter.as_deref().filter(|f| !f.is_empty()) {
@@ -121,7 +128,10 @@ impl CatalogResourceService for CatalogResourceGrpc {
         Ok(Response::new(Self::page(found)))
     }
 
-    async fn batch(&self, request: Request<BatchResourcesRequest>) -> Result<Response<ResourceList>, Status> {
+    async fn batch(
+        &self,
+        request: Request<BatchResourcesRequest>,
+    ) -> Result<Response<ResourceList>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         let ids = request.ids.urns("ids")?;
@@ -149,25 +159,44 @@ impl CatalogResourceService for CatalogResourceGrpc {
     async fn main(&self, request: Request<MainRequest>) -> Result<Response<Resource>, Status> {
         self.auth.user(request.metadata()).await?;
         let kind = Self::kind(&request.into_inner().kind)?;
-        match self.ctx.resources().main(kind).await.map_err(Errors::into_status)? {
+        match self
+            .ctx
+            .resources()
+            .main(kind)
+            .await
+            .map_err(Errors::into_status)?
+        {
             Some(found) => Ok(Response::new(Self::resource(&found))),
-            None => Err(Status::not_found(format!("the connector has no main {}", kind.term()))),
+            None => Err(Status::not_found(format!(
+                "the connector has no main {}",
+                kind.term()
+            ))),
         }
     }
 
-    async fn children(&self, request: Request<ChildrenRequest>) -> Result<Response<ResourceList>, Status> {
+    async fn children(
+        &self,
+        request: Request<ChildrenRequest>,
+    ) -> Result<Response<ResourceList>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         let found = self
             .ctx
             .resources()
-            .children(&user, Self::kind(&request.kind)?, &request.parent_id.urn("parent_id")?)
+            .children(
+                &user,
+                Self::kind(&request.kind)?,
+                &request.parent_id.urn("parent_id")?,
+            )
             .await
             .map_err(Errors::into_status)?;
         Ok(Response::new(Self::list(&found)))
     }
 
-    async fn create(&self, request: Request<CreateResourceRequest>) -> Result<Response<Resource>, Status> {
+    async fn create(
+        &self,
+        request: Request<CreateResourceRequest>,
+    ) -> Result<Response<Resource>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         let created = self
@@ -185,7 +214,10 @@ impl CatalogResourceService for CatalogResourceGrpc {
         Ok(Response::new(Self::resource(&created)))
     }
 
-    async fn create_main(&self, request: Request<CreateResourceRequest>) -> Result<Response<Resource>, Status> {
+    async fn create_main(
+        &self,
+        request: Request<CreateResourceRequest>,
+    ) -> Result<Response<Resource>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         let created = self
@@ -194,7 +226,10 @@ impl CatalogResourceService for CatalogResourceGrpc {
             .create_document(
                 &user,
                 Self::kind(&request.kind)?,
-                request.document.opt_json("document")?.unwrap_or_else(|| json!({})),
+                request
+                    .document
+                    .opt_json("document")?
+                    .unwrap_or_else(|| json!({})),
                 None,
                 true,
             )
@@ -203,7 +238,10 @@ impl CatalogResourceService for CatalogResourceGrpc {
         Ok(Response::new(Self::resource(&created)))
     }
 
-    async fn replace(&self, request: Request<ReplaceResourceRequest>) -> Result<Response<Resource>, Status> {
+    async fn replace(
+        &self,
+        request: Request<ReplaceResourceRequest>,
+    ) -> Result<Response<Resource>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         let replaced = self
@@ -222,18 +260,29 @@ impl CatalogResourceService for CatalogResourceGrpc {
         Ok(Response::new(Self::resource(&replaced)))
     }
 
-    async fn delete(&self, request: Request<DeleteResourceRequest>) -> Result<Response<()>, Status> {
+    async fn delete(
+        &self,
+        request: Request<DeleteResourceRequest>,
+    ) -> Result<Response<()>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         self.ctx
             .resources()
-            .delete(&user, Self::kind(&request.kind)?, &request.id.urn("id")?, request.if_match)
+            .delete(
+                &user,
+                Self::kind(&request.kind)?,
+                &request.id.urn("id")?,
+                request.if_match,
+            )
             .await
             .map_err(Errors::into_status)?;
         Ok(Response::new(()))
     }
 
-    async fn doctor(&self, request: Request<DoctorRequest>) -> Result<Response<JsonDocument>, Status> {
+    async fn doctor(
+        &self,
+        request: Request<DoctorRequest>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         let report = self

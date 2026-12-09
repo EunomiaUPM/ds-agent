@@ -20,17 +20,17 @@
 use std::sync::Arc;
 
 use common::dsp_common::persistence::{DspPersistenceTrait, INITIAL_STATE};
-use ymir_oauth::OwnerScope;
-use ymir_core::types::oauth::UserInfo;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::OwnerScope;
 
 use crate::entities::commands::{
     EditTransferProcessCommand, NewTransferMessageCommand, NewTransferProcessCommand,
 };
 use crate::entities::protocol::{
-    ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata, TransferRole, CONSUMER_PID_KEY,
-    PROVIDER_PID_KEY,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolMessageType, ProtocolState,
+    StateMetadata, TransferRole,
 };
 use crate::entities::transfer_message::Direction;
 use crate::entities::transfer_process::TransferProcess;

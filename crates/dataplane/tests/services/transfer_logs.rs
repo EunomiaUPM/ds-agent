@@ -21,7 +21,6 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::Utc;
-use ymir_oauth::OwnerScope;
 use common::test_utils::scopes::TestUsers;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::dataplane_transfer_log::{
@@ -33,6 +32,7 @@ use dataplane::services::dataplane_transfer_logs::{
     DataplaneTransferLogServiceTrait, DataplaneTransferLogsService,
 };
 use urn::Urn;
+use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!("urn:uuid:{n:08x}-0000-0000-0000-000000000000")).expect("valid URN")
@@ -69,12 +69,17 @@ async fn get_logs_passes_acting_tenant_to_repo() {
     let mut logs_repo = MockDataplaneTransferLogsRepo::new();
     logs_repo
         .expect_get_transfer_logs_by_dataplane_process_id()
-        .withf(|scope, id| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &test_urn(1))
+        .withf(|scope, id| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &test_urn(1)
+        })
         .returning(|_, _| Ok(vec![make_log_model(10, "tenant-2")]));
 
     let svc = make_logs_svc(logs_repo);
     let logs = svc
-        .get_transfer_logs_by_dataplane_process_id(&TestUsers::user("tenant-2", "/admin/tenant-2"), &test_urn(1))
+        .get_transfer_logs_by_dataplane_process_id(
+            &TestUsers::user("tenant-2", "/admin/tenant-2"),
+            &test_urn(1),
+        )
         .await
         .unwrap();
 
@@ -87,12 +92,17 @@ async fn get_logs_reader_role_is_permitted() {
     let mut logs_repo = MockDataplaneTransferLogsRepo::new();
     logs_repo
         .expect_get_transfer_logs_by_dataplane_process_id()
-        .withf(|scope, id| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-1")) && id == &test_urn(1))
+        .withf(|scope, id| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-1")) && id == &test_urn(1)
+        })
         .returning(|_, _| Ok(vec![]));
 
     let svc = make_logs_svc(logs_repo);
     let result = svc
-        .get_transfer_logs_by_dataplane_process_id(&TestUsers::user("tenant-1", "/admin/tenant-1"), &test_urn(1))
+        .get_transfer_logs_by_dataplane_process_id(
+            &TestUsers::user("tenant-1", "/admin/tenant-1"),
+            &test_urn(1),
+        )
         .await;
 
     assert!(result.is_ok());

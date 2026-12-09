@@ -56,9 +56,15 @@ async fn offering_falls_back_to_the_main_resources() {
         if id.to_string() == id_of_main() {
             return Ok(Some(main_catalog(1)));
         }
-        Ok(looked_up.lock().unwrap().iter().find(|r| r.id() == id).cloned())
+        Ok(looked_up
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|r| r.id() == id)
+            .cloned())
     });
-    repo.expect_get_batch().returning(|_, _| Ok(vec![data_service(2, 1)]));
+    repo.expect_get_batch()
+        .returning(|_, _| Ok(vec![data_service(2, 1)]));
     let ctx = TestContext::new().resource_repo(repo).build();
     let command: NewDatasetOfferingCommand = serde_json::from_value(json!({
         "dataset": {"@context": EUNOMIA_CATALOG_CONTEXT_URL, "@type": "Dataset", "title": {"en": "Readings"}},
@@ -72,10 +78,19 @@ async fn offering_falls_back_to_the_main_resources() {
         .await
         .unwrap();
 
-    assert_eq!(offering.dataset.catalog_id().map(ToString::to_string), Some(id_of_main()));
-    assert_eq!(offering.distribution.dataset_id(), Some(offering.dataset.id()));
     assert_eq!(
-        offering.distribution.description().first_iri(Vocab::DCAT_ACCESS_SERVICE),
+        offering.dataset.catalog_id().map(ToString::to_string),
+        Some(id_of_main())
+    );
+    assert_eq!(
+        offering.distribution.dataset_id(),
+        Some(offering.dataset.id())
+    );
+    assert_eq!(
+        offering
+            .distribution
+            .description()
+            .first_iri(Vocab::DCAT_ACCESS_SERVICE),
         Some(id(ResourceKind::DataService, 2).as_str())
     );
     assert!(offering.policy.is_none());
@@ -98,7 +113,9 @@ async fn failed_offering_removes_its_dataset() {
         }
         Ok(seen.lock().unwrap().clone())
     });
-    repo.expect_delete().times(1).returning(|_, _| Ok(crate::support::builders::dataset(3, 1)));
+    repo.expect_delete()
+        .times(1)
+        .returning(|_, _| Ok(crate::support::builders::dataset(3, 1)));
     let ctx = TestContext::new().resource_repo(repo).build();
     let command: NewDatasetOfferingCommand = serde_json::from_value(json!({
         "dataset": {"@context": EUNOMIA_CATALOG_CONTEXT_URL, "@type": "Dataset", "title": {"en": "Readings"}},
@@ -106,7 +123,10 @@ async fn failed_offering_removes_its_dataset() {
     }))
     .unwrap();
 
-    let failed = ctx.offerings().create_offering(&TestUsers::alone("ana"), &command, None).await;
+    let failed = ctx
+        .offerings()
+        .create_offering(&TestUsers::alone("ana"), &command, None)
+        .await;
 
     assert!(failed.is_err());
 }

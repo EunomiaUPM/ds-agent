@@ -23,6 +23,7 @@ use std::sync::Arc;
 use contextual::WithContext;
 use json_syntax::{Parse, Value as JsonSyntaxValue};
 use locspan::{Location, Span};
+use sha2::{Digest, Sha256};
 use sophia_api::quad::Spog;
 use sophia_api::term::Term as _;
 use sophia_c14n::rdfc10;
@@ -32,7 +33,6 @@ use sophia_jsonld::json_ld::syntax::context::Value as ContextValue;
 use sophia_jsonld::json_ld::{JsonLdProcessor, Options as JsonLdOptions, RemoteDocument};
 use sophia_jsonld::parser::RdfTerm;
 use sophia_jsonld::vocabulary::{ArcIri, ArcVoc};
-use sha2::{Digest, Sha256};
 use sophia_term::ArcTerm;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 

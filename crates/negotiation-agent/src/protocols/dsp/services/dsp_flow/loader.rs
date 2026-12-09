@@ -20,8 +20,8 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use common::dsp_common::persistence::DspPersistenceTrait;
 use common::dsp_common::DspCaller;
+use common::dsp_common::persistence::DspPersistenceTrait;
 use common::facades::catalog::CatalogOffer;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};

@@ -17,8 +17,8 @@
 
 use crate::data::entities::connector_instances;
 use crate::data::entities::connector_instances::NewConnectorInstanceModel;
-use ymir_oauth::{Owner, OwnerScope};
 use ymir_core::errors::Outcome;
+use ymir_oauth::{Owner, OwnerScope};
 
 /// Persistence of connector instances.
 #[mockall::automock]
@@ -57,9 +57,5 @@ pub trait ConnectorInstanceRepoTrait: Send + Sync {
     ) -> Outcome<()>;
 
     /// Returns the owner of the removed instance.
-    async fn delete_instance_by_id(
-        &self,
-        scope: &OwnerScope,
-        instance_id: &str,
-    ) -> Outcome<Owner>;
+    async fn delete_instance_by_id(&self, scope: &OwnerScope, instance_id: &str) -> Outcome<Owner>;
 }

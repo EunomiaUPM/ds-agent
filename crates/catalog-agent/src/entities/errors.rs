@@ -29,7 +29,12 @@ pub struct CatalogErrors;
 impl CatalogErrors {
     /// 409: the write contradicts what is stored (a removed resource still linked, a second main).
     pub fn conflict(reason: impl Into<String>) -> Errors {
-        Self::with_status(StatusCode::CONFLICT, 4090, "Conflict with the stored catalog", reason)
+        Self::with_status(
+            StatusCode::CONFLICT,
+            4090,
+            "Conflict with the stored catalog",
+            reason,
+        )
     }
 
     /// Whether `err` is a 409 (e.g. a version that exists already).
@@ -47,7 +52,12 @@ impl CatalogErrors {
         )
     }
 
-    fn with_status(status: StatusCode, code: u16, message: &str, reason: impl Into<String>) -> Errors {
+    fn with_status(
+        status: StatusCode,
+        code: u16,
+        message: &str,
+        reason: impl Into<String>,
+    ) -> Errors {
         let reason = reason.into();
         Errors::FormatError {
             info: Box::new(ErrorInfo {

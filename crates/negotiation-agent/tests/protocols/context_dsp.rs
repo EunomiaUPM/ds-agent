@@ -20,13 +20,13 @@
 
 use axum::extract::Request;
 use common::facades::grants_facade::VerifiedPeer;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use negotiation_agent::protocols::dsp::entities::context_dsp::{
     NegotiationDspParsed, NegotiationDspRaw, NegotiationDspRdf, NegotiationDspTyped,
 };
 use negotiation_agent::protocols::dsp::entities::message_types::NegotiationMessageType;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 const VERIFICATION: &str = r#"{"@context":"https://w3id.org/dspace/2025/1/context.jsonld","@type":"ContractAgreementVerificationMessage","providerPid":"urn:uuid:p","consumerPid":"urn:uuid:c"}"#;
 const VERIFICATION_REORDERED: &str = r#"{"consumerPid":"urn:uuid:c","@type":"ContractAgreementVerificationMessage","providerPid":"urn:uuid:p","@context":"https://w3id.org/dspace/2025/1/context.jsonld"}"#;

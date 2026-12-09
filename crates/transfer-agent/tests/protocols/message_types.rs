@@ -49,5 +49,9 @@ fn accepts_prefixed_and_iri_forms() {
 /// An unknown name is an error.
 #[test]
 fn an_unknown_name_is_an_error() {
-    assert!("ContractRequestMessage".parse::<TransferDSPMessageType>().is_err());
+    assert!(
+        "ContractRequestMessage"
+            .parse::<TransferDSPMessageType>()
+            .is_err()
+    );
 }

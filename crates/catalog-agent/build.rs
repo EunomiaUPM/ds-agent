@@ -24,10 +24,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     tonic_prost_build::configure()
         .compile_well_known_types(false)
         .file_descriptor_set_path(descriptor_path)
-        .compile_protos(
-            &["proto/catalog_service.proto"],
-            &["proto"],
-        )?;
+        .compile_protos(&["proto/catalog_service.proto"], &["proto"])?;
 
     Ok(())
 }

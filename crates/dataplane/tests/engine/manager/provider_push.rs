@@ -91,7 +91,9 @@ async fn set_subscribing_provider_push() {
         transfer_config_fixture(),
     )
     .with_driver_factory(Arc::new(mock_factory))
-    .execute_command(DataplaneCommand::SetSubscribing(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetSubscribing(
+        DataplaneContinuation::new(tp_id),
+    ))
     .await;
 
     assert!(result.is_ok());
@@ -169,7 +171,9 @@ async fn set_unsubscribing_provider_push() {
         transfer_config_fixture(),
     )
     .with_driver_factory(Arc::new(mock_factory))
-    .execute_command(DataplaneCommand::SetUnsubscribing(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetUnsubscribing(
+        DataplaneContinuation::new(tp_id),
+    ))
     .await;
 
     assert!(result.is_ok());
@@ -237,7 +241,9 @@ async fn set_terminating_provider_push_unsubscribes_before_terminated() {
         transfer_config_fixture(),
     )
     .with_driver_factory(Arc::new(mock_factory))
-    .execute_command(DataplaneCommand::SetTerminating(DataplaneContinuation::new(tp_id)))
+    .execute_command(DataplaneCommand::SetTerminating(
+        DataplaneContinuation::new(tp_id),
+    ))
     .await;
 
     assert!(matches!(result.unwrap(), DataplaneCommandResponse::Ok));
@@ -285,12 +291,16 @@ async fn set_started_stopped_and_configuring_rejected_provider_push() {
     .with_driver_factory(Arc::new(mock_factory));
 
     assert!(mgr
-        .execute_command(DataplaneCommand::SetStarted(DataplaneContinuation::new(tp_id.clone())))
+        .execute_command(DataplaneCommand::SetStarted(DataplaneContinuation::new(
+            tp_id.clone()
+        )))
         .await
         .is_err());
 
     assert!(mgr
-        .execute_command(DataplaneCommand::SetStopped(DataplaneContinuation::new(tp_id.clone())))
+        .execute_command(DataplaneCommand::SetStopped(DataplaneContinuation::new(
+            tp_id.clone()
+        )))
         .await
         .is_err());
 

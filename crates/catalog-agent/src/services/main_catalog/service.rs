@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
-use common::config::types::traits::MinKnownConfigTrait;
 use common::config::services::traits::CatalogConfigTrait;
+use common::config::types::traits::MinKnownConfigTrait;
 use ymir_config::types::HostType;
 use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::{RoleTrait, UserInfo};
@@ -50,7 +50,11 @@ impl MainCatalogService {
         )
     }
 
-    fn command(kind: ResourceKind, parent: Option<urn::Urn>, description: ResourceGraph) -> NewResourceCommand {
+    fn command(
+        kind: ResourceKind,
+        parent: Option<urn::Urn>,
+        description: ResourceGraph,
+    ) -> NewResourceCommand {
         NewResourceCommand {
             kind,
             id: None,
@@ -79,7 +83,10 @@ impl MainCatalogServiceTrait for MainCatalogService {
                     vec![ResourceGraph::iri(&me.participant_id)],
                 );
                 resources
-                    .create_main(user, &Self::command(ResourceKind::Catalog, None, description))
+                    .create_main(
+                        user,
+                        &Self::command(ResourceKind::Catalog, None, description),
+                    )
                     .await?
             }
         };
@@ -87,7 +94,10 @@ impl MainCatalogServiceTrait for MainCatalogService {
             Some(service) => service,
             None => {
                 let mut description = ResourceGraph::default();
-                description.put(Vocab::DCAT_ENDPOINT_URL, vec![ResourceGraph::iri(&self.dsp_url())]);
+                description.put(
+                    Vocab::DCAT_ENDPOINT_URL,
+                    vec![ResourceGraph::iri(&self.dsp_url())],
+                );
                 description.put(
                     Vocab::DCT_CONFORMS_TO,
                     vec![ResourceGraph::iri(Vocab::DSPACE)],
@@ -95,7 +105,11 @@ impl MainCatalogServiceTrait for MainCatalogService {
                 resources
                     .create_main(
                         user,
-                        &Self::command(ResourceKind::DataService, Some(catalog.id().clone()), description),
+                        &Self::command(
+                            ResourceKind::DataService,
+                            Some(catalog.id().clone()),
+                            description,
+                        ),
                     )
                     .await?
             }

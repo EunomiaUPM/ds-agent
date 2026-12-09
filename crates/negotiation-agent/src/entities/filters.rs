@@ -18,9 +18,9 @@
 //! Domain filters for negotiation processes, messages, agreements, and offers.
 
 use chrono::{DateTime, Utc};
-use ymir_data::query::{QueryFilter, validate_date_range};
 use serde::{Deserialize, Serialize};
 use ymir_core::errors::Outcome;
+use ymir_data::query::{QueryFilter, validate_date_range};
 
 /// Filter criteria for negotiation processes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

@@ -19,10 +19,10 @@
 
 use std::sync::Arc;
 
-use ymir_oauth::OwnerScope;
-use ymir_core::types::oauth::UserInfo;
 use urn::Urn;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::OwnerScope;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::entities::dataplane_transfer_logs::DataplaneTransferLogDto;
@@ -46,7 +46,6 @@ impl DataplaneTransferLogServiceTrait for DataplaneTransferLogsService {
         user: &UserInfo,
         dataplane_process_id: &Urn,
     ) -> Outcome<Vec<DataplaneTransferLogDto>> {
-
         let logs = self
             .data_plane_repo
             .get_dataplane_transfer_logs_repo()

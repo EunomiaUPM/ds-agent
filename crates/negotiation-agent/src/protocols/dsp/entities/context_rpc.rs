@@ -19,12 +19,12 @@
 //! (RDF) and read (typed), then everything resolved to send it (domain), and what it produced.
 
 use axum::extract::Request;
-use ymir_oauth::Owner;
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
-use serde_json::{json, Value};
-use ymir_data::entities::shared::participant::Model as Mates;
+use serde_json::{Value, json};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_oauth::Owner;
 
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
 use crate::protocols::dsp::entities::process::NegotiationProcess;
@@ -68,7 +68,6 @@ impl NegotiationRpcBody {
         }
         json
     }
-
 }
 
 /// The RPC body as it arrived, with the RPC its route serves.
@@ -190,11 +189,7 @@ pub struct NegotiationRpcOutcome {
 
 impl NegotiationRpcOutcome {
     /// What sending `domain`'s message produced, given the peer's `reply` and the process it left.
-    pub fn sent(
-        domain: NegotiationRpcDomain,
-        reply: &Value,
-        process: NegotiationProcess,
-    ) -> Self {
+    pub fn sent(domain: NegotiationRpcDomain, reply: &Value, process: NegotiationProcess) -> Self {
         Self {
             request: domain.typed.rdf.raw.json,
             response: reply["raw"].clone(),

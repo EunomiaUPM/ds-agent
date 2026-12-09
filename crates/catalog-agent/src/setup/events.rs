@@ -23,8 +23,8 @@ use events::{
 };
 use serde_json::Value;
 use tracing::warn;
-use ymir_oauth::{OwnedTrait, Owner};
 use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::{OwnedTrait, Owner};
 
 use crate::entities::odrl_offer::OdrlOffer;
 use crate::entities::policy_templates::types::LocalizedText;
@@ -226,13 +226,18 @@ impl CatalogEvents {
     fn localized_title(text: &LocalizedText) -> String {
         match text {
             LocalizedText::Single(s) => s.clone(),
-            LocalizedText::Multiple(items) => {
-                items.first().map(|item| item.value.clone()).unwrap_or_default()
-            }
+            LocalizedText::Multiple(items) => items
+                .first()
+                .map(|item| item.value.clone())
+                .unwrap_or_default(),
         }
     }
 
-    async fn emit_typed<P: EventPayload>(sink: &dyn EventSinkTrait, ctx: &EventContext, payload: &P) {
+    async fn emit_typed<P: EventPayload>(
+        sink: &dyn EventSinkTrait,
+        ctx: &EventContext,
+        payload: &P,
+    ) {
         if let Err(err) = sink.emit(ctx, payload).await {
             warn!(topic = %payload.topic(), error = %err, "catalog event emit failed");
         }

@@ -18,17 +18,17 @@
 //! The eunomia RPC body through its stages (raw, RDF, typed): fields, data address, and
 //! bodies that are not eunomia JSON-LD.
 
-use serde_json::json;
 use serde_json::Value;
+use serde_json::json;
 use transfer_agent::protocols::dsp::entities::context_rpc::{
     TransferRpcBody, TransferRpcRaw, TransferRpcRdf, TransferRpcTyped,
 };
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType;
-use ymir_core::errors::Outcome;
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType::{
     TransferCompletionMessage, TransferRequestMessage, TransferStartMessage,
     TransferTerminationMessage,
 };
+use ymir_core::errors::Outcome;
 
 const EUNOMIA: &str = "https://w3id.org/eunomia/v1/context.jsonld";
 
@@ -52,19 +52,26 @@ async fn a_request_body_is_read_through_rdf() {
             "endpointProperties": [{"name": "authorization", "value": "TOKEN"}]
         }
     });
-    let command = read(&TransferRequestMessage, body.clone())
-        .await
-        .unwrap();
+    let command = read(&TransferRequestMessage, body.clone()).await.unwrap();
 
-    assert_eq!(command.body.associated_agent_peer.as_deref(), Some("did:web:provider.example"));
+    assert_eq!(
+        command.body.associated_agent_peer.as_deref(),
+        Some("did:web:provider.example")
+    );
     assert_eq!(command.body.format.as_deref(), Some("HttpData-PUSH"));
     assert_eq!(
         command.body.provider_address.as_deref(),
         Some("https://provider.example/dsp/current")
     );
     let address = command.body.data_address.unwrap();
-    assert_eq!(address.endpoint.as_deref(), Some("https://sink.example/data"));
-    assert_eq!(address.endpoint_properties.unwrap()[0].name, "authorization");
+    assert_eq!(
+        address.endpoint.as_deref(),
+        Some("https://sink.example/data")
+    );
+    assert_eq!(
+        address.endpoint_properties.unwrap()[0].name,
+        "authorization"
+    );
     assert_eq!(command.rdf.raw.json, body, "the JSON-LD is kept as sent");
 }
 
@@ -78,11 +85,12 @@ async fn a_termination_keeps_code_and_reasons() {
         "code": "STOPPED",
         "reason": ["no longer needed"]
     });
-    let command = read(&TransferTerminationMessage, body)
-        .await
-        .unwrap();
+    let command = read(&TransferTerminationMessage, body).await.unwrap();
     assert_eq!(command.body.code.as_deref(), Some("STOPPED"));
-    assert_eq!(command.body.reason, Some(vec!["no longer needed".to_string()]));
+    assert_eq!(
+        command.body.reason,
+        Some(vec!["no longer needed".to_string()])
+    );
 }
 
 /// Plain JSON without the eunomia context declares no RPC type and is rejected.
@@ -117,9 +125,15 @@ async fn an_in_process_command_round_trips() {
     .await
     .unwrap();
     assert_eq!(built.rdf.raw.json["@type"], "RpcTransferStartMessage");
-    assert_eq!(built.rdf.raw.json["@id"], "urn:transfer-process:5c1a7a2e-0000-4000-8000-000000000001");
+    assert_eq!(
+        built.rdf.raw.json["@id"],
+        "urn:transfer-process:5c1a7a2e-0000-4000-8000-000000000001"
+    );
     assert_eq!(built.message, TransferStartMessage);
-    assert_eq!(built.process_id(), Some("urn:transfer-process:5c1a7a2e-0000-4000-8000-000000000001"));
+    assert_eq!(
+        built.process_id(),
+        Some("urn:transfer-process:5c1a7a2e-0000-4000-8000-000000000001")
+    );
 }
 
 /// A continuation names its process by `@id`; DSP pids are not RPC terms and are dropped.
@@ -132,5 +146,8 @@ async fn a_continuation_names_its_process_by_id() {
         "providerPid": "urn:uuid:p"
     });
     let command = read(&TransferCompletionMessage, body).await.unwrap();
-    assert_eq!(command.process_id(), Some("urn:transfer-process:5c1a7a2e-0000-4000-8000-000000000001"));
+    assert_eq!(
+        command.process_id(),
+        Some("urn:transfer-process:5c1a7a2e-0000-4000-8000-000000000001")
+    );
 }

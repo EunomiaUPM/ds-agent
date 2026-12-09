@@ -36,14 +36,14 @@ use ymir_gnap::grant_response::GrantResponse;
 use ymir_gnap::GrantStatus;
 use ymir_oid4vc::issuance::VcBody;
 // use ymir_vc::VCJwtClaims;
-use ymir_crypto::jwt::{Jwt, JwtClaims};
-use ymir_vc::VcPayload;
-use ymir_crypto::keys::DbKeySource;
 use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::{ParticipantType, Visibility};
-use ymir_vc::{VcFormat, VcTypeConfig};
-use ymir_oid4vc::verification::VerificationStatus;
 use ymir_core::utils::encode_url_safe_no_pad;
+use ymir_crypto::jwt::{Jwt, JwtClaims};
+use ymir_crypto::keys::DbKeySource;
+use ymir_oid4vc::verification::VerificationStatus;
+use ymir_vc::VcPayload;
+use ymir_vc::{VcFormat, VcTypeConfig};
 
 use auth::types::entities::{ReachAuthority, ReachProvider};
 use ymir_gaiax::vc_types as gx;
@@ -190,7 +190,9 @@ pub fn issued_token_response(token: &str, req: &resource_req::Model) -> GrantRes
 pub fn resource_req(id: &str) -> resource_req::Model {
     resource_req::Model {
         id: id.to_string(),
-        access: vec![ResourceAccess::datasets_of("http://peer/dsp/current/catalog/datasets")],
+        access: vec![ResourceAccess::datasets_of(
+            "http://peer/dsp/current/catalog/datasets",
+        )],
         granted: None,
         label: None,
         flags: None,
@@ -346,7 +348,9 @@ pub fn reach_provider() -> ReachProvider {
         id: "did:web:peer".to_string(),
         nick: "peer".to_string(),
         url: "http://peer".to_string(),
-        access: vec![ResourceAccess::datasets_of("http://peer/dsp/current/catalog/datasets")],
+        access: vec![ResourceAccess::datasets_of(
+            "http://peer/dsp/current/catalog/datasets",
+        )],
         visibility: Visibility::Private,
         auto: Some(true),
         requested: None,
@@ -373,7 +377,9 @@ pub fn grant_request() -> GrantRequest {
     };
     GrantRequest::new_token(
         client,
-        vec![ResourceAccess::datasets_of("http://me/dsp/current/catalog/datasets")],
+        vec![ResourceAccess::datasets_of(
+            "http://me/dsp/current/catalog/datasets",
+        )],
         sent_interaction("g-1").interact_request(),
     )
 }

@@ -65,14 +65,21 @@ impl PolicyCompositionService {
 
     async fn build(&self, user: &UserInfo, parts: &[Value]) -> Outcome<Composed> {
         if parts.is_empty() {
-            return Err(Errors::validation("a composition needs at least one part", None));
+            return Err(Errors::validation(
+                "a composition needs at least one part",
+                None,
+            ));
         }
         let parsed = parts
             .iter()
             .enumerate()
             .map(|(i, part)| OfferPart::parse(part, &format!("parts[{i}]")))
             .collect::<Outcome<Vec<_>>>()?;
-        let library = self.ctx.templates().library(user, OfferComposer::keys(&parsed)?).await?;
+        let library = self
+            .ctx
+            .templates()
+            .library(user, OfferComposer::keys(&parsed)?)
+            .await?;
         let offer_ids: Vec<Urn> = parsed
             .iter()
             .filter_map(|part| match part {
@@ -93,8 +100,9 @@ impl PolicyCompositionService {
         };
         let composer = OfferComposer::new(&library, &offers);
         let flat = composer.compose(&parsed)?;
-        let odrl: OdrlPolicyInfo = serde_json::from_value(flat)
-            .map_err(|e| Errors::validation(format!("the composition is not valid ODRL: {e}"), None))?;
+        let odrl: OdrlPolicyInfo = serde_json::from_value(flat).map_err(|e| {
+            Errors::validation(format!("the composition is not valid ODRL: {e}"), None)
+        })?;
         Ok(Composed {
             odrl,
             control_points: composer.control_points(&parsed)?.into_iter().collect(),
@@ -104,10 +112,11 @@ impl PolicyCompositionService {
 
     async fn store(&self, user: &UserInfo, target: Target<'_>) -> Outcome<OdrlOffer> {
         let composed = self.build(user, target.parts).await?;
-        let (source_template_id, source_template_version, instantiation_parameters) = match target.source_template {
-            Some((id, version, values)) => (Some(id), Some(version), Some(values)),
-            None => (None, None, None),
-        };
+        let (source_template_id, source_template_version, instantiation_parameters) =
+            match target.source_template {
+                Some((id, version, values)) => (Some(id), Some(version), Some(values)),
+                None => (None, None, None),
+            };
         self.ctx
             .offers()
             .create(
@@ -137,7 +146,11 @@ impl PolicyCompositionService {
 #[async_trait::async_trait]
 impl PolicyCompositionServiceTrait for PolicyCompositionService {
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn compose(&self, user: &UserInfo, request: &NewPolicyCompositionDto) -> Outcome<OdrlOffer> {
+    async fn compose(
+        &self,
+        user: &UserInfo,
+        request: &NewPolicyCompositionDto,
+    ) -> Outcome<OdrlOffer> {
         self.store(
             user,
             Target {
@@ -162,9 +175,16 @@ impl PolicyCompositionServiceTrait for PolicyCompositionService {
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn instantiate(&self, user: &UserInfo, request: &NewPolicyInstantiationDto) -> Outcome<OdrlOffer> {
-        let values: serde_json::Map<String, Value> =
-            request.parameters.iter().map(|(k, v)| (k.clone(), v.to_json())).collect();
+    async fn instantiate(
+        &self,
+        user: &UserInfo,
+        request: &NewPolicyInstantiationDto,
+    ) -> Outcome<OdrlOffer> {
+        let values: serde_json::Map<String, Value> = request
+            .parameters
+            .iter()
+            .map(|(k, v)| (k.clone(), v.to_json()))
+            .collect();
         let parts = [json!({
             "@ref": format!("{}@{}", request.id, request.version),
             "with": values.clone(),
@@ -177,7 +197,11 @@ impl PolicyCompositionServiceTrait for PolicyCompositionService {
                 description: request.description.clone(),
                 visibility: None,
                 parts: &parts,
-                source_template: Some((request.id.clone(), request.version.clone(), Value::Object(values))),
+                source_template: Some((
+                    request.id.clone(),
+                    request.version.clone(),
+                    Value::Object(values),
+                )),
             },
         )
         .await

@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-
 mod consumer_pull;
 mod consumer_push;
 pub mod local;
@@ -28,10 +27,10 @@ use crate::protocols::dsp::entities::context_common::TransferContextConnectorRol
 use crate::protocols::dsp::entities::data_address::{DataAddressDto, EndpointPropertyDto};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use common::dsp_common::data_address::DataAddress;
-use ymir_oauth::Owner;
 use dataplane::{DataplaneAddress, DataplaneContinuation};
 use urn::Urn;
 use ymir_core::errors::Outcome;
+use ymir_oauth::Owner;
 
 /// What the dataplane hooks need about a transfer, whichever side and direction drives it.
 #[derive(Debug)]

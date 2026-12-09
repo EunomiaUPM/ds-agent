@@ -19,22 +19,22 @@
 
 use crate::entities::filters::NegotiationProcessFilter;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
-use crate::setup::context::AppContext;
 use crate::services::negotiation_process::NegotiationProcessServiceTrait;
 use crate::services::negotiation_process::views::NegotiationProcessView;
+use crate::setup::context::AppContext;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::http_tracing::ExtractedHeaders;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Paginated, QuerySpec, Sort};
+use common::routes::negotiation as routes;
 use std::sync::Arc;
 use ymir_core::errors::AppResult;
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Paginated, QuerySpec, Sort};
 use ymir_http::extract::{extract_path_urn, extract_payload};
-use common::routes::negotiation as routes;
+use ymir_http::http_tracing::ExtractedHeaders;
 
 pub type NegotiationProcessQuery = QuerySpec<NegotiationProcessFilter, Sort>;
 
@@ -56,7 +56,10 @@ impl NegotiationAgentProcessesRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::entity::ROOT, get(Self::handle_get_all).post(Self::handle_create))
+            .route(
+                routes::entity::ROOT,
+                get(Self::handle_get_all).post(Self::handle_create),
+            )
             .route(routes::entity::BATCH, post(Self::handle_batch))
             .route(
                 routes::entity::BY_ID,
@@ -64,7 +67,10 @@ impl NegotiationAgentProcessesRouter {
                     .put(Self::handle_edit)
                     .delete(Self::handle_delete),
             )
-            .route(routes::negotiation_processes::KEY, get(Self::handle_get_by_key_id))
+            .route(
+                routes::negotiation_processes::KEY,
+                get(Self::handle_get_by_key_id),
+            )
             .with_state(self)
     }
 
@@ -75,7 +81,11 @@ impl NegotiationAgentProcessesRouter {
         Query(q): Query<NegotiationProcessQuery>,
     ) -> AppResult<(HeaderMap, Json<Paginated<NegotiationProcessView>>)> {
         let (filter, page, sort) = q.into_domain();
-        let result = state.ctx.processes().get_all(&user, &filter, &page, &sort).await?;
+        let result = state
+            .ctx
+            .processes()
+            .get_all(&user, &filter, &page, &sort)
+            .await?;
         let response_headers = headers.response_headers_paged(result.total);
         Ok((response_headers, Json(result)))
     }

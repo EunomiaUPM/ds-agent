@@ -21,12 +21,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use ymir_config::types::HostType;
-use ymir_core::errors::Outcome;
-use ymir_http::routes::fill;
-use ymir_http::PathId;
 use ymir_core::client::ClientExt;
+use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::UserInfo;
 use ymir_core::utils::http_client;
+use ymir_http::routes::fill;
+use ymir_http::PathId;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;

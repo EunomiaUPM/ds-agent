@@ -242,9 +242,11 @@ async fn get_all_propagates_count_repo_error() {
     proc_repo
         .expect_get_all_transfer_processes()
         .returning(|_, _, _, _| Ok(vec![]));
-    proc_repo.expect_count_transfer_processes().returning(|_, _| {
-        Err(TransferProcessRepoErrors::ErrorFetchingTransferProcess(io_err()).into_errors())
-    });
+    proc_repo
+        .expect_count_transfer_processes()
+        .returning(|_, _| {
+            Err(TransferProcessRepoErrors::ErrorFetchingTransferProcess(io_err()).into_errors())
+        });
     let mut id_repo = MockTransferIdentifierRepoTrait::new();
     id_repo
         .expect_get_identifiers_by_batch_process_id()

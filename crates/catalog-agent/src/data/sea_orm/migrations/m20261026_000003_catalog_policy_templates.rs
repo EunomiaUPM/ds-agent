@@ -34,8 +34,16 @@ impl MigrationTrait for Migration {
             .create_table(
                 Table::create()
                     .table(CatalogPolicyTemplates::Table)
-                    .col(ColumnDef::new(CatalogPolicyTemplates::Id).string().not_null())
-                    .col(ColumnDef::new(CatalogPolicyTemplates::Version).string().not_null())
+                    .col(
+                        ColumnDef::new(CatalogPolicyTemplates::Id)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogPolicyTemplates::Version)
+                            .string()
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(CatalogPolicyTemplates::Kind)
                             .string_len(16)
@@ -48,7 +56,11 @@ impl MigrationTrait for Migration {
                             .not_null()
                             .default("[]"),
                     )
-                    .col(ColumnDef::new(CatalogPolicyTemplates::UserId).string().not_null())
+                    .col(
+                        ColumnDef::new(CatalogPolicyTemplates::UserId)
+                            .string()
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(CatalogPolicyTemplates::UserRole)
                             .string_len(255)
@@ -64,10 +76,18 @@ impl MigrationTrait for Migration {
                             .timestamp_with_time_zone()
                             .not_null(),
                     )
-                    .col(ColumnDef::new(CatalogPolicyTemplates::Author).string().not_null())
+                    .col(
+                        ColumnDef::new(CatalogPolicyTemplates::Author)
+                            .string()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(CatalogPolicyTemplates::Title).json_binary())
                     .col(ColumnDef::new(CatalogPolicyTemplates::Description).json_binary())
-                    .col(ColumnDef::new(CatalogPolicyTemplates::Content).json_binary().not_null())
+                    .col(
+                        ColumnDef::new(CatalogPolicyTemplates::Content)
+                            .json_binary()
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(CatalogPolicyTemplates::Parameters)
                             .json_binary()
@@ -87,10 +107,26 @@ impl MigrationTrait for Migration {
             .create_table(
                 Table::create()
                     .table(CatalogPolicyTemplateRefs::Table)
-                    .col(ColumnDef::new(CatalogPolicyTemplateRefs::TemplateId).string().not_null())
-                    .col(ColumnDef::new(CatalogPolicyTemplateRefs::TemplateVersion).string().not_null())
-                    .col(ColumnDef::new(CatalogPolicyTemplateRefs::RefId).string().not_null())
-                    .col(ColumnDef::new(CatalogPolicyTemplateRefs::RefVersion).string().not_null())
+                    .col(
+                        ColumnDef::new(CatalogPolicyTemplateRefs::TemplateId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogPolicyTemplateRefs::TemplateVersion)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogPolicyTemplateRefs::RefId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogPolicyTemplateRefs::RefVersion)
+                            .string()
+                            .not_null(),
+                    )
                     .primary_key(
                         Index::create()
                             .name("pk_catalog_policy_template_refs")
@@ -136,10 +172,18 @@ impl MigrationTrait for Migration {
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         manager
-            .drop_table(Table::drop().table(CatalogPolicyTemplateRefs::Table).to_owned())
+            .drop_table(
+                Table::drop()
+                    .table(CatalogPolicyTemplateRefs::Table)
+                    .to_owned(),
+            )
             .await?;
         manager
-            .drop_table(Table::drop().table(CatalogPolicyTemplates::Table).to_owned())
+            .drop_table(
+                Table::drop()
+                    .table(CatalogPolicyTemplates::Table)
+                    .to_owned(),
+            )
             .await
     }
 }

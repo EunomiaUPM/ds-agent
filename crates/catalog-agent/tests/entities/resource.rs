@@ -28,11 +28,17 @@ fn creation_stamps_the_managed_properties() {
     let dataset = dataset(3, 1);
     let description = dataset.description();
 
-    assert_eq!(description.id(), Some(id(ResourceKind::Dataset, 3).as_str()));
+    assert_eq!(
+        description.id(),
+        Some(id(ResourceKind::Dataset, 3).as_str())
+    );
     assert!(description.has_type(Vocab::DCAT_DATASET));
     assert!(description.has(Vocab::DCT_ISSUED));
     assert!(!description.has(Vocab::DCT_MODIFIED));
-    assert_eq!(description.first_value(Vocab::DCT_IDENTIFIER), Some(id(ResourceKind::Dataset, 3)));
+    assert_eq!(
+        description.first_value(Vocab::DCT_IDENTIFIER),
+        Some(id(ResourceKind::Dataset, 3))
+    );
     assert_eq!(dataset.version(), 1);
     assert_eq!(dataset.etag(), "W/\"1\"");
 }

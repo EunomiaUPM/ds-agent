@@ -226,12 +226,7 @@ impl DataplaneEvents {
 
     fn dataplane_context(
         dataplane: &DataplaneTransferDto,
-    ) -> (
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        EventContext,
-    ) {
+    ) -> (Option<String>, Option<String>, Option<String>, EventContext) {
         let agreement_id = dataplane
             .fields
             .get("agreementId")
@@ -311,10 +306,7 @@ impl DataplaneEvents {
             .to_string()
     }
 
-    fn build_envelope<P: EventPayload>(
-        ctx: &EventContext,
-        payload: &P,
-    ) -> Option<EventEnvelope> {
+    fn build_envelope<P: EventPayload>(ctx: &EventContext, payload: &P) -> Option<EventEnvelope> {
         match payload.into_envelope(ctx, EventSource::for_crate(P::CRATE_NAME)) {
             Ok(env) => Some(env),
             Err(err) => {

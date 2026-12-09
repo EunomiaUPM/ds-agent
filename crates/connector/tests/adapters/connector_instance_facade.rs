@@ -22,10 +22,6 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use axum::Router;
-use ymir_oauth::OwnerScope;
-use ymir_oauth::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
-use ymir_core::types::oauth::{RolePath, UserInfo};
-use ymir_core::types::participants::Visibility;
 use common::config::types::min_known_config::MinKnownConfig;
 use connector::http::connector_instance::ConnectorInstanceRouter;
 use connector::{
@@ -36,6 +32,10 @@ use connector::{
 };
 use urn::Urn;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
+use ymir_oauth::OwnerScope;
 
 const TENANT_A: &str = "tenant-a";
 
@@ -130,12 +130,9 @@ impl ConnectorInstanceServiceTrait for FakeInstances {
 async fn remote_facade(svc: Arc<FakeInstances>) -> ConnectorInstanceRemoteFacade {
     let validator: Arc<dyn OauthTokenValidatorTrait> =
         Arc::new(FixedUserValidator::new(UserInfo::system()));
-    let instances = ConnectorInstanceRouter::new(svc)
-        .router()
-        .route_layer(axum::middleware::from_fn_with_state(
-            validator,
-            ymir_oauth::OauthHttpMiddleware::run,
-        ));
+    let instances = ConnectorInstanceRouter::new(svc).router().route_layer(
+        axum::middleware::from_fn_with_state(validator, ymir_oauth::OauthHttpMiddleware::run),
+    );
     let app = Router::new().nest("/api/v1/connector/instances", instances);
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -155,10 +152,7 @@ async fn remote_facade(svc: Arc<FakeInstances>) -> ConnectorInstanceRemoteFacade
 
 /// Finds by id and by distribution, and a missing instance is `None`.
 async fn assert_contract(facade: &dyn ConnectorInstanceFacadeTrait) {
-    let found = facade
-        .get_instance_by_id(&instance_urn())
-        .await
-        .unwrap();
+    let found = facade.get_instance_by_id(&instance_urn()).await.unwrap();
     assert_eq!(found.map(|i| i.id), Some(instance_urn()));
 
     let by_dist = facade
@@ -168,11 +162,7 @@ async fn assert_contract(facade: &dyn ConnectorInstanceFacadeTrait) {
     assert_eq!(by_dist.map(|i| i.id), Some(instance_urn()));
 
     let missing = Urn::from_str("urn:connector-instance:missing").unwrap();
-    assert!(facade
-        .get_instance_by_id(&missing)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(facade.get_instance_by_id(&missing).await.unwrap().is_none());
 }
 
 /// The local facade finds by id and distribution whoever owns the instance: in-process flows

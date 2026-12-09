@@ -37,9 +37,21 @@ impl MigrationTrait for Migration {
             .create_table(
                 Table::create()
                     .table(CatalogResourceLinks::Table)
-                    .col(ColumnDef::new(CatalogResourceLinks::Subject).string().not_null())
-                    .col(ColumnDef::new(CatalogResourceLinks::Predicate).string().not_null())
-                    .col(ColumnDef::new(CatalogResourceLinks::Object).string().not_null())
+                    .col(
+                        ColumnDef::new(CatalogResourceLinks::Subject)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogResourceLinks::Predicate)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogResourceLinks::Object)
+                            .string()
+                            .not_null(),
+                    )
                     .primary_key(
                         Index::create()
                             .name("pk_catalog_resource_links")

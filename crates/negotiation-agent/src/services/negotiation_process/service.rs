@@ -21,29 +21,29 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use urn::Urn;
+use ymir_core::errors::NotFoundExt;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
-use ymir_core::errors::NotFoundExt;
 use ymir_data::paginated_spec::Cursor;
 use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
-use urn::Urn;
-use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
+use crate::data::repo::negotiation_process::NegotiationProcessRepoTrait;
+use crate::data::repo::negotiation_process_identifier::NegotiationIdentifierRepoTrait;
 use crate::data::sea_orm::orm::negotiation_process::{
     EditNegotiationProcessModel, Model as NegotiationProcessModel, NewNegotiationProcessModel,
 };
 use crate::data::sea_orm::orm::negotiation_process_identifier::{
     EditNegotiationIdentifierModel, NewNegotiationIdentifierModel,
 };
-use crate::data::repo::negotiation_process_identifier::NegotiationIdentifierRepoTrait;
-use crate::data::repo::negotiation_process::NegotiationProcessRepoTrait;
 use crate::entities::filters::NegotiationProcessFilter;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
-use crate::setup::context::AppContext;
-use crate::setup::NegotiationEvents;
 use crate::services::negotiation_process::NegotiationProcessServiceTrait;
 use crate::services::negotiation_process::views::NegotiationProcessView;
+use crate::setup::NegotiationEvents;
+use crate::setup::context::AppContext;
 use events::EventActor;
 
 /// Process service over the context's repos, emitting `negotiations:` events.
@@ -167,11 +167,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
     ) -> Outcome<NegotiationProcessView> {
         let process = self
             .process_repo()
-            .get_negotiation_process_by_key_id(
-                &OwnerScope::seeing(user),
-                key_id,
-                id,
-            )
+            .get_negotiation_process_by_key_id(&OwnerScope::seeing(user), key_id, id)
             .await?
             .or_not_found(id, "negotiation process")?;
 
@@ -305,7 +301,6 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
         id: &Urn,
         cmd: &EditNegotiationProcessDto,
     ) -> Outcome<NegotiationProcessView> {
-
         let edit_model: EditNegotiationProcessModel = cmd.clone().into();
         let updated_process = self
             .process_repo()

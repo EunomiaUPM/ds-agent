@@ -72,14 +72,12 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     ) -> Outcome<Option<DataAddressDto>> {
         let continuation = ctx.continuation();
         if !ctx.is_restart {
-            let dataplane: DataplaneAddress = ctx
-                .dataplane_address()
-                .ok_or_else(|| {
-                    Errors::crazy(
-                        "Dataplane_address required for consumer pull start post",
-                        None,
-                    )
-                })?;
+            let dataplane: DataplaneAddress = ctx.dataplane_address().ok_or_else(|| {
+                Errors::crazy(
+                    "Dataplane_address required for consumer pull start post",
+                    None,
+                )
+            })?;
             let cmd = DataplaneCommand::SetConfiguring((continuation, dataplane));
             mgr.execute_command(cmd).await?;
             return Ok(None);

@@ -76,7 +76,10 @@ impl DataPlaneStrategy for ProviderPullStrategy {
         if let DataplaneCommandResponse::OkWithAddress(address) = res {
             Ok(Some(address.into()))
         } else {
-            Err(Errors::crazy("Data address instance should be defined", None))
+            Err(Errors::crazy(
+                "Data address instance should be defined",
+                None,
+            ))
         }
     }
 

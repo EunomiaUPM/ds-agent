@@ -20,10 +20,10 @@
 
 use std::sync::Arc;
 
-use ymir_module_loader::workers::BackgroundWorker;
 use common::flow::{AutocommitUnitOfWorkFactory, FlowRunner};
 use common::flow::{IdempotencyGuard, InMemoryIdempotencyStore};
 use common::tck::{TckMapping, TckQueue, TckWorker};
+use ymir_module_loader::workers::BackgroundWorker;
 
 use crate::protocols::dsp::services::auto_start::guard::AutoStartGuard;
 use crate::protocols::dsp::services::auto_start::worker::AutoStartWorker;
@@ -57,8 +57,10 @@ impl DspContext {
         let (auto_start, auto_start_jobs) = AutoStartGuard::open();
         let outbound = Self::outbound(&app, guard.as_ref());
         let inbound = Self::inbound(&app, auto_start, guard.as_ref());
-        let mut workers: Vec<Box<dyn BackgroundWorker>> =
-            vec![Box::new(AutoStartWorker::new(auto_start_jobs, outbound.clone()))];
+        let mut workers: Vec<Box<dyn BackgroundWorker>> = vec![Box::new(AutoStartWorker::new(
+            auto_start_jobs,
+            outbound.clone(),
+        ))];
         if let Some(signal_rx) = app.ports.take_dataplane_signals() {
             workers.push(Box::new(DataplaneSignalWorker::new(
                 signal_rx,
@@ -71,7 +73,11 @@ impl DspContext {
                 outbound.clone(),
                 TransferDspPersistence::new(app.clone()),
             ));
-            workers.push(Box::new(TckWorker::new("transfer-tck-scenarios", jobs, player)));
+            workers.push(Box::new(TckWorker::new(
+                "transfer-tck-scenarios",
+                jobs,
+                player,
+            )));
         }
         let ctx = Self {
             persistence: TransferDspPersistence::new(app.clone()),

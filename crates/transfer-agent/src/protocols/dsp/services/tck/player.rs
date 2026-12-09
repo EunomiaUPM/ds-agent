@@ -19,12 +19,12 @@
 
 use std::sync::Arc;
 
-use common::dsp_common::persistence::DspPersistenceTrait;
 use common::dsp_common::DspCaller;
+use common::dsp_common::persistence::DspPersistenceTrait;
 use common::flow::{FlowError, FlowRunner};
-use ymir_core::types::oauth::UserInfo;
 use common::tck::TckPlayerTrait;
 use ymir_core::errors::Errors;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcBody, TransferRpcTyped};
 use crate::protocols::dsp::entities::tck::TckMessage;
@@ -52,9 +52,13 @@ impl TransferTckPlayer {
 #[async_trait::async_trait]
 impl TckPlayerTrait<TckMessage> for TransferTckPlayer {
     async fn send(&self, pid: &str, message: TckMessage) -> Result<(), FlowError> {
-        let process = self.persistence.hydrate_process(pid).await?.ok_or_else(|| {
-            Errors::missing_resource(pid.to_string(), "transfer process not found", None)
-        })?;
+        let process = self
+            .persistence
+            .hydrate_process(pid)
+            .await?
+            .ok_or_else(|| {
+                Errors::missing_resource(pid.to_string(), "transfer process not found", None)
+            })?;
         let body = TransferRpcBody {
             id: Some(process.id().as_urn().to_string()),
             ..TransferRpcBody::default()

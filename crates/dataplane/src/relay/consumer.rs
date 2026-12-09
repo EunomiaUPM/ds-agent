@@ -177,9 +177,11 @@ impl ClientContext for OAuthBearerConsumerContext {
         &self,
         _oauthbearer_config: Option<&str>,
     ) -> Result<OAuthToken, Box<dyn std::error::Error>> {
-        let lifetime_ms = self
-            .expires_at_ms
-            .unwrap_or_else(|| chrono::Utc::now().timestamp_millis().saturating_add(3_600_000));
+        let lifetime_ms = self.expires_at_ms.unwrap_or_else(|| {
+            chrono::Utc::now()
+                .timestamp_millis()
+                .saturating_add(3_600_000)
+        });
         Ok(OAuthToken {
             token: self.token.clone(),
             principal_name: "eunomia-dataplane".to_string(),
@@ -201,7 +203,9 @@ impl RdkafkaConsumerFactory {
         Self
     }
 
-    fn build_client_config(cfg: &KafkaConsumerConfig) -> Outcome<(ClientConfig, Option<OauthTokenInit>)> {
+    fn build_client_config(
+        cfg: &KafkaConsumerConfig,
+    ) -> Outcome<(ClientConfig, Option<OauthTokenInit>)> {
         let mut client_cfg = ClientConfig::new();
         client_cfg
             .set("bootstrap.servers", cfg.bootstrap_servers())
@@ -270,8 +274,16 @@ impl KafkaConsumerSession for RdkafkaStreamSession {
         };
 
         match self {
-            Self::Standard(c) => c.recv().await.map(|m| extract(&m)).map_err(|e| e.to_string()),
-            Self::OAuth(c) => c.recv().await.map(|m| extract(&m)).map_err(|e| e.to_string()),
+            Self::Standard(c) => c
+                .recv()
+                .await
+                .map(|m| extract(&m))
+                .map_err(|e| e.to_string()),
+            Self::OAuth(c) => c
+                .recv()
+                .await
+                .map(|m| extract(&m))
+                .map_err(|e| e.to_string()),
         }
     }
 
@@ -280,12 +292,8 @@ impl KafkaConsumerSession for RdkafkaStreamSession {
         tpl.add_partition_offset(topic, partition, Offset::Offset(offset + 1))
             .map_err(|e| e.to_string())?;
         match self {
-            Self::Standard(c) => c
-                .commit(&tpl, CommitMode::Async)
-                .map_err(|e| e.to_string()),
-            Self::OAuth(c) => c
-                .commit(&tpl, CommitMode::Async)
-                .map_err(|e| e.to_string()),
+            Self::Standard(c) => c.commit(&tpl, CommitMode::Async).map_err(|e| e.to_string()),
+            Self::OAuth(c) => c.commit(&tpl, CommitMode::Async).map_err(|e| e.to_string()),
         }
     }
 }
@@ -357,13 +365,12 @@ impl KafkaConsumerFactory for RdkafkaConsumerFactory {
                 token,
                 expires_at_ms,
             };
-            let consumer: StreamConsumer<OAuthBearerConsumerContext> =
-                client_cfg.create_with_context(ctx).map_err(|e| {
-                    DataplaneError::PubSubRequestFailed {
-                        method: "KAFKA_SUBSCRIBE".to_string(),
-                        url: brokers_label.clone(),
-                        reason: e.to_string(),
-                    }
+            let consumer: StreamConsumer<OAuthBearerConsumerContext> = client_cfg
+                .create_with_context(ctx)
+                .map_err(|e| DataplaneError::PubSubRequestFailed {
+                    method: "KAFKA_SUBSCRIBE".to_string(),
+                    url: brokers_label.clone(),
+                    reason: e.to_string(),
                 })?;
             consumer
                 .subscribe(&[&cfg.topic])

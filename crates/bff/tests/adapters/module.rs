@@ -21,9 +21,9 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use bff::{AppContext, BffModule};
-use ymir_module_loader::service_module::ServiceModuleTrait;
 use ymir_core::client::ClientTrait;
 use ymir_core::utils::http_client;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::support::fixtures::{gateway_config, serve};
 

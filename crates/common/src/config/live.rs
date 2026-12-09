@@ -26,10 +26,10 @@ use ymir_config::traits::VerifyReqConfigTrait;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_vc::VcRequirement;
 
-use crate::config::ApplicationConfig;
 use crate::config::services::traits::TransferConfigTrait;
-use crate::config::types::LegalPersonInfo;
 use crate::config::types::traits::{EntityClientTrait, GaiaConfigTrait};
+use crate::config::types::LegalPersonInfo;
+use crate::config::ApplicationConfig;
 
 /// The monolith's runtime config; the rest of [`ApplicationConfig`] needs a restart.
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -54,7 +54,10 @@ impl AgentLive {
             vcs_requested: ssi.get_requested_vcs().to_vec(),
             class_id: ssi.client_config().class_id.clone(),
             legal_person: ssi.gaia_config().map(|g| g.legal_person.clone()),
-            proxy_max_retries: config.transfer().map(|t| t.proxy_max_retries()).unwrap_or(0),
+            proxy_max_retries: config
+                .transfer()
+                .map(|t| t.proxy_max_retries())
+                .unwrap_or(0),
         })
     }
 

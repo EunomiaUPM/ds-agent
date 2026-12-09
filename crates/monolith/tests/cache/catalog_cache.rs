@@ -36,11 +36,19 @@ async fn invalidation_moves_the_generation() {
     let key = ProjectionKey::of("dcat3", &root, "public", before);
     cache.put_projection(&key, &json!({"@graph": []})).await;
 
-    assert_eq!(cache.get_projection(&key).await, Some(json!({"@graph": []})));
+    assert_eq!(
+        cache.get_projection(&key).await,
+        Some(json!({"@graph": []}))
+    );
     cache.invalidate().await;
     let after = cache.generation().await;
     assert!(after > before);
-    assert_eq!(cache.get_projection(&ProjectionKey::of("dcat3", &root, "public", after)).await, None);
+    assert_eq!(
+        cache
+            .get_projection(&ProjectionKey::of("dcat3", &root, "public", after))
+            .await,
+        None
+    );
 }
 
 /// A peer's catalog is kept per user and peer, as it was sent.
@@ -51,8 +59,14 @@ async fn peer_catalogs_are_kept_per_user() {
     let peer = format!("did:web:{}.example", Uuid::new_v4().simple());
     let catalog = json!({"@type": "Catalog", "dataset": [{"@id": "urn:dataset:1"}]});
 
-    cache.put_peer_catalog("ana", &peer, &catalog).await.unwrap();
+    cache
+        .put_peer_catalog("ana", &peer, &catalog)
+        .await
+        .unwrap();
 
-    assert_eq!(cache.get_peer_catalog("ana", &peer).await.unwrap(), Some(catalog));
+    assert_eq!(
+        cache.get_peer_catalog("ana", &peer).await.unwrap(),
+        Some(catalog)
+    );
     assert_eq!(cache.get_peer_catalog("bob", &peer).await.unwrap(), None);
 }

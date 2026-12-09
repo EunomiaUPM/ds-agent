@@ -18,14 +18,14 @@
 //! Message repository.
 
 use crate::data::sea_orm::orm::negotiation_message;
-use ymir_oauth::{Owner, OwnerScope};
 use crate::data::sea_orm::orm::negotiation_message::NewNegotiationMessageModel;
 use crate::entities::filters::NegotiationMessageFilter;
-use ymir_data::paginated_spec::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_core::errors::RepoIntoErrors;
+use ymir_data::paginated_spec::{Page, Sort};
+use ymir_oauth::{Owner, OwnerScope};
 
 /// Persistence of negotiation messages, within the owner scope each call gives.
 #[mockall::automock]
@@ -65,11 +65,7 @@ pub trait NegotiationMessageRepoTrait: Send + Sync {
     ) -> Outcome<negotiation_message::Model>;
 
     /// Returns the owner of the removed record.
-    async fn delete_negotiation_message(
-        &self,
-        scope: &OwnerScope,
-        id: &Urn,
-    ) -> Outcome<Owner>;
+    async fn delete_negotiation_message(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner>;
 }
 
 /// Failures of the message repository, mapped onto `Errors`.

@@ -50,7 +50,10 @@ impl<'a> CompositionResolver<'a> {
 
     /// The references written directly in the content, with where each sits; a reference or an
     /// `@include` out of place fails.
-    pub fn references(kind: PolicyTemplateKind, content: &Value) -> Outcome<Vec<(TemplateRef, Slot)>> {
+    pub fn references(
+        kind: PolicyTemplateKind,
+        content: &Value,
+    ) -> Outcome<Vec<(TemplateRef, Slot)>> {
         let mut found = Vec::new();
         Self::walk(kind, content, &mut |reference, slot, _| {
             found.push((reference.clone(), slot));
@@ -80,16 +83,17 @@ impl<'a> CompositionResolver<'a> {
                 let forwarded = value.as_str().and_then(Placeholder::name);
                 if let Some(parent) = forwarded.filter(|p| !parameters.contains_key(*p)) {
                     return Err(Errors::validation(
-                        format!("'{parent}' bound to {} is not a parameter of this template", reference.name()),
+                        format!(
+                            "'{parent}' bound to {} is not a parameter of this template",
+                            reference.name()
+                        ),
                         None,
                     ));
                 }
             }
-            if let Some((name, _)) = child
-                .parameters
-                .iter()
-                .find(|(name, def)| def.default_value.is_none() && !reference.with.contains_key(*name))
-            {
+            if let Some((name, _)) = child.parameters.iter().find(|(name, def)| {
+                def.default_value.is_none() && !reference.with.contains_key(*name)
+            }) {
                 return Err(Errors::validation(
                     format!("{} needs '{name}' bound in {WITH}", reference.name()),
                     None,
@@ -107,13 +111,20 @@ impl<'a> CompositionResolver<'a> {
 
     /// The template's content filled with `values` (already resolved with
     /// [`PolicyTemplateDto::resolve_values`]) and every reference replaced by its expansion.
-    pub fn expand(&self, template: &PolicyTemplateDto, values: &HashMap<String, Value>) -> Outcome<Value> {
+    pub fn expand(
+        &self,
+        template: &PolicyTemplateDto,
+        values: &HashMap<String, Value>,
+    ) -> Outcome<Value> {
         let mut stack = vec![template.reference()];
         self.expand_content(template.kind, &template.content, values, &mut stack)
     }
 
     /// What a reference with literal values flattens to, and the template it names.
-    pub fn expand_reference(&self, reference: &TemplateRef) -> Outcome<(&'a PolicyTemplateDto, Value)> {
+    pub fn expand_reference(
+        &self,
+        reference: &TemplateRef,
+    ) -> Outcome<(&'a PolicyTemplateDto, Value)> {
         let template = self.library.get(reference)?;
         let values = template.resolve_values(&reference.with)?;
         Ok((template, self.expand(template, &values)?))
@@ -122,7 +133,12 @@ impl<'a> CompositionResolver<'a> {
     /// Content of an ad hoc policy (no parameters of its own) with its references expanded.
     pub fn expand_policy(&self, content: &Value) -> Outcome<Value> {
         let mut stack = Vec::new();
-        self.expand_content(PolicyTemplateKind::Policy, content, &HashMap::new(), &mut stack)
+        self.expand_content(
+            PolicyTemplateKind::Policy,
+            content,
+            &HashMap::new(),
+            &mut stack,
+        )
     }
 
     fn expand_content(
@@ -137,7 +153,10 @@ impl<'a> CompositionResolver<'a> {
         Self::walk(kind, &filled, &mut |reference, slot, path| {
             let child = self.child(reference, slot)?;
             if stack.contains(&reference.name()) {
-                return Err(Errors::validation(format!("{path}: {} references itself", reference.name()), None));
+                return Err(Errors::validation(
+                    format!("{path}: {} references itself", reference.name()),
+                    None,
+                ));
             }
             if stack.len() > Self::MAX_DEPTH {
                 return Err(Errors::validation(
@@ -162,7 +181,12 @@ impl<'a> CompositionResolver<'a> {
         let child = self.library.get(reference)?;
         if child.kind != slot.kind() {
             return Err(Errors::validation(
-                format!("{} is a {}, but a {} goes here", reference.name(), child.kind, slot.kind()),
+                format!(
+                    "{} is a {}, but a {} goes here",
+                    reference.name(),
+                    child.kind,
+                    slot.kind()
+                ),
                 None,
             ));
         }
@@ -223,7 +247,8 @@ impl<'a> CompositionResolver<'a> {
             } else if key == INCLUDE {
                 for (i, item) in Self::array(value, &at)?.iter().enumerate() {
                     let item_path = format!("{at}[{i}]");
-                    let reference = TemplateRef::parse(Self::object(item, &item_path)?, &[], &item_path)?;
+                    let reference =
+                        TemplateRef::parse(Self::object(item, &item_path)?, &[], &item_path)?;
                     included.push(on_ref(&reference, Slot::Include, &item_path)?);
                 }
             } else {
@@ -255,15 +280,28 @@ impl<'a> CompositionResolver<'a> {
             ));
         };
         let Some(list) = RULE_LISTS.iter().find(|l| *l == key) else {
-            return Err(Errors::validation(format!("content: '{key}' is not a rule list"), None));
+            return Err(Errors::validation(
+                format!("content: '{key}' is not a rule list"),
+                None,
+            ));
         };
-        let rule = Self::walk_rule(&object[key.as_str()], list, &format!("content.{key}"), on_ref)?;
+        let rule = Self::walk_rule(
+            &object[key.as_str()],
+            list,
+            &format!("content.{key}"),
+            on_ref,
+        )?;
         let mut out = Map::new();
         out.insert(key.clone(), rule);
         Ok(Value::Object(out))
     }
 
-    fn walk_rule(rule: &Value, list: &'static str, path: &str, on_ref: &mut OnRef<'_>) -> Outcome<Value> {
+    fn walk_rule(
+        rule: &Value,
+        list: &'static str,
+        path: &str,
+        on_ref: &mut OnRef<'_>,
+    ) -> Outcome<Value> {
         if TemplateRef::is_ref(rule) {
             let reference = TemplateRef::parse(Self::object(rule, path)?, &[], path)?;
             return on_ref(&reference, Slot::Rule(list), path);
@@ -317,7 +355,9 @@ impl<'a> CompositionResolver<'a> {
         Self::array(value, path)?
             .iter()
             .enumerate()
-            .map(|(i, constraint)| Self::walk_constraint(constraint, &format!("{path}[{i}]"), on_ref))
+            .map(|(i, constraint)| {
+                Self::walk_constraint(constraint, &format!("{path}[{i}]"), on_ref)
+            })
             .collect::<Outcome<Vec<_>>>()
             .map(Value::Array)
     }
@@ -347,9 +387,14 @@ impl<'a> CompositionResolver<'a> {
         match value {
             Value::Object(object) => {
                 if let Some(key) = [REF, INCLUDE].into_iter().find(|k| object.contains_key(*k)) {
-                    return Err(Errors::validation(format!("{path}: {key} cannot go here"), None));
+                    return Err(Errors::validation(
+                        format!("{path}: {key} cannot go here"),
+                        None,
+                    ));
                 }
-                object.iter().try_for_each(|(k, v)| Self::forbid_refs(v, &format!("{path}.{k}")))
+                object
+                    .iter()
+                    .try_for_each(|(k, v)| Self::forbid_refs(v, &format!("{path}.{k}")))
             }
             Value::Array(items) => items
                 .iter()

@@ -23,8 +23,8 @@ use common::rdf::JsonLd;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use urn::Urn;
-use ymir_oauth::Owner;
 use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 use crate::entities::graph::ResourceGraph;
 use crate::entities::odrl_offer::CatalogEntityTypes;

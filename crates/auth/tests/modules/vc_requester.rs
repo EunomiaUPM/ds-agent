@@ -22,9 +22,9 @@ use std::sync::{Arc, Mutex};
 use auth::modules::VcRequesterModule;
 use auth::types::response::VcWhatResponse;
 use common::test_utils::scopes::TestUsers;
-use ymir_gnap::GrantStatus;
 use ymir_core::types::oauth::UserInfo;
 use ymir_core::types::participants::ParticipantType;
+use ymir_gnap::GrantStatus;
 use ymir_wallet_client::types::OidcUri;
 
 use crate::support::builders::{
@@ -48,7 +48,12 @@ fn request(d: &mut Doubles, auto: bool, what: VcWhatResponse) -> Arc<Mutex<Vec<G
         .expect_build_interaction_plan()
         .returning(|id, _| sent_interaction_plan(id));
     d.repos.sent_grant.expect_create().returning(move |plan| {
-        Ok(vc_request(&plan.user_id, plan.role.as_str(), &plan.id, auto))
+        Ok(vc_request(
+            &plan.user_id,
+            plan.role.as_str(),
+            &plan.id,
+            auto,
+        ))
     });
     d.repos
         .sent_interaction
@@ -104,7 +109,9 @@ async fn automatic_issuance_redeems_and_stores_the_authority() {
     d.repos
         .participant_relation
         .expect_force_update()
-        .withf(|relation| relation.user_id == "ana" && relation.participant_id == "did:web:authority")
+        .withf(|relation| {
+            relation.user_id == "ana" && relation.participant_id == "did:web:authority"
+        })
         .times(1)
         .returning(Ok);
 
@@ -162,7 +169,10 @@ async fn root_redeems_any_offer() {
         .sent_grant
         .expect_get_by_id()
         .returning(|id| Ok(vc_request("bea", "/admin/upm", id, false)));
-    d.wallet.expect_process_oid4vci().times(1).returning(|_| Ok(()));
+    d.wallet
+        .expect_process_oid4vci()
+        .times(1)
+        .returning(|_| Ok(()));
     d.repos.sent_grant.expect_update().returning(Ok);
     d.vc_requester
         .expect_build_authority_plan()

@@ -81,7 +81,10 @@ async fn a_termination_body_reads_back() {
     );
     let typed =
         NegotiationRpcTyped::from_rdf(NegotiationRpcRdf::from_raw(raw).await.unwrap()).unwrap();
-    assert_eq!(typed.process_id(), Some("urn:negotiation-process:5c1a7a2e-0000-4000-8000-000000000001"));
+    assert_eq!(
+        typed.process_id(),
+        Some("urn:negotiation-process:5c1a7a2e-0000-4000-8000-000000000001")
+    );
     assert_eq!(typed.body.code.as_deref(), Some("stop"));
     assert_eq!(typed.body.reason, Some(vec!["no deal".to_string()]));
 }

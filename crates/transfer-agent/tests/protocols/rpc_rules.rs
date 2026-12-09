@@ -18,7 +18,11 @@
 //! Outbound transfer rules: what the RPC body needs, what each role may send and to whom.
 
 use common::dsp_common::odrl::OdrlAgreement;
+use serde_json::json;
 use transfer_agent::entities::protocol::TransferRole::{Consumer, Provider, Relay};
+use transfer_agent::protocols::dsp::entities::context_rpc::{
+    TransferRpcBody, TransferRpcRaw, TransferRpcRdf, TransferRpcTyped,
+};
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType::{
     TransferRequestMessage, TransferStartMessage, TransferTerminationMessage,
@@ -30,10 +34,6 @@ use transfer_agent::protocols::dsp::entities::state_metadata::TransferDSPStateAt
     ByConsumer, ByProvider, OnRequest,
 };
 use transfer_agent::protocols::dsp::services::validator::TransferRpcRules;
-use serde_json::json;
-use transfer_agent::protocols::dsp::entities::context_rpc::{
-    TransferRpcBody, TransferRpcRaw, TransferRpcRdf, TransferRpcTyped,
-};
 use transfer_agent::protocols::dsp::services::validator::TransferRules;
 
 async fn typed(route: TransferDSPMessageType, body: TransferRpcBody) -> TransferRpcTyped {
@@ -54,9 +54,11 @@ async fn an_empty_request_reports_every_missing_field() {
 #[tokio::test]
 async fn a_state_change_needs_a_process_id() {
     let without = typed(TransferTerminationMessage, TransferRpcBody::default()).await;
-    assert!(TransferRpcRules::input_rules()
-        .validate(&TransferTerminationMessage, &without)
-        .is_err());
+    assert!(
+        TransferRpcRules::input_rules()
+            .validate(&TransferTerminationMessage, &without)
+            .is_err()
+    );
     let with = typed(
         TransferTerminationMessage,
         TransferRpcBody {
@@ -65,9 +67,11 @@ async fn a_state_change_needs_a_process_id() {
         },
     )
     .await;
-    assert!(TransferRpcRules::input_rules()
-        .validate(&TransferTerminationMessage, &with)
-        .is_ok());
+    assert!(
+        TransferRpcRules::input_rules()
+            .validate(&TransferTerminationMessage, &with)
+            .is_ok()
+    );
 }
 
 /// A body typed as another RPC than the route's is rejected by a shape rule.

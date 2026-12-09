@@ -16,12 +16,12 @@
  */
 
 use sea_orm::ActiveValue::Set;
-use ymir_oauth::Owner;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use sea_orm::entity::prelude::*;
 use urn::Urn;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 use crate::entities::transfer_process_identifier::TransferProcessIdentifier;
 use ymir_core::utils::parse_urn;

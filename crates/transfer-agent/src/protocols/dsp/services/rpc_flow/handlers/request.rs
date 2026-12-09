@@ -18,21 +18,21 @@
 //! `TransferRequestMessage` sent (DSP 9.2.1): the provider accepted it, so our consumer process
 //! is stored with both pids.
 
+use common::dsp_common::persistence::{DspPersistenceTrait, RecordedMessage};
 use std::collections::HashMap;
 use std::str::FromStr;
-use common::dsp_common::persistence::{DspPersistenceTrait, RecordedMessage};
 
-use ymir_core::types::oauth::UserInfo;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use url::Url;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::{ParticipantId, TransferProcessId};
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{
-    ProtocolId, ProtocolState, StateMetadata, TransferRole, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata, TransferRole,
 };
 use crate::entities::transfer_message::Direction;
 use crate::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;

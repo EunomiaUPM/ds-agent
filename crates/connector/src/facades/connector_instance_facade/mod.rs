@@ -30,10 +30,7 @@ pub mod remote;
 pub trait ConnectorInstanceFacadeTrait: Send + Sync {
     /// Instance `id`, or `None`. In-process flows that already know which instance they want:
     /// no owner is checked.
-    async fn get_instance_by_id(
-        &self,
-        id: &Urn,
-    ) -> Outcome<Option<ConnectorInstanceDto>>;
+    async fn get_instance_by_id(&self, id: &Urn) -> Outcome<Option<ConnectorInstanceDto>>;
 
     /// Instance linked to the distribution, or `None`; no owner is checked either.
     async fn get_instance_by_distribution(

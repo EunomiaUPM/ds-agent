@@ -82,10 +82,11 @@ async fn get_one_foreign_tenant_returns_not_found() {
         .returning(|_, _| Ok(None));
 
     let svc = make_service(agreement_repo);
-    assert!(svc
-        .get_one(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
-        .await
-        .is_err());
+    assert!(
+        svc.get_one(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
+            .await
+            .is_err()
+    );
 }
 
 /// Narrowing a listing to another user stays within what the caller sees.
@@ -132,10 +133,11 @@ async fn edit_foreign_tenant_returns_not_found_without_mutating() {
     let cmd = EditAgreementDto {
         state: Some("FINALIZED".to_string()),
     };
-    assert!(svc
-        .edit(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id, &cmd)
-        .await
-        .is_err());
+    assert!(
+        svc.edit(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id, &cmd)
+            .await
+            .is_err()
+    );
 }
 
 /// Deleting a record of another tenant is not found.
@@ -151,10 +153,11 @@ async fn delete_foreign_tenant_returns_not_found() {
         .returning(|_, _| Err(AgreementRepoErrors::AgreementNotFound.into_errors()));
 
     let svc = make_service(agreement_repo);
-    assert!(svc
-        .delete(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
-        .await
-        .is_err());
+    assert!(
+        svc.delete(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
+            .await
+            .is_err()
+    );
 }
 
 /// A batch read only returns records of the caller's tenant.

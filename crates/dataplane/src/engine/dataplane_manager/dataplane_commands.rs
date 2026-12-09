@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::config::live::AgentLive;
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactoryTrait;
 use crate::engine::dataplane_manager::dataplane_runtime::{
@@ -26,15 +25,16 @@ use crate::errors::DataplaneError;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::signals::{DataplaneSignal, DataplaneSignalSender};
 use crate::DataplaneAddress;
+use common::config::live::AgentLive;
 use common::config::services::traits::TransferConfigTrait;
 use common::config::services::TransferConfig;
-use ymir_oauth::Owner;
 use connector::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait, TransferLifetime};
 use keystore::SecretStore;
 use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::Outcome;
+use ymir_oauth::Owner;
 
 /// Command the control plane sends to move a dataplane process through its states.
 #[allow(clippy::large_enum_variant)]
@@ -188,10 +188,13 @@ pub trait DataplaneCommandStateMachine: Send + Sync {
         let delivery_policy = match context.connector_instance() {
             Some(connector) => {
                 let lifetime = connector.interaction.lifetime();
-                let max_retries = connector.interaction.max_retries().unwrap_or(match lifetime {
-                    TransferLifetime::Finite => 0,
-                    TransferLifetime::Infinite => default_retries,
-                });
+                let max_retries = connector
+                    .interaction
+                    .max_retries()
+                    .unwrap_or(match lifetime {
+                        TransferLifetime::Finite => 0,
+                        TransferLifetime::Infinite => default_retries,
+                    });
                 DeliveryPolicy {
                     lifetime,
                     max_retries,
@@ -306,12 +309,10 @@ pub trait DataplaneCommandStateMachine: Send + Sync {
     ) -> Outcome<Option<serde_json::Value>> {
         if let (Some(runtime), Some(store)) = (context.runtime(), self.secret_store()) {
             let transfer_id = context.dataplane_process().inner.id.clone();
-            let exported = RuntimeSecretVault::new(
-                store.as_ref(),
-                &context.dataplane_process().inner.user_id,
-            )
-            .export(runtime, &transfer_id)
-            .await?;
+            let exported =
+                RuntimeSecretVault::new(store.as_ref(), &context.dataplane_process().inner.user_id)
+                    .export(runtime, &transfer_id)
+                    .await?;
             let value = serde_json::to_value(&exported).map_err(|e| {
                 DataplaneError::RuntimeSerializationFailed {
                     reason: e.to_string(),
@@ -482,7 +483,10 @@ pub trait DataplaneCommandStateMachine: Send + Sync {
                 "Unsubscribing push delivery (handler={}); {r}",
                 self.handler_name()
             ),
-            None => format!("Unsubscribing push delivery (handler={})", self.handler_name()),
+            None => format!(
+                "Unsubscribing push delivery (handler={})",
+                self.handler_name()
+            ),
         };
         let dataplane_urn = Urn::from_str(&context.dataplane_process().inner.id)?;
         let dataplane_process = self
@@ -593,12 +597,10 @@ pub trait DataplaneCommandStateMachine: Send + Sync {
         context.set_dataplane_process(dataplane_process);
         if let Some(store) = self.secret_store() {
             let transfer_id = context.dataplane_process().inner.id.clone();
-            let _ = RuntimeSecretVault::new(
-                store.as_ref(),
-                &context.dataplane_process().inner.user_id,
-            )
-            .cleanup(&transfer_id)
-            .await;
+            let _ =
+                RuntimeSecretVault::new(store.as_ref(), &context.dataplane_process().inner.user_id)
+                    .cleanup(&transfer_id)
+                    .await;
         }
         Ok(context)
     }

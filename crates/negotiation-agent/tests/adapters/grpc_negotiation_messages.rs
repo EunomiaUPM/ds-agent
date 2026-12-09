@@ -18,9 +18,6 @@
 //! NegotiationAgentMessagesGrpc: auth, parsing, by-process paging and nested offer and
 //! agreement.
 
-
-use ymir_core::errors::ResourceError;
-use ymir_data::paginated_spec::Paginated;
 use common::test_utils::grpc::GrpcRequests;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_messages_service_server::NegotiationAgentMessagesService;
 use negotiation_agent::grpc::api::negotiation_agent::{
@@ -32,6 +29,8 @@ use negotiation_agent::services::negotiation_message::MockNegotiationMessageServ
 use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
 use serde_json::json;
 use tonic::Code;
+use ymir_core::errors::ResourceError;
+use ymir_data::paginated_spec::Paginated;
 
 use crate::support::context::TestContext;
 use crate::support::fixtures::{message_row, urn};

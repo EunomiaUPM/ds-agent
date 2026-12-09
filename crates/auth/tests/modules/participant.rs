@@ -99,10 +99,13 @@ async fn adding_stores_the_participant_and_the_users_relation() {
 #[tokio::test]
 async fn participant_not_seen_is_not_found() {
     let mut d = Doubles::default();
-    d.repos
-        .participant
-        .expect_get_visible()
-        .returning(|_, id| Err(ymir_core::errors::Errors::missing_resource(id, "not found", None)));
+    d.repos.participant.expect_get_visible().returning(|_, id| {
+        Err(ymir_core::errors::Errors::missing_resource(
+            id,
+            "not found",
+            None,
+        ))
+    });
 
     let result = ParticipantModule::get_by_id(
         &d.core(),

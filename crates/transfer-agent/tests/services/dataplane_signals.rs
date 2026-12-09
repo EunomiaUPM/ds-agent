@@ -32,7 +32,7 @@ use common::facades::negotiation::MockNegotiationFacadeTrait;
 use common::test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::{DataplaneSignal, DataplaneSignalSender};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use transfer_agent::data::repo::transfer_message::MockTransferMessageRepoTrait;
@@ -41,13 +41,13 @@ use transfer_agent::data::repo::transfer_process_identifier::MockTransferIdentif
 use transfer_agent::entities::ids::{MessageId, ParticipantId, TransferProcessId};
 use transfer_agent::entities::message_envelope::MessageEnvelope;
 use transfer_agent::entities::protocol::{
-    ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata, TransferCorrelation,
-    TransferDirection, TransferRole, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolMessageType, ProtocolState,
+    StateMetadata, TransferCorrelation, TransferDirection, TransferRole,
 };
 use transfer_agent::entities::transfer_message::Direction;
 use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::protocols::dsp::entities::context_common::{
-    TransferContextConnectorRole, TransferContextProcessSlot, DIRECTION_PROPERTY,
+    DIRECTION_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
 };
 use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspDomain, TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,
@@ -63,15 +63,18 @@ use transfer_agent::services::transfer_message::views::TransferMessageView;
 use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
 use transfer_agent::services::transfer_process::views::TransferProcessView;
 use urn::Urn;
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_core::errors::Errors;
 use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;
+use ymir_module_loader::workers::BackgroundWorker;
 
 use crate::support::context::TestContext;
 
 fn sample_urn(suffix: u32) -> Urn {
-    Urn::from_str(&format!("urn:uuid:{suffix:08x}-0000-4000-8000-000000000000")).unwrap()
+    Urn::from_str(&format!(
+        "urn:uuid:{suffix:08x}-0000-4000-8000-000000000000"
+    ))
+    .unwrap()
 }
 
 fn sample_agreement(id: Urn) -> OdrlAgreement {
@@ -126,9 +129,7 @@ fn dummy_process_view(process: &TransferProcess) -> TransferProcessView {
 fn dummy_message_view(process_urn: Urn) -> TransferMessageView {
     let owner = TestUsers::owner("tenant-1");
     TransferMessageView {
-        id: MessageId::new(
-            Urn::from_str("urn:uuid:99999999-9999-4999-8999-999999999999").unwrap(),
-        ),
+        id: MessageId::new(Urn::from_str("urn:uuid:99999999-9999-4999-8999-999999999999").unwrap()),
         transfer_process_id: TransferProcessId::new(process_urn),
         user_id: owner.user_id,
         user_role: owner.role,
@@ -356,10 +357,7 @@ async fn failed_signal_forces_local_termination_and_dataplane_cleanup_when_peer_
         .times(1)
         .withf(|_, _, cmd| {
             cmd.state.as_ref().map(|s| s.0.as_str()) == Some("TERMINATED")
-                && cmd
-                    .state_metadata
-                    .as_ref()
-                    .and_then(|m| m.code.as_deref())
+                && cmd.state_metadata.as_ref().and_then(|m| m.code.as_deref())
                     == Some("DATAPLANE_MAX_RETRIES_EXCEEDED")
         })
         .returning(move |_, _, _| Ok(dummy_process_view(&terminated_view_proc)));

@@ -18,10 +18,10 @@
 //! The inbound flow's load step: the process, agreement, connector, role and direction a
 //! typed message refers to.
 
+use common::dsp_common::DspCaller;
+use common::dsp_common::persistence::DspPersistenceTrait;
 use std::str::FromStr;
 use std::sync::Arc;
-use common::dsp_common::persistence::DspPersistenceTrait;
-use common::dsp_common::DspCaller;
 
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -29,7 +29,7 @@ use ymir_core::errors::{BadFormat, Errors, Outcome};
 use crate::entities::protocol::{TransferDirection, TransferRole};
 use crate::entities::transfer_process::TransferProcess;
 use crate::protocols::dsp::entities::context_common::{
-    TransferContextConnectorRole, TransferContextProcessSlot, DIRECTION_PROPERTY,
+    DIRECTION_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
 };
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;

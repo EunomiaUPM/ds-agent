@@ -43,14 +43,19 @@ async fn dataset_body_is_read_with_languages_and_catalog() {
     assert_eq!(read.kind, ResourceKind::Dataset);
     assert_eq!(read.id.unwrap().to_string(), "urn:dataset:1");
     assert_eq!(read.parent.unwrap().to_string(), "urn:catalog:1");
-    assert_eq!(read.description.text(Vocab::DCT_TITLE, &["es"]).as_deref(), Some("Lecturas"));
+    assert_eq!(
+        read.description.text(Vocab::DCT_TITLE, &["es"]).as_deref(),
+        Some("Lecturas")
+    );
     assert_eq!(read.description.count(Vocab::DCAT_KEYWORD), 2);
 }
 
 /// A body without `@context` is read in the catalog context.
 #[tokio::test]
 async fn body_without_context_assumes_the_catalog_context() {
-    let read = AdminDocument::read(json!({"@type": "Agent", "name": "ACME"})).await.unwrap();
+    let read = AdminDocument::read(json!({"@type": "Agent", "name": "ACME"}))
+        .await
+        .unwrap();
 
     assert_eq!(read.kind, ResourceKind::Agent);
     assert!(read.description.has(Vocab::FOAF_NAME));
@@ -75,20 +80,31 @@ async fn managed_dates_are_dropped() {
 /// A language code is a literal for `language`; elsewhere a relative IRI is refused.
 #[tokio::test]
 async fn bare_language_codes_are_kept_and_relative_iris_refused() {
-    let read = AdminDocument::read(json!({"@context": EUNOMIA_CATALOG_CONTEXT_URL, "@type": "Dataset", "language": ["en"]})).await.unwrap();
+    let read = AdminDocument::read(
+        json!({"@context": EUNOMIA_CATALOG_CONTEXT_URL, "@type": "Dataset", "language": ["en"]}),
+    )
+    .await
+    .unwrap();
     assert!(matches!(
         read.description.terms(Vocab::DCT_LANGUAGE).first(),
         Some(Term::Literal(l)) if l.lexical() == "en"
     ));
 
-    let refused = AdminDocument::read(json!({"@context": EUNOMIA_CATALOG_CONTEXT_URL, "@type": "Dataset", "theme": ["ENER"]})).await;
+    let refused = AdminDocument::read(
+        json!({"@context": EUNOMIA_CATALOG_CONTEXT_URL, "@type": "Dataset", "theme": ["ENER"]}),
+    )
+    .await;
     assert!(refused.is_err());
 }
 
 /// A body with no known class, two resources or a non-URN id is malformed.
 #[tokio::test]
 async fn bodies_that_name_no_single_resource_are_malformed() {
-    assert!(AdminDocument::read(json!({"@context": EUNOMIA_CATALOG_CONTEXT_URL, "title": "x"})).await.is_err());
+    assert!(
+        AdminDocument::read(json!({"@context": EUNOMIA_CATALOG_CONTEXT_URL, "title": "x"}))
+            .await
+            .is_err()
+    );
     assert!(AdminDocument::read(json!({"@context": EUNOMIA_CATALOG_CONTEXT_URL, "@type": "Dataset", "@id": "https://example.org/d"}))
         .await
         .is_err());
@@ -116,9 +132,18 @@ async fn embedded_resources_become_references() {
 #[tokio::test]
 async fn rendered_resource_reads_back_the_same() {
     let mut description = titled("Readings");
-    description.push(Vocab::DCT_TITLE, json!({"@value": "Lecturas", "@language": "es"}));
-    description.put(Vocab::DCAT_THEME, vec![json!({"@id": "http://publications.europa.eu/resource/authority/data-theme/ENER"})]);
-    description.put("https://example.org/ns#extension", vec![json!({"@value": "kept"})]);
+    description.push(
+        Vocab::DCT_TITLE,
+        json!({"@value": "Lecturas", "@language": "es"}),
+    );
+    description.put(
+        Vocab::DCAT_THEME,
+        vec![json!({"@id": "http://publications.europa.eu/resource/authority/data-theme/ENER"})],
+    );
+    description.put(
+        "https://example.org/ns#extension",
+        vec![json!({"@value": "kept"})],
+    );
     let stored = resource(ResourceKind::Dataset, 7, Some(1), None, description);
 
     let rendered = AdminDocument::render(&stored);
@@ -126,7 +151,10 @@ async fn rendered_resource_reads_back_the_same() {
     let read = AdminDocument::read(rendered).await.unwrap();
 
     assert_eq!(read.id.as_ref(), Some(stored.id()));
-    assert_eq!(read.parent.unwrap().to_string(), id(ResourceKind::Catalog, 1));
+    assert_eq!(
+        read.parent.unwrap().to_string(),
+        id(ResourceKind::Catalog, 1)
+    );
     let mut expected = stored.description().clone();
     for managed in Vocab::MANAGED {
         expected.remove(managed);
@@ -134,8 +162,14 @@ async fn rendered_resource_reads_back_the_same() {
     expected.remove("@id");
     let mut got = read.description.clone();
     got.remove("@id");
-    assert_eq!(got.as_map().get(Vocab::DCT_TITLE), expected.as_map().get(Vocab::DCT_TITLE));
-    assert_eq!(got.as_map().get(Vocab::DCAT_THEME), expected.as_map().get(Vocab::DCAT_THEME));
+    assert_eq!(
+        got.as_map().get(Vocab::DCT_TITLE),
+        expected.as_map().get(Vocab::DCT_TITLE)
+    );
+    assert_eq!(
+        got.as_map().get(Vocab::DCAT_THEME),
+        expected.as_map().get(Vocab::DCAT_THEME)
+    );
     assert_eq!(
         got.as_map().get("https://example.org/ns#extension"),
         expected.as_map().get("https://example.org/ns#extension")
@@ -149,5 +183,8 @@ async fn distribution_format_renders_as_written() {
 
     assert_eq!(rendered["format"], "http+pull");
     assert_eq!(rendered["ofDataset"], id(ResourceKind::Dataset, 3));
-    assert_eq!(rendered["accessService"], json!([id(ResourceKind::DataService, 2)]));
+    assert_eq!(
+        rendered["accessService"],
+        json!([id(ResourceKind::DataService, 2)])
+    );
 }

@@ -26,12 +26,12 @@ use std::fmt::Display;
 
 use common::dsp_common::odrl::OdrlPolicyInfo;
 use common::rdf::JsonLd;
-use ymir_oauth::Owner;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 use crate::entities::commands::NewPolicyTemplateCommand;
 use crate::entities::policy_instantiation::validators::ValidatorFactory;
@@ -186,7 +186,10 @@ impl PolicyTemplateDto {
 
     /// The values the content is filled with: the given ones over the defaults, each checked
     /// against its definition. Unknown or missing parameters fail.
-    pub fn resolve_values(&self, given: &HashMap<String, Value>) -> Outcome<HashMap<String, Value>> {
+    pub fn resolve_values(
+        &self,
+        given: &HashMap<String, Value>,
+    ) -> Outcome<HashMap<String, Value>> {
         if let Some(unknown) = given.keys().find(|k| !self.parameters.contains_key(*k)) {
             return Err(Errors::validation(
                 format!("{} has no parameter '{unknown}'", self.reference()),
@@ -206,7 +209,10 @@ impl PolicyTemplateDto {
                 }
             };
             let typed: ParameterValue = serde_json::from_value(value.clone()).map_err(|_| {
-                Errors::validation(format!("'{name}' of {} cannot be {value}", self.reference()), None)
+                Errors::validation(
+                    format!("'{name}' of {} cannot be {value}", self.reference()),
+                    None,
+                )
             })?;
             ValidatorFactory::get_validator(definition.data_type)
                 .validate(&typed, &definition.restrictions)

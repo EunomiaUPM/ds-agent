@@ -26,8 +26,8 @@ use common::rdf::shacl::ShapeSet;
 use common::rdf::{RdfGraph, RdfSyntax};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_oauth::{Owner, OwnerScope};
 use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::resource::{ImportWrite, ResourceRepoTrait};
 use crate::entities::commands::{ImportCatalogCommand, ImportMode};
@@ -346,8 +346,7 @@ impl CatalogImportServiceTrait for CatalogImportService {
                 )
             })
             .collect();
-        crate::setup::CatalogEvents::resources_batch(self.ctx.events.as_ref(), &events, None)
-            .await;
+        crate::setup::CatalogEvents::resources_batch(self.ctx.events.as_ref(), &events, None).await;
         report.imported = true;
         Ok(report)
     }

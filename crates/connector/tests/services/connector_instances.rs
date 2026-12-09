@@ -18,9 +18,8 @@
 //! ConnectorInstanceService with mocked repositories and catalog facade: instantiation from a
 //! template, owner isolation and role checks.
 
-use ymir_oauth::{Owner, OwnerScope};
-use ymir_core::types::oauth::{RolePath, UserInfo};
-use ymir_core::types::participants::Visibility;
+use async_trait::async_trait;
+use common::facades::catalog::{CatalogDistribution, MockCatalogFacadeTrait};
 use common::test_utils::scopes::TestUsers;
 use connector::data::entities::{
     connector_distro_relation, connector_instances, connector_templates,
@@ -35,12 +34,10 @@ use connector::data::repo_traits::connector_template_repo::{
     ConnectorTemplateRepoTrait, MockConnectorTemplateRepoTrait,
 };
 use connector::entities::connector_template::ConnectorTemplateDto;
-use common::facades::catalog::{CatalogDistribution, MockCatalogFacadeTrait};
 use connector::services::connector_instance::service::ConnectorInstanceService;
 use connector::{
     ConnectorInstanceRepoTrait, ConnectorInstanceServiceTrait, ConnectorInstantiationDto,
 };
-use async_trait::async_trait;
 use events::{EventCategory, EventEnvelope, EventOutcome, EventSeverity, EventSinkTrait};
 use serde_json::json;
 use std::collections::HashMap;
@@ -48,6 +45,9 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
+use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::{Owner, OwnerScope};
 
 fn tenant_2() -> UserInfo {
     TestUsers::user("tenant-2", "/admin/tenant-2")
@@ -136,8 +136,8 @@ fn mock_service() -> ConnectorInstanceService {
             Ok(connector_distro_relation::Model {
                 distribution_id: "".to_string(),
                 user_id: "system".to_string(),
-        user_role: RolePath::root(),
-        visibility: Visibility::Public,
+                user_role: RolePath::root(),
+                visibility: Visibility::Public,
                 connector_instance_id: "".to_string(),
             })
         });
@@ -175,7 +175,6 @@ fn mock_service() -> ConnectorInstanceService {
         "http://localhost:8080".to_string(),
     )
 }
-
 
 /// The catalog's view of distribution `id`.
 fn distribution(id: &urn::Urn) -> CatalogDistribution {
@@ -260,10 +259,7 @@ async fn get_instance_foreign_tenant_returns_none() {
         .returning(|_, _| Ok(None));
 
     let svc = build_service(template_repo, instance_repo, distro_repo, distro_facade);
-    let res = svc
-        .get_instance_by_id(&tenant_2(), &urn)
-        .await
-        .unwrap();
+    let res = svc.get_instance_by_id(&tenant_2(), &urn).await.unwrap();
     assert!(res.is_none());
 }
 
@@ -280,7 +276,9 @@ async fn get_instance_by_distribution_foreign_tenant_returns_none() {
 
     distro_repo
         .expect_get_relation_by_distribution()
-        .withf(move |scope, distro| *scope == OwnerScope::seeing(&tenant_2()) && *distro == distro_str)
+        .withf(move |scope, distro| {
+            *scope == OwnerScope::seeing(&tenant_2()) && *distro == distro_str
+        })
         .times(1)
         .returning(|_, _| Ok(None));
 
@@ -314,9 +312,7 @@ async fn delete_instance_foreign_tenant_returns_not_found() {
         .returning(|_, _| Err(ConnectorInstanceRepoErrors::InstanceNotFound.into_errors()));
 
     let svc = build_service(template_repo, instance_repo, distro_repo, distro_facade);
-    let res = svc
-        .delete_instance_by_id(&tenant_2(), &urn)
-        .await;
+    let res = svc.delete_instance_by_id(&tenant_2(), &urn).await;
     assert!(res.is_err());
 }
 
@@ -397,9 +393,7 @@ async fn upsert_belongs_to_the_caller() {
         visibility: None,
     };
 
-    let result = svc
-        .upsert_instance(&tenant_2(), &mut dto)
-        .await;
+    let result = svc.upsert_instance(&tenant_2(), &mut dto).await;
     assert_eq!(result.unwrap().user_id, "tenant-2");
 }
 
@@ -526,7 +520,9 @@ async fn delete_instance_guard_emits_policy_decisions() {
     let urn_str = urn.to_string();
 
     let mut deny_guard = connector::MockActiveTransferGuard::new();
-    deny_guard.expect_count_active_transfers().returning(|_| Ok(1));
+    deny_guard
+        .expect_count_active_transfers()
+        .returning(|_| Ok(1));
 
     let deny_sink = Arc::new(CaptureSink::default());
     let deny_svc = build_service(
@@ -538,7 +534,10 @@ async fn delete_instance_guard_emits_policy_decisions() {
     .with_transfer_guard(Arc::new(deny_guard))
     .with_event_sink(deny_sink.clone());
 
-    assert!(deny_svc.delete_instance_by_id(&tenant_2(), &urn).await.is_err());
+    assert!(deny_svc
+        .delete_instance_by_id(&tenant_2(), &urn)
+        .await
+        .is_err());
     let deny_events = deny_sink.0.lock().unwrap().clone();
     assert_eq!(deny_events.len(), 1);
     assert_eq!(deny_events[0].event_type, EventCategory::UsageControl);
@@ -548,9 +547,13 @@ async fn delete_instance_guard_emits_policy_decisions() {
     assert_eq!(deny_events[0].payload_type, "usage_control.decision.v1");
 
     let mut permit_guard = connector::MockActiveTransferGuard::new();
-    permit_guard.expect_count_active_transfers().returning(|_| Ok(0));
+    permit_guard
+        .expect_count_active_transfers()
+        .returning(|_| Ok(0));
     let mut distro_repo = MockConnectorDistroRelationRepoTrait::new();
-    distro_repo.expect_delete_relation_by_instance().returning(|_, _| Ok(()));
+    distro_repo
+        .expect_delete_relation_by_instance()
+        .returning(|_, _| Ok(()));
     let mut instance_repo = MockConnectorInstanceRepoTrait::new();
     instance_repo
         .expect_delete_instance_by_id()
@@ -567,13 +570,22 @@ async fn delete_instance_guard_emits_policy_decisions() {
     .with_transfer_guard(Arc::new(permit_guard))
     .with_event_sink(permit_sink.clone());
 
-    permit_svc.delete_instance_by_id(&tenant_2(), &urn).await.unwrap();
+    permit_svc
+        .delete_instance_by_id(&tenant_2(), &urn)
+        .await
+        .unwrap();
     let permit_events = permit_sink.0.lock().unwrap().clone();
     assert_eq!(permit_events.len(), 2);
     assert_eq!(permit_events[0].event_type, EventCategory::UsageControl);
     assert_eq!(permit_events[0].outcome, Some(EventOutcome::Success));
-    assert_eq!(permit_events[0].topic.as_str(), "usage_control:pdp:evaluated");
-    assert_eq!(permit_events[1].topic.as_str(), "connector_instances:deleted");
+    assert_eq!(
+        permit_events[0].topic.as_str(),
+        "usage_control:pdp:evaluated"
+    );
+    assert_eq!(
+        permit_events[1].topic.as_str(),
+        "connector_instances:deleted"
+    );
 }
 
 /// `VAULT_REF` was removed in favour of keystore-backed `{{__RUNTIME_SECRET_{/key}__}}`
@@ -632,11 +644,23 @@ async fn get_instance_by_id_caches_hits_and_evicts_on_delete() {
         MockCatalogFacadeTrait::new(),
     );
 
-    assert!(svc.get_instance_by_id(&tenant_2(), &urn).await.unwrap().is_some());
-    assert!(svc.get_instance_by_id(&tenant_2(), &urn).await.unwrap().is_some());
+    assert!(svc
+        .get_instance_by_id(&tenant_2(), &urn)
+        .await
+        .unwrap()
+        .is_some());
+    assert!(svc
+        .get_instance_by_id(&tenant_2(), &urn)
+        .await
+        .unwrap()
+        .is_some());
 
     svc.delete_instance_by_id(&tenant_2(), &urn).await.unwrap();
 
     // Delete invalidated L1 so the third read hits the repository again.
-    assert!(svc.get_instance_by_id(&tenant_2(), &urn).await.unwrap().is_some());
+    assert!(svc
+        .get_instance_by_id(&tenant_2(), &urn)
+        .await
+        .unwrap()
+        .is_some());
 }

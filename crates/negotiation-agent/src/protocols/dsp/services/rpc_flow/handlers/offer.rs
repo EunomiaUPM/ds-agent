@@ -17,9 +17,9 @@
 
 //! `ContractOfferMessage` sent by the provider (DSP 8.3.3, 8.3.4): opening a negotiation or countering a request.
 
-use ymir_core::types::oauth::UserInfo;
 use serde_json::Value;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcOutcome};
 use crate::protocols::dsp::entities::state::NegotiationState;

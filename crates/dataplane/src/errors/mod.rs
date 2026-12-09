@@ -87,7 +87,9 @@ pub enum DataplaneError {
     #[error("Dataplane Error: RoleConfig::NotDefined is not valid in dataplane context")]
     InvalidRoleConfig,
 
-    #[error("Dataplane Error: Unresolved runtime placeholder '{placeholder}' in {operation}.{field}")]
+    #[error(
+        "Dataplane Error: Unresolved runtime placeholder '{placeholder}' in {operation}.{field}"
+    )]
     UnresolvedRuntimePlaceholder {
         operation: String,
         field: String,

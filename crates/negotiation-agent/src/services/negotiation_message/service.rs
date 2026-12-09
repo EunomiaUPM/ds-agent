@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_oauth::{Owner, OwnerScope};
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
 use ymir_core::errors::NotFoundExt;

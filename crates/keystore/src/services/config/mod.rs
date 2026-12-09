@@ -19,6 +19,7 @@ use ymir_core::types::oauth::UserInfo;
 use common::config::ApplicationConfig;
 use ymir_core::errors::Outcome;
 
+#[allow(clippy::module_inception)]
 pub mod config;
 
 #[async_trait::async_trait]

@@ -82,7 +82,7 @@ impl CatalogEvents {
     ) {
         let built: Vec<(EventContext, CatalogResourcePayload)> = items
             .iter()
-            .map(|(resource, action)| Self::resource_parts(resource, action.clone(), actor.cloned()))
+            .map(|(resource, action)| Self::resource_parts(resource, *action, actor.cloned()))
             .collect();
         let refs: Vec<(&EventContext, &CatalogResourcePayload)> =
             built.iter().map(|(ctx, payload)| (ctx, payload)).collect();

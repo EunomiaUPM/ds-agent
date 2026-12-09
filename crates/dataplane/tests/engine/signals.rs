@@ -137,16 +137,13 @@ fn transfer_dto(
 async fn spawn_scripted_upstream(
     statuses: Vec<(StatusCode, &'static str)>,
 ) -> (String, Arc<AtomicUsize>) {
+    type ScriptedState = (Arc<AtomicUsize>, Arc<Vec<(StatusCode, &'static str)>>);
     let hits = Arc::new(AtomicUsize::new(0));
     let scripted = Arc::new(statuses);
     let app = Router::new()
         .route(
             "/data",
-            any(
-                |State((hits, scripted)): State<(
-                    Arc<AtomicUsize>,
-                    Arc<Vec<(StatusCode, &'static str)>>,
-                )>| async move {
+            any(|State((hits, scripted)): State<ScriptedState>| async move {
                     let idx = hits.fetch_add(1, Ordering::SeqCst);
                     let &(status, body) = scripted
                         .get(idx)

@@ -22,7 +22,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use ymir_core::errors::NotFoundExt;
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_oauth::{Owner, OwnerScope};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
 use ymir_core::errors::{Errors, Outcome};

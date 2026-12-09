@@ -22,7 +22,7 @@ use std::sync::Arc;
 use urn::{Urn, UrnBuilder};
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{ErrorReason, Errors, Outcome};
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_oauth::{Owner, OwnerScope};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
 use ymir_core::types::oauth::UserInfo;
@@ -30,7 +30,6 @@ use ymir_core::types::oauth::UserInfo;
 use crate::entities::commands::NewOdrlOfferCommand;
 use crate::entities::filters::OdrlPolicyFilter;
 use crate::entities::odrl_offer::OdrlOffer;
-use crate::services::odrl_policies::views::OdrlPolicyView;
 use crate::services::odrl_policies::OdrlPolicyServiceTrait;
 use crate::setup::context::AppContext;
 

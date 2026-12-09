@@ -110,7 +110,7 @@ impl ConnectorInstanceService {
                 guard.by_distro.retain(|_, (ts, _)| ts.elapsed() < Self::L1_TTL);
             }
             guard.by_id.insert(
-                Self::cache_key(user, &dto.id.to_string()),
+                Self::cache_key(user, dto.id.as_ref()),
                 (now, dto.clone()),
             );
             if let Some(d) = distro_id {
@@ -420,7 +420,7 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
 
         let owner = saved_model.owner();
         let result = Self::map_model_to_dto(saved_model)?;
-        self.evict_instance(&result.id.to_string(), Some(&distribution_id));
+        self.evict_instance(result.id.as_ref(), Some(&distribution_id));
         let connector_type = match &result.interaction {
             InteractionConfig::Pull(_) => "pull",
             InteractionConfig::Push(_) => "push",
@@ -452,7 +452,7 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
                 self.emit_guard_decision(
                     EventContext::for_user(user).with_correlation(id.to_string()),
                     PolicyDecisionOutcome::Deny,
-                    &id.to_string(),
+                    id.as_ref(),
                     Some(reason),
                 )
                 .await;

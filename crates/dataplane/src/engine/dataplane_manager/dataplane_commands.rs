@@ -37,6 +37,7 @@ use urn::Urn;
 use ymir_core::errors::Outcome;
 
 /// Command the control plane sends to move a dataplane process through its states.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]
 pub enum DataplaneCommand {
     GetAssociated(DataplaneContinuation),
@@ -52,6 +53,7 @@ pub enum DataplaneCommand {
 }
 
 /// Data needed to create a process, depending on the side it serves.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]
 pub enum DataplaneInitCommandTypes {
     AsProvider {

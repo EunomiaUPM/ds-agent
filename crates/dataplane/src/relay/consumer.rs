@@ -194,12 +194,14 @@ impl ConsumerContext for OAuthBearerConsumerContext {}
 #[derive(Debug, Default, Clone)]
 pub struct RdkafkaConsumerFactory;
 
+type OauthTokenInit = (String, Option<i64>);
+
 impl RdkafkaConsumerFactory {
     pub fn new() -> Self {
         Self
     }
 
-    fn build_client_config(cfg: &KafkaConsumerConfig) -> Outcome<(ClientConfig, Option<(String, Option<i64>)>)> {
+    fn build_client_config(cfg: &KafkaConsumerConfig) -> Outcome<(ClientConfig, Option<OauthTokenInit>)> {
         let mut client_cfg = ClientConfig::new();
         client_cfg
             .set("bootstrap.servers", cfg.bootstrap_servers())

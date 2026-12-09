@@ -92,7 +92,7 @@ impl GnapPeerConnectorService {
         let token = require_field(grant.managing_token.as_ref(), "managing token")?;
         let (_, key_source, priv_key) = self.signing_material().await?;
 
-        let authorization = format!("GNAP {}", token);
+        let authorization = format!("GNAP {token}");
         let mut headers = HeaderMap::new();
         headers.insert(AUTHORIZATION, authorization.parse_header()?);
         let httpsig = HttpSig::build(
@@ -404,7 +404,7 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
             },
             GrantResponse::Error(error) => match error.error {
                 ErrorCode::InvalidRotation => Ok(RotationOutcome::Refused),
-                other => Err(Errors::provider_grant(format!("Provider said {}", other))),
+                other => Err(Errors::provider_grant(format!("Provider said {other}"))),
             },
             _ => Err(Errors::provider_grant(
                 "Provider answered a token rotation with an unexpected response",

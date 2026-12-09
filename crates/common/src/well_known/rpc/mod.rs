@@ -17,6 +17,7 @@
 
 //! Discovery of a peer's DSP endpoint.
 
+#[allow(clippy::module_inception)]
 pub mod rpc;
 
 use serde::{Deserialize, Serialize};

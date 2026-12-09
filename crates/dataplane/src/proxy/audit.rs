@@ -30,6 +30,7 @@ use ymir_core::errors::Outcome;
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::transfer_event::NewTransferEvent;
 
+#[allow(clippy::large_enum_variant)]
 enum ProxyAuditItem {
     TransferEvent(NewTransferEvent),
     TelemetryEnvelope(EventEnvelope),

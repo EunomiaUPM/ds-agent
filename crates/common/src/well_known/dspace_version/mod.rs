@@ -31,6 +31,7 @@ use crate::dsp_common::well_known_types::{
     VersionResponse,
 };
 
+#[allow(clippy::module_inception)]
 pub mod dspace_version;
 
 /// Builds the `.well-known/dspace-version` document from the DSP base path.

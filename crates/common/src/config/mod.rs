@@ -116,6 +116,7 @@
 //! section, or an error when the file lacks it. Loading it as the monolith's config fails at
 //! once, naming every missing section.
 
+#[allow(clippy::module_inception)]
 mod config;
 pub mod live;
 mod parse_from;

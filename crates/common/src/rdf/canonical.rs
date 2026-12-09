@@ -66,6 +66,13 @@ pub struct RdfCanonicalizer {
     expand_context: Option<String>,
 }
 
+type RdfQuadId = rdf_types::Id<ArcIri, sophia_jsonld::vocabulary::ArcBnode>;
+type RdfQuadObject = rdf_types::Term<
+    RdfQuadId,
+    rdf_types::Literal<rdf_types::literal::Type<ArcIri, sophia_jsonld::vocabulary::ArcTag>, String>,
+>;
+type RdfQuad = rdf_types::Quad<RdfQuadId, RdfQuadId, RdfQuadObject, RdfQuadId>;
+
 impl RdfCanonicalizer {
     /// Base the message is expanded against; a relative IRI or bare `@vocab` term ends up below it.
     pub const DOCUMENT_BASE: &'static str = "x-string://";
@@ -201,20 +208,7 @@ impl RdfCanonicalizer {
     }
 
     /// Converts an rdf_types Quad to a Sophia Spog quad representation.
-    fn to_sophia_quad(
-        quad: rdf_types::Quad<
-            rdf_types::Id<ArcIri, sophia_jsonld::vocabulary::ArcBnode>,
-            rdf_types::Id<ArcIri, sophia_jsonld::vocabulary::ArcBnode>,
-            rdf_types::Term<
-                rdf_types::Id<ArcIri, sophia_jsonld::vocabulary::ArcBnode>,
-                rdf_types::Literal<
-                    rdf_types::literal::Type<ArcIri, sophia_jsonld::vocabulary::ArcTag>,
-                    String,
-                >,
-            >,
-            rdf_types::Id<ArcIri, sophia_jsonld::vocabulary::ArcBnode>,
-        >,
-    ) -> Spog<ArcTerm> {
+    fn to_sophia_quad(quad: RdfQuad) -> Spog<ArcTerm> {
         (
             [
                 RdfTerm::from(quad.0).into_term::<ArcTerm>(),

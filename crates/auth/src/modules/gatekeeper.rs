@@ -690,13 +690,13 @@ pub trait GateKeeperModule:
         let locations: Vec<String> = resource_req
             .access
             .iter()
-            .filter(|e| is_dataset(*e) && e.identifier.is_none())
+            .filter(|e| is_dataset(e) && e.identifier.is_none())
             .flat_map(|e| e.locations.clone().unwrap_or_default())
             .collect();
         let ids: Vec<String> = resource_req
             .access
             .iter()
-            .filter(|e| is_dataset(*e))
+            .filter(|e| is_dataset(e))
             .filter_map(|e| e.identifier.clone())
             .collect();
 
@@ -726,7 +726,7 @@ pub trait GateKeeperModule:
         let elements = resource_req
             .access
             .iter()
-            .filter(|e| !is_dataset(*e))
+            .filter(|e| !is_dataset(e))
             .cloned()
             .chain(locations.iter().map(|l| ResourceAccess::catalog(dsp_base(l))))
             .chain(by_location.iter().chain(&by_id).map(|d| ResourceAccess::dataset(d.id.clone())));

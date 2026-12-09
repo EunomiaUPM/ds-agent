@@ -58,6 +58,7 @@ pub struct AuthCore {
 }
 
 impl AuthCore {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         vc_requester: Arc<dyn VcRequesterTrait>,
         peer_connector: Arc<dyn PeerConnectorTrait>,

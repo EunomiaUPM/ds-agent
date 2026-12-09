@@ -30,7 +30,6 @@ use ymir_oauth::{Owner, OwnerScope};
 use ymir_core::types::oauth::UserInfo;
 
 use crate::data::repo::resource::{ImportWrite, ResourceRepoTrait};
-use crate::entities::admin_document::AdminDocument;
 use crate::entities::commands::{ImportCatalogCommand, ImportMode};
 use crate::entities::errors::CatalogErrors;
 use crate::entities::findings::Severity;

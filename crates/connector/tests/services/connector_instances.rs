@@ -29,7 +29,6 @@ use connector::data::repo_traits::connector_distro_relation_repo::{
     ConnectorDistroRelationRepoTrait, MockConnectorDistroRelationRepoTrait,
 };
 use connector::data::repo_traits::connector_instance_repo::MockConnectorInstanceRepoTrait;
-use connector::data::repo_traits::connector_repo_errors::ConnectorInstanceRepoErrors;
 use connector::data::repo_traits::connector_template_repo::{
     ConnectorTemplateRepoTrait, MockConnectorTemplateRepoTrait,
 };
@@ -44,7 +43,6 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use urn::Urn;
-use ymir_core::errors::RepoIntoErrors;
 use ymir_core::types::oauth::{RolePath, UserInfo};
 use ymir_core::types::participants::Visibility;
 use ymir_oauth::{Owner, OwnerScope};
@@ -290,30 +288,31 @@ async fn get_instance_by_distribution_foreign_tenant_returns_none() {
     assert!(res.is_none());
 }
 
-/// Deleting an instance the caller does not act on is not found.
+/// Deleting an instance the caller does not act on is not found before touching relations or guard.
 #[tokio::test]
 async fn delete_instance_foreign_tenant_returns_not_found() {
     let template_repo = MockConnectorTemplateRepoTrait::new();
     let mut instance_repo = MockConnectorInstanceRepoTrait::new();
-    let mut distro_repo = MockConnectorDistroRelationRepoTrait::new();
+    let distro_repo = MockConnectorDistroRelationRepoTrait::new();
     let distro_facade = MockCatalogFacadeTrait::new();
 
     let urn = Urn::from_str("urn:uuid:f47ac10b-58cc-4372-a567-0e02b2c3d479").unwrap();
     let urn_str = urn.to_string();
 
-    distro_repo
-        .expect_delete_relation_by_instance()
-        .returning(|_, _| Ok(()));
-
     instance_repo
-        .expect_delete_instance_by_id()
+        .expect_get_instance_by_id()
         .withf(move |scope, id| *scope == OwnerScope::acting(&tenant_2()) && *id == urn_str)
         .times(1)
-        .returning(|_, _| Err(ConnectorInstanceRepoErrors::InstanceNotFound.into_errors()));
+        .returning(|_, _| Ok(None));
 
-    let svc = build_service(template_repo, instance_repo, distro_repo, distro_facade);
+    let guard = connector::MockActiveTransferGuard::new();
+    let svc = build_service(template_repo, instance_repo, distro_repo, distro_facade)
+        .with_transfer_guard(Arc::new(guard));
     let res = svc.delete_instance_by_id(&tenant_2(), &urn).await;
-    assert!(res.is_err());
+    assert!(matches!(
+        res,
+        Err(ymir_core::errors::Errors::MissingResourceError { .. })
+    ));
 }
 
 /// The caller owns what it instantiates, from a template it sees.
@@ -437,12 +436,38 @@ async fn upsert_with_template_not_visible_is_not_found() {
     ));
 }
 
-/// Deleting an instance while active transfers reference it returns 409 Conflict without touching
+fn owned_instance_model(id: &str) -> connector_instances::Model {
+    let tpl = get_template_fixture_dto();
+    connector_instances::Model {
+        id: id.to_string(),
+        user_id: "tenant-2".to_string(),
+        user_role: RolePath::from_str("/admin/tenant-2").unwrap(),
+        visibility: Visibility::Private,
+        template_name: "tpl".to_string(),
+        template_version: "1.0".to_string(),
+        distribution_id: "urn:distribution:1".to_string(),
+        created_at: chrono::Utc::now().into(),
+        metadata: json!({}),
+        configuration_parameters: json!({}),
+        authentication: serde_json::to_value(tpl.authentication).unwrap(),
+        interaction: serde_json::to_value(tpl.interaction).unwrap(),
+    }
+}
+
+/// Deleting an instance while active transfers reference it returns 409 Conflict without deleting
 /// the repositories.
 #[tokio::test]
 async fn delete_instance_with_active_transfers_returns_conflict() {
     let urn = Urn::from_str("urn:uuid:f47ac10b-58cc-4372-a567-0e02b2c3d479").unwrap();
     let expected_urn = urn.clone();
+    let urn_str = urn.to_string();
+
+    let mut instance_repo = MockConnectorInstanceRepoTrait::new();
+    instance_repo
+        .expect_get_instance_by_id()
+        .withf(move |scope, id| *scope == OwnerScope::acting(&tenant_2()) && *id == urn.to_string())
+        .times(1)
+        .returning(move |_, _| Ok(Some(owned_instance_model(&urn_str))));
 
     let mut guard = connector::MockActiveTransferGuard::new();
     guard
@@ -453,14 +478,17 @@ async fn delete_instance_with_active_transfers_returns_conflict() {
 
     let svc = build_service(
         MockConnectorTemplateRepoTrait::new(),
-        MockConnectorInstanceRepoTrait::new(),
+        instance_repo,
         MockConnectorDistroRelationRepoTrait::new(),
         MockCatalogFacadeTrait::new(),
     )
     .with_transfer_guard(Arc::new(guard));
 
     let err = svc
-        .delete_instance_by_id(&tenant_2(), &urn)
+        .delete_instance_by_id(
+            &tenant_2(),
+            &Urn::from_str("urn:uuid:f47ac10b-58cc-4372-a567-0e02b2c3d479").unwrap(),
+        )
         .await
         .unwrap_err();
     assert!(connector::ConnectorErrors::is_conflict(&err), "{err:?}");
@@ -471,6 +499,7 @@ async fn delete_instance_with_active_transfers_returns_conflict() {
 async fn delete_instance_when_no_active_transfers_succeeds() {
     let urn = Urn::from_str("urn:uuid:f47ac10b-58cc-4372-a567-0e02b2c3d479").unwrap();
     let urn_str = urn.to_string();
+    let urn_lookup = urn_str.clone();
 
     let mut guard = connector::MockActiveTransferGuard::new();
     guard
@@ -485,6 +514,10 @@ async fn delete_instance_when_no_active_transfers_succeeds() {
         .returning(|_, _| Ok(()));
 
     let mut instance_repo = MockConnectorInstanceRepoTrait::new();
+    instance_repo
+        .expect_get_instance_by_id()
+        .times(1)
+        .returning(move |_, _| Ok(Some(owned_instance_model(&urn_lookup))));
     instance_repo
         .expect_delete_instance_by_id()
         .withf(move |scope, id| *scope == OwnerScope::acting(&tenant_2()) && *id == urn_str)
@@ -518,6 +551,14 @@ impl EventSinkTrait for CaptureSink {
 async fn delete_instance_guard_emits_policy_decisions() {
     let urn = Urn::from_str("urn:uuid:f47ac10b-58cc-4372-a567-0e02b2c3d479").unwrap();
     let urn_str = urn.to_string();
+    let deny_urn_str = urn_str.clone();
+    let permit_urn_str = urn_str.clone();
+
+    let mut deny_instance_repo = MockConnectorInstanceRepoTrait::new();
+    deny_instance_repo
+        .expect_get_instance_by_id()
+        .times(1)
+        .returning(move |_, _| Ok(Some(owned_instance_model(&deny_urn_str))));
 
     let mut deny_guard = connector::MockActiveTransferGuard::new();
     deny_guard
@@ -527,7 +568,7 @@ async fn delete_instance_guard_emits_policy_decisions() {
     let deny_sink = Arc::new(CaptureSink::default());
     let deny_svc = build_service(
         MockConnectorTemplateRepoTrait::new(),
-        MockConnectorInstanceRepoTrait::new(),
+        deny_instance_repo,
         MockConnectorDistroRelationRepoTrait::new(),
         MockCatalogFacadeTrait::new(),
     )
@@ -555,6 +596,10 @@ async fn delete_instance_guard_emits_policy_decisions() {
         .expect_delete_relation_by_instance()
         .returning(|_, _| Ok(()));
     let mut instance_repo = MockConnectorInstanceRepoTrait::new();
+    instance_repo
+        .expect_get_instance_by_id()
+        .times(1)
+        .returning(move |_, _| Ok(Some(owned_instance_model(&permit_urn_str))));
     instance_repo
         .expect_delete_instance_by_id()
         .withf(move |_, id| *id == urn_str)
@@ -626,7 +671,7 @@ async fn get_instance_by_id_caches_hits_and_evicts_on_delete() {
     let model_ret = model.clone();
     instance_repo
         .expect_get_instance_by_id()
-        .times(2)
+        .times(3)
         .returning(move |_, _| Ok(Some(model_ret.clone())));
     distro_repo
         .expect_delete_relation_by_instance()
@@ -657,10 +702,183 @@ async fn get_instance_by_id_caches_hits_and_evicts_on_delete() {
 
     svc.delete_instance_by_id(&tenant_2(), &urn).await.unwrap();
 
-    // Delete invalidated L1 so the third read hits the repository again.
+    // Delete invalidated L1 so the next read hits the repository again.
     assert!(svc
         .get_instance_by_id(&tenant_2(), &urn)
         .await
         .unwrap()
         .is_some());
+}
+
+/// Required parameters with a `defaultValue` pass validation when omitted, and dry-run returns the spelled-right URN.
+#[tokio::test]
+async fn upsert_applies_defaults_to_required_parameters_and_returns_valid_dry_run_urn() {
+    let tpl_json = json!({
+        "authentication": { "type": "NO_AUTH" },
+        "interaction": {
+            "mode": "PULL",
+            "dataAccess": {
+                "protocol": "HTTP",
+                "urlTemplate": "{{__ACCESS_URL__}}",
+                "method": "{{__ALLOWED_METHODS__}}"
+            }
+        },
+        "parameters": [
+            { "paramType": "STRING", "name": "ACCESS_URL", "title": "Access URL", "required": true },
+            { "paramType": "VEC<STRING>", "name": "ALLOWED_METHODS", "title": "Methods", "required": true, "defaultValue": "[\"GET\"]" }
+        ]
+    });
+    let tpl_dto: ConnectorTemplateDto = serde_json::from_value(tpl_json).unwrap();
+    let tpl_model = connector_templates::Model {
+        name: "pull-default".into(),
+        version: "1.0".into(),
+        user_id: "system".into(),
+        user_role: RolePath::root(),
+        visibility: Visibility::Public,
+        author: "admin".into(),
+        created_at: chrono::Utc::now().into(),
+        spec: serde_json::to_value(tpl_dto).unwrap(),
+    };
+
+    let mut template_repo = MockConnectorTemplateRepoTrait::new();
+    template_repo
+        .expect_get_template_by_name_and_version()
+        .times(1)
+        .returning(move |_, _, _| Ok(Some(tpl_model.clone())));
+    let mut distro_facade = MockCatalogFacadeTrait::new();
+    distro_facade
+        .expect_get_distribution()
+        .times(1)
+        .returning(|_, id| Ok(distribution(id)));
+
+    let svc = build_service(
+        template_repo,
+        MockConnectorInstanceRepoTrait::new(),
+        MockConnectorDistroRelationRepoTrait::new(),
+        distro_facade,
+    );
+
+    let dto = svc
+        .upsert_instance(
+            &tenant_2(),
+            &mut ConnectorInstantiationDto {
+                template_name: "pull-default".into(),
+                template_version: "1.0".into(),
+                distribution_id: Urn::from_str("urn:uuid:1").unwrap(),
+                parameters: HashMap::from([(
+                    "ACCESS_URL".into(),
+                    json!("https://api.example.com/v1"),
+                )]),
+                metadata: None,
+                dry_run: true,
+                visibility: None,
+            },
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(dto.id.to_string(), "urn:connector-instance:dry-run");
+}
+
+/// Re-binding a distribution deletes the previous orphan instance when no active transfers use it.
+#[tokio::test]
+async fn upsert_rebinding_distribution_removes_idle_previous_instance() {
+    let mut template_repo = MockConnectorTemplateRepoTrait::new();
+    template_repo
+        .expect_get_template_by_name_and_version()
+        .times(1)
+        .returning(|_, _, _| Ok(Some(get_template_fixture_model())));
+
+    let prev_id = "urn:uuid:00000000-0000-0000-0000-000000000001";
+    let mut instance_repo = MockConnectorInstanceRepoTrait::new();
+    instance_repo
+        .expect_create_instance()
+        .times(1)
+        .returning(|model| {
+            Ok(connector_instances::Model {
+                id: "urn:uuid:00000000-0000-0000-0000-000000000002".to_string(),
+                user_id: model.owner.user_id.clone(),
+                user_role: model.owner.role.clone(),
+                visibility: model.owner.visibility.clone(),
+                template_name: model.template_name.clone(),
+                template_version: model.template_version.clone(),
+                distribution_id: model.distribution_id.clone(),
+                created_at: chrono::Utc::now().into(),
+                metadata: model.metadata.clone(),
+                configuration_parameters: model.configuration_parameters.clone(),
+                authentication: model.authentication.clone(),
+                interaction: model.interaction.clone(),
+            })
+        });
+    instance_repo
+        .expect_delete_instance_by_id()
+        .withf(move |_, id| id == prev_id)
+        .times(1)
+        .returning(|_, _| Ok(Owner::private(&tenant_2())));
+
+    let mut distro_repo = MockConnectorDistroRelationRepoTrait::new();
+    distro_repo
+        .expect_get_relation_by_distribution()
+        .times(1)
+        .returning(move |_, distro| {
+            Ok(Some(connector_distro_relation::Model {
+                distribution_id: distro.to_string(),
+                user_id: "tenant-2".into(),
+                user_role: "/admin/tenant-2".parse().unwrap(),
+                visibility: Visibility::Private,
+                connector_instance_id: prev_id.to_string(),
+            }))
+        });
+    distro_repo
+        .expect_update_relation()
+        .times(1)
+        .returning(|_, distro, new_id| {
+            Ok(connector_distro_relation::Model {
+                distribution_id: distro.to_string(),
+                user_id: "tenant-2".into(),
+                user_role: "/admin/tenant-2".parse().unwrap(),
+                visibility: Visibility::Private,
+                connector_instance_id: new_id.to_string(),
+            })
+        });
+
+    let mut distro_facade = MockCatalogFacadeTrait::new();
+    distro_facade
+        .expect_get_distribution()
+        .times(1)
+        .returning(|_, id| Ok(distribution(id)));
+
+    let mut guard = connector::MockActiveTransferGuard::new();
+    guard
+        .expect_count_active_transfers()
+        .times(1)
+        .returning(|_| Ok(0));
+
+    let svc = build_service(template_repo, instance_repo, distro_repo, distro_facade)
+        .with_transfer_guard(Arc::new(guard));
+
+    let updated = svc
+        .upsert_instance(
+            &tenant_2(),
+            &mut ConnectorInstantiationDto {
+                template_name: "template_name".into(),
+                template_version: "1.0".into(),
+                distribution_id: Urn::from_str("urn:uuid:1").unwrap(),
+                parameters: HashMap::from([
+                    ("ACCESS_URL".into(), json!("value")),
+                    ("ACCESS_METHODS".into(), json!(["GET"])),
+                    ("HEADERS".into(), json!({ "Accept": "application/json" })),
+                ]),
+                metadata: None,
+                dry_run: false,
+                visibility: None,
+            },
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        updated.id.to_string(),
+        "urn:uuid:00000000-0000-0000-0000-000000000002"
+    );
 }

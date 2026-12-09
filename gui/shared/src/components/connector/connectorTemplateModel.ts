@@ -91,7 +91,6 @@ export const ALLOWED_KAFKA_CLIENT_PROPERTIES = [
   "max.poll.interval.ms",
   "fetch.min.bytes",
   "fetch.max.bytes",
-  "ssl.ca.location",
 ] as const;
 
 const ALLOWED_KAFKA_CLIENT_PROPERTIES_SET = new Set<string>(ALLOWED_KAFKA_CLIENT_PROPERTIES);
@@ -315,8 +314,7 @@ export const ConnectorTemplateModel = {
     };
     const list = (where: string, value: unknown) => {
       if (typeof value === "string") text(where, value, "VEC<STRING>");
-      // Backend TemplateVecString extracts items inside Value(...) as VEC<STRING>.
-      else if (Array.isArray(value)) value.forEach((item) => text(where, item, "VEC<STRING>"));
+      else if (Array.isArray(value)) value.forEach((item) => text(where, item, "STRING"));
     };
     const map = (where: string, value: unknown) => {
       if (typeof value === "string") text(where, value, "MAP<STRING,STRING>");
@@ -328,11 +326,7 @@ export const ConnectorTemplateModel = {
           if (k === "__EXTRA__") {
             text(`${where} (__EXTRA__)`, v, "MAP<STRING,STRING>");
           } else if (typeof v === "string") {
-            // Only RUNTIME_* resolves inside fixed map entries; parameters and SYS_* do not.
-            ConnectorTemplateModel.namesIn(v).forEach((name) => {
-              if (name.startsWith("RUNTIME_")) visit(name, "STRING", where);
-              else onUnextractableMap?.(name, where, false);
-            });
+            text(where, v, "STRING");
           }
         });
       }

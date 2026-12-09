@@ -335,8 +335,8 @@ fn detects_unresolved_runtime_placeholders_in_http_and_kafka_specs() {
 
     let mut props = HashMap::new();
     props.insert(
-        "ssl.ca.location".to_string(),
-        "{{__RUNTIME_PARAMETER_{/kafka/ca}__}}".to_string(),
+        "session.timeout.ms".to_string(),
+        "{{__RUNTIME_PARAMETER_{/kafka/timeout}__}}".to_string(),
     );
     let kafka_spec = KafkaSpec {
         brokers: TemplateVecString::Value(vec!["{{__RUNTIME_SECRET_{/kafka/broker}__}}".into()]),
@@ -361,8 +361,8 @@ fn detects_unresolved_runtime_placeholders_in_http_and_kafka_specs() {
             ),
             ("groupId".to_string(), "{{__RUNTIME_INGRESS__}}".to_string(),),
             (
-                "clientProperties.ssl.ca.location".to_string(),
-                "{{__RUNTIME_PARAMETER_{/kafka/ca}__}}".to_string(),
+                "clientProperties.session.timeout.ms".to_string(),
+                "{{__RUNTIME_PARAMETER_{/kafka/timeout}__}}".to_string(),
             ),
         ]
     );

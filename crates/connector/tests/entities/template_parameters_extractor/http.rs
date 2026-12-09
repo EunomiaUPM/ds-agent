@@ -173,7 +173,7 @@ fn pull_http_headers_extra_key_extracts_parameter() {
 
 /// Without the "__EXTRA__" key, the map extractor scans nothing.
 #[test]
-fn pull_http_headers_without_extra_key_extracts_nothing() {
+fn pull_http_headers_fixed_entry_extracts_string_parameter() {
     let dto = ConnectorTemplateDto {
         metadata: ConnectorMetadata {
             name: None,
@@ -198,7 +198,7 @@ fn pull_http_headers_without_extra_key_extracts_nothing() {
         }),
         parameters: vec![],
     };
-    assert!(run(dto).is_empty());
+    assert_eq!(run(dto), vec!["TOKEN".to_string()]);
 }
 
 /// When headers is a Template string the placeholder is extracted directly.

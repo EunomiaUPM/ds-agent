@@ -367,3 +367,62 @@ async fn template_exceeding_max_retries_is_rejected() {
         "expected maxRetries error, got: {err:#}"
     );
 }
+
+/// Placeholders inside fixed map entries and literal list elements accept `ParameterType::String`.
+#[tokio::test]
+async fn fixed_map_values_and_list_elements_accept_string_parameters() {
+    let json_dto = json!({
+        "name": "kafka-interpolated",
+        "version": "1.0.0",
+        "author": "UPM",
+        "authentication": { "type": "NO_AUTH" },
+        "interaction": {
+            "mode": "PUSH",
+            "subscribe": {
+                "protocol": "KAFKA",
+                "brokers": ["{{__BROKER_HOST__}}:9092"],
+                "topic": "{{__TOPIC__}}",
+                "clientProperties": {
+                    "session.timeout.ms": "{{__SESSION_TIMEOUT__}}"
+                }
+            }
+        },
+        "parameters": [
+            { "paramType": "STRING", "name": "BROKER_HOST", "title": "Broker host", "required": true },
+            { "paramType": "STRING", "name": "TOPIC", "title": "Topic", "required": true },
+            { "paramType": "STRING", "name": "SESSION_TIMEOUT", "title": "Session timeout", "required": false, "defaultValue": "10000" }
+        ]
+    });
+    let mut dto: ConnectorTemplateDto = serde_json::from_value(json_dto).unwrap();
+
+    let result = mock_entities()
+        .create_template(&TestUsers::user("tenant-1", "/admin/tenant-1"), &mut dto)
+        .await;
+    assert!(result.is_ok(), "expected ok, got: {result:#?}");
+}
+
+/// Every blueprint JSON file under `static/connector_blueprints/` passes `ConnectorTemplateService` validation.
+#[tokio::test]
+async fn all_static_connector_blueprints_validate_cleanly() {
+    let dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../static/connector_blueprints");
+    let mut count = 0usize;
+    for entry in std::fs::read_dir(&dir).expect("read static/connector_blueprints") {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|s| s.to_str()) != Some("json") {
+            continue;
+        }
+        count += 1;
+        let raw = std::fs::read_to_string(&path).expect("read blueprint file");
+        let mut dto: ConnectorTemplateDto = serde_json::from_str(&raw)
+            .unwrap_or_else(|e| panic!("failed to parse {}: {e}", path.display()));
+        mock_entities()
+            .create_template(&TestUsers::user("tenant-1", "/admin/tenant-1"), &mut dto)
+            .await
+            .unwrap_or_else(|e| panic!("blueprint {} failed validation: {e:#}", path.display()));
+    }
+    assert!(
+        count >= 3,
+        "expected at least 3 static connector blueprints"
+    );
+}

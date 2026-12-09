@@ -21,19 +21,20 @@ use crate::data::repo_traits::connector_instance_repo::ConnectorInstanceRepoTrai
 use crate::data::repo_traits::connector_repo_errors::{
     ConnectorAgentRepoErrors, ConnectorInstanceRepoErrors,
 };
-use sea_orm::{
-    ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, RuntimeErr, SqlxError,
-};
+use common::db::Executor;
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, RuntimeErr, SqlxError};
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 pub struct ConnectorInstanceRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl ConnectorInstanceRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
-        Self { db_connection }
+    pub fn new(db_connection: impl Into<Executor>) -> Self {
+        Self {
+            db_connection: db_connection.into(),
+        }
     }
 }
 

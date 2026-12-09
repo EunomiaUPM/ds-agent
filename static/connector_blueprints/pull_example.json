@@ -1,4 +1,8 @@
 {
+  "name": "pull-example",
+  "version": "1.0.0",
+  "author": "Eunomia",
+  "description": "HTTP PULL connector blueprint with parameterized URL, methods and headers.",
   "authentication": {
     "type": "NO_AUTH"
   },
@@ -16,20 +20,22 @@
     {
       "paramType": "STRING",
       "name": "ACCESS_URL",
-      "title": "bla",
+      "title": "Access URL",
       "required": true
     },
     {
       "paramType": "VEC<STRING>",
       "name": "ALLOWED_METHODS",
-      "title": "bla",
-      "required": true
+      "title": "Allowed HTTP methods",
+      "required": true,
+      "defaultValue": "[\"GET\"]"
     },
     {
       "paramType": "MAP<STRING,STRING>",
       "name": "ALLOWED_HEADERS",
-      "title": "bla",
-      "required": true
+      "title": "Allowed headers",
+      "required": false,
+      "defaultValue": "{}"
     }
   ]
 }

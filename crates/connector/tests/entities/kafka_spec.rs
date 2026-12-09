@@ -292,7 +292,6 @@ fn client_properties_allowlist_accepts_safe_keys_and_blocks_dangerous_keys() {
     allowed.insert("max.poll.interval.ms".to_string(), "300000".to_string());
     allowed.insert("fetch.min.bytes".to_string(), "1".to_string());
     allowed.insert("fetch.max.bytes".to_string(), "1048576".to_string());
-    allowed.insert("ssl.ca.location".to_string(), "/etc/ssl/ca.pem".to_string());
 
     let ok_spec = KafkaSpec {
         brokers: TemplateVecString::Value(vec!["broker:9092".into()]),
@@ -305,7 +304,12 @@ fn client_properties_allowlist_accepts_safe_keys_and_blocks_dangerous_keys() {
         .is_ok());
     assert!(ok_spec.validate_resolved().is_ok());
 
-    for forbidden in ["plugin.library.paths", "sasl.password", "bootstrap.servers"] {
+    for forbidden in [
+        "plugin.library.paths",
+        "sasl.password",
+        "bootstrap.servers",
+        "ssl.ca.location",
+    ] {
         let mut bad = HashMap::new();
         bad.insert(forbidden.to_string(), "injected".to_string());
         let bad_spec = KafkaSpec {

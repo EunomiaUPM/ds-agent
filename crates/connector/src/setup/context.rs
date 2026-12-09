@@ -26,6 +26,7 @@ use crate::services::connector_template::service::ConnectorTemplateService;
 use crate::services::connector_template::ConnectorTemplateServiceTrait;
 use crate::setup::ports::ConnectorPorts;
 use common::config::services::CatalogConfig;
+use common::db::SeaOrmUnitOfWorkFactory;
 use ymir_config::traits::CommonConfigTrait;
 use ymir_config::traits::HostsConfigTrait;
 use ymir_config::types::HostType;
@@ -53,6 +54,7 @@ impl AppContext {
             ports.catalog.clone(),
             config.common().get_host(HostType::Http),
         )
+        .with_units(Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())))
         .with_event_sink(events.clone());
         if let Some(guard) = &ports.transfer_guard {
             instance_svc = instance_svc.with_transfer_guard(guard.clone());

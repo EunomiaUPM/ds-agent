@@ -23,9 +23,8 @@ use crate::data::repo_traits::connector_repo_errors::{
 use crate::data::repo_traits::connector_template_repo::ConnectorTemplateRepoTrait;
 use crate::entities::errors::ConnectorErrors;
 use crate::entities::filters::ConnectorTemplateFilter;
-use sea_orm::{
-    ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, Select, SqlErr,
-};
+use common::db::Executor;
+use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Select, SqlErr};
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
 use ymir_data::query::FilterApplier;
@@ -59,12 +58,14 @@ impl FilterApplier<Select<connector_templates::Entity>> for ConnectorTemplateFil
 }
 
 pub struct ConnectorTemplateRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl ConnectorTemplateRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
-        Self { db_connection }
+    pub fn new(db_connection: impl Into<Executor>) -> Self {
+        Self {
+            db_connection: db_connection.into(),
+        }
     }
 }
 
@@ -82,10 +83,19 @@ impl ConnectorTemplateRepoTrait for ConnectorTemplateRepoForSql {
 
         match template {
             Ok(template) => Ok(template),
-            Err(err) => Err(ConnectorAgentRepoErrors::ConnectorTemplateRepoErrors(
-                ConnectorTemplateRepoErrors::ErrorCreatingTemplate(err.to_string()),
-            )
-            .into_errors()),
+            Err(err) => match err.sql_err() {
+                Some(SqlErr::UniqueConstraintViolation(_)) => {
+                    Err(ConnectorErrors::conflict(format!(
+                        "connector template {}:{} already exists",
+                        new_template_model.name.as_deref().unwrap_or_default(),
+                        new_template_model.version.as_deref().unwrap_or_default(),
+                    )))
+                }
+                _ => Err(ConnectorAgentRepoErrors::ConnectorTemplateRepoErrors(
+                    ConnectorTemplateRepoErrors::ErrorCreatingTemplate(err.to_string()),
+                )
+                .into_errors()),
+            },
         }
     }
 

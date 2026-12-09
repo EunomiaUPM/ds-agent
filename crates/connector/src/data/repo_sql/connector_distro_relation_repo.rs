@@ -20,19 +20,20 @@ use crate::data::repo_traits::connector_distro_relation_repo::ConnectorDistroRel
 use crate::data::repo_traits::connector_repo_errors::{
     ConnectorAgentRepoErrors, ConnectorDistroRelationRepoErrors,
 };
-use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
-};
+use common::db::Executor;
+use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_oauth::{Owner, OwnerScope};
 
 pub struct ConnectorDistroRelationRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl ConnectorDistroRelationRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
-        Self { db_connection }
+    pub fn new(db_connection: impl Into<Executor>) -> Self {
+        Self {
+            db_connection: db_connection.into(),
+        }
     }
 }
 

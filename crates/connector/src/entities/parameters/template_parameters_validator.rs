@@ -27,21 +27,28 @@ pub struct TemplateParametersValidator<'a> {
     exclude_runtime_parameters: bool,
 }
 
-fn is_compatible(found: &FoundParameterType, defined: &ParameterType) -> bool {
-    matches!(
-        (found, defined),
-        (FoundParameterType::String, ParameterType::String)
-            | (FoundParameterType::String, ParameterType::Int)
-            | (FoundParameterType::String, ParameterType::Boolean)
-            | (FoundParameterType::VecString, ParameterType::VecString)
-            | (
-                FoundParameterType::MapString,
-                ParameterType::MapStringString
-            )
-    )
-}
-
 impl<'a> TemplateParametersValidator<'a> {
+    fn is_compatible(found: &FoundParameterType, defined: &ParameterType) -> bool {
+        matches!(
+            (found, defined),
+            (FoundParameterType::String, ParameterType::String)
+                | (FoundParameterType::String, ParameterType::Int)
+                | (FoundParameterType::String, ParameterType::Boolean)
+                | (FoundParameterType::VecString, ParameterType::VecString)
+                | (
+                    FoundParameterType::VecStringElement,
+                    ParameterType::String
+                        | ParameterType::Int
+                        | ParameterType::Boolean
+                        | ParameterType::VecString
+                )
+                | (
+                    FoundParameterType::MapString,
+                    ParameterType::MapStringString
+                )
+        )
+    }
+
     pub fn new(
         parameters_found: &'a [FoundParameter],
         parameters_in_definition: &'a [ParameterDefinition],
@@ -174,7 +181,7 @@ impl<'a> TemplateParametersValidator<'a> {
             .iter()
             .filter_map(|fp| {
                 defined_map.get(fp.name.as_str()).and_then(|def| {
-                    if !is_compatible(&fp.content_type, &def.param_type) {
+                    if !Self::is_compatible(&fp.content_type, &def.param_type) {
                         Some(format!(
                             "'{}': used as {:?} but declared as {:?}",
                             fp.name, fp.content_type, def.param_type

@@ -63,12 +63,17 @@ impl TemplateParametersExtractor {
 
     fn vec_string_parameter_extractor(&mut self, template: &[String]) {
         for s in template {
-            self.scan_str(s, &FoundParameterType::VecString);
+            self.scan_str(s, &FoundParameterType::VecStringElement);
         }
     }
+
     fn map_string_parameter_extractor(&mut self, template: &HashMap<String, String>) {
-        if let Some(extra) = template.get("__EXTRA__") {
-            self.scan_str(extra, &FoundParameterType::MapString);
+        for (key, value) in template {
+            if key == "__EXTRA__" {
+                self.scan_str(value, &FoundParameterType::MapString);
+            } else {
+                self.scan_str(value, &FoundParameterType::String);
+            }
         }
     }
 }

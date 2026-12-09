@@ -30,7 +30,6 @@ pub const ALLOWED_KAFKA_CLIENT_PROPERTIES: &[&str] = &[
     "max.poll.interval.ms",
     "fetch.min.bytes",
     "fetch.max.bytes",
-    "ssl.ca.location",
 ];
 
 /// Transport security protocol between the dataplane consumer and the Kafka cluster.

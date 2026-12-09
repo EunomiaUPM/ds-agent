@@ -68,7 +68,7 @@ fn vec_string_parameter_extractor_as_complete() {
     );
 }
 
-/// A placeholder inside one item of a string list is found.
+/// A placeholder inside one item of a string list is found as a VecStringElement.
 #[test]
 fn vec_string_parameter_extractor_as_partial() {
     let mut extractor = TemplateParametersExtractor::new();
@@ -79,7 +79,7 @@ fn vec_string_parameter_extractor_as_partial() {
     assert_eq!(found_parameters[0].name, "TEST");
     assert_eq!(
         found_parameters[0].content_type,
-        FoundParameterType::VecString
+        FoundParameterType::VecStringElement
     );
 }
 

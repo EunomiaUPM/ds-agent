@@ -1,0 +1,4 @@
+[advisories]
+# Transitive `rsa 0.9.x` pulled by `ymir-crypto` and `jsonwebtoken`; no stable 0.10 release yet.
+ignore = ["RUSTSEC-2023-0071"]
+informational_warnings = []

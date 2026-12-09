@@ -151,6 +151,13 @@ api_json POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-start" "$(jq -n \
 PROVIDER_DP_ID=$(api_json GET "$PROVIDER_URL/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/$PROVIDER_TP_ID" | jq -r '.id')
 log_ok "Kafka PUSH transfer STARTED (Provider dataplane: $PROVIDER_DP_ID)"
 
+NOOP_INGRESS_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+    -H "Content-Type: application/json" \
+    -d '{"injected":true}' \
+    "$PROVIDER_URL/dataplane/proxy/$PROVIDER_DP_ID")
+[[ "$NOOP_INGRESS_CODE" == "403" ]] || { echo "Expected 403 Forbidden on NoOp Kafka HTTP proxy ingress, got $NOOP_INGRESS_CODE" >&2; exit 1; }
+log_ok "NoOp HTTP proxy ingress on Kafka push transfer failed closed with HTTP 403 Forbidden"
+
 log_step "6. Producing 3 keyed JSON telemetry events to '$TOPIC_NAME' and verifying X-Kafka-* headers at Consumer sink"
 printf '%s\n' \
     'sensor-01:{"sensorId":"sensor-01","tempC":22.4,"seq":1}' \
@@ -172,15 +179,19 @@ COUNT=$(printf '%s' "$SINK_RESP" | jq -r '.count')
 [[ "$COUNT" == "3" ]] || { echo "Expected 3 events at consumer sink, got $COUNT: $SINK_RESP" >&2; exit 1; }
 
 FIRST_TOPIC=$(printf '%s' "$SINK_RESP" | jq -r '.items[0].headers["x-kafka-topic"]')
+FIRST_PARTITION=$(printf '%s' "$SINK_RESP" | jq -r '.items[0].headers["x-kafka-partition"]')
 FIRST_OFFSET=$(printf '%s' "$SINK_RESP" | jq -r '.items[0].headers["x-kafka-offset"]')
+FIRST_TIMESTAMP=$(printf '%s' "$SINK_RESP" | jq -r '.items[0].headers["x-kafka-timestamp"] // empty')
 THIRD_OFFSET=$(printf '%s' "$SINK_RESP" | jq -r '.items[2].headers["x-kafka-offset"]')
 THIRD_KEY=$(printf '%s' "$SINK_RESP" | jq -r '.items[2].headers["x-kafka-key"]')
 THIRD_SENSOR=$(printf '%s' "$SINK_RESP" | jq -r '.items[2].payload.sensorId')
 
 [[ "$FIRST_TOPIC" == "$TOPIC_NAME" ]] || { echo "Expected X-Kafka-Topic '$TOPIC_NAME', got '$FIRST_TOPIC'" >&2; exit 1; }
+[[ "$FIRST_PARTITION" == "0" ]] || { echo "Expected X-Kafka-Partition '0', got '$FIRST_PARTITION'" >&2; exit 1; }
 [[ "$FIRST_OFFSET" == "0" && "$THIRD_OFFSET" == "2" ]] || { echo "Expected offsets 0..2, got $FIRST_OFFSET..$THIRD_OFFSET" >&2; exit 1; }
+[[ -n "$FIRST_TIMESTAMP" ]] || { echo "Expected non-empty X-Kafka-Timestamp header: $SINK_RESP" >&2; exit 1; }
 [[ "$THIRD_KEY" == "sensor-03" && "$THIRD_SENSOR" == "sensor-03" ]] || { echo "Unexpected payload/key: $SINK_RESP" >&2; exit 1; }
-log_ok "Consumer HTTP sink received all 3 Kafka records in order (offsets 0..2, X-Kafka-Topic=$FIRST_TOPIC, X-Kafka-Key=$THIRD_KEY)"
+log_ok "Consumer HTTP sink received all 3 Kafka records in order with all 5 X-Kafka-* headers (offsets 0..2, topic=$FIRST_TOPIC, partition=$FIRST_PARTITION, key=$THIRD_KEY)"
 
 log_step "7. Exercising Suspend -> produce while paused -> Resume (committed offset continuity) -> Terminate"
 api_json POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-suspension" "$(jq -n \

@@ -1,8 +1,8 @@
-name: Workspace Tests & OpenAPI Check
+name: Workspace Tests, Integration & E2E Gates
 
 on:
   push:
-    branches: [main, dev, dev-future, ds-sw-revision]
+    branches: [main, dev, dev-future, ds-sw-revision, "fix/**"]
   pull_request:
     branches: [main, dev, dev-future]
   workflow_dispatch:
@@ -15,7 +15,7 @@ env:
 
 jobs:
   rust-tests:
-    name: Cargo Workspace Tests & OpenAPI Sync
+    name: Cargo Fmt, Clippy, Audit & Unit Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +30,8 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - name: Cache Cargo registry and build artifacts
         uses: Swatinem/rust-cache@v2
@@ -37,11 +39,23 @@ jobs:
       - name: Ensure embedded frontend placeholder directory exists
         run: mkdir -p crates/bff/src/static/admin/dist
 
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy across all workspace targets
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
       - name: Run workspace unit and service tests
         run: cargo test --workspace --locked
 
-  gui-typecheck:
-    name: Admin Console TypeScript Check
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+
+      - name: Audit Cargo.lock against RustSec
+        run: cargo audit
+
+  gui-checks:
+    name: Admin Console Typecheck, Orval Contract & Production Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -59,6 +73,93 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Type-check admin console
+      - name: Type-check and build admin console
         working-directory: gui/admin
-        run: npx tsc --noEmit
+        run: npm run build
+
+      - name: Regenerate Orval client from OpenAPI and verify clean build
+        run: |
+          npx orval
+          npm --prefix admin run build
+
+  integration-dsp:
+    name: Monolith DSP & Redis Integration Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mini_provider
+          POSTGRES_PASSWORD: mini_provider
+          POSTGRES_DB: mini_provider
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U mini_provider"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=15
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=15
+    env:
+      DATABASE_URL: postgres://mini_provider:mini_provider@127.0.0.1:5432/mini_provider
+      REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libcurl4-openssl-dev protobuf-compiler cmake g++
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Ensure embedded frontend placeholder directory exists
+        run: mkdir -p crates/bff/src/static/admin/dist
+
+      - name: Run monolith DSP and cache integration tests
+        run: cargo test -p monolith --test dsp --test cache --locked -- --ignored
+
+  examples-e2e:
+    name: Reproducible Examples Stack E2E (Pull, Finite, Push, Kafka)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start examples stack with Redpanda Kafka profile
+        run: docker compose -f examples/docker-compose.yaml --profile kafka up -d --build --wait
+
+      - name: Run SSI GNAP + OID4VP onboarding
+        run: ./examples/scripts/onboard.sh
+
+      - name: Run HTTP PULL lifecycle demo
+        run: ./examples/scripts/pull-demo.sh
+
+      - name: Run FINITE HTTP PULL auto-completion demo
+        run: ./examples/scripts/pull-finite-demo.sh
+
+      - name: Run HTTP PUSH webhook demo
+        run: ./examples/scripts/push-demo.sh
+
+      - name: Run Kafka Provider PUSH relay demo
+        run: ./examples/scripts/kafka-push-demo.sh
+
+      - name: Dump compose logs on failure
+        if: failure()
+        run: docker compose -f examples/docker-compose.yaml --profile kafka logs --tail=250
+
+      - name: Tear down examples stack
+        if: always()
+        run: docker compose -f examples/docker-compose.yaml --profile kafka down -v

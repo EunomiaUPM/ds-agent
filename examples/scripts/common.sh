@@ -61,6 +61,38 @@ api_json() {
     rm -f "$tmp"
 }
 
+# Performs a Bearer-authenticated HTTP JSON request and fails loudly on >= 400 status codes.
+api_json_bearer() {
+    local method="$1"
+    local url="$2"
+    local bearer_token="$3"
+    local body="${4:-}"
+    local tmp http_code
+
+    tmp="$(mktemp)"
+    if [[ -n "$body" ]]; then
+        http_code=$(curl -sS -o "$tmp" -w "%{http_code}" -X "$method" \
+            -H "Authorization: Bearer $bearer_token" \
+            -H "Content-Type: application/json" \
+            -d "$body" \
+            "$url")
+    else
+        http_code=$(curl -sS -o "$tmp" -w "%{http_code}" -X "$method" \
+            -H "Authorization: Bearer $bearer_token" \
+            "$url")
+    fi
+
+    if [[ "$http_code" -lt 200 || "$http_code" -ge 300 ]]; then
+        echo "ERROR: $method $url -> HTTP $http_code" >&2
+        cat "$tmp" >&2
+        echo "" >&2
+        rm -f "$tmp"
+        return 1
+    fi
+    cat "$tmp"
+    rm -f "$tmp"
+}
+
 # Upserts a secret in an agent's keystore (`POST /api/v1/keystore/secrets`, or `PUT` if it exists).
 upsert_keystore_secret() {
     local agent_url="$1"

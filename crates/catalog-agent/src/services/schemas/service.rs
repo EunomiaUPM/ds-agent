@@ -45,11 +45,11 @@ use crate::services::schemas::views::{
     SchemaUrlCheckView, SchemaUsageView, SchemaValidationView, SchemaVersionView, SchemaView,
 };
 use crate::services::schemas::SchemaServiceTrait;
-use crate::setup::context::AppContext;
+use crate::setup::context::{AppContext, CtxRef};
 use crate::SERVICE_NAME;
 
 pub struct SchemaService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl SchemaService {
@@ -59,7 +59,19 @@ impl SchemaService {
     const MAX_USAGE: u32 = 100;
 
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     fn view(&self, schema: DataSchema) -> SchemaView {
@@ -106,7 +118,7 @@ impl SchemaService {
         };
         let page = Page::new(Self::MAX_USAGE, None);
         let resources = self
-            .ctx
+            .ctx()
             .repos
             .resource_repo()
             .get_page(&OwnerScope::seeing(user), &filter, &page, &Sort::default())
@@ -123,7 +135,7 @@ impl SchemaService {
 
     /// Fails with a 409 when any resource, whoever owns it, uses one of `versions`.
     async fn ensure_unused(&self, versions: &[DataSchema]) -> Outcome<()> {
-        let resources = self.ctx.repos.resource_repo();
+        let resources = self.ctx().repos.resource_repo();
         for schema in versions {
             let url = self.url(&schema.id, schema.version);
             let filter = ResourceFilter {
@@ -146,7 +158,7 @@ impl SchemaService {
             schema: Some(self.url(id, version)),
             ..Default::default()
         };
-        let resources = self.ctx.repos.resource_repo();
+        let resources = self.ctx().repos.resource_repo();
         for resource in resources.get_all(&OwnerScope::All, &filter).await? {
             if resource.is_draft() {
                 continue;
@@ -163,14 +175,16 @@ impl SchemaService {
     }
 
     async fn store(&self, command: NewSchemaVersionCommand) -> Outcome<SchemaView> {
-        let stored = self.ctx.repos.schema_repo().insert(&command).await?;
-        crate::setup::CatalogEvents::schema_created(self.ctx.events.as_ref(), &stored).await;
+        let ctx = self.ctx();
+        let stored = ctx.repos.schema_repo().insert(&command).await?;
+        crate::setup::CatalogEvents::schema_created(ctx.events.as_ref(), &stored).await;
         Ok(self.view(stored))
     }
 
     /// `{host}{api}/catalog-agent/open`, where hosted versions are served.
     fn public_base(&self) -> String {
-        let common = self.ctx.config.common();
+        let ctx = self.ctx();
+        let common = ctx.config.common();
         format!(
             "{}{}/{SERVICE_NAME}{}",
             common.get_host(HostType::Http),
@@ -217,7 +231,7 @@ impl SchemaServiceTrait for SchemaService {
         filter.validate()?;
         let page = page.clamped();
         let scope = OwnerScope::seeing(user);
-        let repo = self.ctx.repos.schema_repo();
+        let repo = self.ctx().repos.schema_repo();
         let items = repo.get_page(&scope, filter, &page, sort).await?;
         let total = repo.count(&scope, filter).await?;
         let paginated = Paginated::from_page(items, &page, Some(total), |s| {
@@ -229,7 +243,7 @@ impl SchemaServiceTrait for SchemaService {
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn versions(&self, user: &UserInfo, id: &str) -> Outcome<Vec<SchemaView>> {
         let versions = self
-            .ctx
+            .ctx()
             .repos
             .schema_repo()
             .get_versions(&OwnerScope::seeing(user), id)
@@ -243,7 +257,7 @@ impl SchemaServiceTrait for SchemaService {
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn version(&self, user: &UserInfo, id: &str, version: i32) -> Outcome<SchemaVersionView> {
         let schema = self
-            .ctx
+            .ctx()
             .repos
             .schema_repo()
             .get_version(&OwnerScope::seeing(user), id, version)
@@ -285,7 +299,7 @@ impl SchemaServiceTrait for SchemaService {
         input: &NewSchemaVersionDto,
     ) -> Outcome<SchemaView> {
         let latest = self
-            .ctx
+            .ctx()
             .repos
             .schema_repo()
             .get_versions(&OwnerScope::acting(user), id)
@@ -312,7 +326,8 @@ impl SchemaServiceTrait for SchemaService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn delete(&self, user: &UserInfo, id: &str, version: Option<i32>) -> Outcome<()> {
-        let repo = self.ctx.repos.schema_repo();
+        let ctx = self.ctx();
+        let repo = ctx.repos.schema_repo();
         let scope = OwnerScope::acting(user);
         let versions: Vec<DataSchema> = repo
             .get_versions(&scope, id)
@@ -330,7 +345,7 @@ impl SchemaServiceTrait for SchemaService {
             None => id.to_string(),
         };
         crate::setup::CatalogEvents::schema_deleted(
-            self.ctx.events.as_ref(),
+            ctx.events.as_ref(),
             &versions[0].owner(),
             deleted,
             version,
@@ -431,7 +446,7 @@ impl SchemaServiceTrait for SchemaService {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn published(&self, id: &str, version: i32) -> Outcome<Value> {
         let schema = self
-            .ctx
+            .ctx()
             .repos
             .schema_repo()
             .get_version(&OwnerScope::All, id, version)
@@ -449,7 +464,7 @@ impl SchemaServiceTrait for SchemaService {
 
     async fn public(&self, id: &str, version: Option<i32>) -> Outcome<Option<(Value, String)>> {
         let mut versions = self
-            .ctx
+            .ctx()
             .repos
             .schema_repo()
             .get_versions(&OwnerScope::All, id)
@@ -474,22 +489,64 @@ impl SchemaServiceTrait for SchemaService {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn check_reference(&self, user: &UserInfo, url: &str) -> Outcome<()> {
+        let ctx = self.ctx();
+        let repo = ctx.repos.schema_repo();
+        let scope = OwnerScope::seeing(user);
         let prefix = format!("{}/schemas/", self.public_base());
-        let Some((id, version)) = url
+        if let Some((id, version)) = url
             .strip_prefix(&prefix)
             .and_then(|rest| rest.rsplit_once('/'))
-        else {
+        {
+            let found = match version.trim_start_matches('v').parse::<i32>() {
+                Ok(v) => repo.get_version(&scope, id, v).await?.is_some(),
+                Err(_) => false,
+            };
+            return if found {
+                Ok(())
+            } else {
+                Err(Self::bad(format!(
+                    "schema: {url} is no hosted schema version you can see"
+                )))
+            };
+        }
+
+        let open_prefix = format!("{}/open/", ctx.config.common().get_host(HostType::Http));
+        let urn_target = if let Some(rest) = url.strip_prefix(&open_prefix) {
+            rest.starts_with("urn:schema:").then_some(rest)
+        } else {
+            url.starts_with("urn:schema:").then_some(url)
+        };
+        let Some(urn_target) = urn_target else {
             return Ok(());
         };
-        let found = match version.trim_start_matches('v').parse::<i32>() {
-            Ok(version) => self
-                .ctx
-                .repos
-                .schema_repo()
-                .get_version(&OwnerScope::seeing(user), id, version)
-                .await?
-                .is_some(),
-            Err(_) => false,
+        let (urn_part, query) = urn_target
+            .split_once('?')
+            .map_or((urn_target, None), |(u, q)| (u, Some(q)));
+        if let Some(q) = query {
+            for pair in q.split('&') {
+                if let Some(val) = pair.strip_prefix("version=") {
+                    let found = match val.trim_start_matches('v').parse::<i32>() {
+                        Ok(v) => repo.get_version(&scope, urn_part, v).await?.is_some(),
+                        Err(_) => false,
+                    };
+                    return if found {
+                        Ok(())
+                    } else {
+                        Err(Self::bad(format!(
+                            "schema: {url} is no hosted schema version you can see"
+                        )))
+                    };
+                }
+            }
+        }
+        let found = match urn_part.rsplit_once('/') {
+            Some((id, ver)) if id.starts_with("urn:schema:") => {
+                match ver.trim_start_matches('v').parse::<i32>() {
+                    Ok(v) => repo.get_version(&scope, id, v).await?.is_some(),
+                    Err(_) => repo.get_latest(&scope, urn_part).await?.is_some(),
+                }
+            }
+            _ => repo.get_latest(&scope, urn_part).await?.is_some(),
         };
         if found {
             Ok(())

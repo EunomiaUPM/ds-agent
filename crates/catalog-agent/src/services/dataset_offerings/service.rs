@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
+use common::db::ScopedContextTrait;
 use serde_json::json;
-use tracing::warn;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
@@ -30,15 +30,15 @@ use crate::entities::admin_document::AdminDocument;
 use crate::entities::commands::{NewOdrlOfferCommand, NewResourceCommand};
 use crate::entities::dataset_offering::{NewDatasetOfferingCommand, PolicyOfferingInput};
 use crate::entities::graph::ResourceGraph;
-use crate::entities::odrl_offer::{CatalogEntityTypes, OdrlOffer};
+use crate::entities::odrl_offer::CatalogEntityTypes;
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::ResourceKind;
 use crate::entities::vocab::Vocab;
 use crate::services::dataset_offerings::{DatasetOffering, DatasetOfferingServiceTrait};
-use crate::setup::context::AppContext;
+use crate::setup::context::{AppContext, CtxRef};
 
 pub struct DatasetOfferingService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl DatasetOfferingService {
@@ -46,7 +46,19 @@ impl DatasetOfferingService {
     const ODRL_PROFILE: &'static str = "http://www.w3.org/ns/odrl/2/";
 
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     /// The document as a resource of `kind`, or a malformed body.
@@ -67,9 +79,8 @@ impl DatasetOfferingService {
     }
 
     /// The main resource of `kind`, which an offering falls back to.
-    async fn main(&self, kind: ResourceKind) -> Outcome<Urn> {
-        self.ctx
-            .resources()
+    async fn main_on(ctx: &AppContext, kind: ResourceKind) -> Outcome<Urn> {
+        ctx.resources()
             .main(kind)
             .await?
             .map(|r| r.id().clone())
@@ -80,59 +91,6 @@ impl DatasetOfferingService {
                     None,
                 )
             })
-    }
-
-    async fn create_rest(
-        &self,
-        user: &UserInfo,
-        offering: &NewDatasetOfferingCommand,
-        dataset: &CatalogResource,
-    ) -> Outcome<(CatalogResource, Option<OdrlOffer>)> {
-        let mut document = Self::read(&offering.distribution, ResourceKind::Distribution).await?;
-        if document.parent.as_ref().is_some_and(|p| p != dataset.id()) {
-            return Err(Errors::format(
-                BadFormat::Received,
-                "the distribution of an offering belongs to its dataset",
-                None,
-            ));
-        }
-        let served = [
-            Vocab::DCAT_ACCESS_SERVICE,
-            Vocab::DCAT_ACCESS_URL,
-            Vocab::DCAT_DOWNLOAD_URL,
-        ];
-        if !served.iter().any(|p| document.description.has(p)) {
-            let service = self.main(ResourceKind::DataService).await?;
-            document.description.put(
-                Vocab::DCAT_ACCESS_SERVICE,
-                vec![ResourceGraph::iri(service.as_ref())],
-            );
-        }
-        let distribution = self
-            .ctx
-            .resources()
-            .create(
-                user,
-                &NewResourceCommand {
-                    kind: ResourceKind::Distribution,
-                    id: document.id,
-                    owner: Some(dataset.owner().clone()),
-                    visibility: Some(dataset.owner().visibility.clone()),
-                    parent: Some(dataset.id().clone()),
-                    description: document.description,
-                },
-            )
-            .await?;
-        let policy = match &offering.policy {
-            Some(policy) => Some(
-                self.ctx
-                    .offers()
-                    .create(user, &Self::policy_command(policy, dataset)?)
-                    .await?,
-            ),
-            None => None,
-        };
-        Ok((distribution, policy))
     }
 
     fn policy_command(
@@ -178,43 +136,92 @@ impl DatasetOfferingServiceTrait for DatasetOfferingService {
         offering: &NewDatasetOfferingCommand,
         visibility: Option<Visibility>,
     ) -> Outcome<DatasetOffering> {
-        let document = Self::read(&offering.dataset, ResourceKind::Dataset).await?;
-        let catalog = match document.parent {
+        let dataset_doc = Self::read(&offering.dataset, ResourceKind::Dataset).await?;
+        let mut distribution_doc =
+            Self::read(&offering.distribution, ResourceKind::Distribution).await?;
+
+        let root_ctx = self.ctx();
+        let catalog = match dataset_doc.parent {
             Some(catalog) => catalog,
-            None => self.main(ResourceKind::Catalog).await?,
+            None => Self::main_on(&root_ctx, ResourceKind::Catalog).await?,
         };
-        let dataset = self
-            .ctx
-            .resources()
-            .create(
-                user,
-                &NewResourceCommand {
-                    kind: ResourceKind::Dataset,
-                    id: document.id,
-                    owner: None,
-                    visibility,
-                    parent: Some(catalog),
-                    description: document.description,
-                },
-            )
-            .await?;
-        match self.create_rest(user, offering, &dataset).await {
-            Ok((distribution, policy)) => Ok(DatasetOffering {
-                dataset,
-                distribution,
-                policy,
-            }),
-            Err(e) => {
-                let removed = self
-                    .ctx
-                    .resources()
-                    .delete(user, ResourceKind::Dataset, dataset.id(), None)
-                    .await;
-                if let Err(cleanup) = removed {
-                    warn!(dataset = %dataset.id(), error = %cleanup, "Could not remove partial offering");
-                }
-                Err(e)
-            }
+        let served = [
+            Vocab::DCAT_ACCESS_SERVICE,
+            Vocab::DCAT_ACCESS_URL,
+            Vocab::DCAT_DOWNLOAD_URL,
+        ];
+        if !served.iter().any(|p| distribution_doc.description.has(p)) {
+            let service = Self::main_on(&root_ctx, ResourceKind::DataService).await?;
+            distribution_doc.description.put(
+                Vocab::DCAT_ACCESS_SERVICE,
+                vec![ResourceGraph::iri(service.as_ref())],
+            );
         }
+
+        let user = user.clone();
+        let policy_input = offering.policy.clone();
+        let created = root_ctx
+            .atomically(|tx_ctx| async move {
+                let dataset = tx_ctx
+                    .resources()
+                    .create(
+                        &user,
+                        &NewResourceCommand {
+                            kind: ResourceKind::Dataset,
+                            id: dataset_doc.id,
+                            owner: None,
+                            visibility,
+                            parent: Some(catalog),
+                            description: dataset_doc.description,
+                        },
+                    )
+                    .await?;
+                if distribution_doc
+                    .parent
+                    .as_ref()
+                    .is_some_and(|p| p != dataset.id())
+                {
+                    return Err(Errors::format(
+                        BadFormat::Received,
+                        "the distribution of an offering belongs to its dataset",
+                        None,
+                    ));
+                }
+                let distribution = tx_ctx
+                    .resources()
+                    .create(
+                        &user,
+                        &NewResourceCommand {
+                            kind: ResourceKind::Distribution,
+                            id: distribution_doc.id,
+                            owner: Some(dataset.owner().clone()),
+                            visibility: Some(dataset.owner().visibility.clone()),
+                            parent: Some(dataset.id().clone()),
+                            description: distribution_doc.description,
+                        },
+                    )
+                    .await?;
+                let policy = match &policy_input {
+                    Some(policy) => Some(
+                        tx_ctx
+                            .offers()
+                            .create(&user, &Self::policy_command(policy, &dataset)?)
+                            .await?,
+                    ),
+                    None => None,
+                };
+                Ok(DatasetOffering {
+                    dataset,
+                    distribution,
+                    policy,
+                })
+            })
+            .await?;
+
+        if !root_ctx.defer_side_effects {
+            root_ctx.cache.invalidate().await;
+            root_ctx.registry().sync_saved(&created.dataset).await;
+        }
+        Ok(created)
     }
 }

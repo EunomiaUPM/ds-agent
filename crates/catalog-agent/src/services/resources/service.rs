@@ -41,19 +41,31 @@ use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::{Parent, ResourceKind};
 use crate::entities::vocab::Vocab;
 use crate::services::resources::ResourceServiceTrait;
-use crate::setup::context::AppContext;
+use crate::setup::context::{AppContext, CtxRef};
 
 pub struct ResourceService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl ResourceService {
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     fn repo(&self) -> Arc<dyn ResourceRepoTrait> {
-        self.ctx.repos.resource_repo()
+        self.ctx().repos.resource_repo()
     }
 
     /// The resource as `user` sees it, if it is of `kind`.
@@ -135,8 +147,8 @@ impl ResourceService {
 
     /// Every `urn:` link must reach a resource `user` sees, of the kind the link expects.
     async fn check_links(&self, user: &UserInfo, description: &ResourceGraph) -> Outcome<()> {
-        if let Some(schema) = description.first_iri(Vocab::EUNOMIA_SCHEMA) {
-            self.ctx.schemas().check_reference(user, schema).await?;
+        for schema in description.iris(Vocab::EUNOMIA_SCHEMA) {
+            self.ctx().schemas().check_reference(user, schema).await?;
         }
         let links = description.local_links();
         if links.is_empty() {
@@ -203,8 +215,9 @@ impl ResourceService {
     }
 
     async fn emit(&self, resource: &CatalogResource, action: &str) {
+        let ctx = self.ctx();
         crate::setup::CatalogEvents::resource(
-            self.ctx.events.as_ref(),
+            ctx.events.as_ref(),
             resource,
             crate::setup::CatalogEvents::map_resource_action(action),
             None,
@@ -391,8 +404,11 @@ impl ResourceServiceTrait for ResourceService {
             command.description.clone(),
         );
         let stored = self.repo().insert(&resource).await?;
-        self.ctx.cache.invalidate().await;
-        self.ctx.registry().sync_saved(&stored).await;
+        let ctx = self.ctx();
+        if !ctx.defer_side_effects {
+            ctx.cache.invalidate().await;
+            ctx.registry().sync_saved(&stored).await;
+        }
         self.emit(&stored, "create").await;
         Ok(stored)
     }
@@ -427,8 +443,11 @@ impl ResourceServiceTrait for ResourceService {
             command.description.clone(),
         );
         let stored = self.repo().insert(&resource).await?;
-        self.ctx.cache.invalidate().await;
-        self.ctx.registry().sync_saved(&stored).await;
+        let ctx = self.ctx();
+        if !ctx.defer_side_effects {
+            ctx.cache.invalidate().await;
+            ctx.registry().sync_saved(&stored).await;
+        }
         self.emit(&stored, "create").await;
         Ok(stored)
     }
@@ -472,9 +491,12 @@ impl ResourceServiceTrait for ResourceService {
             .repo()
             .replace(&OwnerScope::acting(user), &revised, current.version())
             .await?;
-        self.ctx.cache.invalidate().await;
-        if stored.kind() == ResourceKind::Dataset && command.visibility.is_some() {
-            self.ctx.registry().sync_saved(&stored).await;
+        let ctx = self.ctx();
+        if !ctx.defer_side_effects {
+            ctx.cache.invalidate().await;
+            if stored.kind() == ResourceKind::Dataset && command.visibility.is_some() {
+                ctx.registry().sync_saved(&stored).await;
+            }
         }
         self.emit(&stored, "edit").await;
         Ok(stored)
@@ -508,8 +530,11 @@ impl ResourceServiceTrait for ResourceService {
                 current.version(),
             )
             .await?;
-        self.ctx.cache.invalidate().await;
-        self.ctx.registry().sync_saved(&stored).await;
+        let ctx = self.ctx();
+        if !ctx.defer_side_effects {
+            ctx.cache.invalidate().await;
+            ctx.registry().sync_saved(&stored).await;
+        }
         self.emit(&stored, if draft { "draft" } else { "publish" })
             .await;
         Ok(stored)
@@ -600,8 +625,11 @@ impl ResourceServiceTrait for ResourceService {
                 )));
             }
         };
-        self.ctx.cache.invalidate().await;
-        self.ctx.registry().sync_deleted(&deleted).await;
+        let ctx = self.ctx();
+        if !ctx.defer_side_effects {
+            ctx.cache.invalidate().await;
+            ctx.registry().sync_deleted(&deleted).await;
+        }
         self.emit(&deleted, "delete").await;
         Ok(())
     }

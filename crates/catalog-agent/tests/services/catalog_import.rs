@@ -312,3 +312,46 @@ async fn main_catalog_comes_first() {
 
     assert_eq!(refused.info().status_code.as_u16(), 409);
 }
+
+/// An imported resource referencing a non-existent hosted `eunomia:schema` URN fails conformance.
+#[tokio::test]
+async fn dangling_hosted_schema_reference_is_an_issue() {
+    let mut schemas = catalog_agent::data::repo::schema::MockSchemaRepoTrait::new();
+    schemas
+        .expect_get_latest()
+        .withf(|_, id| id == "urn:schema:missing")
+        .returning(|_, _| Ok(None));
+    let document = json!({
+        "@context": {
+            "dcat": "http://www.w3.org/ns/dcat#",
+            "dct": "http://purl.org/dc/terms/",
+            "eunomia": "https://w3id.org/eunomia/v1/"
+        },
+        "@id": "urn:dataset:with-bad-schema",
+        "@type": "dcat:Dataset",
+        "dct:title": {"@value": "T", "@language": "en"},
+        "dct:description": {"@value": "D", "@language": "en"},
+        "eunomia:schema": {"@id": "urn:schema:missing"}
+    });
+    let ctx = TestContext::new()
+        .resource_repo(repo(vec![]))
+        .schema_repo(schemas)
+        .build();
+
+    let report = ctx
+        .imports()
+        .import(
+            &TestUsers::root(),
+            RdfSyntax::JsonLd,
+            &serde_json::to_vec(&document).unwrap(),
+            &command(false),
+        )
+        .await
+        .unwrap();
+
+    assert!(!report.conforms);
+    assert!(!report.imported);
+    assert!(report.issues.iter().any(|i| i.property.as_deref()
+        == Some(catalog_agent::entities::vocab::Vocab::EUNOMIA_SCHEMA)
+        && i.message.contains("urn:schema:missing")));
+}

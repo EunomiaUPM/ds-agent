@@ -18,11 +18,10 @@
 //! Resources in Postgres. Filters on the description run as `jsonb` containment over the GIN
 //! index; a resource and its links are written in one transaction.
 
-use std::sync::Arc;
-
+use common::db::Executor;
 use sea_orm::sea_query::{Condition, Expr};
 use sea_orm::{
-    ColumnTrait, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
+    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
     Select, SqlErr, TransactionTrait,
 };
 use serde_json::json;
@@ -41,11 +40,11 @@ use crate::entities::resource_kind::ResourceKind;
 use crate::entities::vocab::Vocab;
 
 pub struct SeaOrmResourceRepo {
-    db: Arc<DatabaseConnection>,
+    db: Executor,
 }
 
 impl SeaOrmResourceRepo {
-    pub fn new(db: Arc<DatabaseConnection>) -> Self {
+    pub fn new(db: Executor) -> Self {
         Self { db }
     }
 
@@ -165,7 +164,7 @@ impl SeaOrmResourceRepo {
         }
     }
 
-    async fn insert_links<C: sea_orm::ConnectionTrait>(
+    async fn insert_links<C: ConnectionTrait>(
         db: &C,
         resource: &CatalogResource,
     ) -> Result<(), DbErr> {
@@ -174,6 +173,105 @@ impl SeaOrmResourceRepo {
             return Ok(());
         }
         links::Entity::insert_many(rows).exec(db).await.map(|_| ())
+    }
+
+    async fn insert_on<C: ConnectionTrait>(
+        db: &C,
+        resource: &CatalogResource,
+    ) -> Outcome<CatalogResource> {
+        let model = orm::Entity::insert(orm::ActiveModel::from_domain(resource))
+            .exec_with_returning(db)
+            .await
+            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Creating))?;
+        Self::insert_links(db, resource)
+            .await
+            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Creating))?;
+        model.into_domain()
+    }
+
+    async fn replace_on<C: ConnectionTrait>(
+        db: &C,
+        scope: &OwnerScope,
+        resource: &CatalogResource,
+        expected: i64,
+    ) -> Outcome<CatalogResource> {
+        let id = resource.id().to_string();
+        let updated = orm::Entity::update_many()
+            .set(orm::ActiveModel::from_domain(resource))
+            .filter(orm::Column::Id.eq(id.as_str()))
+            .filter(orm::Column::Version.eq(expected))
+            .filter(scope.condition(
+                orm::Column::UserId,
+                orm::Column::UserRole,
+                orm::Column::Visibility,
+            ))
+            .exec(db)
+            .await
+            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Updating))?;
+        if updated.rows_affected == 0 {
+            return Err(CatalogErrors::stale(format!(
+                "{id} is no longer at version {expected}"
+            )));
+        }
+        links::Entity::delete_many()
+            .filter(links::Column::Subject.eq(id.as_str()))
+            .exec(db)
+            .await
+            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Updating))?;
+        Self::insert_links(db, resource)
+            .await
+            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Updating))?;
+        Ok(resource.clone())
+    }
+
+    async fn import_on<C: ConnectionTrait>(
+        db: &C,
+        scope: &OwnerScope,
+        writes: &[ImportWrite],
+    ) -> Outcome<()> {
+        for write in writes {
+            let resource = &write.resource;
+            let id = resource.id().to_string();
+            match write.expected {
+                None => {
+                    orm::Entity::insert(orm::ActiveModel::from_domain(resource))
+                        .exec_without_returning(db)
+                        .await
+                        .map_err(|e| Self::write_err(e, ResourceRepoErrors::Creating))?;
+                }
+                Some(expected) => {
+                    let updated = orm::Entity::update_many()
+                        .set(orm::ActiveModel::from_domain(resource))
+                        .filter(orm::Column::Id.eq(id.as_str()))
+                        .filter(orm::Column::Version.eq(expected))
+                        .filter(scope.condition(
+                            orm::Column::UserId,
+                            orm::Column::UserRole,
+                            orm::Column::Visibility,
+                        ))
+                        .exec(db)
+                        .await
+                        .map_err(|e| Self::write_err(e, ResourceRepoErrors::Updating))?;
+                    if updated.rows_affected == 0 {
+                        return Err(CatalogErrors::stale(format!(
+                            "{id} is no longer at version {expected}"
+                        )));
+                    }
+                }
+            }
+        }
+        let subjects: Vec<String> = writes.iter().map(|w| w.resource.id().to_string()).collect();
+        links::Entity::delete_many()
+            .filter(links::Column::Subject.is_in(subjects))
+            .exec(db)
+            .await
+            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Updating))?;
+        for write in writes {
+            Self::insert_links(db, &write.resource)
+                .await
+                .map_err(|e| Self::write_err(e, ResourceRepoErrors::Creating))?;
+        }
+        Ok(())
     }
 }
 
@@ -194,7 +292,7 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
                 orm::Column::Issued,
                 orm::Column::Id,
             )
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -203,7 +301,7 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn count(&self, scope: &OwnerScope, filter: &ResourceFilter) -> Outcome<u64> {
         Self::filtered(scope, filter)
-            .count(self.db.as_ref())
+            .count(&self.db)
             .await
             .map_err(Self::fetch_err)
     }
@@ -217,7 +315,7 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
         let models = Self::filtered(scope, filter)
             .order_by_asc(orm::Column::Issued)
             .order_by_asc(orm::Column::Id)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -232,7 +330,7 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
         let models = Self::scoped(scope)
             .filter(orm::Column::Id.is_in(ids))
             .order_by_asc(orm::Column::Issued)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -242,7 +340,7 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
     async fn get_by_id(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Option<CatalogResource>> {
         Self::scoped(scope)
             .filter(orm::Column::Id.eq(id.to_string()))
-            .one(self.db.as_ref())
+            .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .map(orm::Model::into_domain)
@@ -254,7 +352,7 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
         orm::Entity::find()
             .filter(orm::Column::Kind.eq(kind.as_str()))
             .filter(orm::Column::IsMain.eq(true))
-            .one(self.db.as_ref())
+            .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .map(orm::Model::into_domain)
@@ -283,7 +381,7 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
         let models = q
             .order_by_asc(orm::Column::Issued)
             .order_by_asc(orm::Column::Id)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -301,7 +399,7 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
             .filter(orm::Column::DatasetId.eq(dataset_id.to_string()))
             .filter(Self::format_is(format))
             .order_by_asc(orm::Column::Issued)
-            .one(self.db.as_ref())
+            .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .map(orm::Model::into_domain)
@@ -310,18 +408,17 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn insert(&self, resource: &CatalogResource) -> Outcome<CatalogResource> {
-        let txn = self.db.begin().await.map_err(Self::fetch_err)?;
-        let model = orm::Entity::insert(orm::ActiveModel::from_domain(resource))
-            .exec_with_returning(&txn)
-            .await
-            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Creating))?;
-        Self::insert_links(&txn, resource)
-            .await
-            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Creating))?;
-        txn.commit()
-            .await
-            .map_err(|e| ResourceRepoErrors::Creating(Box::new(e)).into_errors())?;
-        model.into_domain()
+        match &self.db {
+            Executor::Tx(_) => Self::insert_on(&self.db, resource).await,
+            Executor::Pool(pool) => {
+                let txn = pool.begin().await.map_err(Self::fetch_err)?;
+                let stored = Self::insert_on(&txn, resource).await?;
+                txn.commit()
+                    .await
+                    .map_err(|e| ResourceRepoErrors::Creating(Box::new(e)).into_errors())?;
+                Ok(stored)
+            }
+        }
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
@@ -331,87 +428,31 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
         resource: &CatalogResource,
         expected: i64,
     ) -> Outcome<CatalogResource> {
-        let txn = self.db.begin().await.map_err(Self::fetch_err)?;
-        let id = resource.id().to_string();
-        let updated = orm::Entity::update_many()
-            .set(orm::ActiveModel::from_domain(resource))
-            .filter(orm::Column::Id.eq(id.as_str()))
-            .filter(orm::Column::Version.eq(expected))
-            .filter(scope.condition(
-                orm::Column::UserId,
-                orm::Column::UserRole,
-                orm::Column::Visibility,
-            ))
-            .exec(&txn)
-            .await
-            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Updating))?;
-        if updated.rows_affected == 0 {
-            return Err(CatalogErrors::stale(format!(
-                "{id} is no longer at version {expected}"
-            )));
+        match &self.db {
+            Executor::Tx(_) => Self::replace_on(&self.db, scope, resource, expected).await,
+            Executor::Pool(pool) => {
+                let txn = pool.begin().await.map_err(Self::fetch_err)?;
+                let stored = Self::replace_on(&txn, scope, resource, expected).await?;
+                txn.commit()
+                    .await
+                    .map_err(|e| ResourceRepoErrors::Updating(Box::new(e)).into_errors())?;
+                Ok(stored)
+            }
         }
-        links::Entity::delete_many()
-            .filter(links::Column::Subject.eq(id.as_str()))
-            .exec(&txn)
-            .await
-            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Updating))?;
-        Self::insert_links(&txn, resource)
-            .await
-            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Updating))?;
-        txn.commit()
-            .await
-            .map_err(|e| ResourceRepoErrors::Updating(Box::new(e)).into_errors())?;
-        Ok(resource.clone())
     }
 
     #[tracing::instrument(level = "debug", skip_all, err, fields(writes = writes.len()))]
     async fn import(&self, scope: &OwnerScope, writes: &[ImportWrite]) -> Outcome<()> {
-        let txn = self.db.begin().await.map_err(Self::fetch_err)?;
-        for write in writes {
-            let resource = &write.resource;
-            let id = resource.id().to_string();
-            match write.expected {
-                None => {
-                    orm::Entity::insert(orm::ActiveModel::from_domain(resource))
-                        .exec_without_returning(&txn)
-                        .await
-                        .map_err(|e| Self::write_err(e, ResourceRepoErrors::Creating))?;
-                }
-                Some(expected) => {
-                    let updated = orm::Entity::update_many()
-                        .set(orm::ActiveModel::from_domain(resource))
-                        .filter(orm::Column::Id.eq(id.as_str()))
-                        .filter(orm::Column::Version.eq(expected))
-                        .filter(scope.condition(
-                            orm::Column::UserId,
-                            orm::Column::UserRole,
-                            orm::Column::Visibility,
-                        ))
-                        .exec(&txn)
-                        .await
-                        .map_err(|e| Self::write_err(e, ResourceRepoErrors::Updating))?;
-                    if updated.rows_affected == 0 {
-                        return Err(CatalogErrors::stale(format!(
-                            "{id} is no longer at version {expected}"
-                        )));
-                    }
-                }
+        match &self.db {
+            Executor::Tx(_) => Self::import_on(&self.db, scope, writes).await,
+            Executor::Pool(pool) => {
+                let txn = pool.begin().await.map_err(Self::fetch_err)?;
+                Self::import_on(&txn, scope, writes).await?;
+                txn.commit()
+                    .await
+                    .map_err(|e| ResourceRepoErrors::Creating(Box::new(e)).into_errors())
             }
         }
-        let subjects: Vec<String> = writes.iter().map(|w| w.resource.id().to_string()).collect();
-        links::Entity::delete_many()
-            .filter(links::Column::Subject.is_in(subjects))
-            .exec(&txn)
-            .await
-            .map_err(|e| Self::write_err(e, ResourceRepoErrors::Updating))?;
-        for write in writes {
-            Self::insert_links(&txn, &write.resource)
-                .await
-                .map_err(|e| Self::write_err(e, ResourceRepoErrors::Creating))?;
-        }
-        txn.commit()
-            .await
-            .map_err(|e| ResourceRepoErrors::Creating(Box::new(e)).into_errors())
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
@@ -423,7 +464,7 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
                 orm::Column::UserRole,
                 orm::Column::Visibility,
             ))
-            .exec_with_returning(self.db.as_ref())
+            .exec_with_returning(&self.db)
             .await
             .map_err(|e| Self::write_err(e, ResourceRepoErrors::Deleting))?;
         deleted
@@ -437,7 +478,7 @@ impl ResourceRepoTrait for SeaOrmResourceRepo {
     async fn referrers(&self, id: &Urn) -> Outcome<Vec<(String, String)>> {
         Ok(links::Entity::find()
             .filter(links::Column::Object.eq(id.to_string()))
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .into_iter()

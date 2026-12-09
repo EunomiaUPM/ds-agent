@@ -17,11 +17,10 @@
 
 //! Policy templates in Postgres; a version and its references are written in one transaction.
 
-use std::sync::Arc;
-
+use common::db::Executor;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
-    ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait, QueryFilter,
+    ColumnTrait, Condition, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter,
     QueryOrder, Select, SqlErr, TransactionTrait,
 };
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
@@ -37,11 +36,11 @@ use crate::entities::filters::PolicyTemplateFilter;
 use crate::entities::policy_templates::PolicyTemplateDto;
 
 pub struct SeaOrmPolicyTemplateRepo {
-    db: Arc<DatabaseConnection>,
+    db: Executor,
 }
 
 impl SeaOrmPolicyTemplateRepo {
-    pub fn new(db: Arc<DatabaseConnection>) -> Self {
+    pub fn new(db: Executor) -> Self {
         Self { db }
     }
 
@@ -92,6 +91,45 @@ impl SeaOrmPolicyTemplateRepo {
     fn fetch_err(e: DbErr) -> Errors {
         PolicyTemplateRepoErrors::Fetching(Box::new(e)).into_errors()
     }
+
+    fn create_err(command: &NewPolicyTemplateCommand, e: DbErr) -> Errors {
+        match e.sql_err() {
+            Some(SqlErr::UniqueConstraintViolation(_)) => CatalogErrors::conflict(format!(
+                "policy template {}@{} exists already",
+                command.id.as_deref().unwrap_or_default(),
+                command.version.as_deref().unwrap_or_default()
+            )),
+            _ => PolicyTemplateRepoErrors::Creating(Box::new(e)).into_errors(),
+        }
+    }
+
+    async fn insert_on<C: ConnectionTrait>(
+        db: &C,
+        command: &NewPolicyTemplateCommand,
+    ) -> Outcome<PolicyTemplateDto> {
+        let stored = orm::Entity::insert(orm::ActiveModel::from_command(command))
+            .exec_with_returning(db)
+            .await
+            .map_err(|e| Self::create_err(command, e))?
+            .into_domain()?;
+        if !command.references.is_empty() {
+            let rows = command
+                .references
+                .iter()
+                .map(|(id, version)| refs::ActiveModel {
+                    template_id: sea_orm::ActiveValue::Set(stored.id.clone()),
+                    template_version: sea_orm::ActiveValue::Set(stored.version.clone()),
+                    ref_id: sea_orm::ActiveValue::Set(id.clone()),
+                    ref_version: sea_orm::ActiveValue::Set(version.clone()),
+                });
+            refs::Entity::insert_many(rows)
+                .on_conflict_do_nothing()
+                .exec(db)
+                .await
+                .map_err(|e| Self::create_err(command, e))?;
+        }
+        Ok(stored)
+    }
 }
 
 #[async_trait::async_trait]
@@ -106,7 +144,7 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
     ) -> Outcome<Vec<PolicyTemplateDto>> {
         let models = Self::filtered(scope, filter)
             .apply_cursor_pagination_with_tie_break(page, sort, orm::Column::Date, orm::Column::Id)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -115,7 +153,7 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn count(&self, scope: &OwnerScope, filter: &PolicyTemplateFilter) -> Outcome<u64> {
         Self::filtered(scope, filter)
-            .count(self.db.as_ref())
+            .count(&self.db)
             .await
             .map_err(Self::fetch_err)
     }
@@ -131,7 +169,7 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
         }
         let models = Self::scoped(scope)
             .filter(orm::Column::Id.is_in(ids.to_vec()))
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -142,7 +180,7 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
         let models = Self::scoped(scope)
             .filter(orm::Column::Id.eq(id))
             .order_by_desc(orm::Column::Date)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -158,7 +196,7 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
         Self::scoped(scope)
             .filter(orm::Column::Id.eq(id))
             .filter(orm::Column::Version.eq(version))
-            .one(self.db.as_ref())
+            .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .map(orm::Model::into_domain)
@@ -183,7 +221,7 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
         });
         let models = Self::scoped(scope)
             .filter(any)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -191,38 +229,20 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn insert(&self, command: &NewPolicyTemplateCommand) -> Outcome<PolicyTemplateDto> {
-        let create_err = |e: DbErr| match e.sql_err() {
-            Some(SqlErr::UniqueConstraintViolation(_)) => CatalogErrors::conflict(format!(
-                "policy template {}@{} exists already",
-                command.id.as_deref().unwrap_or_default(),
-                command.version.as_deref().unwrap_or_default()
-            )),
-            _ => PolicyTemplateRepoErrors::Creating(Box::new(e)).into_errors(),
-        };
-        let txn = self.db.begin().await.map_err(create_err)?;
-        let stored = orm::Entity::insert(orm::ActiveModel::from_command(command))
-            .exec_with_returning(&txn)
-            .await
-            .map_err(create_err)?
-            .into_domain()?;
-        if !command.references.is_empty() {
-            let rows = command
-                .references
-                .iter()
-                .map(|(id, version)| refs::ActiveModel {
-                    template_id: sea_orm::ActiveValue::Set(stored.id.clone()),
-                    template_version: sea_orm::ActiveValue::Set(stored.version.clone()),
-                    ref_id: sea_orm::ActiveValue::Set(id.clone()),
-                    ref_version: sea_orm::ActiveValue::Set(version.clone()),
-                });
-            refs::Entity::insert_many(rows)
-                .on_conflict_do_nothing()
-                .exec(&txn)
-                .await
-                .map_err(create_err)?;
+        match &self.db {
+            Executor::Tx(_) => Self::insert_on(&self.db, command).await,
+            Executor::Pool(pool) => {
+                let txn = pool
+                    .begin()
+                    .await
+                    .map_err(|e| Self::create_err(command, e))?;
+                let stored = Self::insert_on(&txn, command).await?;
+                txn.commit()
+                    .await
+                    .map_err(|e| Self::create_err(command, e))?;
+                Ok(stored)
+            }
         }
-        txn.commit().await.map_err(create_err)?;
-        Ok(stored)
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
@@ -232,7 +252,7 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
             .filter(refs::Column::RefVersion.eq(version))
             .order_by_asc(refs::Column::TemplateId)
             .order_by_asc(refs::Column::TemplateVersion)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Ok(rows
@@ -251,7 +271,7 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
                 orm::Column::UserRole,
                 orm::Column::Visibility,
             ))
-            .exec(self.db.as_ref())
+            .exec(&self.db)
             .await
             .map_err(|e| PolicyTemplateRepoErrors::Deleting(Box::new(e)).into_errors())?;
         if deleted.rows_affected == 0 {

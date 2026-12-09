@@ -17,13 +17,9 @@
 
 //! Hosted schemas in Postgres.
 
-use std::sync::Arc;
-
+use common::db::Executor;
 use sea_orm::sea_query::Expr;
-use sea_orm::{
-    ColumnTrait, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
-    Select,
-};
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select};
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
 use ymir_oauth::OwnerScope;
@@ -35,11 +31,11 @@ use crate::entities::filters::SchemaFilter;
 use crate::entities::schemas::DataSchema;
 
 pub struct SeaOrmSchemaRepo {
-    db: Arc<DatabaseConnection>,
+    db: Executor,
 }
 
 impl SeaOrmSchemaRepo {
-    pub fn new(db: Arc<DatabaseConnection>) -> Self {
+    pub fn new(db: Executor) -> Self {
         Self { db }
     }
 
@@ -97,7 +93,7 @@ impl SchemaRepoTrait for SeaOrmSchemaRepo {
                 orm::Column::CreatedAt,
                 orm::Column::Id,
             )
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Ok(models.into_iter().map(orm::Model::into_domain).collect())
@@ -106,7 +102,7 @@ impl SchemaRepoTrait for SeaOrmSchemaRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn count(&self, scope: &OwnerScope, filter: &SchemaFilter) -> Outcome<u64> {
         Self::filtered(scope, filter)
-            .count(self.db.as_ref())
+            .count(&self.db)
             .await
             .map_err(Self::fetch_err)
     }
@@ -116,7 +112,7 @@ impl SchemaRepoTrait for SeaOrmSchemaRepo {
         let models = Self::scoped(scope)
             .filter(orm::Column::Id.eq(id))
             .order_by_desc(orm::Column::Version)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Ok(models.into_iter().map(orm::Model::into_domain).collect())
@@ -132,7 +128,7 @@ impl SchemaRepoTrait for SeaOrmSchemaRepo {
         Ok(Self::scoped(scope)
             .filter(orm::Column::Id.eq(id))
             .filter(orm::Column::Version.eq(version))
-            .one(self.db.as_ref())
+            .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .map(orm::Model::into_domain))
@@ -143,7 +139,7 @@ impl SchemaRepoTrait for SeaOrmSchemaRepo {
         Ok(Self::scoped(scope)
             .filter(orm::Column::Id.eq(id))
             .order_by_desc(orm::Column::Version)
-            .one(self.db.as_ref())
+            .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .map(orm::Model::into_domain))
@@ -152,7 +148,7 @@ impl SchemaRepoTrait for SeaOrmSchemaRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn insert(&self, command: &NewSchemaVersionCommand) -> Outcome<DataSchema> {
         Ok(orm::Entity::insert(orm::ActiveModel::from_command(command))
-            .exec_with_returning(self.db.as_ref())
+            .exec_with_returning(&self.db)
             .await
             .map_err(|e| SchemaRepoErrors::Creating(Box::new(e)).into_errors())?
             .into_domain())
@@ -171,7 +167,7 @@ impl SchemaRepoTrait for SeaOrmSchemaRepo {
             query = query.filter(orm::Column::Version.eq(version));
         }
         let deleted = query
-            .exec(self.db.as_ref())
+            .exec(&self.db)
             .await
             .map_err(|e| SchemaRepoErrors::Deleting(Box::new(e)).into_errors())?;
         if deleted.rows_affected == 0 {

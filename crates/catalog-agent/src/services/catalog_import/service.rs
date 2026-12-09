@@ -36,6 +36,7 @@ use crate::entities::findings::Severity;
 use crate::entities::import_plan::{ImportPlan, PlannedResource};
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::{Parent, ResourceKind};
+use crate::entities::vocab::Vocab;
 use crate::services::catalog_import::views::{ImportAction, ImportReport, ImportedResource};
 use crate::services::catalog_import::CatalogImportServiceTrait;
 use crate::setup::context::AppContext;
@@ -156,8 +157,33 @@ impl CatalogImportService {
     }
 
     /// Every `urn:` link must reach a resource of the plan or one the caller sees, of the kind
-    /// the link expects.
+    /// the link expects; hosted `eunomia:schema` references must exist and be visible to the caller.
     async fn check_links(&self, user: &UserInfo, plan: &mut ImportPlan) -> Outcome<()> {
+        let schema_refs: Vec<(String, String)> = plan
+            .resources
+            .iter()
+            .flat_map(|r| {
+                r.description
+                    .iris(Vocab::EUNOMIA_SCHEMA)
+                    .into_iter()
+                    .map(move |iri| (r.source.clone(), iri.to_string()))
+            })
+            .collect();
+        for (source, schema_iri) in schema_refs {
+            match self.ctx.schemas().check_reference(user, &schema_iri).await {
+                Ok(()) => {}
+                Err(err @ Errors::FormatError { .. }) => {
+                    plan.issue(
+                        Severity::Violation,
+                        &source,
+                        Vocab::EUNOMIA_SCHEMA,
+                        err.reason(),
+                    );
+                }
+                Err(err) => return Err(err),
+            }
+        }
+
         let planned: HashMap<String, ResourceKind> = plan
             .resources
             .iter()

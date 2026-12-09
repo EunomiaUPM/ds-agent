@@ -78,9 +78,9 @@ pub trait ProfileModuleTrait: ServiceModuleTrait {
 }
 
 /// The adapters registered in this process, by key.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct ProfileRegistry {
-    adapters: RwLock<Vec<Arc<dyn ProfileAdapterTrait>>>,
+    adapters: Arc<RwLock<Vec<Arc<dyn ProfileAdapterTrait>>>>,
 }
 
 impl ProfileRegistry {

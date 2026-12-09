@@ -387,12 +387,14 @@ async fn check_url_refuses_other_schemes_and_ssrf_targets() {
     }
 }
 
-/// A resource may point to an external schema, or to a hosted version the user sees.
+/// A resource may point to an external schema, or to a hosted version or URN the user sees.
 #[tokio::test]
 async fn references_to_hosted_versions_must_exist() {
     let mut repo = MockSchemaRepoTrait::new();
     repo.expect_get_version()
-        .returning(|_, _, v| Ok((v == 1).then(|| stored(1, Visibility::Public))));
+        .returning(|_, id, v| Ok((id == ID && v == 1).then(|| stored(1, Visibility::Public))));
+    repo.expect_get_latest()
+        .returning(|_, id| Ok((id == ID).then(|| stored(1, Visibility::Public))));
     let ctx = TestContext::new().schema_repo(repo).build();
     let user = TestUsers::alone("ana");
     let schemas = ctx.schemas();
@@ -405,9 +407,19 @@ async fn references_to_hosted_versions_must_exist() {
         .check_reference(&user, &schemas.url(ID, 1))
         .await
         .unwrap();
+    schemas.check_reference(&user, ID).await.unwrap();
+    schemas
+        .check_reference(&user, &format!("{ID}/1"))
+        .await
+        .unwrap();
     let missing = schemas
         .check_reference(&user, &schemas.url(ID, 7))
         .await
         .unwrap_err();
     assert_eq!(status(&missing), 400);
+    let missing_urn = schemas
+        .check_reference(&user, "urn:schema:missing")
+        .await
+        .unwrap_err();
+    assert_eq!(status(&missing_urn), 400);
 }

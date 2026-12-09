@@ -17,10 +17,9 @@
 
 //! Offers in Postgres; an offer and the templates it was composed from are written together.
 
-use std::sync::Arc;
-
+use common::db::Executor;
 use sea_orm::{
-    ColumnTrait, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
+    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
     QuerySelect, Select, SqlErr, TransactionTrait,
 };
 use urn::Urn;
@@ -36,11 +35,11 @@ use crate::entities::filters::OdrlPolicyFilter;
 use crate::entities::odrl_offer::OdrlOffer;
 
 pub struct SeaOrmOdrlOfferRepo {
-    db: Arc<DatabaseConnection>,
+    db: Executor,
 }
 
 impl SeaOrmOdrlOfferRepo {
-    pub fn new(db: Arc<DatabaseConnection>) -> Self {
+    pub fn new(db: Executor) -> Self {
         Self { db }
     }
 
@@ -85,6 +84,40 @@ impl SeaOrmOdrlOfferRepo {
     fn fetch_err(e: DbErr) -> Errors {
         OdrlOfferRepoErrors::Fetching(Box::new(e)).into_errors()
     }
+
+    fn create_err(e: DbErr) -> Errors {
+        match e.sql_err() {
+            Some(SqlErr::ForeignKeyConstraintViolation(detail)) => CatalogErrors::conflict(
+                format!("the offer is on a resource or template that does not exist: {detail}"),
+            ),
+            _ => OdrlOfferRepoErrors::Creating(Box::new(e)).into_errors(),
+        }
+    }
+
+    async fn insert_on<C: ConnectionTrait>(
+        db: &C,
+        offer: &OdrlOffer,
+        references: &[(String, String)],
+    ) -> Outcome<OdrlOffer> {
+        let stored = orm::Entity::insert(orm::ActiveModel::from_domain(offer))
+            .exec_with_returning(db)
+            .await
+            .map_err(Self::create_err)?
+            .into_domain()?;
+        if !references.is_empty() {
+            let rows = references.iter().map(|(id, version)| refs::ActiveModel {
+                offer_id: sea_orm::ActiveValue::Set(stored.id.to_string()),
+                ref_id: sea_orm::ActiveValue::Set(id.clone()),
+                ref_version: sea_orm::ActiveValue::Set(version.clone()),
+            });
+            refs::Entity::insert_many(rows)
+                .on_conflict_do_nothing()
+                .exec(db)
+                .await
+                .map_err(Self::create_err)?;
+        }
+        Ok(stored)
+    }
 }
 
 #[async_trait::async_trait]
@@ -104,7 +137,7 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
                 orm::Column::CreatedAt,
                 orm::Column::Id,
             )
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -113,7 +146,7 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn count(&self, scope: &OwnerScope, filter: &OdrlPolicyFilter) -> Outcome<u64> {
         Self::filtered(scope, filter)
-            .count(self.db.as_ref())
+            .count(&self.db)
             .await
             .map_err(Self::fetch_err)
     }
@@ -126,7 +159,7 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
         let ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
         let models = Self::scoped(scope)
             .filter(orm::Column::Id.is_in(ids))
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -145,7 +178,7 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
         let models = Self::scoped(scope)
             .filter(orm::Column::Entity.is_in(entities))
             .order_by_asc(orm::Column::CreatedAt)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Self::decode(models)
@@ -155,7 +188,7 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
     async fn get_by_id(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Option<OdrlOffer>> {
         Self::scoped(scope)
             .filter(orm::Column::Id.eq(id.to_string()))
-            .one(self.db.as_ref())
+            .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .map(orm::Model::into_domain)
@@ -168,32 +201,15 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
         offer: &OdrlOffer,
         references: &[(String, String)],
     ) -> Outcome<OdrlOffer> {
-        let create_err = |e: DbErr| match e.sql_err() {
-            Some(SqlErr::ForeignKeyConstraintViolation(detail)) => CatalogErrors::conflict(
-                format!("the offer is on a resource or template that does not exist: {detail}"),
-            ),
-            _ => OdrlOfferRepoErrors::Creating(Box::new(e)).into_errors(),
-        };
-        let txn = self.db.begin().await.map_err(create_err)?;
-        let stored = orm::Entity::insert(orm::ActiveModel::from_domain(offer))
-            .exec_with_returning(&txn)
-            .await
-            .map_err(create_err)?
-            .into_domain()?;
-        if !references.is_empty() {
-            let rows = references.iter().map(|(id, version)| refs::ActiveModel {
-                offer_id: sea_orm::ActiveValue::Set(stored.id.to_string()),
-                ref_id: sea_orm::ActiveValue::Set(id.clone()),
-                ref_version: sea_orm::ActiveValue::Set(version.clone()),
-            });
-            refs::Entity::insert_many(rows)
-                .on_conflict_do_nothing()
-                .exec(&txn)
-                .await
-                .map_err(create_err)?;
+        match &self.db {
+            Executor::Tx(_) => Self::insert_on(&self.db, offer, references).await,
+            Executor::Pool(pool) => {
+                let txn = pool.begin().await.map_err(Self::create_err)?;
+                let stored = Self::insert_on(&txn, offer, references).await?;
+                txn.commit().await.map_err(Self::create_err)?;
+                Ok(stored)
+            }
         }
-        txn.commit().await.map_err(create_err)?;
-        Ok(stored)
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
@@ -209,7 +225,7 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
             .filter(refs::Column::RefId.eq(id))
             .filter(refs::Column::RefVersion.eq(version))
             .into_tuple()
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         if offer_ids.is_empty() {
@@ -218,7 +234,7 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
         let models = Self::scoped(scope)
             .filter(orm::Column::Id.is_in(offer_ids))
             .order_by_asc(orm::Column::CreatedAt)
-            .all(self.db.as_ref())
+            .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Ok(Self::decode(models)?.into_iter().map(|o| o.id).collect())
@@ -233,7 +249,7 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
                 orm::Column::UserRole,
                 orm::Column::Visibility,
             ))
-            .exec_with_returning(self.db.as_ref())
+            .exec_with_returning(&self.db)
             .await
             .map_err(|e| OdrlOfferRepoErrors::Deleting(Box::new(e)).into_errors())?
             .into_iter()
@@ -251,7 +267,7 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
                 orm::Column::UserRole,
                 orm::Column::Visibility,
             ))
-            .exec_with_returning(self.db.as_ref())
+            .exec_with_returning(&self.db)
             .await
             .map_err(|e| OdrlOfferRepoErrors::Deleting(Box::new(e)).into_errors())?;
         Self::decode(models)

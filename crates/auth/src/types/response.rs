@@ -77,7 +77,28 @@ pub enum VerifierCheck {
 
 impl VerifierCheck {
     pub fn blocks(&self) -> bool {
-        matches!(self, Self::Mismatch { .. } | Self::Untrusted { .. })
+        matches!(
+            self,
+            Self::Mismatch { .. } | Self::Untrusted { .. } | Self::Unsigned
+        )
+    }
+
+    pub fn same_host(a: &str, b: &str) -> bool {
+        let origin = |raw: &str| {
+            url::Url::parse(raw).ok().and_then(|u| {
+                u.host_str().map(|h| {
+                    (
+                        u.scheme().to_ascii_lowercase(),
+                        h.to_ascii_lowercase(),
+                        u.port_or_known_default(),
+                    )
+                })
+            })
+        };
+        match (origin(a), origin(b)) {
+            (Some(oa), Some(ob)) => oa == ob,
+            _ => false,
+        }
     }
 }
 

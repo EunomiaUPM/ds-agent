@@ -192,7 +192,7 @@ pub trait VcRequesterModule:
         let grant = self.get_vc_request(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
         let verification = self.pending_at(&grant, &payload.uri).await?;
-        self.manage_oid4vp(verification, &payload.uri).await
+        self.manage_oid4vp(&grant, verification, &payload.uri).await
     }
 
     /// The pending presentation request of request `id`, unanswered: who asks for it, checked
@@ -330,19 +330,32 @@ pub trait VcRequesterModule:
         let verification = self.repo().sent_verification().create(verification).await?;
 
         if grant.auto {
-            self.manage_oid4vp(verification, uri).await.map(|_| ())
+            self.manage_oid4vp(grant, verification, uri)
+                .await
+                .map(|_| ())
         } else {
             Ok(())
         }
     }
 
-    /// Presents through the wallet and records whether it was verified.
+    /// Verifies authority authenticity before presenting through the wallet.
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn manage_oid4vp(
         &self,
+        grant: &grant::Model,
         mut verification: verification::Model,
         uri: &str,
     ) -> Outcome<verification::Model> {
+        let checked = self.check_presentation(grant, uri).await?;
+        if checked.verifier.blocks() {
+            let reason = "The presentation request is not the counterpart's";
+            verification.status = VerificationStatus::Failed;
+            verification.reason = Some(reason.to_string());
+            verification.ended_at = Some(Utc::now());
+            let verification = self.repo().sent_verification().update(verification).await?;
+            self.vc_presented_event(&verification).await;
+            return Err(Errors::security(reason, None));
+        }
         match self.wallet().process_oid4vp(uri).await {
             Ok(_) => verification.status = VerificationStatus::Verified,
             Err(e) => {

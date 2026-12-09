@@ -444,7 +444,15 @@ impl GateKeeperTrait for GnapGateKeeperService {
                 }
                 Err(e) => {
                     e.log();
-                    let uri = format!("{}?rejected={}", interaction.callback_uri, e);
+                    let public = reason.as_deref().unwrap_or("verification rejected");
+                    let mut serializer = url::form_urlencoded::Serializer::new(String::new());
+                    serializer.append_pair("rejected", public);
+                    let sep = if interaction.callback_uri.contains('?') {
+                        '&'
+                    } else {
+                        '?'
+                    };
+                    let uri = format!("{}{}{}", interaction.callback_uri, sep, serializer.finish());
                     Ok(InteractionFinishResponse::Failure(Some(uri), reason))
                 }
             },
@@ -459,10 +467,11 @@ impl GateKeeperTrait for GnapGateKeeperService {
                     ),
                     Err(e) => {
                         e.log();
+                        let public = reason
+                            .clone()
+                            .unwrap_or_else(|| "verification rejected".to_string());
                         (
-                            CallbackBody::Rejected(RejectedCallbackBody {
-                                rejected: e.to_string(),
-                            }),
+                            CallbackBody::Rejected(RejectedCallbackBody { rejected: public }),
                             false,
                         )
                     }

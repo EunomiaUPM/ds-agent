@@ -130,7 +130,9 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
                 VerifierCheck::Verified { did: did.clone() }
             }
             VerifierProof::SignedBy { did } => VerifierCheck::Mismatch { did: did.clone() },
-            VerifierProof::Unsigned if same_host(&request.response_uri, &grant.grant_endpoint) => {
+            VerifierProof::Unsigned
+                if VerifierCheck::same_host(&request.response_uri, &grant.grant_endpoint) =>
+            {
                 VerifierCheck::SameOrigin
             }
             VerifierProof::Unsigned => VerifierCheck::Unsigned,
@@ -162,11 +164,3 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
 }
 
 impl<T: HasRepo + HasWallet + Send + Sync + 'static> SentPresentationModule for T {}
-
-fn same_host(a: &str, b: &str) -> bool {
-    let host = |url: &str| {
-        url.split_once("://")
-            .map(|(_, rest)| rest.split('/').next().unwrap_or_default().to_string())
-    };
-    host(a).is_some() && host(a) == host(b)
-}

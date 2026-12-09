@@ -30,6 +30,7 @@ use crate::types::token_lifetimes::SWEEP_INTERVAL_SECS;
 pub struct GrantExpiryWorker {
     gatekeeper: Arc<dyn GateKeeperModule>,
     peer_connector: Arc<dyn PeerConnectorModule>,
+    sweep_interval: Duration,
 }
 
 impl GrantExpiryWorker {
@@ -40,7 +41,13 @@ impl GrantExpiryWorker {
         Self {
             gatekeeper,
             peer_connector,
+            sweep_interval: Duration::from_secs(SWEEP_INTERVAL_SECS),
         }
+    }
+
+    pub fn with_sweep_interval(mut self, interval: Duration) -> Self {
+        self.sweep_interval = interval;
+        self
     }
 
     async fn sweep(&self) {
@@ -65,7 +72,7 @@ impl BackgroundWorker for GrantExpiryWorker {
     }
 
     async fn run(self: Box<Self>, cancel_token: CancellationToken) -> Outcome<()> {
-        let mut ticker = tokio::time::interval(Duration::from_secs(SWEEP_INTERVAL_SECS));
+        let mut ticker = tokio::time::interval(self.sweep_interval);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
         loop {

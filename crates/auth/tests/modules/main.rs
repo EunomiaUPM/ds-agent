@@ -21,8 +21,10 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod callback_and_workers;
 mod gaia_self_attester;
 mod gatekeeper;
+mod http_routers;
 mod participant;
 mod peer_connector;
 mod vc_requester;

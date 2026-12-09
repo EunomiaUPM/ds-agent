@@ -237,8 +237,8 @@ pub trait PeerConnectorModule:
 
         let now = Utc::now();
         let margin = Duration::seconds(EXPIRY_MARGIN_SECS);
-        let grant_ending = expires_within(grant.managing_expires_at, margin, now);
-        let token_ending = expires_within(grant.final_expires_at, margin, now);
+        let grant_ending = TokenExpiryCheck::expires_within(grant.managing_expires_at, margin, now);
+        let token_ending = TokenExpiryCheck::expires_within(grant.final_expires_at, margin, now);
 
         if grant_ending || (grant.managing_uri.is_none() && token_ending) {
             return self.renew_access(user, participant_id, grant, now).await;
@@ -437,7 +437,7 @@ pub trait PeerConnectorModule:
         grant: grant::Model,
         now: DateTime<Utc>,
     ) -> Outcome<Option<String>> {
-        let usable = is_valid_at(grant.final_expires_at, now);
+        let usable = TokenExpiryCheck::is_valid_at(grant.final_expires_at, now);
         let rotation = match self.peer_connector().send_rotation_req(&grant).await {
             Ok(response) => {
                 let mut rotated = grant.clone();
@@ -498,11 +498,12 @@ pub trait PeerConnectorModule:
             .get_active_access(user.id(), participant_id)
             .await?;
         if let Some(latest) = latest {
-            if latest.id != grant.id && is_valid_at(latest.final_expires_at, now) {
+            if latest.id != grant.id && TokenExpiryCheck::is_valid_at(latest.final_expires_at, now)
+            {
                 return Ok(latest.final_token);
             }
         }
-        if is_valid_at(grant.final_expires_at, now) {
+        if TokenExpiryCheck::is_valid_at(grant.final_expires_at, now) {
             return Ok(grant.final_token);
         }
         Ok(None)
@@ -670,7 +671,7 @@ pub trait PeerConnectorModule:
         }
     }
 
-    /// Presents through the wallet and records whether it was verified, and why not.
+    /// Verifies counterparty authenticity before presenting through the wallet.
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn manage_oid4vp(
         &self,
@@ -678,6 +679,16 @@ pub trait PeerConnectorModule:
         mut verification: verification::Model,
         uri: &str,
     ) -> Outcome<verification::Model> {
+        let checked = self.check_presentation(grant, uri).await?;
+        if checked.verifier.blocks() {
+            let reason = "The presentation request is not the counterpart's";
+            verification.status = VerificationStatus::Failed;
+            verification.reason = Some(reason.to_string());
+            verification.ended_at = Some(Utc::now());
+            let verification = self.repo().sent_verification().update(verification).await?;
+            self.peer_presented_event(grant, &verification).await;
+            return Err(Errors::security(reason, None));
+        }
         match self.wallet().process_oid4vp(uri).await {
             Ok(_) => verification.status = VerificationStatus::Verified,
             Err(e) => {
@@ -791,16 +802,20 @@ pub trait PeerConnectorModule:
     }
 }
 
-fn expires_within(at: Option<DateTime<Utc>>, margin: Duration, now: DateTime<Utc>) -> bool {
-    match at {
-        Some(at) => at - margin <= now,
-        None => false,
-    }
-}
+struct TokenExpiryCheck;
 
-fn is_valid_at(at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
-    match at {
-        Some(at) => at > now,
-        None => true,
+impl TokenExpiryCheck {
+    fn expires_within(at: Option<DateTime<Utc>>, margin: Duration, now: DateTime<Utc>) -> bool {
+        match at {
+            Some(at) => at - margin <= now,
+            None => false,
+        }
+    }
+
+    fn is_valid_at(at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+        match at {
+            Some(at) => at > now,
+            None => true,
+        }
     }
 }

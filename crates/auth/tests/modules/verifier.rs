@@ -20,10 +20,11 @@
 
 use auth::modules::VerifierModule;
 use ymir_core::errors::Errors;
+use ymir_crypto::Verified;
 use ymir_gnap::{GrantStatus, InteractionFinishResponse};
 use ymir_oid4vc::verification::{VerificationStatus, VerifyPayload};
 
-use crate::support::builders::{recv_grant, recv_interaction, recv_verification};
+use crate::support::builders::{recv_grant, recv_interaction, recv_verification, signed_vp};
 use crate::support::mocks::Doubles;
 
 fn payload() -> VerifyPayload {
@@ -47,39 +48,70 @@ fn opened(d: &mut Doubles) {
         .returning(|id| Ok(recv_interaction(id)));
 }
 
-// A double cannot build a `Verified` (only `Verified::verify` does), so this one is off.
-// /// The verification is stored as the verifier left it and the interaction finishes with success.
-// #[tokio::test]
-// async fn valid_presentation_finishes_the_interaction() {
-//     let mut d = Doubles::default();
-//     opened(&mut d);
-//     d.verifier
-//         .expect_verify_all()
-//         .withf(|_, token| token == "vp-token")
-//         .returning(|verification, _| {
-//             verification.holder = Some("did:web:peer".to_string());
-//             verification.status = VerificationStatus::Verified;
-//             Ok(())
-//         });
-//     d.repos
-//         .recv_verification
-//         .expect_update()
-//         .withf(|v| v.status == VerificationStatus::Verified && v.holder.is_some())
-//         .times(1)
-//         .returning(Ok);
-//     d.gatekeeper
-//         .expect_finish_interaction()
-//         .withf(|_, result| result.is_ok())
-//         .returning(|_, _| Ok(InteractionFinishResponse::Success(None)));
-//
-//     let response = d
-//         .core()
-//         .verify("state-1".to_string(), payload())
-//         .await
-//         .unwrap();
-//
-//     assert!(matches!(response, InteractionFinishResponse::Success(_)));
-// }
+/// The verification is stored as the verifier left it and the interaction finishes with success.
+#[tokio::test]
+async fn valid_presentation_finishes_the_interaction() {
+    let mut d = Doubles::default();
+    opened(&mut d);
+    d.verifier
+        .expect_verify_all()
+        .withf(|_, token| token == "vp-token")
+        .returning(|verification, _| {
+            verification.holder = Some("did:web:peer".to_string());
+            verification.status = VerificationStatus::Verified;
+            Ok(Verified::unchecked(signed_vp()))
+        });
+    d.repos
+        .recv_verification
+        .expect_update()
+        .withf(|v| v.status == VerificationStatus::Verified && v.holder.is_some())
+        .times(1)
+        .returning(Ok);
+    d.repos
+        .recv_grant
+        .expect_get_by_id()
+        .returning(|id| Ok(recv_grant("/admin", id)));
+    d.gatekeeper
+        .expect_finish_interaction()
+        .withf(|_, result| result.is_ok())
+        .returning(|_, _| Ok(InteractionFinishResponse::Success(None)));
+
+    let response = d
+        .core()
+        .verify("state-1".to_string(), payload())
+        .await
+        .unwrap();
+
+    assert!(matches!(response, InteractionFinishResponse::Success(_)));
+}
+
+/// Replaying `verify` on an already processed verification is rejected with `409 Conflict`
+/// without re-invoking the cryptographic verifier or finishing the interaction twice.
+#[tokio::test]
+async fn replayed_non_pending_verification_is_rejected_with_conflict() {
+    for done_status in [
+        VerificationStatus::Verified,
+        VerificationStatus::Failed,
+        VerificationStatus::Refused,
+    ] {
+        let mut d = Doubles::default();
+        d.repos
+            .recv_verification
+            .expect_get_by_state()
+            .returning(move |_| {
+                let mut v = recv_verification("g-1", Some("did:web:peer"));
+                v.status = done_status.clone();
+                Ok(v)
+            });
+        d.verifier.expect_verify_all().never();
+        d.gatekeeper.expect_finish_interaction().never();
+
+        let Err(err) = d.core().verify("state-1".to_string(), payload()).await else {
+            panic!("non-pending verification must reject replay");
+        };
+        assert!(matches!(err, Errors::ConflictError { .. }));
+    }
+}
 
 /// A rejected presentation is still stored and the peer's interaction finishes with the failure.
 #[tokio::test]

@@ -55,6 +55,12 @@ pub trait VerifierModule:
         payload: VerifyPayload,
     ) -> Outcome<InteractionFinishResponse> {
         let mut verification = self.repo().recv_verification().get_by_state(&state).await?;
+        if verification.status != VerificationStatus::Pending {
+            return Err(Errors::conflict(
+                "Verification has already been processed",
+                None,
+            ));
+        }
         let verification_result = match (payload.vp_token(), payload.refusal()) {
             (Some(vp_token), _) => self
                 .verifier()

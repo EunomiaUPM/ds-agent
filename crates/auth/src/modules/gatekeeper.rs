@@ -112,7 +112,10 @@ pub trait GateKeeperModule:
             let datasets = self
                 .granted_datasets(granted.as_deref().unwrap_or_default())
                 .await?;
-            if !datasets.iter().any(|d| sees_dataset(user, d)) {
+            if !datasets
+                .iter()
+                .any(|d| GateKeeperRules::sees_dataset(user, d))
+            {
                 seen?;
             }
         }
@@ -130,7 +133,7 @@ pub trait GateKeeperModule:
                 .granted_datasets(&granted)
                 .await?
                 .into_iter()
-                .filter(|d| !sees_dataset(user, d))
+                .filter(|d| !GateKeeperRules::sees_dataset(user, d))
                 .map(|d| d.id)
                 .collect();
             resource_req.granted = Some(
@@ -437,6 +440,8 @@ pub trait GateKeeperModule:
         if lifetime_reached {
             grant.status = GrantStatus::Finalized;
             grant.ended_at = Some(now);
+            grant.final_token_hash = None;
+            grant.managing_token_hash = None;
             let grant = self.repo().recv_grant().update(grant).await?;
             if let Some(cache) = self.token_cache() {
                 cache.invalidate_grant(&grant.id);
@@ -624,18 +629,25 @@ pub trait GateKeeperModule:
             ));
         }
 
+        let required = self.required_vcs(&modify.access_token.access).await?;
+        let missing = self.missing_credentials(&grant.id, required).await?;
+        let covered = missing.is_empty();
+        if !covered && modify.interact.is_none() {
+            return Err(Errors::conflict(
+                "Requested access requires additional credentials; include interact to present them",
+                None,
+            ));
+        }
+
         let mut resource_req = self.repo().resource_req().get_by_id(&grant.id).await?;
         resource_req.access = modify.access_token.access;
         resource_req.flags = modify.access_token.flags;
         if modify.access_token.label.is_some() {
             resource_req.label = modify.access_token.label;
         }
-        let resource_req = self.repo().resource_req().update(resource_req).await?;
+        self.repo().resource_req().update(resource_req).await?;
 
-        let required = self.required_vcs(&resource_req.access).await?;
-        let missing = self.missing_credentials(&grant.id, required).await?;
-        let covered = missing.is_empty();
-        if !covered && modify.interact.is_some() {
+        if !covered {
             let round = self
                 .gatekeeper()
                 .build_round_plan(&interaction, modify.interact)?;
@@ -650,10 +662,7 @@ pub trait GateKeeperModule:
             return Ok(round.pending_response(uri));
         }
 
-        let resource_req = match covered {
-            true => self.grant_requested(&mut grant).await?,
-            false => resource_req,
-        };
+        let resource_req = self.grant_requested(&mut grant).await?;
         let issued = self.reissue_token(&mut grant, Utc::now())?;
         let grant = self.repo().recv_grant().update(grant).await?;
         if let Some(cache) = self.token_cache() {
@@ -784,7 +793,7 @@ pub trait GateKeeperModule:
         };
         if !by_location.is_empty() {
             let roles: Vec<RolePath> = by_location.iter().map(|d| d.owner_role.clone()).collect();
-            grant.role = common_root(&roles);
+            grant.role = GateKeeperRules::common_root(&roles);
         }
 
         let mut granted: Vec<ResourceAccess> = Vec::new();
@@ -826,7 +835,7 @@ pub trait GateKeeperModule:
             .into_iter()
             .filter(|v| v.status == VerificationStatus::Verified)
         {
-            let presented = presented_types(&v.vcs)?;
+            let presented = GateKeeperRules::presented_types(&v.vcs)?;
             for wanted in &v.vc_type {
                 match wanted.single() {
                     Some(vc_type) => shown.push(vc_type.clone()),
@@ -866,50 +875,54 @@ pub trait GateKeeperModule:
     }
 }
 
-/// Whether `user` sees `dataset` inside the connector, by its owner.
-fn sees_dataset(user: &UserInfo, dataset: &registered_dataset::Model) -> bool {
-    user.sees_record(
-        &dataset.owner_user_id,
-        &dataset.owner_role,
-        &dataset.owner_visibility,
-    )
-}
+struct GateKeeperRules;
 
-/// The longest role path every one of `roles` is or hangs from; the root when they share none.
-fn common_root(roles: &[RolePath]) -> RolePath {
-    let segments = |role: &RolePath| {
-        role.as_str()
-            .split('/')
-            .skip(1)
-            .map(str::to_string)
-            .collect::<Vec<_>>()
-    };
-    let Some((first, rest)) = roles.split_first() else {
-        return RolePath::root();
-    };
-    let mut common = segments(first);
-    for role in rest {
-        let shared = common
-            .iter()
-            .zip(segments(role))
-            .take_while(|(a, b)| **a == *b)
-            .count();
-        common.truncate(shared);
+impl GateKeeperRules {
+    /// Whether `user` sees `dataset` inside the connector, by its owner.
+    fn sees_dataset(user: &UserInfo, dataset: &registered_dataset::Model) -> bool {
+        user.sees_record(
+            &dataset.owner_user_id,
+            &dataset.owner_role,
+            &dataset.owner_visibility,
+        )
     }
-    format!("/{}", common.join("/"))
-        .parse()
-        .unwrap_or_else(|_| RolePath::root())
-}
 
-/// The types of presented credentials, already verified.
-fn presented_types(vcs: &[String]) -> Outcome<Vec<VcType>> {
-    let mut types = Vec::new();
-    for vc in vcs {
-        let jwt = Jwt::<VcPayload>::parse(vc)?;
-        types.extend(jwt.unverified_claims().vc_doc().r#type.iter().map(|t| {
-            let Ok(t) = t.parse::<VcType>();
-            t
-        }));
+    /// The longest role path every one of `roles` is or hangs from; the root when they share none.
+    fn common_root(roles: &[RolePath]) -> RolePath {
+        let segments = |role: &RolePath| {
+            role.as_str()
+                .split('/')
+                .skip(1)
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        };
+        let Some((first, rest)) = roles.split_first() else {
+            return RolePath::root();
+        };
+        let mut common = segments(first);
+        for role in rest {
+            let shared = common
+                .iter()
+                .zip(segments(role))
+                .take_while(|(a, b)| **a == *b)
+                .count();
+            common.truncate(shared);
+        }
+        format!("/{}", common.join("/"))
+            .parse()
+            .unwrap_or_else(|_| RolePath::root())
     }
-    Ok(types)
+
+    /// The types of presented credentials, already verified.
+    fn presented_types(vcs: &[String]) -> Outcome<Vec<VcType>> {
+        let mut types = Vec::new();
+        for vc in vcs {
+            let jwt = Jwt::<VcPayload>::parse(vc)?;
+            types.extend(jwt.unverified_claims().vc_doc().r#type.iter().map(|t| {
+                let Ok(t) = t.parse::<VcType>();
+                t
+            }));
+        }
+        Ok(types)
+    }
 }

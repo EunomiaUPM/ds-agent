@@ -43,12 +43,16 @@ use crate::services::callback::CallbackTrait;
 
 /// Default callback handling.
 pub struct BasicCallbackService {
-    vault: Arc<VaultService>,
+    vault: Option<Arc<VaultService>>,
 }
 
 impl BasicCallbackService {
     pub fn new(vault: Arc<VaultService>) -> BasicCallbackService {
-        BasicCallbackService { vault }
+        BasicCallbackService { vault: Some(vault) }
+    }
+
+    pub fn without_vault() -> BasicCallbackService {
+        BasicCallbackService { vault: None }
     }
 }
 
@@ -120,13 +124,17 @@ impl CallbackTrait for BasicCallbackService {
         )?;
         let token = require_field(interaction.continuation_token.as_ref(), "continue token")?;
 
+        let vault = self
+            .vault
+            .as_ref()
+            .ok_or_else(|| Errors::vault("Vault service not configured", None))?;
         let cert = expect_from_env("VAULT_APP_CERT");
-        let cert: StringHelper = self.vault.read(None, &cert).await?;
+        let cert: StringHelper = vault.read(None, &cert).await?;
         let certificate = Certificate::try_from_pem(cert.data())?;
         let key_source = KeySource::Cert(certificate);
 
         let priv_key = expect_from_env("VAULT_APP_PRIV_KEY");
-        let priv_key: PemHelper = self.vault.read(None, &priv_key).await?;
+        let priv_key: PemHelper = vault.read(None, &priv_key).await?;
         let priv_key = PrivateKey::from_safe_pem(priv_key.pem(), priv_key.kty(), priv_key.crv())?;
 
         let interact_ref = require_field(interaction.interact_ref.as_ref(), "interact_ref")?;

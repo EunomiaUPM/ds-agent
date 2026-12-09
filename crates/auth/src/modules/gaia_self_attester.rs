@@ -137,7 +137,7 @@ pub trait GaiaSelfAttesterModule:
             .append_pair("subjectId", &format!("{vcid}#cs"));
 
         // The Notary asks VIES, GLEIF or OpenCorporates before answering.
-        let body = get_text(url.as_str(), "application/vc+jwt", "Notary").await?;
+        let body = GaiaHttpHelper::get_text(url.as_str(), "application/vc+jwt", "Notary").await?;
         let jwt = body.trim().to_string();
         let issued = Verifier::verify_enveloped(Jwt::<VcPayload>::parse(&jwt)?, None).await?;
         let is_number = issued
@@ -171,7 +171,7 @@ pub trait GaiaSelfAttesterModule:
         user.require_root()?;
         let base = url.trim().trim_end_matches('/');
         let url = format!("{base}/api/ecosystem-compliance/extensions");
-        let body = get_text(&url, "application/json", "Dispatcher").await?;
+        let body = GaiaHttpHelper::get_text(&url, "application/json", "Dispatcher").await?;
         Ok(serde_json::from_str(&body)?)
     }
 
@@ -196,7 +196,7 @@ pub trait GaiaSelfAttesterModule:
         if let Some(level) = form.compliance_level.filter(|l| !l.is_empty()) {
             url.query_pairs_mut().append_pair("complianceLevel", &level);
         }
-        let uri = get_text(url.as_str(), "text/plain", "Dispatcher").await?;
+        let uri = GaiaHttpHelper::get_text(url.as_str(), "text/plain", "Dispatcher").await?;
         Ok(OidcUri {
             uri: uri.trim().to_string(),
         })
@@ -259,7 +259,7 @@ pub trait GaiaSelfAttesterModule:
             .present_oid4vp(&present.uri, present.choice)
             .await?;
         match next {
-            Some(offer) if is_credential_offer(&offer) => {
+            Some(offer) if GaiaHttpHelper::is_credential_offer(&offer) => {
                 self.wallet().process_oid4vci(&offer).await?;
                 Ok(DispatcherOutcome {
                     received: true,
@@ -296,42 +296,45 @@ pub trait GaiaSelfAttesterModule:
     }
 }
 
-/// The body of a GET to a Gaia-X service (`who`), or its refusal with the `message` it gives.
-async fn get_text(url: &str, accept: &str, who: &str) -> Outcome<String> {
-    let mut headers = HeaderMap::new();
-    headers.insert(ACCEPT, accept.parse_header()?);
-    // A 5xx comes back as an error before we can read it; both are told the same way.
-    let res = protocol_client()
-        .get(url, Some(headers))
-        .await
-        .map_err(|e| match &e {
-            Errors::PetitionError {
-                failure: PetitionFailure::HttpStatus(status),
-                reason,
-                ..
-            } => refused(who, reason, *status),
-            _ => e,
-        })?;
-    let status = res.status();
-    let body = res.parse_text().await?;
-    if !status.is_success() {
-        return Err(refused(who, &body, status));
+struct GaiaHttpHelper;
+
+impl GaiaHttpHelper {
+    /// The body of a GET to a Gaia-X service (`who`), or its refusal with the `message` it gives.
+    async fn get_text(url: &str, accept: &str, who: &str) -> Outcome<String> {
+        let mut headers = HeaderMap::new();
+        headers.insert(ACCEPT, accept.parse_header()?);
+        let res = protocol_client()
+            .get(url, Some(headers))
+            .await
+            .map_err(|e| match &e {
+                Errors::PetitionError {
+                    failure: PetitionFailure::HttpStatus(status),
+                    reason,
+                    ..
+                } => Self::refused(who, reason, *status),
+                _ => e,
+            })?;
+        let status = res.status();
+        let body = res.parse_text().await?;
+        if !status.is_success() {
+            return Err(Self::refused(who, &body, status));
+        }
+        Ok(body)
     }
-    Ok(body)
-}
 
-/// A Gaia-X service's refusal, with the `message` of its body.
-fn refused(who: &str, body: &str, status: StatusCode) -> Errors {
-    let reason = serde_json::from_str::<Value>(body)
-        .ok()
-        .and_then(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
-        .unwrap_or_else(|| format!("it answered {status}"));
-    Errors::forbidden(format!("{who} refused: {reason} ({status})"), None)
-}
+    /// A Gaia-X service's refusal, with the `message` of its body.
+    fn refused(who: &str, body: &str, status: StatusCode) -> Errors {
+        let reason = serde_json::from_str::<Value>(body)
+            .ok()
+            .and_then(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
+            .unwrap_or_else(|| format!("it answered {status}"));
+        Errors::forbidden(format!("{who} refused: {reason} ({status})"), None)
+    }
 
-/// Whether `uri` is an OpenID4VCI credential offer (by value or by reference).
-fn is_credential_offer(uri: &str) -> bool {
-    uri.starts_with("openid-credential-offer:")
-        || uri.contains("credential_offer=")
-        || uri.contains("credential_offer_uri=")
+    /// Whether `uri` is an OpenID4VCI credential offer (by value or by reference).
+    fn is_credential_offer(uri: &str) -> bool {
+        uri.starts_with("openid-credential-offer:")
+            || uri.contains("credential_offer=")
+            || uri.contains("credential_offer_uri=")
+    }
 }

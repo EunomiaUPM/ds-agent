@@ -25,11 +25,13 @@ use common::test_utils::scopes::TestUsers;
 use ymir_core::types::oauth::UserInfo;
 use ymir_core::types::participants::ParticipantType;
 use ymir_gnap::GrantStatus;
+use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
 use ymir_wallet_client::types::OidcUri;
 
 use crate::support::builders::{
-    issued_token_response, participant, participant_plan, reach_authority, relation, resource_req,
-    sent_grant_plan, sent_interaction, sent_interaction_plan, vc_request,
+    issued_token_response, participant, participant_plan, presentation_request, reach_authority,
+    relation, resource_req, sent_grant_plan, sent_interaction, sent_interaction_plan,
+    sent_verification, sent_verification_plan, vc_request,
 };
 use crate::support::mocks::Doubles;
 
@@ -199,4 +201,51 @@ async fn root_redeems_any_offer() {
         )
         .await
         .unwrap();
+}
+
+/// Automatic (`auto=true`) VC requests also check presentation counterparty authenticity and block
+/// cross-origin unsigned OID4VP challenges before touching the wallet.
+#[tokio::test]
+async fn automatic_vc_request_blocks_cross_origin_unsigned_presentation() {
+    let mut d = Doubles::default();
+    let _updates = request(
+        &mut d,
+        true,
+        VcWhatResponse::Presentation("openid4vp://peer".to_string()),
+    );
+    d.vc_requester
+        .expect_build_verification_plan()
+        .returning(|_, id| Ok(sent_verification_plan(id)));
+    d.repos
+        .sent_verification
+        .expect_create()
+        .times(1)
+        .returning(|plan| Ok(sent_verification(&plan.grant_id)));
+    d.repos
+        .sent_grant
+        .expect_get_by_id()
+        .returning(|id| Ok(vc_request("ana", "/admin/upm", id, true)));
+    d.wallet.expect_resolve_oid4vp().returning(|_| {
+        Ok(presentation_request(
+            VerifierProof::Unsigned,
+            "http://evil.example/verify",
+        ))
+    });
+    d.wallet.expect_process_oid4vp().never();
+    d.repos
+        .sent_verification
+        .expect_update()
+        .withf(|v| v.status == VerificationStatus::Failed && v.ended_at.is_some())
+        .times(1)
+        .returning(Ok);
+
+    let err = d
+        .core()
+        .beg_vc(&ana(), reach_authority())
+        .await
+        .expect_err("cross-origin unsigned authority challenge must be blocked");
+    assert!(matches!(
+        err,
+        ymir_core::errors::Errors::SecurityError { .. }
+    ));
 }

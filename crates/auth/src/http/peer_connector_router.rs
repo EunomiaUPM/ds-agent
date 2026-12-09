@@ -175,7 +175,7 @@ impl OnboarderRouter {
         let token = peer_connector
             .peer_token(&user, &id, &payload.need, payload.requested)
             .await?;
-        Ok(token_response(token))
+        Ok(Self::token_response(token))
     }
 
     async fn refresh_peer_token(
@@ -189,7 +189,7 @@ impl OnboarderRouter {
         let token = peer_connector
             .refresh_peer_token(&user, &id, &payload.need, payload.requested)
             .await?;
-        Ok(token_response(token))
+        Ok(Self::token_response(token))
     }
 
     /// The token the caller already holds towards peer `id`, or `null` if none covers the need.
@@ -273,11 +273,11 @@ impl OnboarderRouter {
     ) -> AppResult<()> {
         peer_connector.refuse_oid4vp(&user, &id).await
     }
-}
 
-fn token_response(token: PeerToken) -> Response {
-    match token {
-        PeerToken::Ready(token) => Json(token).into_response(),
-        PeerToken::Pending => (StatusCode::ACCEPTED, [(RETRY_AFTER, "1")]).into_response(),
+    fn token_response(token: PeerToken) -> Response {
+        match token {
+            PeerToken::Ready(token) => Json(token).into_response(),
+            PeerToken::Pending => (StatusCode::ACCEPTED, [(RETRY_AFTER, "1")]).into_response(),
+        }
     }
 }

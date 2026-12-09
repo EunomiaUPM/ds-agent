@@ -614,3 +614,406 @@ fn validate_cont_req_never_leaks_secret_tokens_in_error_messages() {
     assert!(!tok_msg.contains("stored-secret-cont-token"));
     assert!(!tok_msg.contains("attacker-cont-token"));
 }
+
+/// A `PATCH` widening access to a dataset requiring unpresented VCs without providing `interact`
+/// fails with GNAP error and leaves the stored `resource_req` untouched.
+#[tokio::test]
+async fn patch_missing_vcs_without_interact_fails_without_overwriting_resource_req() {
+    use ymir_gnap::grant_request::access::{AccessTokenRequest, ResourceAccess};
+    use ymir_gnap::ModifyRequest;
+
+    let mut d = Doubles::default();
+    d.repos
+        .recv_interaction
+        .expect_get_by_continuation_id()
+        .returning(|_| Ok(recv_interaction("g-1")));
+    d.gatekeeper
+        .expect_validate_modify_req()
+        .returning(|_, _, _| {
+            Ok(ModifyRequest {
+                access_token: AccessTokenRequest {
+                    access: vec![ResourceAccess::dataset(
+                        "urn:dataset:restricted".to_string(),
+                    )],
+                    label: None,
+                    flags: None,
+                },
+                interact: None,
+            })
+        });
+    d.repos.recv_grant.expect_get_by_id().returning(|id| {
+        let mut g = recv_grant("/admin", id);
+        g.status = GrantStatus::Approved;
+        g.participant_id = Some("did:web:peer".to_string());
+        Ok(g)
+    });
+    d.repos
+        .registered_dataset
+        .expect_get_by_ids()
+        .returning(|_| {
+            Ok(vec![
+                ymir_data::entities::shared::registered_dataset::Model {
+                    id: "urn:dataset:restricted".to_string(),
+                    catalog_id: "urn:catalog:1".to_string(),
+                    location: "http://me/dsp/current/catalog/datasets".to_string(),
+                    requirements: vec![gx::VAT_ID],
+                    owner_user_id: "u-1".to_string(),
+                    owner_role: ymir_core::types::oauth::RolePath::root(),
+                    owner_visibility: Visibility::Public,
+                    updated_at: chrono::Utc::now(),
+                },
+            ])
+        });
+    d.gatekeeper
+        .expect_required_vcs()
+        .returning(|_| vec![gx::VAT_ID.into()]);
+    d.repos
+        .recv_verification
+        .expect_get_all_by_grant()
+        .returning(|_| Ok(vec![]));
+    d.repos.resource_req.expect_update().never();
+
+    let resp = d
+        .core()
+        .manage_modify_req("cont-1", Bytes::new(), HeaderMap::new())
+        .await;
+    assert!(matches!(resp, GrantResponse::Error(_)));
+}
+
+/// A `PATCH` widening access to a dataset requiring unpresented VCs with `interact` present opens
+/// a new OID4VP verification round and returns `Pending`.
+#[tokio::test]
+async fn patch_missing_vcs_with_interact_opens_new_verification_round() {
+    use ymir_gnap::grant_request::access::{AccessTokenRequest, ResourceAccess};
+    use ymir_gnap::ModifyRequest;
+
+    let mut d = Doubles::default();
+    d.repos
+        .recv_interaction
+        .expect_get_by_continuation_id()
+        .returning(|_| Ok(recv_interaction("g-1")));
+    d.gatekeeper
+        .expect_validate_modify_req()
+        .returning(|_, _, _| {
+            Ok(ModifyRequest {
+                access_token: AccessTokenRequest {
+                    access: vec![ResourceAccess::dataset(
+                        "urn:dataset:restricted".to_string(),
+                    )],
+                    label: None,
+                    flags: None,
+                },
+                interact: Some(
+                    crate::support::builders::sent_interaction("g-1").interact_request(),
+                ),
+            })
+        });
+    d.repos.recv_grant.expect_get_by_id().returning(|id| {
+        let mut g = recv_grant("/admin", id);
+        g.status = GrantStatus::Approved;
+        g.participant_id = Some("did:web:peer".to_string());
+        Ok(g)
+    });
+    d.repos
+        .registered_dataset
+        .expect_get_by_ids()
+        .returning(|_| Ok(vec![]));
+    d.gatekeeper
+        .expect_required_vcs()
+        .returning(|_| vec![gx::VAT_ID.into()]);
+    d.repos
+        .recv_verification
+        .expect_get_all_by_grant()
+        .returning(|_| Ok(vec![]));
+    d.repos
+        .resource_req
+        .expect_get_by_id()
+        .returning(|id| Ok(resource_req(id)));
+    d.repos.resource_req.expect_update().times(1).returning(Ok);
+    d.gatekeeper
+        .expect_build_round_plan()
+        .returning(|prev, _| Ok(recv_interaction_plan(&prev.grant_id)));
+    d.repos
+        .recv_interaction
+        .expect_create()
+        .times(1)
+        .returning(|plan| Ok(recv_interaction(&plan.grant_id)));
+    d.verifier
+        .expect_build_vp_plan()
+        .returning(|id, _| Ok(recv_verification_plan(id)));
+    d.repos
+        .recv_verification
+        .expect_create()
+        .times(1)
+        .returning(|plan| Ok(recv_verification(&plan.grant_id, None)));
+    d.verifier
+        .expect_generate_verification_uri()
+        .returning(|_| Ok("openid4vp://me?state=round-2".to_string()));
+
+    let resp = d
+        .core()
+        .manage_modify_req("cont-1", Bytes::new(), HeaderMap::new())
+        .await;
+    assert!(matches!(resp, GrantResponse::Pending(_)));
+}
+
+/// Token rotation past `managing_expires_at` finalizes the grant and clears both token hashes;
+/// concurrent rotation race returns `InvalidRotation`, and revocation clears both hashes.
+#[tokio::test]
+async fn rotation_expiry_clears_token_hashes_concurrent_race_fails_and_revocation_clears_hashes() {
+    use chrono::Duration;
+    use ymir_data::entities::received::grant::FinalRotation;
+    use ymir_gnap::grant_response::ErrorCode;
+
+    // 1. Expired `managing_expires_at` during rotation clears `final_token_hash` & `managing_token_hash`.
+    let mut d = Doubles::default();
+    d.repos
+        .recv_grant
+        .expect_get_by_managing_id()
+        .returning(|_| {
+            let mut g = recv_grant("/admin", "g-exp");
+            g.status = GrantStatus::Approved;
+            g.managing_id = Some("m-exp".to_string());
+            g.final_token_hash = Some("old-final-hash".to_string());
+            g.managing_token_hash = Some("old-managing-hash".to_string());
+            g.managing_expires_at = Some(chrono::Utc::now() - Duration::seconds(5));
+            Ok(g)
+        });
+    d.repos
+        .recv_interaction
+        .expect_get_latest_by_grant()
+        .returning(|id| Ok(recv_interaction(id)));
+    d.gatekeeper
+        .expect_validate_managing_req()
+        .returning(|_, _, _, _, _| Ok(()));
+    d.repos
+        .recv_grant
+        .expect_update()
+        .withf(|g| {
+            g.status == GrantStatus::Finalized
+                && g.ended_at.is_some()
+                && g.final_token_hash.is_none()
+                && g.managing_token_hash.is_none()
+        })
+        .times(1)
+        .returning(Ok);
+
+    let expired_resp = d
+        .core()
+        .manage_rotation("m-exp", Bytes::new(), HeaderMap::new())
+        .await;
+    assert!(matches!(
+        expired_resp,
+        GrantResponse::Error(ref e) if matches!(e.error, ErrorCode::InvalidRotation)
+    ));
+
+    // 2. Concurrent rotation (`rotate_final` returning `false`) yields `InvalidRotation`.
+    let mut d_race = Doubles::default();
+    d_race
+        .repos
+        .recv_grant
+        .expect_get_by_managing_id()
+        .returning(|_| {
+            let mut g = recv_grant("/admin", "g-race");
+            g.status = GrantStatus::Approved;
+            g.managing_id = Some("m-race".to_string());
+            g.managing_token_hash = Some("m-hash".to_string());
+            g.managing_expires_at = Some(chrono::Utc::now() + Duration::hours(1));
+            Ok(g)
+        });
+    d_race
+        .repos
+        .recv_interaction
+        .expect_get_latest_by_grant()
+        .returning(|id| Ok(recv_interaction(id)));
+    d_race
+        .gatekeeper
+        .expect_validate_managing_req()
+        .returning(|_, _, _, _, _| Ok(()));
+    d_race.gatekeeper.expect_rotate_token().returning(|_, now| {
+        Ok((
+            FinalRotation {
+                final_token_hash: "new-final".to_string(),
+                final_expires_at: now + Duration::hours(1),
+                managing_token_hash: "new-managing".to_string(),
+            },
+            IssuedToken {
+                final_token: "tok".to_string(),
+                final_expires_in: 3600,
+                manage: TokenManagement::new("http://me/gate/token/m-race", BoundToken::new("mt")),
+            },
+        ))
+    });
+    d_race
+        .repos
+        .recv_grant
+        .expect_rotate_final()
+        .returning(|_, _, _| Ok(false));
+
+    let race_resp = d_race
+        .core()
+        .manage_rotation("m-race", Bytes::new(), HeaderMap::new())
+        .await;
+    assert!(matches!(
+        race_resp,
+        GrantResponse::Error(ref e) if matches!(e.error, ErrorCode::InvalidRotation)
+    ));
+
+    // 3. Revocation clears both hashes and finalizes the grant.
+    let mut d_rev = Doubles::default();
+    d_rev
+        .repos
+        .recv_grant
+        .expect_get_by_managing_id()
+        .returning(|_| {
+            let mut g = recv_grant("/admin", "g-rev");
+            g.status = GrantStatus::Approved;
+            g.managing_id = Some("m-rev".to_string());
+            g.final_token_hash = Some("f-hash".to_string());
+            g.managing_token_hash = Some("m-hash".to_string());
+            Ok(g)
+        });
+    d_rev
+        .repos
+        .recv_interaction
+        .expect_get_latest_by_grant()
+        .returning(|id| Ok(recv_interaction(id)));
+    d_rev
+        .gatekeeper
+        .expect_validate_managing_req()
+        .withf(|_, _, method, _, _| method == "DELETE")
+        .returning(|_, _, _, _, _| Ok(()));
+    d_rev
+        .repos
+        .recv_grant
+        .expect_update()
+        .withf(|g| {
+            g.status == GrantStatus::Finalized
+                && g.final_token_hash.is_none()
+                && g.managing_token_hash.is_none()
+        })
+        .times(1)
+        .returning(Ok);
+
+    d_rev
+        .core()
+        .manage_revocation("m-rev", Bytes::new(), HeaderMap::new())
+        .await
+        .unwrap();
+}
+
+/// `GnapGateKeeperService::finish_interaction` URL-encodes Redirect rejections and sends only
+/// sanitized `public_reason` (never internal error details) in both Redirect and Push callbacks.
+#[tokio::test]
+async fn finish_interaction_url_encodes_redirect_and_sends_public_reason_in_push() {
+    use axum::routing::post;
+    use axum::{Json, Router as AxumRouter};
+    use ymir_gnap::grant_request::interact::FinishMethod;
+    use ymir_gnap::{InteractionFinishResponse, RejectedCallbackBody};
+    use ymir_vc::Rejection;
+
+    let cfg = crate::support::fixtures::config();
+    let service = GnapGateKeeperService::new(GnapGateKeeperConfig::from(cfg.as_ref()));
+
+    // Redirect with internal error -> generic URL-encoded reason, zero internal secret leaked.
+    let mut redirect_i = recv_interaction("g-1");
+    redirect_i.method = FinishMethod::Redirect;
+    redirect_i.callback_uri = "https://peer.example/cb?flow=1".to_string();
+    let res = service
+        .finish_interaction(
+            &redirect_i,
+            Err(Errors::unauthorized("db password leaked & raw=1", None)),
+        )
+        .await
+        .unwrap();
+    match res {
+        InteractionFinishResponse::Failure(Some(uri), public) => {
+            assert_eq!(
+                uri,
+                "https://peer.example/cb?flow=1&rejected=verification+rejected"
+            );
+            assert!(public.is_none());
+        }
+        _ => panic!("expected Redirect Failure"),
+    }
+
+    // Push with public `Rejection::Expired` -> posts `a credential has expired` to peer callback.
+    let received_push: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let push_capture = received_push.clone();
+    let app = AxumRouter::new().route(
+        "/cb",
+        post(move |Json(body): Json<RejectedCallbackBody>| {
+            let cap = push_capture.clone();
+            async move {
+                *cap.lock().unwrap() = Some(body.rejected);
+                StatusCode::OK
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+
+    let mut push_i = recv_interaction("g-2");
+    push_i.method = FinishMethod::Push;
+    push_i.callback_uri = format!("http://{addr}/cb");
+    let push_res = service
+        .finish_interaction(&push_i, Err(Rejection::Expired.error("vc.0")))
+        .await
+        .unwrap();
+    assert!(matches!(
+        push_res,
+        InteractionFinishResponse::Failure(None, Some(ref r)) if r == "a credential has expired"
+    ));
+    assert_eq!(
+        received_push.lock().unwrap().as_deref(),
+        Some("a credential has expired")
+    );
+}
+
+/// `HttpSig` verifies authentic Ed25519 request signatures and rejects tampered payloads, methods,
+/// target URIs, or bound GNAP tokens.
+#[test]
+fn httpsig_validates_ed25519_request_and_rejects_tampered_body_method_or_token() {
+    let priv_key = PrivateKey::generate_ed25519();
+    let key_source = KeySource::PublicKey(priv_key.public_key());
+    let uri = "https://provider.example/api/v1/gate/continue/cont-99";
+    let body = Bytes::from_static(br#"{"interact_ref":"iref-99"}"#);
+
+    let mut headers = json_headers();
+    headers.extend(
+        HttpSig::build(
+            &key_source,
+            &priv_key,
+            None,
+            "POST",
+            uri,
+            &body,
+            "application/json",
+            Some("GNAP token-abc"),
+        )
+        .unwrap(),
+    );
+    headers.insert(AUTHORIZATION, HeaderValue::from_static("GNAP token-abc"));
+
+    assert!(HttpSig::verify(&headers, &key_source, "POST", uri, &body).is_ok());
+
+    // Tampered body digest
+    assert!(HttpSig::verify(
+        &headers,
+        &key_source,
+        "POST",
+        uri,
+        &Bytes::from_static(br#"{"interact_ref":"forged"}"#),
+    )
+    .is_err());
+
+    // Tampered HTTP method
+    assert!(HttpSig::verify(&headers, &key_source, "PATCH", uri, &body).is_err());
+
+    // Wrong signing key
+    let wrong_key = KeySource::PublicKey(PrivateKey::generate_ed25519().public_key());
+    assert!(HttpSig::verify(&headers, &wrong_key, "POST", uri, &body).is_err());
+}

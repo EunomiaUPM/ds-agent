@@ -422,3 +422,47 @@ pub fn stored_vc() -> vc::Model {
         added_on: Utc::now(),
     }
 }
+
+/// Fake signed `Jwt<VpPayload>` used by mock `VerifierTrait::verify_all` expectations.
+pub fn signed_vp() -> Jwt<ymir_vc::vps::VpPayload> {
+    let header = json!({"alg": "EdDSA", "typ": "vp+jwt", "cty": "vp", "kid": "did:web:peer#key-1"});
+    let claims = json!({
+        "@context": ["https://www.w3.org/ns/credentials/v2"],
+        "type": ["VerifiablePresentation"],
+        "holder": "did:web:peer",
+        "verifiableCredential": ["data:application/vc+jwt,header.payload.sig"],
+        "iss": "did:web:peer",
+        "aud": "http://me/verify",
+        "nonce": "nonce"
+    });
+    let jwt = format!(
+        "{}.{}.{}",
+        encode_url_safe_no_pad(header.to_string()),
+        encode_url_safe_no_pad(claims.to_string()),
+        encode_url_safe_no_pad("signed"),
+    );
+    Jwt::parse(&jwt).expect("valid VP JWT")
+}
+
+/// Resolved OID4VP presentation request with the given verifier proof and `response_uri`.
+pub fn presentation_request(
+    verifier: ymir_oid4vc::verification::VerifierProof,
+    response_uri: &str,
+) -> ymir_oid4vc::verification::PresentationRequest {
+    let dcql: ymir_oid4vc::verification::DcqlQuery = serde_json::from_value(json!({
+        "credentials": [{
+            "id": "cred-1",
+            "format": "jwt_vc_json",
+            "meta": { "type_values": [["VerifiableCredential"]] }
+        }]
+    }))
+    .expect("valid DCQL query");
+    ymir_oid4vc::verification::PresentationRequest {
+        client_id: response_uri.to_string(),
+        response_uri: response_uri.to_string(),
+        nonce: "nonce".to_string(),
+        state: Some("state-1".to_string()),
+        requested: ymir_oid4vc::verification::Requested::Dcql(dcql),
+        verifier,
+    }
+}

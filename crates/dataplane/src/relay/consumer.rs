@@ -155,7 +155,14 @@ pub trait KafkaConsumerSession: Send + Sync + 'static {
     async fn recv(&mut self) -> Result<KafkaRecord, String>;
 
     /// Commits `offset + 1` for `(topic, partition)` after `2xx` sink acknowledgement.
-    async fn commit(&mut self, topic: &str, partition: i32, offset: i64) -> Result<(), String>;
+    /// Uses `CommitMode::Sync` when `sync` is `true` (`FINITE` deliveries and clean shutdown).
+    async fn commit(
+        &mut self,
+        topic: &str,
+        partition: i32,
+        offset: i64,
+        sync: bool,
+    ) -> Result<(), String>;
 }
 
 /// Factory creating broker preflight checks and streaming consumer sessions.
@@ -368,13 +375,35 @@ impl KafkaConsumerSession for RdkafkaStreamSession {
         }
     }
 
-    async fn commit(&mut self, topic: &str, partition: i32, offset: i64) -> Result<(), String> {
+    async fn commit(
+        &mut self,
+        topic: &str,
+        partition: i32,
+        offset: i64,
+        sync: bool,
+    ) -> Result<(), String> {
         let mut tpl = TopicPartitionList::new();
         tpl.add_partition_offset(topic, partition, Offset::Offset(offset + 1))
             .map_err(|e| e.to_string())?;
-        match self {
-            Self::Standard(c) => c.commit(&tpl, CommitMode::Async).map_err(|e| e.to_string()),
-            Self::OAuth(c) => c.commit(&tpl, CommitMode::Async).map_err(|e| e.to_string()),
+        let mode = if sync {
+            CommitMode::Sync
+        } else {
+            CommitMode::Async
+        };
+        let can_block_in_place = sync
+            && tokio::runtime::Handle::try_current()
+                .is_ok_and(|h| h.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread);
+
+        if can_block_in_place {
+            tokio::task::block_in_place(|| match self {
+                Self::Standard(c) => c.commit(&tpl, mode).map_err(|e| e.to_string()),
+                Self::OAuth(c) => c.commit(&tpl, mode).map_err(|e| e.to_string()),
+            })
+        } else {
+            match self {
+                Self::Standard(c) => c.commit(&tpl, mode).map_err(|e| e.to_string()),
+                Self::OAuth(c) => c.commit(&tpl, mode).map_err(|e| e.to_string()),
+            }
         }
     }
 }

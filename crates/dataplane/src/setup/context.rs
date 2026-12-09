@@ -111,6 +111,8 @@ impl AppContext {
             Arc::new(RdkafkaConsumerFactory::new().with_oauth_refresher(oauth_refresher.clone()));
         let kafka_supervisor = Arc::new(
             KafkaRelaySupervisor::new(kafka_lease, kafka_factory)
+                .with_transfer_service(transfer_svc.clone())
+                .with_audit_sender(audit_tx.clone())
                 .with_repo(repo.clone())
                 .with_tracker(tracker.clone())
                 .with_signals(ports.signals.clone())

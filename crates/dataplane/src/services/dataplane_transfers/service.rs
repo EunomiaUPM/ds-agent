@@ -160,11 +160,13 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
         let items = try_join_all(transfers.into_iter().map(|t| self.enrich_process(t))).await?;
 
         Ok(Paginated::from_page(items, &page, Some(total), |e| {
-            Cursor::encode_sorted(
-                &e.inner.created_at,
-                &e.inner.updated_at.unwrap_or(e.inner.created_at),
-                sort,
-            )
+            let ts = match sort {
+                Sort::UpdatedAtAsc | Sort::UpdatedAtDesc => {
+                    e.inner.updated_at.unwrap_or(e.inner.created_at)
+                }
+                _ => e.inner.created_at,
+            };
+            Cursor::encode_composite(&ts, &e.inner.id)
         }))
     }
 

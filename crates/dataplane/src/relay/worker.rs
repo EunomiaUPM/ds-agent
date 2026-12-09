@@ -15,12 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Per-transfer supervised `KafkaRelayWorker`: consumes records from a Kafka topic with
-//! manual offset commits (`enable.auto.commit=false`), validates the Consumer `DataAddress`
-//! sink against SSRF rules, delivers payloads via HTTP `POST` with `X-Kafka-*` headers and the
-//! Consumer capability token, logs `TransferEvent` rows, and integrates with `DeliveryPolicy`
-//! (`FINITE` auto-completion and `maxRetries` failure signaling).
+//! Per-transfer supervised `KafkaRelayWorker`: streams records to an SSRF-validated HTTP sink
+//! with manual offset commits, lease heartbeats during slow deliveries, and cross-replica stop checks.
 
+use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,6 +33,8 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info, warn};
 use urn::Urn;
+use ymir_core::errors::Errors;
+use ymir_core::types::oauth::UserInfo;
 use ymir_oauth::Owner;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
@@ -44,17 +44,22 @@ use crate::engine::dataplane_manager::dataplane_proxy::DataplaneProxyEgress;
 use crate::engine::dataplane_manager::dataplane_runtime::{
     DeliveryPolicy, ResolvedAuthCredentials,
 };
-use crate::proxy::DeliveryTracker;
+use crate::entities::dataplane_transfers::TransferState;
+use crate::proxy::{DeliveryTracker, HttpDataProxy, ProxyAuditSender};
 use crate::relay::consumer::{KafkaConsumerConfig, KafkaConsumerSession, KafkaRecord};
-use crate::relay::lease::KafkaLeaseManager;
+use crate::relay::lease::{KafkaLeaseManager, LeaseRenewOutcome};
+use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::setup::DataplaneEvents;
 use crate::signals::{DataplaneSignal, DataplaneSignalSender};
 use events::EventSinkTrait;
 
 /// Default exponential backoff schedule (ms) applied between transient sink failures.
 pub const DEFAULT_KAFKA_RELAY_BACKOFF_MS: &[u64] = &[250, 500, 1000, 2000, 4000];
+/// Default cross-replica state check cadence (`5 s`).
+pub const DEFAULT_KAFKA_STATE_CHECK_INTERVAL: Duration = Duration::from_secs(5);
 
 const RELAY_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_CONSECUTIVE_LEASE_ERRORS: u32 = 2;
 
 /// Complete per-transfer parameters needed to launch a `KafkaRelayWorker`.
 #[derive(Clone, Debug)]
@@ -79,18 +84,29 @@ enum DeliveryOutcome {
     TransientFailure { status: Option<u16>, reason: String },
 }
 
+struct RelayHeartbeats {
+    lease_ticker: tokio::time::Interval,
+    state_ticker: tokio::time::Interval,
+    consecutive_lease_errors: u32,
+    should_release_lease: bool,
+}
+
 /// Active per-transfer streaming loop (`Kafka -> HTTP sink`).
 pub struct KafkaRelayWorker {
     pub spec: KafkaRelayTaskSpec,
+    pub owner_token: String,
     pub session: Box<dyn KafkaConsumerSession>,
     pub client: Arc<SsrfSafeClient>,
     pub lease: Arc<KafkaLeaseManager>,
+    pub transfer_svc: Option<Arc<dyn DataplaneTransferServiceTrait>>,
+    pub audit_tx: Option<ProxyAuditSender>,
     pub repo: Option<Arc<dyn DataplaneRepoTrait>>,
     pub tracker: Arc<DeliveryTracker>,
     pub signals: DataplaneSignalSender,
     pub events: Arc<dyn EventSinkTrait>,
     pub allow_private_egress: bool,
     pub backoff_ms: Vec<u64>,
+    pub state_check_interval: Duration,
 }
 
 impl KafkaRelayWorker {
@@ -105,23 +121,39 @@ impl KafkaRelayWorker {
         )
     }
 
-    /// Runs the relay loop until cancelled, lease is lost, a `FINITE` single-shot delivery
-    /// completes, or an unrecoverable / retry-exhausted error triggers `DataplaneSignal::Failed`.
+    /// Runs the relay loop until cancelled, stopped cross-replica, lease-lost, completed (`FINITE`),
+    /// or failed permanently.
     pub async fn run(mut self, cancel: CancellationToken) {
         let dp_id = self.spec.dataplane_id.clone();
         let (sink_url, sink_credentials) = match Self::extract_sink(&self.spec.egress) {
             Ok(pair) => pair,
             Err(reason) => {
                 self.emit_failed("DATAPLANE_CONFIG_ERROR", reason).await;
-                self.lease.release(&dp_id).await;
+                self.lease.release_for(&dp_id, &self.owner_token).await;
                 return;
             }
         };
 
-        let mut lease_ticker = tokio::time::interval(self.lease.renew_interval());
+        let renew_every = self.lease.renew_interval();
+        let mut lease_ticker = tokio::time::interval(renew_every);
         lease_ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-        // Consume the immediate tick — the lease was just acquired by the supervisor.
         lease_ticker.tick().await;
+
+        let state_every = self
+            .state_check_interval
+            .min(renew_every)
+            .max(Duration::from_millis(20));
+        let mut state_ticker = tokio::time::interval(state_every);
+        state_ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        state_ticker.tick().await;
+
+        let mut hb = RelayHeartbeats {
+            lease_ticker,
+            state_ticker,
+            consecutive_lease_errors: 0,
+            should_release_lease: true,
+        };
+        let mut pending_sync_commit: Option<(String, i32, i64)> = None;
 
         info!(
             dataplane_id = %dp_id,
@@ -137,13 +169,15 @@ impl KafkaRelayWorker {
                     debug!(dataplane_id = %dp_id, "KafkaRelayWorker cancelled cleanly");
                     break;
                 }
-                _ = lease_ticker.tick() => {
-                    if !self.lease.renew(&dp_id).await {
-                        warn!(
-                            dataplane_id = %dp_id,
-                            "KafkaRelayWorker lost distributed lease; stopping local loop"
-                        );
-                        return;
+                _ = hb.lease_ticker.tick() => {
+                    if !self.renew_lease_or_stop(&mut hb).await {
+                        break;
+                    }
+                    continue;
+                }
+                _ = hb.state_ticker.tick() => {
+                    if !self.is_still_started().await {
+                        break;
                     }
                     continue;
                 }
@@ -168,7 +202,7 @@ impl KafkaRelayWorker {
                             .await;
                             break;
                         }
-                        if self.sleep_or_cancel(&cancel, 0).await {
+                        if self.backoff_with_heartbeats(&cancel, &mut hb, 0).await {
                             break;
                         }
                         continue;
@@ -177,21 +211,16 @@ impl KafkaRelayWorker {
             };
 
             if !self
-                .deliver_with_retries(
-                    &record,
-                    &sink_url,
-                    &sink_credentials,
-                    &cancel,
-                    &mut lease_ticker,
-                )
+                .deliver_with_retries(&record, &sink_url, &sink_credentials, &cancel, &mut hb)
                 .await
             {
                 break;
             }
 
+            let is_finite = self.spec.delivery_policy.lifetime == TransferLifetime::Finite;
             if let Err(err) = self
                 .session
-                .commit(&record.topic, record.partition, record.offset)
+                .commit(&record.topic, record.partition, record.offset, is_finite)
                 .await
             {
                 warn!(
@@ -202,9 +231,13 @@ impl KafkaRelayWorker {
                     error = %err,
                     "Failed to commit Kafka offset after 2xx sink delivery"
                 );
+            } else if is_finite {
+                pending_sync_commit = None;
+            } else {
+                pending_sync_commit = Some((record.topic.clone(), record.partition, record.offset));
             }
 
-            if self.spec.delivery_policy.lifetime == TransferLifetime::Finite {
+            if is_finite {
                 if self.tracker.complete_finite_slot(&dp_id).await {
                     info!(
                         dataplane_id = %dp_id,
@@ -219,22 +252,100 @@ impl KafkaRelayWorker {
             }
         }
 
-        self.lease.release(&dp_id).await;
+        if hb.should_release_lease {
+            if let Some((topic, partition, offset)) = pending_sync_commit {
+                if let Err(err) = self.session.commit(&topic, partition, offset, true).await {
+                    warn!(
+                        dataplane_id = %dp_id,
+                        error = %err,
+                        "Failed to flush synchronous Kafka offset commit on worker exit"
+                    );
+                }
+            }
+            self.lease.release_for(&dp_id, &self.owner_token).await;
+        }
     }
 
-    /// Delivers a single `KafkaRecord` to `sink_url`, retrying transient failures up to
-    /// `delivery_policy.max_retries`. Returns `true` when delivered (`2xx`) and `false` when
-    /// cancelled, lease-lost, or failed permanently.
+    async fn renew_lease_or_stop(&self, hb: &mut RelayHeartbeats) -> bool {
+        let dp_id = &self.spec.dataplane_id;
+        match self.lease.renew_for(dp_id, &self.owner_token).await {
+            LeaseRenewOutcome::Renewed => {
+                hb.consecutive_lease_errors = 0;
+                true
+            }
+            LeaseRenewOutcome::LostOwnership => {
+                warn!(
+                    dataplane_id = %dp_id,
+                    "KafkaRelayWorker lost distributed lease; stopping local loop"
+                );
+                hb.should_release_lease = false;
+                false
+            }
+            LeaseRenewOutcome::BackendError => {
+                hb.consecutive_lease_errors = hb.consecutive_lease_errors.saturating_add(1);
+                if hb.consecutive_lease_errors >= MAX_CONSECUTIVE_LEASE_ERRORS {
+                    warn!(
+                        dataplane_id = %dp_id,
+                        errors = hb.consecutive_lease_errors,
+                        "KafkaRelayWorker stopping after consecutive Redis lease errors"
+                    );
+                    hb.should_release_lease = false;
+                    false
+                } else {
+                    true
+                }
+            }
+        }
+    }
+
+    async fn is_still_started(&self) -> bool {
+        let Some(svc) = &self.transfer_svc else {
+            return true;
+        };
+        let Ok(urn) = Urn::from_str(&self.spec.dataplane_id) else {
+            return true;
+        };
+        match svc.get_one(&UserInfo::system(), &urn).await {
+            Ok(dto) if dto.inner.state == TransferState::Started => true,
+            Ok(dto) => {
+                info!(
+                    dataplane_id = %self.spec.dataplane_id,
+                    state = ?dto.inner.state,
+                    "KafkaRelayWorker stopping: transfer transitioned out of Started"
+                );
+                false
+            }
+            Err(Errors::MissingResourceError { .. }) => {
+                info!(
+                    dataplane_id = %self.spec.dataplane_id,
+                    "KafkaRelayWorker stopping: transfer record no longer exists"
+                );
+                false
+            }
+            Err(err) => {
+                warn!(
+                    dataplane_id = %self.spec.dataplane_id,
+                    error = %err,
+                    "KafkaRelayWorker transient error checking transfer state"
+                );
+                true
+            }
+        }
+    }
+
+    /// Delivers a single `KafkaRecord` to `sink_url` with retries, keeping lease renewal active
+    /// throughout slow HTTP requests and retry backoff windows.
     async fn deliver_with_retries(
         &self,
         record: &KafkaRecord,
         sink_url: &str,
         sink_credentials: &ResolvedAuthCredentials,
         cancel: &CancellationToken,
-        lease_ticker: &mut tokio::time::Interval,
+        hb: &mut RelayHeartbeats,
     ) -> bool {
         let dp_id = &self.spec.dataplane_id;
         let max_retries = self.spec.delivery_policy.max_retries;
+        let safe_sink_url = HttpDataProxy::redact_url(sink_url);
         let mut attempt: usize = 0;
 
         loop {
@@ -262,10 +373,7 @@ impl KafkaRelayWorker {
                         .await;
                         return false;
                     }
-                    if self
-                        .backoff_with_lease_renewal(cancel, lease_ticker, attempt)
-                        .await
-                    {
+                    if self.backoff_with_heartbeats(cancel, hb, attempt).await {
                         return false;
                     }
                     attempt = attempt.saturating_add(1);
@@ -273,17 +381,24 @@ impl KafkaRelayWorker {
                 }
             }
 
-            match self.post_record(record, sink_url, sink_credentials).await {
+            let Some(outcome) = self
+                .post_record_with_heartbeats(record, sink_url, sink_credentials, cancel, hb)
+                .await
+            else {
+                return false;
+            };
+
+            match outcome {
                 DeliveryOutcome::Delivered(status) => {
                     self.tracker.record_success(dp_id).await;
                     self.log_event(
                         LogLevel::Info,
                         format!(
                             "Relayed Kafka {}:{}@{} -> {} ({})",
-                            record.topic, record.partition, record.offset, sink_url, status
+                            record.topic, record.partition, record.offset, safe_sink_url, status
                         ),
                         record,
-                        sink_url,
+                        &safe_sink_url,
                         Some(status),
                     )
                     .await;
@@ -294,7 +409,7 @@ impl KafkaRelayWorker {
                         LogLevel::Error,
                         format!("Permanent sink rejection ({status}): {reason}"),
                         record,
-                        sink_url,
+                        &safe_sink_url,
                         Some(status),
                     )
                     .await;
@@ -326,25 +441,54 @@ impl KafkaRelayWorker {
                                 "Exceeded maxRetries ({max_retries}) delivering Kafka record: {reason}"
                             ),
                             record,
-                            sink_url,
+                            &safe_sink_url,
                             status,
                         )
                         .await;
                         self.emit_failed(
                             "DATAPLANE_MAX_RETRIES_EXCEEDED",
-                            format!("Kafka HTTP sink delivery exceeded maxRetries ({max_retries}): {reason}"),
+                            format!(
+                                "Kafka HTTP sink delivery exceeded maxRetries ({max_retries}): {reason}"
+                            ),
                         )
                         .await;
                         return false;
                     }
 
-                    if self
-                        .backoff_with_lease_renewal(cancel, lease_ticker, attempt)
-                        .await
-                    {
+                    if self.backoff_with_heartbeats(cancel, hb, attempt).await {
                         return false;
                     }
                     attempt = attempt.saturating_add(1);
+                }
+            }
+        }
+    }
+
+    async fn post_record_with_heartbeats(
+        &self,
+        record: &KafkaRecord,
+        sink_url: &str,
+        sink_credentials: &ResolvedAuthCredentials,
+        cancel: &CancellationToken,
+        hb: &mut RelayHeartbeats,
+    ) -> Option<DeliveryOutcome> {
+        let post_fut = self.post_record(record, sink_url, sink_credentials);
+        tokio::pin!(post_fut);
+
+        loop {
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => return None,
+                outcome = &mut post_fut => return Some(outcome),
+                _ = hb.lease_ticker.tick() => {
+                    if !self.renew_lease_or_stop(hb).await {
+                        return None;
+                    }
+                }
+                _ = hb.state_ticker.tick() => {
+                    if !self.is_still_started().await {
+                        return None;
+                    }
                 }
             }
         }
@@ -473,10 +617,10 @@ impl KafkaRelayWorker {
         }
     }
 
-    async fn backoff_with_lease_renewal(
+    async fn backoff_with_heartbeats(
         &self,
         cancel: &CancellationToken,
-        lease_ticker: &mut tokio::time::Interval,
+        hb: &mut RelayHeartbeats,
         attempt: usize,
     ) -> bool {
         let ms = self
@@ -493,29 +637,17 @@ impl KafkaRelayWorker {
                 biased;
                 _ = cancel.cancelled() => return true,
                 _ = &mut sleep => return false,
-                _ = lease_ticker.tick() => {
-                    if !self.lease.renew(&self.spec.dataplane_id).await {
-                        warn!(
-                            dataplane_id = %self.spec.dataplane_id,
-                            "KafkaRelayWorker lost lease during retry backoff"
-                        );
+                _ = hb.lease_ticker.tick() => {
+                    if !self.renew_lease_or_stop(hb).await {
+                        return true;
+                    }
+                }
+                _ = hb.state_ticker.tick() => {
+                    if !self.is_still_started().await {
                         return true;
                     }
                 }
             }
-        }
-    }
-
-    async fn sleep_or_cancel(&self, cancel: &CancellationToken, attempt: usize) -> bool {
-        let ms = self
-            .backoff_ms
-            .get(attempt)
-            .copied()
-            .or_else(|| self.backoff_ms.last().copied())
-            .unwrap_or(250);
-        tokio::select! {
-            _ = cancel.cancelled() => true,
-            _ = tokio::time::sleep(Duration::from_millis(ms)) => false,
         }
     }
 
@@ -540,24 +672,11 @@ impl KafkaRelayWorker {
         level: LogLevel,
         message: String,
         record: &KafkaRecord,
-        sink_url: &str,
+        safe_sink_url: &str,
         status: Option<u16>,
     ) {
         let allowed = level != LogLevel::Error;
         let denial_reason = (!allowed).then(|| message.clone());
-        DataplaneEvents::kafka_data_access(
-            self.events.as_ref(),
-            &self.spec,
-            record,
-            status,
-            allowed,
-            denial_reason,
-        )
-        .await;
-
-        let Some(repo) = &self.repo else {
-            return;
-        };
         let event = NewTransferEvent {
             owner: self.spec.owner.clone(),
             transfer_id: self.spec.dataplane_id.clone(),
@@ -572,9 +691,37 @@ impl KafkaRelayWorker {
                 "topic": record.topic,
                 "partition": record.partition,
                 "offset": record.offset,
-                "target": sink_url,
+                "target": safe_sink_url,
                 "status": status,
             })),
+        };
+
+        if let Some(audit_tx) = &self.audit_tx {
+            if let Some(env) = DataplaneEvents::build_kafka_data_access_envelope(
+                &self.spec,
+                record,
+                status,
+                allowed,
+                denial_reason,
+            ) {
+                audit_tx.try_send_envelope(env);
+            }
+            audit_tx.try_send(event);
+            return;
+        }
+
+        DataplaneEvents::kafka_data_access(
+            self.events.as_ref(),
+            &self.spec,
+            record,
+            status,
+            allowed,
+            denial_reason,
+        )
+        .await;
+
+        let Some(repo) = &self.repo else {
+            return;
         };
         if let Err(e) = repo
             .get_transfer_events_repo()

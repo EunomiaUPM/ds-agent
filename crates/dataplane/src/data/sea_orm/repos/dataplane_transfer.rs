@@ -28,11 +28,11 @@ use crate::data::sea_orm::orm::dataplane_transfers::{
 use crate::entities::filters::DataplaneTransferFilter;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait,
-    QueryFilter, QueryOrder, QuerySelect,
+    QueryFilter,
 };
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_data::paginated_spec::Cursor;
+use ymir_data::paginated_spec::{Cursor, SelectCursorExt};
 use ymir_data::query::{Page, Sort};
 
 pub struct DataplaneTransfersRepoForSql {
@@ -51,11 +51,6 @@ impl DataplaneTransfersRepoForSql {
 
     fn fetch_err(e: sea_orm::DbErr) -> ymir_core::errors::Errors {
         DataplaneTransfersRepoErrors::ErrorFetchingDataplaneTransfer(Box::new(e)).into_errors()
-    }
-
-    fn decode_cursor(&self, cursor: &str) -> Outcome<chrono::DateTime<chrono::FixedOffset>> {
-        Cursor::decode_timestamp(cursor)
-            .map_err(|_| DataplaneTransfersRepoErrors::InvalidCursor.into_errors())
     }
 
     fn apply_base_filters(
@@ -99,29 +94,17 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
         page: &Page,
         sort: &Sort,
     ) -> Outcome<Vec<dataplane_transfers::Model>> {
-        let mut q = Self::apply_base_filters(DataplaneTransferEntity::find(), scope, filters);
-
         if let Some(cursor) = &page.cursor {
-            let cursor_dt = self.decode_cursor(cursor)?;
-            q = match sort {
-                Sort::CreatedAtAsc => q.filter(Column::CreatedAt.gt(cursor_dt)),
-                Sort::UpdatedAtAsc => q.filter(Column::UpdatedAt.gt(cursor_dt)),
-                Sort::UpdatedAtDesc => q.filter(Column::UpdatedAt.lt(cursor_dt)),
-                _ => q.filter(Column::CreatedAt.lt(cursor_dt)),
-            };
-        } else if let Some(p) = page.page.filter(|p| *p > 1) {
-            q = q.offset(u64::from(p - 1) * u64::from(page.limit));
+            Cursor::decode(cursor)
+                .map_err(|_| DataplaneTransfersRepoErrors::InvalidCursor.into_errors())?;
         }
-
-        q = match sort {
-            Sort::CreatedAtAsc => q.order_by_asc(Column::CreatedAt).order_by_asc(Column::Id),
-            Sort::UpdatedAtAsc => q.order_by_asc(Column::UpdatedAt).order_by_asc(Column::Id),
-            Sort::UpdatedAtDesc => q.order_by_desc(Column::UpdatedAt).order_by_desc(Column::Id),
-            _ => q.order_by_desc(Column::CreatedAt).order_by_desc(Column::Id),
+        let q = Self::apply_base_filters(DataplaneTransferEntity::find(), scope, filters);
+        let time_col = match sort {
+            Sort::UpdatedAtAsc | Sort::UpdatedAtDesc => Column::UpdatedAt,
+            _ => Column::CreatedAt,
         };
-
         let transfers = q
-            .limit(page.limit as u64)
+            .apply_cursor_pagination_with_tie_break(page, sort, time_col, Column::Id)
             .all(self.db.as_ref())
             .await
             .map_err(Self::fetch_err)?;

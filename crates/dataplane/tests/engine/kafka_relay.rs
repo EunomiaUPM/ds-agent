@@ -53,10 +53,11 @@ use dataplane::engine::dataplane_manager::dataplane_runtime::{DataplaneRuntime, 
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
-use dataplane::proxy::DeliveryTracker;
+use dataplane::proxy::{DeliveryTracker, ProxyAuditWorker};
 use dataplane::relay::{
     KafkaConsumerConfig, KafkaConsumerFactory, KafkaConsumerSession, KafkaLeaseManager,
-    KafkaRecord, KafkaRecoveryWorker, KafkaRelaySupervisor, RdkafkaConsumerFactory,
+    KafkaRecord, KafkaRecoveryWorker, KafkaRelaySupervisor, LeaseBackendTrait, LeaseRenewOutcome,
+    RdkafkaConsumerFactory, DEFAULT_KAFKA_LEASE_TTL_MS,
 };
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::{DataplaneAddress, DataplaneSignal, DataplaneSignalSender};
@@ -113,11 +114,13 @@ async fn spawn_http_sink(status: StatusCode) -> (String, SinkState) {
     (format!("http://{addr}/sink"), state)
 }
 
+type CommittedEntry = (String, i32, i64, bool);
+
 /// Deterministic in-memory Kafka consumer factory for fast unit tests.
 #[derive(Clone)]
 struct MockKafkaBroker {
     queue: Arc<Mutex<VecDeque<KafkaRecord>>>,
-    committed: Arc<Mutex<Vec<(String, i32, i64)>>>,
+    committed: Arc<Mutex<Vec<CommittedEntry>>>,
     item_ready: Arc<Notify>,
 }
 
@@ -136,6 +139,15 @@ impl MockKafkaBroker {
     }
 
     fn committed_offsets(&self) -> Vec<(String, i32, i64)> {
+        self.committed
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(t, p, o, _)| (t.clone(), *p, *o))
+            .collect()
+    }
+
+    fn committed_with_mode(&self) -> Vec<(String, i32, i64, bool)> {
         self.committed.lock().unwrap().clone()
     }
 }
@@ -156,12 +168,18 @@ impl KafkaConsumerSession for MockKafkaSession {
         }
     }
 
-    async fn commit(&mut self, topic: &str, partition: i32, offset: i64) -> Result<(), String> {
+    async fn commit(
+        &mut self,
+        topic: &str,
+        partition: i32,
+        offset: i64,
+        sync: bool,
+    ) -> Result<(), String> {
         self.broker
             .committed
             .lock()
             .unwrap()
-            .push((topic.to_string(), partition, offset));
+            .push((topic.to_string(), partition, offset, sync));
         Ok(())
     }
 }
@@ -991,4 +1009,518 @@ async fn redpanda_live_kafka_push_end_to_end() {
         .unsubscribe(&started)
         .await
         .unwrap();
+}
+
+/// Unique per-worker ownership tokens prevent a stale cancelled worker from releasing its
+/// successor's lease on the same replica, and the default TTL/renew cadence is 45 s / 10 s.
+#[tokio::test]
+async fn kafka_lease_owner_token_isolates_same_replica_successor_and_uses_45s_default_ttl() {
+    assert_eq!(DEFAULT_KAFKA_LEASE_TTL_MS, 45_000);
+    let default_lease = KafkaLeaseManager::in_memory();
+    assert_eq!(default_lease.renew_interval(), Duration::from_secs(10));
+
+    let lease = KafkaLeaseManager::in_memory().with_replica_id("replica-a");
+    let tok_1 = lease.mint_owner_token();
+    let tok_2 = lease.mint_owner_token();
+    assert_ne!(tok_1, tok_2);
+
+    assert!(lease.acquire_for(DP_URN, &tok_1).await);
+    assert!(!lease.acquire_for(DP_URN, &tok_2).await);
+
+    // Worker 1 stops cleanly, allowing Worker 2 on the same replica to acquire the lease.
+    lease.release_for(DP_URN, &tok_1).await;
+    assert!(lease.acquire_for(DP_URN, &tok_2).await);
+
+    // A delayed cleanup call from Worker 1 must NOT release Worker 2's active lease.
+    lease.release_for(DP_URN, &tok_1).await;
+    assert_eq!(
+        lease.renew_for(DP_URN, &tok_2).await,
+        LeaseRenewOutcome::Renewed
+    );
+    assert!(!lease.acquire_for(DP_URN, &tok_1).await);
+}
+
+#[derive(Default)]
+struct ScriptedLeaseBackend {
+    fail_acquire: std::sync::atomic::AtomicBool,
+    owner: Mutex<Option<String>>,
+    renew_outcomes: Mutex<VecDeque<LeaseRenewOutcome>>,
+    renew_notified: Notify,
+}
+
+#[async_trait::async_trait]
+impl LeaseBackendTrait for ScriptedLeaseBackend {
+    async fn acquire(&self, _dp_id: &str, owner_token: &str, _ttl_ms: u64) -> bool {
+        if self.fail_acquire.load(std::sync::atomic::Ordering::SeqCst) {
+            return false;
+        }
+        let mut g = self.owner.lock().unwrap();
+        match g.as_deref() {
+            None => {
+                *g = Some(owner_token.to_string());
+                true
+            }
+            Some(cur) if cur == owner_token => true,
+            Some(_) => false,
+        }
+    }
+
+    async fn renew(&self, _dp_id: &str, owner_token: &str, _ttl_ms: u64) -> LeaseRenewOutcome {
+        let out = self
+            .renew_outcomes
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or_else(|| {
+                let g = self.owner.lock().unwrap();
+                if g.as_deref() == Some(owner_token) {
+                    LeaseRenewOutcome::Renewed
+                } else {
+                    LeaseRenewOutcome::LostOwnership
+                }
+            });
+        self.renew_notified.notify_waiters();
+        out
+    }
+
+    async fn release(&self, _dp_id: &str, owner_token: &str) {
+        let mut g = self.owner.lock().unwrap();
+        if g.as_deref() == Some(owner_token) {
+            *g = None;
+        }
+    }
+}
+
+/// A single transient Redis lease error is tolerated, whereas two consecutive Redis errors stop
+/// the worker and a failed acquire fails closed (no split-brain fallback to memory).
+#[tokio::test]
+async fn kafka_relay_tolerates_single_lease_backend_glitch_and_stops_after_two_consecutive_errors()
+{
+    let backend = Arc::new(ScriptedLeaseBackend::default());
+    backend
+        .fail_acquire
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let lease = Arc::new(KafkaLeaseManager::with_backend(backend.clone()).with_ttl_ms(90));
+
+    // When backend acquire fails, it fails closed instead of falling back to local memory.
+    assert!(!lease.acquire(DP_URN).await);
+    backend
+        .fail_acquire
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+
+    // Script: 1 transient error -> 1 healthy renewal -> 2 consecutive errors (must stop!).
+    *backend.renew_outcomes.lock().unwrap() = VecDeque::from(vec![
+        LeaseRenewOutcome::BackendError,
+        LeaseRenewOutcome::Renewed,
+        LeaseRenewOutcome::BackendError,
+        LeaseRenewOutcome::BackendError,
+    ]);
+
+    let (sink_url, _sink) = spawn_http_sink(StatusCode::OK).await;
+    let broker = MockKafkaBroker::new(vec![]);
+    let supervisor = Arc::new(
+        KafkaRelaySupervisor::new(lease, Arc::new(broker)).with_allow_private_egress(true),
+    );
+    let factory = DataplaneDriverFactory::new().with_kafka_supervisor(supervisor.clone());
+    let connector = kafka_connector_fixture(TransferLifetime::Infinite, None);
+    let ctx = build_provider_context(connector, &sink_url, DeliveryPolicy::default()).await;
+    let driver = factory.get_or_create_driver(&ctx).unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
+    driver
+        .subscriber
+        .as_ref()
+        .unwrap()
+        .subscribe(&ctx)
+        .await
+        .unwrap();
+
+    // Wait until the first two scripted renewals (BackendError, Renewed) have run: still alive!
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while backend.renew_outcomes.lock().unwrap().len() > 2 {
+            backend.renew_notified.notified().await;
+        }
+    })
+    .await
+    .unwrap();
+    assert!(supervisor.is_running(DP_URN));
+
+    // Wait for the two consecutive BackendErrors to drain and stop the worker cleanly.
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while supervisor.is_running(DP_URN) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("worker must stop after 2 consecutive lease backend errors");
+}
+
+/// Slow HTTP sink deliveries (> 2.5x lease TTL) continue renewing the lease inside `post_record`
+/// so no sibling replica steals ownership mid-flight.
+#[tokio::test]
+async fn kafka_relay_renews_lease_during_slow_sink_post_exceeding_lease_ttl() {
+    let deliveries = Arc::new(Mutex::new(0usize));
+    let deliveries_route = deliveries.clone();
+    let in_flight = Arc::new(Notify::new());
+    let in_flight_route = in_flight.clone();
+    let app = Router::new().route(
+        "/slow-sink",
+        post(move || {
+            let d = deliveries_route.clone();
+            let n = in_flight_route.clone();
+            async move {
+                n.notify_waiters();
+                tokio::time::sleep(Duration::from_millis(180)).await;
+                *d.lock().unwrap() += 1;
+                StatusCode::OK
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    let sink_url = format!("http://{addr}/slow-sink");
+
+    // Shared lease backend with 60 ms TTL (renew every 20 ms) while POST takes 180 ms!
+    let shared_lease = Arc::new(KafkaLeaseManager::in_memory().with_ttl_ms(60));
+    let broker = MockKafkaBroker::new(vec![KafkaRecord {
+        topic: "telemetry.v1".to_string(),
+        partition: 0,
+        offset: 5,
+        timestamp_ms: None,
+        key: None,
+        payload: br#"{"slow":true}"#.to_vec(),
+    }]);
+
+    let supervisor = Arc::new(
+        KafkaRelaySupervisor::new(shared_lease.clone(), Arc::new(broker.clone()))
+            .with_allow_private_egress(true),
+    );
+    let factory = DataplaneDriverFactory::new().with_kafka_supervisor(supervisor.clone());
+    let connector = kafka_connector_fixture(TransferLifetime::Infinite, None);
+    let ctx = build_provider_context(connector, &sink_url, DeliveryPolicy::default()).await;
+    let driver = factory.get_or_create_driver(&ctx).unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
+    let started = driver
+        .subscriber
+        .as_ref()
+        .unwrap()
+        .subscribe(&ctx)
+        .await
+        .unwrap();
+
+    tokio::time::timeout(Duration::from_secs(1), in_flight.notified())
+        .await
+        .unwrap();
+    // Sleep past 2 full TTL windows (130 ms > 2 * 60 ms) while POST is still blocked:
+    // lease heartbeats inside `post_record_with_heartbeats` must keep the lease alive!
+    tokio::time::sleep(Duration::from_millis(130)).await;
+    let challenger_token = shared_lease.mint_owner_token();
+    assert!(
+        !shared_lease.acquire_for(DP_URN, &challenger_token).await,
+        "sibling replica must not steal lease during slow in-flight sink POST"
+    );
+
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while broker.committed_offsets().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("slow sink delivery completed and committed offset");
+    assert_eq!(*deliveries.lock().unwrap(), 1);
+
+    driver
+        .subscriber
+        .as_ref()
+        .unwrap()
+        .unsubscribe(&started)
+        .await
+        .unwrap();
+}
+
+/// Cross-replica stop: when `DataplaneTransferService` reports `Stopped` or `Terminated`, the local
+/// worker exits cleanly, flushes the last offset with `CommitMode::Sync`, and releases its lease.
+#[tokio::test]
+async fn kafka_relay_stops_cross_replica_when_transfer_leaves_started_and_flushes_sync_commit() {
+    let (sink_url, sink) = spawn_http_sink(StatusCode::OK).await;
+    let broker = MockKafkaBroker::new(vec![KafkaRecord {
+        topic: "telemetry.v1".to_string(),
+        partition: 0,
+        offset: 11,
+        timestamp_ms: None,
+        key: None,
+        payload: br#"{"msg":11}"#.to_vec(),
+    }]);
+
+    let live_state = Arc::new(Mutex::new(TransferState::Started));
+    let state_for_svc = live_state.clone();
+    let sink_for_svc = sink_url.clone();
+    let mut transfer_svc = MockDataplaneTransferServiceTrait::new();
+    transfer_svc.expect_get_one().returning(move |_, _| {
+        let mut model = dataplane_model_fixture(&sink_for_svc, DeliveryPolicy::default());
+        model.state = state_for_svc.lock().unwrap().clone();
+        Ok(DataplaneTransferDto {
+            inner: model,
+            fields: Default::default(),
+            logs: vec![],
+        })
+    });
+
+    let lease = Arc::new(KafkaLeaseManager::in_memory().with_ttl_ms(120));
+    let supervisor = Arc::new(
+        KafkaRelaySupervisor::new(lease.clone(), Arc::new(broker.clone()))
+            .with_transfer_service(Arc::new(transfer_svc))
+            .with_state_check_interval(Duration::from_millis(25))
+            .with_allow_private_egress(true),
+    );
+    let factory = DataplaneDriverFactory::new().with_kafka_supervisor(supervisor.clone());
+    let connector = kafka_connector_fixture(TransferLifetime::Infinite, None);
+    let ctx = build_provider_context(connector, &sink_url, DeliveryPolicy::default()).await;
+    let driver = factory.get_or_create_driver(&ctx).unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
+    driver
+        .subscriber
+        .as_ref()
+        .unwrap()
+        .subscribe(&ctx)
+        .await
+        .unwrap();
+
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while sink.deliveries.lock().unwrap().is_empty() {
+            sink.notify.notified().await;
+        }
+    })
+    .await
+    .unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+
+    // Simulate another replica processing DSP TransferSuspensionMessage -> TransferState::Stopped.
+    *live_state.lock().unwrap() = TransferState::Stopped;
+
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while supervisor.is_running(DP_URN) {
+            tokio::time::sleep(Duration::from_millis(15)).await;
+        }
+    })
+    .await
+    .expect("worker must stop automatically on cross-replica Stopped state");
+
+    // Verify clean exit flushed a final synchronous offset commit and released the lease.
+    let commits = broker.committed_with_mode();
+    assert!(
+        commits
+            .iter()
+            .any(|(t, p, o, sync)| t == "telemetry.v1" && *p == 0 && *o == 11 && *sync),
+        "clean exit must flush final offset with sync=true, got {commits:?}"
+    );
+    assert!(lease.acquire(DP_URN).await);
+}
+
+/// `KafkaRecoveryWorker::sweep_once` iterates cursor pages past the single-page limit so >500
+/// concurrent `STARTED` Kafka push transfers are all resumed.
+#[tokio::test]
+async fn kafka_recovery_worker_paginates_across_multiple_cursor_pages() {
+    let (sink_url, _sink) = spawn_http_sink(StatusCode::OK).await;
+    let broker = MockKafkaBroker::new(vec![]);
+
+    let base_ts = chrono::Utc::now();
+    let all_models: Vec<dataplane_transfers::Model> = (0..5)
+        .map(|idx| {
+            let mut m = dataplane_model_fixture(&sink_url, DeliveryPolicy::default());
+            m.id = format!("urn:dataplane-transfer:kafka-page-{idx}");
+            m.transfer_process_id = format!("urn:transfer-process:kafka-page-{idx}");
+            // Share identical timestamps across items 0..3 to verify composite cursor tie-breaking!
+            m.created_at =
+                (base_ts + chrono::Duration::seconds(if idx < 3 { 0 } else { 1 })).into();
+            m
+        })
+        .collect();
+
+    let pages_queried = Arc::new(Mutex::new(Vec::new()));
+    let pages_capture = pages_queried.clone();
+    let models_for_repo = all_models.clone();
+    let mut transfers_repo = MockDataplaneTransfersRepo::new();
+    transfers_repo
+        .expect_get_all_dataplane_transfers()
+        .returning(move |_, _, page, _| {
+            pages_capture.lock().unwrap().push(page.cursor.clone());
+            let start = match &page.cursor {
+                None => 0,
+                Some(cur) => {
+                    let decoded = ymir_data::paginated_spec::Cursor::decode(cur).unwrap();
+                    let last_id = decoded
+                        .id
+                        .expect("composite cursor must carry tie-break id");
+                    models_for_repo
+                        .iter()
+                        .position(|m| m.id == last_id)
+                        .map(|i| i + 1)
+                        .unwrap_or(models_for_repo.len())
+                }
+            };
+            let end = (start + page.limit as usize).min(models_for_repo.len());
+            Ok(models_for_repo[start..end].to_vec())
+        });
+
+    let transfers_repo_arc = Arc::new(transfers_repo);
+    let mut repo_factory = MockDataplaneRepoTrait::new();
+    repo_factory
+        .expect_get_dataplane_transfers_repo()
+        .returning(move || transfers_repo_arc.clone());
+
+    let connector = kafka_connector_fixture(TransferLifetime::Infinite, None);
+    let mut connector_facade = MockConnectorInstanceFacadeTrait::new();
+    connector_facade
+        .expect_get_instance_by_id()
+        .returning(move |_| Ok(Some(connector.clone())));
+
+    let supervisor = Arc::new(
+        KafkaRelaySupervisor::new(Arc::new(KafkaLeaseManager::in_memory()), Arc::new(broker))
+            .with_allow_private_egress(true),
+    );
+    let recovery = KafkaRecoveryWorker::new(
+        Arc::new(repo_factory),
+        Arc::new(connector_facade),
+        None,
+        supervisor.clone(),
+    )
+    .with_page_size(2);
+
+    recovery.sweep_once().await;
+
+    assert_eq!(
+        pages_queried.lock().unwrap().len(),
+        3,
+        "5 items with page_size=2 must traverse 3 cursor pages"
+    );
+    for idx in 0..5 {
+        let id = format!("urn:dataplane-transfer:kafka-page-{idx}");
+        assert!(supervisor.is_running(&id), "missing worker for {id}");
+    }
+    supervisor.shutdown_all().await;
+}
+
+/// `KafkaRelayWorker` commits `FINITE` deliveries with `CommitMode::Sync`, redacts query secrets
+/// from `sink_url`, and batches both `TransferEvent`s and telemetry envelopes via `ProxyAuditWorker`.
+#[tokio::test]
+async fn kafka_relay_routes_redacted_events_through_audit_worker_and_commits_finite_sync() {
+    use dataplane::data::repo::transfer_event::MockTransferEventRepo;
+    use dataplane::data::sea_orm::orm::transfer_event::NewTransferEvent;
+    use tokio_util::sync::CancellationToken;
+    use ymir_module_loader::workers::BackgroundWorker;
+
+    let (base_sink_url, _sink) = spawn_http_sink(StatusCode::OK).await;
+    let secret_sink_url =
+        format!("{base_sink_url}?api_key=TOP_SECRET_999&sig=PRIVATE_HMAC&channel=fast");
+    let broker = MockKafkaBroker::new(vec![KafkaRecord {
+        topic: "telemetry.v1".to_string(),
+        partition: 0,
+        offset: 0,
+        timestamp_ms: None,
+        key: None,
+        payload: br#"{"finite":true}"#.to_vec(),
+    }]);
+
+    let captured_batches: Arc<Mutex<Vec<NewTransferEvent>>> = Arc::new(Mutex::new(Vec::new()));
+    let captured_for_repo = captured_batches.clone();
+    let mut events_repo = MockTransferEventRepo::new();
+    events_repo
+        .expect_create_transfer_events_batch()
+        .returning(move |batch| {
+            captured_for_repo
+                .lock()
+                .unwrap()
+                .extend(batch.iter().cloned());
+            Ok(())
+        });
+    let events_repo_arc = Arc::new(events_repo);
+    let mut repo_factory = MockDataplaneRepoTrait::new();
+    repo_factory
+        .expect_get_transfer_events_repo()
+        .returning(move || events_repo_arc.clone());
+
+    let (audit_tx, audit_worker) = ProxyAuditWorker::open(Arc::new(repo_factory), 64);
+    let audit_cancel = CancellationToken::new();
+    let audit_cancel_child = audit_cancel.child_token();
+    let audit_handle = tokio::spawn(async move {
+        Box::new(audit_worker)
+            .run(audit_cancel_child)
+            .await
+            .unwrap();
+    });
+
+    let (sig_tx, mut sig_rx) = DataplaneSignalSender::open(4);
+    let supervisor = Arc::new(
+        KafkaRelaySupervisor::new(
+            Arc::new(KafkaLeaseManager::in_memory()),
+            Arc::new(broker.clone()),
+        )
+        .with_audit_sender(audit_tx)
+        .with_signals(sig_tx)
+        .with_allow_private_egress(true),
+    );
+    let factory = DataplaneDriverFactory::new().with_kafka_supervisor(supervisor);
+
+    let policy = DeliveryPolicy {
+        lifetime: TransferLifetime::Finite,
+        max_retries: 1,
+    };
+    let connector = kafka_connector_fixture(TransferLifetime::Finite, Some(1));
+    let ctx = build_provider_context(connector, &secret_sink_url, policy).await;
+    let driver = factory.get_or_create_driver(&ctx).unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
+    driver
+        .subscriber
+        .as_ref()
+        .unwrap()
+        .subscribe(&ctx)
+        .await
+        .unwrap();
+
+    let sig = tokio::time::timeout(Duration::from_secs(2), sig_rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(sig, DataplaneSignal::Completed { .. }));
+
+    assert_eq!(
+        broker.committed_with_mode(),
+        vec![("telemetry.v1".to_string(), 0, 0, true)],
+        "FINITE delivery must commit synchronously (sync=true)"
+    );
+
+    audit_cancel.cancel();
+    audit_handle.await.unwrap();
+
+    let events = captured_batches.lock().unwrap().clone();
+    assert_eq!(events.len(), 1);
+    let ev = &events[0];
+    let serialized = format!("{} {}", ev.message, ev.data.as_ref().unwrap());
+    assert!(
+        !serialized.contains("TOP_SECRET_999") && !serialized.contains("PRIVATE_HMAC"),
+        "TransferEvent must never leak query secrets from sink_url: {serialized}"
+    );
+    assert!(
+        serialized.contains("channel=fast") && serialized.contains("REDACTED"),
+        "non-sensitive params must be preserved while secrets are redacted: {serialized}"
+    );
 }

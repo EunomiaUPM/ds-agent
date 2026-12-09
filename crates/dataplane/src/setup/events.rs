@@ -257,15 +257,14 @@ impl DataplaneEvents {
         (agreement_id, dataset_id, peer_id, ctx)
     }
 
-    /// Emits a data-access telemetry event for a Kafka relay delivery attempt.
-    pub async fn kafka_data_access(
-        sink: &dyn EventSinkTrait,
+    /// Builds a canonical Kafka data-access telemetry envelope without emitting it.
+    pub fn build_kafka_data_access_envelope(
         spec: &KafkaRelayTaskSpec,
         record: &KafkaRecord,
         status_code: Option<u16>,
         allowed: bool,
         denial_reason: Option<String>,
-    ) {
+    ) -> Option<EventEnvelope> {
         let transfer_id = spec.transfer_process_id.to_string();
         let payload = DataAccessPayload {
             allowed,
@@ -287,7 +286,27 @@ impl DataplaneEvents {
         let ctx = EventContext::for_owner(spec.owner.clone())
             .with_transfer_id(&transfer_id)
             .with_correlation(&transfer_id);
-        Self::emit_typed(sink, &ctx, &payload).await;
+        Self::build_envelope(&ctx, &payload)
+    }
+
+    /// Emits a data-access telemetry event for a Kafka relay delivery attempt.
+    pub async fn kafka_data_access(
+        sink: &dyn EventSinkTrait,
+        spec: &KafkaRelayTaskSpec,
+        record: &KafkaRecord,
+        status_code: Option<u16>,
+        allowed: bool,
+        denial_reason: Option<String>,
+    ) {
+        if let Some(envelope) = Self::build_kafka_data_access_envelope(
+            spec,
+            record,
+            status_code,
+            allowed,
+            denial_reason,
+        ) {
+            Self::emit_envelope(sink, envelope).await;
+        }
     }
 
     fn egress_kind(egress: &Value) -> String {

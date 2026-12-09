@@ -35,21 +35,34 @@ use crate::entities::offer::NewOfferDto;
 use crate::services::offer::OfferServiceTrait;
 use crate::services::offer::views::OfferView;
 use crate::setup::NegotiationEvents;
-use crate::setup::context::AppContext;
+use crate::setup::context::{AppContext, CtxRef};
+use common::db::ScopedContextTrait;
 use events::EventActor;
 
 /// Offer service over the context's repos, emitting `negotiations:` events.
 pub struct OfferService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl OfferService {
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     fn offer_repo(&self) -> Arc<dyn OfferRepoTrait> {
-        self.ctx.repos.offer_repo()
+        self.ctx().repos.offer_repo()
     }
 }
 
@@ -185,16 +198,15 @@ impl OfferServiceTrait for OfferService {
     async fn create(&self, user: &UserInfo, cmd: &NewOfferDto) -> Outcome<OfferView> {
         let owner = Owner::for_new(user, cmd.owner.clone(), cmd.visibility.clone());
         let new_model: NewOfferModel = cmd.clone().into_model(owner);
-        let created = self.offer_repo().create_offer(&new_model).await?;
-
-        let view = OfferView::assemble(created);
-        NegotiationEvents::offer_created(
-            self.ctx.events.as_ref(),
-            &view,
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+        let actor = EventActor::human(user);
+        self.ctx()
+            .atomically(|ctx| async move {
+                let created = ctx.repos.offer_repo().create_offer(&new_model).await?;
+                let view = OfferView::assemble(created);
+                NegotiationEvents::offer_created(ctx.events.as_ref(), &view, Some(actor)).await;
+                Ok(view)
+            })
+            .await
     }
 
     #[tracing::instrument(
@@ -204,17 +216,16 @@ impl OfferServiceTrait for OfferService {
         fields(user = %user.id(), id = %id)
     )]
     async fn delete(&self, user: &UserInfo, id: &Urn) -> Outcome<()> {
-        let owner = self
-            .offer_repo()
-            .delete_offer(&OwnerScope::acting(user), id)
-            .await?;
-        NegotiationEvents::offer_deleted(
-            self.ctx.events.as_ref(),
-            owner,
-            id,
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(())
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let owner = ctx.repos.offer_repo().delete_offer(&scope, &id).await?;
+                NegotiationEvents::offer_deleted(ctx.events.as_ref(), owner, &id, Some(actor))
+                    .await;
+                Ok(())
+            })
+            .await
     }
 }

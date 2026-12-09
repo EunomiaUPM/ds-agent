@@ -71,14 +71,20 @@ impl NegotiationDspRules {
                 )
             },
         );
-        rules.with(
-            NegotiationMessageType::ContractRequestMessage,
-            Stage::Domain,
-            Validator::new().when(
-                |f: &NegotiationDspDomain| f.process.existing().is_none(),
-                Self::offer_published,
-            ),
-        )
+        rules
+            .with(
+                NegotiationMessageType::ContractRequestMessage,
+                Stage::Domain,
+                Validator::new().when(
+                    |f: &NegotiationDspDomain| f.process.existing().is_none(),
+                    Self::offer_published,
+                ),
+            )
+            .with(
+                NegotiationMessageType::ContractAgreementMessage,
+                Stage::Domain,
+                Validator::new().rule(Self::agreement_matches_negotiation),
+            )
     }
 
     /// The DSP shape of a message, sent or received; pids are opaque, DSP does not type them.
@@ -199,6 +205,30 @@ impl NegotiationDspRules {
             facts.catalog_offer.as_ref(),
             facts.typed.fields.offer.as_ref(),
             "offer",
+        )
+    }
+
+    fn agreement_matches_negotiation(facts: &NegotiationDspDomain) -> Result<(), Violations> {
+        let peer_id = facts
+            .process
+            .existing()
+            .map(|p| p.peer_id())
+            .unwrap_or_else(|| facts.typed.peer().participant_id.as_str());
+        let expected_target = facts
+            .last_offer
+            .as_ref()
+            .and_then(|o| {
+                o.offer_content
+                    .get("target")
+                    .and_then(serde_json::Value::as_str)
+            })
+            .or(facts.opening_target.as_deref());
+        NegotiationRules::agreement_matches_negotiation(
+            peer_id,
+            expected_target,
+            facts.last_offer.as_ref().map(|o| &o.offer_content),
+            facts.typed.fields.agreement.as_ref(),
+            facts.typed.agreement_content(),
         )
     }
 }

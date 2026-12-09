@@ -32,6 +32,7 @@ use sha2::{Digest, Sha256};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_oauth::Owner;
 
+use crate::data::sea_orm::orm::offer::Model as OfferModel;
 use crate::protocols::dsp::entities::ack::NegotiationAck;
 use crate::protocols::dsp::entities::context_common::NegotiationProcessSlot;
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
@@ -229,6 +230,8 @@ pub struct NegotiationDspDomain {
     pub catalog_offer: Option<CatalogOffer>,
     /// The target of the offer that opened the process; the TCK names its tests by it.
     pub opening_target: Option<String>,
+    /// Most recent offer recorded in the negotiation, used to validate inbound agreements.
+    pub last_offer: Option<OfferModel>,
 }
 
 impl NegotiationDspDomain {

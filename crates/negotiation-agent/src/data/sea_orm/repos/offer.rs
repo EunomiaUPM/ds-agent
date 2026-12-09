@@ -19,9 +19,8 @@ use crate::data::repo::offer::{OfferRepoErrors, OfferRepoTrait};
 use crate::data::sea_orm::orm::offer;
 use crate::data::sea_orm::orm::offer::{Model, NewOfferModel};
 use crate::entities::filters::OfferFilter;
-use sea_orm::{
-    ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select,
-};
+use common::db::Executor;
+use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
@@ -53,11 +52,11 @@ impl FilterApplier<Select<offer::Entity>> for OfferFilter {
 }
 
 pub struct OfferRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl OfferRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
+    pub fn new(db_connection: Executor) -> Self {
         Self { db_connection }
     }
 }

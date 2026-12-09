@@ -19,9 +19,9 @@ use crate::data::repo::agreement::{AgreementRepoErrors, AgreementRepoTrait};
 use crate::data::sea_orm::orm::agreement;
 use crate::data::sea_orm::orm::agreement::{EditAgreementModel, Model, NewAgreementModel};
 use crate::entities::filters::AgreementFilter;
+use common::db::Executor;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait,
-    QueryFilter, Select,
+    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Select,
 };
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
@@ -68,11 +68,11 @@ impl FilterApplier<Select<agreement::Entity>> for AgreementFilter {
 }
 
 pub struct AgreementRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl AgreementRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
+    pub fn new(db_connection: Executor) -> Self {
         Self { db_connection }
     }
 }

@@ -24,13 +24,14 @@ use crate::data::sea_orm::orm::negotiation_process::{
 };
 use crate::data::sea_orm::orm::negotiation_process_identifier;
 use crate::entities::filters::NegotiationProcessFilter;
+use common::db::Executor;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, JoinType,
-    PaginatorTrait, QueryFilter, QuerySelect, RelationTrait, Select,
+    ActiveValue, ColumnTrait, EntityTrait, JoinType, PaginatorTrait, QueryFilter, QuerySelect,
+    RelationTrait, Select,
 };
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::paginated_spec::{Cursor, Page, SelectCursorExt, Sort};
 use ymir_data::query::FilterApplier;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
@@ -80,11 +81,11 @@ impl FilterApplier<Select<negotiation_process::Entity>> for NegotiationProcessFi
 }
 
 pub struct NegotiationProcessRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl NegotiationProcessRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
+    pub fn new(db_connection: Executor) -> Self {
         Self { db_connection }
     }
 }
@@ -99,6 +100,10 @@ impl NegotiationProcessRepoTrait for NegotiationProcessRepoForSql {
         page: &Page,
         sort: &Sort,
     ) -> Outcome<(Vec<Model>, Option<u64>)> {
+        if let Some(cursor) = &page.cursor {
+            Cursor::decode(cursor)
+                .map_err(|_| NegotiationProcessRepoErrors::InvalidCursor.into_errors())?;
+        }
         let mut q = negotiation_process::Entity::find().filter(scope.condition(
             negotiation_process::Column::UserId,
             negotiation_process::Column::UserRole,
@@ -190,7 +195,11 @@ impl NegotiationProcessRepoTrait for NegotiationProcessRepoForSql {
                 negotiation_process::Relation::Identifiers.def(),
             )
             .filter(negotiation_process_identifier::Column::IdKey.eq(key_id))
-            .filter(negotiation_process_identifier::Column::IdValue.eq(id_str));
+            .filter(
+                negotiation_process_identifier::Column::IdValue
+                    .eq(&id_str)
+                    .or(negotiation_process::Column::Id.eq(&id_str)),
+            );
         q = q.filter(scope.condition(
             negotiation_process::Column::UserId,
             negotiation_process::Column::UserRole,
@@ -218,6 +227,40 @@ impl NegotiationProcessRepoTrait for NegotiationProcessRepoForSql {
                 JoinType::LeftJoin,
                 negotiation_process::Relation::Identifiers.def(),
             )
+            .filter(
+                negotiation_process::Column::Id
+                    .eq(&id_str)
+                    .or(negotiation_process_identifier::Column::IdValue.eq(&id_str)),
+            );
+        q = q.filter(scope.condition(
+            negotiation_process::Column::UserId,
+            negotiation_process::Column::UserRole,
+            negotiation_process::Column::Visibility,
+        ));
+        let negotiation_process = q.one(&self.db_connection).await;
+        match negotiation_process {
+            Ok(negotiation_process) => Ok(negotiation_process),
+            Err(e) => Err(
+                NegotiationProcessRepoErrors::ErrorFetchingNegotiationProcess(e.into())
+                    .into_errors(),
+            ),
+        }
+    }
+
+    #[tracing::instrument(level = "debug", skip_all, err)]
+    async fn get_negotiation_process_by_peer_and_key_value(
+        &self,
+        scope: &OwnerScope,
+        peer_id: &str,
+        value: &str,
+    ) -> Outcome<Option<Model>> {
+        let id_str = value.to_string();
+        let mut q = negotiation_process::Entity::find()
+            .join(
+                JoinType::LeftJoin,
+                negotiation_process::Relation::Identifiers.def(),
+            )
+            .filter(negotiation_process::Column::AssociatedAgentPeer.eq(peer_id))
             .filter(
                 negotiation_process::Column::Id
                     .eq(&id_str)
@@ -284,28 +327,50 @@ impl NegotiationProcessRepoTrait for NegotiationProcessRepoForSql {
                 );
             }
         };
-        let mut old_active_model: negotiation_process::ActiveModel = old_model.into();
+        let expected_version = old_model.version;
+        let next_version = expected_version.saturating_add(1);
+        let now: sea_orm::prelude::DateTimeWithTimeZone = chrono::Utc::now().into();
+
+        let mut updated = old_model.clone();
+        let mut active = negotiation_process::ActiveModel {
+            version: ActiveValue::Set(next_version),
+            updated_at: ActiveValue::Set(Some(now)),
+            ..Default::default()
+        };
+        updated.version = next_version;
+        updated.updated_at = Some(now);
+
         if let Some(state) = &edit_model.state {
-            old_active_model.state = ActiveValue::Set(state.clone());
+            active.state = ActiveValue::Set(state.clone());
+            updated.state = state.clone();
         }
         if let Some(state_attribute) = &edit_model.state_attribute {
-            old_active_model.state_attribute = ActiveValue::Set(Some(state_attribute.clone()));
+            active.state_attribute = ActiveValue::Set(Some(state_attribute.clone()));
+            updated.state_attribute = Some(state_attribute.clone());
         }
         if let Some(properties) = &edit_model.properties {
-            old_active_model.properties = ActiveValue::Set(properties.clone());
+            active.properties = ActiveValue::Set(properties.clone());
+            updated.properties = properties.clone();
         }
         if let Some(error_details) = &edit_model.error_details {
-            old_active_model.error_details = ActiveValue::Set(Some(error_details.clone()));
+            active.error_details = ActiveValue::Set(Some(error_details.clone()));
+            updated.error_details = Some(error_details.clone());
         }
-        old_active_model.updated_at = ActiveValue::Set(Some(chrono::Utc::now().into()));
-        let model = old_active_model.update(&self.db_connection).await;
-        match model {
-            Ok(model) => Ok(model),
-            Err(e) => Err(
+
+        let res = negotiation_process::Entity::update_many()
+            .set(active)
+            .filter(negotiation_process::Column::Id.eq(&id_str))
+            .filter(negotiation_process::Column::Version.eq(expected_version))
+            .exec(&self.db_connection)
+            .await
+            .map_err(|e| {
                 NegotiationProcessRepoErrors::ErrorUpdatingNegotiationProcess(e.into())
-                    .into_errors(),
-            ),
+                    .into_errors()
+            })?;
+        if res.rows_affected == 0 {
+            return Err(NegotiationProcessRepoErrors::VersionConflict.into_errors());
         }
+        Ok(updated)
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]

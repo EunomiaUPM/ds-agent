@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use sea_orm::DatabaseConnection;
+use common::db::Executor;
 
 use crate::data::factory::DataFactory;
 use crate::data::repo::agreement::AgreementRepoTrait;
@@ -33,14 +33,14 @@ use crate::data::sea_orm::repos::negotiation_process::NegotiationProcessRepoForS
 use crate::data::sea_orm::repos::negotiation_process_identifier::NegotiationProcessIdentifierRepoForSql;
 use crate::data::sea_orm::repos::offer::OfferRepoForSql;
 
-/// Repositories over one database connection.
+/// Repositories over one database executor.
 pub struct SeaOrmDataFactory {
-    db: DatabaseConnection,
+    db: Executor,
 }
 
 impl SeaOrmDataFactory {
-    pub fn new(db: DatabaseConnection) -> Self {
-        Self { db }
+    pub fn new(db: impl Into<Executor>) -> Self {
+        Self { db: db.into() }
     }
 }
 
@@ -63,5 +63,9 @@ impl DataFactory for SeaOrmDataFactory {
 
     fn agreement_repo(&self) -> Arc<dyn AgreementRepoTrait> {
         Arc::new(AgreementRepoForSql::new(self.db.clone()))
+    }
+
+    fn scoped(&self, exec: &Executor) -> Arc<dyn DataFactory> {
+        Arc::new(Self { db: exec.clone() })
     }
 }

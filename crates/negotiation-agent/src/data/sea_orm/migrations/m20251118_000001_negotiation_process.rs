@@ -31,6 +31,7 @@ impl MigrationTrait for Migration {
             .create_table(
                 Table::create()
                     .table(NegotiationAgentProcess::Table)
+                    .if_not_exists()
                     .col(
                         ColumnDef::new(NegotiationAgentProcess::Id)
                             .string()
@@ -81,6 +82,12 @@ impl MigrationTrait for Migration {
                     )
                     .col(ColumnDef::new(NegotiationAgentProcess::ErrorDetails).json_binary())
                     .col(
+                        ColumnDef::new(NegotiationAgentProcess::Version)
+                            .big_integer()
+                            .not_null()
+                            .default(0),
+                    )
+                    .col(
                         ColumnDef::new(NegotiationAgentProcess::CreatedAt)
                             .timestamp_with_time_zone()
                             .not_null(),
@@ -95,10 +102,77 @@ impl MigrationTrait for Migration {
         manager
             .create_index(
                 Index::create()
+                    .if_not_exists()
                     .name("idx-negotiation_agent_process-properties_gin")
                     .table(NegotiationAgentProcess::Table)
                     .col(NegotiationAgentProcess::Properties)
                     .index_type(IndexType::Custom(DynIden::new("GIN")))
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
+            .create_table(
+                Table::create()
+                    .table(DspIdempotencyRecords::Table)
+                    .if_not_exists()
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::Agent)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::Key)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::CanonicalHash)
+                            .binary()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::FirstSeenAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::ProcessVersionAtClaim)
+                            .big_integer()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::ProcessVersionAfter)
+                            .big_integer()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::Response)
+                            .json_binary()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(DspIdempotencyRecords::ExpiresAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
+                    .primary_key(
+                        Index::create()
+                            .col(DspIdempotencyRecords::Agent)
+                            .col(DspIdempotencyRecords::Key),
+                    )
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
+            .create_index(
+                Index::create()
+                    .if_not_exists()
+                    .table(DspIdempotencyRecords::Table)
+                    .col(DspIdempotencyRecords::Agent)
+                    .col(DspIdempotencyRecords::ExpiresAt)
+                    .name("idx_dsp_idempotency_expires")
                     .to_owned(),
             )
             .await?;
@@ -126,6 +200,19 @@ impl MigrationTrait for Migration {
 }
 
 #[derive(Iden)]
+enum DspIdempotencyRecords {
+    Table,
+    Agent,
+    Key,
+    CanonicalHash,
+    FirstSeenAt,
+    ProcessVersionAtClaim,
+    ProcessVersionAfter,
+    Response,
+    ExpiresAt,
+}
+
+#[derive(Iden)]
 pub enum NegotiationAgentProcess {
     Table,
     Id,
@@ -140,6 +227,7 @@ pub enum NegotiationAgentProcess {
     Role,
     Properties,
     ErrorDetails,
+    Version,
     CreatedAt,
     UpdatedAt,
 }

@@ -19,10 +19,12 @@
 
 use common::dsp_common::DspRules;
 use common::facades::catalog::CatalogOffer;
+use common::tck::TckPeer;
 use common::validation::{Path, Violations, codes, violation};
+use serde_json::Value;
 
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
-use crate::protocols::dsp::entities::protocol_fields::OfferFields;
+use crate::protocols::dsp::entities::protocol_fields::{AgreementFields, OfferFields};
 use crate::protocols::dsp::entities::role::NegotiationRole;
 use crate::protocols::dsp::entities::state::NegotiationState;
 
@@ -113,5 +115,122 @@ impl NegotiationRules {
             )),
             _ => Ok(()),
         }
+    }
+
+    /// Verifies that an inbound agreement matches the peer, target, and ODRL rules of the last offer.
+    pub fn agreement_matches_negotiation(
+        peer_id: &str,
+        expected_target: Option<&str>,
+        last_offer_content: Option<&Value>,
+        agreement: Option<&AgreementFields>,
+        agreement_content: Option<&Value>,
+    ) -> Result<(), Violations> {
+        let Some(agreement) = agreement else {
+            return Err(violation(
+                "agreement",
+                codes::MISSING,
+                "agreement is missing",
+            ));
+        };
+        let mut violations = Violations::new();
+
+        if let (Some(assigner), Some(assignee)) =
+            (agreement.assigner.as_deref(), agreement.assignee.as_deref())
+        {
+            if assigner == assignee {
+                violations.extend(violation(
+                    "agreement.assignee",
+                    codes::NOT_ALLOWED,
+                    "agreement assigner and assignee cannot be identical",
+                ));
+            }
+            if peer_id != TckPeer::PARTICIPANT_ID && !peer_id.is_empty() && assigner != peer_id {
+                violations.extend(violation(
+                    "agreement.assigner",
+                    codes::NOT_ALLOWED,
+                    format!("agreement assigner {assigner} does not match provider peer {peer_id}"),
+                ));
+            }
+        }
+
+        if let (Some(expected), Some(actual)) = (expected_target, agreement.target.as_deref()) {
+            if actual != expected {
+                violations.extend(violation(
+                    "agreement.target",
+                    codes::NOT_ALLOWED,
+                    format!(
+                        "agreement target {actual} does not match negotiated offer target {expected}"
+                    ),
+                ));
+            }
+        }
+
+        if let (Some(offer_doc), Some(agr_doc)) = (last_offer_content, agreement_content) {
+            let offer_perms = Self::extract_rule_actions(offer_doc, "permission");
+            if !offer_perms.is_empty() {
+                let agr_perms = Self::extract_rule_actions(agr_doc, "permission");
+                if agr_perms != offer_perms {
+                    violations.extend(violation(
+                        "agreement.permission",
+                        codes::NOT_ALLOWED,
+                        "agreement permissions do not match the negotiated offer",
+                    ));
+                }
+            }
+            for clause in ["prohibition", "obligation"] {
+                let offer_actions = Self::extract_rule_actions(offer_doc, clause);
+                let agr_actions = Self::extract_rule_actions(agr_doc, clause);
+                if agr_actions != offer_actions {
+                    violations.extend(violation(
+                        format!("agreement.{clause}"),
+                        codes::NOT_ALLOWED,
+                        format!("agreement {clause} rules do not match the negotiated offer"),
+                    ));
+                }
+            }
+        }
+
+        if violations.is_empty() {
+            Ok(())
+        } else {
+            Err(violations)
+        }
+    }
+
+    fn extract_rule_actions(doc: &Value, clause: &str) -> Vec<String> {
+        let Some(rules) = doc.get(clause) else {
+            return Vec::new();
+        };
+        let list: Vec<&Value> = match rules {
+            Value::Array(items) => items.iter().collect(),
+            other @ Value::Object(_) => vec![other],
+            _ => Vec::new(),
+        };
+        list.into_iter()
+            .filter_map(|rule| rule.get("action").or_else(|| rule.get("odrl:action")))
+            .flat_map(Self::normalize_action_values)
+            .collect()
+    }
+
+    fn normalize_action_values(action: &Value) -> Vec<String> {
+        match action {
+            Value::String(s) => vec![Self::normalize_action_term(s)],
+            Value::Object(map) => map
+                .get("@id")
+                .or_else(|| map.get("type"))
+                .or_else(|| map.get("odrl:type"))
+                .and_then(Value::as_str)
+                .map(|s| vec![Self::normalize_action_term(s)])
+                .unwrap_or_default(),
+            Value::Array(arr) => arr.iter().flat_map(Self::normalize_action_values).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn normalize_action_term(raw: &str) -> String {
+        raw.strip_prefix("http://www.w3.org/ns/odrl/2/")
+            .or_else(|| raw.strip_prefix("odrl:"))
+            .unwrap_or(raw)
+            .to_string()
     }
 }

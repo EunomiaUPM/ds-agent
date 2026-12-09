@@ -21,9 +21,8 @@ use crate::data::repo::negotiation_message::{
 use crate::data::sea_orm::orm::negotiation_message;
 use crate::data::sea_orm::orm::negotiation_message::{Model, NewNegotiationMessageModel};
 use crate::entities::filters::NegotiationMessageFilter;
-use sea_orm::{
-    ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select,
-};
+use common::db::Executor;
+use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
@@ -64,11 +63,11 @@ impl FilterApplier<Select<negotiation_message::Entity>> for NegotiationMessageFi
 }
 
 pub struct NegotiationMessageRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl NegotiationMessageRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
+    pub fn new(db_connection: Executor) -> Self {
         Self { db_connection }
     }
 }

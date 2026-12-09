@@ -60,6 +60,7 @@ fn view(n: u32) -> NegotiationProcessView {
             role: "provider".into(),
             properties: json!({"k": "v"}),
             error_details: None,
+            version: 0,
             created_at: Utc::now().into(),
             updated_at: None,
         },

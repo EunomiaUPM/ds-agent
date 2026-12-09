@@ -91,6 +91,7 @@ pub fn process_row(n: u32, role: &str, state: &str) -> negotiation_process::Mode
         role: role.into(),
         properties: json!({}),
         error_details: None,
+        version: 0,
         created_at: Utc::now().into(),
         updated_at: None,
     }

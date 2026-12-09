@@ -95,6 +95,15 @@ impl Store {
             .cloned()
     }
 
+    fn find_for_peer(&self, peer_id: &str, pid: &str) -> Option<Row> {
+        self.processes
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|r| r.model.associated_agent_peer == peer_id && r.ids.values().any(|v| v == pid))
+            .cloned()
+    }
+
     fn state_of(&self, pid: &str) -> String {
         self.find(pid).unwrap().model.state
     }
@@ -114,6 +123,10 @@ impl Store {
         processes
             .expect_get_negotiation_process_by_key_value()
             .returning(move |_, pid| Ok(s.find(pid).map(|r| r.model)));
+        let s = self.clone();
+        processes
+            .expect_get_negotiation_process_by_peer_and_key_value()
+            .returning(move |_, peer_id, pid| Ok(s.find_for_peer(peer_id, pid).map(|r| r.model)));
         let mut identifiers = MockNegotiationIdentifierRepoTrait::new();
         let s = self.clone();
         identifiers
@@ -155,6 +168,7 @@ impl Store {
             if let Some(state) = &edit.state {
                 row.model.state = state.clone();
             }
+            row.model.version += 1;
             row.model.updated_at = Some(Utc::now().into());
             Ok(Self::view(row))
         });
@@ -541,4 +555,69 @@ async fn get_answers_the_ack_to_its_peer_only() {
     assert_eq!(ack["state"], "VERIFIED");
     let (status, _) = send(router(&store, Some("did:web:other")), get()).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// Two distinct consumers using the same `consumerPid` negotiate independently without collision.
+#[tokio::test]
+async fn two_distinct_consumers_sharing_the_same_consumer_pid_do_not_collide() {
+    let store = Store::default();
+    let (status_a, ack_a) = send(
+        router(&store, Some("did:web:consumer-a")),
+        post("/request", request(OFFER, DATASET)),
+    )
+    .await;
+    assert_eq!(status_a, StatusCode::CREATED, "{ack_a}");
+    let provider_a = ack_a["providerPid"].as_str().unwrap().to_string();
+
+    let (status_b, ack_b) = send(
+        router(&store, Some("did:web:consumer-b")),
+        post("/request", request(OFFER, DATASET)),
+    )
+    .await;
+    assert_eq!(status_b, StatusCode::CREATED, "{ack_b}");
+    let provider_b = ack_b["providerPid"].as_str().unwrap().to_string();
+
+    assert_ne!(provider_a, provider_b);
+    assert_eq!(store.processes.lock().unwrap().len(), 2);
+}
+
+/// An agreement whose assigner does not match the provider peer or injects unnegotiated obligations is refused.
+#[tokio::test]
+async fn an_agreement_mismatching_assigner_or_injecting_obligations_is_refused() {
+    let store = Store::default();
+    let (consumer, provider) = store.seed("Consumer", "ACCEPTED", "did:web:provider");
+
+    let mut spoofed_assigner = pids_message("ContractAgreementMessage", &consumer, &provider);
+    spoofed_assigner["agreement"] = json!({
+        "@id": "urn:agreement:spoofed",
+        "@type": "Agreement",
+        "target": DATASET,
+        "assigner": "did:web:evil-other",
+        "assignee": "did:web:consumer",
+        "permission": [{"action": "use"}]
+    });
+    let (status, _) = send(
+        router(&store, Some("did:web:provider")),
+        post(&format!("/{consumer}/agreement"), spoofed_assigner),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let mut sneaky_obligation = pids_message("ContractAgreementMessage", &consumer, &provider);
+    sneaky_obligation["agreement"] = json!({
+        "@id": "urn:agreement:sneaky",
+        "@type": "Agreement",
+        "target": DATASET,
+        "assigner": "did:web:provider",
+        "assignee": "did:web:consumer",
+        "permission": [{"action": "use"}],
+        "obligation": [{"action": "compensate"}]
+    });
+    let (status, _) = send(
+        router(&store, Some("did:web:provider")),
+        post(&format!("/{consumer}/agreement"), sneaky_obligation),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(store.state_of(&consumer), "ACCEPTED");
 }

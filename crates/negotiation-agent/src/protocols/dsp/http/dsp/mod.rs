@@ -144,7 +144,15 @@ impl DspRouter {
     }
 
     async fn find_for(&self, caller: &DspCaller, pid: &str) -> Option<NegotiationAck> {
-        let process = self.ctx.persistence.hydrate_process(pid).await.ok()??;
+        let process = match caller.peer() {
+            Ok(peer) => self
+                .ctx
+                .persistence
+                .hydrate_process_for_peer(&peer.participant_id, pid)
+                .await
+                .ok()??,
+            Err(_) => self.ctx.persistence.hydrate_process(pid).await.ok()??,
+        };
         caller
             .actor()
             .authorize(&process.owner(), process.peer_id(), &process.id().ok()?)

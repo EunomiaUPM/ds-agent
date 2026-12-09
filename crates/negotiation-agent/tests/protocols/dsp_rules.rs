@@ -165,3 +165,63 @@ fn a_requested_offer_must_be_published_on_its_target() {
         NegotiationRules::offer_published(None, on("urn:dataset:1").as_ref(), "offer").is_err()
     );
 }
+
+/// An inbound agreement must preserve the negotiated target, provider assigner, and ODRL rules.
+#[test]
+fn agreement_must_match_negotiated_target_assigner_and_rules() {
+    let negotiated_offer = json!({
+        "@id": "urn:offer:1",
+        "target": "urn:dataset:1",
+        "permission": [{"action": "odrl:use"}]
+    });
+    let valid_fields = AgreementFields {
+        id: Some("urn:agreement:1".into()),
+        target: Some("urn:dataset:1".into()),
+        assigner: Some("did:web:provider".into()),
+        assignee: Some("did:web:consumer".into()),
+        timestamp: None,
+    };
+    let valid_doc = json!({
+        "@id": "urn:agreement:1",
+        "target": "urn:dataset:1",
+        "assigner": "did:web:provider",
+        "assignee": "did:web:consumer",
+        "permission": [{"action": "http://www.w3.org/ns/odrl/2/use"}]
+    });
+    assert!(
+        NegotiationRules::agreement_matches_negotiation(
+            "did:web:provider",
+            Some("urn:dataset:1"),
+            Some(&negotiated_offer),
+            Some(&valid_fields),
+            Some(&valid_doc),
+        )
+        .is_ok()
+    );
+
+    let mut wrong_target = valid_fields.clone();
+    wrong_target.target = Some("urn:dataset:other".into());
+    assert!(
+        NegotiationRules::agreement_matches_negotiation(
+            "did:web:provider",
+            Some("urn:dataset:1"),
+            Some(&negotiated_offer),
+            Some(&wrong_target),
+            Some(&valid_doc),
+        )
+        .is_err()
+    );
+
+    let mut wrong_perm_doc = valid_doc.clone();
+    wrong_perm_doc["permission"] = json!([{"action": "distribute"}]);
+    assert!(
+        NegotiationRules::agreement_matches_negotiation(
+            "did:web:provider",
+            Some("urn:dataset:1"),
+            Some(&negotiated_offer),
+            Some(&valid_fields),
+            Some(&wrong_perm_doc),
+        )
+        .is_err()
+    );
+}

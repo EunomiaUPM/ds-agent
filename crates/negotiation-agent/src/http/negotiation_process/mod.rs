@@ -156,15 +156,11 @@ impl NegotiationAgentProcessesRouter {
         Path((id, key_id)): Path<(String, String)>,
     ) -> AppResult<(HeaderMap, Json<NegotiationProcessView>)> {
         let urn = extract_path_urn(&id)?;
-        let view = state.ctx.processes().get_one(&user, &urn).await?;
-        if view.correlation.identifiers.contains_key(&key_id) {
-            Ok((headers.response_headers(), Json(view)))
-        } else {
-            Err(ymir_core::errors::Errors::missing_resource(
-                format!("{urn}/key/{key_id}"),
-                "Key not found for negotiation process",
-                None,
-            ))
-        }
+        let view = state
+            .ctx
+            .processes()
+            .get_by_key_id(&user, &key_id, &urn)
+            .await?;
+        Ok((headers.response_headers(), Json(view)))
     }
 }

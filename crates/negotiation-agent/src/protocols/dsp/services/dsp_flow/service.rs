@@ -19,6 +19,7 @@
 
 use std::sync::Arc;
 
+use common::db::ScopedContextTrait;
 use common::dsp_common::DspCaller;
 use common::flow::{FlowCx, FlowTrait};
 use serde_json::Value;
@@ -40,15 +41,15 @@ use crate::setup::context::AppContext;
 
 /// The seven inbound negotiation messages.
 pub struct NegotiationDspFlow {
+    ctx: Arc<AppContext>,
     loader: NegotiationDspLoader,
-    persistence: NegotiationDspPersistence,
 }
 
 impl NegotiationDspFlow {
     pub fn new(ctx: Arc<AppContext>) -> Self {
         Self {
             loader: NegotiationDspLoader::new(ctx.clone()),
-            persistence: NegotiationDspPersistence::new(ctx),
+            ctx,
         }
     }
 }
@@ -81,22 +82,22 @@ impl FlowTrait for NegotiationDspFlow {
 
     async fn apply(
         &self,
-        _cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, DspCaller>,
         domain: NegotiationDspDomain,
         _reply: Option<Value>,
     ) -> Outcome<NegotiationDspOutcome> {
         use NegotiationMessageType::*;
-        let persistence = &self.persistence;
+        let persistence = NegotiationDspPersistence::new(self.ctx.scoped(cx.uow));
         match domain.typed.message {
-            ContractRequestMessage => RequestHandler::handle(persistence, domain).await,
-            ContractOfferMessage => OfferHandler::handle(persistence, domain).await,
-            EventAccepted | EventFinalized => EventHandler::handle(persistence, domain).await,
-            ContractAgreementMessage => AgreementHandler::handle(persistence, domain).await,
+            ContractRequestMessage => RequestHandler::handle(&persistence, domain).await,
+            ContractOfferMessage => OfferHandler::handle(&persistence, domain).await,
+            EventAccepted | EventFinalized => EventHandler::handle(&persistence, domain).await,
+            ContractAgreementMessage => AgreementHandler::handle(&persistence, domain).await,
             ContractAgreementVerificationMessage => {
-                VerificationHandler::handle(persistence, domain).await
+                VerificationHandler::handle(&persistence, domain).await
             }
             ContractNegotiationTerminationMessage => {
-                TerminationHandler::handle(persistence, domain).await
+                TerminationHandler::handle(&persistence, domain).await
             }
             other => Err(Errors::crazy(
                 format!("{other} is not an inbound message"),

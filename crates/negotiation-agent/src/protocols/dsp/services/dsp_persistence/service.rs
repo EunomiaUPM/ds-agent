@@ -19,6 +19,7 @@
 
 use std::sync::Arc;
 
+use common::db::ScopedContextTrait;
 use common::dsp_common::persistence::{DspPersistenceTrait, INITIAL_STATE};
 use serde_json::json;
 use urn::Urn;
@@ -69,18 +70,32 @@ impl NegotiationDspPersistence {
         record: NegotiationMessageRecord,
         attachment: NegotiationAttachment,
     ) -> Outcome<NegotiationProcess> {
-        let correlation = self.ctx.processes().create(user, cmd).await?.correlation;
-        let pid = correlation
-            .consumer_pid
-            .or(correlation.provider_pid)
-            .ok_or_else(|| Errors::crazy("opened negotiation has no pid", None))?;
-        let process = self.hydrate_process(&pid).await?.ok_or_else(|| {
-            Errors::crazy(format!("negotiation {pid} vanished after a write"), None)
-        })?;
-        let state = process.state;
-        let message_id = self.write_message(&process, record, None, state).await?;
-        self.attach(&process, &message_id, attachment).await?;
-        Ok(process)
+        let user = user.clone();
+        let cmd = cmd.clone();
+        self.ctx
+            .atomically(|ctx| async move {
+                let scoped = Self::new(ctx);
+                let correlation = scoped
+                    .ctx
+                    .processes()
+                    .create(&user, &cmd)
+                    .await?
+                    .correlation;
+                let pid = if cmd.role.eq_ignore_ascii_case("provider") {
+                    correlation.provider_pid.or(correlation.consumer_pid)
+                } else {
+                    correlation.consumer_pid.or(correlation.provider_pid)
+                }
+                .ok_or_else(|| Errors::crazy("opened negotiation has no pid", None))?;
+                let process = scoped.hydrate_process(&pid).await?.ok_or_else(|| {
+                    Errors::crazy(format!("negotiation {pid} vanished after a write"), None)
+                })?;
+                let state = process.state;
+                let message_id = scoped.write_message(&process, record, None, state).await?;
+                scoped.attach(&process, &message_id, attachment).await?;
+                Ok(process)
+            })
+            .await
     }
 
     /// Moves the process like `change_process_state` and stores what the message brought.
@@ -100,26 +115,41 @@ impl NegotiationDspPersistence {
             error_details,
             identifiers: None,
         };
+        let process_id = process.id()?;
+        let process = process.clone();
+        let message = change.message;
         self.ctx
-            .processes()
-            .edit(&Self::actor(), &process.id()?, &edit)
-            .await?;
-        let message_id = self
-            .write_message(process, change.message, Some(from), to)
-            .await?;
-        self.attach(process, &message_id, attachment).await?;
-        self.reload(process).await
+            .atomically(|ctx| async move {
+                let scoped = Self::new(ctx);
+                scoped
+                    .ctx
+                    .processes()
+                    .edit(&Self::actor(), &process_id, &edit)
+                    .await?;
+                let message_id = scoped
+                    .write_message(&process, message, Some(from), to)
+                    .await?;
+                scoped.attach(&process, &message_id, attachment).await?;
+                scoped.reload(&process).await
+            })
+            .await
+    }
+
+    /// Every offer recorded for `process`, ordered chronologically.
+    pub async fn negotiation_offers(
+        &self,
+        process: &NegotiationProcess,
+    ) -> Outcome<Vec<OfferModel>> {
+        self.ctx
+            .repos
+            .offer_repo()
+            .get_offers_by_negotiation_process(&OwnerScope::All, &process.id()?)
+            .await
     }
 
     /// The offer that opened the process.
     pub async fn opening_offer(&self, process: &NegotiationProcess) -> Outcome<Option<OfferModel>> {
-        let offers = self
-            .ctx
-            .repos
-            .offer_repo()
-            .get_offers_by_negotiation_process(&OwnerScope::All, &process.id()?)
-            .await?;
-        Ok(offers.into_iter().next())
+        Ok(self.negotiation_offers(process).await?.into_iter().next())
     }
 
     /// The target of the offer that opened the process; the TCK names its tests by it.
@@ -225,6 +255,21 @@ impl NegotiationDspPersistence {
         Ok(())
     }
 
+    /// The process stored for `peer_id` under our or the peer's `pid`.
+    pub async fn hydrate_process_for_peer(
+        &self,
+        peer_id: &str,
+        pid: &str,
+    ) -> Outcome<Option<NegotiationProcess>> {
+        let model = self
+            .ctx
+            .repos
+            .negotiation_process_repo()
+            .get_negotiation_process_by_peer_and_key_value(&OwnerScope::All, peer_id, pid)
+            .await?;
+        self.with_identifiers(model).await
+    }
+
     /// The process stored under our own `id`, whoever owns it.
     pub async fn process_by_id(&self, id: &str) -> Outcome<Option<NegotiationProcess>> {
         let urn = id.parse::<Urn>().map_err(|_| {
@@ -296,8 +341,15 @@ impl DspPersistenceTrait for NegotiationDspPersistence {
         process: &NegotiationProcess,
         message: NegotiationRecordedMessage,
     ) -> Outcome<()> {
-        self.write_message(process, message.message, message.from, message.to)
+        let process = process.clone();
+        self.ctx
+            .atomically(|ctx| async move {
+                let scoped = Self::new(ctx);
+                scoped
+                    .write_message(&process, message.message, message.from, message.to)
+                    .await
+                    .map(|_| ())
+            })
             .await
-            .map(|_| ())
     }
 }

@@ -64,6 +64,13 @@ pub trait NegotiationProcessRepoTrait: Send + Sync {
         scope: &OwnerScope,
         value: &str,
     ) -> Outcome<Option<negotiation_process::Model>>;
+    /// Process with `peer_id` whose own id or any identifier equals `value`.
+    async fn get_negotiation_process_by_peer_and_key_value(
+        &self,
+        scope: &OwnerScope,
+        peer_id: &str,
+        value: &str,
+    ) -> Outcome<Option<negotiation_process::Model>>;
     async fn create_negotiation_process(
         &self,
         new_model: &NewNegotiationProcessModel,
@@ -83,6 +90,10 @@ pub trait NegotiationProcessRepoTrait: Send + Sync {
 pub enum NegotiationProcessRepoErrors {
     #[error("Negotiation Process not found")]
     NegotiationProcessNotFound,
+    #[error("Negotiation Process version conflict")]
+    VersionConflict,
+    #[error("Invalid pagination cursor")]
+    InvalidCursor,
     #[error("Error fetching negotiation process. {0}")]
     ErrorFetchingNegotiationProcess(Box<dyn std::error::Error + Send + Sync>),
     #[error("Error creating negotiation process. {0}")]
@@ -93,4 +104,16 @@ pub enum NegotiationProcessRepoErrors {
     ErrorUpdatingNegotiationProcess(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for NegotiationProcessRepoErrors {}
+impl RepoIntoErrors for NegotiationProcessRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::{BadFormat, Errors};
+        match self {
+            Self::NegotiationProcessNotFound => {
+                Errors::missing_resource("negotiation_process", self.to_string(), None)
+            }
+            Self::VersionConflict => Errors::conflict(self.to_string(), None),
+            Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string(), None),
+            other => Errors::db(other.to_string(), Some(Box::new(other))),
+        }
+    }
+}

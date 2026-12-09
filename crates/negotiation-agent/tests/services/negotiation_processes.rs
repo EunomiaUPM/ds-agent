@@ -62,6 +62,7 @@ fn make_process_model(id: &Urn, tenant_id: &str) -> NegotiationProcessModel {
         role: "CONSUMER".to_string(),
         properties: serde_json::json!({}),
         error_details: None,
+        version: 0,
         created_at: Utc::now().into(),
         updated_at: None,
     }
@@ -274,4 +275,35 @@ async fn create_forces_caller_tenant_for_non_admin() {
         .await
         .unwrap();
     assert_eq!(view.user_id, "tenant-2");
+}
+
+/// Repository version conflicts map to HTTP 409 Conflict errors.
+#[tokio::test]
+async fn edit_maps_version_conflict_to_409() {
+    let mut process_repo = MockNegotiationProcessRepoTrait::new();
+    process_repo
+        .expect_put_negotiation_process()
+        .returning(|_, _, _| Err(NegotiationProcessRepoErrors::VersionConflict.into_errors()));
+    let svc = make_service(
+        process_repo,
+        MockNegotiationIdentifierRepoTrait::new(),
+        MockNegotiationMessageRepoTrait::new(),
+        MockOfferRepoTrait::new(),
+        MockAgreementRepoTrait::new(),
+    );
+    let cmd = EditNegotiationProcessDto {
+        state: Some("AGREED".into()),
+        state_attribute: None,
+        properties: None,
+        error_details: None,
+        identifiers: None,
+    };
+    let err = svc
+        .edit(&TestUsers::user("tenant-1", "/admin"), &test_urn(1), &cmd)
+        .await
+        .expect_err("version conflict must fail");
+    assert!(matches!(
+        err,
+        ymir_core::errors::Errors::ConflictError { .. }
+    ));
 }

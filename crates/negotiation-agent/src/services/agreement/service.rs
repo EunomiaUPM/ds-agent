@@ -38,17 +38,30 @@ use crate::entities::filters::AgreementFilter;
 use crate::services::agreement::AgreementServiceTrait;
 use crate::services::agreement::views::AgreementView;
 use crate::setup::NegotiationEvents;
-use crate::setup::context::AppContext;
+use crate::setup::context::{AppContext, CtxRef};
+use common::db::ScopedContextTrait;
 use events::EventActor;
 
 /// Agreement service over the context's repos, emitting `negotiations:` events.
 pub struct AgreementService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl AgreementService {
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     /// Stored content is compacted against the DSP context but does not carry it.
@@ -66,7 +79,7 @@ impl AgreementService {
     }
 
     fn agreement_repo(&self) -> Arc<dyn AgreementRepoTrait> {
-        self.ctx.repos.agreement_repo()
+        self.ctx().repos.agreement_repo()
     }
 }
 
@@ -231,17 +244,20 @@ impl AgreementServiceTrait for AgreementService {
     async fn create(&self, user: &UserInfo, cmd: &NewAgreementDto) -> Outcome<AgreementView> {
         let owner = Owner::for_new(user, cmd.owner.clone(), cmd.visibility.clone());
         let new_model: NewAgreementModel = cmd.clone().into_model(owner);
-        let created = self.agreement_repo().create_agreement(&new_model).await?;
-
-        let view = AgreementView::assemble(created);
-        NegotiationEvents::agreement(
-            self.ctx.events.as_ref(),
-            &view,
-            "created",
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+        let actor = EventActor::human(user);
+        self.ctx()
+            .atomically(|ctx| async move {
+                let created = ctx
+                    .repos
+                    .agreement_repo()
+                    .create_agreement(&new_model)
+                    .await?;
+                let view = AgreementView::assemble(created);
+                NegotiationEvents::agreement(ctx.events.as_ref(), &view, "created", Some(actor))
+                    .await;
+                Ok(view)
+            })
+            .await
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
@@ -252,20 +268,22 @@ impl AgreementServiceTrait for AgreementService {
         cmd: &EditAgreementDto,
     ) -> Outcome<AgreementView> {
         let edit_model: EditAgreementModel = cmd.clone().into();
-        let updated = self
-            .agreement_repo()
-            .put_agreement(&OwnerScope::acting(user), id, &edit_model)
-            .await?;
-
-        let view = AgreementView::assemble(updated);
-        NegotiationEvents::agreement(
-            self.ctx.events.as_ref(),
-            &view,
-            "updated",
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let updated = ctx
+                    .repos
+                    .agreement_repo()
+                    .put_agreement(&scope, &id, &edit_model)
+                    .await?;
+                let view = AgreementView::assemble(updated);
+                NegotiationEvents::agreement(ctx.events.as_ref(), &view, "updated", Some(actor))
+                    .await;
+                Ok(view)
+            })
+            .await
     }
 
     #[tracing::instrument(
@@ -275,17 +293,20 @@ impl AgreementServiceTrait for AgreementService {
         fields(user = %user.id(), id = %id)
     )]
     async fn delete(&self, user: &UserInfo, id: &Urn) -> Outcome<()> {
-        let owner = self
-            .agreement_repo()
-            .delete_agreement(&OwnerScope::acting(user), id)
-            .await?;
-        NegotiationEvents::agreement_deleted(
-            self.ctx.events.as_ref(),
-            owner,
-            id,
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(())
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let owner = ctx
+                    .repos
+                    .agreement_repo()
+                    .delete_agreement(&scope, &id)
+                    .await?;
+                NegotiationEvents::agreement_deleted(ctx.events.as_ref(), owner, &id, Some(actor))
+                    .await;
+                Ok(())
+            })
+            .await
     }
 }

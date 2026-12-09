@@ -101,4 +101,14 @@ pub enum AgreementRepoErrors {
     ErrorDeletingAgreement(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for AgreementRepoErrors {}
+impl RepoIntoErrors for AgreementRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::Errors;
+        match self {
+            Self::AgreementNotFound => {
+                Errors::missing_resource("agreement", self.to_string(), None)
+            }
+            other => Errors::db(other.to_string(), Some(Box::new(other))),
+        }
+    }
+}

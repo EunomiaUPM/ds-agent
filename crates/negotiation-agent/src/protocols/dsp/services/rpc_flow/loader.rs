@@ -211,7 +211,7 @@ impl NegotiationRpcLoader {
             Some(target) => (offer.offer_content.clone(), target.clone()),
             None => self.published(&offer.offer_id).await?,
         };
-        let assigner = me.map(|me| me.participant_id).unwrap_or_default();
+        let assigner = me?.participant_id;
         let mut agreement = json!({
             "@id": format!("urn:agreement:{}", uuid::Uuid::new_v4()),
             "@type": "Agreement",

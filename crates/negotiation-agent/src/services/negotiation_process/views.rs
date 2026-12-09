@@ -77,8 +77,7 @@ impl NegotiationProcessView {
             error_details: process.error_details,
             created_at,
             updated_at,
-            // The table has no counter; every write stamps `updated_at`.
-            version: u64::try_from(updated_at.timestamp_micros()).unwrap_or_default(),
+            version: u64::try_from(process.version).unwrap_or_default(),
         }
     }
 }

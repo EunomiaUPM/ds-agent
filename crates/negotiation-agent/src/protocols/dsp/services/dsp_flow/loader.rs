@@ -21,7 +21,6 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use common::dsp_common::DspCaller;
-use common::dsp_common::persistence::DspPersistenceTrait;
 use common::facades::catalog::CatalogOffer;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
@@ -55,13 +54,23 @@ impl NegotiationDspLoader {
         typed: NegotiationDspTyped,
     ) -> Outcome<NegotiationDspDomain> {
         let process = self.process_slot(caller, &typed).await?;
-        let (role, opening_target) = match &process {
+        let (role, opening_target, last_offer) = match &process {
             NegotiationProcessSlot::Existing(p) => {
-                (p.role, self.persistence.opening_target(p).await?)
+                let offers = self.persistence.negotiation_offers(p).await?;
+                let opening_target = offers.first().and_then(|offer| {
+                    offer
+                        .offer_content
+                        .get("target")?
+                        .as_str()
+                        .map(str::to_string)
+                });
+                let last_offer = offers.last().cloned();
+                (p.role, opening_target, last_offer)
             }
             NegotiationProcessSlot::New { .. } => (
                 Self::role_opened_by(typed.message),
                 typed.fields.offer.as_ref().and_then(|o| o.target.clone()),
+                None,
             ),
         };
         let catalog_offer = match (&process, role) {
@@ -77,6 +86,7 @@ impl NegotiationDspLoader {
             role,
             catalog_offer,
             opening_target,
+            last_offer,
         })
     }
 
@@ -93,7 +103,18 @@ impl NegotiationDspLoader {
             fields.consumer_pid.as_deref(),
         ];
         for pid in pids.into_iter().flatten() {
-            if let Some(found) = self.persistence.hydrate_process(pid).await? {
+            let found = match caller.peer() {
+                Ok(peer) => {
+                    self.persistence
+                        .hydrate_process_for_peer(&peer.participant_id, pid)
+                        .await?
+                }
+                Err(_) => {
+                    use common::dsp_common::persistence::DspPersistenceTrait;
+                    self.persistence.hydrate_process(pid).await?
+                }
+            };
+            if let Some(found) = found {
                 caller
                     .actor()
                     .authorize(&found.owner(), found.peer_id(), &found.id()?)?;

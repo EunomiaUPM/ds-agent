@@ -81,4 +81,14 @@ pub enum NegotiationMessageRepoErrors {
     ErrorDeletingNegotiationMessage(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for NegotiationMessageRepoErrors {}
+impl RepoIntoErrors for NegotiationMessageRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::Errors;
+        match self {
+            Self::NegotiationMessageNotFound => {
+                Errors::missing_resource("negotiation_message", self.to_string(), None)
+            }
+            other => Errors::db(other.to_string(), Some(Box::new(other))),
+        }
+    }
+}

@@ -21,6 +21,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use serde_json::Value;
+use ymir_config::errors::ConfigErrors;
 use ymir_core::errors::{Errors, Outcome};
 
 /// Environment variable naming the TCK mapping file; set, it turns TCK mode on.

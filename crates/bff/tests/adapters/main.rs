@@ -21,5 +21,6 @@
 mod support;
 
 mod auth_middleware;
+mod discovery;
 mod module;
 mod proxy;

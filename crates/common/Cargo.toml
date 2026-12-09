@@ -50,6 +50,9 @@ prost-types = { workspace = true }
 sea-orm = { workspace = true }
 sea-orm-migration = { workspace = true }
 tokio-util = { workspace = true }
+futures-util = { workspace = true }
+once_cell = { workspace = true }
+reqwest = { workspace = true }
 clap = { workspace = true }
 axum-server = { workspace = true }
 rustls = { workspace = true }

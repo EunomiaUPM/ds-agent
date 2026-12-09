@@ -20,6 +20,7 @@
 use std::sync::Arc;
 
 use common::routes::catalog as routes;
+use common::ssrf::SsrfSafeClient;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use ymir_config::traits::CommonConfigTrait;
@@ -27,13 +28,11 @@ use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait};
 use ymir_config::types::HostType;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 use ymir_data::json_schema::{JsonSchemaCheck, JsonSchemaInference, SchemaIssue};
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
-use ymir_core::client::ClientExt;
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::utils::http_client;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::entities::commands::NewSchemaVersionCommand;
 use crate::entities::errors::CatalogErrors;
@@ -364,8 +363,13 @@ impl SchemaServiceTrait for SchemaService {
         })
     }
 
-    #[tracing::instrument(level = "info", skip_all, err)]
-    async fn check_url(&self, input: &CheckSchemaUrlDto) -> Outcome<SchemaUrlCheckView> {
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn check_url(
+        &self,
+        user: &UserInfo,
+        input: &CheckSchemaUrlDto,
+    ) -> Outcome<SchemaUrlCheckView> {
+        const MAX_SCHEMA_BYTES: usize = 2 * 1024 * 1024;
         let url = input.url.trim().to_string();
         let parsed: axum::http::Uri = url
             .parse()
@@ -373,16 +377,23 @@ impl SchemaServiceTrait for SchemaService {
         if !matches!(parsed.scheme_str(), Some("http" | "https")) || parsed.host().is_none() {
             return Err(Self::bad("only absolute http and https URLs are fetched"));
         }
-        let fetched = http_client().get_json::<Value>(&url, None).await;
+        let fetched = SsrfSafeClient::global()
+            .get_json_bounded::<Value>(&url, None, MAX_SCHEMA_BYTES)
+            .await;
         let document = match fetched {
             Ok(document) => document,
+            Err(e @ Errors::ForbiddenError { .. }) => return Err(e),
+            Err(e @ Errors::FormatError { .. }) => return Err(e),
             Err(e) => {
                 return Ok(SchemaUrlCheckView {
                     url,
                     reachable: false,
                     is_json_schema: false,
                     title: None,
-                    issues: vec![Self::url_issue(format!("could not fetch it as JSON: {e}"))],
+                    issues: vec![Self::url_issue(format!(
+                        "could not fetch it as JSON: {}",
+                        e.reason()
+                    ))],
                 })
             }
         };
@@ -427,13 +438,22 @@ impl SchemaServiceTrait for SchemaService {
             .await?
             .or_not_found(format!("{id}/{version}"), "schema")?;
         if !self.in_published_use(id, version).await? {
-            return Err(Errors::missing_resource(format!("{id}/{version}"), "schema not found", None));
+            return Err(Errors::missing_resource(
+                format!("{id}/{version}"),
+                "schema not found",
+                None,
+            ));
         }
         Ok(Self::served(&schema, &self.url(id, version)))
     }
 
     async fn public(&self, id: &str, version: Option<i32>) -> Outcome<Option<(Value, String)>> {
-        let mut versions = self.ctx.repos.schema_repo().get_versions(&OwnerScope::All, id).await?;
+        let mut versions = self
+            .ctx
+            .repos
+            .schema_repo()
+            .get_versions(&OwnerScope::All, id)
+            .await?;
         versions.retain(|schema| version.is_none_or(|v| schema.version == v));
         versions.sort_by_key(|schema| std::cmp::Reverse(schema.version));
         for schema in versions {

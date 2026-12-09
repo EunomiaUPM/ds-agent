@@ -90,3 +90,43 @@ async fn expired_entries_are_not_served() {
 fn default_ttl_is_long() {
     assert_eq!(RdfContextCache::DEFAULT_TTL, Duration::from_secs(86_400));
 }
+
+/// Remote context fetching blocks loopback/private/metadata SSRF URLs and respects `allow_remote=false`.
+#[tokio::test]
+async fn remote_fetching_blocks_ssrf_and_offline_mode() {
+    let resolver = RdfContextResolver::default();
+    for blocked in [
+        "http://127.0.0.1:8080/ctx.jsonld",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://localhost:1200/ctx.jsonld",
+    ] {
+        let err = resolver.resolve(&iri(blocked)).await.unwrap_err();
+        assert!(
+            err.to_string().contains("blocked") || err.to_string().contains("private"),
+            "unexpected error for {blocked}: {err}"
+        );
+    }
+
+    let offline = RdfContextResolver::default().with_remote_fetching(false);
+    let err = offline
+        .resolve(&iri("https://example.org/unbundled.jsonld"))
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("disabled"));
+}
+
+/// Bounded cache evicts the oldest entry once capacity is reached.
+#[tokio::test]
+async fn cache_evicts_oldest_entry_at_capacity() {
+    let cache = RdfContextCache::with_capacity(Duration::from_secs(60), 2);
+    let doc = RdfContextResolver::parse_doc(URL, DOC).unwrap();
+    cache.put("https://example.org/1", doc.clone()).await;
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    cache.put("https://example.org/2", doc.clone()).await;
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    cache.put("https://example.org/3", doc).await;
+
+    assert!(!cache.contains("https://example.org/1").await);
+    assert!(cache.contains("https://example.org/2").await);
+    assert!(cache.contains("https://example.org/3").await);
+}

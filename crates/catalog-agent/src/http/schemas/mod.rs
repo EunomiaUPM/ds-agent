@@ -28,9 +28,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::routes::catalog as routes;
 use ymir_core::errors::{BadFormat, Errors};
+use ymir_core::types::oauth::UserInfo;
 use ymir_data::json_schema::JSON_SCHEMA_MEDIA_TYPE;
 use ymir_data::query::QuerySpec;
-use ymir_core::types::oauth::UserInfo;
 use ymir_http::extract::extract_payload;
 
 use crate::entities::filters::SchemaFilter;
@@ -205,14 +205,14 @@ impl SchemaRouter {
 
     async fn handle_check_url(
         State(state): State<Self>,
-        _user: UserInfo,
+        user: UserInfo,
         input: Result<Json<CheckSchemaUrlDto>, JsonRejection>,
     ) -> Response {
         let input = match extract_payload(input) {
             Ok(v) => v,
             Err(e) => return e.into_response(),
         };
-        match state.ctx.schemas().check_url(&input).await {
+        match state.ctx.schemas().check_url(&user, &input).await {
             Ok(report) => Json(report).into_response(),
             Err(e) => e.into_response(),
         }

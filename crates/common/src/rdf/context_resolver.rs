@@ -28,28 +28,49 @@ use json_syntax::{Parse, Value as JsonSyntaxValue};
 use locspan::Location;
 use sophia_iri::Iri;
 use sophia_jsonld::vocabulary::ArcIri;
-use ymir_core::client::ClientTrait;
-use ymir_core::utils::http_client;
 
 use crate::rdf::context_cache::RdfContextCache;
 use crate::rdf::loader::{MetaVal, RdfLoaderError};
+use crate::ssrf::SsrfSafeClient;
 
 /// Resolves context URLs through cache, local copies and the network, in that order.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct RdfContextResolver {
     cache: RdfContextCache,
     /// Contexts registered in code, by URL and by file name.
     assets: Arc<HashMap<String, MetaVal>>,
     /// Folder searched for `<file name>` or `<file name>.jsonld` of the URL.
     folder: Option<PathBuf>,
+    /// Whether uncached/unbundled context URLs may be fetched over the network.
+    allow_remote: bool,
+}
+
+impl Default for RdfContextResolver {
+    fn default() -> Self {
+        Self {
+            cache: RdfContextCache::default(),
+            assets: Arc::new(HashMap::new()),
+            folder: None,
+            allow_remote: true,
+        }
+    }
 }
 
 impl RdfContextResolver {
+    /// Maximum remote JSON-LD context document size (1 MiB).
+    pub const MAX_REMOTE_BYTES: usize = 1024 * 1024;
+
     pub fn new(cache: RdfContextCache) -> Self {
         Self {
             cache,
             ..Self::default()
         }
+    }
+
+    /// Enables or disables outbound HTTP fetching for unbundled `@context` URLs.
+    pub fn with_remote_fetching(mut self, allow_remote: bool) -> Self {
+        self.allow_remote = allow_remote;
+        self
     }
 
     /// Registers a context under its URL (and its file name) as a local copy.
@@ -119,25 +140,21 @@ impl RdfContextResolver {
 
     async fn remote(&self, url: &ArcIri) -> Result<MetaVal, RdfLoaderError> {
         let key = url.as_str();
+        if !self.allow_remote {
+            return Err(RdfLoaderError::Network(
+                key.to_string(),
+                "remote JSON-LD context fetching is disabled".to_string(),
+            ));
+        }
         let mut headers = HeaderMap::new();
         headers.insert(
             ACCEPT,
             HeaderValue::from_static("application/ld+json, application/json"),
         );
-        let response = http_client()
-            .get(key, Some(headers))
+        let text = SsrfSafeClient::global()
+            .get_text_bounded(key, Some(headers), Self::MAX_REMOTE_BYTES)
             .await
-            .map_err(|e| RdfLoaderError::Network(key.to_string(), e.to_string()))?;
-        if !response.status().is_success() {
-            return Err(RdfLoaderError::Network(
-                key.to_string(),
-                format!("HTTP {}", response.status()),
-            ));
-        }
-        let text = response
-            .text()
-            .await
-            .map_err(|e| RdfLoaderError::Network(key.to_string(), e.to_string()))?;
+            .map_err(|e| RdfLoaderError::Network(key.to_string(), e.reason().to_string()))?;
         Self::parse_doc(key, &text)
     }
 }

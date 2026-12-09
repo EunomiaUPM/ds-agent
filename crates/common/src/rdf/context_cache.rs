@@ -26,11 +26,12 @@ use tokio::sync::RwLock;
 
 use crate::rdf::loader::MetaVal;
 
-/// Resolved contexts by URL, each valid for `ttl` after it was stored.
+/// Resolved contexts by URL, each valid for `ttl` after it was stored and bounded by `max_entries`.
 #[derive(Clone, Debug)]
 pub struct RdfContextCache {
     entries: Arc<RwLock<HashMap<String, (MetaVal, Instant)>>>,
     ttl: Duration,
+    max_entries: usize,
 }
 
 impl Default for RdfContextCache {
@@ -42,11 +43,18 @@ impl Default for RdfContextCache {
 impl RdfContextCache {
     /// A day: long enough to fetch a context rarely, short enough to pick up a corrected one.
     pub const DEFAULT_TTL: Duration = Duration::from_secs(24 * 60 * 60);
+    /// Hard cap on cached remote/local context documents to prevent unbounded memory growth.
+    pub const DEFAULT_MAX_ENTRIES: usize = 256;
 
     pub fn new(ttl: Duration) -> Self {
+        Self::with_capacity(ttl, Self::DEFAULT_MAX_ENTRIES)
+    }
+
+    pub fn with_capacity(ttl: Duration, max_entries: usize) -> Self {
         Self {
             entries: Arc::new(RwLock::new(HashMap::new())),
             ttl,
+            max_entries: max_entries.max(1),
         }
     }
 
@@ -60,10 +68,21 @@ impl RdfContextCache {
     }
 
     pub async fn put(&self, url: &str, doc: MetaVal) {
-        self.entries
-            .write()
-            .await
-            .insert(url.to_string(), (doc, Instant::now()));
+        let mut entries = self.entries.write().await;
+        if !entries.contains_key(url) && entries.len() >= self.max_entries {
+            let ttl = self.ttl;
+            entries.retain(|_, (_, stored_at)| stored_at.elapsed() < ttl);
+            if entries.len() >= self.max_entries {
+                if let Some(oldest_key) = entries
+                    .iter()
+                    .min_by_key(|(_, (_, stored_at))| *stored_at)
+                    .map(|(k, _)| k.clone())
+                {
+                    entries.remove(&oldest_key);
+                }
+            }
+        }
+        entries.insert(url.to_string(), (doc, Instant::now()));
     }
 
     pub async fn contains(&self, url: &str) -> bool {

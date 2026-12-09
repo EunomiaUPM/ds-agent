@@ -21,19 +21,17 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use common::ssrf::SsrfSafeClient;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use ymir_core::errors::Outcome;
-use ymir_core::client::ClientService;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::proxy::DeliveryTracker;
 use crate::relay::consumer::{KafkaConsumerConfig, KafkaConsumerFactory, RdkafkaConsumerFactory};
 use crate::relay::lease::KafkaLeaseManager;
-use crate::relay::worker::{
-    KafkaRelayTaskSpec, KafkaRelayWorker, DEFAULT_KAFKA_RELAY_BACKOFF_MS,
-};
+use crate::relay::worker::{KafkaRelayTaskSpec, KafkaRelayWorker, DEFAULT_KAFKA_RELAY_BACKOFF_MS};
 use crate::signals::DataplaneSignalSender;
 use events::{EventSinkTrait, NoopEventSink};
 
@@ -48,11 +46,12 @@ struct ActiveRelay {
 pub struct KafkaRelaySupervisor {
     lease: Arc<KafkaLeaseManager>,
     consumer_factory: Arc<dyn KafkaConsumerFactory>,
-    client: Arc<ClientService>,
+    client: Arc<SsrfSafeClient>,
     repo: Option<Arc<dyn DataplaneRepoTrait>>,
     tracker: Arc<DeliveryTracker>,
     signals: DataplaneSignalSender,
     events: Arc<dyn EventSinkTrait>,
+    accept_invalid_certs: bool,
     allow_private_egress: bool,
     backoff_ms: Vec<u64>,
     active: Mutex<HashMap<String, ActiveRelay>>,
@@ -75,11 +74,12 @@ impl KafkaRelaySupervisor {
         Self {
             lease,
             consumer_factory,
-            client: Arc::new(KafkaRelayWorker::build_http_client(false)),
+            client: Arc::new(KafkaRelayWorker::build_http_client(false, false)),
             repo: None,
             tracker: Arc::new(DeliveryTracker::in_memory()),
             signals: DataplaneSignalSender::noop(),
             events: Arc::new(NoopEventSink),
+            accept_invalid_certs: false,
             allow_private_egress: false,
             backoff_ms: DEFAULT_KAFKA_RELAY_BACKOFF_MS.to_vec(),
             active: Mutex::new(HashMap::new()),
@@ -107,12 +107,20 @@ impl KafkaRelaySupervisor {
     }
 
     pub fn with_accept_invalid_certs(mut self, accept_invalid_certs: bool) -> Self {
-        self.client = Arc::new(KafkaRelayWorker::build_http_client(accept_invalid_certs));
+        self.accept_invalid_certs = accept_invalid_certs;
+        self.client = Arc::new(KafkaRelayWorker::build_http_client(
+            self.accept_invalid_certs,
+            self.allow_private_egress,
+        ));
         self
     }
 
     pub fn with_allow_private_egress(mut self, allow_private_egress: bool) -> Self {
         self.allow_private_egress = allow_private_egress;
+        self.client = Arc::new(KafkaRelayWorker::build_http_client(
+            self.accept_invalid_certs,
+            self.allow_private_egress,
+        ));
         self
     }
 

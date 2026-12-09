@@ -21,13 +21,16 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use common::ssrf::SsrfSafeClient;
 use serde_json::Value;
-use ymir_core::client::ClientTrait;
-use ymir_core::utils::http_client;
+use ymir_core::errors::Errors;
 
 pub struct DiscoveryHandlers;
 
 impl DiscoveryHandlers {
+    /// Maximum size of a peer discovery document fetched on behalf of the browser (2 MiB).
+    const MAX_DISCOVERY_BYTES: usize = 2 * 1024 * 1024;
+
     /// The DID document a peer publishes, at the root of its host (public: no session needed).
     pub async fn did_json(Path(url): Path<String>) -> Response {
         let target = format!(
@@ -47,21 +50,24 @@ impl DiscoveryHandlers {
     }
 
     async fn fetch_json(target: &str, what: &str) -> Response {
-        let response = match http_client().get(target, None).await {
-            Ok(response) => response,
-            Err(e) => {
-                return (
-                    StatusCode::BAD_GATEWAY,
-                    format!("Failed to fetch {what}: {e}"),
-                )
-                    .into_response()
-            }
-        };
-        match response.json::<Value>().await {
+        match SsrfSafeClient::global()
+            .get_json_bounded::<Value>(target, None, Self::MAX_DISCOVERY_BYTES)
+            .await
+        {
             Ok(json) => Json(json).into_response(),
+            Err(Errors::ForbiddenError { reason, .. }) => (
+                StatusCode::FORBIDDEN,
+                format!("Blocked {what} target: {reason}"),
+            )
+                .into_response(),
+            Err(Errors::FormatError { reason, .. }) => (
+                StatusCode::BAD_REQUEST,
+                format!("Invalid {what} URL: {reason}"),
+            )
+                .into_response(),
             Err(e) => (
                 StatusCode::BAD_GATEWAY,
-                format!("Failed to parse {what}: {e}"),
+                format!("Failed to fetch {what}: {}", e.reason()),
             )
                 .into_response(),
         }

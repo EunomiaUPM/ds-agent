@@ -21,7 +21,6 @@
 //! Consumer capability token, logs `TransferEvent` rows, and integrates with `DeliveryPolicy`
 //! (`FINITE` auto-completion and `maxRetries` failure signaling).
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,21 +28,22 @@ use axum::body::Bytes;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use common::ssrf::{DnsSafetyError, SsrfSafeClient};
 use connector::TransferLifetime;
 use hyper::Method;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info, warn};
-use url::Host;
 use urn::Urn;
 use ymir_oauth::Owner;
-use ymir_core::client::ClientService;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::transfer_event::{LogLevel, NewTransferEvent};
 use crate::engine::dataplane_drivers::proxy::http::HttpProxyDriver;
 use crate::engine::dataplane_manager::dataplane_proxy::DataplaneProxyEgress;
-use crate::engine::dataplane_manager::dataplane_runtime::{DeliveryPolicy, ResolvedAuthCredentials};
+use crate::engine::dataplane_manager::dataplane_runtime::{
+    DeliveryPolicy, ResolvedAuthCredentials,
+};
 use crate::proxy::DeliveryTracker;
 use crate::relay::consumer::{KafkaConsumerConfig, KafkaConsumerSession, KafkaRecord};
 use crate::relay::lease::KafkaLeaseManager;
@@ -54,7 +54,6 @@ use events::EventSinkTrait;
 /// Default exponential backoff schedule (ms) applied between transient sink failures.
 pub const DEFAULT_KAFKA_RELAY_BACKOFF_MS: &[u64] = &[250, 500, 1000, 2000, 4000];
 
-const RELAY_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const RELAY_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Complete per-transfer parameters needed to launch a `KafkaRelayWorker`.
@@ -84,7 +83,7 @@ enum DeliveryOutcome {
 pub struct KafkaRelayWorker {
     pub spec: KafkaRelayTaskSpec,
     pub session: Box<dyn KafkaConsumerSession>,
-    pub client: Arc<ClientService>,
+    pub client: Arc<SsrfSafeClient>,
     pub lease: Arc<KafkaLeaseManager>,
     pub repo: Option<Arc<dyn DataplaneRepoTrait>>,
     pub tracker: Arc<DeliveryTracker>,
@@ -95,12 +94,15 @@ pub struct KafkaRelayWorker {
 }
 
 impl KafkaRelayWorker {
-    pub fn build_http_client(accept_invalid_certs: bool) -> ClientService {
-        ClientService::builder()
-            .accept_invalid_certs(accept_invalid_certs)
-            .connect_timeout(RELAY_CONNECT_TIMEOUT)
-            .timeout(Some(RELAY_REQUEST_TIMEOUT))
-            .build()
+    pub fn build_http_client(
+        accept_invalid_certs: bool,
+        allow_private_egress: bool,
+    ) -> SsrfSafeClient {
+        SsrfSafeClient::new(
+            allow_private_egress,
+            accept_invalid_certs,
+            RELAY_REQUEST_TIMEOUT,
+        )
     }
 
     /// Runs the relay loop until cancelled, lease is lost, a `FINITE` single-shot delivery
@@ -175,7 +177,13 @@ impl KafkaRelayWorker {
             };
 
             if !self
-                .deliver_with_retries(&record, &sink_url, &sink_credentials, &cancel, &mut lease_ticker)
+                .deliver_with_retries(
+                    &record,
+                    &sink_url,
+                    &sink_credentials,
+                    &cancel,
+                    &mut lease_ticker,
+                )
                 .await
             {
                 break;
@@ -230,7 +238,7 @@ impl KafkaRelayWorker {
         let mut attempt: usize = 0;
 
         loop {
-            match validate_sink_url(sink_url, self.allow_private_egress).await {
+            match self.validate_sink_url(sink_url).await {
                 Ok(()) => {}
                 Err(SinkTargetError::InvalidUrl) => {
                     self.emit_failed("DATAPLANE_INVALID_TARGET_URL", "invalid consumer sink URL")
@@ -352,7 +360,7 @@ impl KafkaRelayWorker {
         let body = Bytes::from(record.payload.clone());
 
         let res = HttpProxyDriver::forward(
-            &self.client,
+            self.client.as_ref(),
             Method::POST,
             sink_url,
             None,
@@ -393,7 +401,7 @@ impl KafkaRelayWorker {
 
     fn build_kafka_headers(record: &KafkaRecord) -> HeaderMap {
         let mut headers = HeaderMap::new();
-        let content_type = if looks_like_json(&record.payload) {
+        let content_type = if Self::looks_like_json(&record.payload) {
             "application/json"
         } else {
             "application/octet-stream"
@@ -576,122 +584,39 @@ impl KafkaRelayWorker {
             error!("Failed to persist KafkaRelay transfer event: {e:?}");
         }
     }
-}
 
-fn looks_like_json(payload: &[u8]) -> bool {
-    let Ok(s) = std::str::from_utf8(payload) else {
-        return false;
-    };
-    let trimmed = s.trim();
-    if !(trimmed.starts_with('{') || trimmed.starts_with('[')) {
-        return false;
-    }
-    serde_json::from_str::<serde::de::IgnoredAny>(trimmed).is_ok()
-}
-
-async fn validate_sink_url(target: &str, allow_private_egress: bool) -> Result<(), SinkTargetError> {
-    let parsed = url::Url::parse(target).map_err(|_| SinkTargetError::InvalidUrl)?;
-    if !matches!(parsed.scheme(), "http" | "https") {
-        return Err(SinkTargetError::Forbidden("unsupported target URL scheme"));
-    }
-    let Some(host) = parsed.host() else {
-        return Err(SinkTargetError::InvalidUrl);
-    };
-
-    if allow_private_egress {
-        return Ok(());
-    }
-
-    match host {
-        Host::Ipv4(ip) => {
-            if !is_global_ipv4(ip) {
-                return Err(SinkTargetError::Forbidden(
-                    "private, loopback, or reserved target IP blocked",
-                ));
-            }
+    fn looks_like_json(payload: &[u8]) -> bool {
+        let Ok(s) = std::str::from_utf8(payload) else {
+            return false;
+        };
+        let trimmed = s.trim();
+        if !(trimmed.starts_with('{') || trimmed.starts_with('[')) {
+            return false;
         }
-        Host::Ipv6(ip) => {
-            if !is_global_ipv6(ip) {
-                return Err(SinkTargetError::Forbidden(
-                    "private, loopback, or reserved target IP blocked",
-                ));
-            }
+        serde_json::from_str::<serde::de::IgnoredAny>(trimmed).is_ok()
+    }
+
+    async fn validate_sink_url(&self, target: &str) -> Result<(), SinkTargetError> {
+        let parsed = url::Url::parse(target).map_err(|_| SinkTargetError::InvalidUrl)?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err(SinkTargetError::Forbidden("unsupported target URL scheme"));
         }
-        Host::Domain(domain) => {
-            let lower = domain.trim_end_matches('.').to_ascii_lowercase();
-            if lower == "localhost"
-                || lower.ends_with(".localhost")
-                || lower.ends_with(".internal")
-            {
-                return Err(SinkTargetError::Forbidden(
-                    "local or internal target host blocked",
-                ));
-            }
-            let port = parsed.port_or_known_default().unwrap_or(80);
-            let addrs: Vec<_> = tokio::net::lookup_host((domain, port))
-                .await
-                .map_err(|_| SinkTargetError::ResolutionFailed)?
-                .collect();
-            if addrs.is_empty() {
-                return Err(SinkTargetError::ResolutionFailed);
-            }
-            if addrs.iter().any(|addr| !is_global_ip(addr.ip())) {
-                return Err(SinkTargetError::Forbidden(
+        if parsed.host().is_none() {
+            return Err(SinkTargetError::InvalidUrl);
+        }
+        if self.allow_private_egress {
+            return Ok(());
+        }
+        self.client
+            .validate_url(target)
+            .await
+            .map_err(|err| match err {
+                DnsSafetyError::ForbiddenHost(reason) => SinkTargetError::Forbidden(reason),
+                DnsSafetyError::ForbiddenPrivateIp => SinkTargetError::Forbidden(
                     "target host resolves to private, loopback, or reserved IP",
-                ));
-            }
-        }
+                ),
+                DnsSafetyError::ResolutionFailed => SinkTargetError::ResolutionFailed,
+            })?;
+        Ok(())
     }
-    Ok(())
-}
-
-fn is_global_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => is_global_ipv4(v4),
-        IpAddr::V6(v6) => is_global_ipv6(v6),
-    }
-}
-
-fn is_global_ipv4(ip: Ipv4Addr) -> bool {
-    let octets = ip.octets();
-    if octets[0] == 0
-        || ip.is_private()
-        || ip.is_loopback()
-        || ip.is_link_local()
-        || ip.is_multicast()
-        || ip.is_documentation()
-        || ip.is_broadcast()
-    {
-        return false;
-    }
-    if octets[0] == 100 && (octets[1] & 0b1100_0000) == 64 {
-        return false;
-    }
-    if octets[0] == 192 && octets[1] == 0 && octets[2] == 0 {
-        return false;
-    }
-    if octets[0] == 198 && (octets[1] & 0xfe) == 18 {
-        return false;
-    }
-    if octets[0] >= 240 {
-        return false;
-    }
-    true
-}
-
-fn is_global_ipv6(ip: Ipv6Addr) -> bool {
-    if ip.is_unspecified() || ip.is_loopback() || ip.is_multicast() {
-        return false;
-    }
-    if let Some(v4) = ip.to_ipv4_mapped() {
-        return is_global_ipv4(v4);
-    }
-    let segs = ip.segments();
-    if (segs[0] & 0xfe00) == 0xfc00
-        || (segs[0] & 0xffc0) == 0xfe80
-        || (segs[0] == 0x2001 && segs[1] == 0x0db8)
-    {
-        return false;
-    }
-    true
 }

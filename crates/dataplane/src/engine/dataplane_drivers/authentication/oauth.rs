@@ -21,14 +21,15 @@ use crate::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, ResolvedAuthCredentials,
 };
 use crate::errors::DataplaneError;
+use common::config::services::traits::TransferConfigTrait;
+use common::ssrf::SsrfSafeClient;
 use connector::{AuthenticationConfig, OAuthGrantType, TemplateVecString, TokenExpireAction};
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::time::{SystemTime, UNIX_EPOCH};
-use ymir_core::errors::Outcome;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use ymir_core::client::ClientTrait;
+use ymir_core::errors::Outcome;
 use ymir_core::types::http::HttpBody;
-use ymir_core::utils::http_client;
 
 /// Response body returned by an OAuth 2.0 token endpoint.
 #[derive(Debug, Deserialize)]
@@ -44,17 +45,21 @@ pub struct OauthAuthenticator;
 
 impl OauthAuthenticator {
     /// POST to `token_url` with the given form fields and deserialize the response.
-    async fn post_token(token_url: &str, params: &[(&str, &str)]) -> Outcome<TokenResponse> {
+    async fn post_token(
+        client: &SsrfSafeClient,
+        token_url: &str,
+        params: &[(&str, &str)],
+    ) -> Outcome<TokenResponse> {
         let form: HashMap<String, String> = params
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
-        let resp = http_client()
+        let resp = client
             .post(token_url, None, HttpBody::Form(form))
             .await
             .map_err(|e| DataplaneError::AuthNetworkError {
                 url: token_url.to_string(),
-                reason: e.to_string(),
+                reason: e.reason().to_string(),
             })?;
 
         if !resp.status().is_success() {
@@ -79,6 +84,7 @@ impl OauthAuthenticator {
 
     /// Full grant flow: dispatches on `grant_type` to build the right form body.
     async fn fetch_grant(
+        client: &SsrfSafeClient,
         grant_type: &OAuthGrantType,
         token_url: &str,
         client_id: &str,
@@ -96,7 +102,7 @@ impl OauthAuthenticator {
                 if !scope_str.is_empty() {
                     params.push(("scope", &scope_str));
                 }
-                Self::post_token(token_url, &params).await
+                Self::post_token(client, token_url, &params).await
             }
             OAuthGrantType::Password { username, password } => {
                 let resolved_password = password.resolve().await?;
@@ -110,7 +116,7 @@ impl OauthAuthenticator {
                 if !scope_str.is_empty() {
                     params.push(("scope", &scope_str));
                 }
-                Self::post_token(token_url, &params).await
+                Self::post_token(client, token_url, &params).await
             }
             OAuthGrantType::AuthorizationCode => Err(DataplaneError::FeatureNotImplemented {
                 feature: "OAuth2 AuthorizationCode grant (requires browser interaction)"
@@ -123,6 +129,7 @@ impl OauthAuthenticator {
     /// Refresh-token flow. Returns `Err` if the server rejects the refresh token
     /// so the caller can fall back to a full grant.
     async fn fetch_refresh(
+        client: &SsrfSafeClient,
         token_url: &str,
         client_id: &str,
         client_secret: &str,
@@ -134,7 +141,7 @@ impl OauthAuthenticator {
             ("client_secret", client_secret),
             ("refresh_token", refresh_token),
         ];
-        Self::post_token(token_url, &params).await
+        Self::post_token(client, token_url, &params).await
     }
 
     /// Resolve a `TemplateVecString` to a `Vec<String>`.
@@ -210,17 +217,41 @@ impl DriverAuthenticatorTrait for OauthAuthenticator {
             _ => None,
         });
 
+        let cfg = context.config();
+        let client = SsrfSafeClient::new(
+            cfg.proxy_allow_private_egress(),
+            cfg.proxy_accept_invalid_certs(),
+            Duration::from_secs(15),
+        );
+
         let response = match (&on_token_expire, existing_refresh) {
             (TokenExpireAction::RefreshOrRefetch, Some(rt)) => {
-                match Self::fetch_refresh(&token_url, &client_id, &secret, &rt).await {
+                match Self::fetch_refresh(&client, &token_url, &client_id, &secret, &rt).await {
                     Ok(r) => Ok(r),
                     Err(_) => {
-                        Self::fetch_grant(&grant_type, &token_url, &client_id, &secret, &scopes_vec)
-                            .await
+                        Self::fetch_grant(
+                            &client,
+                            &grant_type,
+                            &token_url,
+                            &client_id,
+                            &secret,
+                            &scopes_vec,
+                        )
+                        .await
                     }
                 }
             }
-            _ => Self::fetch_grant(&grant_type, &token_url, &client_id, &secret, &scopes_vec).await,
+            _ => {
+                Self::fetch_grant(
+                    &client,
+                    &grant_type,
+                    &token_url,
+                    &client_id,
+                    &secret,
+                    &scopes_vec,
+                )
+                .await
+            }
         }?;
 
         let mut ctx = context.clone();

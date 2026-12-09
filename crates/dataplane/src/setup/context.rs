@@ -93,8 +93,11 @@ impl AppContext {
             DataplaneTransferService::new(repo.clone(), cache).with_events(events.clone()),
         );
 
-        // The lookup feeds drivers and proxy; the secret store also goes to the manager.
-        let (parameter_store, secret_store) = KeystoreModule::build_stores(root, events.clone());
+        // Reuse shared keystore stores when composed inside the monolith.
+        let (parameter_store, secret_store) = ports
+            .keystore_stores
+            .clone()
+            .unwrap_or_else(|| KeystoreModule::build_stores(root, events.clone()));
         let keystore_lookup = Arc::new(KeystoreClientImpl::new(
             parameter_store,
             secret_store.clone(),

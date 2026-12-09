@@ -27,6 +27,7 @@ pub mod setup;
 
 pub use setup::KeystoreModule;
 pub use ymir_keystore::{
-    Entry, IDENTITY_KEY, Key, KeyPrefix, KeystoreListener, LiveConfig, ParameterStore, SecretEntry,
-    SecretStore, SecretValue, entities, get_keystore_migrations,
+    CertificateInfo, Entry, IDENTITY_KEY, IdentityStore, Key, KeyPrefix, KeystoreListener,
+    LiveConfig, LiveConfigEdit, LiveConfigView, ParameterStore, SecretEntry, SecretStore,
+    SecretValue, entities, get_keystore_migrations,
 };

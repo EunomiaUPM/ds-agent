@@ -61,8 +61,8 @@ impl MonolithModule {
     pub async fn compose(config: &ApplicationConfig, root: &RootContext) -> Outcome<Self> {
         let events = EventsModule::try_compose(root)?;
         let sink = events.event_sink();
-        // The runtime config first: the saved one, else the file's; the modules read it from here.
-        let (parameters, _) = KeystoreModule::build_stores(root, sink.clone());
+        // Build keystore parameter & secret stores once for AgentLive, Dataplane, and KeystoreModule.
+        let (parameters, secrets) = KeystoreModule::build_stores(root, sink.clone());
         let from_file = AgentLive::from_config(config)?;
         AgentLive::install(
             LiveConfig::saved_or(&*parameters, AgentLive::validate, from_file).await,
@@ -98,7 +98,7 @@ impl MonolithModule {
         .await?;
         // Agreements first: their URNs are typed, the catalog's may be any.
         let public_resolvers = vec![negotiation.public_resolver(), catalog.public_resolver()];
-        let transfer_ports = TransferPorts::local(
+        let transfer_ports = TransferPorts::local_with_stores(
             config.transfer()?,
             root,
             sink.clone(),
@@ -106,6 +106,7 @@ impl MonolithModule {
             negotiation.negotiation_facade(),
             catalog.catalog_facade(),
             catalog.local_connector_instances(),
+            Some((parameters.clone(), secrets.clone())),
         )
         .await?;
         if let Some(dp) = transfer_ports.dataplane_module() {
@@ -125,7 +126,7 @@ impl MonolithModule {
             .register(events)
             .register(BffModule::compose(config.gateway()?, root).without_root())
             .register(
-                KeystoreModule::compose(config, root, sink)
+                KeystoreModule::compose_with_stores(config, root, parameters, secrets)
                     .with_identity()
                     .with_listener(rebind),
             );

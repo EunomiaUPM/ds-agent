@@ -30,7 +30,7 @@ use common::facades::negotiation::remote::NegotiationRemoteFacade;
 use connector::{
     ConnectorInstanceDto, ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade,
 };
-use dataplane::setup::{DataplaneModule, DataplanePorts};
+use dataplane::setup::{DataplaneModule, DataplanePorts, SharedKeystoreStores};
 use dataplane::{DEFAULT_SIGNAL_CHANNEL_CAPACITY, DataplaneSignalReceiver, DataplaneSignalSender};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
@@ -86,9 +86,37 @@ impl TransferPorts {
         catalog: Arc<dyn CatalogFacadeTrait>,
         connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
     ) -> Outcome<Self> {
+        Self::local_with_stores(
+            config,
+            root,
+            events,
+            auth,
+            negotiation,
+            catalog,
+            connectors,
+            None,
+        )
+        .await
+    }
+
+    /// Monolith composition reusing pre-built `(ParameterStore, SecretStore)` instances.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn local_with_stores(
+        config: &TransferConfig,
+        root: &RootContext,
+        events: Arc<dyn events::EventSinkTrait>,
+        auth: AuthPorts,
+        negotiation: Arc<dyn NegotiationFacadeTrait>,
+        catalog: Arc<dyn CatalogFacadeTrait>,
+        connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
+        keystore_stores: Option<SharedKeystoreStores>,
+    ) -> Outcome<Self> {
         // The dataplane always runs inside transfer; only its connector lookups follow the mode.
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
-        let ports = DataplanePorts::local(connectors.clone()).with_signals(signal_tx);
+        let mut ports = DataplanePorts::local(connectors.clone()).with_signals(signal_tx);
+        if let Some(stores) = keystore_stores {
+            ports = ports.with_keystore_stores(stores);
+        }
         let module = DataplaneModule::compose(config, root, events, &ports).await?;
         Ok(Self {
             auth,

@@ -2789,6 +2789,7 @@ dependencies = [
 name = "keystore"
 version = "0.4.0"
 dependencies = [
+ "arc-swap",
  "async-trait",
  "axum",
  "base64",
@@ -2796,6 +2797,7 @@ dependencies = [
  "common",
  "connector",
  "futures-util",
+ "http-body-util",
  "hyper",
  "mockall",
  "redis",
@@ -2807,12 +2809,14 @@ dependencies = [
  "strum 0.26.3",
  "thiserror 2.0.18",
  "tokio",
+ "tokio-util",
  "tower",
  "tracing",
  "urn",
  "uuid",
  "ymir-config",
  "ymir-core",
+ "ymir-crypto",
  "ymir-data",
  "ymir-events",
  "ymir-keystore",

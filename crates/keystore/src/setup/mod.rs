@@ -42,10 +42,27 @@ impl KeystoreModule {
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
     ) -> ymir_keystore::KeystoreModule {
+        let (parameter_store, secret_store) = Self::build_stores(root, events);
+        Self::compose_with_stores(config, root, parameter_store, secret_store)
+    }
+
+    /// Composes the keystore module reusing pre-built parameter and secret stores.
+    pub fn compose_with_stores(
+        config: &ApplicationConfig,
+        root: &RootContext,
+        parameter_store: Arc<dyn ParameterStore<serde_json::Value>>,
+        secret_store: Arc<dyn SecretStore>,
+    ) -> ymir_keystore::KeystoreModule {
         let config_svc = Arc::new(ConfigStoreImpl::new(Arc::new(ConfigPassthroughRepo::new(
             Arc::new(config.clone()),
         ))));
-        let module = ymir_keystore::KeystoreModule::compose(config, root, events).with_routes(
+        let module = ymir_keystore::KeystoreModule::compose_with_stores(
+            config,
+            root,
+            parameter_store,
+            secret_store,
+        )
+        .with_routes(
             routes::config::PREFIX,
             ConfigRouter::new(config_svc).router(),
         );

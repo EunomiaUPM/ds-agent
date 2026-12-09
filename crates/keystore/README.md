@@ -1,112 +1,50 @@
 # keystore
 
-Versioned parameters and secrets for connectors and services. A parameter is a non-secret JSON
-setting; a secret is a credential that is never printed or returned in clear. Both are stored
-per tenant under path-like keys such as `/connectors/http/token`, and every update must name the
-version it replaces.
-
-The dataplane reads the stores in-process to resolve the credentials of a transfer. The same
-stores are served over HTTP for administration, together with a read-only view of the
-application config.
+Adapter crate composing `ymir-keystore` (versioned parameters, Vault/Postgres secrets, hot-reloaded `LiveConfig`, X.509 `IdentityStore`, and `KeystoreListener` workers) with the agent's read-only `ApplicationConfig` surface under `{api}/keystore`.
 
 ## Structure
 
 ```
 src/
-├── lib.rs           Re-exports the stores, entries, keys and migrations
-├── entities/        Key, KeyPrefix, Entry, Metadata, Version, SecretValue, commands, PrefixFilter
-├── services/
-│   ├── parameters/  ParameterStore port and implementation
-│   ├── secrets/     SecretStore port and implementation
-│   └── config/      ConfigStore: read-only application config, admins only
+├── lib.rs           Re-exports `KeystoreModule` and `ymir-keystore` stores, types, and migrations
 ├── data/
-│   ├── repo/        Repository traits and their error enums
-│   ├── sea_orm/     Tables, migrations and SeaORM repositories
-│   ├── vault/       VaultSecretRepo: secret values in Vault, metadata in the database
-│   └── config/      ConfigPassthroughRepo over the loaded ApplicationConfig
-├── http/            Admin routers for parameters, secrets and config
-└── setup/           KeystoreModule and AppContext
+│   ├── config/      `ConfigPassthroughRepo` over the loaded `ApplicationConfig`
+│   └── repo/        `KeystoreConfigRepo` port and error mapping
+├── services/
+│   └── config/      `ConfigStore` port and root-only `ConfigStoreImpl`
+├── http/
+│   └── config.rs    `ConfigRouter` serving `GET {api}/keystore/config` as JSON-LD
+└── setup/
+    └── mod.rs       `KeystoreModule::compose` and `compose_with_stores`
 tests/
-├── entities/        Key validation, versions, prefix filters
-├── services/        Stores with mocked repositories: tenant isolation and roles
-└── support/         Fixtures
+├── services/        `ConfigStoreImpl` RBAC tests
+└── adapters/        `ConfigRouter`, `LiveConfig`, `IdentityStore`, and `KeystoreListener` tests
 ```
 
-## Integration
+## Monolith Integration
 
-`lib.rs` exports [`ParameterStore`](src/services/parameters/mod.rs),
-[`SecretStore`](src/services/secrets/mod.rs), `Entry`, `SecretEntry`, `Key`, `KeyPrefix`,
-`SecretValue`, `KeystoreModule` and `get_keystore_migrations`.
+In `MonolithModule::compose`, `(ParameterStore, SecretStore)` are constructed **once** via `KeystoreModule::build_stores` and shared across:
+1. `LiveConfig::saved_or` (`AgentLive` boot hydration),
+2. `DataplaneModule` (`RuntimeSecretVault` and connector `KeystoreLookup`),
+3. `KeystoreModule::compose_with_stores` (HTTP administration, `LiveConfig` router, and `IdentityStore` + `KeystoreListener` wallet rebind).
 
-Every store method takes the caller's `AccessScope`. Reads are limited to the caller's tenant;
-only an admin may create in or list another tenant (`tenant_id` in the command or filter).
-Writes need a role that can write. `read` of a key from another tenant answers 404, not 403.
+Optimistic concurrency control (`expectedVersion`) is enforced atomically in SQL (`WHERE version = ?`) and returns `409 Conflict` on stale updates; `/system/*` keys are restricted to root/system actors.
 
-`SecretValue` prints and serializes as `*****`. Only `expose()` gives the content, so a secret
-can reach logs or responses only if someone calls it on purpose.
+## HTTP Surface (`{api}/keystore`, OAuth Bearer required)
 
-Updates are optimistic: `EditParameterCommand` and `EditSecretCommand` carry `expectedVersion`,
-and the update fails when it is not the stored version. Versions start at 1.
-
-With an event bus, the stores publish `keystore:parameter:{create,update,delete}` and
-`keystore:secret:{create,update,delete}`. Secret events carry the entry with its value masked.
-
-## Setup
-
-`KeystoreModule` implements `ServiceModuleTrait`:
-
-- `KeystoreModule::compose(config, root, bus)` builds the stores and the config passthrough on
-  the shared `RootContext`, and mounts the routes under `{api}/keystore` (`/api/v1/keystore`
-  by default).
-- `KeystoreModule::build_stores(root, bus)` returns only the two stores, for crates that read
-  the keystore without serving it. The dataplane uses it.
-- `KeystoreModule::migrations()` lists the `keystore_parameters` and `keystore_secrets` tables,
-  so the hosting agent's migrator can run them.
-
-Where secret values live depends on the Vault the root context was built with:
-
-| Vault | Values | Metadata |
-|---|---|---|
-| Real | Vault, at `{tenant}/{key}` under field `value` | Database; the `value` column holds `"vault"` |
-| Fake | Database | Database |
-
-On update the database row is written first, so a version conflict fails before Vault is
-touched.
-
-The keystore has no binary. Today the `monolith` mounts it and the `dataplane` reads it.
-
-## HTTP API
-
-All routes sit under `{api}/keystore` and require a bearer token. `{key}` is the key without
-its leading `/`: `/connectors/http/token` is `.../secrets/connectors/http/token`.
-
-| Method | Path | Body | Response |
+| Method | Path | Access | Response |
 |---|---|---|---|
-| GET | `/parameters` | | 200, parameters under `?prefix=`; admins may add `?tenant_id=` |
-| POST | `/parameters` | `{ key, value, description?, tenant_id? }` | 201, the parameter |
-| GET | `/parameters/{key}` | | 200, the parameter; 404 if missing |
-| PUT | `/parameters/{key}` | `{ value, expectedVersion, description? }` | 200, `{ version }` |
-| DELETE | `/parameters/{key}` | | 204 |
-| GET | `/secrets` | | 200, secrets under `?prefix=`, values masked; admins may add `?tenant_id=` |
-| POST | `/secrets` | `{ key, value, description?, tenant_id? }` | 201, the secret, value masked |
-| GET | `/secrets/{key}` | | 200, the secret, value masked; 404 if missing |
-| PUT | `/secrets/{key}` | `{ value, expectedVersion, description? }` | 200, `{ version }` |
-| DELETE | `/secrets/{key}` | | 204 |
-| GET | `/config` | | 200, the loaded `ApplicationConfig`; admins only |
-
-The API never returns a secret value in clear. Services that need it use `SecretStore`
-in-process.
-
-Keys must start with `/`, have no empty segments or trailing `/`, and use only
-`a-z A-Z 0-9 _ - .`. An invalid key answers 400.
+| `GET` / `POST` | `/parameters`, `/system/parameters` | User / Root | `200` / `201` parameter entries |
+| `GET` / `PUT` / `DELETE` | `/parameters/{*key}`, `/system/parameters/{*key}` | User / Root | `200` / `204` (`409` on version conflict) |
+| `GET` / `POST` | `/secrets`, `/system/secrets` | User / Root | `200` / `201` masked secret metadata (`*****`) |
+| `GET` / `PUT` / `DELETE` | `/secrets/{*key}`, `/system/secrets/{*key}` | User / Root | `200` / `204` (`409` on version conflict; real Vault KV2 deletion) |
+| `GET` | `/config` | Root only | `200` JSON-LD `ApplicationConfig` |
+| `GET` / `PUT` | `/live` | Root only | `200` active `AgentLive` view (`409` on stale `expectedVersion`) |
+| `GET` / `PUT` | `/identity/certificate` | Root only | `200` `CertificateInfo` (validates expiry & key match, triggers `KeystoreListener`) |
+| `POST` | `/identity/certificate/keep-test` | Root only | `200` `CertificateInfo` (`testKept: true`) |
 
 ## Tests
 
-```
+```bash
 cargo test -p keystore
 ```
-
-`tests/entities` covers key validation, versions and prefix filters. `tests/services` covers the
-three stores with mocked repositories: tenant isolation, which roles may write, and admin access
-to other tenants. No database or Vault is needed. The SeaORM and Vault repositories have no
-tests yet.

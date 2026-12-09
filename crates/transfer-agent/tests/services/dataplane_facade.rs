@@ -20,7 +20,11 @@
 
 use common::test_utils::config_fixtures::transfer_config_fixture;
 use common::test_utils::scopes::TestUsers;
-use connector::MockConnectorInstanceFacadeTrait;
+use connector::entities::resource::KafkaSpec;
+use connector::{
+    AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
+    MockConnectorInstanceFacadeTrait, ProtocolSpec, PushLifecycle, TemplateVecString,
+};
 use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::engine::dataplane_drivers::authentication::no_op::NoOpAuthenticator;
 use dataplane::engine::dataplane_drivers::configuration::no_op::NoOpProxyConfigurator;
@@ -336,5 +340,177 @@ async fn consumer_pull_lifecycle_configures_on_first_start_and_restarts_from_sto
     assert_eq!(
         history.lock().unwrap().last().cloned(),
         Some(TransferState::Terminated)
+    );
+}
+
+fn make_init_facade() -> (DataPlaneLocalFacade, Arc<Mutex<Vec<TransferState>>>) {
+    let history = Arc::new(Mutex::new(Vec::new()));
+    let mut svc = MockDataplaneTransferServiceTrait::new();
+    let hist_create = history.clone();
+    svc.expect_create().returning(move |_, cmd| {
+        hist_create.lock().unwrap().push(cmd.state.clone());
+        Ok(DataplaneTransferDto {
+            inner: dataplane_transfers::Model {
+                user_id: "tenant-1".to_string(),
+                user_role: ymir_core::types::oauth::RolePath::root(),
+                visibility: ymir_core::types::participants::Visibility::Private,
+                id: cmd.id.as_ref().expect("dataplane id").to_string(),
+                transfer_process_id: cmd.transfer_process_id.to_string(),
+                role: cmd.role.clone(),
+                interaction_mode: cmd.interaction_mode.clone(),
+                state: cmd.state.clone(),
+                connector_instance_id: cmd.connector_instance_id.as_ref().map(ToString::to_string),
+                ingress_config: cmd.ingress_config.clone(),
+                egress_config: cmd.egress_config.clone(),
+                flow_control: None,
+                created_at: chrono::Utc::now().into(),
+                updated_at: None,
+            },
+            fields: Default::default(),
+            logs: vec![],
+        })
+    });
+    let hist_edit = history.clone();
+    svc.expect_edit().returning(move |_, dp_id, edit| {
+        let mut guard = hist_edit.lock().unwrap();
+        if let Some(new_st) = &edit.state {
+            guard.push(new_st.clone());
+        }
+        let current = guard.last().cloned().unwrap_or(TransferState::Init);
+        Ok(DataplaneTransferDto {
+            inner: dataplane_transfers::Model {
+                user_id: "tenant-1".to_string(),
+                user_role: ymir_core::types::oauth::RolePath::root(),
+                visibility: ymir_core::types::participants::Visibility::Private,
+                id: dp_id.to_string(),
+                transfer_process_id: "urn:transfer-process:hook-init".to_string(),
+                role: DpRole::Provider,
+                interaction_mode: InteractionMode::Push,
+                state: current,
+                connector_instance_id: None,
+                ingress_config: edit.ingress_config.clone().unwrap_or_else(|| json!("NoOp")),
+                egress_config: edit.egress_config.clone().unwrap_or_else(|| json!("NoOp")),
+                flow_control: edit.flow_control.clone(),
+                created_at: chrono::Utc::now().into(),
+                updated_at: None,
+            },
+            fields: Default::default(),
+            logs: vec![],
+        })
+    });
+    let manager = DataplaneManager::new(
+        Arc::new(svc),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
+        transfer_config_fixture(),
+    );
+    (DataPlaneLocalFacade::new(Arc::new(manager)), history)
+}
+
+/// Kafka provider push initializes cleanly when SetInit returns Ok without an HTTP ingress address.
+#[tokio::test]
+async fn provider_push_on_request_post_accepts_ok_for_kafka_connector() {
+    let (facade, history) = make_init_facade();
+    let kafka_connector = ConnectorInstanceDto {
+        id: Urn::from_str("urn:connector-instance:kafka-1").unwrap(),
+        user_id: "tenant-1".to_string(),
+        metadata: ConnectorMetadata {
+            name: None,
+            author: None,
+            description: None,
+            version: None,
+            created_at: None,
+        },
+        authentication_config: AuthenticationConfig::NoAuth,
+        interaction: InteractionConfig::Push(PushLifecycle::new(
+            ProtocolSpec::Kafka(KafkaSpec {
+                brokers: TemplateVecString::Value(vec!["redpanda:9092".to_string()]),
+                topic: "telemetry.events".to_string(),
+                ..KafkaSpec::default()
+            }),
+            None,
+        )),
+        distribution_id: Urn::from_str("urn:distribution:kafka-1").unwrap(),
+    };
+    let ctx = DataplaneHookContext {
+        process_id: Urn::from_str("urn:transfer-process:hook-kafka").unwrap(),
+        owner: TestUsers::owner("tenant-1"),
+        role: TransferRole::Provider,
+        transfer_direction: TransferDirection::Push,
+        connector_instance: TransferContextConnectorRole::ProviderHavingConnector(Box::new(
+            kafka_connector,
+        )),
+        data_address: Some(
+            DataAddressDto {
+                endpoint_type: "https://w3id.org/idsa/v4.1/HTTP".to_string(),
+                endpoint: Some("https://consumer.example.org/dataplane/proxy/sink-1".to_string()),
+                endpoint_properties: None,
+            }
+            .into(),
+        ),
+        resolved_data_address: None,
+        is_restart: false,
+        reason: None,
+    };
+
+    let out = facade.on_transfer_request_post(&ctx).await.unwrap();
+    assert!(out.is_none());
+    assert_eq!(
+        history.lock().unwrap().last().cloned(),
+        Some(TransferState::Ready)
+    );
+}
+
+/// HTTP provider push initializes cleanly when SetInit produces an internal OkWithAddress ingress.
+#[tokio::test]
+async fn provider_push_on_request_post_accepts_address_for_http_connector() {
+    let (facade, history) = make_init_facade();
+    let http_connector = ConnectorInstanceDto {
+        id: Urn::from_str("urn:connector-instance:http-push-1").unwrap(),
+        user_id: "tenant-1".to_string(),
+        metadata: ConnectorMetadata {
+            name: None,
+            author: None,
+            description: None,
+            version: None,
+            created_at: None,
+        },
+        authentication_config: AuthenticationConfig::NoAuth,
+        interaction: InteractionConfig::Push(PushLifecycle::new(
+            ProtocolSpec::Http(HttpSpec {
+                url_template: "https://backend.example.org/webhooks".to_string(),
+                method: TemplateVecString::Value(vec!["POST".to_string()]),
+                headers: None,
+                body_template: None,
+            }),
+            None,
+        )),
+        distribution_id: Urn::from_str("urn:distribution:http-push-1").unwrap(),
+    };
+    let ctx = DataplaneHookContext {
+        process_id: Urn::from_str("urn:transfer-process:hook-http-push").unwrap(),
+        owner: TestUsers::owner("tenant-1"),
+        role: TransferRole::Provider,
+        transfer_direction: TransferDirection::Push,
+        connector_instance: TransferContextConnectorRole::ProviderHavingConnector(Box::new(
+            http_connector,
+        )),
+        data_address: Some(
+            DataAddressDto {
+                endpoint_type: "https://w3id.org/idsa/v4.1/HTTP".to_string(),
+                endpoint: Some("https://consumer.example.org/dataplane/proxy/sink-2".to_string()),
+                endpoint_properties: None,
+            }
+            .into(),
+        ),
+        resolved_data_address: None,
+        is_restart: false,
+        reason: None,
+    };
+
+    let out = facade.on_transfer_request_post(&ctx).await.unwrap();
+    assert!(out.is_none());
+    assert_eq!(
+        history.lock().unwrap().last().cloned(),
+        Some(TransferState::Ready)
     );
 }

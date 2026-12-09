@@ -20,6 +20,8 @@ use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
 
 use crate::protocols::dsp::entities::data_address::DataAddressDto;
 use crate::protocols::dsp::facades::dataplane_facade::strategy::DataPlaneStrategy;
+use connector::entities::interaction::InteractionConfig;
+use connector::entities::resource::ProtocolSpec;
 use dataplane::{
     DataplaneAddress, DataplaneCommand, DataplaneCommandResponse, DataplaneInitCommandDirection,
     DataplaneInitCommandTypes, DataplaneManager,
@@ -67,11 +69,20 @@ impl DataPlaneStrategy for ProviderPushStrategy {
                 },
             ))
             .await?;
-        // SetInit returns the provider's internal ingress DataAddress; the provider does not
-        // forward it over DSP, as the consumer already supplied its webhook on Request.
-        if !matches!(res, DataplaneCommandResponse::OkWithAddress(_)) {
+        // HTTP push builds an internal ingress DataAddress (`OkWithAddress`), whereas Kafka push
+        // uses a managed broker consumer with `NoOp` ingress (`Ok`).
+        let is_kafka = matches!(
+            &connector_instance.interaction,
+            InteractionConfig::Push(lc) if matches!(lc.subscribe, ProtocolSpec::Kafka(_))
+        );
+        let valid = if is_kafka {
+            matches!(res, DataplaneCommandResponse::Ok)
+        } else {
+            matches!(res, DataplaneCommandResponse::OkWithAddress(_))
+        };
+        if !valid {
             return Err(Errors::crazy(
-                "Dataplane SetInit for ProviderPush should return OkWithAddress",
+                "Dataplane SetInit returned unexpected response for ProviderPush",
                 None,
             ));
         }

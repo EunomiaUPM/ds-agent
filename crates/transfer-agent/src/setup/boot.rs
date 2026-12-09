@@ -62,6 +62,7 @@ impl BootstrapServiceTrait for TransferBoot {
             .register(WellKnownModule::new(
                 config.common(),
                 Some(ports.auth.mates.clone()),
+                root.validator.clone(),
             )?))
     }
 

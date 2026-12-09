@@ -21,14 +21,9 @@
 use std::sync::{Arc, Once};
 
 use catalog_agent::setup::{CatalogAgentModule, CatalogPorts};
-use ymir_module_loader::seeders::BootPhase;
-use ymir_module_loader::workers::WorkerSet;
 use common::config::services::{ContractsConfig, TransferConfig};
-use ymir_config::types::{CommonConfig, EventNodeIdentity, EventsConfig};
 use common::config::types::min_known_config::MinKnownConfig;
 use common::facades::AuthPorts;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_composer::ServiceComposer;
 use common::well_known::WellKnownRoot;
 use events::setup::EventsModule;
 use negotiation_agent::setup::{NegotiationAgentModule, NegotiationPorts};
@@ -36,12 +31,17 @@ use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use transfer_agent::setup::{TransferAgentModule, TransferPorts};
+use ymir_config::types::{CommonConfig, EventNodeIdentity, EventsConfig};
+use ymir_core::client::ClientExt;
 use ymir_core::client::ClientTrait;
 use ymir_core::types::http::HttpBody;
-use ymir_core::client::ClientExt;
+use ymir_core::utils::{bearer_headers, http_client};
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::seeders::BootPhase;
+use ymir_module_loader::service_composer::ServiceComposer;
+use ymir_module_loader::workers::WorkerSet;
 use ymir_vault::fake_vault::FakeVaultService;
 use ymir_vault::global::VaultService;
-use ymir_core::utils::{bearer_headers, http_client};
 
 use super::auth_stub::OwnerValidator;
 use super::database::TestDatabase;
@@ -168,6 +168,7 @@ impl Participant {
             WellKnownRoot::get_well_known_router(
                 &MinKnownConfig::from(&common),
                 Some(auth.mates.clone()),
+                root.validator.clone(),
             )
             .expect("well-known router"),
         );
@@ -248,7 +249,11 @@ impl Participant {
     /// POST a DSP message to `path` as a peer presenting `token`; answers status and body.
     pub async fn post_dsp(&self, path: &str, token: &str, body: &Value) -> (u16, Value) {
         let response = http_client()
-            .post(&self.url(path), Some(bearer_headers(token).unwrap()), HttpBody::Json(body.clone()))
+            .post(
+                &self.url(path),
+                Some(bearer_headers(token).unwrap()),
+                HttpBody::Json(body.clone()),
+            )
             .await
             .unwrap_or_else(|e| panic!("POST {path}: {e:?}"));
         let status = response.status().as_u16();

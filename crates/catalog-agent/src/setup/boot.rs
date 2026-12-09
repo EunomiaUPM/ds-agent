@@ -54,6 +54,7 @@ impl BootstrapServiceTrait for CatalogAgentBoot {
             .register(WellKnownModule::new(
                 config.common(),
                 Some(ports.auth.mates.clone()),
+                root.validator.clone(),
             )?))
     }
 }

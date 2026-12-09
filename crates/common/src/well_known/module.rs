@@ -21,6 +21,7 @@ use axum::Router;
 use ymir_config::types::CommonConfig;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::facades::mates_facade::MatesFacadeTrait;
@@ -32,9 +33,14 @@ pub struct WellKnownModule {
 }
 
 impl WellKnownModule {
-    /// `mates` is the process's resolved port; without one, participants are read over HTTP.
-    pub fn new(common: &CommonConfig, mates: Option<Arc<dyn MatesFacadeTrait>>) -> Outcome<Self> {
-        let router = WellKnownRoot::get_well_known_router(&MinKnownConfig::from(common), mates)?;
+    /// `mates` is the process's resolved port; `validator` guards `/rpc/.well-known/*`.
+    pub fn new(
+        common: &CommonConfig,
+        mates: Option<Arc<dyn MatesFacadeTrait>>,
+        validator: Arc<dyn OauthTokenValidatorTrait>,
+    ) -> Outcome<Self> {
+        let router =
+            WellKnownRoot::get_well_known_router(&MinKnownConfig::from(common), mates, validator)?;
         Ok(Self { router })
     }
 }

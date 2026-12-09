@@ -35,6 +35,20 @@ impl TckPeer {
         std::env::var_os(TCK_MAPPING_ENV).is_some()
     }
 
+    /// TCK mode is forbidden in production deployments (`is_prod == true`) even if the env var is set.
+    pub fn enabled_for(is_prod: bool) -> bool {
+        if is_prod {
+            if Self::enabled() {
+                tracing::warn!(
+                    "Ignoring {} because connection.is_prod is true",
+                    TCK_MAPPING_ENV
+                );
+            }
+            return false;
+        }
+        Self::enabled()
+    }
+
     /// The TCK as a verified peer, when TCK mode is on and `token` is its id.
     pub fn verify(enabled: bool, token: &str) -> Option<VerifiedPeer> {
         (enabled && token == Self::PARTICIPANT_ID).then(|| VerifiedPeer {

@@ -74,6 +74,7 @@
 use std::sync::Arc;
 
 use ymir_core::errors::Outcome;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::facades::mates_facade::remote::MatesRemoteFacade;
@@ -92,16 +93,21 @@ pub use module::WellKnownModule;
 /// Entry point the boot uses to build the well-known router.
 pub struct WellKnownRoot;
 impl WellKnownRoot {
-    /// `mates` is the process's resolved port; without one, participants are read over HTTP.
+    /// `mates` is the process's resolved port; `validator` guards `/rpc/.well-known/*`.
     pub fn get_well_known_router(
         config: &MinKnownConfig,
         mates: Option<Arc<dyn MatesFacadeTrait>>,
+        validator: Arc<dyn OauthTokenValidatorTrait>,
     ) -> Outcome<axum::Router> {
         let mates_facade = mates.unwrap_or_else(|| Self::remote_mates(config));
 
         let dspace_version_service = WellKnownDSpaceVersionService::new();
         let dspace_version_rpc = Arc::new(WellKnownRPCService::new(mates_facade.clone()));
-        let router = WellKnownRouter::new(dspace_version_service, dspace_version_rpc.clone());
+        let router = WellKnownRouter::new(
+            dspace_version_service,
+            dspace_version_rpc.clone(),
+            validator,
+        );
         Ok(router.router())
     }
 
@@ -109,3 +115,6 @@ impl WellKnownRoot {
         Arc::new(MatesRemoteFacade::new(Arc::new(config.clone())))
     }
 }
+
+#[cfg(test)]
+mod tests;

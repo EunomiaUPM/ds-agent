@@ -51,6 +51,7 @@ impl BootstrapServiceTrait for AuthBoot {
             .register(WellKnownModule::new(
                 config.common(),
                 Some(ports.mates.clone()),
+                root.validator.clone(),
             )?))
     }
 }

@@ -57,10 +57,14 @@ pub trait WellKnownDSpaceVersionTrait: Send + Sync + 'static {
         Ok(protocol_version)
     }
 
-    /// The entry for one version tag; anything but `2025-1` is an error.
+    /// The entry for one version tag; anything other than `2025-1` returns 404.
     fn get_dspace_version_str(&self, str: &String) -> Outcome<Version> {
         if str != "2025-1" {
-            return Err(Errors::crazy("invalid dspace version", None));
+            return Err(Errors::missing_resource(
+                str,
+                "unsupported dspace version",
+                None,
+            ));
         }
         Ok(self.get_base_dspace_version())
     }

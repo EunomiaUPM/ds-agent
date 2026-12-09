@@ -182,4 +182,5 @@ fn the_tck_id_is_its_token_only_in_tck_mode() {
     );
     assert!(TckPeer::token_for(true, "did:web:peer").is_none());
     assert!(TckPeer::token_for(false, "TCK_PARTICIPANT").is_none());
+    assert!(!TckPeer::enabled_for(true));
 }

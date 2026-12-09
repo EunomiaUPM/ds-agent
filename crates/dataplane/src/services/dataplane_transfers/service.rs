@@ -397,9 +397,14 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn delete(&self, user: &UserInfo, id: &Urn) -> Outcome<()> {
+        let cached = self.cache.get_single(id).await.ok().flatten();
         self.repo()
             .delete_dataplane_transfers(&OwnerScope::acting(user), id)
             .await?;
+        if let Some(dto) = cached {
+            let main_key = Self::process_cache_key(&dto.inner.transfer_process_id);
+            let _ = self.cache.delete_main(&main_key).await;
+        }
         let _ = self.cache.delete_single(id).await;
         Ok(())
     }

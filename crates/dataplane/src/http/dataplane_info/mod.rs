@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use crate::entities::dataplane_transfers::{
     DataplaneTransferDto, EditDataplaneTransferDto, InteractionMode, NewDataplaneTransferDto,
+    TransferState,
 };
 use crate::entities::filters::DataplaneTransferFilter;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
@@ -30,8 +31,8 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use common::routes::dataplane as routes;
-use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::errors::{AppResult, Errors};
+use ymir_core::types::oauth::{RoleTrait, UserInfo};
 use ymir_data::batch_requests::BatchRequests;
 use ymir_data::query::{Paginated, QuerySpec, Sort};
 use ymir_http::extract::{extract_path_urn, extract_payload};
@@ -147,17 +148,15 @@ impl DataPlaneProcessesRouter {
     }
 
     async fn handle_create_dataplane_transfer(
-        State(state): State<Self>,
+        State(_state): State<Self>,
         user: UserInfo,
-        headers: ExtractedHeaders,
-        payload: Result<Json<NewDataplaneTransferDto>, JsonRejection>,
+        _headers: ExtractedHeaders,
+        _payload: Result<Json<NewDataplaneTransferDto>, JsonRejection>,
     ) -> AppResult<(StatusCode, HeaderMap, Json<DataplaneTransferDto>)> {
-        let new_dataplane_transfer = extract_payload(payload)?;
-        let transfer = state.service.create(&user, &new_dataplane_transfer).await?;
-        Ok((
-            StatusCode::CREATED,
-            headers.response_headers(),
-            Json(transfer),
+        user.require_root()?;
+        Err(Errors::conflict(
+            "dataplane processes must be initialized through DataplaneManager",
+            None,
         ))
     }
 
@@ -168,8 +167,20 @@ impl DataPlaneProcessesRouter {
         Path(dataplane_id): Path<String>,
         payload: Result<Json<EditDataplaneTransferDto>, JsonRejection>,
     ) -> AppResult<(HeaderMap, Json<DataplaneTransferDto>)> {
+        user.require_root()?;
         let data_plane_id = extract_path_urn(&dataplane_id)?;
         let edit_dataplane_transfer = extract_payload(payload)?;
+        if edit_dataplane_transfer.state.is_some()
+            || edit_dataplane_transfer.flow_control.is_some()
+            || edit_dataplane_transfer.ingress_config.is_some()
+            || edit_dataplane_transfer.egress_config.is_some()
+            || edit_dataplane_transfer.connector_instance_id.is_some()
+        {
+            return Err(Errors::conflict(
+                "dataplane lifecycle state and runtime configs are managed exclusively by DataplaneManager",
+                None,
+            ));
+        }
         let transfer = state
             .service
             .edit(&user, &data_plane_id, &edit_dataplane_transfer)
@@ -184,6 +195,16 @@ impl DataPlaneProcessesRouter {
         Path(dataplane_id): Path<String>,
     ) -> AppResult<(StatusCode, HeaderMap)> {
         let data_plane_id = extract_path_urn(&dataplane_id)?;
+        let current = state.service.get_one(&user, &data_plane_id).await?;
+        if current.inner.state != TransferState::Terminated {
+            return Err(Errors::conflict(
+                format!(
+                    "cannot delete active dataplane process in state {:?}; terminate the transfer first",
+                    current.inner.state
+                ),
+                None,
+            ));
+        }
         state.service.delete(&user, &data_plane_id).await?;
         Ok((StatusCode::NO_CONTENT, headers.response_headers()))
     }

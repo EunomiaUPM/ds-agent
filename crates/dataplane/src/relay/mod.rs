@@ -26,7 +26,7 @@ pub mod worker;
 
 pub use consumer::{
     KafkaConsumerConfig, KafkaConsumerFactory, KafkaConsumerSession, KafkaRecord,
-    RdkafkaConsumerFactory,
+    OAuthBearerConsumerContext, RdkafkaConsumerFactory,
 };
 pub use lease::{KafkaLeaseManager, DEFAULT_KAFKA_LEASE_TTL_MS};
 pub use recovery::KafkaRecoveryWorker;

@@ -20,6 +20,8 @@
 //! (`PLAIN`, `SCRAM-SHA-256`, `SCRAM-SHA-512`, `OAUTHBEARER`) authentication.
 
 use std::collections::HashMap;
+use std::str::FromStr;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use connector::entities::parameters::{TemplateMapString, TemplateVecString};
@@ -34,17 +36,22 @@ use rdkafka::consumer::{
 };
 use rdkafka::message::Message;
 use rdkafka::topic_partition_list::{Offset, TopicPartitionList};
+use urn::Urn;
 use ymir_core::errors::Outcome;
 
+use crate::engine::dataplane_drivers::authentication::OAuthTokenRefresher;
 use crate::engine::dataplane_manager::dataplane_runtime::ResolvedAuthCredentials;
 use crate::errors::DataplaneError;
 
 /// Timeout applied to broker metadata preflight during `TransferStart`.
 const PREFLIGHT_TIMEOUT: Duration = Duration::from_secs(5);
+/// Timeout applied to live `OAUTHBEARER` token refresh callbacks.
+const OAUTH_REFRESH_CALLBACK_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Concrete, fully resolved consumer configuration derived from `KafkaSpec` + `DataplaneRuntime`.
 #[derive(Debug, Clone)]
 pub struct KafkaConsumerConfig {
+    pub dataplane_id: Option<Urn>,
     pub brokers: Vec<String>,
     pub topic: String,
     pub group_id: String,
@@ -112,6 +119,7 @@ impl KafkaConsumerConfig {
         }
 
         Ok(Self {
+            dataplane_id: Urn::from_str(dataplane_id).ok(),
             brokers,
             topic: spec.topic.clone(),
             group_id,
@@ -164,10 +172,32 @@ pub trait KafkaConsumerFactory: Send + Sync + 'static {
     ) -> Outcome<Box<dyn KafkaConsumerSession>>;
 }
 
-/// `librdkafka` `ClientContext` supplying `OAUTHBEARER` tokens from `BearerToken` / `OAuth2`.
-struct OAuthBearerConsumerContext {
-    token: String,
-    expires_at_ms: Option<i64>,
+/// `librdkafka` `ClientContext` supplying and live-refreshing `OAUTHBEARER` tokens.
+pub struct OAuthBearerConsumerContext {
+    state: Mutex<(String, Option<i64>)>,
+    refresh_ctx: Option<(Urn, Arc<OAuthTokenRefresher>, tokio::runtime::Handle)>,
+}
+
+impl OAuthBearerConsumerContext {
+    pub fn new(
+        token: String,
+        expires_at_ms: Option<i64>,
+        dataplane_id: Option<Urn>,
+        refresher: Option<Arc<OAuthTokenRefresher>>,
+    ) -> Self {
+        let refresh_ctx = match (
+            dataplane_id,
+            refresher,
+            tokio::runtime::Handle::try_current(),
+        ) {
+            (Some(urn), Some(r), Ok(handle)) => Some((urn, r, handle)),
+            _ => None,
+        };
+        Self {
+            state: Mutex::new((token, expires_at_ms)),
+            refresh_ctx,
+        }
+    }
 }
 
 impl ClientContext for OAuthBearerConsumerContext {
@@ -177,13 +207,47 @@ impl ClientContext for OAuthBearerConsumerContext {
         &self,
         _oauthbearer_config: Option<&str>,
     ) -> Result<OAuthToken, Box<dyn std::error::Error>> {
-        let lifetime_ms = self.expires_at_ms.unwrap_or_else(|| {
-            chrono::Utc::now()
-                .timestamp_millis()
-                .saturating_add(3_600_000)
-        });
+        let (mut token, mut expires_at_ms) =
+            self.state.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        let needs_refresh = expires_at_ms.is_some_and(|exp| exp <= now_ms.saturating_add(30_000));
+
+        if needs_refresh {
+            if let Some((dp_urn, refresher, handle)) = &self.refresh_ctx {
+                let dp_urn = dp_urn.clone();
+                let refresher = refresher.clone();
+                let stale = token.clone();
+                let (tx, rx) = std::sync::mpsc::sync_channel(1);
+                handle.spawn(async move {
+                    let res = refresher.refresh(&dp_urn, Some(&stale), false).await;
+                    let _ = tx.send(res);
+                });
+                match rx.recv_timeout(OAUTH_REFRESH_CALLBACK_TIMEOUT) {
+                    Ok(Ok(ResolvedAuthCredentials::OAuth2 {
+                        access_token,
+                        expires_at,
+                        ..
+                    })) => {
+                        let new_exp_ms = expires_at.map(|secs| (secs as i64).saturating_mul(1000));
+                        token = access_token;
+                        expires_at_ms = new_exp_ms;
+                        *self.state.lock().unwrap_or_else(|e| e.into_inner()) =
+                            (token.clone(), expires_at_ms);
+                    }
+                    Ok(Ok(_)) => {}
+                    Ok(Err(e)) => return Err(e.reason().to_string().into()),
+                    Err(e) => {
+                        return Err(
+                            format!("timed out refreshing Kafka OAUTHBEARER token: {e}").into()
+                        )
+                    }
+                }
+            }
+        }
+
+        let lifetime_ms = expires_at_ms.unwrap_or_else(|| now_ms.saturating_add(3_600_000));
         Ok(OAuthToken {
-            token: self.token.clone(),
+            token,
             principal_name: "eunomia-dataplane".to_string(),
             lifetime_ms,
         })
@@ -193,14 +257,31 @@ impl ClientContext for OAuthBearerConsumerContext {
 impl ConsumerContext for OAuthBearerConsumerContext {}
 
 /// Production [`KafkaConsumerFactory`] backed by `rdkafka` (`librdkafka`).
-#[derive(Debug, Default, Clone)]
-pub struct RdkafkaConsumerFactory;
+#[derive(Default, Clone)]
+pub struct RdkafkaConsumerFactory {
+    oauth_refresher: Option<Arc<OAuthTokenRefresher>>,
+}
+
+impl std::fmt::Debug for RdkafkaConsumerFactory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RdkafkaConsumerFactory")
+            .field("oauth_refresher", &self.oauth_refresher.is_some())
+            .finish()
+    }
+}
 
 type OauthTokenInit = (String, Option<i64>);
 
 impl RdkafkaConsumerFactory {
     pub fn new() -> Self {
-        Self
+        Self {
+            oauth_refresher: None,
+        }
+    }
+
+    pub fn with_oauth_refresher(mut self, refresher: Arc<OAuthTokenRefresher>) -> Self {
+        self.oauth_refresher = Some(refresher);
+        self
     }
 
     fn build_client_config(
@@ -305,12 +386,12 @@ impl KafkaConsumerFactory for RdkafkaConsumerFactory {
         let topic = cfg.topic.clone();
         let brokers_label = cfg.bootstrap_servers();
 
+        let dp_id = cfg.dataplane_id.clone();
+        let refresher = self.oauth_refresher.clone();
+
         tokio::task::spawn_blocking(move || -> Result<(), String> {
             if let Some((token, expires_at_ms)) = oauth {
-                let ctx = OAuthBearerConsumerContext {
-                    token,
-                    expires_at_ms,
-                };
+                let ctx = OAuthBearerConsumerContext::new(token, expires_at_ms, dp_id, refresher);
                 let consumer: BaseConsumer<OAuthBearerConsumerContext> = client_cfg
                     .create_with_context(ctx)
                     .map_err(|e| format!("failed to build Kafka client: {e}"))?;
@@ -361,10 +442,12 @@ impl KafkaConsumerFactory for RdkafkaConsumerFactory {
         let brokers_label = cfg.bootstrap_servers();
 
         let session = if let Some((token, expires_at_ms)) = oauth {
-            let ctx = OAuthBearerConsumerContext {
+            let ctx = OAuthBearerConsumerContext::new(
                 token,
                 expires_at_ms,
-            };
+                cfg.dataplane_id.clone(),
+                self.oauth_refresher.clone(),
+            );
             let consumer: StreamConsumer<OAuthBearerConsumerContext> = client_cfg
                 .create_with_context(ctx)
                 .map_err(|e| DataplaneError::PubSubRequestFailed {

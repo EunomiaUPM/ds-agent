@@ -32,6 +32,7 @@ use crate::cache::cache_redis::dataplane_transfer_cache::DataplaneTransferCacheF
 use crate::cache::L1DataplaneTransferCache;
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::SeaOrmDataFactory;
+use crate::engine::dataplane_drivers::authentication::OAuthTokenRefresher;
 use crate::engine::dataplane_drivers::keystore_lookup::KeystoreClientImpl;
 use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactory;
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
@@ -51,6 +52,7 @@ pub struct AppContext {
     pub logs_svc: Arc<DataplaneTransferLogsService>,
     pub events_svc: Arc<TransferEventsService>,
     pub keystore_lookup: Arc<KeystoreClientImpl>,
+    pub oauth_refresher: Arc<OAuthTokenRefresher>,
     pub connector: Arc<dyn ConnectorInstanceFacadeTrait>,
     pub manager: Arc<DataplaneManager>,
     pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
@@ -98,8 +100,17 @@ impl AppContext {
             secret_store.clone(),
         ));
         let keystore_dyn: Arc<dyn KeystoreLookup> = keystore_lookup.clone();
+        let oauth_refresher = Arc::new(
+            OAuthTokenRefresher::new(transfer_svc.clone(), ports.connector.clone())
+                .with_keystore(keystore_dyn.clone())
+                .with_secret_store(secret_store.clone())
+                .with_accept_invalid_certs(config.proxy_accept_invalid_certs())
+                .with_allow_private_egress(config.proxy_allow_private_egress()),
+        );
+        let kafka_factory =
+            Arc::new(RdkafkaConsumerFactory::new().with_oauth_refresher(oauth_refresher.clone()));
         let kafka_supervisor = Arc::new(
-            KafkaRelaySupervisor::new(kafka_lease, Arc::new(RdkafkaConsumerFactory::new()))
+            KafkaRelaySupervisor::new(kafka_lease, kafka_factory)
                 .with_repo(repo.clone())
                 .with_tracker(tracker.clone())
                 .with_signals(ports.signals.clone())
@@ -127,6 +138,7 @@ impl AppContext {
             repo,
             transfer_svc,
             keystore_lookup,
+            oauth_refresher,
             connector: ports.connector.clone(),
             manager: Arc::new(manager),
             oauth_validator: root.validator.clone(),

@@ -1141,3 +1141,252 @@ async fn rejects_noop_kafka_and_malformed_ingress_with_403_without_forwarding() 
         "consumer sink must never receive HTTP proxy requests for a NoOp/corrupt ingress"
     );
 }
+
+/// Wildcard paths containing `..` are rejected with 403 without terminating the active transfer,
+/// and valid wildcard paths are inserted before any query string on the base egress URL.
+#[tokio::test]
+async fn blocks_path_traversal_without_failing_transfer_and_merges_base_query_cleanly() {
+    let (upstream_url, captured) = spawn_upstream().await;
+    let dto = build_transfer_dto(
+        TransferRole::Provider,
+        InteractionMode::Pull,
+        authed_ingress(),
+        DataplaneProxyEgress::HttpProxy {
+            path: format!("{upstream_url}?tenant=acme"),
+            token_type: None,
+            token: None,
+        },
+        Some(DataplaneRuntime {
+            auth: ResolvedAuthCredentials::ApiKey {
+                key: "api_key".to_string(),
+                value: "a+b=c&d".to_string(),
+                location: connector::ApiKeyLocation::Query,
+            },
+            subscription: serde_json::Value::Null,
+            unsubscription: serde_json::Value::Null,
+            delivery_policy: DeliveryPolicy::default(),
+        }),
+    );
+
+    let mut svc = MockDataplaneTransferServiceTrait::new();
+    svc.expect_get_one().returning(move |_, _| Ok(dto.clone()));
+    let repo = mock_repo_recording_events(Arc::new(Mutex::new(Vec::new())));
+    let (sig_tx, mut sig_rx) = DataplaneSignalSender::open(4);
+    let router = HttpDataProxy::new(Arc::new(svc), repo)
+        .with_allow_private_egress(true)
+        .with_signals(sig_tx)
+        .router();
+
+    for traversal in ["../admin", "items/%2e%2e/secret", "items/.."] {
+        let res = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/{DP_ID}/{traversal}"))
+                    .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::FORBIDDEN, "{traversal}");
+    }
+    assert!(
+        sig_rx.try_recv().is_err(),
+        "caller path traversal attempt must not terminate the active transfer"
+    );
+
+    let ok_res = router
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{DP_ID}/sub?page=2"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ok_res.status(), StatusCode::OK);
+    let forwarded_uri = captured.uri.lock().unwrap().clone();
+    assert_eq!(
+        forwarded_uri,
+        "/upstream/sub?tenant=acme&page=2&api_key=a%2Bb%3Dc%26d"
+    );
+}
+
+/// Multi-valued response headers (`Set-Cookie`) survive `copy_response_headers`, and OAuth2
+/// refreshes reactively on an upstream `401` and retries the request once with the new token.
+#[tokio::test]
+async fn preserves_multivalue_headers_and_retries_once_on_upstream_oauth2_401() {
+    use axum::response::IntoResponse;
+    use axum::routing::{get, post};
+    use axum::{Form, Router as AxumRouter};
+    use connector::{
+        AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec,
+        InteractionConfig as ConnInteraction, MockConnectorInstanceFacadeTrait, OAuthGrantType,
+        ProtocolSpec, PullLifecycle, TemplateVecString, TokenExpireAction,
+    };
+    use dataplane::engine::dataplane_drivers::authentication::OAuthTokenRefresher;
+
+    use crate::support::fixtures::plain_secret;
+
+    let token_hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let idp_hits = token_hits.clone();
+    let app = AxumRouter::new()
+        .route(
+            "/oauth/token",
+            post(
+                move |Form(_): Form<std::collections::HashMap<String, String>>| {
+                    let hits = idp_hits.clone();
+                    async move {
+                        let n = hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                        axum::Json(json!({
+                            "access_token": format!("fresh-token-{n}"),
+                            "token_type": "Bearer",
+                            "expires_in": 300
+                        }))
+                    }
+                },
+            ),
+        )
+        .route(
+            "/protected",
+            get(|headers: axum::http::HeaderMap| async move {
+                let auth = headers
+                    .get(axum::http::header::AUTHORIZATION)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or_default();
+                if auth == "Bearer fresh-token-1" {
+                    let mut resp_headers = axum::http::HeaderMap::new();
+                    resp_headers.append(
+                        axum::http::header::SET_COOKIE,
+                        "a=1; Path=/".parse().unwrap(),
+                    );
+                    resp_headers.append(
+                        axum::http::header::SET_COOKIE,
+                        "b=2; Path=/".parse().unwrap(),
+                    );
+                    (StatusCode::OK, resp_headers, "ok").into_response()
+                } else {
+                    (StatusCode::UNAUTHORIZED, "revoked").into_response()
+                }
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+
+    let conn_urn = Urn::from_str("urn:connector-instance:proxy-oauth-401").unwrap();
+    let now = u64::try_from(chrono::Utc::now().timestamp()).unwrap();
+    let mut dto = build_transfer_dto(
+        TransferRole::Provider,
+        InteractionMode::Pull,
+        authed_ingress(),
+        DataplaneProxyEgress::HttpProxy {
+            path: format!("http://{addr}/protected"),
+            token_type: None,
+            token: None,
+        },
+        Some(DataplaneRuntime {
+            auth: ResolvedAuthCredentials::OAuth2 {
+                access_token: "revoked-early-token".to_string(),
+                token_type: "Bearer".to_string(),
+                expires_at: Some(now + 600),
+                refresh_token: Some("rt-1".to_string()),
+            },
+            subscription: serde_json::Value::Null,
+            unsubscription: serde_json::Value::Null,
+            delivery_policy: DeliveryPolicy::default(),
+        }),
+    );
+    dto.inner.connector_instance_id = Some(conn_urn.to_string());
+
+    let shared_dto = Arc::new(Mutex::new(dto));
+    let mut svc = MockDataplaneTransferServiceTrait::new();
+    let get_dto = shared_dto.clone();
+    svc.expect_get_one()
+        .returning(move |_, _| Ok(get_dto.lock().unwrap().clone()));
+    let edit_dto = shared_dto.clone();
+    svc.expect_edit().returning(move |_, _, cmd| {
+        let mut g = edit_dto.lock().unwrap();
+        if let Some(fc) = &cmd.flow_control {
+            g.inner.flow_control = Some(fc.clone());
+        }
+        Ok(g.clone())
+    });
+    let svc = Arc::new(svc);
+
+    let connector = ConnectorInstanceDto {
+        id: conn_urn,
+        user_id: "tenant-1".to_string(),
+        metadata: ConnectorMetadata {
+            name: Some("oauth-401".into()),
+            author: None,
+            description: None,
+            version: Some("1.0".into()),
+            created_at: None,
+        },
+        authentication_config: AuthenticationConfig::OAuth2 {
+            grant_type: OAuthGrantType::ClientCredentials,
+            token_url: format!("http://{addr}/oauth/token"),
+            client_id: "c1".to_string(),
+            client_secret: plain_secret("s1"),
+            scopes: TemplateVecString::Value(vec![]),
+            on_token_expire: TokenExpireAction::RefreshOrRefetch,
+        },
+        interaction: ConnInteraction::Pull(PullLifecycle {
+            lifetime: Default::default(),
+            max_retries: None,
+            data_access: ProtocolSpec::Http(HttpSpec {
+                url_template: format!("http://{addr}/protected"),
+                method: TemplateVecString::Value(vec!["GET".into()]),
+                headers: None,
+                body_template: None,
+            }),
+        }),
+        distribution_id: Urn::from_str("urn:distribution:1").unwrap(),
+    };
+    let mut conn_facade = MockConnectorInstanceFacadeTrait::new();
+    conn_facade
+        .expect_get_instance_by_id()
+        .returning(move |_| Ok(Some(connector.clone())));
+
+    let refresher = Arc::new(
+        OAuthTokenRefresher::new(svc.clone(), Arc::new(conn_facade))
+            .with_allow_private_egress(true),
+    );
+    let repo = mock_repo_recording_events(Arc::new(Mutex::new(Vec::new())));
+    let (sig_tx, mut sig_rx) = DataplaneSignalSender::open(4);
+    let router = HttpDataProxy::new(svc, repo)
+        .with_allow_private_egress(true)
+        .with_oauth_refresher(refresher)
+        .with_signals(sig_tx)
+        .router();
+
+    let res = router
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{DP_ID}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(
+        sig_rx.try_recv().is_err(),
+        "recovered 401 refresh must not emit Failed signal"
+    );
+    assert_eq!(token_hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+    let cookies: Vec<&str> = res
+        .headers()
+        .get_all(axum::http::header::SET_COOKIE)
+        .iter()
+        .map(|v| v.to_str().unwrap())
+        .collect();
+    assert_eq!(cookies, vec!["a=1; Path=/", "b=2; Path=/"]);
+}

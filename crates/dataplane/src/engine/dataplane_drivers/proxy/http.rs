@@ -134,9 +134,9 @@ impl HttpProxyDriver {
                 if idx > 0 {
                     url.push('&');
                 }
-                url.push_str(k);
+                url.push_str(&urlencoding::encode(k));
                 url.push('=');
-                url.push_str(v);
+                url.push_str(&urlencoding::encode(v));
             }
             Some(url)
         };

@@ -21,3 +21,6 @@ pub mod bearer_token;
 pub mod no_auth;
 pub mod no_op;
 pub mod oauth;
+pub mod refresher;
+
+pub use refresher::OAuthTokenRefresher;

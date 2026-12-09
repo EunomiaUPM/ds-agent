@@ -121,6 +121,7 @@ impl DataplaneModule {
         let ctx = &self.ctx;
         HttpDataProxy::new(ctx.transfer_svc.clone(), ctx.repo.clone())
             .with_keystore(ctx.keystore_lookup.clone())
+            .with_oauth_refresher(ctx.oauth_refresher.clone())
             .with_accept_invalid_certs(self.proxy_accept_invalid_certs)
             .with_allow_private_egress(self.proxy_allow_private_egress)
             .with_signals(ctx.signals.clone())

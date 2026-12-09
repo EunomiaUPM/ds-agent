@@ -188,6 +188,13 @@ where
         self.inner.set_main(key, id, model).await
     }
 
+    async fn delete_main(&self, key: &str) -> Outcome<()> {
+        if let Ok(mut guard) = self.state.write() {
+            guard.main_index.remove(key);
+        }
+        self.inner.delete_main(key).await
+    }
+
     async fn get_collection(
         &self,
         limit: Option<u64>,

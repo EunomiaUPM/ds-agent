@@ -23,9 +23,13 @@ use crate::engine::dataplane_manager::dataplane_runtime::{
 use crate::errors::DataplaneError;
 use common::config::services::traits::TransferConfigTrait;
 use common::ssrf::SsrfSafeClient;
-use connector::{AuthenticationConfig, OAuthGrantType, TemplateVecString, TokenExpireAction};
+use connector::{
+    template_runtime_secret_regex, AuthenticationConfig, ConnectorInstanceDto, KeystoreLookup,
+    OAuthGrantType, TemplateVecString, TokenExpireAction,
+};
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use ymir_core::client::ClientTrait;
 use ymir_core::errors::Outcome;
@@ -40,10 +44,66 @@ struct TokenResponse {
     refresh_token: Option<String>,
 }
 
-#[derive(Debug)]
-pub struct OauthAuthenticator;
+#[derive(Default, Clone)]
+pub struct OauthAuthenticator {
+    keystore: Option<Arc<dyn KeystoreLookup>>,
+}
+
+impl std::fmt::Debug for OauthAuthenticator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OauthAuthenticator")
+            .field("keystore", &self.keystore.is_some())
+            .finish()
+    }
+}
 
 impl OauthAuthenticator {
+    /// Proactive refresh window in seconds before `expires_at`.
+    pub const EXPIRY_BUFFER_SECS: u64 = 30;
+
+    pub fn new(keystore: Option<Arc<dyn KeystoreLookup>>) -> Self {
+        Self { keystore }
+    }
+
+    async fn resolve_secret_placeholders(
+        &self,
+        raw: String,
+        user_id: &str,
+        field: &str,
+    ) -> Outcome<String> {
+        let re = template_runtime_secret_regex();
+        if !re.is_match(&raw) {
+            return Ok(raw);
+        }
+        let Some(ks) = &self.keystore else {
+            return Err(DataplaneError::UnresolvedRuntimePlaceholder {
+                operation: "oauth2_authenticate".to_string(),
+                field: field.to_string(),
+                placeholder: raw,
+            }
+            .into());
+        };
+        let mut resolved = raw.clone();
+        for cap in re.captures_iter(&raw) {
+            let full = &cap[0];
+            let path = &cap[1];
+            let Some(val) = ks.get_secret(user_id, path).await else {
+                return Err(DataplaneError::UnresolvedRuntimePlaceholder {
+                    operation: "oauth2_authenticate".to_string(),
+                    field: field.to_string(),
+                    placeholder: full.to_string(),
+                }
+                .into());
+            };
+            let secret_str = match val {
+                serde_json::Value::String(s) => s,
+                other => other.to_string(),
+            };
+            resolved = resolved.replace(full, &secret_str);
+        }
+        Ok(resolved)
+    }
+
     /// POST to `token_url` with the given form fields and deserialize the response.
     async fn post_token(
         client: &SsrfSafeClient,
@@ -83,8 +143,11 @@ impl OauthAuthenticator {
     }
 
     /// Full grant flow: dispatches on `grant_type` to build the right form body.
+    #[allow(clippy::too_many_arguments)]
     async fn fetch_grant(
+        &self,
         client: &SsrfSafeClient,
+        user_id: &str,
         grant_type: &OAuthGrantType,
         token_url: &str,
         client_id: &str,
@@ -105,7 +168,10 @@ impl OauthAuthenticator {
                 Self::post_token(client, token_url, &params).await
             }
             OAuthGrantType::Password { username, password } => {
-                let resolved_password = password.resolve().await?;
+                let raw_password = password.resolve().await?;
+                let resolved_password = self
+                    .resolve_secret_placeholders(raw_password, user_id, "grantType.password")
+                    .await?;
                 let mut params = vec![
                     ("grant_type", "password"),
                     ("client_id", client_id),
@@ -149,9 +215,6 @@ impl OauthAuthenticator {
         match scopes {
             TemplateVecString::Value(v) => v,
             TemplateVecString::Template(t) => {
-                // Scopes arrived as an unresolved template — parameter resolution did not run
-                // before authentication. OAuth proceeds with no scopes; the resulting token may
-                // have incorrect permissions.
                 tracing::warn!(template = %t, "OAuth2 scopes contain an unresolved template; proceeding with empty scopes");
                 vec![]
             }
@@ -166,31 +229,16 @@ impl OauthAuthenticator {
                 .map(|now| now.as_secs() + secs)
         })
     }
-}
 
-#[async_trait::async_trait]
-impl DriverAuthenticatorTrait for OauthAuthenticator {
-    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "data-endpoint"))]
-    async fn authenticate(&self, context: &DataplaneContext) -> Outcome<DataplaneContext> {
-        // Skip re-auth when the current token is still valid within a 30-second buffer.
-        if let Some(runtime) = context.runtime() {
-            if let ResolvedAuthCredentials::OAuth2 { expires_at, .. } = &runtime.auth {
-                let now = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .ok()
-                    .map(|d| d.as_secs())
-                    .unwrap_or(0);
-                const EXPIRY_BUFFER_SECS: u64 = 30;
-                if expires_at.is_some_and(|exp| exp > now + EXPIRY_BUFFER_SECS) {
-                    return Ok(context.clone());
-                }
-            }
-        }
-
-        let connector = context
-            .connector_instance()
-            .ok_or(DataplaneError::ConnectorNotAvailable)?;
-
+    /// Obtains or refreshes OAuth2 credentials for `connector`, preserving `existing_refresh`
+    /// when the IdP does not rotate refresh tokens on `grant_type=refresh_token`.
+    pub async fn obtain_credentials(
+        &self,
+        connector: &ConnectorInstanceDto,
+        existing_auth: Option<&ResolvedAuthCredentials>,
+        allow_private_egress: bool,
+        accept_invalid_certs: bool,
+    ) -> Outcome<ResolvedAuthCredentials> {
         let AuthenticationConfig::OAuth2 {
             grant_type,
             token_url,
@@ -206,62 +254,102 @@ impl DriverAuthenticatorTrait for OauthAuthenticator {
             .into());
         };
 
-        let secret = client_secret.resolve().await?;
+        let raw_secret = client_secret.resolve().await?;
+        let secret = self
+            .resolve_secret_placeholders(raw_secret, &connector.user_id, "clientSecret")
+            .await?;
         let scopes_vec = Self::resolve_scopes(scopes);
 
-        // If the policy is RefreshOrRefetch and we have a previous refresh_token, try it first.
-        let existing_refresh = context.runtime().and_then(|r| match &r.auth {
+        let existing_refresh = existing_auth.and_then(|auth| match auth {
             ResolvedAuthCredentials::OAuth2 { refresh_token, .. } => {
                 refresh_token.as_deref().map(str::to_string)
             }
             _ => None,
         });
 
-        let cfg = context.config();
         let client = SsrfSafeClient::new(
-            cfg.proxy_allow_private_egress(),
-            cfg.proxy_accept_invalid_certs(),
+            allow_private_egress,
+            accept_invalid_certs,
             Duration::from_secs(15),
         );
 
-        let response = match (&on_token_expire, existing_refresh) {
+        let (response, preserved_refresh) = match (&on_token_expire, existing_refresh) {
             (TokenExpireAction::RefreshOrRefetch, Some(rt)) => {
                 match Self::fetch_refresh(&client, &token_url, &client_id, &secret, &rt).await {
-                    Ok(r) => Ok(r),
-                    Err(_) => {
-                        Self::fetch_grant(
+                    Ok(r) => (r, Some(rt)),
+                    Err(_) => (
+                        self.fetch_grant(
                             &client,
+                            &connector.user_id,
                             &grant_type,
                             &token_url,
                             &client_id,
                             &secret,
                             &scopes_vec,
                         )
-                        .await
-                    }
+                        .await?,
+                        None,
+                    ),
                 }
             }
-            _ => {
-                Self::fetch_grant(
+            _ => (
+                self.fetch_grant(
                     &client,
+                    &connector.user_id,
                     &grant_type,
                     &token_url,
                     &client_id,
                     &secret,
                     &scopes_vec,
                 )
-                .await
+                .await?,
+                None,
+            ),
+        };
+
+        Ok(ResolvedAuthCredentials::OAuth2 {
+            access_token: response.access_token,
+            token_type: response.token_type,
+            expires_at: Self::expires_at_from(response.expires_in),
+            refresh_token: response.refresh_token.or(preserved_refresh),
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl DriverAuthenticatorTrait for OauthAuthenticator {
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "data-endpoint"))]
+    async fn authenticate(&self, context: &DataplaneContext) -> Outcome<DataplaneContext> {
+        if let Some(runtime) = context.runtime() {
+            if let ResolvedAuthCredentials::OAuth2 { expires_at, .. } = &runtime.auth {
+                let now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .ok()
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                if expires_at.is_some_and(|exp| exp > now + Self::EXPIRY_BUFFER_SECS) {
+                    return Ok(context.clone());
+                }
             }
-        }?;
+        }
+
+        let connector = context
+            .connector_instance()
+            .ok_or(DataplaneError::ConnectorNotAvailable)?;
+        let cfg = context.config();
+        let existing_auth = context.runtime().map(|r| &r.auth);
+        let auth = self
+            .obtain_credentials(
+                connector,
+                existing_auth,
+                cfg.proxy_allow_private_egress(),
+                cfg.proxy_accept_invalid_certs(),
+            )
+            .await?;
 
         let mut ctx = context.clone();
         ctx.set_runtime(DataplaneRuntime {
-            auth: ResolvedAuthCredentials::OAuth2 {
-                access_token: response.access_token,
-                token_type: response.token_type,
-                expires_at: Self::expires_at_from(response.expires_in),
-                refresh_token: response.refresh_token,
-            },
+            auth,
             ..context.runtime().cloned().unwrap_or_default()
         });
         Ok(ctx)

@@ -79,16 +79,15 @@ impl CatalogCacheFactory {
         match config.cache_config().cache_type {
             CacheType::Redis => {
                 let connection = ::redis::Client::open(config.get_full_cache_url()?)
-                    .map_err(|e| Errors::crazy("Error creating Redis client", Some(Box::new(e))))?
+                    .map_err(|e| Errors::crazy("Error creating Redis client").with_source(e))?
                     .get_multiplexed_async_connection()
                     .await
-                    .map_err(|e| Errors::crazy("Redis connection failed", Some(Box::new(e))))?;
+                    .map_err(|e| Errors::crazy("Redis connection failed").with_source(e))?;
                 Ok(std::sync::Arc::new(RedisCatalogCache::new(connection)))
             }
             CacheType::Noop => Ok(std::sync::Arc::new(NoopCatalogCache)),
             ref other => Err(Errors::crazy(
                 format!("cache type {other:?} is not supported by the catalog agent"),
-                None,
             )),
         }
     }

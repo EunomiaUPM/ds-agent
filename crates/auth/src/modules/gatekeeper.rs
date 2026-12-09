@@ -181,7 +181,7 @@ pub trait GateKeeperModule:
             self.token_cache().and_then(|c| c.get_authorized(&token_hash))
         {
             if !need.covered_by(&granted) {
-                return Err(Errors::missing_resource(&grant_id, "access not granted", None));
+                return Err(Errors::missing_resource(&grant_id, "access not granted"));
             }
             return Ok(peer);
         }
@@ -202,7 +202,7 @@ pub trait GateKeeperModule:
             cache.put_authorized(token_hash, &grant, peer.clone(), granted.clone());
         }
         if !need.covered_by(&granted) {
-            return Err(Errors::missing_resource(&grant.id, "access not granted", None));
+            return Err(Errors::missing_resource(&grant.id, "access not granted"));
         }
         Ok(peer)
     }
@@ -370,7 +370,6 @@ pub trait GateKeeperModule:
             return Err(Errors::missing_resource(
                 managing_id,
                 "grant not found",
-                None,
             ));
         }
         Ok(grant)
@@ -394,7 +393,7 @@ pub trait GateKeeperModule:
         )?;
 
         if grant.status != GrantStatus::Approved {
-            return Err(Errors::security("Grant is not approved", None));
+            return Err(Errors::security("Grant is not approved"));
         }
 
         let now = Utc::now();
@@ -412,7 +411,6 @@ pub trait GateKeeperModule:
             self.gate_event(&grant, "finalized").await;
             return Err(Errors::security(
                 "Grant has reached its maximum lifetime",
-                None,
             ));
         }
 
@@ -429,7 +427,7 @@ pub trait GateKeeperModule:
             .rotate_final(&grant.id, expected_managing_hash, rotation)
             .await?;
         if !rotated {
-            return Err(Errors::security("Token was rotated concurrently", None));
+            return Err(Errors::security("Token was rotated concurrently"));
         }
         if let Some(cache) = self.token_cache() {
             cache.invalidate_grant(&grant.id);
@@ -506,7 +504,7 @@ pub trait GateKeeperModule:
             .get_latest_by_grant(&grant.id)
             .await?;
         if verification.status != VerificationStatus::Verified {
-            return Err(Errors::security("The presentation is not verified", None));
+            return Err(Errors::security("The presentation is not verified"));
         }
         let holder = require_field(verification.holder.as_ref(), "holder")?.to_string();
         let first = match grant.status {
@@ -514,7 +512,7 @@ pub trait GateKeeperModule:
             GrantStatus::Approved if grant.participant_id.as_deref() == Some(holder.as_str()) => {
                 false
             }
-            _ => return Err(Errors::security("The grant cannot be continued", None)),
+            _ => return Err(Errors::security("The grant cannot be continued")),
         };
         let resource_req = self.grant_requested(&mut grant).await?;
 
@@ -570,7 +568,7 @@ pub trait GateKeeperModule:
 
         let mut grant = self.repo().recv_grant().get_by_id(&interaction.grant_id).await?;
         if grant.status != GrantStatus::Approved {
-            return Err(Errors::security("Only an approved grant can be modified", None));
+            return Err(Errors::security("Only an approved grant can be modified"));
         }
 
         let mut resource_req = self.repo().resource_req().get_by_id(&grant.id).await?;

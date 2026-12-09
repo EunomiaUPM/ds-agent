@@ -190,7 +190,7 @@ impl AdminDocument {
     }
 
     fn malformed(reason: &str) -> Errors {
-        Errors::format(BadFormat::Received, reason.to_string(), None)
+        Errors::format(BadFormat::Received, reason.to_string())
     }
 
     const CLASSES: [(&'static str, &'static str); 14] = [

@@ -218,7 +218,7 @@ pub trait VcRequesterModule:
     async fn get_vc_request(&self, id: &str) -> Outcome<grant::Model> {
         let grant = self.repo().sent_grant().get_by_id(id).await?;
         if grant.kind != GrantKind::CredentialRequest {
-            return Err(Errors::missing_resource(id, "VC request not found", None));
+            return Err(Errors::missing_resource(id, "VC request not found"));
         }
         Ok(grant)
     }

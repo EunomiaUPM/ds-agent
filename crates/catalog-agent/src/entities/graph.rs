@@ -74,7 +74,6 @@ impl ResourceGraph {
             _ => Err(Errors::format(
                 BadFormat::Received,
                 "a resource description must be a JSON-LD node object",
-                None,
             )),
         }
     }

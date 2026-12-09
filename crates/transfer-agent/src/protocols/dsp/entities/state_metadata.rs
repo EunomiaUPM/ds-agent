@@ -42,7 +42,7 @@ impl FromStr for TransferDSPStateAttribute {
             "ON_REQUEST" => Ok(Self::OnRequest),
             "BY_PROVIDER" => Ok(Self::ByProvider),
             "BY_CONSUMER" => Ok(Self::ByConsumer),
-            _ => Err(Errors::parse("State Attribute not recognized", None)),
+            _ => Err(Errors::parse("State Attribute not recognized")),
         }
     }
 }

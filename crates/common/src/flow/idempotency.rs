@@ -108,7 +108,7 @@ impl InMemoryIdempotencyStore {
     fn lock(&self) -> Outcome<std::sync::MutexGuard<'_, HashMap<String, IdempotencyRecord>>> {
         self.records
             .lock()
-            .map_err(|_| Errors::crazy("idempotency store mutex is poisoned", None))
+            .map_err(|_| Errors::crazy("idempotency store mutex is poisoned"))
     }
 }
 

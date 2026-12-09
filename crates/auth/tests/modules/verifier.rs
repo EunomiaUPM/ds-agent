@@ -88,7 +88,7 @@ async fn rejected_presentation_finishes_the_interaction_with_failure() {
     opened(&mut d);
     d.verifier
         .expect_verify_all()
-        .returning(|_, _| Err(Errors::unauthorized("expired credential", None)));
+        .returning(|_, _| Err(Errors::unauthorized("expired credential")));
     d.repos
         .recv_verification
         .expect_update()

@@ -65,7 +65,6 @@ impl FromStr for NegotiationRole {
             "consumer" => Ok(Self::Consumer),
             _ => Err(Errors::parse(
                 format!("negotiation role not recognized: {s}"),
-                None,
             )),
         }
     }

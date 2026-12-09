@@ -100,7 +100,6 @@ impl FlowTrait for NegotiationDspFlow {
             }
             other => Err(Errors::crazy(
                 format!("{other} is not an inbound message"),
-                None,
             )),
         }
     }

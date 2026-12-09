@@ -142,7 +142,7 @@ async fn invalid_grant_request_is_answered_with_an_error() {
     let mut d = Doubles::default();
     d.gatekeeper
         .expect_validate_grant_req()
-        .returning(|_, _| Err(Errors::unauthorized("bad signature", None)));
+        .returning(|_, _| Err(Errors::unauthorized("bad signature")));
 
     let response = d
         .core()
@@ -263,7 +263,7 @@ async fn unknown_continuation_is_rejected() {
     d.repos
         .recv_interaction
         .expect_get_by_continuation_id()
-        .returning(|id| Err(Errors::missing_resource(id, "unknown continuation", None)));
+        .returning(|id| Err(Errors::missing_resource(id, "unknown continuation")));
 
     let response = d
         .core()
@@ -364,7 +364,7 @@ async fn unknown_token_is_rejected() {
     d.repos
         .recv_grant
         .expect_get_valid_by_final_hash()
-        .returning(|_, _| Err(Errors::missing_resource("token", "no approved grant", None)));
+        .returning(|_, _| Err(Errors::missing_resource("token", "no approved grant")));
 
     let result = d.core().verify_token("forged").await;
 

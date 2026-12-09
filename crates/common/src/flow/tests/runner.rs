@@ -260,11 +260,11 @@ async fn commit_hooks_only_run_on_commit() {
 #[test]
 fn ymir_errors_map_to_flow_errors() {
     let missing: FlowError =
-        ymir_core::errors::Errors::missing_resource("x", "process not found", None).into();
+        ymir_core::errors::Errors::missing_resource("x", "process not found").into();
     assert_eq!(missing.status(), 404);
-    let parse: FlowError = ymir_core::errors::Errors::parse("bad", None).into();
+    let parse: FlowError = ymir_core::errors::Errors::parse("bad").into();
     assert_eq!(parse.status(), 400);
-    let db: FlowError = ymir_core::errors::Errors::db("down", None).into();
+    let db: FlowError = ymir_core::errors::Errors::db("down").into();
     assert_eq!(db.status(), 500);
     assert_eq!(db.reasons(), vec!["internal error"]);
 }
@@ -275,11 +275,9 @@ fn peer_failures_map_to_bad_gateway() {
     let refused = ymir_core::errors::Errors::petition(
         "http://peer/transfers/request",
         "POST",
-        Some(axum::http::StatusCode::BAD_REQUEST),
         ymir_core::errors::PetitionFailure::HttpStatus(axum::http::StatusCode::BAD_REQUEST),
         "code: is required",
-        None,
-    );
+    ).with_http_code(axum::http::StatusCode::BAD_REQUEST);
     let err: FlowError = refused.into();
     assert_eq!(err.status(), 502);
     assert_eq!(err.reasons(), vec!["peer answered 400: code: is required"]);

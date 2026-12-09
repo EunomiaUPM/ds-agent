@@ -272,12 +272,12 @@ impl ProxyHttpClient {
         let _host_permit = host_sem
             .acquire()
             .await
-            .map_err(|_| Errors::crazy("Proxy per-host semaphore closed", None))?;
+            .map_err(|_| Errors::crazy("Proxy per-host semaphore closed"))?;
         let _global_permit = self
             .global_limiter
             .acquire()
             .await
-            .map_err(|_| Errors::crazy("Proxy global semaphore closed", None))?;
+            .map_err(|_| Errors::crazy("Proxy global semaphore closed"))?;
         HttpProxyDriver::forward_owned_reqwest(
             &self.client,
             method,

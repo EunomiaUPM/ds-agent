@@ -90,7 +90,6 @@ impl GnapGateKeeperService {
             Errors::format(
                 BadFormat::Received,
                 "Petition malformed, interact field expected",
-                None,
             )
         })?;
 
@@ -98,7 +97,6 @@ impl GnapGateKeeperService {
             return Err(Errors::format(
                 BadFormat::Received,
                 "Expected interact method oid4vp",
-                None,
             ));
         }
 
@@ -106,7 +104,6 @@ impl GnapGateKeeperService {
             Errors::format(
                 BadFormat::Received,
                 "Petition malformed. Expected inclusion of finish indicator in request",
-                None,
             )
         })?;
 
@@ -114,7 +111,6 @@ impl GnapGateKeeperService {
             FinishMethod::Other(other) => {
                 return Err(Errors::not_impl(
                     format!("Interact method {other} not supported"),
-                    None,
                 ))
             }
             supported => supported,
@@ -124,14 +120,12 @@ impl GnapGateKeeperService {
             Errors::format(
                 BadFormat::Received,
                 "Petition malformed. Expected inclusion of a callback uri in request",
-                None,
             )
         })?;
 
         if let Some(HashMethod::Other(other)) = &finish.hash_method {
             return Err(Errors::not_impl(
                 format!("Unsupported hash method {other}"),
-                None,
             ));
         }
 
@@ -216,7 +210,6 @@ impl GateKeeperTrait for GnapGateKeeperService {
             Errors::format(
                 BadFormat::Received,
                 "Missing field class_id (used for nick) in the petition",
-                None,
             )
         })?;
 
@@ -242,12 +235,11 @@ impl GateKeeperTrait for GnapGateKeeperService {
                 return Err(Errors::format(
                     BadFormat::Received,
                     "Unable to issue credentials, just tokens",
-                    None,
                 ))
             }
         };
         if access_req.access.is_empty() {
-            return Err(Errors::format(BadFormat::Received, "Empty access", None));
+            return Err(Errors::format(BadFormat::Received, "Empty access"));
         }
 
         Ok(resource_req::Model {
@@ -316,7 +308,6 @@ impl GateKeeperTrait for GnapGateKeeperService {
             other => {
                 return Err(Errors::not_impl(
                     format!("Proof method {other} not implemented"),
-                    None,
                 ))
             }
         }
@@ -371,7 +362,6 @@ impl GateKeeperTrait for GnapGateKeeperService {
                     "Interact reference '{}' does not match '{}'",
                     continue_req.interact_ref, interaction.interact_ref,
                 ),
-                None,
             ));
         }
 
@@ -382,7 +372,6 @@ impl GateKeeperTrait for GnapGateKeeperService {
                     "Token '{}' does not match '{}'",
                     token, interaction.continuation_token
                 ),
-                None,
             ));
         }
         Ok(())
@@ -405,12 +394,12 @@ impl GateKeeperTrait for GnapGateKeeperService {
         )?;
 
         if extract_gnap_token(headers)? != interaction.continuation_token {
-            return Err(Errors::security("Continuation token does not match", None));
+            return Err(Errors::security("Continuation token does not match"));
         }
 
         let modify: ModifyRequest = serde_json::from_slice(payload)?;
         if modify.access_token.access.is_empty() {
-            return Err(Errors::format(BadFormat::Received, "Empty access", None));
+            return Err(Errors::format(BadFormat::Received, "Empty access"));
         }
         Ok(modify)
     }
@@ -504,14 +493,13 @@ impl GateKeeperTrait for GnapGateKeeperService {
             _ => {
                 return Err(Errors::security(
                     "Grant can no longer rotate its token",
-                    None,
                 ))
             }
         };
         let managing_id = grant
             .managing_id
             .as_deref()
-            .ok_or_else(|| Errors::security("Grant has no token management", None))?;
+            .ok_or_else(|| Errors::security("Grant has no token management"))?;
         Ok(self.new_tokens(managing_id, managing_expires_at, now))
     }
 
@@ -528,7 +516,7 @@ impl GateKeeperTrait for GnapGateKeeperService {
         let managing_id = grant
             .managing_id
             .as_deref()
-            .ok_or_else(|| Errors::security("Grant has no token management", None))?;
+            .ok_or_else(|| Errors::security("Grant has no token management"))?;
         let key_source = Self::key_source(interaction)?;
         HttpSig::verify(
             headers,
@@ -540,7 +528,7 @@ impl GateKeeperTrait for GnapGateKeeperService {
 
         let token = extract_gnap_token(headers)?;
         if grant.managing_token_hash.as_deref() != Some(hash_token(&token).as_str()) {
-            return Err(Errors::security("Managing token does not match", None));
+            return Err(Errors::security("Managing token does not match"));
         }
         Ok(())
     }

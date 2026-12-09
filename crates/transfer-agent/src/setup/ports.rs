@@ -157,7 +157,6 @@ impl TransferPorts {
                 Errors::missing_resource(
                     distribution_id.to_string(),
                     format!("distribution {distribution_id} has no connector to serve it"),
-                    None,
                 )
             })
     }

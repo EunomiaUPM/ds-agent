@@ -77,7 +77,6 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
                 .ok_or_else(|| {
                     Errors::crazy(
                         "Dataplane_address required for consumer pull start post",
-                        None,
                     )
                 })?;
             let cmd = DataplaneCommand::SetConfiguring((continuation, dataplane));

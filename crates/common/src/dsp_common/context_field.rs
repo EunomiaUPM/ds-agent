@@ -53,7 +53,6 @@ impl ContextField {
             Err(Errors::format(
                 BadFormat::Received,
                 "Invalid @context value",
-                None,
             ))
         }
     }

@@ -69,7 +69,7 @@ impl TransferDspRaw {
         let body = axum::body::to_bytes(body, Self::MAX_BODY_BYTES)
             .await
             .map_err(|_| {
-                Errors::format(BadFormat::Received, "failed to read request body", None)
+                Errors::format(BadFormat::Received, "failed to read request body")
             })?;
         let supplied_idempotency_key = parts
             .headers
@@ -108,7 +108,7 @@ impl TransferDspParsed {
         route: &TransferDSPMessageType,
     ) -> Outcome<Self> {
         let json = serde_json::from_slice(&raw.body).map_err(|e| {
-            Errors::format(BadFormat::Received, format!("body is not JSON: {e}"), None)
+            Errors::format(BadFormat::Received, format!("body is not JSON: {e}"))
         })?;
         Ok(Self {
             raw,
@@ -259,7 +259,6 @@ impl TransferDspDomain {
             TransferContextProcessSlot::Existing(p) => Ok(p.id().as_urn().clone()),
             TransferContextProcessSlot::New { .. } => Err(Errors::crazy(
                 "the process is not stored yet",
-                None,
             )),
         }
     }

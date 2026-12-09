@@ -45,7 +45,7 @@ impl WellKnownRPCService {
             .mates_facade
             .get_mate_by_id(&UserInfo::system(), mate_id.to_string())
             .await
-            .map_err(|e| Errors::missing_resource(mate_id, "Mate not found", Some(Box::new(e))))?;
+            .map_err(|e| Errors::missing_resource(mate_id, "Mate not found").with_source(e))?;
         Ok(participant.base_url)
     }
 }
@@ -86,7 +86,7 @@ impl WellKnownRPCTrait for WellKnownRPCService {
             .iter()
             .find(|p| p.version == DSP_CURRENT_VERSION);
         if current.is_none() {
-            return Err(Errors::parse("Could not find protocol version", None));
+            return Err(Errors::parse("Could not find protocol version"));
         }
         let current = current.unwrap();
         let path = format!("{}{}", base_url, current.path);

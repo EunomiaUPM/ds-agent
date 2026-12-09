@@ -71,7 +71,6 @@ impl NegotiationProcess {
             Errors::format(
                 BadFormat::Received,
                 format!("stored negotiation id is not a URN: {e}"),
-                None,
             )
         })
     }

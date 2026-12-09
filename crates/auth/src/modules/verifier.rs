@@ -62,7 +62,7 @@ pub trait VerifierModule:
             (None, refusal) => {
                 verification.ended_at = Some(Utc::now());
                 verification.status = VerificationStatus::Refused;
-                Err(refusal.unwrap_or_else(|| Errors::forbidden("no presentation", None)))
+                Err(refusal.unwrap_or_else(|| Errors::forbidden("no presentation")))
             }
         };
 

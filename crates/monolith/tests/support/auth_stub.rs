@@ -91,7 +91,6 @@ impl MatesFacadeTrait for StubAuth {
             Err(Errors::missing_resource(
                 mate_id,
                 "unknown participant",
-                None,
             ))
         }
     }
@@ -131,7 +130,7 @@ impl GrantsFacadeTrait for StubAuth {
                 visibility: Visibility::Public,
             })
         } else {
-            Err(Errors::unauthorized("unknown peer token", None))
+            Err(Errors::unauthorized("unknown peer token"))
         }
     }
 
@@ -152,7 +151,6 @@ impl GrantsFacadeTrait for StubAuth {
             Err(Errors::missing_resource(
                 participant_id,
                 "unknown peer",
-                None,
             ))
         }
     }
@@ -187,7 +185,7 @@ pub struct OwnerValidator {
 impl OauthTokenValidatorTrait for OwnerValidator {
     async fn validate_token<'a>(&self, token: Option<&'a str>) -> Outcome<UserInfo> {
         if token != Some("owner") {
-            return Err(Errors::unauthorized("invalid token", None));
+            return Err(Errors::unauthorized("invalid token"));
         }
         Ok(UserInfo::new(
             self.tenant.clone(),

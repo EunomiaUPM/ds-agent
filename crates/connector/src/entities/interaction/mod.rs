@@ -83,7 +83,6 @@ impl InteractionConfig {
                     format!(
                         "interaction maxRetries ({retries}) exceeds maximum allowed ({MAX_INTERACTION_RETRIES})"
                     ),
-                    None,
                 ));
             }
         }
@@ -92,7 +91,6 @@ impl InteractionConfig {
                 if matches!(lc.data_access, ProtocolSpec::Kafka(_)) {
                     return Err(Errors::validation(
                         "KAFKA protocol is not supported in PULL mode; use PUSH mode (subscribe)",
-                        None,
                     ));
                 }
             }
@@ -100,7 +98,6 @@ impl InteractionConfig {
                 if matches!(lc.unsubscribe, Some(ProtocolSpec::Kafka(_))) {
                     return Err(Errors::validation(
                         "KAFKA push interactions stop the managed consumer automatically; unsubscribe must be null",
-                        None,
                     ));
                 }
             }

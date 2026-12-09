@@ -265,7 +265,7 @@ impl CatalogImportService {
     }
 
     fn bad(reason: impl Into<String>) -> Errors {
-        Errors::format(BadFormat::Received, reason.into(), None)
+        Errors::format(BadFormat::Received, reason.into())
     }
 }
 

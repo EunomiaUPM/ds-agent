@@ -177,7 +177,6 @@ impl ResourceRouter {
             Ok(None) => Errors::missing_resource(
                 "main",
                 format!("the connector has no main {}", state.kind.term()),
-                None,
             )
             .into_response(),
             Err(e) => e.into_response(),
@@ -376,6 +375,6 @@ impl ResourceRouter {
 
     fn urn(id: &str) -> Outcome<Urn> {
         Urn::from_str(id)
-            .map_err(|_| Errors::format(BadFormat::Received, format!("{id} is not a URN"), None))
+            .map_err(|_| Errors::format(BadFormat::Received, format!("{id} is not a URN")))
     }
 }

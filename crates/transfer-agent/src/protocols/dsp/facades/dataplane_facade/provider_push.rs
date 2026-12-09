@@ -50,11 +50,11 @@ impl DataPlaneStrategy for ProviderPushStrategy {
         let TransferContextConnectorRole::ProviderHavingConnector(connector_instance) =
             &ctx.connector_instance
         else {
-            return Err(Errors::crazy("Connector instance should be defined", None));
+            return Err(Errors::crazy("Connector instance should be defined"));
         };
         let data_address: DataplaneAddress = ctx
             .dataplane_address()
-            .ok_or_else(|| Errors::crazy("Data address instance should be defined", None))?;
+            .ok_or_else(|| Errors::crazy("Data address instance should be defined"))?;
         let res = mgr
             .execute_command(DataplaneCommand::SetInit(
                 DataplaneInitCommandTypes::AsProvider {
@@ -72,7 +72,6 @@ impl DataPlaneStrategy for ProviderPushStrategy {
         if !matches!(res, DataplaneCommandResponse::OkWithAddress(_)) {
             return Err(Errors::crazy(
                 "Dataplane SetInit for ProviderPush should return OkWithAddress",
-                None,
             ));
         }
         Ok(())

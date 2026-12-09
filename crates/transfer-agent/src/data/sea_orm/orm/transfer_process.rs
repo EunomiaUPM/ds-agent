@@ -93,7 +93,7 @@ impl ActiveModel {
     pub fn from_cmd(cmd: &NewTransferProcessCommand) -> Outcome<Self> {
         let id = cmd.id.clone().unwrap_or_else(TransferProcessId::generate);
         let owner = cmd.owner.clone().ok_or_else(|| {
-            ymir_core::errors::Errors::crazy("owner must be resolved before reaching the repo", None)
+            ymir_core::errors::Errors::crazy("owner must be resolved before reaching the repo")
         })?;
         let now = chrono::Utc::now();
         // The pids live in the identifiers table too; keeping them here lets a read answer DSP.

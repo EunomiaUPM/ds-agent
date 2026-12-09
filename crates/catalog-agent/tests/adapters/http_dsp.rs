@@ -50,13 +50,13 @@ fn router() -> Router {
         })
     });
     let mut mates = MockMatesFacadeTrait::new();
-    mates.expect_get_mate_by_id().returning(|_, id| Err(Errors::missing_resource(id, "not a mate", None)));
+    mates.expect_get_mate_by_id().returning(|_, id| Err(Errors::missing_resource(id, "not a mate")));
     let app = TestContext::new().grants(grants).mates(mates).build();
     let mut catalog = MockDspCatalogServiceTrait::new();
     catalog.expect_catalog().returning(|_, _| Ok(json!({"@type": "Catalog"})));
     catalog
         .expect_dataset()
-        .returning(|_, _| Err(Errors::missing_resource(DATASET, "dataset not found", None)));
+        .returning(|_, _| Err(Errors::missing_resource(DATASET, "dataset not found")));
     let ctx = Arc::new(DspContext {
         app,
         catalog: Arc::new(catalog),

@@ -47,7 +47,6 @@ impl InboundTransition {
         let TransferContextProcessSlot::Existing(current) = &domain.process else {
             return Err(Errors::crazy(
                 "a state change needs an existing process",
-                None,
             ));
         };
         let fields = &domain.typed.fields;

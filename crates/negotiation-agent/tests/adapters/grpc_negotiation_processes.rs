@@ -203,7 +203,7 @@ async fn domain_errors_map_to_grpc_codes() {
     svc.expect_get_one()
         .returning(|_, id| Err(ResourceError::not_found(id, "negotiation process")));
     svc.expect_delete()
-        .returning(|_, _| Err(Errors::forbidden("read-only", None)));
+        .returning(|_, _| Err(Errors::forbidden("read-only")));
     let g = grpc(svc);
     let err = g
         .get_negotiation_process_by_id(GrpcRequests::owner(by_id(&urn(1))))

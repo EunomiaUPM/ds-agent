@@ -32,7 +32,7 @@ impl OauthTokenValidatorTrait for StubTokenValidator {
         if token == "valid-jwt-token" || token.starts_with("pat_") {
             Ok(UserInfo::new("user-admin-123", None, RolePath::root(), Map::new()))
         } else {
-            Err(Errors::unauthorized("invalid token", None))
+            Err(Errors::unauthorized("invalid token"))
         }
     }
 }

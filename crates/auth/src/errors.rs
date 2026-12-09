@@ -61,6 +61,9 @@ impl DomainError for PeerError {
     fn context(&self) -> Option<&HttpContext> {
         Some(&self.ctx)
     }
+    fn context_mut(&mut self) -> Option<&mut HttpContext> {
+        Some(&mut self.ctx)
+    }
 }
 
 /// `Errors::provider_grant(...)` and `Errors::authority_grant(...)`, with this trait in scope.

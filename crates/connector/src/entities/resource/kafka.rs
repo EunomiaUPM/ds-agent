@@ -154,7 +154,6 @@ impl KafkaSpec {
                     "KAFKA securityProtocol {:?} requires saslMechanism to be set",
                     self.security_protocol
                 ),
-                None,
             ));
         }
         if !self.security_protocol.is_sasl() && self.sasl_mechanism.is_some() {
@@ -163,7 +162,6 @@ impl KafkaSpec {
                     "KAFKA saslMechanism must be omitted when securityProtocol is {:?}",
                     self.security_protocol
                 ),
-                None,
             ));
         }
 
@@ -172,7 +170,6 @@ impl KafkaSpec {
                 if self.security_protocol.is_sasl() {
                     return Err(Errors::validation(
                         "KAFKA with NO_AUTH requires securityProtocol PLAINTEXT or SSL",
-                        None,
                     ));
                 }
             }
@@ -189,7 +186,6 @@ impl KafkaSpec {
                 {
                     return Err(Errors::validation(
                         "KAFKA with BASIC_AUTH requires SASL_PLAINTEXT or SASL_SSL and saslMechanism PLAIN, SCRAM_SHA_256, or SCRAM_SHA_512",
-                        None,
                     ));
                 }
             }
@@ -199,14 +195,12 @@ impl KafkaSpec {
                 {
                     return Err(Errors::validation(
                         "KAFKA with BEARER_TOKEN or OAUTH2 requires SASL_PLAINTEXT or SASL_SSL and saslMechanism OAUTHBEARER",
-                        None,
                     ));
                 }
             }
             AuthenticationConfig::ApiKey { .. } => {
                 return Err(Errors::validation(
                     "API_KEY authentication is not supported for KAFKA protocol; use NO_AUTH, BASIC_AUTH, BEARER_TOKEN, or OAUTH2",
-                    None,
                 ));
             }
         }
@@ -219,7 +213,6 @@ impl KafkaSpec {
                             "KAFKA clientProperties key '{key}' is not allowed; permitted keys: {}",
                             ALLOWED_KAFKA_CLIENT_PROPERTIES.join(", ")
                         ),
-                        None,
                     ));
                 }
             }
@@ -239,7 +232,6 @@ impl KafkaSpec {
                             format!(
                                 "invalid KAFKA broker address '{broker}'; expected 'host:port'"
                             ),
-                            None,
                         ));
                     }
                 }
@@ -248,7 +240,6 @@ impl KafkaSpec {
             _ => {
                 return Err(Errors::validation(
                     "KAFKA brokers list must resolve to at least one 'host:port' entry",
-                    None,
                 ));
             }
         }
@@ -259,7 +250,6 @@ impl KafkaSpec {
                     "invalid KAFKA topic '{}'; must be 1..=249 chars of [a-zA-Z0-9._-] and not '.' or '..'",
                     self.topic
                 ),
-                None,
             ));
         }
 
@@ -267,7 +257,6 @@ impl KafkaSpec {
             if !Self::has_runtime_placeholder(group_id) && group_id.trim().is_empty() {
                 return Err(Errors::validation(
                     "KAFKA groupId cannot be empty when specified",
-                    None,
                 ));
             }
         }
@@ -282,7 +271,6 @@ impl KafkaSpec {
                                 "KAFKA clientProperties key '{key}' is not allowed; permitted keys: {}",
                                 ALLOWED_KAFKA_CLIENT_PROPERTIES.join(", ")
                             ),
-                            None,
                         ));
                     }
                 }
@@ -291,7 +279,6 @@ impl KafkaSpec {
             Some(TemplateMapString::Template(raw)) => {
                 return Err(Errors::validation(
                     format!("unresolved KAFKA clientProperties placeholder '{raw}'"),
-                    None,
                 ));
             }
         }

@@ -46,7 +46,7 @@ impl RemotePublicResolver {
     fn url(&self, urn: &Urn, query: &PublicQuery) -> Outcome<String> {
         let mut url = format!("{}{}/{urn}", self.base, routes::public_refs::PREFIX);
         let encoded = serde_urlencoded::to_string(query)
-            .map_err(|e| Errors::format(BadFormat::Sent, "bad query", Some(Box::new(e))))?;
+            .map_err(|e| Errors::format(BadFormat::Sent, "bad query").with_source(e))?;
         if !encoded.is_empty() {
             url.push('?');
             url.push_str(&encoded);
@@ -102,22 +102,20 @@ impl PublicResolverTrait for RemotePublicResolver {
             Errors::format(
                 BadFormat::Received,
                 "unreadable public reference",
-                Some(Box::new(e)),
-            )
+            ).with_source(e)
         })?;
         if status == 400 {
             let detail = String::from_utf8_lossy(&bytes).to_string();
-            return Err(Errors::format(BadFormat::Received, detail, None));
+            return Err(Errors::format(BadFormat::Received, detail));
         }
         if !(200..300).contains(&status) {
-            return Err(Errors::crazy(format!("{url} answered {status}"), None));
+            return Err(Errors::crazy(format!("{url} answered {status}")));
         }
         let body: Value = serde_json::from_slice(&bytes).map_err(|e| {
             Errors::format(
                 BadFormat::Received,
                 "public reference is not JSON",
-                Some(Box::new(e)),
-            )
+            ).with_source(e)
         })?;
         let mut document =
             PublicDocument::json_ld(body).with_media_type(Self::media_type(&headers));

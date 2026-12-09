@@ -309,7 +309,6 @@ impl OdrlLogicalConstraint {
                 format!(
                     "Exactly one of 'and', 'andSequence', 'or' or 'xone' must be present, found {count}"
                 ),
-                None,
             ))
         } else {
             Ok(())

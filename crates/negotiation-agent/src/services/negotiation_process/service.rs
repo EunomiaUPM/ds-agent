@@ -69,7 +69,7 @@ impl NegotiationProcessService {
         process: NegotiationProcessModel,
     ) -> Outcome<NegotiationProcessView> {
         let process_urn = Urn::from_str(&process.id)
-            .map_err(|e| Errors::format(BadFormat::Received, e.to_string(), None))?;
+            .map_err(|e| Errors::format(BadFormat::Received, e.to_string()))?;
 
         let identifiers: HashMap<String, String> = self
             .identifiers_repo()
@@ -208,7 +208,6 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
             return Err(Errors::format(
                 BadFormat::Received,
                 format!("batch request exceeds the maximum of {MAX_BATCH_IDS} ids"),
-                None,
             ));
         }
         if req.ids.is_empty() {
@@ -269,7 +268,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
             .await?;
 
         let process_urn = Urn::from_str(&created_process.id)
-            .map_err(|e| Errors::parse(format!("Generated ID is not a valid URN: {e}"), None))?;
+            .map_err(|e| Errors::parse(format!("Generated ID is not a valid URN: {e}")))?;
 
         if let Some(identifiers) = &cmd.identifiers {
             for (key, urn_value) in identifiers {
@@ -313,7 +312,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
             .await?;
 
         let process_urn = Urn::from_str(&updated_process.id)
-            .map_err(|e| Errors::parse(format!("Updated ID is not a valid URN: {e}"), None))?;
+            .map_err(|e| Errors::parse(format!("Updated ID is not a valid URN: {e}")))?;
 
         if let Some(identifiers) = &cmd.identifiers {
             for (key, urn_value) in identifiers {
@@ -338,7 +337,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
                 } else {
                     let id_urn_ident = Urn::from_str(identifier_model.unwrap().id.as_str())
                         .map_err(|e| {
-                            Errors::parse(format!("Identifier URN malformed: {e}"), None)
+                            Errors::parse(format!("Identifier URN malformed: {e}"))
                         })?;
                     self.identifiers_repo()
                         .put_identifier(&id_urn_ident, &new_ident_model)

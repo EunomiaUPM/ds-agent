@@ -59,7 +59,7 @@ impl AgentLive {
     }
 
     pub fn validate(&self) -> Outcome<()> {
-        let bad = |why: &str| Err(Errors::format(BadFormat::Received, why.to_string(), None));
+        let bad = |why: &str| Err(Errors::format(BadFormat::Received, why.to_string()));
         if self.class_id.trim().is_empty() {
             return bad("class_id cannot be empty");
         }

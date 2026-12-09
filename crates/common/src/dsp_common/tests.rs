@@ -335,14 +335,14 @@ mod caller {
             .expect_verify_token()
             .returning(|token| match token.as_str() {
                 "good" => Ok(verified()),
-                _ => Err(Errors::unauthorized("bad token", None)),
+                _ => Err(Errors::unauthorized("bad token")),
             });
         let mut mates = MockMatesFacadeTrait::new();
         mates
             .expect_get_mate_by_id()
             .returning(move |_, id| match known_mate {
                 true => Ok(mate()),
-                false => Err(Errors::missing_resource(id, "not a mate", None)),
+                false => Err(Errors::missing_resource(id, "not a mate")),
             });
         PeerAuth::new(Arc::new(grants), Arc::new(mates))
     }

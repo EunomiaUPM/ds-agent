@@ -109,14 +109,13 @@ impl ApplicationConfig {
         } else {
             Err(Errors::parse(
                 format!("config file lacks sections: {}", missing.join(", ")),
-                None,
             ))
         }
     }
 
     fn section<'a, T>(section: Option<&'a T>, name: &str) -> Outcome<&'a T> {
         section
-            .ok_or_else(|| Errors::parse(format!("config file lacks the `{name}` section"), None))
+            .ok_or_else(|| Errors::parse(format!("config file lacks the `{name}` section")))
     }
 
     /// Reads and parses the YAML file; a relative path is resolved from the working directory.
@@ -124,7 +123,7 @@ impl ApplicationConfig {
         debug!("Config file path: {}", env_file);
         let data = read(env_file)?;
         serde_norway::from_str(&data)
-            .map_err(|e| Errors::parse("Unable to parse config file", Some(Box::new(e))))
+            .map_err(|e| Errors::parse("Unable to parse config file").with_source(e))
     }
 }
 

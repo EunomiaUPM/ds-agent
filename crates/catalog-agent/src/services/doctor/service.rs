@@ -58,7 +58,6 @@ impl DoctorServiceTrait for DoctorService {
                         "unknown profile {key}; available: {}",
                         self.ctx.profiles.keys().join(", ")
                     ),
-                    None,
                 )
             })?],
             None => self.ctx.profiles.all(),
@@ -69,7 +68,7 @@ impl DoctorServiceTrait for DoctorService {
             .resource(&OwnerScope::seeing(user), id)
             .await?
             .filter(|(root, _)| root.kind() == kind)
-            .ok_or_else(|| Errors::missing_resource(id.to_string(), format!("{} not found", kind.term()), None))?;
+            .ok_or_else(|| Errors::missing_resource(id.to_string(), format!("{} not found", kind.term())))?;
         let checked = if deep {
             set.ids()
         } else {
@@ -96,14 +95,14 @@ impl DoctorServiceTrait for DoctorService {
                     .into_iter()
                     .map(|h| {
                         h.join().unwrap_or_else(|_| {
-                            Err(Errors::crazy("profile validation worker panicked", None))
+                            Err(Errors::crazy("profile validation worker panicked"))
                         })
                     })
                     .collect::<Outcome<Vec<_>>>()
             })
         })
         .await
-        .map_err(|err| Errors::crazy(format!("doctor task failed: {err}"), None))??;
+        .map_err(|err| Errors::crazy(format!("doctor task failed: {err}")))??;
         Ok(DoctorReport {
             resource: resource_id,
             kind: kind.term().to_string(),

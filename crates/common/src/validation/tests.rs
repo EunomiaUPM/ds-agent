@@ -18,9 +18,7 @@
 //! Rules, staged Validators and Violations, on sample message and order
 //! types.
 
-use crate::validation::{
-    codes, violation, Path, Rule, Validator, Violation, Violations,
-};
+use crate::validation::{codes, violation, Path, Rule, Validator, Violation, Violations};
 
 struct Msg {
     pid: Option<String>,
@@ -349,8 +347,8 @@ fn validator_merge_combines_stages() {
 mod staged_registry {
     //! ValidationRegistry: global stages across origins, fail-closed keys and attribution.
 
-    use ymir_core::registry::{Origin, PluginRef};
     use crate::validation::{codes, violation, Stage, ValidationRegistry, Validator};
+    use ymir_core::registry::{Origin, PluginRef};
 
     fn plugin() -> Origin {
         Origin::Plugin(PluginRef {
@@ -584,4 +582,28 @@ mod state_machine {
             .unwrap_err();
         assert!(err.to_string().contains("not a lifecycle transition"));
     }
+}
+
+/// HTTP URL validation requires an absolute http/https URL and rejects missing or non-HTTP values.
+#[test]
+fn ensure_http_url_accepts_http_https_and_rejects_invalid() {
+    let validator =
+        Validator::<Option<String>>::new().ensure_http_url("callbackAddress", |s| s.as_deref());
+    assert!(validator
+        .validate(&Some("https://peer.example.org/dsp/current".into()))
+        .is_ok());
+    assert!(validator
+        .validate(&Some("http://127.0.0.1:8080/cb".into()))
+        .is_ok());
+
+    let missing = validator.validate(&None).unwrap_err();
+    assert_eq!(missing.code(), Some(codes::MISSING));
+    let blank = validator.validate(&Some("  ".into())).unwrap_err();
+    assert_eq!(blank.code(), Some(codes::MISSING));
+    let bad_scheme = validator
+        .validate(&Some("ftp://peer.example.org/cb".into()))
+        .unwrap_err();
+    assert_eq!(bad_scheme.code(), Some(codes::MALFORMED));
+    let garbage = validator.validate(&Some("not-a-url".into())).unwrap_err();
+    assert_eq!(garbage.code(), Some(codes::MALFORMED));
 }

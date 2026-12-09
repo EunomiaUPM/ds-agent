@@ -114,6 +114,30 @@ impl<S> Validator<S> {
         })
     }
 
+    /// Ensure an extracted string is a valid absolute HTTP or HTTPS URL.
+    pub fn ensure_http_url(
+        self,
+        path: impl Into<Path>,
+        extractor: impl Fn(&S) -> Option<&str> + Send + Sync + 'static,
+    ) -> Self {
+        let p = path.into();
+        self.rule(move |s: &S| match extractor(s) {
+            Some(val) if !val.trim().is_empty() => match url::Url::parse(val.trim()) {
+                Ok(parsed)
+                    if matches!(parsed.scheme(), "http" | "https") && parsed.host().is_some() =>
+                {
+                    Ok(())
+                }
+                _ => Err(violation(
+                    p.clone(),
+                    codes::MALFORMED,
+                    "must be a valid HTTP or HTTPS URL",
+                )),
+            },
+            _ => Err(violation(p.clone(), codes::MISSING, "field is required")),
+        })
+    }
+
     /// Conditionally run a rule when a predicate holds.
     pub fn when(
         self,

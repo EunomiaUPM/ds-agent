@@ -241,6 +241,8 @@ fn context(store: &Store, as_peer: Option<&str>) -> Arc<AppContext> {
     negotiation.expect_get_agreement().returning(|id| {
         Ok(OdrlAgreement {
             id: id.clone(),
+            assigner: "did:example:provider".into(),
+            assignee: "did:example:consumer".into(),
             ..Default::default()
         })
     });
@@ -522,4 +524,75 @@ async fn a_request_without_a_token_answers_404() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+/// A peer that is not the agreement's consumer cannot open a transfer under that agreement.
+#[tokio::test]
+async fn a_transfer_request_from_a_non_counterparty_peer_answers_400() {
+    let store = store();
+    let response = router_as(&store, Some("did:example:intruder"))
+        .oneshot(post("/request", REQUEST_BODY, Some("tok")))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let error = body_json(response).await;
+    assert_eq!(error["@type"], "TransferError");
+    assert!(
+        error["reason"]
+            .to_string()
+            .contains("is not a party to agreement"),
+        "{error}"
+    );
+    assert!(store.lock().unwrap().is_empty());
+}
+
+/// DSP 9.2.2: a request missing or providing a non-HTTP callbackAddress is rejected with 400.
+#[tokio::test]
+async fn a_transfer_request_without_a_valid_callback_address_answers_400() {
+    let store = store();
+    let missing_cb = r#"{
+        "@context": ["https://w3id.org/dspace/2025/1/context.jsonld"],
+        "@type": "TransferRequestMessage",
+        "consumerPid": "urn:uuid:32541fe6-c580-409e-85a8-8a9a32fbe833",
+        "agreementId": "urn:uuid:e8dc8655-44c2-46ef-b701-4cffdc2faa44",
+        "format": "example:HTTP_PULL"
+    }"#;
+    let response = router_as(&store, Some("did:example:consumer"))
+        .oneshot(post("/request", missing_cb, Some("tok")))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let error = body_json(response).await;
+    assert!(
+        error["reason"].to_string().contains("callbackAddress"),
+        "{error}"
+    );
+    assert!(store.lock().unwrap().is_empty());
+}
+
+/// A continuation whose URI path PID differs from the body's providerPid is rejected with 400.
+#[tokio::test]
+async fn a_termination_with_mismatched_uri_and_body_pid_answers_400() {
+    let store = store();
+    let app = router_as(&store, Some("did:example:consumer"));
+    let created = body_json(
+        app.clone()
+            .oneshot(post("/request", REQUEST_BODY, Some("tok")))
+            .await
+            .unwrap(),
+    )
+    .await;
+    let provider_pid = created["providerPid"].as_str().unwrap().to_string();
+
+    let wrong_uri = app
+        .oneshot(post(
+            "/urn:uuid:different-uri-pid/termination",
+            &termination(&provider_pid),
+            Some("tok"),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(wrong_uri.status(), StatusCode::BAD_REQUEST);
+    let error = body_json(wrong_uri).await;
+    assert!(error["reason"].to_string().contains("uriId"), "{error}");
 }

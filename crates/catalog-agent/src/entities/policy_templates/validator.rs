@@ -75,7 +75,7 @@ impl NewPolicyTemplateDto {
 pub trait NewPolicyTemplateDtoValidator: Send + Sync {
     fn validate_value_and_regex(&self, value: &str, regex: &str) -> Outcome<()> {
         let re = Regex::new(regex)
-            .map_err(|e| Errors::crazy("Invalid regular expression", Some(Box::new(e))))?;
+            .map_err(|e| Errors::crazy("Invalid regular expression").with_source(e))?;
         if !re.is_match(value) {
             return Err(PolicyTemplateError::InvalidFormat {
                 field: "unknown".to_string(),

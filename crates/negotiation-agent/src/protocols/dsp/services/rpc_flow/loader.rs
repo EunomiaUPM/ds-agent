@@ -143,7 +143,7 @@ impl NegotiationRpcLoader {
             .persistence
             .process_by_id(&id)
             .await?
-            .ok_or_else(|| Errors::missing_resource(id.clone(), "negotiation not found", None))?;
+            .ok_or_else(|| Errors::missing_resource(id.clone(), "negotiation not found"))?;
         DspActor::user(user).authorize(&process.owner(), process.peer_id(), &process.id()?)?;
 
         let body = &typed.body;
@@ -206,7 +206,7 @@ impl NegotiationRpcLoader {
             self.ctx.ports.auth.mates.get_me_mate(),
         );
         let offer = offer?.ok_or_else(|| {
-            Errors::missing_resource(process.model.id.clone(), "no offer to agree on", None)
+            Errors::missing_resource(process.model.id.clone(), "no offer to agree on")
         })?;
         let (content, target) = match offer.offer_content.get("target") {
             Some(target) => (offer.offer_content.clone(), target.clone()),
@@ -261,7 +261,6 @@ impl NegotiationRpcLoader {
             Errors::format(
                 BadFormat::Received,
                 format!("offer {offer_id} has no target and is not a URN"),
-                None,
             )
         })?;
         let published = self.ctx.ports.catalog.get_offer(&id).await?;

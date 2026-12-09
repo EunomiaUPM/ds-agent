@@ -50,7 +50,7 @@ impl TransferMessage {
     pub fn from_cmd(cmd: &NewTransferMessageCommand) -> Outcome<Self> {
         let id = cmd.id.clone().unwrap_or_else(MessageId::generate);
         let owner = cmd.owner.clone().ok_or_else(|| {
-            Errors::crazy("owner must be resolved before reaching the domain", None)
+            Errors::crazy("owner must be resolved before reaching the domain")
         })?;
         Ok(Self {
             id,

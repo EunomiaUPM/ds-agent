@@ -91,7 +91,6 @@ impl CallbackTrait for BasicCallbackService {
             HashMethod::Other(other) => {
                 return Err(Errors::not_impl(
                     format!("Hash method '{other}' not supported"),
-                    None,
                 ));
             }
         };
@@ -102,7 +101,6 @@ impl CallbackTrait for BasicCallbackService {
         if &calculated_hash != hash {
             return Err(Errors::security(
                 "Hash does not match the calculated one",
-                None,
             ));
         }
 

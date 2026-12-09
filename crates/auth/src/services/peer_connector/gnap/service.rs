@@ -37,6 +37,8 @@ use ymir_config::types::HostType;
 use ymir_data::entities::sent::{grant, interaction, verification};
 use ymir_data::entities::shared::{participant, participant_relation, resource_req};
 use ymir_core::errors::{Errors, Outcome};
+
+use crate::errors::PeerErrors;
 use ymir_http::routes::{fill, wallet};
 use ymir_core::client::{ClientExt, ClientTrait};
 use ymir_vault::global::VaultService;

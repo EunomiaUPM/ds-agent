@@ -124,3 +124,23 @@ opt-level = 0
 [profile.dev.package."*"]
 opt-level = 2
 
+
+[patch."https://github.com/EunomiaUPM/ymir.git"]
+ymir-core          = { path = "../ymir/crates/ymir-core" }
+ymir-crypto        = { path = "../ymir/crates/ymir-crypto" }
+ymir-vc            = { path = "../ymir/crates/ymir-vc" }
+ymir-oid4vc        = { path = "../ymir/crates/ymir-oid4vc" }
+ymir-gnap          = { path = "../ymir/crates/ymir-gnap" }
+ymir-gaiax         = { path = "../ymir/crates/ymir-gaiax" }
+ymir-config        = { path = "../ymir/crates/ymir-config" }
+ymir-http          = { path = "../ymir/crates/ymir-http" }
+ymir-data          = { path = "../ymir/crates/ymir-data" }
+ymir-vault         = { path = "../ymir/crates/ymir-vault" }
+ymir-oauth         = { path = "../ymir/crates/ymir-oauth" }
+ymir-module-loader = { path = "../ymir/crates/ymir-module-loader" }
+ymir-boot          = { path = "../ymir/crates/ymir-boot" }
+ymir-issuer        = { path = "../ymir/crates/ymir-issuer" }
+ymir-verifier      = { path = "../ymir/crates/ymir-verifier" }
+ymir-wallet-client = { path = "../ymir/crates/ymir-wallet-client" }
+ymir-events        = { path = "../ymir/crates/ymir-events" }
+ymir-keystore      = { path = "../ymir/crates/ymir-keystore" }

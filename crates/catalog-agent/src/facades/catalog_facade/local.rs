@@ -46,7 +46,7 @@ impl CatalogLocalFacade {
     fn not_found<T>(result: Outcome<T>, id: &Urn, why: &str) -> Outcome<T> {
         match result {
             Err(Errors::MissingResourceError { .. }) => {
-                Err(Errors::missing_resource(id.to_string(), why, None))
+                Err(Errors::missing_resource(id.to_string(), why))
             }
             other => other,
         }
@@ -144,7 +144,6 @@ impl CatalogFacadeTrait for CatalogLocalFacade {
                 return Err(Errors::missing_resource(
                     offer_id.to_string(),
                     "the offer's dataset is a draft",
-                    None,
                 ));
             }
         }

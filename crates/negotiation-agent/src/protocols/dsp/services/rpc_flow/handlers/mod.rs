@@ -109,7 +109,7 @@ impl OutboundTransition {
             .as_ref()
             .and_then(|o| o.id.clone())
             .ok_or_else(|| {
-                Errors::crazy("an offer message without an offer passed the rules", None)
+                Errors::crazy("an offer message without an offer passed the rules")
             })?;
         Ok(NegotiationAttachment::Offer(OfferRecord {
             offer_id,

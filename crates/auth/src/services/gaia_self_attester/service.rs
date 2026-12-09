@@ -82,7 +82,7 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
 
         // let lp = &self.config.legal_person;
         let lp = self.legal_person.get().ok_or_else(|| {
-            Errors::missing_resource("legal_person", "No Gaia-X legal person configured", None)
+            Errors::missing_resource("legal_person", "No Gaia-X legal person configured")
         })?;
         let cred_subj = LegalPersonCredentialSubject {
             id: holder_did,
@@ -122,7 +122,6 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
             Errors::missing_resource(
                 identity.did().id().to_string(),
                 "Your DID document publishes no certificate (x5c)",
-                None,
             )
         })?;
         Ok(cert_numbers::registration_numbers(&cert)

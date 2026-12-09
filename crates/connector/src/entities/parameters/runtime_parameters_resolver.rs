@@ -204,7 +204,7 @@ impl<'a> RuntimeParametersResolver<'a> {
     pub async fn resolve(&self) -> Outcome<ConnectorInstanceDto> {
         // Serialize once; reuse for keystore regex scan and for in-place mutation.
         let mut value = serde_json::to_value(self.connector_instance).map_err(|e| {
-            Errors::crazy(format!("Failed to serialize connector instance: {e}"), None)
+            Errors::crazy(format!("Failed to serialize connector instance: {e}"))
         })?;
         let json = value.to_string();
 
@@ -217,7 +217,6 @@ impl<'a> RuntimeParametersResolver<'a> {
         serde_json::from_value(value).map_err(|e| {
             Errors::crazy(
                 format!("Failed to deserialize resolved connector instance: {e}"),
-                None,
             )
         })
     }
@@ -417,7 +416,6 @@ impl<'a> RuntimeParametersResolver<'a> {
                 {
                     return Err(Errors::validation(
                         format!("Unsafe RUNTIME_JSON path segment '{raw}' in urlTemplate"),
-                        None,
                     ));
                 }
                 Ok(Self::percent_encode_url_component(&raw))

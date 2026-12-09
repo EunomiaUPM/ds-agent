@@ -69,7 +69,6 @@ impl RdfSyntax {
                     "{other} is not an accepted RDF syntax; send one of {}",
                     Self::ALL.map(|s| s.media_type()).join(", ")
                 ),
-                None,
             )),
         }
     }

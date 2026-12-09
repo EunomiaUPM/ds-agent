@@ -115,24 +115,21 @@ impl From<DataplaneError> for Errors {
             } => Errors::missing_resource(
                 transfer_process_id,
                 format!("{DP} Transfer process not found in dataplane"),
-                None,
             ),
 
             DataplaneError::FeatureNotImplemented { feature } => {
-                Errors::not_impl(format!("{DP} {feature}"), None)
+                Errors::not_impl(format!("{DP} {feature}"))
             }
 
             DataplaneError::UnsupportedProtocol { protocol } => {
-                Errors::not_impl(format!("{DP} Protocol not supported: {protocol}"), None)
+                Errors::not_impl(format!("{DP} Protocol not supported: {protocol}"))
             }
 
             DataplaneError::AuthNetworkError { url, reason } => Errors::petition(
                 url,
                 "POST",
-                None,
                 PetitionFailure::Network,
                 format!("{DP} {reason}"),
-                None,
             ),
 
             DataplaneError::AuthEndpointError { url, status, body } => {
@@ -140,20 +137,16 @@ impl From<DataplaneError> for Errors {
                 Errors::petition(
                     url,
                     "POST",
-                    Some(sc),
                     PetitionFailure::HttpStatus(sc),
                     format!("{DP} {body}"),
-                    None,
-                )
+                ).with_http_code(sc)
             }
 
             DataplaneError::AuthResponseParseFailed { url, reason } => Errors::petition(
                 url,
                 "POST",
-                None,
                 PetitionFailure::BodyDeserialization,
                 format!("{DP} {reason}"),
-                None,
             ),
 
             DataplaneError::ProxyRequestFailed {
@@ -163,10 +156,8 @@ impl From<DataplaneError> for Errors {
             } => Errors::petition(
                 url,
                 method,
-                None,
                 PetitionFailure::Network,
                 format!("{DP} {reason}"),
-                None,
             ),
 
             DataplaneError::PubSubRequestFailed {
@@ -176,56 +167,49 @@ impl From<DataplaneError> for Errors {
             } => Errors::petition(
                 url,
                 method,
-                None,
                 PetitionFailure::Network,
                 format!("{DP} {reason}"),
-                None,
             ),
 
             DataplaneError::InvalidHeaderValue { header, reason } => Errors::format(
                 BadFormat::Sent,
                 format!("{DP} [header={header}] {reason}"),
-                None,
             ),
 
             DataplaneError::UnexpectedCommand { command } => {
-                Errors::crazy(format!("{DP} Unexpected command: {command}"), None)
+                Errors::crazy(format!("{DP} Unexpected command: {command}"))
             }
 
             DataplaneError::ConnectorNotAvailable => {
-                Errors::crazy(format!("{DP} Connector instance not available"), None)
+                Errors::crazy(format!("{DP} Connector instance not available"))
             }
 
             DataplaneError::NoDriverForCombination { role, mode } => {
-                Errors::crazy(format!("{DP} No driver for role={role} mode={mode}"), None)
+                Errors::crazy(format!("{DP} No driver for role={role} mode={mode}"))
             }
 
             DataplaneError::AuthConfigMismatch { expected } => Errors::crazy(
                 format!("{DP} Auth config mismatch: expected {expected}"),
-                None,
             ),
 
             DataplaneError::WrongInteractionType { expected, found } => Errors::crazy(
                 format!("{DP} Wrong interaction type: expected={expected} found={found}"),
-                None,
             ),
 
             DataplaneError::MissingTransferContext { detail } => {
-                Errors::crazy(format!("{DP} Missing transfer context: {detail}"), None)
+                Errors::crazy(format!("{DP} Missing transfer context: {detail}"))
             }
 
             DataplaneError::PubSubConnectorNotAvailable { operation } => Errors::crazy(
                 format!("{DP} No connector for pubsub operation: {operation}"),
-                None,
             ),
 
             DataplaneError::RuntimeSerializationFailed { reason } => {
-                Errors::crazy(format!("{DP} Runtime serialization failed: {reason}"), None)
+                Errors::crazy(format!("{DP} Runtime serialization failed: {reason}"))
             }
 
             DataplaneError::InvalidRoleConfig => Errors::crazy(
                 format!("{DP} RoleConfig::NotDefined is not valid in dataplane context"),
-                None,
             ),
 
             DataplaneError::UnresolvedRuntimePlaceholder {
@@ -236,13 +220,11 @@ impl From<DataplaneError> for Errors {
                 format!(
                     "{DP} Unresolved runtime placeholder '{placeholder}' in {operation}.{field}"
                 ),
-                None,
             ),
 
             DataplaneError::InvalidBodyTemplate { operation, reason } => Errors::format(
                 BadFormat::Sent,
                 format!("{DP} Invalid bodyTemplate for '{operation}': {reason}"),
-                None,
             ),
 
             DataplaneError::InvalidRequestUrl {
@@ -252,7 +234,6 @@ impl From<DataplaneError> for Errors {
             } => Errors::format(
                 BadFormat::Sent,
                 format!("{DP} Invalid request URL for '{operation}' ({url}): {reason}"),
-                None,
             ),
         }
     }

@@ -61,7 +61,7 @@ pub trait GaiaSelfAttesterModule:
             .pointer("/credentialSubject/id")
             .and_then(Value::as_str)
             .map(str::to_string)
-            .ok_or_else(|| Errors::forbidden("The registration number has no subject", None))?;
+            .ok_or_else(|| Errors::forbidden("The registration number has no subject"))?;
         let legal_p = self.gaia().generate_legal_person(&registration).await?;
         let terms = self.gaia().generate_terms_cons_vc().await?;
         let legal_p = self.issuer().sign_claims(&legal_p).await?;
@@ -117,7 +117,7 @@ pub trait GaiaSelfAttesterModule:
             .filter(|vcid| !vcid.trim().is_empty())
             .unwrap_or_else(|| format!("urn:uuid:{}", Uuid::new_v4()));
         let base = form.url.trim().trim_end_matches('/');
-        let invalid = || Errors::format(BadFormat::Received, "Invalid notary URL", None);
+        let invalid = || Errors::format(BadFormat::Received, "Invalid notary URL");
         let mut url = Url::parse(&format!("{base}/registration-numbers/{}/", form.kind.path()))
             .map_err(|_| invalid())?;
         url.path_segments_mut()
@@ -138,7 +138,7 @@ pub trait GaiaSelfAttesterModule:
             .specialized_type()
             .is_some_and(|t| gx::is_registration_number(&t));
         if !is_number {
-            return Err(Errors::forbidden("The notary did not issue a registration number", None));
+            return Err(Errors::forbidden("The notary did not issue a registration number"));
         }
         let stored = self.wallet().store_vc(vc::Plan { vc_body: VcBody::Jwt(jwt) }).await?;
         self.compliance_event(&stored).await;
@@ -169,7 +169,7 @@ pub trait GaiaSelfAttesterModule:
         user.require_root()?;
         let base = form.url.trim().trim_end_matches('/');
         let mut url = Url::parse(&format!("{base}/oid4vp/authorize"))
-            .map_err(|_| Errors::format(BadFormat::Received, "Invalid Dispatcher URL", None))?;
+            .map_err(|_| Errors::format(BadFormat::Received, "Invalid Dispatcher URL"))?;
         let vcid = form
             .vcid
             .filter(|vcid| !vcid.trim().is_empty())
@@ -243,7 +243,7 @@ pub trait GaiaSelfAttesterModule:
             .into_iter()
             .filter(|vc| gx::is_registration_number(&vc.vc_type))
             .max_by_key(|vc| vc.added_on)
-            .ok_or_else(|| Errors::forbidden("Request a registration number credential first", None))
+            .ok_or_else(|| Errors::forbidden("Request a registration number credential first"))
     }
 
     async fn compliance_event(&self, stored: &vc::Model) {
@@ -276,7 +276,7 @@ fn refused(who: &str, body: &str, status: StatusCode) -> Errors {
         .ok()
         .and_then(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
         .unwrap_or_else(|| format!("it answered {status}"));
-    Errors::forbidden(format!("{who} refused: {reason} ({status})"), None)
+    Errors::forbidden(format!("{who} refused: {reason} ({status})"))
 }
 
 /// Whether `uri` is an OpenID4VCI credential offer (by value or by reference).

@@ -50,7 +50,6 @@ impl AdminHeaders {
             Errors::format(
                 BadFormat::Received,
                 format!("{} must be Private, Anonymous or Public, not {text}", Self::VISIBILITY),
-                None,
             )
         })
     }
@@ -66,7 +65,7 @@ impl AdminHeaders {
         }
         let bare = text.trim_start_matches("W/").trim_matches('"');
         bare.parse::<i64>().map(Some).map_err(|_| {
-            Errors::format(BadFormat::Received, format!("If-Match {text} names no version"), None)
+            Errors::format(BadFormat::Received, format!("If-Match {text} names no version"))
         })
     }
 

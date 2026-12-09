@@ -73,9 +73,9 @@ impl NegotiationDspPersistence {
         let pid = correlation
             .consumer_pid
             .or(correlation.provider_pid)
-            .ok_or_else(|| Errors::crazy("opened negotiation has no pid", None))?;
+            .ok_or_else(|| Errors::crazy("opened negotiation has no pid"))?;
         let process = self.hydrate_process(&pid).await?.ok_or_else(|| {
-            Errors::crazy(format!("negotiation {pid} vanished after a write"), None)
+            Errors::crazy(format!("negotiation {pid} vanished after a write"))
         })?;
         let state = process.state;
         let message_id = self.write_message(&process, record, None, state).await?;
@@ -146,10 +146,10 @@ impl NegotiationDspPersistence {
     async fn reload(&self, process: &NegotiationProcess) -> Outcome<NegotiationProcess> {
         let pid = process
             .own_pid()
-            .ok_or_else(|| Errors::crazy("stored negotiation has no pid of ours", None))?;
+            .ok_or_else(|| Errors::crazy("stored negotiation has no pid of ours"))?;
         self.hydrate_process(pid)
             .await?
-            .ok_or_else(|| Errors::crazy(format!("negotiation {pid} vanished after a write"), None))
+            .ok_or_else(|| Errors::crazy(format!("negotiation {pid} vanished after a write")))
     }
 
     async fn write_message(
@@ -228,7 +228,7 @@ impl NegotiationDspPersistence {
     /// The process stored under our own `id`, whoever owns it.
     pub async fn process_by_id(&self, id: &str) -> Outcome<Option<NegotiationProcess>> {
         let urn = id.parse::<Urn>().map_err(|_| {
-            Errors::format(BadFormat::Received, format!("not a process id: {id}"), None)
+            Errors::format(BadFormat::Received, format!("not a process id: {id}"))
         })?;
         let model = self
             .ctx
@@ -262,7 +262,7 @@ impl NegotiationDspPersistence {
 
     fn urn(id: &str) -> Outcome<Urn> {
         id.parse()
-            .map_err(|_| Errors::crazy(format!("stored id is not a URN: {id}"), None))
+            .map_err(|_| Errors::crazy(format!("stored id is not a URN: {id}")))
     }
 }
 

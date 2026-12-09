@@ -85,14 +85,12 @@ impl<'a> ExpandedDoc<'a> {
                     Errors::format(
                         BadFormat::Received,
                         format!("expanded document contains no node with type <{type_iri}>"),
-                        None,
                     )
                 })?;
                 if matching.next().is_some() {
                     return Err(Errors::format(
                         BadFormat::Received,
                         format!("expanded document contains multiple nodes with type <{type_iri}>"),
-                        None,
                     ));
                 }
                 Ok(node)
@@ -107,13 +105,11 @@ impl<'a> ExpandedDoc<'a> {
                     Err(Errors::format(
                         BadFormat::Received,
                         "expanded document contains no nodes",
-                        None,
                     ))
                 } else {
                     Err(Errors::format(
                         BadFormat::Received,
                         "expanded document contains multiple nodes but no TYPE_IRI was declared",
-                        None,
                     ))
                 }
             }
@@ -131,14 +127,12 @@ impl<'a> ExpandedDoc<'a> {
             Errors::format(
                 BadFormat::Received,
                 format!("expanded message has no {message} node"),
-                None,
             )
         })?;
         if matching.next().is_some() {
             return Err(Errors::format(
                 BadFormat::Received,
                 format!("expanded message has more than one {message} node"),
-                None,
             ));
         }
         Ok(node)
@@ -238,7 +232,6 @@ impl<'d, 'a> RdfNode<'d, 'a> {
         Errors::format(
             BadFormat::Received,
             format!("missing required RDF predicate <{predicate}> on node '{id}'"),
-            None,
         )
     }
 
@@ -248,7 +241,6 @@ impl<'d, 'a> RdfNode<'d, 'a> {
         Errors::format(
             BadFormat::Received,
             format!("invalid value for predicate <{predicate}> on node '{id}': {reason}"),
-            None,
         )
     }
 

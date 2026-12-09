@@ -52,7 +52,6 @@ impl ProjectionService {
                     "unknown profile {key}; available: {}",
                     self.ctx.profiles.keys().join(", ")
                 ),
-                None,
             )
         })
     }
@@ -152,12 +151,11 @@ impl ProjectionServiceTrait for ProjectionService {
                 Errors::missing_resource(
                     root_id.clone(),
                     format!("{} not found", kind.term()),
-                    None,
                 )
             })?;
         // A profile is what the connector shares, so drafts stay out of it.
         let shared = set.shared_from(&root).ok_or_else(|| {
-            Errors::missing_resource(root_id.clone(), format!("{} is a draft", kind.term()), None)
+            Errors::missing_resource(root_id.clone(), format!("{} is a draft", kind.term()))
         })?;
         let (set, truncation) = shared.truncated(&root_id, request.limit);
         let projected = adapter.project(&set, &root)?;

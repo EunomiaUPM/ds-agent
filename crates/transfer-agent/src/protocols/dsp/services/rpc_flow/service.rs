@@ -73,11 +73,9 @@ impl TransferRpcFlow {
             return Err(Errors::petition(
                 &url,
                 "POST",
-                Some(status),
                 PetitionFailure::HttpStatus(status),
                 text,
-                None,
-            ));
+            ).with_http_code(status));
         }
         Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
     }
@@ -160,7 +158,6 @@ impl FlowTrait for TransferRpcFlow {
             }
             other => Err(Errors::crazy(
                 format!("{other} is not an outbound message"),
-                None,
             )),
         }
     }

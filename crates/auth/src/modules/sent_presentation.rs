@@ -34,7 +34,7 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
     async fn pending_presentation(&self, grant: &grant::Model) -> Outcome<verification::Model> {
         let verification = self.repo().sent_verification().get_latest_by_grant(&grant.id).await?;
         if verification.status != VerificationStatus::Pending {
-            return Err(Errors::missing_resource(&grant.id, "no pending presentation", None));
+            return Err(Errors::missing_resource(&grant.id, "no pending presentation"));
         }
         Ok(verification)
     }
@@ -65,7 +65,7 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
         let mut verification = self.pending_presentation(grant).await?;
         let checked = self.check_presentation(grant, &verification.uri).await?;
         if checked.verifier.blocks() {
-            return Err(Errors::security("The presentation request is not the counterpart's", None));
+            return Err(Errors::security("The presentation request is not the counterpart's"));
         }
         verification.status = match self.wallet().present_oid4vp(&verification.uri, choice).await {
             Ok(_) => VerificationStatus::Verified,
@@ -131,7 +131,7 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
     async fn pending_at(&self, grant: &grant::Model, uri: &str) -> Outcome<verification::Model> {
         let verification = self.repo().sent_verification().get_latest_by_grant(&grant.id).await?;
         if verification.uri != uri {
-            return Err(Errors::security("The request is not the one this grant received", None));
+            return Err(Errors::security("The request is not the one this grant received"));
         }
         Ok(verification)
     }

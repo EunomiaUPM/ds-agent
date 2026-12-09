@@ -48,7 +48,7 @@ impl OauthTokenValidatorTrait for StubTokenValidator {
         let (user_id, role) = match token.unwrap_or_default() {
             "user" => (USER_ID, USER_ROLE.parse::<RolePath>()?),
             "root" => (ROOT_ID, RolePath::root()),
-            _ => return Err(Errors::unauthorized("invalid token", None)),
+            _ => return Err(Errors::unauthorized("invalid token")),
         };
         Ok(UserInfo::new(user_id, None, role, Map::new()))
     }

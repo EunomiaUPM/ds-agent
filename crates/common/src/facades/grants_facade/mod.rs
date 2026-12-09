@@ -220,7 +220,6 @@ where
     let Some(token) = token else {
         return Err(Errors::forbidden(
             format!("no access to this at {participant_id}"),
-            None,
         ));
     };
     send(Some(bearer_headers(&token)?)).await

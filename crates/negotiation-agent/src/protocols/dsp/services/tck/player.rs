@@ -73,7 +73,7 @@ impl TckPlayerTrait<TckMessage> for NegotiationTckPlayer {
             _ => None,
         };
         let process = self.persistence.hydrate_process(pid).await?.ok_or_else(|| {
-            Errors::missing_resource(pid.to_string(), "negotiation not found", None)
+            Errors::missing_resource(pid.to_string(), "negotiation not found")
         })?;
         let body = NegotiationRpcBody {
             id: Some(process.id()?.to_string()),

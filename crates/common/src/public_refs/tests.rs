@@ -264,7 +264,6 @@ async fn remote_maps_not_found_and_bad_request() {
         _ => Err(ymir_core::errors::Errors::format(
             ymir_core::errors::BadFormat::Received,
             "unknown profile",
-            None,
         )),
     });
     let remote = RemotePublicResolver::new(serve(vec![Arc::new(mock)]).await);

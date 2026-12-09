@@ -109,7 +109,6 @@ impl<'a> ConnectorTemplateWalker for InstanceParametersResolver<'a> {
                     let list: Vec<String> = serde_json::from_value(val).map_err(|e| {
                         Errors::crazy(
                             format!("Failed to resolve TemplateVecString for '{tmpl}': {e}"),
-                            None,
                         )
                     })?;
                     *field = TemplateVecString::Value(list);
@@ -150,7 +149,6 @@ impl<'a> ConnectorTemplateWalker for InstanceParametersResolver<'a> {
                         serde_json::from_value(val).map_err(|e| {
                             Errors::crazy(
                                 format!("Failed to resolve TemplateMapString for '{tmpl}': {e}"),
-                                None,
                             )
                         })?;
                     *field = TemplateMapString::Value(map);

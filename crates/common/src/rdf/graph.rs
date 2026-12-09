@@ -202,7 +202,6 @@ impl RdfGraph {
             RdfSyntax::RdfXml => self.to_rdf_xml(prefixes),
             RdfSyntax::JsonLd => Err(Errors::crazy(
                 "JSON-LD is projected, not written from triples",
-                None,
             )),
         }
     }
@@ -213,20 +212,20 @@ impl RdfGraph {
         for (name, iri) in prefixes {
             serializer = serializer
                 .with_prefix(*name, *iri)
-                .map_err(|e| Errors::crazy(format!("prefix {name}: {e}"), None))?;
+                .map_err(|e| Errors::crazy(format!("prefix {name}: {e}")))?;
         }
         let mut writer = serializer.for_writer(Vec::new());
         for subject in &self.subjects {
             for triple in self.graph.triples_for_subject(subject.as_ref()) {
                 writer
                     .serialize_triple(triple)
-                    .map_err(|e| Errors::crazy(format!("writing RDF/XML: {e}"), None))?;
+                    .map_err(|e| Errors::crazy(format!("writing RDF/XML: {e}")))?;
             }
         }
         let bytes = writer
             .finish()
-            .map_err(|e| Errors::crazy(format!("writing RDF/XML: {e}"), None))?;
-        String::from_utf8(bytes).map_err(|e| Errors::crazy(format!("writing RDF/XML: {e}"), None))
+            .map_err(|e| Errors::crazy(format!("writing RDF/XML: {e}")))?;
+        String::from_utf8(bytes).map_err(|e| Errors::crazy(format!("writing RDF/XML: {e}")))
     }
 
     /// The graph as Turtle, with `prefixes` declared.
@@ -235,20 +234,20 @@ impl RdfGraph {
         for (name, iri) in prefixes {
             serializer = serializer
                 .with_prefix(*name, *iri)
-                .map_err(|e| Errors::crazy(format!("prefix {name}: {e}"), None))?;
+                .map_err(|e| Errors::crazy(format!("prefix {name}: {e}")))?;
         }
         let mut writer = serializer.for_writer(Vec::new());
         for subject in &self.subjects {
             for triple in self.graph.triples_for_subject(subject.as_ref()) {
                 writer
                     .serialize_triple(triple)
-                    .map_err(|e| Errors::crazy(format!("writing Turtle: {e}"), None))?;
+                    .map_err(|e| Errors::crazy(format!("writing Turtle: {e}")))?;
             }
         }
         let bytes = writer
             .finish()
-            .map_err(|e| Errors::crazy(format!("writing Turtle: {e}"), None))?;
-        String::from_utf8(bytes).map_err(|e| Errors::crazy(format!("writing Turtle: {e}"), None))
+            .map_err(|e| Errors::crazy(format!("writing Turtle: {e}")))?;
+        String::from_utf8(bytes).map_err(|e| Errors::crazy(format!("writing Turtle: {e}")))
     }
 
     /// The graph as N-Triples, one triple per line.
@@ -519,7 +518,7 @@ impl RdfGraph {
     }
 
     fn malformed(reason: impl Into<String>) -> Errors {
-        Errors::format(BadFormat::Received, reason.into(), None)
+        Errors::format(BadFormat::Received, reason.into())
     }
 
     /// Every triple, owned.

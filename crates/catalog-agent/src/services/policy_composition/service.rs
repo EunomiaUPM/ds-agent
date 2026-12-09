@@ -65,7 +65,7 @@ impl PolicyCompositionService {
 
     async fn build(&self, user: &UserInfo, parts: &[Value]) -> Outcome<Composed> {
         if parts.is_empty() {
-            return Err(Errors::validation("a composition needs at least one part", None));
+            return Err(Errors::validation("a composition needs at least one part"));
         }
         let parsed = parts
             .iter()
@@ -94,7 +94,7 @@ impl PolicyCompositionService {
         let composer = OfferComposer::new(&library, &offers);
         let flat = composer.compose(&parsed)?;
         let odrl: OdrlPolicyInfo = serde_json::from_value(flat)
-            .map_err(|e| Errors::validation(format!("the composition is not valid ODRL: {e}"), None))?;
+            .map_err(|e| Errors::validation(format!("the composition is not valid ODRL: {e}")))?;
         Ok(Composed {
             odrl,
             control_points: composer.control_points(&parsed)?.into_iter().collect(),

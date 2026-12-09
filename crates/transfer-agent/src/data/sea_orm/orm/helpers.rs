@@ -25,7 +25,7 @@ pub(crate) struct OrmCodec;
 impl OrmCodec {
     pub(crate) fn deser_enum<T: for<'de> Deserialize<'de>>(s: &str) -> Outcome<T> {
         serde_json::from_str(&format!("\"{s}\""))
-            .map_err(|e| Errors::crazy("invalid enum value in database", Some(Box::new(e))))
+            .map_err(|e| Errors::crazy("invalid enum value in database").with_source(e))
     }
 
     pub(crate) fn ser_enum<T: Serialize>(v: &T) -> String {
@@ -41,6 +41,6 @@ impl OrmCodec {
     }
 
     pub(crate) fn deser_json<T: for<'de> Deserialize<'de>>(v: Json, field: &'static str) -> Outcome<T> {
-        serde_json::from_value(v).map_err(|e| Errors::crazy(field, Some(Box::new(e))))
+        serde_json::from_value(v).map_err(|e| Errors::crazy(field).with_source(e))
     }
 }

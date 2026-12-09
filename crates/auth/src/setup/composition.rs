@@ -182,7 +182,7 @@ impl AuthModule {
         )];
 
         match config.get_wallet() {
-            WalletInstance::WaltId => Err(Errors::not_impl("WaltId is a legacy option", None)),
+            WalletInstance::WaltId => Err(Errors::not_impl("WaltId is a legacy option")),
             WalletInstance::Fafnir => {
                 let fafnir_config = FafnirConfig::from(config);
                 let wallet = FafnirService::new(fafnir_config, vault.clone(), services).await?;

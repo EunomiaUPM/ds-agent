@@ -64,7 +64,6 @@ impl SchemaRule {
         Errors::format(
             BadFormat::Unknown,
             format!("invalid JSON Schema: {reason}"),
-            None,
         )
     }
 }

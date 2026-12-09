@@ -115,7 +115,7 @@ impl RequestHandler {
                 .and_then(|u| Url::parse(u).ok()),
             connector_instance_id: None,
             agreement_id: Urn::from_str(body.agreement_id.as_deref().unwrap_or_default()).map_err(
-                |_| Errors::format(BadFormat::Received, "agreementId is not a URN", None),
+                |_| Errors::format(BadFormat::Received, "agreementId is not a URN"),
             )?,
             peer_participant_id: ParticipantId::new(domain.peer_id.clone()),
             identifiers: Some(HashMap::from([

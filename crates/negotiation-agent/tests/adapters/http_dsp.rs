@@ -199,7 +199,6 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
             Err(Errors::missing_resource(
                 id.to_string(),
                 "no such offer",
-                None,
             ))
         }
     });
@@ -213,13 +212,13 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
         None => {
             grants
                 .expect_verify_token()
-                .returning(|_| Err(Errors::unauthorized("nope", None)));
+                .returning(|_| Err(Errors::unauthorized("nope")));
         }
     }
     let mut mates = MockMatesFacadeTrait::new();
     mates
         .expect_get_mate_by_id()
-        .returning(|_, id| Err(Errors::missing_resource(id, "not a mate", None)));
+        .returning(|_, id| Err(Errors::missing_resource(id, "not a mate")));
     let mut messages = MockNegotiationMessageServiceTrait::new();
     messages.expect_create().returning(|_, _| {
         Ok(NegotiationMessageView::assemble(message_row(200)))

@@ -254,13 +254,13 @@ fn context(store: &Store, as_peer: Option<&str>) -> Arc<AppContext> {
         None => {
             grants
                 .expect_verify_token()
-                .returning(|_| Err(Errors::unauthorized("nope", None)));
+                .returning(|_| Err(Errors::unauthorized("nope")));
         }
     }
     let mut mates = MockMatesFacadeTrait::new();
     mates
         .expect_get_mate_by_id()
-        .returning(|_, id| Err(Errors::missing_resource(id, "not a mate", None)));
+        .returning(|_, id| Err(Errors::missing_resource(id, "not a mate")));
     TestContext::new()
         .process_repo(repo(store))
         .processes(processes(store))

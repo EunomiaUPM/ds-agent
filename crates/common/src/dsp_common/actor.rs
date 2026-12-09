@@ -60,7 +60,6 @@ impl DspActor {
             Err(Errors::missing_resource(
                 pid.to_string(),
                 "process not found",
-                None,
             ))
         }
     }

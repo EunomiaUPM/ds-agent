@@ -52,7 +52,6 @@ impl FromStr for NegotiationState {
             "TERMINATED" => Ok(Self::TERMINATED),
             _ => Err(Errors::parse(
                 format!("negotiation state not recognized: {s}"),
-                None,
             )),
         }
     }

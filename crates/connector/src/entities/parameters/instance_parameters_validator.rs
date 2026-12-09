@@ -50,7 +50,7 @@ impl<'a> InstanceParametersValidator<'a> {
         if errors.is_empty() {
             Ok(())
         } else {
-            Err(Errors::validation(errors.join("; "), None))
+            Err(Errors::validation(errors.join("; ")))
         }
     }
 

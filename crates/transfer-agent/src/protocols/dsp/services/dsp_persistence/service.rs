@@ -72,14 +72,14 @@ impl TransferDspPersistence {
             .identifiers
             .as_ref()
             .and_then(|ids| ids.get(key))
-            .ok_or_else(|| Errors::crazy("a new transfer process needs our pid", None))?;
+            .ok_or_else(|| Errors::crazy("a new transfer process needs our pid"))?;
         self.reload(pid).await
     }
 
     /// The process stored under our own `id`, whoever owns it.
     pub async fn process_by_id(&self, id: &str) -> Outcome<Option<TransferProcess>> {
         let urn = id.parse::<Urn>().map_err(|_| {
-            Errors::format(BadFormat::Received, format!("not a process id: {id}"), None)
+            Errors::format(BadFormat::Received, format!("not a process id: {id}"))
         })?;
         self.ctx
             .repos
@@ -93,7 +93,6 @@ impl TransferDspPersistence {
         self.hydrate_process(pid).await?.ok_or_else(|| {
             Errors::crazy(
                 format!("transfer process {pid} vanished after a write"),
-                None,
             )
         })
     }
@@ -105,7 +104,7 @@ impl TransferDspPersistence {
             TransferRole::Provider => correlation.provider_pid.clone(),
             _ => correlation.consumer_pid.clone(),
         }
-        .ok_or_else(|| Errors::crazy("stored transfer process has no pid of ours", None))
+        .ok_or_else(|| Errors::crazy("stored transfer process has no pid of ours"))
     }
 
     /// The peer caused an inbound change, our own role an outbound one.

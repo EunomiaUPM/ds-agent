@@ -361,7 +361,7 @@ pub trait PeerConnectorModule:
         let grant = self.get_access_grant(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
         if grant.status != GrantStatus::Approved {
-            return Err(Errors::missing_resource(id, "no approved grant", None));
+            return Err(Errors::missing_resource(id, "no approved grant"));
         }
         let known = self.repo().participant().get_all(None, None).await?;
         let base = match federated_dsp_base(&known, &grant.participant_id).await {
@@ -396,7 +396,7 @@ pub trait PeerConnectorModule:
     async fn get_access_grant(&self, id: &str) -> Outcome<grant::Model> {
         let grant = self.repo().sent_grant().get_by_id(id).await?;
         if grant.kind != GrantKind::AccessToken {
-            return Err(Errors::missing_resource(id, "grant not found", None));
+            return Err(Errors::missing_resource(id, "grant not found"));
         }
         Ok(grant)
     }
@@ -504,7 +504,7 @@ pub trait PeerConnectorModule:
             .get_by_id(participant_id)
             .await
             .map_err(|e| {
-                Errors::missing_resource(participant_id, "unknown peer", Some(Box::new(e)))
+                Errors::missing_resource(participant_id, "unknown peer").with_source(e)
             })?;
         let url = self.peer_connector().discover_gate(&mate.base_url).await?;
         let payload = ReachProvider {

@@ -102,7 +102,7 @@ async fn participant_not_seen_is_not_found() {
     d.repos
         .participant
         .expect_get_visible()
-        .returning(|_, id| Err(ymir_core::errors::Errors::missing_resource(id, "not found", None)));
+        .returning(|_, id| Err(ymir_core::errors::Errors::missing_resource(id, "not found")));
 
     let result = ParticipantModule::get_by_id(
         &d.core(),

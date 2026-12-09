@@ -227,7 +227,6 @@ impl FromStr for ResourceKind {
                 Errors::format(
                     BadFormat::Received,
                     format!("unknown resource kind {s}"),
-                    None,
                 )
             })
     }

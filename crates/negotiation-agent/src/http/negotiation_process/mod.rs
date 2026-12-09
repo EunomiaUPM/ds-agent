@@ -153,7 +153,6 @@ impl NegotiationAgentProcessesRouter {
             Err(ymir_core::errors::Errors::missing_resource(
                 format!("{urn}/key/{key_id}"),
                 "Key not found for negotiation process",
-                None,
             ))
         }
     }

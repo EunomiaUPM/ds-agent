@@ -49,7 +49,7 @@ impl FromStr for TransferDSPState {
             "TERMINATED" => Ok(Self::TERMINATED),
             "COMPLETED" => Ok(Self::COMPLETED),
             "SUSPENDED" => Ok(Self::SUSPENDED),
-            _ => Err(Errors::parse("State not recognized", None)),
+            _ => Err(Errors::parse("State not recognized")),
         }
     }
 }

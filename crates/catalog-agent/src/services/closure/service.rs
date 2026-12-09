@@ -113,7 +113,7 @@ impl ClosureServiceTrait for ClosureService {
     async fn main_catalog(&self, scope: &OwnerScope) -> Outcome<(CatalogResource, ResourceSet)> {
         let repo = self.ctx.repos.resource_repo();
         let main = repo.get_main(ResourceKind::Catalog).await?.ok_or_else(|| {
-            Errors::missing_resource("main", "the connector has no main catalog", None)
+            Errors::missing_resource("main", "the connector has no main catalog")
         })?;
         let mut set = ResourceSet::new();
         set.insert(main.clone());

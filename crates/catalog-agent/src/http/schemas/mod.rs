@@ -224,7 +224,6 @@ impl SchemaRouter {
             Errors::format(
                 BadFormat::Received,
                 format!("{raw} is not a version number"),
-                None,
             )
         })
     }

@@ -57,22 +57,22 @@ impl TemplateRef {
     /// The reference an object spells; `extra` names the keys allowed beside `@ref` and `with`.
     pub fn parse(object: &Map<String, Value>, extra: &[&str], path: &str) -> Outcome<Self> {
         let name = object.get(REF).and_then(Value::as_str).ok_or_else(|| {
-            Errors::validation(format!("{path}: {REF} must be a string 'id@version'"), None)
+            Errors::validation(format!("{path}: {REF} must be a string 'id@version'"))
         })?;
         let (id, version) = name
             .rsplit_once('@')
             .filter(|(id, version)| !id.is_empty() && !version.is_empty())
             .ok_or_else(|| {
-                Errors::validation(format!("{path}: '{name}' must be 'id@version'"), None)
+                Errors::validation(format!("{path}: '{name}' must be 'id@version'"))
             })?;
         if let Some(stray) = object.keys().find(|k| !matches!(k.as_str(), REF | WITH) && !extra.contains(&k.as_str())) {
-            return Err(Errors::validation(format!("{path}: '{stray}' is not allowed beside {REF}"), None));
+            return Err(Errors::validation(format!("{path}: '{stray}' is not allowed beside {REF}")));
         }
         let with = match object.get(WITH) {
             None => HashMap::new(),
             Some(Value::Object(bindings)) => bindings.clone().into_iter().collect(),
             Some(_) => {
-                return Err(Errors::validation(format!("{path}: {WITH} must be an object"), None))
+                return Err(Errors::validation(format!("{path}: {WITH} must be an object")))
             }
         };
         Ok(Self { id: id.to_string(), version: version.to_string(), with })
@@ -135,7 +135,7 @@ impl TemplateLibrary {
     /// The referenced version; it fails as missing when the caller cannot see it either.
     pub fn get(&self, reference: &TemplateRef) -> Outcome<&PolicyTemplateDto> {
         self.templates.get(&reference.name()).ok_or_else(|| {
-            Errors::validation(format!("{} does not exist or is not visible", reference.name()), None)
+            Errors::validation(format!("{} does not exist or is not visible", reference.name()))
         })
     }
 
@@ -205,7 +205,7 @@ impl OfferPart {
     pub fn parse(value: &Value, path: &str) -> Outcome<Self> {
         let object = value
             .as_object()
-            .ok_or_else(|| Errors::validation(format!("{path} must be an object"), None))?;
+            .ok_or_else(|| Errors::validation(format!("{path} must be an object")))?;
         if object.contains_key(REF) {
             let reference = TemplateRef::parse(object, &[INTO], path)?;
             let into = match object.get(INTO) {
@@ -217,7 +217,6 @@ impl OfferPart {
                         .ok_or_else(|| {
                             Errors::validation(
                                 format!("{path}.{INTO} must be permission, prohibition or obligation"),
-                                None,
                             )
                         })?,
                 ),
@@ -226,12 +225,12 @@ impl OfferPart {
         }
         if let Some(offer) = object.get(OFFER) {
             if object.len() > 1 {
-                return Err(Errors::validation(format!("{path}: {OFFER} goes alone"), None));
+                return Err(Errors::validation(format!("{path}: {OFFER} goes alone")));
             }
             let id = offer
                 .as_str()
                 .and_then(|s| s.parse::<urn::Urn>().ok())
-                .ok_or_else(|| Errors::validation(format!("{path}.{OFFER} must be an offer URN"), None))?;
+                .ok_or_else(|| Errors::validation(format!("{path}.{OFFER} must be an offer URN")))?;
             return Ok(Self::Offer(id));
         }
         Ok(Self::Odrl(value.clone()))

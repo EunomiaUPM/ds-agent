@@ -77,8 +77,7 @@ impl PublicRefsRouter {
             Errors::format(
                 BadFormat::Received,
                 format!("{urn} is not a URN"),
-                Some(Box::new(e)),
-            )
+            ).with_source(e)
         })?;
         for resolver in self.resolvers.iter() {
             if let Some(document) = resolver.resolve(&parsed, query).await? {
@@ -90,7 +89,6 @@ impl PublicRefsRouter {
         Err(Errors::missing_resource(
             urn,
             "public reference not found",
-            None,
         ))
     }
 }

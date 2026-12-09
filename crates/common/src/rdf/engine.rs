@@ -119,7 +119,6 @@ impl RdfEngine {
             Errors::format(
                 BadFormat::Received,
                 "expanded JSON-LD is not a top-level array",
-                None,
             )
         })?;
         let root = doc.root_node::<T>()?;
@@ -148,7 +147,6 @@ impl RdfEngine {
             Errors::format(
                 BadFormat::Received,
                 format!("Failed to parse JSON string: {e}"),
-                None,
             )
         })?;
         Self::new().extract(&value).await

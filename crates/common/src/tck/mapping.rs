@@ -21,6 +21,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use serde_json::Value;
+use ymir_config::errors::ConfigErrors;
 use ymir_core::errors::{Errors, Outcome};
 
 /// Environment variable naming the TCK mapping file; set, it turns TCK mode on.
@@ -47,11 +48,10 @@ impl TckMapping {
         let text = std::fs::read_to_string(&self.path).map_err(|e| {
             Errors::env_var(
                 format!("{TCK_MAPPING_ENV}={}: {e}", self.path.display()),
-                None,
             )
         })?;
         let mapping: HashMap<String, Value> = serde_json::from_str(&text)
-            .map_err(|e| Errors::parse(format!("invalid TCK mapping: {e}"), None))?;
+            .map_err(|e| Errors::parse(format!("invalid TCK mapping: {e}")))?;
         Ok(sections
             .iter()
             .filter_map(|section| mapping.get(*section)?.as_object())

@@ -75,7 +75,7 @@ impl ShapeSet {
                     None,
                     &ReaderMode::default(),
                 )
-                .map_err(|e| Errors::crazy(format!("shapes {}: {e}", source.name), None))?;
+                .map_err(|e| Errors::crazy(format!("shapes {}: {e}", source.name)))?;
                 Ok(ShapeGroup {
                     name: source.name,
                     description: source.description,
@@ -119,7 +119,7 @@ impl ShapeSet {
                     &ShaclConfig::new(),
                 )
                 .map_err(|e| {
-                    Errors::crazy(format!("SHACL validation ({}): {e}", group.name), None)
+                    Errors::crazy(format!("SHACL validation ({}): {e}", group.name))
                 })?;
             results.extend(
                 report
@@ -152,7 +152,6 @@ impl ShapeSet {
                                 .collect::<Vec<_>>()
                                 .join(", ")
                         ),
-                        None,
                     )
                 })
             })

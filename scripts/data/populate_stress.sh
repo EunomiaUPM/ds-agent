@@ -227,12 +227,14 @@ seed_schemas() {
 seed_mates() {
     echo ">> Participants" >&2
     local orgs=(acme-mobility urbanflow gridwise agrodata portlogix helix-health aquanet metroview ecostars openmeteo)
+    PEER_DIDS=()
     for i in $(seq 1 "$N_MATES"); do
         local org="$(pick "${orgs[@]}")-$i" type did
         type=$(pick Agent Agent Agent Authority)
         did="did:web:$org.dataspace.example.org"
         # Edge case: a very long DID.
         [ $((i % 6)) -eq 0 ] && did="did:web:$org.participants.eu-central.dataspace-federation.example.org:tenants:main"
+        [ "$type" = Agent ] && PEER_DIDS+=("$did")
         call POST "$API/mates" "$(jq -n --arg d "$did" --arg n "$org" --arg t "$type" \
             '{participant_id: $d, visibility: "Private", participant_nick: $n, participant_type: $t,
               base_url: ("https://" + $n + ".example.org"), token: null, extra_fields: {}}')" >/dev/null
@@ -254,7 +256,9 @@ seed_contracts() {
     for i in $(seq 1 "$N_NEGOTIATIONS"); do
         progress "negotiations" "$i" "$N_NEGOTIATIONS"
         local consumer target path pid prev="INITIAL" mid agreement
-        consumer="did:web:$(pick acme-mobility urbanflow gridwise agrodata ecostars).dataspace.example.org"
+        # Counterparts are the participants just registered, so the console can name them.
+        consumer=$(pick "${PEER_DIDS[@]}")
+        [ -n "$consumer" ] || consumer="did:web:$(pick acme-mobility urbanflow gridwise).dataspace.example.org"
         target=$(pick "${DATASET_IDS[@]}")
         path=$(pick "${paths[@]}")
         pid=$(call POST "$API/negotiation-agent/negotiation-processes" "$(jq -n --arg peer "$consumer" --arg r "$(pick PROVIDER PROVIDER CONSUMER)" --arg n "$i" \

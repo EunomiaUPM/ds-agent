@@ -190,7 +190,7 @@ export const ConnectPeerForm = ({
         </p>
       </div>
       {/* Rows spaced by their own padding, not a gap: a folded row then takes no room. */}
-      <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-lg border border-ink/10 bg-background-800/40 px-3 py-[9px] text-xs [&>dd]:py-[3px] [&>dt]:py-[3px]">
+      <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-lg border border-line bg-surface-2 px-3 py-[9px] text-xs [&>dd]:py-[3px] [&>dt]:py-[3px]">
         <dt className="text-muted-foreground">DID</dt>
         <dd>
           <FormatDid did={participant.participant_id} />

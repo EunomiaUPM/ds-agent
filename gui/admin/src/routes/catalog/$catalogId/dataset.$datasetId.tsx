@@ -96,7 +96,7 @@ function DistributionConnectorCell({
   });
 
   if (isLoading) {
-    return <span className="text-xs text-ink/40">…</span>;
+    return <span className="text-xs text-muted-foreground">…</span>;
   }
 
   const instance = data?.status === 200 ? data.data : undefined;
@@ -132,7 +132,7 @@ function DistributionConnectorCell({
           {mode} · {protocol}
         </Badge>
       </span>
-      <span className="font-mono text-[11px] text-ink/60">
+      <span className="font-mono text-2xs text-foreground-300">
         {instance.name ? `${instance.name} v${instance.version ?? ""}` : instance.id}
       </span>
     </span>
@@ -259,8 +259,8 @@ function DatasetPage() {
 
         <TabsContent value="policies" className="pt-5">
           {policies.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-ink/15 py-10 text-center">
-              <p className="text-sm text-ink/60">
+            <div className="rounded-lg border border-dashed border-line py-10 text-center">
+              <p className="text-sm text-foreground-300">
                 No offer is attached yet, so consumers cannot negotiate this dataset.
               </p>
               <Button size="sm" className="mt-4" onClick={() => setComposerOpen(true)}>
@@ -336,13 +336,15 @@ function DatasetPage() {
                 cell: (d) => (
                   <span className="flex flex-col">
                     <span className="font-medium">{d.title || "Untitled distribution"}</span>
-                    {d.description && <span className="text-xs text-ink/55">{d.description}</span>}
+                    {d.description && (
+                      <span className="text-xs text-muted-foreground">{d.description}</span>
+                    )}
                   </span>
                 ),
               },
               {
                 header: "Format",
-                cell: (d) => d.format ?? <span className="text-ink/35">—</span>,
+                cell: (d) => d.format ?? <span className="text-muted-foreground">—</span>,
               },
               {
                 header: "State",
@@ -365,10 +367,7 @@ function DatasetPage() {
               {
                 header: "Connector (Instance & Template)",
                 cell: (d) => (
-                  <DistributionConnectorCell
-                    distribution={d}
-                    onInstantiate={setInstantiating}
-                  />
+                  <DistributionConnectorCell distribution={d} onInstantiate={setInstantiating} />
                 ),
               },
               {

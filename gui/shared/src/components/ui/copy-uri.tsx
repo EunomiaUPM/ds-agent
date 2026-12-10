@@ -11,7 +11,7 @@ export const CopyUri = ({ uri }: { uri: string }) => {
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <div className="flex items-center gap-2 rounded-md border border-ink/10 bg-background-800/40 p-2">
+    <div className="flex items-center gap-2 rounded-md border border-line bg-surface-2 p-2">
       <span title={uri} className="flex-1 truncate font-mono text-xs">
         {uri}
       </span>

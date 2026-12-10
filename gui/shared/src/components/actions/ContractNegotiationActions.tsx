@@ -36,7 +36,7 @@ export const ContractNegotiationActions = ({
       tiny: {
         true: "inline-flex items-center gap-2",
         false:
-          "fixed bottom-0 right-0 left-0 md:left-[var(--sidebar-width)] peer-data-[state=collapsed]:md:left-[var(--sidebar-width-icon)] z-30 px-6 py-3.5 bg-background/85 backdrop-blur-md border-t border-ink/10 shadow-lg transition-[left] duration-200 ease-linear [&>*>button]:min-w-20",
+          "fixed bottom-0 right-0 left-0 md:left-[var(--sidebar-width)] peer-data-[state=collapsed]:md:left-[var(--sidebar-width-icon)] z-30 px-6 py-3.5 bg-surface-0 backdrop-blur-md border-t border-line shadow-lg transition-[left] duration-200 ease-linear [&>*>button]:min-w-20",
       },
     },
   });

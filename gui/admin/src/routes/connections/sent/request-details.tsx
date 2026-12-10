@@ -5,13 +5,7 @@ import { customInstance } from "shared/src/data/orval-mutator";
 import { toast } from "sonner";
 import { PendingPresentation } from "shared/src/components/PresentationReview";
 import { PageSection } from "@eunomia/ui";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@eunomia/ui";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
 import * as z from "zod";
@@ -170,7 +164,11 @@ function SentRequestDetails() {
       <PageSection>
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
           <AlertCircle className="h-12 w-12 mb-4 opacity-20" />
-          <p>{requestId ? `We couldn't find a connection request with the ID ${requestId}.` : "No request selected."}</p>
+          <p>
+            {requestId
+              ? `We couldn't find a connection request with the ID ${requestId}.`
+              : "No request selected."}
+          </p>
           <Link to="/connections/sent" className="mt-4">
             <Button variant="outline">
               <ArrowLeft className="mr-2 h-4 w-4" />
@@ -297,7 +295,7 @@ function SentRequestDetails() {
                       <div className="space-y-1">
                         <p className="text-sm font-medium text-muted-foreground">{event.title}</p>
                         {event.date && (
-                          <p className="text-xs text-muted-foreground/60 flex items-center gap-1 font-mono">
+                          <p className="text-xs text-muted-foreground flex items-center gap-1 font-mono">
                             <Clock className="h-3 w-3" />
                             <FormatDate date={event.date} />
                           </p>
@@ -309,7 +307,7 @@ function SentRequestDetails() {
               )}
 
               {timelineData && (
-                <div className="pt-4 border-t border-stroke space-y-4">
+                <div className="pt-4 border-t border-line space-y-4">
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground font-semibold uppercase tracking-wider text-xs">
                       Current State:
@@ -318,7 +316,7 @@ function SentRequestDetails() {
                       {grant.status}
                     </Badge>
                   </div>
-                  <div className="p-4 rounded-lg bg-muted/30 border border-stroke text-sm text-foreground/90 leading-relaxed">
+                  <div className="p-4 rounded-lg bg-muted/30 border border-line text-sm text-text leading-relaxed">
                     {timelineData.instruction}
                   </div>
                 </div>
@@ -563,7 +561,7 @@ function SecretField({ value }: { value?: string | null }) {
       <button
         type="button"
         onClick={() => setRevealed((v) => !v)}
-        className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded hover:bg-ink/5"
+        className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded hover:bg-surface-2"
         aria-label={revealed ? "Hide value" : "Reveal value"}
         title={revealed ? "Hide" : "Reveal"}
       >
@@ -600,10 +598,10 @@ function RawDetails({ details }: { details: DetailsResponse["data"] | null }) {
   const [open, setOpen] = useState(false);
   if (!details) return null;
   return (
-    <div className="mt-6 border border-ink/10 rounded-xl overflow-hidden bg-ink/[0.02]">
+    <div className="mt-6 border border-line rounded-xl overflow-hidden bg-surface-2">
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between p-3 text-xs font-mono uppercase tracking-widest text-muted-foreground hover:bg-ink/[0.04] transition-colors"
+        className="w-full flex items-center justify-between p-3 text-xs font-mono uppercase tracking-widest text-muted-foreground hover:bg-surface-2 transition-colors"
       >
         <span className="flex items-center gap-2">
           <FileJson className="h-3 w-3" />
@@ -612,7 +610,7 @@ function RawDetails({ details }: { details: DetailsResponse["data"] | null }) {
         <span>{open ? "−" : "+"}</span>
       </button>
       {open && (
-        <pre className="p-4 bg-sunken/40 font-mono text-xs text-muted-foreground/90 whitespace-pre-wrap break-all leading-relaxed overflow-x-auto">
+        <pre className="p-4 bg-surface-2 font-mono text-xs text-foreground-300 whitespace-pre-wrap break-all leading-relaxed overflow-x-auto">
           {JSON.stringify(details, null, 2)}
         </pre>
       )}

@@ -19,13 +19,7 @@ import { Button } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { Input } from "@eunomia/ui";
 import { Textarea } from "@eunomia/ui";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@eunomia/ui";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@eunomia/ui";
 import { useRef, useState } from "react";
 import { KEYSTORE_CONTEXT } from "shared/src/data/jsonld";
 import { Eye, Trash2, Pencil, Plus } from "lucide-react";
@@ -243,14 +237,16 @@ const EditParameterDialog = ({ param, open, onClose }: EditParameterDialogProps)
             />
           </div>
 
-          <p className="text-xs text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground">
             Current version: {param.version} — will be incremented on save
           </p>
         </div>
 
         {conflict && (
           <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs">
-            <span className="flex-1">It changed meanwhile: someone saved it after you opened it.</span>
+            <span className="flex-1">
+              It changed meanwhile: someone saved it after you opened it.
+            </span>
             <Button size="sm" variant="outline" onClick={reload}>
               Reload
             </Button>
@@ -349,7 +345,7 @@ const KeystoreParameters = () => {
                     {p.description}
                   </span>
                 ) : (
-                  <span className="text-xs text-muted-foreground/50">—</span>
+                  <span className="text-xs text-muted-foreground">—</span>
                 ),
             },
             {

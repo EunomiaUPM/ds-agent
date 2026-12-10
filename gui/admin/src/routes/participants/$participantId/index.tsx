@@ -130,9 +130,11 @@ function RouteComponent() {
 
       <PageSection title="Relations">
         {relations.length === 0 ? (
-          <p className="text-sm text-ink/50">No public relations with this participant.</p>
+          <p className="text-sm text-muted-foreground">
+            No public relations with this participant.
+          </p>
         ) : (
-          <ul className="divide-y divide-ink/[0.06] overflow-hidden rounded-lg border border-ink/10">
+          <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
             {relations.map((r) =>
               r.visibility === "Anonymous" ? (
                 <li key="anonymous" className="flex items-center justify-between px-3 py-2 text-sm">
@@ -229,7 +231,7 @@ function RouteComponent() {
                       {(did.service ?? []).map((s, i) => (
                         <li key={s.id ?? i}>
                           <span className="font-medium text-brand-sky">{s.type}</span>
-                          <span className="block break-all font-mono text-ink/70">
+                          <span className="block break-all font-mono text-foreground-300">
                             {s.serviceEndpoint}
                           </span>
                         </li>
@@ -245,7 +247,7 @@ function RouteComponent() {
                       {did.verificationMethod.map((m, i) => (
                         <li key={String(m.id ?? i)}>
                           <span className="font-medium">{String(m.type ?? "-")}</span>
-                          <span className="block break-all font-mono text-ink/70">
+                          <span className="block break-all font-mono text-foreground-300">
                             {String(m.id ?? "-")}
                           </span>
                         </li>
@@ -256,7 +258,7 @@ function RouteComponent() {
             ]}
           />
         ) : (
-          <p className="text-sm text-ink/50">
+          <p className="text-sm text-muted-foreground">
             {baseUrl ? "Could not read the DID document." : "No base URL."}
           </p>
         )}

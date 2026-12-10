@@ -22,13 +22,7 @@ import { PageLayout } from "@eunomia/ui";
 import { PageSection } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eunomia/ui";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@eunomia/ui";
 import { FormatDate } from "@eunomia/ui";
 import { customInstance, customInstanceRaw } from "shared/src/data/orval-mutator";
 import { PendingPresentation } from "shared/src/components/PresentationReview";
@@ -148,10 +142,13 @@ function RequestDetailsPage() {
     setIsProcessing(true);
     try {
       // Read whole: reportOutcome tells both a refusal and a failed presentation.
-      const res = await customInstanceRaw<AgentResponse>(`${path}/${encodeURIComponent(grant.id)}`, {
-        method: "POST",
-        data: { uri },
-      });
+      const res = await customInstanceRaw<AgentResponse>(
+        `${path}/${encodeURIComponent(grant.id)}`,
+        {
+          method: "POST",
+          data: { uri },
+        },
+      );
       await queryClient.invalidateQueries({ queryKey });
       reportOutcome(res);
     } catch (err) {
@@ -276,11 +273,11 @@ function RequestDetailsPage() {
                 <div className="pt-4 border-t space-y-6">
                   <DetailItem label="VC URI (Claiming)" labelClassName="text-green-500">
                     <div className="mt-2 flex flex-col sm:flex-row gap-6 items-start">
-                      <div className="p-3 bg-white rounded-lg shadow-sm border border-stroke flex-shrink-0">
+                      <div className="p-3 bg-white rounded-lg shadow-sm border border-line flex-shrink-0">
                         <QRCode value={grant.vc_uri} size={120} />
                       </div>
                       <div className="flex-1 w-full space-y-3">
-                        <p className="text-xs text-muted-foreground italic">
+                        <p className="text-xs text-muted-foreground ">
                           Scan this QR to claim your Verifiable Credential directly in your wallet.
                         </p>
                         <UriDisplay uri={grant.vc_uri} />
@@ -319,7 +316,7 @@ function RequestDetailsPage() {
                       <div className="space-y-1">
                         <p className="text-sm font-medium text-muted-foreground">{event.title}</p>
                         {event.date && (
-                          <p className="text-xs text-muted-foreground/60 flex items-center gap-1 font-mono">
+                          <p className="text-xs text-muted-foreground flex items-center gap-1 font-mono">
                             <Clock className="h-3 w-3" />
                             <FormatDate date={event.date} />
                           </p>
@@ -331,7 +328,7 @@ function RequestDetailsPage() {
               )}
 
               {timelineData && (
-                <div className="pt-4 border-t border-stroke space-y-4">
+                <div className="pt-4 border-t border-line space-y-4">
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground font-semibold uppercase tracking-wider text-xs">
                       Current State:
@@ -340,7 +337,7 @@ function RequestDetailsPage() {
                       {grant.status}
                     </Badge>
                   </div>
-                  <div className="p-4 rounded-lg bg-muted/30 border border-stroke text-sm text-foreground/90 leading-relaxed">
+                  <div className="p-4 rounded-lg bg-muted/30 border border-line text-sm text-text leading-relaxed">
                     {timelineData.instruction}
                   </div>
                 </div>
@@ -378,9 +375,7 @@ function RequestDetailsPage() {
                   </div>
                 </DetailItem>
                 <DetailItem label="Callback URI">
-                  <span className="font-mono text-xs break-all">
-                    {interaction.callback_uri}
-                  </span>
+                  <span className="font-mono text-xs break-all">{interaction.callback_uri}</span>
                 </DetailItem>
                 <DetailItem label="Continuation Endpoint">
                   <span className="font-mono text-xs break-all">
@@ -470,9 +465,7 @@ function RequestDetailsPage() {
                 )}
                 {verification.response_uri && (
                   <DetailItem label="Response URI">
-                    <span className="font-mono text-xs break-all">
-                      {verification.response_uri}
-                    </span>
+                    <span className="font-mono text-xs break-all">{verification.response_uri}</span>
                   </DetailItem>
                 )}
                 {verification.pd_uri && (
@@ -588,7 +581,7 @@ function UriDisplay({ uri }: { uri: string }) {
     uri.length > 50 ? `${uri.substring(0, 25)}...${uri.substring(uri.length - 20)}` : uri;
 
   return (
-    <div className="flex items-center gap-2 p-2 bg-muted/50 rounded border border-stroke overflow-hidden">
+    <div className="flex items-center gap-2 p-2 bg-muted/50 rounded border border-line overflow-hidden">
       <span className="font-mono text-xs truncate flex-1">{truncatedUri}</span>
       <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleCopy}>
         {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
@@ -608,7 +601,7 @@ function SecretField({ value }: { value?: string | null }) {
       <button
         type="button"
         onClick={() => setRevealed((v) => !v)}
-        className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded hover:bg-ink/5"
+        className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded hover:bg-surface-2"
         aria-label={revealed ? "Hide value" : "Reveal value"}
         title={revealed ? "Hide" : "Reveal"}
       >
@@ -645,10 +638,10 @@ function RawDetails({ details }: { details: DetailsResponse["data"] | null }) {
   const [open, setOpen] = useState(false);
   if (!details) return null;
   return (
-    <div className="mt-6 border border-ink/10 rounded-xl overflow-hidden bg-ink/[0.02]">
+    <div className="mt-6 border border-line rounded-xl overflow-hidden bg-surface-2">
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between p-3 text-xs font-mono uppercase tracking-widest text-muted-foreground hover:bg-ink/[0.04] transition-colors"
+        className="w-full flex items-center justify-between p-3 text-xs font-mono uppercase tracking-widest text-muted-foreground hover:bg-surface-2 transition-colors"
       >
         <span className="flex items-center gap-2">
           <FileJson className="h-3 w-3" />
@@ -657,7 +650,7 @@ function RawDetails({ details }: { details: DetailsResponse["data"] | null }) {
         <span>{open ? "−" : "+"}</span>
       </button>
       {open && (
-        <pre className="p-4 bg-sunken/40 font-mono text-xs text-muted-foreground/90 whitespace-pre-wrap break-all leading-relaxed overflow-x-auto">
+        <pre className="p-4 bg-surface-2 font-mono text-xs text-foreground-300 whitespace-pre-wrap break-all leading-relaxed overflow-x-auto">
           {JSON.stringify(details, null, 2)}
         </pre>
       )}

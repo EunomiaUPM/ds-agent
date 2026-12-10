@@ -27,7 +27,7 @@ export const Header = ({
       quickLinksSlot={
         <Link
           to="/events/feed"
-          className="flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs text-foreground/80 hover:text-ink hover:bg-ink/5 transition-colors"
+          className="flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs text-text hover:text-text hover:bg-surface-2 transition-colors"
         >
           <span className="flex items-center gap-2">
             <Radio className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />

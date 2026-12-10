@@ -7,13 +7,7 @@ import { CheckCircle2, ExternalLink, Plus, XCircle } from "lucide-react";
 import { Button } from "@eunomia/ui";
 import { Input } from "@eunomia/ui";
 import { SegmentedControl } from "@eunomia/ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eunomia/ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@eunomia/ui";
 import { SchemaBuilder } from "shared/src/components/schemas/SchemaBuilder";
 import { SchemaApi } from "shared/src/data/schemaApi";
@@ -84,13 +78,13 @@ export function SchemaPicker({ value, onChange, inherited }: SchemaPickerProps) 
       />
 
       {mode === "none" && inherited && (
-        <p className="text-xs text-ink/60">
+        <p className="text-xs text-foreground-300">
           Uses the dataset's schema:{" "}
-          <span className="break-all font-mono text-ink/80">{inherited}</span>
+          <span className="break-all font-mono text-foreground-300">{inherited}</span>
         </p>
       )}
       {mode === "none" && !inherited && (
-        <p className="text-xs text-ink/55">No schema is published for it.</p>
+        <p className="text-xs text-muted-foreground">No schema is published for it.</p>
       )}
 
       {mode === "hosted" && (
@@ -187,7 +181,7 @@ export function SchemaPicker({ value, onChange, inherited }: SchemaPickerProps) 
                     : "Could not be fetched."}
               </p>
               {check.issues.map((issue, i) => (
-                <p key={i} className="pl-5 text-ink/60">
+                <p key={i} className="pl-5 text-foreground-300">
                   {issue.message}
                 </p>
               ))}

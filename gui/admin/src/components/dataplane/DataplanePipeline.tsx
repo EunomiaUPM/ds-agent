@@ -89,13 +89,13 @@ export function DataplanePipeline({
   }, [logs, createdAt, updatedAt]);
 
   return (
-    <div className="rounded-lg border border-ink/10 bg-ink/[0.015] px-4 py-3">
+    <div className="rounded-lg border border-line bg-surface-2 px-4 py-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-ink/50">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Dataplane lifecycle · {mode.toUpperCase()}
         </span>
         {elapsedMs > 0 && (
-          <span className="font-mono text-xs tabular-nums text-ink/50">
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
             Elapsed: {formatDurationMs(elapsedMs)}
           </span>
         )}
@@ -120,15 +120,19 @@ export function DataplanePipeline({
               >
                 <span
                   className={cn(
-                    "flex h-6 w-6 items-center justify-center rounded-full border text-[0.6875rem] font-semibold",
+                    "flex h-6 w-6 items-center justify-center rounded-full border text-2xs font-semibold",
                     done && !skipped && !tone && "border-brand-sky bg-brand-sky text-background",
-                    skipped && "border-dashed border-ink/25 text-ink/30",
+                    skipped && "border-dashed border-line-strong text-muted-foreground",
                     active && "border-brand-sky text-brand-sky ring-4 ring-brand-sky/15",
                     tone === "danger" && "border-danger-500 bg-danger-500 text-white",
                     tone === "warn" && "border-warn-500 bg-warn-500 text-white",
                     tone === "pause" && "border-pause-500 bg-pause-500 text-white",
                     tone === "success" && "border-success-600 bg-success-600 text-white",
-                    !done && !active && !tone && !skipped && "border-ink/20 text-ink/35",
+                    !done &&
+                      !active &&
+                      !tone &&
+                      !skipped &&
+                      "border-line-strong text-muted-foreground",
                   )}
                 >
                   {tone === "danger" ? (
@@ -145,8 +149,12 @@ export function DataplanePipeline({
                 </span>
                 <span
                   className={cn(
-                    "text-[0.6875rem] font-medium uppercase tracking-wide",
-                    active || tone ? "text-ink" : done && !skipped ? "text-ink/75" : "text-ink/35",
+                    "text-2xs font-medium uppercase tracking-wide",
+                    active || tone
+                      ? "text-text"
+                      : done && !skipped
+                        ? "text-foreground-300"
+                        : "text-muted-foreground",
                   )}
                 >
                   {step}
@@ -154,7 +162,7 @@ export function DataplanePipeline({
                 {isAnchor && detour && (
                   <span
                     className={cn(
-                      "whitespace-nowrap text-[0.6875rem] font-semibold uppercase",
+                      "whitespace-nowrap text-2xs font-semibold uppercase",
                       detour.tone === "danger"
                         ? "text-danger-600 dark:text-danger-400"
                         : detour.tone === "success"

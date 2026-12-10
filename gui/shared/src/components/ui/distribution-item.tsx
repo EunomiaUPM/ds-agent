@@ -1,13 +1,7 @@
 import type { FC } from "react";
 import { ArrowRight, Layers, Server } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@eunomia/ui";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@eunomia/ui";
 
 interface DistributionItemProps {
   title?: string;
@@ -28,7 +22,7 @@ const DistributionItem: FC<DistributionItemProps> = ({
   dataserviceId,
 }) => {
   return (
-    <Card className="h-full flex flex-col justify-between hover:border-ink/20 transition-colors">
+    <Card className="h-full flex flex-col justify-between hover:border-line-strong transition-colors">
       <CardHeader className="pb-3 space-y-1.5">
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-brand-sky flex-shrink-0" />
@@ -41,7 +35,7 @@ const DistributionItem: FC<DistributionItemProps> = ({
 
       {ownDataset && (
         <CardContent className="pt-2">
-          <div className="rounded-lg border border-ink/10 bg-background-800/30 divide-y divide-ink/5 text-xs">
+          <div className="rounded-lg border border-line bg-surface-2 divide-y divide-line text-xs">
             <div className="flex items-center justify-between p-2.5">
               <span className="text-muted-foreground font-medium flex items-center gap-1.5">
                 <Server className="h-3.5 w-3.5 text-brand-sky" />

@@ -7,13 +7,7 @@ import { cn } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
 import { Input } from "@eunomia/ui";
 import { Checkbox } from "@eunomia/ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eunomia/ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import {
   FIELD_TYPES,
   STRING_FORMATS,
@@ -45,7 +39,7 @@ export function SchemaFieldTree({ fields, onChange, problems, depth = 0 }: TreeP
   };
 
   return (
-    <div className={cn("space-y-1.5", depth > 0 && "border-l border-ink/10 pl-4")}>
+    <div className={cn("space-y-1.5", depth > 0 && "border-l border-line pl-4")}>
       {fields.map((field, index) => (
         <FieldRow
           key={field.key}
@@ -102,12 +96,12 @@ function FieldRow({
   const kept = Object.keys(field.extra);
 
   return (
-    <div className="rounded-md border border-ink/10 bg-background">
+    <div className="rounded-md border border-line bg-background">
       <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className="text-ink/50 hover:text-ink"
+          className="text-muted-foreground hover:text-text"
           aria-label={open ? "Hide details" : "Show details"}
         >
           <ChevronRight className={cn("h-4 w-4 transition-transform", open && "rotate-90")} />
@@ -127,7 +121,7 @@ function FieldRow({
         />
         {field.type === "array" && (
           <>
-            <span className="text-xs text-ink/50">of</span>
+            <span className="text-xs text-muted-foreground">of</span>
             <TypeSelect
               value={field.itemType}
               exclude="array"
@@ -135,12 +129,12 @@ function FieldRow({
             />
           </>
         )}
-        <label className="flex items-center gap-1.5 text-xs text-ink/70">
+        <label className="flex items-center gap-1.5 text-xs text-foreground-300">
           <Checkbox checked={field.required} onCheckedChange={(v) => set("required", v === true)} />
           required
         </label>
         {field.description && !open && (
-          <span className="hidden max-w-[16rem] truncate text-xs text-ink/50 lg:inline">
+          <span className="hidden max-w-[16rem] truncate text-xs text-muted-foreground lg:inline">
             {field.description}
           </span>
         )}
@@ -179,9 +173,9 @@ function FieldRow({
       )}
 
       {open && (
-        <div className="grid grid-cols-1 gap-3 border-t border-ink/10 px-9 py-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 border-t border-line px-9 py-3 md:grid-cols-3">
           <div className="space-y-1 md:col-span-2">
-            <label className="text-xs font-medium text-ink/60">Description</label>
+            <label className="text-xs font-medium text-foreground-300">Description</label>
             <Input
               value={field.description}
               onChange={(e) => set("description", e.target.value)}
@@ -191,7 +185,7 @@ function FieldRow({
           </div>
           {field.type === "string" && (
             <div className="space-y-1">
-              <label className="text-xs font-medium text-ink/60">Format</label>
+              <label className="text-xs font-medium text-foreground-300">Format</label>
               <Select
                 value={field.format || NO_FORMAT}
                 onValueChange={(v) => set("format", v === NO_FORMAT ? "" : v)}
@@ -212,7 +206,7 @@ function FieldRow({
               </Select>
             </div>
           )}
-          <label className="flex items-center gap-1.5 text-xs text-ink/70">
+          <label className="flex items-center gap-1.5 text-xs text-foreground-300">
             <Checkbox
               checked={field.nullable}
               onCheckedChange={(v) => set("nullable", v === true)}
@@ -220,7 +214,7 @@ function FieldRow({
             may be null
           </label>
           {kept.length > 0 && (
-            <p className="text-xs text-ink/50 md:col-span-3">
+            <p className="text-xs text-muted-foreground md:col-span-3">
               Also keeps: <span className="font-mono">{kept.join(", ")}</span> (edit them in JSON).
             </p>
           )}

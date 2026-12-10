@@ -95,7 +95,9 @@ function SchemaPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <nav className="space-y-1">
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink/50">Versions</p>
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Versions
+          </p>
           {versions.map((v) => (
             <Link
               key={v.version}
@@ -103,12 +105,12 @@ function SchemaPage() {
               params={{ schemaId }}
               search={{ version: v.version }}
               className={cn(
-                "flex items-center justify-between rounded-md px-3 py-2 text-sm hover:bg-ink/[0.05]",
-                v.version === shown.version && "bg-ink/[0.07] font-medium",
+                "flex items-center justify-between rounded-md px-3 py-2 text-sm hover:bg-surface-2",
+                v.version === shown.version && "bg-surface-2 font-medium",
               )}
             >
               <span>v{v.version}</span>
-              <span className="text-xs text-ink/50">
+              <span className="text-xs text-muted-foreground">
                 <FormatDate date={v.createdAt} format="YYYY-MM-DD" />
               </span>
             </Link>
@@ -159,7 +161,7 @@ function SchemaPage() {
             }
           >
             {used.length === 0 ? (
-              <p className="text-sm text-ink/55">
+              <p className="text-sm text-muted-foreground">
                 No dataset or distribution you can see points to this version.
               </p>
             ) : (
@@ -198,7 +200,7 @@ function SchemaPage() {
             {detail ? (
               <JsonViewer value={detail.schema} />
             ) : (
-              <p className="text-sm text-ink/55">Loading…</p>
+              <p className="text-sm text-muted-foreground">Loading…</p>
             )}
           </PageSection>
         </div>

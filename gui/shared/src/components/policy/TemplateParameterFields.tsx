@@ -1,13 +1,7 @@
 import { Input } from "@eunomia/ui";
 import { Checkbox } from "@eunomia/ui";
 import { TagInput } from "@eunomia/ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eunomia/ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import { PolicyTemplateApi, type ParameterValues } from "shared/src/data/policyTemplateApi";
 import type { PolicyTemplateParameterDefinition } from "shared/src/data/orval/model";
 
@@ -32,7 +26,7 @@ export function TemplateParameterFields({
 }) {
   const shown = Object.entries(parameters).filter(([, def]) => !def.ui?.hidden);
   if (shown.length === 0) {
-    return <p className="text-xs text-ink/50">No parameters.</p>;
+    return <p className="text-xs text-muted-foreground">No parameters.</p>;
   }
   const set = (name: string, value: ParameterValues[string]) =>
     onChange({ ...values, [name]: value });
@@ -43,7 +37,7 @@ export function TemplateParameterFields({
         <label key={name} className="flex flex-col gap-1">
           <span className="text-xs font-medium">
             {PolicyTemplateApi.text(def.ui?.label) ?? name.replace(/^\$/, "")}
-            <span className="ml-1.5 font-mono text-[10px] text-ink/40">{def.dataType}</span>
+            <span className="ml-1.5 font-mono text-2xs text-muted-foreground">{def.dataType}</span>
           </span>
           <TemplateParameterFields.Field
             def={def}
@@ -51,7 +45,7 @@ export function TemplateParameterFields({
             onChange={(v) => set(name, v)}
           />
           {def.ui?.description && (
-            <span className="text-[11px] text-ink/50">
+            <span className="text-2xs text-muted-foreground">
               {PolicyTemplateApi.text(def.ui.description)}
             </span>
           )}
@@ -73,8 +67,7 @@ TemplateParameterFields.Field = function Field({
 }) {
   const placeholder = PolicyTemplateApi.text(def.ui?.placeholder) ?? FORMAT[def.dataType];
   const allowed = (def.restrictions?.values ?? []) as (
-    | string
-    | { value: string; label?: unknown }
+    string | { value: string; label?: unknown }
   )[];
   const options = allowed.map((o) =>
     typeof o === "string"

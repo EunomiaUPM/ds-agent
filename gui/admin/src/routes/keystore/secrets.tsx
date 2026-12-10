@@ -19,13 +19,7 @@ import { Button } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { Input } from "@eunomia/ui";
 import { Textarea } from "@eunomia/ui";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@eunomia/ui";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@eunomia/ui";
 import { useRef, useState } from "react";
 import { KEYSTORE_CONTEXT } from "shared/src/data/jsonld";
 import { Eye, EyeOff, Trash2, Pencil, Plus } from "lucide-react";
@@ -116,7 +110,7 @@ const NewSecretDialog = ({ open, onClose }: NewSecretDialogProps) => {
               }}
             />
             {error && <p className="text-xs text-destructive">{error}</p>}
-            <p className="text-xs text-muted-foreground/60">
+            <p className="text-xs text-muted-foreground">
               Bare strings are stored as-is. JSON objects and arrays are also supported.
             </p>
           </div>
@@ -244,7 +238,7 @@ const EditSecretDialog = ({ secret, open, onClose }: EditSecretDialogProps) => {
               }}
             />
             {jsonError && <p className="text-xs text-destructive">{jsonError}</p>}
-            <p className="text-xs text-muted-foreground/60">
+            <p className="text-xs text-muted-foreground">
               Current value is never shown. Enter a new value to replace it.
             </p>
           </div>
@@ -258,14 +252,16 @@ const EditSecretDialog = ({ secret, open, onClose }: EditSecretDialogProps) => {
             />
           </div>
 
-          <p className="text-xs text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground">
             Current version: {secret.version} — will be incremented on save
           </p>
         </div>
 
         {conflict && (
           <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs">
-            <span className="flex-1">It changed meanwhile: someone saved it after you opened it.</span>
+            <span className="flex-1">
+              It changed meanwhile: someone saved it after you opened it.
+            </span>
             <Button size="sm" variant="outline" onClick={reload}>
               Reload
             </Button>
@@ -359,7 +355,7 @@ const KeystoreSecrets = () => {
                     {s.description}
                   </span>
                 ) : (
-                  <span className="text-xs text-muted-foreground/50">—</span>
+                  <span className="text-xs text-muted-foreground">—</span>
                 ),
             },
             {

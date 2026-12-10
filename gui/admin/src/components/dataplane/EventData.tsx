@@ -11,7 +11,7 @@ function statusTone(status: number): string {
   if (status >= 200 && status < 300) {
     return "border-success-500/35 bg-success-500/15 text-success-700 dark:text-success-300";
   }
-  return "border-ink/15 bg-ink/[0.06] text-ink/80";
+  return "border-line bg-surface-2 text-foreground-300";
 }
 
 /** Renders `TransferEventDto.data` as scannable HTTP/Kafka telemetry badges and key-value pills. */
@@ -29,7 +29,7 @@ export function EventData({ data }: { data: Record<string, unknown> }) {
     parsed.rest.length > 0;
 
   if (!hasAny) {
-    return <span className="text-xs italic text-ink/40">—</span>;
+    return <span className="text-xs text-muted-foreground">—</span>;
   }
 
   return (
@@ -37,7 +37,7 @@ export function EventData({ data }: { data: Record<string, unknown> }) {
       {(parsed.method || parsed.status !== undefined) && (
         <span className="inline-flex items-center gap-1">
           {parsed.method && (
-            <span className="rounded border border-ink/15 bg-ink/[0.05] px-1.5 py-0.5 font-mono font-semibold text-ink/80">
+            <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono font-semibold text-foreground-300">
               {parsed.method}
             </span>
           )}
@@ -63,37 +63,37 @@ export function EventData({ data }: { data: Record<string, unknown> }) {
       {parsed.target && (
         <span
           title={parsed.target}
-          className="inline-flex max-w-[360px] items-center gap-1 rounded border border-ink/10 bg-ink/[0.03] px-2 py-0.5 font-mono"
+          className="inline-flex max-w-[360px] items-center gap-1 rounded border border-line bg-surface-2 px-2 py-0.5 font-mono"
         >
-          <span className="shrink-0 text-ink/45">target</span>
-          <span className="truncate text-ink/85">{parsed.target}</span>
+          <span className="shrink-0 text-muted-foreground">target</span>
+          <span className="truncate text-text">{parsed.target}</span>
         </span>
       )}
 
       {parsed.originPath && (
         <span
           title={parsed.originPath}
-          className="inline-flex max-w-[220px] items-center gap-1 rounded border border-ink/10 bg-ink/[0.03] px-2 py-0.5 font-mono"
+          className="inline-flex max-w-[220px] items-center gap-1 rounded border border-line bg-surface-2 px-2 py-0.5 font-mono"
         >
-          <span className="shrink-0 text-ink/45">path</span>
-          <span className="truncate text-ink/85">{parsed.originPath}</span>
+          <span className="shrink-0 text-muted-foreground">path</span>
+          <span className="truncate text-text">{parsed.originPath}</span>
         </span>
       )}
 
       {parsed.kafka && (
-        <span className="inline-flex items-center gap-1.5 rounded border border-ink/10 bg-ink/[0.03] px-2 py-0.5 font-mono text-ink/80">
+        <span className="inline-flex items-center gap-1.5 rounded border border-line bg-surface-2 px-2 py-0.5 font-mono text-foreground-300">
           {parsed.kafka.topic && <span>topic:{parsed.kafka.topic}</span>}
           {parsed.kafka.partition !== undefined && (
-            <span className="text-ink/55">p{String(parsed.kafka.partition)}</span>
+            <span className="text-muted-foreground">p{String(parsed.kafka.partition)}</span>
           )}
           {parsed.kafka.offset !== undefined && (
-            <span className="text-ink/55">@{String(parsed.kafka.offset)}</span>
+            <span className="text-muted-foreground">@{String(parsed.kafka.offset)}</span>
           )}
         </span>
       )}
 
       {(parsed.ingress || parsed.egress) && (
-        <span className="inline-flex items-center gap-1 rounded border border-ink/10 bg-ink/[0.03] px-2 py-0.5 font-mono text-ink/65">
+        <span className="inline-flex items-center gap-1 rounded border border-line bg-surface-2 px-2 py-0.5 font-mono text-foreground-300">
           {parsed.ingress ?? "?"} → {parsed.egress ?? "?"}
         </span>
       )}
@@ -104,10 +104,10 @@ export function EventData({ data }: { data: Record<string, unknown> }) {
           <span
             key={key}
             title={`${key}: ${display}`}
-            className="inline-flex max-w-[220px] items-center gap-1 rounded border border-ink/10 bg-ink/[0.03] px-2 py-0.5 font-mono"
+            className="inline-flex max-w-[220px] items-center gap-1 rounded border border-line bg-surface-2 px-2 py-0.5 font-mono"
           >
-            <span className="shrink-0 text-ink/45">{key}</span>
-            <span className="truncate text-ink/80">{display}</span>
+            <span className="shrink-0 text-muted-foreground">{key}</span>
+            <span className="truncate text-foreground-300">{display}</span>
           </span>
         );
       })}

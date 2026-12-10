@@ -121,10 +121,10 @@ function ConnectorTemplatesPage() {
       </div>
 
       {!isLoading && groups.length === 0 && !filtered ? (
-        <div className="rounded-lg border border-dashed border-ink/15 px-6 py-12 text-center">
-          <Plug className="mx-auto h-10 w-10 text-ink/30" />
+        <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
+          <Plug className="mx-auto h-10 w-10 text-muted-foreground" />
           <p className="mt-3 text-sm font-medium">No connector templates yet</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-ink/55">
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             Create an HTTP Pull, HTTP Push Webhook, or Kafka Push Stream template to bind data
             sources to your distributions.
           </p>
@@ -153,7 +153,7 @@ function ConnectorTemplatesPage() {
                 <span className="flex flex-col">
                   <span className="font-mono text-sm font-medium">{g.name}</span>
                   {g.latest.description && (
-                    <span className="text-xs text-ink/55">{g.latest.description}</span>
+                    <span className="text-xs text-muted-foreground">{g.latest.description}</span>
                   )}
                 </span>
               ),
@@ -174,7 +174,7 @@ function ConnectorTemplatesPage() {
             {
               header: "Parameters",
               cell: (g) => (
-                <span className="font-mono text-xs text-ink/70">
+                <span className="font-mono text-xs text-foreground-300">
                   {g.latest.parameters?.length ?? 0}
                 </span>
               ),
@@ -185,7 +185,7 @@ function ConnectorTemplatesPage() {
                 <span className="inline-flex items-center gap-1.5 font-mono text-xs">
                   <span>v{g.latest.version}</span>
                   {g.versions.length > 1 && (
-                    <span className="text-ink/45">({g.versions.length} versions)</span>
+                    <span className="text-muted-foreground">({g.versions.length} versions)</span>
                   )}
                 </span>
               ),

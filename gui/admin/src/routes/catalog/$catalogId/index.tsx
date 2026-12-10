@@ -59,7 +59,10 @@ const CatalogPage = () => {
         <FieldGrid
           columns={4}
           fields={[
-            { label: "Publisher", value: <ParticipantLabel id={catalog.participantId || myAgent?.participant_id} /> },
+            {
+              label: "Publisher",
+              value: <ParticipantLabel id={catalog.participantId || myAgent?.participant_id} />,
+            },
             { label: "Issued", value: <FormatDate date={catalog.issued || null} /> },
             {
               label: "Homepage",
@@ -81,7 +84,9 @@ const CatalogPage = () => {
             { label: "Data service", value: <Identifier value={ds.id} tail={36} /> },
             {
               label: "Endpoint",
-              value: ds.endpointURL ? <span className="font-mono text-xs">{ds.endpointURL}</span> : null,
+              value: ds.endpointURL ? (
+                <span className="font-mono text-xs">{ds.endpointURL}</span>
+              ) : null,
             },
           ])}
         />
@@ -104,7 +109,7 @@ const CatalogPage = () => {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-ink/50">This catalog has no datasets yet.</p>
+          <p className="text-sm text-muted-foreground">This catalog has no datasets yet.</p>
         )}
       </PageSection>
     </PageLayout>

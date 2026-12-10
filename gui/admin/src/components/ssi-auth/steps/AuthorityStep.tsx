@@ -40,9 +40,7 @@ export function AuthorityStep() {
                 {ssiAuthContext.authDid.did}
               </div>
             ) : (
-              <div className="text-sm text-muted-foreground italic">
-                Fetch authority DID to proceed.
-              </div>
+              <div className="text-sm text-muted-foreground ">Fetch authority DID to proceed.</div>
             )}
           </div>
         </div>

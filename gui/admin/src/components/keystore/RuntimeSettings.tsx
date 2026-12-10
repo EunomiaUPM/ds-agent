@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge, Button, Checkbox, Input, Label, Textarea } from "@eunomia/ui";
-import { Building2, KeyRound, Plus, RotateCcw, Save, ShieldCheck, Waypoints, X } from "lucide-react";
+import {
+  Building2,
+  KeyRound,
+  Plus,
+  RotateCcw,
+  Save,
+  ShieldCheck,
+  Waypoints,
+  X,
+} from "lucide-react";
 import { customInstance } from "shared/src/data/orval-mutator";
 import { conflictToast, isConflict } from "shared/src/lib/conflict";
 
@@ -108,7 +117,8 @@ export const RuntimeSettings = () => {
   if (unavailable || !view || !draft) return null;
 
   const changed = !same(draft, view.value);
-  const set = <K extends keyof AgentLive>(key: K, value: AgentLive[K]) => setDraft({ ...draft, [key]: value });
+  const set = <K extends keyof AgentLive>(key: K, value: AgentLive[K]) =>
+    setDraft({ ...draft, [key]: value });
 
   return (
     <div className="space-y-4">
@@ -117,7 +127,9 @@ export const RuntimeSettings = () => {
           <p className="text-sm font-semibold">Runtime settings</p>
           <p className="text-xs text-muted-foreground">
             They apply at once, without a restart.{" "}
-            {view.version ? `Saved, version ${view.version}.` : "Still the ones of the config file."}
+            {view.version
+              ? `Saved, version ${view.version}.`
+              : "Still the ones of the config file."}
           </p>
         </div>
         <div className="flex gap-2">
@@ -146,7 +158,11 @@ export const RuntimeSettings = () => {
         <Requirements value={draft.vcs_requested} onChange={(v) => set("vcs_requested", v)} />
       </Section>
 
-      <Section icon={KeyRound} title="GNAP client" text="How this agent introduces itself to the agents it calls.">
+      <Section
+        icon={KeyRound}
+        title="GNAP client"
+        text="How this agent introduces itself to the agents it calls."
+      >
         <Field label="Class" hint="Sent as the client's class_id; peers show it as its nick.">
           <Input
             list="class-ids"
@@ -171,7 +187,11 @@ export const RuntimeSettings = () => {
         </Section>
       )}
 
-      <Section icon={Waypoints} title="Dataplane" text="Defaults of the transfers this agent serves.">
+      <Section
+        icon={Waypoints}
+        title="Dataplane"
+        text="Defaults of the transfers this agent serves."
+      >
         <Field label="Proxy retries" hint="For streams; a connector can set its own.">
           <Input
             type="number"
@@ -197,7 +217,7 @@ const Section = ({
   text: string;
   children: React.ReactNode;
 }) => (
-  <div className="p-4 rounded-2xl border border-ink/10 bg-card/60 shadow-xs space-y-3">
+  <div className="p-4 rounded-2xl border border-line bg-surface-1 shadow-xs space-y-3">
     <div className="flex items-start gap-2">
       <Icon className="mt-0.5 h-4 w-4 text-primary" />
       <div>
@@ -209,19 +229,32 @@ const Section = ({
   </div>
 );
 
-const Field = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) => (
+const Field = ({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) => (
   <div className="space-y-1">
     <Label className="text-xs font-medium">{label}</Label>
     {children}
-    {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+    {hint && <p className="text-2xs text-muted-foreground">{hint}</p>}
   </div>
 );
 
 const TypeChip = ({ type, onRemove }: { type: string; onRemove?: () => void }) => (
-  <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-mono">
+  <span className="inline-flex items-center gap-1 rounded-sm border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-mono">
     {type}
     {onRemove && (
-      <button type="button" onClick={onRemove} className="opacity-60 hover:opacity-100" aria-label={`Remove ${type}`}>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="opacity-60 hover:opacity-100"
+        aria-label={`Remove ${type}`}
+      >
         <X className="h-3 w-3" />
       </button>
     )}
@@ -229,14 +262,25 @@ const TypeChip = ({ type, onRemove }: { type: string; onRemove?: () => void }) =
 );
 
 /** The credentials asked for: one row each, with its types as chips. */
-const Requirements = ({ value, onChange }: { value: VcRequirement[]; onChange: (v: VcRequirement[]) => void }) => {
+const Requirements = ({
+  value,
+  onChange,
+}: {
+  value: VcRequirement[];
+  onChange: (v: VcRequirement[]) => void;
+}) => {
   const [text, setText] = useState("");
   const replace = (i: number, req: VcRequirement | null) =>
-    onChange(req === null ? value.filter((_, j) => j !== i) : value.map((r, j) => (j === i ? req : r)));
+    onChange(
+      req === null ? value.filter((_, j) => j !== i) : value.map((r, j) => (j === i ? req : r)),
+    );
 
   /** One type, or several separated by commas as "any one of them". */
   const add = () => {
-    const types = text.split(",").map((t) => t.trim()).filter(Boolean);
+    const types = text
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
     if (types.length === 0) return;
     onChange([...value, types.length === 1 ? types[0] : types]);
     setText("");
@@ -246,7 +290,10 @@ const Requirements = ({ value, onChange }: { value: VcRequirement[]; onChange: (
     <div className="space-y-2">
       {value.length === 0 && <p className="text-xs text-muted-foreground">Nothing is asked.</p>}
       {value.map((req, i) => (
-        <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-ink/10 p-2">
+        <div
+          key={i}
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-2"
+        >
           {typeof req === "string" ? (
             <TypeChip type={req} />
           ) : Array.isArray(req) ? (
@@ -318,8 +365,11 @@ const Requirements = ({ value, onChange }: { value: VcRequirement[]; onChange: (
 const AddressForm = ({ value, onChange }: { value: Address; onChange: (v: Address) => void }) => {
   const field = (key: keyof Address, label: string, className = "") => (
     <div className={`space-y-1 ${className}`}>
-      <Label className="text-[11px] text-muted-foreground">{label}</Label>
-      <Input value={value[key] ?? ""} onChange={(e) => onChange({ ...value, [key]: e.target.value || null })} />
+      <Label className="text-2xs text-muted-foreground">{label}</Label>
+      <Input
+        value={value[key] ?? ""}
+        onChange={(e) => onChange({ ...value, [key]: e.target.value || null })}
+      />
     </div>
   );
   return (
@@ -333,7 +383,13 @@ const AddressForm = ({ value, onChange }: { value: Address; onChange: (v: Addres
   );
 };
 
-const LegalPersonForm = ({ value, onChange }: { value: LegalPerson; onChange: (v: LegalPerson) => void }) => {
+const LegalPersonForm = ({
+  value,
+  onChange,
+}: {
+  value: LegalPerson;
+  onChange: (v: LegalPerson) => void;
+}) => {
   const sameHq = same(value.legal_address, value.headquarters_address);
   return (
     <div className="space-y-3">
@@ -351,7 +407,11 @@ const LegalPersonForm = ({ value, onChange }: { value: LegalPerson; onChange: (v
         <AddressForm
           value={value.legal_address}
           onChange={(a) =>
-            onChange({ ...value, legal_address: a, headquarters_address: sameHq ? a : value.headquarters_address })
+            onChange({
+              ...value,
+              legal_address: a,
+              headquarters_address: sameHq ? a : value.headquarters_address,
+            })
           }
         />
       </Field>
@@ -361,7 +421,9 @@ const LegalPersonForm = ({ value, onChange }: { value: LegalPerson; onChange: (v
           onCheckedChange={(checked) =>
             onChange({
               ...value,
-              headquarters_address: checked ? value.legal_address : { ...value.legal_address, street_address: null },
+              headquarters_address: checked
+                ? value.legal_address
+                : { ...value.legal_address, street_address: null },
             })
           }
         />
@@ -369,7 +431,10 @@ const LegalPersonForm = ({ value, onChange }: { value: LegalPerson; onChange: (v
       </label>
       {!sameHq && (
         <Field label="Headquarters address">
-          <AddressForm value={value.headquarters_address} onChange={(a) => onChange({ ...value, headquarters_address: a })} />
+          <AddressForm
+            value={value.headquarters_address}
+            onChange={(a) => onChange({ ...value, headquarters_address: a })}
+          />
         </Field>
       )}
     </div>

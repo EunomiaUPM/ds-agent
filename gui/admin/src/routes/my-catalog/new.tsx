@@ -18,24 +18,11 @@ import {
 
 import { PageLayout } from "@eunomia/ui";
 import { PageHeader } from "@eunomia/ui";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-} from "@eunomia/ui";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
 import { Input } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@eunomia/ui";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@eunomia/ui";
 
 import {
   useCreateDatasetOffering,
@@ -73,7 +60,6 @@ interface ConstraintRow {
 }
 
 function NewDatasetOfferingPage() {
-
   // 1. Wizard navigation state
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
 
@@ -275,7 +261,7 @@ function NewDatasetOfferingPage() {
 
       <div className="container mx-auto px-4 py-6 max-w-5xl space-y-6">
         {/* Step Indicator Progress Bar */}
-        <div className="bg-background-800/40 border border-ink/10 rounded-xl p-4 shadow-sm backdrop-blur-sm">
+        <div className="bg-surface-2 border border-line rounded-xl p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center justify-between">
             {stepsConfig.map((s, idx) => {
               const Icon = s.icon;
@@ -296,7 +282,7 @@ function NewDatasetOfferingPage() {
                           ? "bg-primary text-white ring-2 ring-brand-sky/40 scale-105"
                           : isPassed
                             ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
-                            : "bg-background-700/60 text-muted-foreground border border-ink/5 group-hover:border-ink/20"
+                            : "bg-background-700/60 text-muted-foreground border border-line group-hover:border-line-strong"
                       }`}
                     >
                       {isPassed ? (
@@ -313,14 +299,14 @@ function NewDatasetOfferingPage() {
                       >
                         Step {s.num}
                       </p>
-                      <p className="text-xs text-muted-foreground/80 mt-1">{s.label}</p>
+                      <p className="text-xs text-foreground-300 mt-1">{s.label}</p>
                     </div>
                   </button>
 
                   {idx < stepsConfig.length - 1 && (
                     <div
                       className={`flex-1 h-[2px] mx-2 sm:mx-4 transition-all ${
-                        currentStep > s.num ? "bg-emerald-500/40" : "bg-ink/10"
+                        currentStep > s.num ? "bg-emerald-500/40" : "bg-surface-2"
                       }`}
                     />
                   )}
@@ -347,14 +333,14 @@ function NewDatasetOfferingPage() {
             </CardHeader>
 
             <CardContent className="space-y-4 max-w-2xl mx-auto">
-              <div className="rounded-xl border border-ink/10 bg-background-800/60 p-4 space-y-3">
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-ink/5">
+              <div className="rounded-xl border border-line bg-surface-2 p-4 space-y-3">
+                <div className="flex items-center justify-between text-xs pb-2 border-b border-line">
                   <span className="text-muted-foreground">Dataset Identifier:</span>
                   <span className="font-mono text-emerald-700 dark:text-emerald-400 font-medium">
                     {createdResult.dataset?.["@id"] || "Created"}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-ink/5">
+                <div className="flex items-center justify-between text-xs pb-2 border-b border-line">
                   <span className="text-muted-foreground">Distribution Identifier:</span>
                   <span className="font-mono text-foreground font-medium">
                     {createdResult.distribution?.["@id"] || "Created"}
@@ -396,7 +382,7 @@ function NewDatasetOfferingPage() {
           <div className="space-y-6">
             {/* STEP 1: DATASET INFO */}
             {currentStep === 1 && (
-              <Card className="border-ink/10 bg-background-800/30">
+              <Card className="border-line bg-surface-2">
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <div>
@@ -424,7 +410,7 @@ function NewDatasetOfferingPage() {
                   />
                 </CardContent>
 
-                <CardFooter className="flex justify-between border-t border-ink/5 pt-4">
+                <CardFooter className="flex justify-between border-t border-line pt-4">
                   <Link to="/my-catalog">
                     <Button variant="ghost" size="sm" className="text-xs">
                       Cancel
@@ -446,7 +432,7 @@ function NewDatasetOfferingPage() {
 
             {/* STEP 2: DISTRIBUTION */}
             {currentStep === 2 && (
-              <Card className="border-ink/10 bg-background-800/30">
+              <Card className="border-line bg-surface-2">
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
                     <Layers className="h-5 w-5 text-primary" />
@@ -468,7 +454,7 @@ function NewDatasetOfferingPage() {
                   />
                 </CardContent>
 
-                <CardFooter className="flex justify-between border-t border-ink/5 pt-4">
+                <CardFooter className="flex justify-between border-t border-line pt-4">
                   <Button
                     variant="outline"
                     size="sm"
@@ -494,7 +480,7 @@ function NewDatasetOfferingPage() {
 
             {/* STEP 3: GOVERNANCE POLICY */}
             {currentStep === 3 && (
-              <Card className="border-ink/10 bg-background-800/30">
+              <Card className="border-line bg-surface-2">
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <div>
@@ -520,7 +506,7 @@ function NewDatasetOfferingPage() {
 
                 <CardContent className="space-y-4">
                   {!enablePolicy ? (
-                    <div className="rounded-xl border border-dashed border-ink/10 p-6 text-center text-muted-foreground text-xs">
+                    <div className="rounded-xl border border-dashed border-line p-6 text-center text-muted-foreground text-xs">
                       Policy enforcement is disabled for this dataset offering.
                     </div>
                   ) : (
@@ -548,7 +534,7 @@ function NewDatasetOfferingPage() {
                               className={`p-3 rounded-xl border text-left transition-all ${
                                 policyPreset === p.id
                                   ? "border-primary bg-primary/10 ring-1 ring-primary"
-                                  : "border-ink/10 bg-background-800/40 hover:border-ink/20"
+                                  : "border-line bg-surface-2 hover:border-line-strong"
                               }`}
                             >
                               <p className="text-xs font-semibold text-foreground">{p.title}</p>
@@ -597,7 +583,7 @@ function NewDatasetOfferingPage() {
                       </div>
 
                       {/* Dynamic Constraints List */}
-                      <div className="space-y-2 pt-2 border-t border-ink/5">
+                      <div className="space-y-2 pt-2 border-t border-line">
                         <div className="flex items-center justify-between">
                           <label className="text-xs font-semibold text-foreground">
                             Access Constraints ({constraints.length})
@@ -615,7 +601,7 @@ function NewDatasetOfferingPage() {
                         </div>
 
                         {constraints.length === 0 ? (
-                          <div className="rounded-lg border border-ink/5 bg-background-800/20 p-3 text-center text-xs text-muted-foreground">
+                          <div className="rounded-lg border border-line bg-surface-2 p-3 text-center text-xs text-muted-foreground">
                             No constraint rules defined. Action is unconditionally allowed.
                           </div>
                         ) : (
@@ -623,7 +609,7 @@ function NewDatasetOfferingPage() {
                             {constraints.map((c) => (
                               <div
                                 key={c.id}
-                                className="flex items-center gap-2 p-2.5 rounded-lg border border-ink/10 bg-background-800/60"
+                                className="flex items-center gap-2 p-2.5 rounded-lg border border-line bg-surface-2"
                               >
                                 <Input
                                   value={c.leftOperand}
@@ -687,7 +673,7 @@ function NewDatasetOfferingPage() {
                   )}
                 </CardContent>
 
-                <CardFooter className="flex justify-between border-t border-ink/5 pt-4">
+                <CardFooter className="flex justify-between border-t border-line pt-4">
                   <Button
                     variant="outline"
                     size="sm"
@@ -715,7 +701,7 @@ function NewDatasetOfferingPage() {
               <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Summary Card 1: Dataset */}
-                  <Card className="border-ink/10 bg-background-800/30">
+                  <Card className="border-line bg-surface-2">
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -772,7 +758,7 @@ function NewDatasetOfferingPage() {
                   </Card>
 
                   {/* Summary Card 2: Distribution */}
-                  <Card className="border-ink/10 bg-background-800/30">
+                  <Card className="border-line bg-surface-2">
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -814,7 +800,7 @@ function NewDatasetOfferingPage() {
                   </Card>
 
                   {/* Summary Card 3: Policy */}
-                  <Card className="border-ink/10 bg-background-800/30">
+                  <Card className="border-line bg-surface-2">
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-sm font-semibold flex items-center gap-2">
@@ -846,7 +832,7 @@ function NewDatasetOfferingPage() {
                           </div>
                         </>
                       ) : (
-                        <span className="text-muted-foreground text-xs italic">
+                        <span className="text-muted-foreground text-xs ">
                           Policy enforcement disabled
                         </span>
                       )}
@@ -921,12 +907,12 @@ function NewDatasetOfferingPage() {
                 </Card>
 
                 {/* Inspect JSON Payload */}
-                <details className="rounded-xl border border-ink/10 bg-background-800/60 p-4 text-xs">
+                <details className="rounded-xl border border-line bg-surface-2 p-4 text-xs">
                   <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground flex items-center gap-2">
                     <Code2 className="h-4 w-4" />
                     Inspect Generated Offering Payload (JSON)
                   </summary>
-                  <pre className="mt-3 p-3 rounded-lg bg-brand-black/90 font-mono text-xs text-brand-sky overflow-x-auto border border-ink/5">
+                  <pre className="mt-3 p-3 rounded-lg bg-brand-black/90 font-mono text-xs text-brand-sky overflow-x-auto border border-line">
                     {JSON.stringify(payload, null, 2)}
                   </pre>
                 </details>

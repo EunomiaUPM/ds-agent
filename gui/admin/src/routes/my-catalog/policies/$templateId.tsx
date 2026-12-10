@@ -77,7 +77,7 @@ function TemplatePage() {
   if (!shown) {
     return (
       <PageLayout>
-        <p className="py-16 text-center text-sm text-ink/55">
+        <p className="py-16 text-center text-sm text-muted-foreground">
           {isLoading ? "Loading…" : `There is no template ${templateId} you can see.`}
         </p>
       </PageLayout>
@@ -181,11 +181,11 @@ function TemplatePage() {
         <aside className="space-y-4">
           <Panel
             title="Uses"
-            icon={<ArrowDownToLine className="h-4 w-4 text-ink/45" />}
+            icon={<ArrowDownToLine className="h-4 w-4 text-muted-foreground" />}
             count={pieces.length}
           >
             {pieces.length === 0 ? (
-              <p className="text-sm text-ink/55">No other template.</p>
+              <p className="text-sm text-muted-foreground">No other template.</p>
             ) : (
               <ul className="space-y-1.5">
                 {pieces.map((ref) => (
@@ -199,16 +199,18 @@ function TemplatePage() {
 
           <Panel
             title="Used by"
-            icon={<ArrowUpFromLine className="h-4 w-4 text-ink/45" />}
+            icon={<ArrowUpFromLine className="h-4 w-4 text-muted-foreground" />}
             count={usedBy}
           >
             {usedBy === 0 ? (
-              <p className="text-sm text-ink/55">Nothing you can see uses this version.</p>
+              <p className="text-sm text-muted-foreground">
+                Nothing you can see uses this version.
+              </p>
             ) : (
               <div className="space-y-3">
                 {usages.templates.length > 0 && (
                   <div>
-                    <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink/45">
+                    <p className="mb-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
                       Templates
                     </p>
                     <ul className="space-y-1.5">
@@ -222,7 +224,7 @@ function TemplatePage() {
                 )}
                 {usages.offers.length > 0 && (
                   <div>
-                    <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink/45">
+                    <p className="mb-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
                       Offers
                     </p>
                     <ul className="space-y-1.5 text-sm">
@@ -240,7 +242,7 @@ function TemplatePage() {
 
           <Panel
             title="History"
-            icon={<History className="h-4 w-4 text-ink/45" />}
+            icon={<History className="h-4 w-4 text-muted-foreground" />}
             count={versions.length}
           >
             <ol className="space-y-0.5">
@@ -250,19 +252,19 @@ function TemplatePage() {
                     type="button"
                     onClick={() => goTo(v.version)}
                     className={cn(
-                      "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-ink/[0.05]",
-                      v.version === shown.version && "bg-ink/[0.07] font-medium",
+                      "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-surface-2",
+                      v.version === shown.version && "bg-surface-2 font-medium",
                     )}
                   >
                     <span className="font-mono">
                       v{v.version}
                       {i === 0 && (
-                        <span className="ml-2 font-sans text-[11px] font-normal text-ink/45">
+                        <span className="ml-2 font-sans text-2xs font-normal text-muted-foreground">
                           latest
                         </span>
                       )}
                     </span>
-                    <span className="text-xs text-ink/50">
+                    <span className="text-xs text-muted-foreground">
                       <FormatDate date={v.date} format="YYYY-MM-DD" />
                     </span>
                   </button>
@@ -302,18 +304,18 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-ink/10">
-      <header className="border-b border-ink/[0.07] px-3.5 py-2.5">
+    <section className="rounded-lg border border-line">
+      <header className="border-b border-line px-3.5 py-2.5">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           {icon}
           {title}
           {count !== undefined && (
-            <span className="rounded-full bg-ink/[0.07] px-1.5 text-xs font-normal text-ink/60">
+            <span className="rounded-sm bg-surface-2 px-1.5 text-xs font-normal text-foreground-300">
               {count}
             </span>
           )}
         </h2>
-        {hint && <p className="mt-0.5 text-xs text-ink/50">{hint}</p>}
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       </header>
       <div className="p-3.5">{children}</div>
     </section>
@@ -356,11 +358,11 @@ function Summary({ template }: { template: PolicyTemplateDto }) {
     },
   ];
   return (
-    <dl className="grid grid-cols-2 overflow-hidden rounded-lg border border-ink/10 md:grid-cols-7 md:divide-x md:divide-ink/[0.07]">
+    <dl className="grid grid-cols-2 overflow-hidden border border-line bg-surface-1 md:grid-cols-7 md:divide-x md:divide-line">
       {cells.map((c) => (
-        <div key={c.label} className={cn("min-w-0 px-3.5 py-2.5", c.wide && "col-span-2")}>
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-ink/45">{c.label}</dt>
-          <dd className="mt-1 text-sm">{c.value}</dd>
+        <div key={c.label} className={cn("min-w-0 px-4 py-3", c.wide && "col-span-2")}>
+          <dt className="text-2xs text-muted-foreground">{c.label}</dt>
+          <dd className="mt-1 text-xs text-text">{c.value}</dd>
         </div>
       ))}
     </dl>
@@ -375,7 +377,7 @@ function ParameterTable({
 }) {
   const rows = Object.entries(parameters);
   if (rows.length === 0)
-    return <p className="text-sm text-ink/55">None: the template is used as it is.</p>;
+    return <p className="text-sm text-muted-foreground">None: the template is used as it is.</p>;
   const limits = (d: PolicyTemplateParameterDefinition) => {
     const r = d.restrictions ?? {};
     const out: string[] = [];
@@ -410,9 +412,9 @@ function ParameterTable({
           {rows.map(([name, def]) => (
             <TableRow key={name}>
               <TableCell>
-                <span className="block font-mono text-[13px] text-brand-sky">{name}</span>
+                <span className="block font-mono text-xs text-brand-sky">{name}</span>
                 {(def.ui?.label || def.ui?.description) && (
-                  <span className="block text-xs text-ink/55">
+                  <span className="block text-xs text-muted-foreground">
                     {PolicyTemplateApi.text(def.ui?.label)}
                     {def.ui?.label && def.ui?.description && " — "}
                     {PolicyTemplateApi.text(def.ui?.description)}
@@ -426,7 +428,7 @@ function ParameterTable({
               </TableCell>
               <TableCell>
                 {def.defaultValue === undefined ? (
-                  <span className="text-xs text-ink/45">required</span>
+                  <span className="text-xs text-muted-foreground">required</span>
                 ) : (
                   <code className="font-mono text-xs">
                     {typeof def.defaultValue === "string"
@@ -435,7 +437,7 @@ function ParameterTable({
                   </code>
                 )}
               </TableCell>
-              <TableCell className="text-xs text-ink/65">
+              <TableCell className="text-xs text-foreground-300">
                 {limits(def).join(" · ") || "—"}
               </TableCell>
             </TableRow>
@@ -454,7 +456,7 @@ function RefLink({ reference }: { reference: string }) {
       to="/my-catalog/policies/$templateId"
       params={{ templateId: reference.slice(0, at) }}
       search={{ version: reference.slice(at + 1) }}
-      className="font-mono text-[13px] text-brand-sky hover:underline"
+      className="font-mono text-xs text-brand-sky hover:underline"
     >
       {reference}
     </Link>
@@ -513,10 +515,10 @@ function TryIt({ template }: { template: PolicyTemplateDto }) {
             onChange={setValues}
           />
         )}
-        <div className="min-w-0 rounded-lg border border-ink/10 bg-background p-4">
+        <div className="min-w-0 rounded-lg border border-line bg-background p-4">
           {error && <p className="text-sm text-danger-700 dark:text-danger-300">{error}</p>}
           {!error && !preview && (
-            <p className="text-sm text-ink/55">
+            <p className="text-sm text-muted-foreground">
               {missing.length > 0
                 ? `Fill in ${missing.map((m) => m.slice(1)).join(", ")}.`
                 : "Flattening…"}

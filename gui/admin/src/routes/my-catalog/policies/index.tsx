@@ -96,10 +96,10 @@ function PolicyLibraryPage() {
       </div>
 
       {!isLoading && groups.length === 0 && !filtered ? (
-        <div className="rounded-lg border border-dashed border-ink/15 px-6 py-12 text-center">
-          <Library className="mx-auto h-10 w-10 text-ink/30" />
+        <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
+          <Library className="mx-auto h-10 w-10 text-muted-foreground" />
           <p className="mt-3 text-sm font-medium">No templates yet</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-ink/55">
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             The connector seeds a library at start-up from its policy templates folder; you can add
             your own pieces too.
           </p>
@@ -120,7 +120,7 @@ function PolicyLibraryPage() {
                 <span className="flex flex-col">
                   <span className="font-medium">{PolicyTemplateApi.title(g.latest)}</span>
                   {g.latest.description && (
-                    <span className="text-xs text-ink/55">
+                    <span className="text-xs text-muted-foreground">
                       {PolicyTemplateApi.text(g.latest.description)}
                     </span>
                   )}
@@ -141,7 +141,7 @@ function PolicyLibraryPage() {
                 <span className="inline-flex items-center gap-1.5 font-mono text-xs">
                   <span>v{g.latest.version}</span>
                   {g.versions.length > 1 && (
-                    <span className="text-ink/45">({g.versions.length})</span>
+                    <span className="text-muted-foreground">({g.versions.length})</span>
                   )}
                 </span>
               ),
@@ -149,7 +149,7 @@ function PolicyLibraryPage() {
             {
               header: "Pieces used",
               cell: (g) => (
-                <span className="text-sm text-ink/70">
+                <span className="text-sm text-foreground-300">
                   {PolicyTemplateApi.references(g.latest.content).length || "—"}
                 </span>
               ),

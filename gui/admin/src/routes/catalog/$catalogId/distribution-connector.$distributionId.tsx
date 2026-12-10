@@ -276,7 +276,7 @@ function DistributionConnectorPage() {
             value: instance ? (
               <Identifier value={instance.id} />
             ) : (
-              <span className="text-xs text-ink/45">Unbound</span>
+              <span className="text-xs text-muted-foreground">Unbound</span>
             ),
           },
           {
@@ -289,23 +289,25 @@ function DistributionConnectorPage() {
                 className="inline-flex items-center gap-1.5 font-mono text-xs text-brand-sky hover:underline"
               >
                 <span>{instance.name}</span>
-                {instance.version && <span className="text-ink/55">v{instance.version}</span>}
+                {instance.version && (
+                  <span className="text-muted-foreground">v{instance.version}</span>
+                )}
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             ) : (
-              <span className="text-xs text-ink/45">—</span>
+              <span className="text-xs text-muted-foreground">—</span>
             ),
           },
         ]}
       />
 
       {!instance ? (
-        <div className="rounded-lg border border-dashed border-ink/15 px-6 py-10 text-center">
-          <Plug className="mx-auto h-9 w-9 text-ink/30" />
+        <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center">
+          <Plug className="mx-auto h-9 w-9 text-muted-foreground" />
           <p className="mt-2.5 text-sm font-medium">
             No connector instance is bound to this distribution
           </p>
-          <p className="mx-auto mt-1 max-w-md text-xs text-ink/55">
+          <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
             Instantiate a HTTP or Kafka connector template so the dataplane can serve or stream this
             distribution.
           </p>
@@ -320,20 +322,20 @@ function DistributionConnectorPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <section className="rounded-lg border border-ink/10 p-4">
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-ink/[0.07] pb-2.5">
+          <section className="rounded-lg border border-line p-4">
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-line pb-2.5">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-sm font-semibold">Resolved connector</h2>
                   <Badge variant="info">Active</Badge>
                   {instance.createdAt && (
-                    <span className="text-xs text-ink/50">
+                    <span className="text-xs text-muted-foreground">
                       Bound <FormatDate date={instance.createdAt} />
                     </span>
                   )}
                 </div>
                 {instance.description && (
-                  <p className="mt-0.5 text-xs text-ink/60">{instance.description}</p>
+                  <p className="mt-0.5 text-xs text-foreground-300">{instance.description}</p>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -347,13 +349,13 @@ function DistributionConnectorPage() {
             </div>
 
             {runtimeBuiltIns.length > 0 && (
-              <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-md border border-ink/10 bg-ink/[0.02] px-2.5 py-1.5 text-xs">
-                <KeyRound className="h-3.5 w-3.5 shrink-0 text-ink/45" />
-                <span className="text-ink/60">Runtime bindings:</span>
+              <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-md border border-line bg-surface-2 px-2.5 py-1.5 text-xs">
+                <KeyRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="text-foreground-300">Runtime bindings:</span>
                 {runtimeBuiltIns.map((name) => (
                   <code
                     key={name}
-                    className="rounded bg-ink/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-ink/80"
+                    className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-foreground-300"
                   >
                     {`{{__${name}__}}`}
                   </code>
@@ -378,8 +380,8 @@ function DistributionConnectorPage() {
             </Tabs>
           </section>
 
-          <section className="rounded-lg border border-ink/10 p-4">
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-ink/[0.07] pb-2.5">
+          <section className="rounded-lg border border-line p-4">
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-line pb-2.5">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-sm font-semibold">Source template</h2>
@@ -390,11 +392,11 @@ function DistributionConnectorPage() {
                     </Badge>
                   )}
                   {template?.author && (
-                    <span className="text-xs text-ink/50">by {template.author}</span>
+                    <span className="text-xs text-muted-foreground">by {template.author}</span>
                   )}
                 </div>
                 {template?.description && (
-                  <p className="mt-0.5 text-xs text-ink/55">{template.description}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{template.description}</p>
                 )}
               </div>
               {instance.name && (
@@ -411,9 +413,9 @@ function DistributionConnectorPage() {
             </div>
 
             {loadingTemplate ? (
-              <p className="text-xs text-ink/50">Loading template…</p>
+              <p className="text-xs text-muted-foreground">Loading template…</p>
             ) : !template ? (
-              <p className="text-xs text-ink/55">
+              <p className="text-xs text-muted-foreground">
                 {instance.name
                   ? `Template ${instance.name} (v${instance.version ?? "?"}) is no longer in the library; the resolved instance above stays active.`
                   : "This connector instance has no linked template metadata."}

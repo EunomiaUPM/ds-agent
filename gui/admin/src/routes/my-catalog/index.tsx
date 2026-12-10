@@ -324,7 +324,7 @@ function RouteComponent() {
 
         <TabsContent value="datasets" className="space-y-3 pt-3">
           {datasets.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-ink/15 py-8 text-center text-sm text-ink/60">
+            <p className="rounded-lg border border-dashed border-line py-8 text-center text-sm text-foreground-300">
               This catalog has no datasets yet.
             </p>
           ) : (
@@ -337,7 +337,7 @@ function RouteComponent() {
                   onClear={() => setSearchQuery("")}
                   className="h-8 w-full text-xs sm:w-72"
                 />
-                <div className="flex shrink-0 items-center rounded-md border border-ink/10 p-0.5">
+                <div className="flex shrink-0 items-center rounded-md border border-line p-0.5">
                   {VIEW_MODES.map(({ mode, icon: Icon, title }) => (
                     <button
                       key={mode}
@@ -347,7 +347,7 @@ function RouteComponent() {
                       onClick={() => setViewMode(mode)}
                       className={`rounded p-1.5 transition-colors ${
                         viewMode === mode
-                          ? "bg-ink/10 text-ink"
+                          ? "bg-surface-2 text-text"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -358,7 +358,7 @@ function RouteComponent() {
               </div>
 
               {filteredDatasets.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-ink/15 py-8 text-center text-sm text-ink/60">
+                <p className="rounded-lg border border-dashed border-line py-8 text-center text-sm text-foreground-300">
                   No dataset matches "{searchQuery}".
                 </p>
               ) : viewMode === "grid" ? (

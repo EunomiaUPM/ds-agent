@@ -18,7 +18,7 @@ export function ControlPointChips({
         <span
           key={p.value}
           title={`${p.hint}. Informative: nothing enforces policies yet.`}
-          className="rounded-full border border-brand-sky/25 bg-brand-sky/10 px-2 py-px text-[11px] text-brand-sky"
+          className="rounded-sm border border-brand-sky/25 bg-brand-sky/10 px-2 py-px text-2xs text-brand-sky"
         >
           {p.label}
         </span>

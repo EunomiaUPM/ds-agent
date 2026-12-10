@@ -33,9 +33,9 @@ const RouteComponent = () => {
     return (
       <PageLayout>
         <PageHeader title={TITLE} description={DESCRIPTION} />
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-ink/15 px-6 py-10 text-center">
-          <Network className="h-8 w-8 text-muted-foreground/50" />
-          <h2 className="text-sm font-semibold text-ink/90">You haven't joined a dataspace yet</h2>
+        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-line px-6 py-10 text-center">
+          <Network className="h-8 w-8 text-muted-foreground" />
+          <h2 className="text-sm font-semibold text-text">You haven't joined a dataspace yet</h2>
           <p className="max-w-sm text-xs text-muted-foreground">
             Add an authority to discover other participants and browse their catalogs.
           </p>
@@ -82,7 +82,7 @@ const RouteComponent = () => {
         </p>
       )}
       {agents.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-ink/15 px-6 py-10 text-center text-sm text-muted-foreground">
+        <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted-foreground">
           The authority lists no participants yet.
         </div>
       ) : (

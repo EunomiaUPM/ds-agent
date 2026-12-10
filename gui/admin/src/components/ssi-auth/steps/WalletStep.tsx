@@ -22,7 +22,7 @@ export function WalletStep() {
               {ssiAuthContext.ownDid}
             </div>
           ) : (
-            <div className="text-sm text-muted-foreground italic">
+            <div className="text-sm text-muted-foreground ">
               No DID found. Please onboard first.
             </div>
           )}

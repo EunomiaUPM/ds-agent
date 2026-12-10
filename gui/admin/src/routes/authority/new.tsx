@@ -6,13 +6,7 @@ import { PageLayout } from "@eunomia/ui";
 import { PageSection } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eunomia/ui";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@eunomia/ui";
 import {
   Form,
   FormControl,
@@ -25,19 +19,8 @@ import {
 import { Input } from "@eunomia/ui";
 import { Checkbox } from "@eunomia/ui";
 import { SegmentedControl } from "@eunomia/ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eunomia/ui";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@eunomia/ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@eunomia/ui";
 import { WizardDialog } from "@eunomia/ui";
 import { GlobalInfoContext } from "shared/src/context/GlobalInfoContext";
 import { customInstance } from "shared/src/data/orval-mutator";
@@ -114,7 +97,7 @@ function LabelWithInfo({ label, children }: { label: string; children: React.Rea
           </TooltipTrigger>
           <TooltipContent
             side="top"
-            className="max-w-xs bg-background-300 border border-secondary-800 text-ink text-xs leading-relaxed p-3"
+            className="max-w-xs bg-background-300 border border-secondary-800 text-text text-xs leading-relaxed p-3"
           >
             {children}
           </TooltipContent>
@@ -261,7 +244,10 @@ function NewAuthorityRequest() {
   const highlightRingClasses =
     knownAuthorities.length === 0 ? "ring-2 ring-secondary-400 shadow-md animate-pulse" : "";
   // The tutorial marks the next step with a ring; the button keeps the primary colour.
-  const highlightButtonClasses = knownAuthorities.length === 0 ? "ring-2 ring-offset-2 ring-offset-background ring-brand-sky/60" : "";
+  const highlightButtonClasses =
+    knownAuthorities.length === 0
+      ? "ring-2 ring-offset-2 ring-offset-background ring-brand-sky/60"
+      : "";
 
   return (
     <PageLayout>
@@ -510,9 +496,11 @@ function NewAuthorityRequest() {
                             />
                           </FormControl>
                           {field.value !== recommendedMethod && (
-                            <p className="text-xs text-ink/50">
+                            <p className="text-xs text-muted-foreground">
                               Recommended here:{" "}
-                              {recommendedMethod === "cert" ? "Certificate" : "Verifiable Credential"}
+                              {recommendedMethod === "cert"
+                                ? "Certificate"
+                                : "Verifiable Credential"}
                             </p>
                           )}
                           <FormMessage />
@@ -557,7 +545,7 @@ function NewAuthorityRequest() {
                       )}
                     </Button>
                     {!discoveredInfo && (
-                      <p className="-mt-3 text-center text-xs text-ink/50">
+                      <p className="-mt-3 text-center text-xs text-muted-foreground">
                         Find the authority first: its credential types come from it.
                       </p>
                     )}
@@ -609,16 +597,18 @@ function NewAuthorityRequest() {
                         {discoveredInfo.services.map((s, idx) => (
                           <div
                             key={idx}
-                            className="p-2 border rounded bg-background-200/30 text-sm space-y-1"
+                            className="p-2 border rounded bg-surface-2 text-sm space-y-1"
                           >
                             <p className="font-medium text-brand-sky">
                               {s.type.replace(/([a-z])([A-Z])/g, "$1 $2")}
                             </p>
-                            <p className="break-all text-xs text-ink/70">{s.serviceEndpoint}</p>
+                            <p className="break-all text-xs text-foreground-300">
+                              {s.serviceEndpoint}
+                            </p>
                           </div>
                         ))}
                         {discoveredInfo.services.length === 0 && (
-                          <p className="text-sm italic opacity-50">No services found</p>
+                          <p className="text-sm opacity-50">No services found</p>
                         )}
                       </div>
                     </div>
@@ -628,7 +618,7 @@ function NewAuthorityRequest() {
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-8 text-muted-foreground italic text-sm">
+                  <div className="text-center py-8 text-muted-foreground text-sm">
                     Enter a URL and click Find authority to see its details.
                   </div>
                 )}

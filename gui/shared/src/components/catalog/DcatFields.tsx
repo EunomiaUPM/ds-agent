@@ -7,13 +7,7 @@ import { cn } from "@eunomia/ui";
 import { Input } from "@eunomia/ui";
 import { Textarea } from "@eunomia/ui";
 import { TagInput } from "@eunomia/ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eunomia/ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import {
   DcatVocabularies,
   type DataServiceForm,
@@ -65,7 +59,7 @@ interface SectionProps {
 export function FormSection({ title, description, defaultOpen, filled, children }: SectionProps) {
   const [open, setOpen] = useState(!!defaultOpen);
   return (
-    <section className="rounded-lg border border-ink/10">
+    <section className="rounded-lg border border-line">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -82,7 +76,7 @@ export function FormSection({ title, description, defaultOpen, filled, children 
           <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
         </span>
       </button>
-      {open && <div className="space-y-4 border-t border-ink/10 px-4 py-4">{children}</div>}
+      {open && <div className="space-y-4 border-t border-line px-4 py-4">{children}</div>}
     </section>
   );
 }

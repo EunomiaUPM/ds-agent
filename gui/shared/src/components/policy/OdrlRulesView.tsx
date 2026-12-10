@@ -38,13 +38,15 @@ export function OdrlRulesView({ policy, className }: { policy: unknown; classNam
   );
 
   if (groups.length === 0) {
-    return <p className={cn("text-sm italic text-ink/50", className)}>The policy has no rules.</p>;
+    return (
+      <p className={cn("text-sm text-muted-foreground", className)}>The policy has no rules.</p>
+    );
   }
 
   return (
-    <div className={cn("overflow-hidden rounded-lg border border-ink/10", className)}>
+    <div className={cn("overflow-hidden rounded-lg border border-line", className)}>
       <table className="w-full text-sm">
-        <thead className="bg-ink/[0.03] text-left text-xs font-medium text-ink/55">
+        <thead className="bg-surface-2 text-left text-xs font-medium text-muted-foreground">
           <tr>
             <th className="w-40 px-3 py-2 font-medium">Rule</th>
             <th className="w-40 px-3 py-2 font-medium">Action</th>
@@ -54,7 +56,7 @@ export function OdrlRulesView({ policy, className }: { policy: unknown; classNam
         <tbody>
           {groups.flatMap(({ key, label, Icon, tone, rules }) =>
             rules.map((rule, i) => (
-              <tr key={`${key}-${i}`} className="border-t border-ink/[0.07] align-top">
+              <tr key={`${key}-${i}`} className="border-t border-line align-top">
                 <td className="px-3 py-2.5">
                   <span className={cn("inline-flex items-center gap-1.5 font-medium", tone)}>
                     <Icon className="h-4 w-4" />
@@ -62,7 +64,7 @@ export function OdrlRulesView({ policy, className }: { policy: unknown; classNam
                   </span>
                 </td>
                 <td className="px-3 py-2.5">
-                  <span className="rounded-md bg-ink/[0.07] px-2 py-0.5 font-mono text-xs">
+                  <span className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs">
                     {OdrlRulesView.term(rule.action)}
                   </span>
                 </td>
@@ -94,19 +96,23 @@ OdrlRulesView.Constraints = function Constraints({ rule }: { rule: Rule }) {
   const constraints = OdrlRulesView.list<Constraint>(rule.constraint);
   const duties = OdrlRulesView.list<Rule>(rule.duty);
   if (constraints.length === 0 && duties.length === 0)
-    return <span className="text-ink/40">Unconstrained</span>;
+    return <span className="text-muted-foreground">Unconstrained</span>;
 
   return (
     <div className="flex flex-col gap-1.5">
       {constraints.map((c, i) => (
-        <span key={i} className="inline-flex flex-wrap items-center gap-1.5 text-[0.8125rem]">
-          <span className="font-mono text-xs text-ink/80">{OdrlRulesView.term(c.leftOperand)}</span>
-          <span className="text-ink/50">{formatOperator(OdrlRulesView.term(c.operator))}</span>
+        <span key={i} className="inline-flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="font-mono text-xs text-foreground-300">
+            {OdrlRulesView.term(c.leftOperand)}
+          </span>
+          <span className="text-muted-foreground">
+            {formatOperator(OdrlRulesView.term(c.operator))}
+          </span>
           <span className="font-medium">{OdrlRulesView.term(c.rightOperand)}</span>
         </span>
       ))}
       {duties.map((d, i) => (
-        <span key={`d${i}`} className="text-[0.8125rem] text-ink/70">
+        <span key={`d${i}`} className="text-xs text-foreground-300">
           Duty: <span className="font-mono text-xs">{OdrlRulesView.term(d.action)}</span>
         </span>
       ))}

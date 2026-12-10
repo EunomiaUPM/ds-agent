@@ -203,9 +203,9 @@ export function TransferEventsTab({
 
   if (events.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-ink/15 px-6 py-12 text-center">
-        <p className="text-sm font-medium text-ink/70">No data plane events recorded yet</p>
-        <p className="mx-auto mt-1 max-w-md text-xs text-ink/50">
+      <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
+        <p className="text-sm font-medium text-foreground-300">No data plane events recorded yet</p>
+        <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
           HTTP proxy requests, SSRF or auth rejections, finite-quota deliveries, and Kafka relay
           records appear here once data traffic flows.
         </p>
@@ -244,12 +244,12 @@ export function TransferEventsTab({
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
                   active
-                    ? "border-brand-sky/50 bg-brand-sky/15 text-ink"
-                    : "border-ink/10 bg-ink/[0.02] text-ink/65 hover:border-ink/20 hover:text-ink",
+                    ? "border-brand-sky/50 bg-brand-sky/15 text-text"
+                    : "border-line bg-surface-2 text-foreground-300 hover:border-line-strong hover:text-text",
                 )}
               >
                 <span>{lvl}</span>
-                <span className="rounded-full bg-ink/10 px-1.5 text-[0.6875rem] tabular-nums">
+                <span className="rounded-sm bg-surface-2 px-1.5 text-2xs tabular-nums">
                   {count}
                 </span>
               </button>
@@ -258,7 +258,7 @@ export function TransferEventsTab({
           {components.map((comp) => (
             <span
               key={comp}
-              className="hidden rounded-md border border-ink/10 bg-ink/[0.03] px-2 py-1 font-mono text-xs text-ink/55 sm:inline-flex"
+              className="hidden rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-xs text-muted-foreground sm:inline-flex"
             >
               {comp}
             </span>
@@ -306,12 +306,12 @@ export function TransferEventsTab({
       </div>
 
       {showChart && chartData.length > 0 && (
-        <div className="rounded-lg border border-ink/10 bg-ink/[0.015] p-4">
+        <div className="rounded-lg border border-line bg-surface-2 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium uppercase tracking-wide text-ink/50">
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Activity · Events {bucketLabel}
             </span>
-            <div className="flex items-center gap-3 text-xs text-ink/60">
+            <div className="flex items-center gap-3 text-xs text-foreground-300">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-sm bg-[#38bdf8]" />
                 Info ({counts.Info + counts.Debug})
@@ -360,13 +360,13 @@ export function TransferEventsTab({
       )}
 
       {visible.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-ink/15 py-10 text-center text-sm text-ink/50">
+        <div className="rounded-lg border border-dashed border-line py-10 text-center text-sm text-muted-foreground">
           No events match the active filters.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-ink/10">
+        <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full text-sm">
-            <thead className="bg-ink/[0.03] text-left text-xs font-medium text-ink/55">
+            <thead className="bg-surface-2 text-left text-xs font-medium text-muted-foreground">
               <tr>
                 <th className="whitespace-nowrap px-3 py-2.5 font-medium">When</th>
                 <th className="whitespace-nowrap px-3 py-2.5 font-medium">Level</th>
@@ -380,16 +380,16 @@ export function TransferEventsTab({
                 const isWarn = event.level === "Warn";
                 const hasData = Boolean(
                   event.data &&
-                    typeof event.data === "object" &&
-                    !Array.isArray(event.data) &&
-                    Object.keys(event.data as Record<string, unknown>).length > 0,
+                  typeof event.data === "object" &&
+                  !Array.isArray(event.data) &&
+                  Object.keys(event.data as Record<string, unknown>).length > 0,
                 );
                 return (
                   <tr
                     key={event.id ?? i}
                     onClick={() => setSelected(event)}
                     className={cn(
-                      "cursor-pointer border-t border-ink/[0.07] align-top transition-colors hover:bg-ink/[0.03]",
+                      "cursor-pointer border-t border-line align-top transition-colors hover:bg-surface-2",
                       isError && "bg-danger-500/[0.04] hover:bg-danger-500/[0.08]",
                       isWarn && "bg-warn-500/[0.04] hover:bg-warn-500/[0.08]",
                     )}
@@ -398,10 +398,10 @@ export function TransferEventsTab({
                       className="whitespace-nowrap px-3 py-2.5 text-xs"
                       title={dayjs(event.created_at).format("YYYY-MM-DD HH:mm:ss.SSS")}
                     >
-                      <div className="font-mono tabular-nums text-ink/85">
+                      <div className="font-mono tabular-nums text-text">
                         {dayjs(event.created_at).format("HH:mm:ss.SSS")}
                       </div>
-                      <div className="text-[0.6875rem] text-ink/45">
+                      <div className="text-2xs text-muted-foreground">
                         <RelativeTime date={event.created_at} />
                       </div>
                     </td>
@@ -409,14 +409,14 @@ export function TransferEventsTab({
                       <LevelBadge level={event.level} />
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5">
-                      <span className="rounded border border-ink/10 bg-ink/[0.04] px-1.5 py-0.5 font-mono text-xs text-ink/75">
+                      <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-foreground-300">
                         {event.component || "—"}
                       </span>
                     </td>
                     <td className="min-w-[300px] px-3 py-2.5">
                       <div className="space-y-1.5">
-                        <p className="break-words text-xs font-medium leading-relaxed text-ink/90">
-                          {event.message || <span className="italic text-ink/40">—</span>}
+                        <p className="break-words text-xs font-medium leading-relaxed text-text">
+                          {event.message || <span className="text-muted-foreground">—</span>}
                         </p>
                         {hasData && <EventData data={event.data as Record<string, unknown>} />}
                       </div>
@@ -466,19 +466,19 @@ export function TransferEventsTab({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium uppercase tracking-wide text-ink/50">
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     Message
                   </span>
                   {selected.message && <CopyButton text={selected.message} label="Copy" />}
                 </div>
-                <pre className="whitespace-pre-wrap break-words rounded-lg border border-ink/10 bg-sunken/70 p-3 font-mono text-xs leading-relaxed text-ink/85">
+                <pre className="whitespace-pre-wrap break-words rounded-lg border border-line bg-surface-2 p-3 font-mono text-xs leading-relaxed text-text">
                   {selected.message}
                 </pre>
               </div>
 
               {selected.data !== undefined && selected.data !== null && (
                 <div className="space-y-1.5">
-                  <span className="text-xs font-medium uppercase tracking-wide text-ink/50">
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     Event payload
                   </span>
                   <JsonTable

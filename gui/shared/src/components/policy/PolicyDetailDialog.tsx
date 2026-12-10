@@ -34,7 +34,7 @@ export function PolicyDetailDialog({ policy }: { policy: OdrlPolicyDto }) {
         </Button>
       </DialogTrigger>
       <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col gap-0 p-0">
-        <DialogHeader className="border-b border-ink/10 px-6 py-4">
+        <DialogHeader className="border-b border-line px-6 py-4">
           <DialogTitle>{policy.description || "Untitled offer"}</DialogTitle>
           <DialogDescription asChild>
             <span className="flex flex-wrap items-center gap-x-2 text-xs">
@@ -79,12 +79,14 @@ export function PolicyDetailDialog({ policy }: { policy: OdrlPolicyDto }) {
               <OdrlRulesView policy={policy.odrlOffer} />
             </TabsContent>
             <TabsContent value="odrl" className="space-y-2 pt-4">
-              <p className="text-xs text-ink/55">The offer as consumers read it in your catalog.</p>
+              <p className="text-xs text-muted-foreground">
+                The offer as consumers read it in your catalog.
+              </p>
               <JsonViewer value={policy.odrlOffer} />
             </TabsContent>
             {policy.composition && (
               <TabsContent value="composition" className="space-y-2 pt-4">
-                <p className="text-xs text-ink/55">
+                <p className="text-xs text-muted-foreground">
                   The parts it was composed from, as they were given. Composing them again gives the
                   same ODRL while the templates they name stay as they are.
                 </p>

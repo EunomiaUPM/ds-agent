@@ -93,21 +93,21 @@ function CapabilityRow({ icon: Icon, title, description, tags, to, action }: Fea
     <Link
       to={to}
       title={action}
-      className="group flex items-center gap-3 px-3 py-2 transition-colors hover:bg-ink/[0.04]"
+      className="group flex items-center gap-3 px-3 py-2 transition-colors hover:bg-surface-2"
     >
       <Icon className="h-4 w-4 shrink-0 text-brand-sky" />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium text-ink/90">{title}</div>
-        <div className="truncate text-xs text-ink/55">{description}</div>
+        <div className="truncate text-sm font-medium text-text">{title}</div>
+        <div className="truncate text-xs text-muted-foreground">{description}</div>
       </div>
       <div className="hidden shrink-0 gap-1 lg:flex">
         {tags?.map((t) => (
-          <span key={t} className="rounded bg-ink/[0.06] px-1.5 py-0.5 text-xs text-ink/60">
+          <span key={t} className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-foreground-300">
             {t}
           </span>
         ))}
       </div>
-      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-ink/30 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-sky" />
+      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand-sky" />
     </Link>
   );
 }
@@ -161,7 +161,7 @@ export function Overview() {
       </PageSection>
 
       <PageSection title="Capabilities">
-        <div className="divide-y divide-ink/[0.06] overflow-hidden rounded-lg border border-ink/10">
+        <div className="divide-y divide-line overflow-hidden rounded-lg border border-line">
           {FEATURES.map((f) => (
             <CapabilityRow key={f.title} {...f} />
           ))}

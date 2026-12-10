@@ -85,15 +85,15 @@ function EndpointCard({
     : undefined;
 
   return (
-    <div className="flex flex-col rounded-lg border border-ink/10 bg-ink/[0.015] p-4">
+    <div className="flex flex-col rounded-lg border border-line bg-surface-2 p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-ink/[0.06] text-ink/75">
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-surface-2 text-foreground-300">
             {icon}
           </span>
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-ink/85">{title}</div>
-            <div className="text-xs text-ink/50">{subtitle}</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-text">{title}</div>
+            <div className="text-xs text-muted-foreground">{subtitle}</div>
           </div>
         </div>
         <Badge variant={parsed.kind === "NoOp" ? "secondary" : "info"} size="sm">
@@ -103,17 +103,17 @@ function EndpointCard({
 
       <dl className="space-y-2.5 text-xs">
         <div>
-          <dt className="mb-0.5 font-medium text-ink/50">Path / target</dt>
+          <dt className="mb-0.5 font-medium text-muted-foreground">Path / target</dt>
           <dd className="min-w-0">
             {parsed.endpoint ? (
-              <div className="flex items-center gap-1.5 rounded border border-ink/10 bg-background/60 px-2.5 py-1.5">
-                <span className="min-w-0 flex-1 break-all font-mono text-ink/90">
+              <div className="flex items-center gap-1.5 rounded border border-line bg-surface-0 px-2.5 py-1.5">
+                <span className="min-w-0 flex-1 break-all font-mono text-text">
                   {parsed.endpoint}
                 </span>
                 <CopyButton text={parsed.endpoint} />
               </div>
             ) : (
-              <span className="italic text-ink/40">
+              <span className="text-muted-foreground">
                 {parsed.kind === "NoOp" ? "Inactive (NoOp)" : "—"}
               </span>
             )}
@@ -123,16 +123,16 @@ function EndpointCard({
         {(parsed.tokenType || parsed.token) && (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div>
-              <dt className="mb-0.5 font-medium text-ink/50">Token scheme</dt>
-              <dd className="font-mono text-ink/85">{parsed.tokenType ?? "—"}</dd>
+              <dt className="mb-0.5 font-medium text-muted-foreground">Token scheme</dt>
+              <dd className="font-mono text-text">{parsed.tokenType ?? "—"}</dd>
             </div>
             {parsed.token && (
               <div>
-                <dt className="mb-0.5 flex items-center gap-1 font-medium text-ink/50">
+                <dt className="mb-0.5 flex items-center gap-1 font-medium text-muted-foreground">
                   <Lock className="h-3 w-3" />
                   Credential token
                 </dt>
-                <dd className="flex items-center gap-1 font-mono text-ink/85">
+                <dd className="flex items-center gap-1 font-mono text-text">
                   <span className="truncate" title={showSecrets ? parsed.token : "Hidden"}>
                     {maskedToken}
                   </span>
@@ -144,16 +144,16 @@ function EndpointCard({
         )}
 
         {extraEntries.length > 0 && (
-          <div className="border-t border-ink/10 pt-2">
-            <dt className="mb-1 font-medium text-ink/50">Parameters</dt>
+          <div className="border-t border-line pt-2">
+            <dt className="mb-1 font-medium text-muted-foreground">Parameters</dt>
             <dd className="flex flex-wrap gap-1.5">
               {extraEntries.map(([k, v]) => (
                 <span
                   key={k}
-                  className="inline-flex max-w-full items-center gap-1 rounded border border-ink/10 bg-ink/[0.03] px-2 py-0.5 font-mono text-xs"
+                  className="inline-flex max-w-full items-center gap-1 rounded border border-line bg-surface-2 px-2 py-0.5 font-mono text-xs"
                 >
-                  <span className="text-ink/50">{k}:</span>
-                  <span className="truncate text-ink/85">
+                  <span className="text-muted-foreground">{k}:</span>
+                  <span className="truncate text-text">
                     {typeof v === "object" ? JSON.stringify(v) : String(v)}
                   </span>
                 </span>
@@ -264,9 +264,11 @@ export function DataPlaneTab({
 
   if (!dp) {
     return (
-      <div className="rounded-lg border border-dashed border-ink/15 px-6 py-12 text-center">
-        <p className="text-sm font-medium text-ink/70">No dataplane process provisioned yet</p>
-        <p className="mt-1 text-xs text-ink/50">
+      <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
+        <p className="text-sm font-medium text-foreground-300">
+          No dataplane process provisioned yet
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
           The dataplane process is created once the transfer protocol moves past initial
           negotiation.
         </p>
@@ -315,19 +317,19 @@ export function DataPlaneTab({
                 </span>
                 {diagnosticBanner.code && <Badge variant="code">{diagnosticBanner.code}</Badge>}
                 {diagnosticBanner.trigger && (
-                  <span className="rounded bg-ink/[0.07] px-1.5 py-0.5 font-mono text-xs text-ink/70">
+                  <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-foreground-300">
                     {diagnosticBanner.trigger}
                   </span>
                 )}
                 {diagnosticBanner.when && (
-                  <span className="text-xs text-ink/55">
+                  <span className="text-xs text-muted-foreground">
                     <RelativeTime date={diagnosticBanner.when} />
                   </span>
                 )}
               </div>
-              <p className="break-words text-sm text-ink/90">{diagnosticBanner.message}</p>
+              <p className="break-words text-sm text-text">{diagnosticBanner.message}</p>
               {diagnosticBanner.eventHint && (
-                <p className="break-all font-mono text-xs text-ink/70">
+                <p className="break-all font-mono text-xs text-foreground-300">
                   Last rejected hop: {diagnosticBanner.eventHint}
                 </p>
               )}
@@ -413,17 +415,18 @@ export function DataPlaneTab({
                 </span>
                 {curlCommand &&
                   (showSecrets ? (
-                    <div className="flex flex-wrap items-center gap-2 rounded border border-ink/10 bg-background/60 px-2.5 py-1.5">
-                      <code className="min-w-0 flex-1 break-all font-mono text-xs text-ink/85">
+                    <div className="flex flex-wrap items-center gap-2 rounded border border-line bg-surface-0 px-2.5 py-1.5">
+                      <code className="min-w-0 flex-1 break-all font-mono text-xs text-text">
                         {curlCommand}
                       </code>
                       <CopyButton text={curlCommand} label="Copy curl" />
                     </div>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink/55">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <Lock className="h-3 w-3 shrink-0" />
                       <span>
-                        Requires <span className="font-mono text-ink/75">{ingressScheme}</span>{" "}
+                        Requires{" "}
+                        <span className="font-mono text-foreground-300">{ingressScheme}</span>{" "}
                         ingress token.
                       </span>
                       <button
@@ -437,7 +440,7 @@ export function DataPlaneTab({
                   ))}
               </div>
             ) : (
-              <span className="text-xs italic text-ink/45">
+              <span className="text-xs text-muted-foreground">
                 No active HTTP proxy URL exposed for this role/mode
               </span>
             ),
@@ -448,7 +451,7 @@ export function DataPlaneTab({
             value: dp.connectorInstanceId ? (
               <Identifier value={dp.connectorInstanceId} />
             ) : (
-              <span className="text-xs italic text-ink/45">None</span>
+              <span className="text-xs text-muted-foreground">None</span>
             ),
           },
           {
@@ -456,7 +459,7 @@ export function DataPlaneTab({
             value: (
               <span className="inline-flex flex-wrap items-center gap-2 text-xs">
                 <span>{logs.length} transitions</span>
-                <span className="text-ink/30">·</span>
+                <span className="text-muted-foreground">·</span>
                 <span>{events.length} events</span>
                 {errorEventCount > 0 && (
                   <Badge variant="warn" size="xs">
@@ -471,7 +474,7 @@ export function DataPlaneTab({
             value: (
               <span title={dayjs(dp.createdAt).format("YYYY-MM-DD HH:mm:ss.SSS")}>
                 <RelativeTime date={dp.createdAt} />{" "}
-                <span className="font-mono text-xs text-ink/45">
+                <span className="font-mono text-xs text-muted-foreground">
                   ({dayjs(dp.createdAt).format("HH:mm:ss")})
                 </span>
               </span>
@@ -483,7 +486,7 @@ export function DataPlaneTab({
             value: (
               <span title={dayjs(dp.updatedAt ?? dp.createdAt).format("YYYY-MM-DD HH:mm:ss.SSS")}>
                 <RelativeTime date={dp.updatedAt ?? dp.createdAt} />{" "}
-                <span className="font-mono text-xs text-ink/45">
+                <span className="font-mono text-xs text-muted-foreground">
                   ({dayjs(dp.updatedAt ?? dp.createdAt).format("HH:mm:ss")})
                 </span>
               </span>
@@ -501,8 +504,8 @@ export function DataPlaneTab({
             parsed={ingressParsed}
             showSecrets={showSecrets}
           />
-          <div className="flex flex-row items-center justify-center gap-2 py-1 text-ink/45 lg:flex-col lg:px-2">
-            <span className="rounded-full border border-ink/10 bg-ink/[0.03] px-2.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink/60">
+          <div className="flex flex-row items-center justify-center gap-2 py-1 text-muted-foreground lg:flex-col lg:px-2">
+            <span className="rounded-sm border border-line bg-surface-2 px-2.5 py-0.5 text-2xs font-semibold uppercase tracking-wide text-foreground-300">
               {dp.interactionMode}
             </span>
             <ArrowRight className="h-4 w-4 rotate-90 lg:rotate-0" />
@@ -560,7 +563,7 @@ export function DataPlaneTab({
                 label: "Subscription hooks",
                 hidden: !flowSummary.hasSubscription && !flowSummary.hasUnsubscription,
                 value: (
-                  <span className="text-xs text-ink/80">
+                  <span className="text-xs text-foreground-300">
                     {[
                       flowSummary.hasSubscription ? "Subscribe" : null,
                       flowSummary.hasUnsubscription ? "Unsubscribe" : null,

@@ -39,7 +39,9 @@ function TransfersPage() {
   });
   const page = data?.status === 200 ? data.data : undefined;
   // Transfers carry only the agreement id: agreements then datasets, one batch call each.
-  const agreements = useAgreementDirectory(page?.items.map((tp) => tp.correlation.agreementId) ?? []);
+  const agreements = useAgreementDirectory(
+    page?.items.map((tp) => tp.correlation.agreementId) ?? [],
+  );
   const datasets = useDatasetDirectory([...agreements.byId.values()].map((a) => a.target));
 
   return (
@@ -136,7 +138,9 @@ function TransfersPage() {
           {
             header: "Last change",
             className: "w-28",
-            cell: (tp) => <RelativeTime date={tp.updatedAt} className="whitespace-nowrap text-ink/70" />,
+            cell: (tp) => (
+              <RelativeTime date={tp.updatedAt} className="whitespace-nowrap text-foreground-300" />
+            ),
           },
           {
             header: "Requested",

@@ -20,12 +20,7 @@ import { OdrlRulesView } from "shared/src/components/policy/OdrlRulesView";
 import { JsonViewer } from "@eunomia/ui";
 import { AgreementActions } from "shared/src/components/actions/AgreementActions";
 import { useParticipantDirectory } from "shared/src/data/useParticipantDirectory";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@eunomia/ui";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@eunomia/ui";
 
 export const Route = createFileRoute("/agreements/$agreementId")({
   component: RouteComponent,
@@ -104,7 +99,7 @@ function RouteComponent() {
         <OdrlRulesView policy={agreement.agreementContent} />
         <Accordion type="multiple" className="mt-3">
           <AccordionItem value="odrl" className="border-none">
-            <AccordionTrigger className="py-2 text-sm text-ink/60 hover:no-underline">
+            <AccordionTrigger className="py-2 text-sm text-foreground-300 hover:no-underline">
               ODRL agreement document
             </AccordionTrigger>
             <AccordionContent>
@@ -139,7 +134,9 @@ function RouteComponent() {
             {
               header: "Protocol",
               cell: (t) => (
-                <span className="text-sm">{t.protocol === "dsp2025_1" ? "DSP 2025-1" : t.protocol}</span>
+                <span className="text-sm">
+                  {t.protocol === "dsp2025_1" ? "DSP 2025-1" : t.protocol}
+                </span>
               ),
             },
             {

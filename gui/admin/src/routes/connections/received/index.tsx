@@ -35,7 +35,11 @@ export const Route = createFileRoute("/connections/received/")({
 });
 
 function ReceivedConnectionsPage() {
-  const { params: queryParams, apiParams, onQueryChange } = useTableQueryParams({
+  const {
+    params: queryParams,
+    apiParams,
+    onQueryChange,
+  } = useTableQueryParams({
     defaultLimit: 10,
     defaultSort: "created_at_desc",
   });
@@ -57,7 +61,7 @@ function ReceivedConnectionsPage() {
         Connection requests sent to this agent by external peers.
       </p>
       <DataTable
-        className="text-sm text-ink"
+        className="text-sm text-text"
         data={response?.data}
         serverSide={true}
         loading={isFetching}

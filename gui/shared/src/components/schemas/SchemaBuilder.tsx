@@ -10,13 +10,7 @@ import { Textarea } from "@eunomia/ui";
 import { Checkbox } from "@eunomia/ui";
 import { ConfirmDialog } from "@eunomia/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@eunomia/ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eunomia/ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import { FormField } from "shared/src/components/catalog/DcatFields";
 import { SchemaFieldTree } from "shared/src/components/schemas/SchemaFieldTree";
 import { SchemaApi } from "shared/src/data/schemaApi";
@@ -168,7 +162,7 @@ export function SchemaBuilder({ base, onSaved, onCancel }: SchemaBuilderProps) {
           </FormField>
           {base ? (
             <FormField label="Saves as">
-              <p className="pt-2 text-sm text-ink/70">
+              <p className="pt-2 text-sm text-foreground-300">
                 Version {base.version + 1} of this schema; version {base.version} keeps its URL and
                 content.
               </p>
@@ -207,7 +201,7 @@ export function SchemaBuilder({ base, onSaved, onCancel }: SchemaBuilderProps) {
           </TabsList>
           <TabsContent value="fields" className="pt-4">
             {tree.fields.length === 0 && (
-              <p className="mb-3 rounded-md border border-dashed border-ink/15 p-4 text-center text-sm text-ink/55">
+              <p className="mb-3 rounded-md border border-dashed border-line p-4 text-center text-sm text-muted-foreground">
                 No fields yet. Infer them from a sample, or add them one by one.
               </p>
             )}
@@ -227,14 +221,14 @@ export function SchemaBuilder({ base, onSaved, onCancel }: SchemaBuilderProps) {
               className="font-mono text-xs"
             />
             {jsonOnly && (
-              <p className="mt-2 text-xs text-ink/55">
+              <p className="mt-2 text-xs text-muted-foreground">
                 This schema has no object root, so it is edited as JSON only.
               </p>
             )}
           </TabsContent>
         </Tabs>
 
-        <div className="flex justify-end gap-2 border-t border-ink/10 pt-4">
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button variant="outline" onClick={onCancel} disabled={busy === "save"}>
             Cancel
           </Button>
@@ -245,10 +239,10 @@ export function SchemaBuilder({ base, onSaved, onCancel }: SchemaBuilderProps) {
       </div>
 
       <aside className="space-y-4">
-        <section className="space-y-3 rounded-lg border border-ink/10 p-4">
+        <section className="space-y-3 rounded-lg border border-line p-4">
           <div>
             <h3 className="text-sm font-semibold">Sample documents</h3>
-            <p className="text-xs text-ink/55">
+            <p className="text-xs text-muted-foreground">
               Paste one JSON document, several as JSON lines, or an array of records. Fields in
               every sample come out required.
             </p>
@@ -261,7 +255,7 @@ export function SchemaBuilder({ base, onSaved, onCancel }: SchemaBuilderProps) {
             placeholder={SAMPLE_HINT}
             className="font-mono text-xs"
           />
-          <label className="flex items-center gap-2 text-xs text-ink/70">
+          <label className="flex items-center gap-2 text-xs text-foreground-300">
             <Checkbox checked={records} onCheckedChange={(v) => setRecords(v === true)} />A
             top-level array is a list of records
           </label>
@@ -276,7 +270,7 @@ export function SchemaBuilder({ base, onSaved, onCancel }: SchemaBuilderProps) {
         </section>
 
         {report && (
-          <section className="space-y-2 rounded-lg border border-ink/10 p-4 text-xs">
+          <section className="space-y-2 rounded-lg border border-line p-4 text-xs">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold">
               {report.valid ? (
                 <CheckCircle2 className="h-4 w-4 text-success-600" />
@@ -307,7 +301,9 @@ export function SchemaBuilder({ base, onSaved, onCancel }: SchemaBuilderProps) {
               </div>
             ))}
             {report.samples.length === 0 && report.issues.length === 0 && (
-              <p className="text-ink/55">The schema is valid; paste samples to test them too.</p>
+              <p className="text-muted-foreground">
+                The schema is valid; paste samples to test them too.
+              </p>
             )}
           </section>
         )}

@@ -15,7 +15,10 @@ type TransferProcessMessageComponentProps = {
 
 const formatSpaces = (text: string) => {
   if (!text) return "";
-  return text.replace(/^dspace:/i, "").replace(/(?!^)([A-Z])/g, " $1").trim();
+  return text
+    .replace(/^dspace:/i, "")
+    .replace(/(?!^)([A-Z])/g, " $1")
+    .trim();
 };
 
 /**
@@ -45,7 +48,7 @@ const TransferProcessMessageComponent: React.FC<TransferProcessMessageComponentP
       >
         <div
           className={cn(
-            "w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] border",
+            "w-5 h-5 rounded-full flex items-center justify-center font-bold text-2xs border",
             isConsumer
               ? "bg-roles-consumer/15 text-roles-consumer border-roles-consumer/30"
               : "bg-roles-provider/15 text-roles-provider border-roles-provider/30",
@@ -54,7 +57,7 @@ const TransferProcessMessageComponent: React.FC<TransferProcessMessageComponentP
           {isConsumer ? "C" : "P"}
         </div>
         <span className="font-semibold text-foreground">{actor}</span>
-        <span className="text-[11px] font-mono opacity-60">
+        <span className="text-2xs font-mono opacity-60">
           {dayjs(message.createdAt).format("HH:mm:ss")}
         </span>
       </div>
@@ -64,26 +67,22 @@ const TransferProcessMessageComponent: React.FC<TransferProcessMessageComponentP
         className={cn(
           "w-full max-w-xl rounded-2xl p-4 border shadow-xs space-y-2.5",
           isConsumer
-            ? "bg-gradient-to-br from-card/95 to-roles-consumer/5 border-roles-consumer/25 rounded-tr-xs"
-            : "bg-gradient-to-br from-card/95 to-roles-provider/5 border-roles-provider/25 rounded-tl-xs",
+            ? "bg-surface-1 border-roles-consumer/25 rounded-tr-xs"
+            : "bg-surface-1 border-roles-provider/25 rounded-tl-xs",
         )}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-ink/5 pb-2">
+        <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
           <div>
             <h4 className="text-sm font-semibold text-foreground">
               {formatSpaces(message.messageType || "")}
             </h4>
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-2 text-2xs text-muted-foreground">
               <span className="font-mono">{message.messageType}</span>
               <span>•</span>
               <span className="font-mono">DSP 2024/1</span>
             </div>
           </div>
-          <Badge
-            variant="role"
-            dsrole={actor}
-            className="text-[10px] px-1.5 py-0 uppercase"
-          >
+          <Badge variant="role" dsrole={actor} className="text-2xs px-1.5 py-0 uppercase">
             {actor}
           </Badge>
         </div>
@@ -91,15 +90,15 @@ const TransferProcessMessageComponent: React.FC<TransferProcessMessageComponentP
         {/* Transition if present */}
         {(message.stateTransitionFrom || message.stateTransitionTo) && (
           <div className="flex items-center gap-2 text-xs font-mono">
-            <span className="text-[11px] text-muted-foreground font-sans">Transition:</span>
+            <span className="text-2xs text-muted-foreground font-sans">Transition:</span>
             {message.stateTransitionFrom && (
-              <Badge variant="outline" className="text-[10px]">
+              <Badge variant="outline" className="text-2xs">
                 {message.stateTransitionFrom}
               </Badge>
             )}
             <ArrowRight className="h-3 w-3 text-muted-foreground" />
             {message.stateTransitionTo && (
-              <Badge variant="status" state={message.stateTransitionTo} className="text-[10px]">
+              <Badge variant="status" state={message.stateTransitionTo} className="text-2xs">
                 {message.stateTransitionTo}
               </Badge>
             )}
@@ -107,7 +106,7 @@ const TransferProcessMessageComponent: React.FC<TransferProcessMessageComponentP
         )}
 
         {/* Meta IDs */}
-        <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground font-mono">
+        <div className="flex flex-wrap gap-2 text-2xs text-muted-foreground font-mono">
           <span>ID: {formatUrn(message.id, true)}</span>
           {message.transferAgentProcessId && (
             <span>• Process: {formatUrn(message.transferAgentProcessId, true)}</span>
@@ -115,7 +114,7 @@ const TransferProcessMessageComponent: React.FC<TransferProcessMessageComponentP
         </div>
 
         {/* Toggle Payload */}
-        <div className="pt-1 border-t border-ink/5 flex items-center justify-between">
+        <div className="pt-1 border-t border-line flex items-center justify-between">
           <button
             type="button"
             onClick={() => setShowPayload((v) => !v)}
@@ -147,7 +146,7 @@ const TransferProcessMessageComponent: React.FC<TransferProcessMessageComponentP
         </div>
 
         {showPayload && (
-          <pre className="p-3 rounded-xl bg-sunken/60 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all max-h-64 overflow-y-auto border border-ink/10">
+          <pre className="p-3 rounded-xl bg-surface-2 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all max-h-64 overflow-y-auto border border-line">
             {JSON.stringify(message.payload, null, 2)}
           </pre>
         )}

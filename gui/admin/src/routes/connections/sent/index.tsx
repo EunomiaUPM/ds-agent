@@ -45,7 +45,11 @@ export const Route = createFileRoute("/connections/sent/")({
 });
 
 function SentConnectionsPage() {
-  const { params: queryParams, apiParams, onQueryChange } = useTableQueryParams({
+  const {
+    params: queryParams,
+    apiParams,
+    onQueryChange,
+  } = useTableQueryParams({
     defaultLimit: 10,
     defaultSort: "created_at_desc",
   });
@@ -92,7 +96,7 @@ function SentConnectionsPage() {
         }
       >
         <DataTable
-          className="text-sm text-ink"
+          className="text-sm text-text"
           data={response?.data}
           serverSide={true}
           loading={isFetching}

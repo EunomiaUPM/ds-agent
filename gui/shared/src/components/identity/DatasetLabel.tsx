@@ -35,7 +35,7 @@ export function DatasetLabel({
       </span>
     );
   }
-  if (!id) return <span className="text-ink/35">—</span>;
+  if (!id) return <span className="text-muted-foreground">—</span>;
 
   const title = directory
     ? directory.titleOf(id)
@@ -46,7 +46,7 @@ export function DatasetLabel({
   if (!title && compact) return <Identifier value={id} className={className} />;
   return (
     <span className={cn("inline-flex min-w-0 flex-col", className)}>
-      <span className={cn("truncate", title ? "font-medium" : "italic text-ink/45")}>
+      <span className={cn("truncate", title ? "font-medium" : "text-muted-foreground")}>
         {title ?? "Not in the local catalog"}
       </span>
       {!compact && <Identifier value={id} />}

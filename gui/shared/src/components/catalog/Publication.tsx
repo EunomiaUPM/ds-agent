@@ -22,7 +22,7 @@ export function PublicationBadge({ draft, className }: { draft: boolean; classNa
           : "Published: peers and crawlers see it"
       }
       className={cn(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center rounded-sm border px-2 py-0.5 text-xs font-medium",
         draft
           ? "border-warn-600/40 bg-warn-50 text-warn-800 dark:bg-warn-950/40 dark:text-warn-200"
           : "border-success-600/40 bg-success-50 text-success-800 dark:bg-success-950/40 dark:text-success-200",
@@ -97,7 +97,7 @@ export function PublicationToggle({
         title={`Move this ${kind} to draft?`}
         description={
           <>
-            <span className="font-medium text-ink/90">{title || id}</span> stays here and in the
+            <span className="font-medium text-text">{title || id}</span> stays here and in the
             management API, but leaves the DSP catalog peers read and the DCAT 3 / DCAT-AP exports.
           </>
         }

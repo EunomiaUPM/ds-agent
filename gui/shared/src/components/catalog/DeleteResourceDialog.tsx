@@ -63,7 +63,7 @@ export function DeleteResourceDialog({
       description={
         target && (
           <>
-            <span className="font-medium text-ink/90">{target.title || target.id}</span> is deleted
+            <span className="font-medium text-text">{target.title || target.id}</span> is deleted
             for good. This cannot be undone.
           </>
         )

@@ -49,7 +49,7 @@ export function CatalogSpecificationPanel({ catalogId }: { catalogId: string }) 
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
         <SegmentedControl
           ariaLabel="Profile"
           value={profile}
@@ -66,7 +66,7 @@ export function CatalogSpecificationPanel({ catalogId }: { catalogId: string }) 
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink/60">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-foreground-300">
         <div className="flex items-center gap-2">
           <span>Preview of</span>
           <Select value={String(limit)} onValueChange={(v) => setLimit(Number(v))}>
@@ -83,7 +83,7 @@ export function CatalogSpecificationPanel({ catalogId }: { catalogId: string }) 
           </Select>
           <span>datasets</span>
           {document && (
-            <span className="text-ink/45">
+            <span className="text-muted-foreground">
               · showing {shown} of {total}
               {shown < total && ", download it for the rest"}
             </span>
@@ -107,12 +107,12 @@ export function CatalogSpecificationPanel({ catalogId }: { catalogId: string }) 
         </div>
       </div>
 
-      {isLoading && <p className="text-sm text-ink/55">Projecting the catalog…</p>}
+      {isLoading && <p className="text-sm text-muted-foreground">Projecting the catalog…</p>}
       {isError && <p className="text-sm text-danger-600">The catalog could not be projected.</p>}
       {document &&
         (text.length > HIGHLIGHT_LIMIT ? (
-          <div className="rounded-lg border border-ink/10 bg-sunken">
-            <p className="flex items-center gap-1.5 border-b border-ink/10 px-4 py-2 text-xs text-ink/55">
+          <div className="rounded-lg border border-line bg-sunken">
+            <p className="flex items-center gap-1.5 border-b border-line px-4 py-2 text-xs text-muted-foreground">
               <FileCode className="h-3.5 w-3.5" />
               Large document: the first {HIGHLIGHT_LIMIT.toLocaleString()} characters, unformatted.
             </p>

@@ -15,7 +15,14 @@ import { useEffect, useMemo } from "react";
 import { Skeleton } from "@eunomia/ui";
 import { PolicyWrapperShow } from "shared/src/components/PolicyWrapperShow.tsx";
 
-import { CatalogRpc, DspViews, dspDescription, dspIssued, dspTitle, type DspNode } from "shared/src/data/catalog";
+import {
+  CatalogRpc,
+  DspViews,
+  dspDescription,
+  dspIssued,
+  dspTitle,
+  type DspNode,
+} from "shared/src/data/catalog";
 import { Heading } from "@eunomia/ui";
 import { useGetAllParticipants } from "shared/data/orval/participants/participants";
 import DistributionItem from "shared/components/ui/distribution-item";
@@ -97,7 +104,7 @@ function RouteComponent() {
   return (
     <PageLayout>
       <div className="grid grid-cols-3 gap-12 max-h-[85vh]">
-        <div className="rounded-md border border-background-200/60 bg-background-200/5 p-4 ">
+        <div className="rounded-md border border-background-200/60 bg-surface-2 p-4 ">
           <Heading level="h2">{dspTitle(currentDataset)} Dataset</Heading>
           <p className="text-sm mb-2"> {`Dataset with data about ${dspTitle(currentDataset)}`} </p>
           <InfoList
@@ -128,7 +135,7 @@ function RouteComponent() {
                 value: {
                   type: "custom",
                   content: (
-                    <div className="bg-background-200/15  border rounded-md border-ink/5 flex flex-col p-3 gap-1">
+                    <div className="bg-surface-2  border rounded-md border-line flex flex-col p-3 gap-1">
                       <Link
                         to="/catalog/participant/$participantId"
                         params={{ participantId: participantId }}

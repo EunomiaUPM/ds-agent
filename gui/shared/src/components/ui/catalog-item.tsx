@@ -112,7 +112,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-96 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-xl border border-ink/15 bg-background-800/95 shadow-2xl backdrop-blur-xl"
+          className="w-96 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-xl border border-line bg-surface-2 shadow-2xl backdrop-blur-xl"
         >
           <div className="flex gap-2 items-center mb-3">
             <Lock className="h-4 w-4" />
@@ -190,7 +190,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
         {headingLink}
       </CardHeader>
 
-      <CardFooter className="px-4 py-2 flex items-center justify-between gap-3 text-xs border-t border-ink/5 bg-background-800/20 rounded-b-xl">
+      <CardFooter className="px-4 py-2 flex items-center justify-between gap-3 text-xs border-t border-line bg-surface-2 rounded-b-xl">
         <div className="flex items-center gap-1 text-muted-foreground text-xs">
           <Calendar className="h-3 w-3 opacity-60" />
           <FormatDate date={displayDate} />
@@ -199,7 +199,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
         <div className="flex items-center gap-2">
           {/* Unknown until the catalog is asked for: no count rather than a guess. */}
           {displayDatasetNr !== undefined && (
-            <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md bg-ink/5 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md bg-surface-2 text-xs text-muted-foreground">
               <Database className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
               {displayDatasetNr} {displayDatasetNr === 1 ? "dataset" : "datasets"}
             </span>

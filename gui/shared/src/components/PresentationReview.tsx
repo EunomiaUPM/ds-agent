@@ -45,7 +45,9 @@ const WayTypes = ({ way }: { way: Way }) => (
       return (
         <Fragment key={type}>
           {k > 0 && <span className="text-muted-foreground">+</span>}
-          <span className={`inline-flex items-center gap-1 ${missing ? "text-muted-foreground" : ""}`}>
+          <span
+            className={`inline-flex items-center gap-1 ${missing ? "text-muted-foreground" : ""}`}
+          >
             {missing ? (
               <X className="h-3.5 w-3.5 shrink-0 text-destructive" />
             ) : (
@@ -79,7 +81,7 @@ const WayCard = ({
     className={`w-full space-y-0.5 rounded-md px-2 py-1.5 text-left ${
       selected
         ? "border-2 border-brand-sky"
-        : `border border-ink/10 ${onPick ? "hover:bg-ink/5" : "cursor-default"}`
+        : `border border-line ${onPick ? "hover:bg-surface-2" : "cursor-default"}`
     }`}
   >
     <span className="flex items-center justify-between">
@@ -113,7 +115,15 @@ const WayCard = ({
 
 /** The options the wallet cannot answer, folded; unfolded at first when `open`. Numbered from
  *  `first`, after the ones it can. */
-const Unusable = ({ ways, first, open: unfolded }: { ways: Way[]; first: number; open: boolean }) => {
+const Unusable = ({
+  ways,
+  first,
+  open: unfolded,
+}: {
+  ways: Way[];
+  first: number;
+  open: boolean;
+}) => {
   const [open, setOpen] = useState(unfolded);
   return (
     <div className="text-muted-foreground">
@@ -225,7 +235,7 @@ export const PresentationReview = ({
   const credentials = requestedCredentials(resolved);
   return (
     <>
-      <section className="space-y-3 rounded-lg border border-ink/10 p-3">
+      <section className="space-y-3 rounded-lg border border-line p-3">
         <VerifierStatus verifier={resolved.verifier} nick={nick} />
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
@@ -268,7 +278,7 @@ export const PresentationReview = ({
                     entry.kind === "required" ? (
                       <div
                         key={i}
-                        className="flex items-center justify-between gap-2 rounded-md border border-ink/10 px-2 py-1.5"
+                        className="flex items-center justify-between gap-2 rounded-md border border-line px-2 py-1.5"
                       >
                         <WayTypes way={entry.ways[0]} />
                         <span className="shrink-0 text-muted-foreground">
@@ -276,7 +286,7 @@ export const PresentationReview = ({
                         </span>
                       </div>
                     ) : (
-                      <div key={i} className="space-y-1.5 rounded-md border border-ink/10 p-2">
+                      <div key={i} className="space-y-1.5 rounded-md border border-line p-2">
                         <span className="block text-muted-foreground">
                           {entry.kind === "optional" ? "Optional" : "Choose one"}
                         </span>
@@ -333,7 +343,7 @@ export const PresentationReview = ({
                           key={j}
                           className={
                             types.length > 1
-                              ? "flex w-full flex-wrap items-center gap-1 rounded-md border border-ink/10 p-1"
+                              ? "flex w-full flex-wrap items-center gap-1 rounded-md border border-line p-1"
                               : "inline-flex flex-wrap items-center gap-1"
                           }
                         >

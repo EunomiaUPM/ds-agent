@@ -501,7 +501,7 @@ export function InstantiateConnectorDialog({
             {fixedDistributionId ? (
               <>
                 Bind a connector template to distribution{" "}
-                <span className="font-medium text-ink">
+                <span className="font-medium text-text">
                   {distributionTitle || fixedDistributionId}
                 </span>
                 .
@@ -525,11 +525,11 @@ export function InstantiateConnectorDialog({
 
           {/* 1. Target distribution selector when launched from the template library */}
           {!fixedDistributionId && (
-            <div className="rounded-lg border border-ink/10 p-3">
-              <p className="mb-2 text-xs font-semibold text-ink/75">Target distribution</p>
+            <div className="rounded-lg border border-line p-3">
+              <p className="mb-2 text-xs font-semibold text-foreground-300">Target distribution</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium text-ink/80">Dataset</span>
+                  <span className="text-xs font-medium text-foreground-300">Dataset</span>
                   <Select value={selectedDatasetId} onValueChange={setSelectedDatasetId}>
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue placeholder="Select dataset…" />
@@ -545,7 +545,7 @@ export function InstantiateConnectorDialog({
                 </label>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-xs font-medium text-ink/80">Distribution</span>
+                  <span className="text-xs font-medium text-foreground-300">Distribution</span>
                   <Select
                     value={selectedDistributionId}
                     onValueChange={setSelectedDistributionId}
@@ -571,7 +571,7 @@ export function InstantiateConnectorDialog({
                 </label>
               </div>
               {selectedDistributionId && (
-                <div className="mt-2 text-xs text-ink/55">
+                <div className="mt-2 text-xs text-muted-foreground">
                   Distribution ID: <Identifier value={selectedDistributionId} />
                 </div>
               )}
@@ -579,19 +579,19 @@ export function InstantiateConnectorDialog({
           )}
 
           {/* 2. Connector template & version selector */}
-          <div className="rounded-lg border border-ink/10 p-3">
-            <p className="mb-2 text-xs font-semibold text-ink/75">Connector template</p>
+          <div className="rounded-lg border border-line p-3">
+            <p className="mb-2 text-xs font-semibold text-foreground-300">Connector template</p>
             {loadingTemplates ? (
-              <p className="text-xs text-ink/50">Loading connector templates…</p>
+              <p className="text-xs text-muted-foreground">Loading connector templates…</p>
             ) : groups.length === 0 ? (
-              <p className="text-xs text-ink/55">
+              <p className="text-xs text-muted-foreground">
                 No connector templates exist yet. Create one under Publishing → Connector templates.
               </p>
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <label className="flex flex-col gap-1 sm:col-span-2">
-                    <span className="text-xs font-medium text-ink/80">Template</span>
+                    <span className="text-xs font-medium text-foreground-300">Template</span>
                     <Select value={selectedName} onValueChange={setSelectedName}>
                       <SelectTrigger className="h-8 text-xs">
                         <SelectValue placeholder="Choose template…" />
@@ -608,7 +608,7 @@ export function InstantiateConnectorDialog({
                   </label>
 
                   <label className="flex flex-col gap-1">
-                    <span className="text-xs font-medium text-ink/80">Version</span>
+                    <span className="text-xs font-medium text-foreground-300">Version</span>
                     <Select
                       value={selectedVersion}
                       onValueChange={setSelectedVersion}
@@ -630,7 +630,7 @@ export function InstantiateConnectorDialog({
 
                 {activeTemplate && (
                   <>
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink/65">
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-foreground-300">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="info">
                           {extractInteractionMode(activeTemplate.interaction)}
@@ -640,7 +640,9 @@ export function InstantiateConnectorDialog({
                         </Badge>
                         {activeTemplate.author && <span>by {activeTemplate.author}</span>}
                         {activeTemplate.description && (
-                          <span className="text-ink/55">— {activeTemplate.description}</span>
+                          <span className="text-muted-foreground">
+                            — {activeTemplate.description}
+                          </span>
                         )}
                       </div>
                       <button
@@ -657,7 +659,7 @@ export function InstantiateConnectorDialog({
                       </button>
                     </div>
                     {showBlueprint && (
-                      <div className="mt-3 border-t border-ink/[0.07] pt-3">
+                      <div className="mt-3 border-t border-line pt-3">
                         <ConnectorSpecView
                           interaction={activeTemplate.interaction}
                           authentication={activeTemplate.authentication}
@@ -672,15 +674,15 @@ export function InstantiateConnectorDialog({
 
           {/* 3. Dynamic parameter form */}
           {activeTemplate && (
-            <div className="space-y-3 rounded-lg border border-ink/10 p-3">
+            <div className="space-y-3 rounded-lg border border-line p-3">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-ink/75">
+                <p className="text-xs font-semibold text-foreground-300">
                   Parameters ({activeTemplate.parameters?.length ?? 0})
                 </p>
               </div>
 
               {(activeTemplate.parameters?.length ?? 0) === 0 ? (
-                <p className="rounded-md border border-dashed border-ink/15 px-3 py-3 text-xs text-ink/55">
+                <p className="rounded-md border border-dashed border-line px-3 py-3 text-xs text-muted-foreground">
                   This template requires no instantiation inputs (all values are fixed or resolved
                   at runtime).
                 </p>
@@ -698,15 +700,15 @@ export function InstantiateConnectorDialog({
                         className={cn("flex flex-col gap-1", isWide && "sm:col-span-2")}
                       >
                         <div className="flex flex-wrap items-baseline justify-between gap-1 text-xs">
-                          <span className="font-medium text-ink/90">
+                          <span className="font-medium text-text">
                             {def.title || def.name}
                             {def.required && (
-                              <span className="ml-0.5 text-[11px] font-semibold text-danger-600">
+                              <span className="ml-0.5 text-2xs font-semibold text-danger-600">
                                 *
                               </span>
                             )}
                           </span>
-                          <span className="font-mono text-[10px] text-ink/45">
+                          <span className="font-mono text-2xs text-muted-foreground">
                             {`{{__${def.name}__}}`} · {def.paramType}
                           </span>
                         </div>
@@ -717,7 +719,7 @@ export function InstantiateConnectorDialog({
                               checked={val === true}
                               onCheckedChange={(c) => setParam(def.name, c === true)}
                             />
-                            <span className="text-xs text-ink/65">
+                            <span className="text-xs text-foreground-300">
                               {val === true ? "true" : "false"}
                             </span>
                           </span>
@@ -744,7 +746,7 @@ export function InstantiateConnectorDialog({
                           <div
                             className={cn(
                               "space-y-1.5 rounded-md border p-2",
-                              err ? "border-danger-500/60" : "border-ink/10",
+                              err ? "border-danger-500/60" : "border-line",
                             )}
                           >
                             {(Array.isArray(val) ? (val as MapEntry[]) : []).map((entry, idx) => (
@@ -806,14 +808,16 @@ export function InstantiateConnectorDialog({
                         )}
 
                         {err ? (
-                          <span className="text-[11px] text-danger-600 dark:text-danger-400">
+                          <span className="text-2xs text-danger-600 dark:text-danger-400">
                             {err}
                           </span>
                         ) : (
-                          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-ink/50">
+                          <div className="flex flex-wrap items-center gap-x-2 text-2xs text-muted-foreground">
                             {def.description && <span>{def.description}</span>}
                             {places && places.length > 0 && (
-                              <span className="text-ink/40">Fills {places.join(", ")}</span>
+                              <span className="text-muted-foreground">
+                                Fills {places.join(", ")}
+                              </span>
                             )}
                           </div>
                         )}
@@ -823,8 +827,10 @@ export function InstantiateConnectorDialog({
                 </div>
               )}
 
-              <label className="flex flex-col gap-1 border-t border-ink/[0.07] pt-2.5">
-                <span className="text-xs font-medium text-ink/80">Instance notes (optional)</span>
+              <label className="flex flex-col gap-1 border-t border-line pt-2.5">
+                <span className="text-xs font-medium text-foreground-300">
+                  Instance notes (optional)
+                </span>
                 <Input
                   className="h-8 text-xs"
                   placeholder="e.g. Production telemetry feed bound to Redpanda cluster"

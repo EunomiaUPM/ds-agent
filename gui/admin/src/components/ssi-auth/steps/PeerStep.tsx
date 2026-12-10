@@ -27,7 +27,7 @@ export function PeerStep() {
                 {ssiAuthContext.tempPeer.did}
               </div>
             ) : (
-              <div className="text-sm text-muted-foreground italic">Fetch peer DID to proceed.</div>
+              <div className="text-sm text-muted-foreground ">Fetch peer DID to proceed.</div>
             )}
           </div>
         </div>

@@ -88,7 +88,7 @@ function ConnectorTemplateDetailPage() {
   if (!shown) {
     return (
       <PageLayout>
-        <p className="py-16 text-center text-sm text-ink/55">
+        <p className="py-16 text-center text-sm text-muted-foreground">
           {isLoading ? "Loading…" : `Connector template "${templateName}" was not found.`}
         </p>
       </PageLayout>
@@ -207,7 +207,7 @@ function ConnectorTemplateDetailPage() {
                     navigator.clipboard.writeText(refLabel);
                     toast.success("Copied reference");
                   }}
-                  className="text-ink/40 hover:text-ink"
+                  className="text-muted-foreground hover:text-text"
                 >
                   <Copy className="h-3 w-3" />
                 </button>
@@ -216,7 +216,7 @@ function ConnectorTemplateDetailPage() {
           },
           {
             label: "Author",
-            value: shown.author || <span className="text-ink/40">—</span>,
+            value: shown.author || <span className="text-muted-foreground">—</span>,
           },
           {
             label: "Parameters",
@@ -231,7 +231,7 @@ function ConnectorTemplateDetailPage() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0 space-y-4">
-          <section className="rounded-lg border border-ink/10 p-4">
+          <section className="rounded-lg border border-line p-4">
             <h2 className="mb-2 text-sm font-semibold">Specification</h2>
             <Tabs defaultValue="structure">
               <TabsList>
@@ -250,10 +250,10 @@ function ConnectorTemplateDetailPage() {
             </Tabs>
           </section>
 
-          <section className="rounded-lg border border-ink/10 p-4">
+          <section className="rounded-lg border border-line p-4">
             <div className="mb-2.5 flex items-center gap-2">
               <h2 className="text-sm font-semibold">Declared parameters</h2>
-              <span className="rounded-full bg-ink/[0.07] px-2 py-0.5 text-xs text-ink/60">
+              <span className="rounded-sm bg-surface-2 px-2 py-0.5 text-xs text-foreground-300">
                 {shown.parameters?.length ?? 0}
               </span>
             </div>
@@ -263,19 +263,19 @@ function ConnectorTemplateDetailPage() {
 
         <aside className="space-y-4">
           {builtIns.length > 0 && (
-            <section className="rounded-lg border border-ink/10">
-              <header className="border-b border-ink/[0.07] px-3 py-2">
+            <section className="rounded-lg border border-line">
+              <header className="border-b border-line px-3 py-2">
                 <h2 className="flex items-center gap-2 text-sm font-semibold">
-                  <KeyRound className="h-4 w-4 text-ink/45" />
+                  <KeyRound className="h-4 w-4 text-muted-foreground" />
                   Runtime bindings
-                  <span className="rounded-full bg-ink/[0.07] px-1.5 text-xs font-normal text-ink/60">
+                  <span className="rounded-sm bg-surface-2 px-1.5 text-xs font-normal text-foreground-300">
                     {builtIns.length}
                   </span>
                 </h2>
               </header>
-              <ul className="divide-y divide-ink/[0.06] px-3 py-1">
+              <ul className="divide-y divide-line px-3 py-1">
                 {builtIns.map((name) => (
-                  <li key={name} className="py-1.5 font-mono text-xs text-ink/80 break-all">
+                  <li key={name} className="py-1.5 font-mono text-xs text-foreground-300 break-all">
                     {`{{__${name}__}}`}
                   </li>
                 ))}
@@ -283,12 +283,12 @@ function ConnectorTemplateDetailPage() {
             </section>
           )}
 
-          <section className="rounded-lg border border-ink/10">
-            <header className="border-b border-ink/[0.07] px-3 py-2">
+          <section className="rounded-lg border border-line">
+            <header className="border-b border-line px-3 py-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold">
-                <History className="h-4 w-4 text-ink/45" />
+                <History className="h-4 w-4 text-muted-foreground" />
                 Versions
-                <span className="rounded-full bg-ink/[0.07] px-1.5 text-xs font-normal text-ink/60">
+                <span className="rounded-sm bg-surface-2 px-1.5 text-xs font-normal text-foreground-300">
                   {versions.length}
                 </span>
               </h2>
@@ -301,19 +301,19 @@ function ConnectorTemplateDetailPage() {
                       type="button"
                       onClick={() => v.version && goToVersion(v.version)}
                       className={cn(
-                        "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-ink/[0.05]",
-                        v.version === shown.version && "bg-ink/[0.07] font-medium",
+                        "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-surface-2",
+                        v.version === shown.version && "bg-surface-2 font-medium",
                       )}
                     >
                       <span className="font-mono text-xs">
                         v{v.version}
                         {i === 0 && (
-                          <span className="ml-2 font-sans text-[11px] font-normal text-ink/45">
+                          <span className="ml-2 font-sans text-2xs font-normal text-muted-foreground">
                             latest
                           </span>
                         )}
                       </span>
-                      <span className="text-xs text-ink/50">
+                      <span className="text-xs text-muted-foreground">
                         <FormatDate date={v.createdAt ?? undefined} format="YYYY-MM-DD" />
                       </span>
                     </button>

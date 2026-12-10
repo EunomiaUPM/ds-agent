@@ -108,9 +108,9 @@ export function DataplaneLogsTab({
 
   if (logs.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-ink/15 px-6 py-12 text-center">
-        <p className="text-sm font-medium text-ink/70">No dataplane transition logs yet</p>
-        <p className="mt-1 text-xs text-ink/50">
+      <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
+        <p className="text-sm font-medium text-foreground-300">No dataplane transition logs yet</p>
+        <p className="mt-1 text-xs text-muted-foreground">
           State transitions (Init, Configuring, Auth, Ready, Started, Terminated) appear here with
           reasons and durations.
         </p>
@@ -144,24 +144,22 @@ export function DataplaneLogsTab({
               {latestFailure.parsedReason.code && (
                 <Badge variant="code">{latestFailure.parsedReason.code}</Badge>
               )}
-              <span className="font-mono text-ink/60">{latestFailure.log.trigger}</span>
+              <span className="font-mono text-foreground-300">{latestFailure.log.trigger}</span>
             </div>
             {latestFailure.parsedReason.message && (
-              <p className="break-words text-sm text-ink/90">
-                {latestFailure.parsedReason.message}
-              </p>
+              <p className="break-words text-sm text-text">{latestFailure.parsedReason.message}</p>
             )}
           </div>
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-ink/60">
-          <span className="rounded-md border border-ink/10 bg-ink/[0.03] px-2.5 py-1 font-medium tabular-nums text-ink/80">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-foreground-300">
+          <span className="rounded-md border border-line bg-surface-2 px-2.5 py-1 font-medium tabular-nums text-foreground-300">
             {logs.length} {logs.length === 1 ? "transition" : "transitions"}
           </span>
           {totalElapsedMs > 0 && (
-            <span className="rounded-md border border-ink/10 bg-ink/[0.03] px-2.5 py-1 font-mono tabular-nums text-ink/70">
+            <span className="rounded-md border border-line bg-surface-2 px-2.5 py-1 font-mono tabular-nums text-foreground-300">
               Total: {formatDurationMs(totalElapsedMs)}
             </span>
           )}
@@ -213,13 +211,13 @@ export function DataplaneLogsTab({
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-ink/15 py-10 text-center text-sm text-ink/50">
+        <div className="rounded-lg border border-dashed border-line py-10 text-center text-sm text-muted-foreground">
           No transitions match the active filters.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-ink/10">
+        <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full text-sm">
-            <thead className="bg-ink/[0.03] text-left text-xs font-medium text-ink/55">
+            <thead className="bg-surface-2 text-left text-xs font-medium text-muted-foreground">
               <tr>
                 <th className="w-11 px-3 py-2.5 font-medium">#</th>
                 <th className="whitespace-nowrap px-3 py-2.5 font-medium">State transition</th>
@@ -237,21 +235,21 @@ export function DataplaneLogsTab({
                     key={log.id ?? step}
                     onClick={() => setSelected(item)}
                     className={cn(
-                      "cursor-pointer border-t border-ink/[0.07] align-top transition-colors hover:bg-ink/[0.03]",
+                      "cursor-pointer border-t border-line align-top transition-colors hover:bg-surface-2",
                       failed && "bg-danger-500/[0.04] hover:bg-danger-500/[0.08]",
                     )}
                   >
-                    <td className="px-3 py-2.5 font-mono text-xs tabular-nums text-ink/45">
+                    <td className="px-3 py-2.5 font-mono text-xs tabular-nums text-muted-foreground">
                       {step}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5">
                       <span className="inline-flex items-center gap-1.5">
                         {log.previous_state ? (
-                          <span className="text-xs text-ink/70">{log.previous_state}</span>
+                          <span className="text-xs text-foreground-300">{log.previous_state}</span>
                         ) : (
-                          <span className="text-xs italic text-ink/45">Initial</span>
+                          <span className="text-xs text-muted-foreground">Initial</span>
                         )}
-                        <ArrowRight className="h-3 w-3 text-ink/35" />
+                        <ArrowRight className="h-3 w-3 text-muted-foreground" />
                         <Badge
                           variant="status"
                           state={dataplaneStateVariant(log.new_state)}
@@ -262,7 +260,7 @@ export function DataplaneLogsTab({
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5">
-                      <span className="rounded border border-ink/10 bg-ink/[0.04] px-1.5 py-0.5 font-mono text-xs text-ink/80">
+                      <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-foreground-300">
                         {log.trigger}
                       </span>
                     </td>
@@ -279,27 +277,27 @@ export function DataplaneLogsTab({
                               "break-words text-xs leading-relaxed",
                               failed
                                 ? "font-medium text-danger-800 dark:text-danger-200"
-                                : "text-ink/80",
+                                : "text-foreground-300",
                             )}
                           >
                             {parsedReason.message}
                           </span>
                         </div>
                       ) : (
-                        <span className="text-xs text-ink/30">—</span>
+                        <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-ink/50">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-muted-foreground">
                       {deltaMs !== null ? `+${formatDurationMs(deltaMs)}` : "—"}
                     </td>
                     <td
-                      className="whitespace-nowrap px-3 py-2.5 text-right text-xs text-ink/65"
+                      className="whitespace-nowrap px-3 py-2.5 text-right text-xs text-foreground-300"
                       title={dayjs(log.created_at).format("YYYY-MM-DD HH:mm:ss.SSS")}
                     >
-                      <div className="font-mono tabular-nums text-ink/80">
+                      <div className="font-mono tabular-nums text-foreground-300">
                         {dayjs(log.created_at).format("HH:mm:ss.SSS")}
                       </div>
-                      <div className="text-[0.6875rem] text-ink/45">
+                      <div className="text-2xs text-muted-foreground">
                         <RelativeTime date={log.created_at} />
                       </div>
                     </td>
@@ -341,10 +339,10 @@ export function DataplaneLogsTab({
                     label: "State transition",
                     value: (
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="text-xs text-ink/70">
+                        <span className="text-xs text-foreground-300">
                           {selected.log.previous_state ?? "Initial"}
                         </span>
-                        <ArrowRight className="h-3 w-3 text-ink/35" />
+                        <ArrowRight className="h-3 w-3 text-muted-foreground" />
                         <Badge
                           variant="status"
                           state={dataplaneStateVariant(selected.log.new_state)}
@@ -390,7 +388,7 @@ export function DataplaneLogsTab({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium uppercase tracking-wide text-ink/50">
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     Reason
                   </span>
                   {selected.log.reason && <CopyButton text={selected.log.reason} label="Copy" />}
@@ -401,13 +399,13 @@ export function DataplaneLogsTab({
                       "whitespace-pre-wrap break-words rounded-lg border p-3 font-mono text-xs leading-relaxed",
                       selected.failed
                         ? "border-danger-500/30 bg-danger-500/10 text-danger-800 dark:text-danger-200"
-                        : "border-ink/10 bg-sunken/70 text-ink/85",
+                        : "border-line bg-surface-2 text-text",
                     )}
                   >
                     {selected.log.reason}
                   </pre>
                 ) : (
-                  <p className="text-xs italic text-ink/45">
+                  <p className="text-xs text-muted-foreground">
                     No reason recorded for this transition.
                   </p>
                 )}

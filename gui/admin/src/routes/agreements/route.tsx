@@ -1,5 +1,4 @@
-import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
-import { Heading } from "@eunomia/ui";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 const NotFound = () => {
   return <div>not found</div>;
@@ -8,23 +7,7 @@ const NotFound = () => {
 /**
  * Agreements route component.
  */
-const RouteComponent = () => {
-  const routerState = useRouterState();
-  return (
-    <>
-      {routerState.location.pathname !== "/agreements" ? null : (
-        <>
-          <div className="mb-6">
-            <Heading level="h3" className="flex gap-2 items-center">
-              Agreements
-            </Heading>
-          </div>
-        </>
-      )}
-      <Outlet />
-    </>
-  );
-};
+const RouteComponent = () => <Outlet />;
 
 /**
  * Agreements route layout.

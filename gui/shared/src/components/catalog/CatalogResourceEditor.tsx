@@ -5,13 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@eunomia/ui";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
 import { ConfirmDialog } from "@eunomia/ui";
 import { FormatDate } from "@eunomia/ui";
@@ -188,7 +182,7 @@ export function CatalogResourceEditor({
     <>
       <Sheet open={!!target} onOpenChange={(open) => !open && close()}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
-          <SheetHeader className="border-b border-ink/10 px-6 py-4 text-left">
+          <SheetHeader className="border-b border-line px-6 py-4 text-left">
             <SheetTitle>{target?.id ? `Edit ${noun}` : `New ${noun}`}</SheetTitle>
             <SheetDescription asChild>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -222,7 +216,7 @@ export function CatalogResourceEditor({
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-ink/10 px-6 py-3">
+          <div className="flex items-center justify-between gap-3 border-t border-line px-6 py-3">
             <span className="text-xs text-muted-foreground">
               {dirty ? "Unsaved changes" : target?.id ? "No changes" : ""}
             </span>

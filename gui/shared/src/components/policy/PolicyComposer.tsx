@@ -84,7 +84,7 @@ export function PolicyComposer({ open, onOpenChange, targetLabel, onSubmit }: Po
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[92vh] max-w-[min(96vw,90rem)] flex-col gap-0 p-0">
-        <DialogHeader className="border-b border-ink/10 px-6 py-4">
+        <DialogHeader className="border-b border-line px-6 py-4">
           <DialogTitle>New access policy</DialogTitle>
           <DialogDescription>
             {targetLabel && <>For {targetLabel}. </>}Drag pieces from the library and blocks onto
@@ -104,13 +104,13 @@ export function PolicyComposer({ open, onOpenChange, targetLabel, onSubmit }: Po
             <PolicyBuilder mode="offer" tree={tree} onChange={setTree} templates={templates} />
           </div>
 
-          <div className="overflow-y-auto border-t border-ink/10 bg-ink/[0.015] px-6 py-5 xl:border-l xl:border-t-0">
+          <div className="overflow-y-auto border-t border-line bg-surface-2 px-6 py-5 xl:border-l xl:border-t-0">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs text-ink/55">Meant to apply at</span>
+              <span className="text-xs text-muted-foreground">Meant to apply at</span>
               {preview?.controlPoints.length ? (
                 <ControlPointChips points={preview.controlPoints} />
               ) : (
-                <span className="text-xs text-ink/40">—</span>
+                <span className="text-xs text-muted-foreground">—</span>
               )}
             </div>
             {previewError && (
@@ -127,7 +127,7 @@ export function PolicyComposer({ open, onOpenChange, targetLabel, onSubmit }: Po
                 {preview ? (
                   <OdrlRulesView policy={preview.odrl} />
                 ) : (
-                  <p className="text-sm text-ink/50">{problem ?? "Composing…"}</p>
+                  <p className="text-sm text-muted-foreground">{problem ?? "Composing…"}</p>
                 )}
               </TabsContent>
               <TabsContent value="json" className="pt-4">
@@ -137,8 +137,8 @@ export function PolicyComposer({ open, onOpenChange, targetLabel, onSubmit }: Po
           </div>
         </div>
 
-        <DialogFooter className="flex items-center gap-3 border-t border-ink/10 px-6 py-3 sm:justify-between">
-          <span className="text-sm text-ink/55">{problem ?? previewError}</span>
+        <DialogFooter className="flex items-center gap-3 border-t border-line px-6 py-3 sm:justify-between">
+          <span className="text-sm text-muted-foreground">{problem ?? previewError}</span>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Cancel

@@ -118,7 +118,9 @@ function NegotiationsPage() {
           {
             header: "Last change",
             className: "w-28",
-            cell: (p) => <RelativeTime date={p.updatedAt} className="whitespace-nowrap text-ink/70" />,
+            cell: (p) => (
+              <RelativeTime date={p.updatedAt} className="whitespace-nowrap text-foreground-300" />
+            ),
           },
           {
             header: "Started",

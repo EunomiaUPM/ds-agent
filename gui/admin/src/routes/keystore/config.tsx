@@ -56,7 +56,8 @@ interface ServiceMeta {
 const SERVICE_REGISTRY: Record<string, ServiceMeta> = {
   monolith: {
     title: "Monolith Core",
-    description: "Core node runtime: HTTP routing, SQL persistence, credentials, and network topology",
+    description:
+      "Core node runtime: HTTP routing, SQL persistence, credentials, and network topology",
     icon: Server,
     accentColor: "text-blue-500 bg-blue-500/10 border-blue-500/20",
     tag: "Core",
@@ -70,14 +71,16 @@ const SERVICE_REGISTRY: Record<string, ServiceMeta> = {
   },
   ssi_auth: {
     title: "SSI & Identity",
-    description: "Self-sovereign identity management, DIDs (Jwk/Web), Verifiable Credentials, and Gaia-X",
+    description:
+      "Self-sovereign identity management, DIDs (Jwk/Web), Verifiable Credentials, and Gaia-X",
     icon: ShieldCheck,
     accentColor: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20",
     tag: "Security",
   },
   contracts: {
     title: "Contract Negotiation",
-    description: "DSP data contract negotiation protocol, contract agreements, and policy evaluation",
+    description:
+      "DSP data contract negotiation protocol, contract agreements, and policy evaluation",
     icon: FileText,
     accentColor: "text-amber-500 bg-amber-500/10 border-amber-500/20",
     tag: "DSP",
@@ -134,7 +137,10 @@ function isUrl(str: string): boolean {
 }
 
 function isFilePath(str: string): boolean {
-  return typeof str === "string" && (str.startsWith("./") || str.startsWith("../") || str.startsWith("/"));
+  return (
+    typeof str === "string" &&
+    (str.startsWith("./") || str.startsWith("../") || str.startsWith("/"))
+  );
 }
 
 function copyToClipboard(text: string, label: string = "Copied to clipboard") {
@@ -209,9 +215,9 @@ function CodeBlock({
   };
 
   return (
-    <div className="rounded-xl border border-ink/10 bg-sunken/40 overflow-hidden text-xs font-mono shadow-sm">
+    <div className="rounded-xl border border-line bg-surface-2 overflow-hidden text-xs font-mono shadow-sm">
       {/* Code Header Bar */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-ink/5 border-b border-ink/10">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-surface-2 border-b border-line">
         <div className="flex items-center gap-2">
           <div className="flex gap-1.5">
             <div className="w-2.5 h-2.5 rounded-full bg-danger-500/60" />
@@ -219,11 +225,9 @@ function CodeBlock({
             <div className="w-2.5 h-2.5 rounded-full bg-success-500/60" />
           </div>
           {title && (
-            <span className="text-muted-foreground/80 font-medium pl-2 text-[11px]">
-              {title}.json
-            </span>
+            <span className="text-foreground-300 font-medium pl-2 text-2xs">{title}.json</span>
           )}
-          <span className="text-muted-foreground/50 text-[10px]">
+          <span className="text-muted-foreground text-2xs">
             ({lines.length} lines • {(new Blob([jsonString]).size / 1024).toFixed(1)} KB)
           </span>
         </div>
@@ -231,7 +235,7 @@ function CodeBlock({
           variant="ghost"
           size="sm"
           onClick={handleCopy}
-          className="h-6 px-2 text-[11px] font-sans gap-1 text-muted-foreground hover:text-foreground"
+          className="h-6 px-2 text-2xs font-sans gap-1 text-muted-foreground hover:text-foreground"
         >
           {copied ? <Check className="h-3 w-3 text-success-500" /> : <Copy className="h-3 w-3" />}
           {copied ? "Copied" : "Copy"}
@@ -255,11 +259,11 @@ function CodeBlock({
                 <tr
                   key={idx}
                   className={cn(
-                    "hover:bg-ink/[0.04] transition-colors",
+                    "hover:bg-surface-2 transition-colors",
                     isMatch && "bg-warn-500/10",
                   )}
                 >
-                  <td className="select-none text-right pr-4 text-muted-foreground/40 w-10 text-[11px] align-top">
+                  <td className="select-none text-right pr-4 text-muted-foreground w-10 text-2xs align-top">
                     {lineNum}
                   </td>
                   <td className="whitespace-pre break-all pl-2 font-mono">
@@ -269,13 +273,13 @@ function CodeBlock({
                         <span className="text-sky-600 dark:text-sky-300 font-semibold">
                           <HighlightText text={keyValMatch[2]} query={searchQuery || ""} />
                         </span>
-                        <span className="text-muted-foreground/60">{keyValMatch[3]}</span>
-                        <span className="text-foreground/90">
+                        <span className="text-muted-foreground">{keyValMatch[3]}</span>
+                        <span className="text-text">
                           <HighlightText text={keyValMatch[4]} query={searchQuery || ""} />
                         </span>
                       </>
                     ) : (
-                      <span className="text-foreground/80">
+                      <span className="text-text">
                         <HighlightText text={line} query={searchQuery || ""} />
                       </span>
                     )}
@@ -307,9 +311,7 @@ function FormattedValue({
   const sensitive = isSensitiveKey(propKey);
 
   if (value === null || value === undefined) {
-    return (
-      <span className="font-mono text-xs italic text-muted-foreground/40 select-none">null</span>
-    );
+    return <span className="font-mono text-xs text-muted-foreground select-none">null</span>;
   }
 
   if (typeof value === "boolean") {
@@ -317,8 +319,8 @@ function FormattedValue({
       <Badge
         variant={value ? "success" : "outline"}
         className={cn(
-          "gap-1 font-mono text-[11px] font-semibold px-2 py-0.5",
-          !value && "text-muted-foreground/70 border-ink/20",
+          "gap-1 font-mono text-2xs font-semibold px-2 py-0.5",
+          !value && "text-muted-foreground border-line-strong",
         )}
       >
         {value ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
@@ -339,7 +341,7 @@ function FormattedValue({
     if (sensitive) {
       return (
         <div className="inline-flex items-center gap-2">
-          <span className="font-mono text-xs text-muted-foreground bg-sunken/60 px-2 py-0.5 rounded border border-ink/10">
+          <span className="font-mono text-xs text-muted-foreground bg-surface-2 px-2 py-0.5 rounded border border-line">
             {showSecret ? value : "••••••••••••"}
           </span>
           <button
@@ -377,7 +379,7 @@ function FormattedValue({
           <button
             type="button"
             onClick={() => copyToClipboard(value, "URL copied")}
-            className="text-muted-foreground/60 hover:text-foreground transition-colors p-0.5"
+            className="text-muted-foreground hover:text-foreground transition-colors p-0.5"
             title="Copy URL"
           >
             <Copy className="h-3 w-3" />
@@ -388,14 +390,14 @@ function FormattedValue({
 
     if (isFilePath(value)) {
       return (
-        <span className="font-mono text-xs px-2 py-0.5 rounded bg-sunken/80 text-foreground/80 border border-ink/10 break-all">
+        <span className="font-mono text-xs px-2 py-0.5 rounded bg-surface-2 text-text border border-line break-all">
           <HighlightText text={value} query={searchQuery || ""} />
         </span>
       );
     }
 
     return (
-      <span className="font-mono text-xs text-foreground/90 break-all">
+      <span className="font-mono text-xs text-text break-all">
         <HighlightText text={value} query={searchQuery || ""} />
       </span>
     );
@@ -403,7 +405,7 @@ function FormattedValue({
 
   if (Array.isArray(value)) {
     if (value.length === 0) {
-      return <span className="font-mono text-xs text-muted-foreground/40">[empty]</span>;
+      return <span className="font-mono text-xs text-muted-foreground">[empty]</span>;
     }
 
     const allPrimitives = value.every((item) => typeof item !== "object" || item === null);
@@ -411,7 +413,7 @@ function FormattedValue({
       return (
         <div className="flex flex-wrap gap-1.5 items-center">
           {value.map((item, i) => (
-            <Badge key={i} variant="secondary" className="font-mono text-[11px]">
+            <Badge key={i} variant="secondary" className="font-mono text-2xs">
               <HighlightText text={String(item)} query={searchQuery || ""} />
             </Badge>
           ))}
@@ -420,17 +422,11 @@ function FormattedValue({
     }
 
     return (
-      <span className="font-mono text-xs text-muted-foreground/70">
-        Array ({value.length} items)
-      </span>
+      <span className="font-mono text-xs text-muted-foreground">Array ({value.length} items)</span>
     );
   }
 
-  return (
-    <span className="font-mono text-xs text-muted-foreground">
-      {JSON.stringify(value)}
-    </span>
-  );
+  return <span className="font-mono text-xs text-muted-foreground">{JSON.stringify(value)}</span>;
 }
 
 // =============================================================================
@@ -456,27 +452,30 @@ function SubObjectPanel({
       className={cn(
         "rounded-xl border transition-all overflow-hidden",
         depth === 1
-          ? "border-ink/10 bg-card/60 backdrop-blur-sm shadow-xs"
-          : "border-ink/5 bg-ink/[0.02]",
+          ? "border-line bg-surface-1 backdrop-blur-sm shadow-xs"
+          : "border-line bg-surface-2",
       )}
     >
       {/* Sub-panel header */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between px-3.5 py-2.5 hover:bg-ink/[0.04] transition-colors border-b border-ink/5"
+        className="w-full flex items-center justify-between px-3.5 py-2.5 hover:bg-surface-2 transition-colors border-b border-line"
       >
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-foreground/80 font-mono flex items-center gap-1.5">
-            <SlidersHorizontal className="h-3 w-3 text-muted-foreground/70" />
+          <span className="text-2xs font-bold uppercase tracking-wider text-text font-mono flex items-center gap-1.5">
+            <SlidersHorizontal className="h-3 w-3 text-muted-foreground" />
             <HighlightText text={subKey} query={searchQuery || ""} />
           </span>
-          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-ink/15 text-muted-foreground">
+          <Badge
+            variant="outline"
+            className="text-2xs px-1.5 py-0 h-4 border-line text-muted-foreground"
+          >
             {entries.length} {entries.length === 1 ? "prop" : "props"}
           </Badge>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-muted-foreground/40">
+          <span className="text-muted-foreground">
             {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </span>
         </div>
@@ -503,7 +502,7 @@ function SubObjectPanel({
               return (
                 <div
                   key={k}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2 rounded-lg bg-ink/[0.02] border border-ink/5 hover:border-ink/15 transition-all"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2 rounded-lg bg-surface-2 border border-line hover:border-line transition-all"
                 >
                   <span className="font-mono text-xs text-muted-foreground font-medium flex items-center gap-1.5">
                     {isSensitiveKey(k) && <Lock className="h-3 w-3 text-amber-500/80" />}
@@ -582,9 +581,9 @@ function ServiceConfigCard({
   };
 
   return (
-    <div className="rounded-2xl border border-ink/10 bg-card/60 backdrop-blur-sm shadow-sm overflow-hidden transition-all duration-200 hover:border-ink/20">
+    <div className="rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-sm overflow-hidden transition-all duration-200 hover:border-line-strong">
       {/* Card Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 md:px-6 md:py-4 bg-ink/[0.02] border-b border-ink/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 md:px-6 md:py-4 bg-surface-2 border-b border-line">
         <div className="flex items-start sm:items-center gap-3.5">
           <div
             className={cn(
@@ -599,10 +598,13 @@ function ServiceConfigCard({
               <h3 className="font-semibold text-foreground text-base tracking-tight leading-none">
                 <HighlightText text={meta.title} query={searchQuery || ""} />
               </h3>
-              <Badge variant="code" className="text-[10px] py-0 px-1.5 border-ink/10">
+              <Badge variant="code" className="text-2xs py-0 px-1.5 border-line">
                 <HighlightText text={serviceKey} query={searchQuery || ""} />
               </Badge>
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-ink/15 text-muted-foreground">
+              <Badge
+                variant="outline"
+                className="text-2xs px-1.5 py-0 border-line text-muted-foreground"
+              >
                 {entries.length} {entries.length === 1 ? "property" : "properties"}
               </Badge>
             </div>
@@ -614,7 +616,7 @@ function ServiceConfigCard({
 
         {/* Card Header Actions */}
         <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
-          <div className="inline-flex rounded-lg border border-ink/10 p-0.5 bg-sunken/40">
+          <div className="inline-flex rounded-lg border border-line p-0.5 bg-surface-2">
             <button
               type="button"
               onClick={() => {
@@ -656,7 +658,11 @@ function ServiceConfigCard({
             className="h-7 w-7 text-muted-foreground hover:text-foreground"
             title="Copy section JSON"
           >
-            {copied ? <Check className="h-3.5 w-3.5 text-success-500" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-success-500" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
           </Button>
 
           <Button
@@ -677,11 +683,11 @@ function ServiceConfigCard({
           {viewMode === "json" ? (
             <CodeBlock data={data} title={serviceKey} searchQuery={searchQuery} />
           ) : !isObject ? (
-            <div className="p-4 rounded-xl bg-ink/[0.03] border border-ink/10 font-mono text-xs">
+            <div className="p-4 rounded-xl bg-surface-2 border border-line font-mono text-xs">
               <FormattedValue value={data} propKey={serviceKey} searchQuery={searchQuery} />
             </div>
           ) : filteredEntries.length === 0 ? (
-            <div className="p-6 text-center rounded-xl border border-dashed border-ink/15 text-muted-foreground text-xs">
+            <div className="p-6 text-center rounded-xl border border-dashed border-line text-muted-foreground text-xs">
               No properties matching search query in this section.
             </div>
           ) : (
@@ -691,7 +697,7 @@ function ServiceConfigCard({
                   {primitiveProps.map(([k, v]) => (
                     <div
                       key={k}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2.5 rounded-xl bg-ink/[0.02] border border-ink/10 hover:border-ink/20 transition-all shadow-2xs"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-2.5 rounded-xl bg-surface-2 border border-line hover:border-line-strong transition-all shadow-2xs"
                     >
                       <span className="font-mono text-xs text-muted-foreground font-medium flex items-center gap-1.5">
                         {isSensitiveKey(k) && <Lock className="h-3 w-3 text-amber-500/80" />}
@@ -741,18 +747,22 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
 
   const isLocal = connection?.is_local ?? true;
   const isProd = connection?.is_prod ?? false;
-  const hostUrl = httpHost?.url ? `${httpHost.protocol || "http"}://${httpHost.url}:${httpHost.port || "1100"}` : "127.0.0.1:1100";
+  const hostUrl = httpHost?.url
+    ? `${httpHost.protocol || "http"}://${httpHost.url}:${httpHost.port || "1100"}`
+    : "127.0.0.1:1100";
   const dbLabel = dbInfo?.db_type ? `${dbInfo.db_type} (${dbInfo.port || "1300"})` : "Postgres";
-  const cacheLabel = cacheInfo?.cache_type ? `${cacheInfo.cache_type} (${cacheInfo.port || "6380"})` : "Redis";
+  const cacheLabel = cacheInfo?.cache_type
+    ? `${cacheInfo.cache_type} (${cacheInfo.port || "6380"})`
+    : "Redis";
   const walletType = ssiAuth?.wallet_config?.wallet || "Fafnir";
   const didType = ssiAuth?.did_config?.type || "Jwk";
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6 w-full">
       {/* Card 1: Services */}
-      <div className="p-4 rounded-2xl border border-ink/10 bg-card/60 backdrop-blur-sm shadow-xs flex flex-col justify-between">
+      <div className="p-4 rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-xs flex flex-col justify-between">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
             Active Modules
           </span>
           <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500 border border-blue-500/20">
@@ -764,16 +774,16 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
             {servicesCount}{" "}
             <span className="text-sm font-normal text-muted-foreground">Services</span>
           </div>
-          <p className="text-xs text-muted-foreground/80 mt-1 line-clamp-1">
+          <p className="text-xs text-foreground-300 mt-1 line-clamp-1">
             Monolith, Catalog, SSI, Contracts, Transfer, Gateway
           </p>
         </div>
       </div>
 
       {/* Card 2: Core Host */}
-      <div className="p-4 rounded-2xl border border-ink/10 bg-card/60 backdrop-blur-sm shadow-xs flex flex-col justify-between">
+      <div className="p-4 rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-xs flex flex-col justify-between">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
             Primary Host
           </span>
           <div className="p-2 rounded-lg bg-purple-500/10 text-purple-500 border border-purple-500/20">
@@ -781,11 +791,9 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
           </div>
         </div>
         <div className="mt-3">
-          <div className="text-lg font-bold font-mono text-brand-sky truncate">
-            {hostUrl}
-          </div>
-          <p className="text-xs text-muted-foreground/80 mt-1 flex items-center gap-1.5">
-            <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 border-ink/15">
+          <div className="text-lg font-bold font-mono text-brand-sky truncate">{hostUrl}</div>
+          <p className="text-xs text-foreground-300 mt-1 flex items-center gap-1.5">
+            <Badge variant="outline" className="text-2xs px-1 py-0 h-4 border-line">
               API {monolithCommon?.api?.version || "v1"}
             </Badge>
             <span>Active HTTP port</span>
@@ -794,9 +802,9 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
       </div>
 
       {/* Card 3: Storage & Cache */}
-      <div className="p-4 rounded-2xl border border-ink/10 bg-card/60 backdrop-blur-sm shadow-xs flex flex-col justify-between">
+      <div className="p-4 rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-xs flex flex-col justify-between">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
             Datastore & Cache
           </span>
           <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20">
@@ -804,19 +812,17 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
           </div>
         </div>
         <div className="mt-3">
-          <div className="text-base font-bold text-foreground truncate">
-            {dbLabel}
-          </div>
-          <p className="text-xs text-muted-foreground/80 mt-1">
+          <div className="text-base font-bold text-foreground truncate">{dbLabel}</div>
+          <p className="text-xs text-foreground-300 mt-1">
             Cache: <span className="font-medium text-foreground">{cacheLabel}</span>
           </p>
         </div>
       </div>
 
       {/* Card 4: Security & Mode */}
-      <div className="p-4 rounded-2xl border border-ink/10 bg-card/60 backdrop-blur-sm shadow-xs flex flex-col justify-between">
+      <div className="p-4 rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-xs flex flex-col justify-between">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
             Identity & Environment
           </span>
           <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
@@ -833,7 +839,7 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
             </Badge>
             <span className="text-xs font-mono text-muted-foreground">{didType}</span>
           </div>
-          <p className="text-xs text-muted-foreground/80 mt-1">
+          <p className="text-xs text-foreground-300 mt-1">
             Wallet: <span className="font-medium text-foreground">{walletType}</span>
           </p>
         </div>
@@ -859,9 +865,9 @@ const AllConfiguration = () => {
 
   // The document is JSON-LD; its @context and @type are not configuration modules.
   const cfg = Object.fromEntries(
-    Object.entries((response?.status === 200 ? response.data : {}) as Record<string, unknown>).filter(
-      ([key]) => !key.startsWith("@"),
-    ),
+    Object.entries(
+      (response?.status === 200 ? response.data : {}) as Record<string, unknown>,
+    ).filter(([key]) => !key.startsWith("@")),
   );
   const sectionKeys = Object.keys(cfg);
 
@@ -925,8 +931,9 @@ const AllConfiguration = () => {
             Failed to load application configuration
           </h3>
           <p className="text-xs text-muted-foreground max-w-md mx-auto">
-            Could not retrieve configuration from <code className="font-mono text-danger-500">/v1/keystore/config</code>.
-            Please verify that the backend keystore service is running.
+            Could not retrieve configuration from{" "}
+            <code className="font-mono text-danger-500">/v1/keystore/config</code>. Please verify
+            that the backend keystore service is running.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={handleRefresh}>
@@ -943,16 +950,16 @@ const AllConfiguration = () => {
       <MetricsOverview cfg={cfg} />
 
       {/* 2. Controls & Search Toolbar */}
-      <div className="p-4 rounded-2xl border border-ink/10 bg-card/60 backdrop-blur-sm shadow-xs space-y-4">
+      <div className="p-4 rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* Search Box */}
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60 pointer-events-none" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter by parameter, port, host, db, redis, key..."
-              className="pl-9 pr-8 text-xs font-mono h-9 bg-sunken/40 border-ink/10 rounded-xl"
+              className="pl-9 pr-8 text-xs font-mono h-9 bg-surface-2 border-line rounded-xl"
             />
             {searchQuery && (
               <button
@@ -969,7 +976,7 @@ const AllConfiguration = () => {
           {/* Action Buttons */}
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
             {/* View Mode Toggle */}
-            <div className="inline-flex rounded-xl border border-ink/10 p-0.5 bg-sunken/40">
+            <div className="inline-flex rounded-xl border border-line p-0.5 bg-surface-2">
               <button
                 type="button"
                 onClick={() => setGlobalViewMode("structured")}
@@ -1004,7 +1011,7 @@ const AllConfiguration = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => setAllExpanded((v) => !v)}
-                className="text-xs h-9 px-3 gap-1.5 font-medium rounded-xl border-ink/10"
+                className="text-xs h-9 px-3 gap-1.5 font-medium rounded-xl border-line"
                 title={allExpanded ? "Collapse all sections" : "Expand all sections"}
               >
                 {allExpanded ? (
@@ -1026,7 +1033,7 @@ const AllConfiguration = () => {
               variant="outline"
               size="sm"
               onClick={handleCopyAll}
-              className="text-xs h-9 px-3 gap-1.5 font-medium rounded-xl border-ink/10"
+              className="text-xs h-9 px-3 gap-1.5 font-medium rounded-xl border-line"
               title="Copy complete JSON to clipboard"
             >
               {copiedAll ? (
@@ -1042,7 +1049,7 @@ const AllConfiguration = () => {
               variant="outline"
               size="sm"
               onClick={() => downloadConfigJson(cfg)}
-              className="text-xs h-9 px-3 gap-1.5 font-medium rounded-xl border-ink/10"
+              className="text-xs h-9 px-3 gap-1.5 font-medium rounded-xl border-line"
               title="Download configuration as JSON"
             >
               <Download className="h-3.5 w-3.5" />
@@ -1071,7 +1078,7 @@ const AllConfiguration = () => {
               "px-3 py-1 rounded-lg text-xs font-medium shrink-0 transition-all border",
               selectedSection === "all"
                 ? "bg-primary text-white border-primary shadow-xs"
-                : "bg-ink/[0.03] text-muted-foreground border-ink/10 hover:border-ink/20 hover:text-foreground",
+                : "bg-surface-2 text-muted-foreground border-line hover:border-line-strong hover:text-foreground",
             )}
           >
             All ({sectionKeys.length})
@@ -1088,7 +1095,7 @@ const AllConfiguration = () => {
                   "px-3 py-1 rounded-lg text-xs font-medium shrink-0 transition-all border inline-flex items-center gap-1.5",
                   isSelected
                     ? "bg-primary text-white border-primary shadow-xs"
-                    : "bg-ink/[0.03] text-muted-foreground border-ink/10 hover:border-ink/20 hover:text-foreground",
+                    : "bg-surface-2 text-muted-foreground border-line hover:border-line-strong hover:text-foreground",
                 )}
               >
                 <span className="capitalize">{meta.title}</span>
@@ -1102,8 +1109,8 @@ const AllConfiguration = () => {
       {globalViewMode === "json" ? (
         <CodeBlock data={cfg} title="application-config" searchQuery={searchQuery} />
       ) : visibleSections.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl border border-dashed border-ink/15 bg-card/30 space-y-3">
-          <div className="w-10 h-10 rounded-full bg-ink/5 flex items-center justify-center mx-auto text-muted-foreground">
+        <div className="p-12 text-center rounded-2xl border border-dashed border-line bg-surface-1 space-y-3">
+          <div className="w-10 h-10 rounded-full bg-surface-2 flex items-center justify-center mx-auto text-muted-foreground">
             <Search className="h-5 w-5" />
           </div>
           <div className="space-y-1">
@@ -1111,7 +1118,8 @@ const AllConfiguration = () => {
               No configuration parameters found
             </h4>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-              No matching settings found for &ldquo;{searchQuery}&rdquo;. Try another keyword or clear filters.
+              No matching settings found for &ldquo;{searchQuery}&rdquo;. Try another keyword or
+              clear filters.
             </p>
           </div>
           <Button
@@ -1147,13 +1155,17 @@ type ConfigView = "all" | "live";
 /** Config: everything the agent runs with, or only what changes without a restart. */
 const KeystoreConfig = () => {
   const [view, setView] = useState<ConfigView>("all");
-  const options: Array<{ id: ConfigView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const options: Array<{
+    id: ConfigView;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: "all", label: "All configuration", icon: ListTree },
     { id: "live", label: "Live", icon: SlidersHorizontal },
   ];
   return (
     <div className="w-full space-y-4">
-      <div className="inline-flex rounded-xl border border-ink/10 bg-card/60 p-1 gap-1">
+      <div className="inline-flex rounded-xl border border-line bg-surface-1 p-1 gap-1">
         {options.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -1161,7 +1173,9 @@ const KeystoreConfig = () => {
             onClick={() => setView(id)}
             className={cn(
               "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors",
-              view === id ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:bg-ink/5",
+              view === id
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:bg-surface-2",
             )}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -1184,5 +1198,3 @@ const KeystoreConfig = () => {
 export const Route = createFileRoute("/keystore/config")({
   component: KeystoreConfig,
 });
-
-

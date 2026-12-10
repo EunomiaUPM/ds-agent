@@ -38,7 +38,7 @@ export function FindingRow({ finding, root }: { finding: Finding; root: string }
       {SEVERITY_ICONS[finding.severity]}
       <div className="min-w-0 flex-1">
         <p className="text-sm">{finding.message}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink/50">
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           {finding.property && <span className="font-mono">{compact(finding.property)}</span>}
           {finding.resource !== root && (
             <>
@@ -55,20 +55,22 @@ export function FindingRow({ finding, root }: { finding: Finding; root: string }
 
 function ProfileCard({ diagnosis, root }: { diagnosis: ProfileDiagnosis; root: string }) {
   return (
-    <article className="flex flex-col rounded-xl border border-ink/10 bg-ink/[0.015]">
-      <header className="flex items-center gap-3 border-b border-ink/[0.07] px-4 py-3">
+    <article className="flex flex-col rounded-xl border border-line bg-surface-2">
+      <header className="flex items-center gap-3 border-b border-line px-4 py-3">
         {diagnosis.compliant ? (
           <CheckCircle2 className="h-4 w-4 shrink-0 text-success-500" />
         ) : (
           <XCircle className="h-4 w-4 shrink-0 text-danger-500" />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{PROFILE_NAMES[diagnosis.profile] ?? diagnosis.profile}</p>
+          <p className="text-sm font-medium">
+            {PROFILE_NAMES[diagnosis.profile] ?? diagnosis.profile}
+          </p>
           <a
             href={diagnosis.profileIri}
             target="_blank"
             rel="noreferrer"
-            className="block truncate text-xs text-ink/50 hover:underline"
+            className="block truncate text-xs text-muted-foreground hover:underline"
           >
             {diagnosis.profileIri}
           </a>
@@ -79,9 +81,9 @@ function ProfileCard({ diagnosis, root }: { diagnosis: ProfileDiagnosis; root: s
         {diagnosis.warnings > 0 && <Badge variant="warn">{diagnosis.warnings} warnings</Badge>}
       </header>
       {diagnosis.findings.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-ink/55">Nothing to report.</p>
+        <p className="px-4 py-3 text-sm text-muted-foreground">Nothing to report.</p>
       ) : (
-        <ul className="divide-y divide-ink/[0.07] px-4">
+        <ul className="divide-y divide-line px-4">
           {diagnosis.findings.map((finding, i) => (
             <FindingRow key={i} finding={finding} root={root} />
           ))}
@@ -93,10 +95,10 @@ function ProfileCard({ diagnosis, root }: { diagnosis: ProfileDiagnosis; root: s
 
 /** What the catalog doctor says of a resource: one card per profile, with its findings. */
 export function DoctorPanel({ report }: { report?: DoctorReport }) {
-  if (!report) return <p className="text-sm text-ink/55">Checking conformance…</p>;
+  if (!report) return <p className="text-sm text-muted-foreground">Checking conformance…</p>;
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs text-ink/55">
+      <p className="text-xs text-muted-foreground">
         Checked {report.checked.length} resource{report.checked.length === 1 ? "" : "s"}: the{" "}
         {report.type.toLowerCase()} and what it links to.
       </p>

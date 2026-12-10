@@ -203,7 +203,7 @@ function RouteComponent() {
       />
 
       <div className="flex items-center justify-between gap-3 pt-2">
-        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-ink/80">
+        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-foreground-300">
           Offered datasets <CountBadge n={filteredDatasets.length} showZero />
         </h2>
         <Input
@@ -254,7 +254,7 @@ function RouteComponent() {
           ))}
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-ink/15 py-8 text-center text-sm text-ink/60">
+        <p className="rounded-lg border border-dashed border-line py-8 text-center text-sm text-foreground-300">
           {searchQuery
             ? `No dataset matches "${searchQuery}".`
             : "This participant offers no datasets in this catalog."}

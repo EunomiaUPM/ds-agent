@@ -108,7 +108,10 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
               </span>
             ))}
             {(dataset.keywords ?? []).slice(0, 5).map((k: string) => (
-              <span key={k} className="rounded bg-ink/[0.07] px-1.5 py-0.5 text-xs text-ink/75">
+              <span
+                key={k}
+                className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-foreground-300"
+              >
                 {k}
               </span>
             ))}
@@ -144,7 +147,7 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
         </div>
 
         {showMore && (
-          <div className="pt-2 border-t border-ink/5 flex flex-col gap-2">
+          <div className="pt-2 border-t border-line flex flex-col gap-2">
             {policies.length > 0 && (
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-mono uppercase text-muted-foreground">Policies</span>
@@ -184,8 +187,8 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
         )}
       </CardContent>
 
-      <CardFooter className="px-4 py-2 flex items-center justify-between text-xs border-t border-ink/5 bg-background-800/10 rounded-b-xl">
-        <span className="font-mono text-muted-foreground/80 truncate max-w-[140px]">
+      <CardFooter className="px-4 py-2 flex items-center justify-between text-xs border-t border-line bg-surface-2 rounded-b-xl">
+        <span className="font-mono text-foreground-300 truncate max-w-[140px]">
           {datasetId ? `#${datasetId.slice(-8)}` : ""}
         </span>
         <div className="flex items-center gap-1 text-muted-foreground">

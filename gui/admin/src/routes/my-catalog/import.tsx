@@ -6,13 +6,7 @@ import { CheckCircle2, FileUp, Loader2, ShieldCheck, Upload, XCircle } from "luc
 
 import { PageLayout } from "@eunomia/ui";
 import { PageHeader } from "@eunomia/ui";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eunomia/ui";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
 import { SegmentedControl } from "@eunomia/ui";
@@ -131,19 +125,23 @@ function RouteComponent() {
                 choose(e.dataTransfer.files[0]);
               }}
               className={`flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors ${
-                dragging ? "border-brand-sky bg-brand-sky/5" : "border-ink/20 hover:border-ink/35"
+                dragging
+                  ? "border-brand-sky bg-brand-sky/5"
+                  : "border-line-strong hover:border-line-strong"
               }`}
             >
-              <FileUp className="h-8 w-8 text-ink/40" />
+              <FileUp className="h-8 w-8 text-muted-foreground" />
               {file ? (
                 <>
                   <span className="text-sm font-medium break-all">{file.name}</span>
-                  <span className="text-xs text-ink/55">
+                  <span className="text-xs text-muted-foreground">
                     {(file.size / 1024).toFixed(1)} KB · {format?.label ?? "read as JSON-LD"}
                   </span>
                 </>
               ) : (
-                <span className="text-sm text-ink/60">Drop a file here or click to choose one</span>
+                <span className="text-sm text-foreground-300">
+                  Drop a file here or click to choose one
+                </span>
               )}
             </button>
             <input
@@ -245,7 +243,7 @@ function RouteComponent() {
 
         <div className="flex flex-col gap-4">
           {!outcome && (
-            <Card className="flex items-center justify-center border-dashed p-10 text-sm text-ink/55">
+            <Card className="flex items-center justify-center border-dashed p-10 text-sm text-muted-foreground">
               Validate a document to see its SHACL report and what it would create.
             </Card>
           )}
@@ -260,7 +258,9 @@ function RouteComponent() {
 function Option({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium uppercase tracking-wide text-ink/50">{label}</span>
+      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </span>
       {children}
     </div>
   );
@@ -305,7 +305,7 @@ function ImportReportView({ outcome }: { outcome: ImportOutcome }) {
             <CardTitle className="text-sm">Findings</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="max-h-[45vh] divide-y divide-ink/[0.07] overflow-auto">
+            <ul className="max-h-[45vh] divide-y divide-line overflow-auto">
               {report.issues.map((issue, i) => (
                 <FindingRow key={`issue-${i}`} finding={issue} root="" />
               ))}
@@ -324,7 +324,7 @@ function ImportReportView({ outcome }: { outcome: ImportOutcome }) {
           </CardHeader>
           <CardContent>
             <table className="w-full text-left text-xs">
-              <thead className="text-ink/50">
+              <thead className="text-muted-foreground">
                 <tr>
                   <th className="py-1.5 font-medium">Type</th>
                   <th className="py-1.5 font-medium">Stored as</th>
@@ -332,7 +332,7 @@ function ImportReportView({ outcome }: { outcome: ImportOutcome }) {
                   <th className="py-1.5 font-medium">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-ink/[0.07]">
+              <tbody className="divide-y divide-line">
                 {report.resources.map((resource) => (
                   <tr key={resource.id}>
                     <td className="py-1.5">{resource.type}</td>
@@ -340,7 +340,7 @@ function ImportReportView({ outcome }: { outcome: ImportOutcome }) {
                       <Identifier value={resource.id} />
                     </td>
                     <td
-                      className="max-w-[260px] truncate py-1.5 font-mono text-ink/55"
+                      className="max-w-[260px] truncate py-1.5 font-mono text-muted-foreground"
                       title={resource.source}
                     >
                       {resource.source}

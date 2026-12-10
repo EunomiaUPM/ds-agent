@@ -35,7 +35,7 @@ const PolicyComponent: FC<PolicyComponentProps> = ({ policyItem, variant }) => {
   };
 
   return (
-    <div className="flex flex-col border-b border-ink/20 last:border-0 px-3 py-1 ">
+    <div className="flex flex-col border-b border-line-strong last:border-0 px-3 py-1 ">
       {policyItem?.map((item, i) => (
         <div key={i} className="flex flex-col mb-6 last:mb-0">
           <div className="flex items-center gap-3 mb-4">
@@ -48,24 +48,26 @@ const PolicyComponent: FC<PolicyComponentProps> = ({ policyItem, variant }) => {
           </div>
 
           <div className="flex flex-col">
-            <span className="text-xs font-bold text-ink/50 mb-2 uppercase tracking-wide">
+            <span className="text-xs font-bold text-muted-foreground mb-2 uppercase tracking-wide">
               Constraints:
             </span>
 
             {item.constraint == null || item.constraint.length === 0 ? (
-              <span className="text-sm italic text-ink/50">No constraints</span>
+              <span className="text-sm text-muted-foreground">No constraints</span>
             ) : (
               <div className="flex flex-col w-full">
                 {item.constraint.map((constr: any, j: number) => (
                   <div
                     key={j}
-                    className="flex items-center w-full py-1.5 border-b gap-3 border-ink/10 last:border-0 text-xs"
+                    className="flex items-center w-full py-1.5 border-b gap-3 border-line last:border-0 text-xs"
                   >
-                    <div className="w-[25%] font-semibold text-ink">
+                    <div className="w-[25%] font-semibold text-text">
                       {formatKey(constr.leftOperand)}
                     </div>
-                    <div className="w-[35%] text-ink/70">{formatOperator(constr.operator)}</div>
-                    <div className="w-[30%] text-ink/90">{formatValue(constr.rightOperand)}</div>
+                    <div className="w-[35%] text-foreground-300">
+                      {formatOperator(constr.operator)}
+                    </div>
+                    <div className="w-[30%] text-text">{formatValue(constr.rightOperand)}</div>
                   </div>
                 ))}
               </div>

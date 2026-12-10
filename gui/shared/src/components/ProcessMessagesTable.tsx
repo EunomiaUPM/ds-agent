@@ -23,13 +23,7 @@ import {
 import { cn } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { RelativeTime } from "@eunomia/ui";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@eunomia/ui";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@eunomia/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@eunomia/ui";
 import { FieldGrid } from "@eunomia/ui";
 import { JsonTable } from "@eunomia/ui";
@@ -104,7 +98,7 @@ export function ProcessMessagesTable({
     return (
       <div
         className={cn(
-          "rounded-lg border border-dashed border-ink/15 py-10 text-center text-sm text-ink/50",
+          "rounded-lg border border-dashed border-line py-10 text-center text-sm text-muted-foreground",
           className,
         )}
       >
@@ -115,9 +109,9 @@ export function ProcessMessagesTable({
 
   return (
     <>
-      <div className={cn("overflow-hidden rounded-lg border border-ink/10", className)}>
+      <div className={cn("overflow-hidden rounded-lg border border-line", className)}>
         <table className="w-full text-sm">
-          <thead className="bg-ink/[0.03] text-left text-xs font-medium text-ink/55">
+          <thead className="bg-surface-2 text-left text-xs font-medium text-muted-foreground">
             <tr>
               <th className="w-10 px-3 py-2.5 font-medium">#</th>
               <th className="px-3 py-2.5 font-medium">Message</th>
@@ -131,12 +125,12 @@ export function ProcessMessagesTable({
               <tr
                 key={r.key}
                 onClick={() => setSelected(r)}
-                className="cursor-pointer border-t border-ink/[0.07] transition-colors hover:bg-ink/[0.03]"
+                className="cursor-pointer border-t border-line transition-colors hover:bg-surface-2"
               >
-                <td className="px-3 py-3 tabular-nums text-ink/40">{r.step}</td>
+                <td className="px-3 py-3 tabular-nums text-muted-foreground">{r.step}</td>
                 <td className="px-3 py-3">
                   <span className="flex items-center gap-2.5">
-                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-ink/[0.06] text-ink/70">
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-2 text-foreground-300">
                       <r.Icon className="h-3.5 w-3.5" />
                     </span>
                     <span className="font-medium">{r.label}</span>
@@ -148,7 +142,7 @@ export function ProcessMessagesTable({
                 <td className="px-3 py-3">
                   <ProcessMessagesTable.Transition from={r.from} to={r.to} />
                 </td>
-                <td className="px-3 py-3 text-right text-ink/60">
+                <td className="px-3 py-3 text-right text-foreground-300">
                   <RelativeTime date={r.at} />
                 </td>
               </tr>
@@ -163,7 +157,7 @@ export function ProcessMessagesTable({
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
-                  <selected.Icon className="h-4 w-4 text-ink/60" />
+                  <selected.Icon className="h-4 w-4 text-foreground-300" />
                   {selected.label}
                 </DialogTitle>
                 <DialogDescription className="font-mono text-xs">{selected.type}</DialogDescription>
@@ -207,11 +201,11 @@ export function ProcessMessagesTable({
                 </TabsContent>
                 {selected.canonicalForm && (
                   <TabsContent value="canonical" className="space-y-2 pt-3">
-                    <pre className="overflow-x-auto rounded-lg border border-ink/10 bg-sunken p-3 font-mono text-xs leading-relaxed text-ink/80">
+                    <pre className="overflow-x-auto rounded-lg border border-line bg-sunken p-3 font-mono text-xs leading-relaxed text-foreground-300">
                       {selected.canonicalForm}
                     </pre>
                     {selected.canonicalHash && (
-                      <p className="text-xs text-ink/50">
+                      <p className="text-xs text-muted-foreground">
                         SHA-256 <span className="font-mono">{selected.canonicalHash}</span>
                       </p>
                     )}
@@ -278,10 +272,10 @@ ProcessMessagesTable.Sender = function Sender({
       {outbound ? (
         <ArrowUpRight className="h-3.5 w-3.5 text-brand-sky" />
       ) : (
-        <ArrowDownLeft className="h-3.5 w-3.5 text-ink/50" />
+        <ArrowDownLeft className="h-3.5 w-3.5 text-muted-foreground" />
       )}
       {outbound ? (
-        <span>You{role && <span className="text-ink/50"> · {role}</span>}</span>
+        <span>You{role && <span className="text-muted-foreground"> · {role}</span>}</span>
       ) : (
         <span>{peer}</span>
       )}
@@ -290,14 +284,14 @@ ProcessMessagesTable.Sender = function Sender({
 };
 
 ProcessMessagesTable.Transition = function Transition({ from, to }: { from: string; to: string }) {
-  if (!from && !to) return <span className="text-ink/35">—</span>;
+  if (!from && !to) return <span className="text-muted-foreground">—</span>;
   const initial = !from || from === "INITIAL";
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={cn("text-xs", initial ? "italic text-ink/45" : "text-ink/70")}>
+      <span className={cn("text-xs", initial ? "text-muted-foreground" : "text-foreground-300")}>
         {initial ? "Initial" : from}
       </span>
-      <ArrowRight className="h-3 w-3 text-ink/35" />
+      <ArrowRight className="h-3 w-3 text-muted-foreground" />
       <Badge variant="status" state={to} size="sm">
         {to}
       </Badge>

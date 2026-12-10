@@ -52,10 +52,10 @@ function SchemasPage() {
       </div>
 
       {!isLoading && groups.length === 0 && !search ? (
-        <div className="rounded-lg border border-dashed border-ink/15 px-6 py-12 text-center">
-          <FileJson className="mx-auto h-10 w-10 text-ink/30" />
+        <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
+          <FileJson className="mx-auto h-10 w-10 text-muted-foreground" />
           <p className="mt-3 text-sm font-medium">No schemas yet</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-ink/55">
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             Paste a sample of your data and the builder infers its schema; then publish it and point
             your datasets to it.
           </p>
@@ -81,7 +81,7 @@ function SchemasPage() {
                 <span className="flex flex-col">
                   <span className="font-medium">{g.latest.title}</span>
                   {g.latest.description && (
-                    <span className="text-xs text-ink/55">{g.latest.description}</span>
+                    <span className="text-xs text-muted-foreground">{g.latest.description}</span>
                   )}
                 </span>
               ),
@@ -92,7 +92,9 @@ function SchemasPage() {
             },
             {
               header: "Visibility",
-              cell: (g) => <span className="text-sm text-ink/70">{g.latest.visibility}</span>,
+              cell: (g) => (
+                <span className="text-sm text-foreground-300">{g.latest.visibility}</span>
+              ),
             },
             {
               header: "Open URL",

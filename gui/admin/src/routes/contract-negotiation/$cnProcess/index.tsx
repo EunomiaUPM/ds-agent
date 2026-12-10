@@ -176,7 +176,7 @@ function NegotiationPage() {
         {agreement || lastOffer ? (
           <OdrlRulesView policy={agreement?.agreementContent ?? lastOffer?.offerContent} />
         ) : (
-          <p className="text-sm text-ink/50">No offer has been exchanged yet.</p>
+          <p className="text-sm text-muted-foreground">No offer has been exchanged yet.</p>
         )}
       </PageSection>
 

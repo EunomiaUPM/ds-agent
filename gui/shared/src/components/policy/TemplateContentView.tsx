@@ -62,8 +62,8 @@ export function TemplateContentView({
       {kind === "policy" && (
         <>
           {Array.isArray(c["@include"]) && (c["@include"] as Json[]).length > 0 && (
-            <div className="rounded-lg border border-ink/10 p-3">
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ink/50">
+            <div className="rounded-lg border border-line p-3">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 <Layers className="h-3.5 w-3.5" /> Includes the rules of
               </p>
               <div className="flex flex-wrap gap-2">
@@ -95,12 +95,12 @@ type RenderRef = (reference: string) => React.ReactNode;
 TemplateContentView.Value = function Value({ value }: { value: unknown }) {
   if (typeof value === "string" && /^\$[A-Za-z]/.test(value))
     return (
-      <span className="rounded bg-brand-sky/10 px-1 font-mono text-[12px] text-brand-sky">
+      <span className="rounded bg-brand-sky/10 px-1 font-mono text-2xs text-brand-sky">
         {value}
       </span>
     );
   const text = typeof value === "string" ? value : JSON.stringify(value);
-  return <span className="font-mono text-[12px] text-ink/85">{text}</span>;
+  return <span className="font-mono text-2xs text-text">{text}</span>;
 };
 
 /** A reference to another template, with the values it binds. */
@@ -115,9 +115,9 @@ TemplateContentView.Ref = function Ref({
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 rounded-md border border-brand-sky/25 bg-brand-sky/[0.05] px-2 py-1">
       <Puzzle className="h-3.5 w-3.5 text-brand-sky" />
-      <span className="text-[13px]">{renderRef(String(value["@ref"]))}</span>
+      <span className="text-xs">{renderRef(String(value["@ref"]))}</span>
       {bindings.map(([k, v]) => (
-        <span key={k} className="inline-flex items-center gap-1 text-xs text-ink/60">
+        <span key={k} className="inline-flex items-center gap-1 text-xs text-foreground-300">
           <span className="font-mono">{k.replace(/^\$/, "")}</span>=
           <TemplateContentView.Value value={v} />
         </span>
@@ -138,10 +138,10 @@ TemplateContentView.Constraint = function Constraint({
   if (op)
     return (
       <div className="space-y-1.5">
-        <span className="flex items-center gap-1.5 text-xs font-medium text-ink/60">
+        <span className="flex items-center gap-1.5 text-xs font-medium text-foreground-300">
           <GitMerge className="h-3.5 w-3.5" /> {LOGICAL[op]}
         </span>
-        <div className="space-y-1.5 border-l-2 border-ink/10 pl-3">
+        <div className="space-y-1.5 border-l-2 border-line pl-3">
           {(value[op] as Json[]).map((c, i) => (
             <TemplateContentView.Constraint key={i} value={c} renderRef={renderRef} />
           ))}
@@ -152,12 +152,12 @@ TemplateContentView.Constraint = function Constraint({
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {"ovc:credentialSubjectType" in value && (
-        <span className="text-xs text-ink/55">
+        <span className="text-xs text-muted-foreground">
           claim of <TemplateContentView.Value value={value["ovc:credentialSubjectType"]} />
         </span>
       )}
       <TemplateContentView.Value value={left} />
-      <span className="text-xs text-ink/55">
+      <span className="text-xs text-muted-foreground">
         {typeof value.operator === "string" && !value.operator.startsWith("$") ? (
           formatOperator(value.operator)
         ) : (
@@ -182,21 +182,21 @@ TemplateContentView.Rule = function Rule({
     Array.isArray(rule.constraint) ? rule.constraint : rule.constraint ? [rule.constraint] : []
   ) as Json[];
   return (
-    <div className="rounded-lg border border-ink/10 p-3">
+    <div className="rounded-lg border border-line p-3">
       <div className="flex items-center gap-2">
         <list.Icon className={cn("h-4 w-4", list.tone)} />
         <span className="font-medium">{list.label}</span>
         {"@ref" in rule ? (
           <TemplateContentView.Ref value={rule} renderRef={renderRef} />
         ) : (
-          <span className="rounded bg-ink/[0.06] px-1.5 py-px font-mono text-xs">
+          <span className="rounded bg-surface-2 px-1.5 py-px font-mono text-xs">
             {String(rule.action ?? "")}
           </span>
         )}
       </div>
       {constraints.length > 0 && (
-        <div className="mt-2.5 space-y-1.5 border-l-2 border-ink/10 pl-3">
-          <span className="text-[11px] uppercase tracking-wide text-ink/45">when</span>
+        <div className="mt-2.5 space-y-1.5 border-l-2 border-line pl-3">
+          <span className="text-2xs uppercase tracking-wide text-muted-foreground">when</span>
           {constraints.map((c, i) => (
             <TemplateContentView.Constraint key={i} value={c} renderRef={renderRef} />
           ))}

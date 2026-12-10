@@ -99,13 +99,13 @@ export const CertificateUploadDialog = ({
         <DialogHeader>
           <DialogTitle>Load your certificate</DialogTitle>
           <DialogDescription>
-            The certificate and its private key, in PEM. Drop the files or paste them. The agent checks
-            that they belong together and are valid; the wallet then gets a new DID with this key, so
-            the credentials of the old one have to be asked for again.
+            The certificate and its private key, in PEM. Drop the files or paste them. The agent
+            checks that they belong together and are valid; the wallet then gets a new DID with this
+            key, so the credentials of the old one have to be asked for again.
           </DialogDescription>
         </DialogHeader>
         <div
-          className="rounded-xl border border-dashed border-ink/20 p-4 text-center text-xs text-muted-foreground"
+          className="rounded-xl border border-dashed border-line-strong p-4 text-center text-xs text-muted-foreground"
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
@@ -133,8 +133,12 @@ export const CertificateUploadDialog = ({
           spellCheck={false}
         />
         <div className="flex gap-2 text-xs">
-          <Badge variant={certificate ? "default" : "outline"}>certificate {certificate ? "✓" : "missing"}</Badge>
-          <Badge variant={privateKey ? "default" : "outline"}>private key {privateKey ? "✓" : "missing"}</Badge>
+          <Badge variant={certificate ? "default" : "outline"}>
+            certificate {certificate ? "✓" : "missing"}
+          </Badge>
+          <Badge variant={privateKey ? "default" : "outline"}>
+            private key {privateKey ? "✓" : "missing"}
+          </Badge>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isSending}>
@@ -156,7 +160,7 @@ export const IdentityCertificateCard = () => {
   if (!info) return null;
   const until = info.notAfter ? new Date(info.notAfter).toLocaleDateString() : "?";
   return (
-    <div className="p-4 rounded-2xl border border-ink/10 bg-card/60 shadow-xs space-y-2">
+    <div className="p-4 rounded-2xl border border-line bg-surface-1 shadow-xs space-y-2">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <FileKey className="h-4 w-4 text-primary" />
@@ -187,9 +191,12 @@ export const TestCertificateBanner = () => {
 
   const keep = async () => {
     try {
-      const res = await customInstance<{ status: number; data: CertificateInfo }>(`${URL}/keep-test`, {
-        method: "POST",
-      });
+      const res = await customInstance<{ status: number; data: CertificateInfo }>(
+        `${URL}/keep-test`,
+        {
+          method: "POST",
+        },
+      );
       setInfo(res.data);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Not kept");

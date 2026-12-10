@@ -5,13 +5,7 @@ import { formatIdentifier } from "@eunomia/ui";
 import { PageSection } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eunomia/ui";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@eunomia/ui";
 import {
   Form,
   FormControl,
@@ -23,13 +17,7 @@ import {
 } from "@eunomia/ui";
 import { Input } from "@eunomia/ui";
 import { Checkbox } from "@eunomia/ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eunomia/ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import { customInstance } from "shared/src/data/orval-mutator";
 import { toast } from "sonner";
 import { useFederatedCatalog } from "shared/src/data/useFederatedCatalog";
@@ -156,7 +144,9 @@ function NewSentConnection() {
   };
 
   // The tutorial marks the next step with a ring; the button keeps the primary colour.
-  const highlightButtonClasses = !onboardedWithKnownProvider ? "ring-2 ring-offset-2 ring-offset-background ring-brand-sky/60" : "";
+  const highlightButtonClasses = !onboardedWithKnownProvider
+    ? "ring-2 ring-offset-2 ring-offset-background ring-brand-sky/60"
+    : "";
 
   return (
     <>
@@ -363,14 +353,16 @@ function NewSentConnection() {
                         {discoveredInfo.services.map((s, idx) => (
                           <div
                             key={idx}
-                            className="p-2 border rounded bg-background-200/30 text-sm space-y-1"
+                            className="p-2 border rounded bg-surface-2 text-sm space-y-1"
                           >
                             <p className="font-medium text-brand-sky">{s.type}</p>
-                            <p className="break-all text-xs text-ink/70">{s.serviceEndpoint}</p>
+                            <p className="break-all text-xs text-foreground-300">
+                              {s.serviceEndpoint}
+                            </p>
                           </div>
                         ))}
                         {discoveredInfo.services.length === 0 && (
-                          <p className="text-xs italic opacity-50">No services found</p>
+                          <p className="text-xs opacity-50">No services found</p>
                         )}
                       </div>
                     </div>
@@ -380,7 +372,7 @@ function NewSentConnection() {
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-8 text-muted-foreground italic text-sm">
+                  <div className="text-center py-8 text-muted-foreground text-sm">
                     Enter a URL and click Find provider to see its details.
                   </div>
                 )}

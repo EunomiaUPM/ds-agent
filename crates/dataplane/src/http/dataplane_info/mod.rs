@@ -156,7 +156,6 @@ impl DataPlaneProcessesRouter {
         user.require_root()?;
         Err(Errors::conflict(
             "dataplane processes must be initialized through DataplaneManager",
-            None,
         ))
     }
 
@@ -176,10 +175,7 @@ impl DataPlaneProcessesRouter {
             || edit_dataplane_transfer.egress_config.is_some()
             || edit_dataplane_transfer.connector_instance_id.is_some()
         {
-            return Err(Errors::conflict(
-                "dataplane lifecycle state and runtime configs are managed exclusively by DataplaneManager",
-                None,
-            ));
+            return Err(Errors::conflict("dataplane lifecycle state and runtime configs are managed exclusively by DataplaneManager"));
         }
         let transfer = state
             .service
@@ -197,13 +193,10 @@ impl DataPlaneProcessesRouter {
         let data_plane_id = extract_path_urn(&dataplane_id)?;
         let current = state.service.get_one(&user, &data_plane_id).await?;
         if current.inner.state != TransferState::Terminated {
-            return Err(Errors::conflict(
-                format!(
+            return Err(Errors::conflict(format!(
                     "cannot delete active dataplane process in state {:?}; terminate the transfer first",
                     current.inner.state
-                ),
-                None,
-            ));
+                )));
         }
         state.service.delete(&user, &data_plane_id).await?;
         Ok((StatusCode::NO_CONTENT, headers.response_headers()))

@@ -75,29 +75,24 @@ impl<'a> OfferComposer<'a> {
                             constraints.push((list, flat))
                         }
                         (PolicyTemplateKind::Constraint, None) => {
-                            return Err(Errors::validation(
-                                format!(
+                            return Err(Errors::validation(format!(
                                 "{path}: {} is a constraint; say which rules it joins with 'into'",
                                 reference.name()
-                            ),
-                                None,
-                            ))
+                            )))
                         }
                         (_, Some(_)) => {
-                            return Err(Errors::validation(
-                                format!("{path}: 'into' is only for constraints"),
-                                None,
-                            ))
+                            return Err(Errors::validation(format!(
+                                "{path}: 'into' is only for constraints"
+                            )))
                         }
                         _ => Self::merge(&mut policy, &flat),
                     }
                 }
                 OfferPart::Offer(id) => {
                     let odrl = self.offers.get(id).ok_or_else(|| {
-                        Errors::validation(
-                            format!("{path}: offer {id} does not exist or is not visible"),
-                            None,
-                        )
+                        Errors::validation(format!(
+                            "{path}: offer {id} does not exist or is not visible"
+                        ))
                     })?;
                     Self::merge(&mut policy, odrl);
                 }
@@ -112,10 +107,7 @@ impl<'a> OfferComposer<'a> {
                 .and_then(Value::as_array_mut)
                 .filter(|rules| !rules.is_empty())
                 .ok_or_else(|| {
-                    Errors::validation(
-                        format!("there is no {list} rule to add a constraint to"),
-                        None,
-                    )
+                    Errors::validation(format!("there is no {list} rule to add a constraint to"))
                 })?;
             for rule in rules {
                 if let Some(rule) = rule.as_object_mut() {

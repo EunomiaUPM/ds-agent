@@ -49,13 +49,10 @@ impl NegotiationFacadeTrait for NegotiationLocalFacade {
             .await?
             .inner;
         if stored.state != NegotiationDspPersistence::AGREEMENT_ACTIVE {
-            return Err(Errors::validation(
-                format!(
-                    "agreement {agreement_id} is not finalized (state: {})",
-                    stored.state
-                ),
-                None,
-            ));
+            return Err(Errors::validation(format!(
+                "agreement {agreement_id} is not finalized (state: {})",
+                stored.state
+            )));
         }
         StoredAgreement {
             id: stored.id,

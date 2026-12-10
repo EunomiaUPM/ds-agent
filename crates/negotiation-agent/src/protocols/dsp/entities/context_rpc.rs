@@ -89,12 +89,9 @@ impl NegotiationRpcRaw {
     pub async fn from_request(route: NegotiationRpcMessage, request: Request) -> Outcome<Self> {
         let body = axum::body::to_bytes(request.into_body(), Self::MAX_BODY_BYTES)
             .await
-            .map_err(|_| {
-                Errors::format(BadFormat::Received, "failed to read request body", None)
-            })?;
-        let json = serde_json::from_slice(&body).map_err(|e| {
-            Errors::format(BadFormat::Received, format!("body is not JSON: {e}"), None)
-        })?;
+            .map_err(|_| Errors::format(BadFormat::Received, "failed to read request body"))?;
+        let json = serde_json::from_slice(&body)
+            .map_err(|e| Errors::format(BadFormat::Received, format!("body is not JSON: {e}")))?;
         Ok(Self::new(route, json))
     }
 }
@@ -172,7 +169,7 @@ impl NegotiationRpcDomain {
     pub fn existing(&self) -> Outcome<&NegotiationProcess> {
         self.process
             .as_ref()
-            .ok_or_else(|| Errors::crazy("the message needs a stored process", None))
+            .ok_or_else(|| Errors::crazy("the message needs a stored process"))
     }
 }
 

@@ -107,7 +107,7 @@ impl SecretStore for MemorySecretStore {
             .unwrap()
             .get(key.as_str())
             .cloned()
-            .ok_or_else(|| Errors::missing_resource(key.as_str(), "secret not found", None))?;
+            .ok_or_else(|| Errors::missing_resource(key.as_str(), "secret not found"))?;
         Ok(Self::build_entry(user, key.clone(), val))
     }
 

@@ -222,7 +222,6 @@ impl AgreementServiceTrait for AgreementService {
             return Err(Errors::format(
                 BadFormat::Received,
                 format!("batch request exceeds the maximum of {MAX_BATCH_IDS} ids"),
-                None,
             ));
         }
         if req.ids.is_empty() {

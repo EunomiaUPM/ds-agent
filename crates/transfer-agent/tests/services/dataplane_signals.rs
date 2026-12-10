@@ -218,7 +218,7 @@ async fn completed_signal_dispatches_transfer_completion_message_and_completes_p
     let mut mates = MockMatesFacadeTrait::new();
     mates
         .expect_get_mate_by_id()
-        .returning(|_, _| Err(Errors::missing_resource("mate", "not found", None)));
+        .returning(|_, _| Err(Errors::missing_resource("mate", "not found")));
 
     let mut grants = MockGrantsFacadeTrait::new();
     grants
@@ -338,12 +338,12 @@ async fn failed_signal_forces_local_termination_and_dataplane_cleanup_when_peer_
     let mut mates = MockMatesFacadeTrait::new();
     mates
         .expect_get_mate_by_id()
-        .returning(|_, _| Err(Errors::missing_resource("mate", "not found", None)));
+        .returning(|_, _| Err(Errors::missing_resource("mate", "not found")));
 
     let mut grants = MockGrantsFacadeTrait::new();
     grants
         .expect_peer_token()
-        .returning(|_, _, _, _| Err(Errors::crazy("peer offline", None)));
+        .returning(|_, _, _, _| Err(Errors::crazy("peer offline")));
 
     let mut proc_svc = MockTransferProcessServiceTrait::new();
     let terminated_view_proc = sample_process(
@@ -443,7 +443,7 @@ async fn request_handler_deletes_orphan_process_when_dataplane_init_fails() {
     dataplane
         .expect_on_transfer_request_post()
         .times(1)
-        .returning(|_| Err(Errors::crazy("SetInit failed in dataplane", None)));
+        .returning(|_| Err(Errors::crazy("SetInit failed in dataplane")));
 
     let ctx = TestContext::new()
         .process_repo(proc_repo)
@@ -525,12 +525,12 @@ async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_pee
     let mut mates = MockMatesFacadeTrait::new();
     mates
         .expect_get_mate_by_id()
-        .returning(|_, _| Err(Errors::missing_resource("mate", "not found", None)));
+        .returning(|_, _| Err(Errors::missing_resource("mate", "not found")));
 
     let mut grants = MockGrantsFacadeTrait::new();
     grants
         .expect_peer_token()
-        .returning(|_, _, _, _| Err(Errors::crazy("peer offline", None)));
+        .returning(|_, _, _, _| Err(Errors::crazy("peer offline")));
 
     let mut proc_svc = MockTransferProcessServiceTrait::new();
     let completed_view_proc = sample_process(
@@ -604,7 +604,7 @@ async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
     let mut mates = MockMatesFacadeTrait::new();
     mates
         .expect_get_mate_by_id()
-        .returning(|_, _| Err(Errors::missing_resource("mate", "not found", None)));
+        .returning(|_, _| Err(Errors::missing_resource("mate", "not found")));
 
     let mut grants = MockGrantsFacadeTrait::new();
     grants

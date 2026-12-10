@@ -67,7 +67,7 @@ impl RedisCatalogCache {
     }
 
     fn failed(e: redis::RedisError) -> Errors {
-        Errors::crazy("the catalog cache cannot be reached", Some(Box::new(e)))
+        Errors::crazy("the catalog cache cannot be reached").with_source(e)
     }
 
     fn read_l1(&self, key: &str) -> Option<Value> {

@@ -37,6 +37,7 @@ use ymir_data::entities::sent::{grant, interaction};
 use ymir_gnap::grant_request::interact::HashMethod;
 use ymir_gnap::grant_response::GrantResponse;
 use ymir_gnap::{ApprovedCallbackBody, ContinueRequest};
+use ymir_vault::errors::VaultErrors;
 use ymir_vault::{VaultService, VaultTrait};
 
 use crate::services::callback::CallbackTrait;
@@ -93,10 +94,9 @@ impl CallbackTrait for BasicCallbackService {
                 h.finalize().to_vec()
             }
             HashMethod::Other(other) => {
-                return Err(Errors::not_impl(
-                    format!("Hash method '{other}' not supported"),
-                    None,
-                ));
+                return Err(Errors::not_impl(format!(
+                    "Hash method '{other}' not supported"
+                )));
             }
         };
 
@@ -104,10 +104,7 @@ impl CallbackTrait for BasicCallbackService {
 
         let hash = require_field(interaction.hash.as_ref(), "hash")?;
         if &calculated_hash != hash {
-            return Err(Errors::security(
-                "Hash does not match the calculated one",
-                None,
-            ));
+            return Err(Errors::security("Hash does not match the calculated one"));
         }
 
         info!("Hash matches the calculated one");
@@ -127,7 +124,7 @@ impl CallbackTrait for BasicCallbackService {
         let vault = self
             .vault
             .as_ref()
-            .ok_or_else(|| Errors::vault("Vault service not configured", None))?;
+            .ok_or_else(|| Errors::vault("Vault service not configured"))?;
         let cert = expect_from_env("VAULT_APP_CERT");
         let cert: StringHelper = vault.read(None, &cert).await?;
         let certificate = Certificate::try_from_pem(cert.data())?;

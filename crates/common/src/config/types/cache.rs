@@ -82,7 +82,7 @@ impl FromStr for CacheType {
             "memcached" => Ok(CacheType::Memcached),
             "memory" => Ok(CacheType::Memory),
             "noop" => Ok(CacheType::Noop),
-            _ => Err(Errors::crazy("no cache allowed", None)),
+            _ => Err(Errors::crazy("no cache allowed")),
         }
     }
 }
@@ -95,7 +95,7 @@ impl FromStr for &CacheType {
             "memcached" => Ok(&CacheType::Memcached),
             "memory" => Ok(&CacheType::Memory),
             "noop" => Ok(&CacheType::Noop),
-            _ => Err(Errors::crazy("no cache allowed", None)),
+            _ => Err(Errors::crazy("no cache allowed")),
         }
     }
 }

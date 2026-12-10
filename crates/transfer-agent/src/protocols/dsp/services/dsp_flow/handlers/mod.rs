@@ -45,10 +45,7 @@ impl InboundTransition {
         target: TransferDSPState,
     ) -> Outcome<TransferProcess> {
         let TransferContextProcessSlot::Existing(current) = &domain.process else {
-            return Err(Errors::crazy(
-                "a state change needs an existing process",
-                None,
-            ));
+            return Err(Errors::crazy("a state change needs an existing process"));
         };
         let fields = &domain.typed.fields;
         let change = StateChange {

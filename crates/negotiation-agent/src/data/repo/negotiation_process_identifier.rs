@@ -94,9 +94,9 @@ impl RepoIntoErrors for NegotiationIdentifierRepoErrors {
         use ymir_core::errors::Errors;
         match self {
             Self::NegotiationIdentifierNotFound => {
-                Errors::missing_resource("negotiation_identifier", self.to_string(), None)
+                Errors::missing_resource("negotiation_identifier", self.to_string())
             }
-            other => Errors::db(other.to_string(), Some(Box::new(other))),
+            other => Errors::db(other.to_string()).with_source(other),
         }
     }
 }

@@ -91,10 +91,7 @@ impl FlowTrait for TransferDspFlow {
             TransferTerminationMessage => {
                 TerminationHandler::handle(ctx, &persistence, domain).await
             }
-            other => Err(Errors::crazy(
-                format!("{other} is not an inbound message"),
-                None,
-            )),
+            other => Err(Errors::crazy(format!("{other} is not an inbound message"))),
         }
     }
 }

@@ -58,20 +58,20 @@ impl DspCaller {
             .get::<UserInfo>()
             .cloned()
             .map(Self::User)
-            .ok_or_else(|| Errors::crazy("no auth layer resolved the caller", None))
+            .ok_or_else(|| Errors::crazy("no auth layer resolved the caller"))
     }
 
     pub fn peer(&self) -> Outcome<&VerifiedPeer> {
         match self {
             Self::Peer { peer, .. } => Ok(peer),
-            Self::User(_) => Err(Errors::crazy("a peer endpoint was called by a user", None)),
+            Self::User(_) => Err(Errors::crazy("a peer endpoint was called by a user")),
         }
     }
 
     pub fn user(&self) -> Outcome<&UserInfo> {
         match self {
             Self::User(user) => Ok(user),
-            Self::Peer { .. } => Err(Errors::crazy("a user endpoint was called by a peer", None)),
+            Self::Peer { .. } => Err(Errors::crazy("a user endpoint was called by a peer")),
         }
     }
 
@@ -171,7 +171,7 @@ impl PeerAuth {
         let (parts, body) = request.into_parts();
         let bytes = to_bytes(body, OPENING_BODY_LIMIT)
             .await
-            .map_err(|e| Errors::format(BadFormat::Received, e.to_string(), None))?;
+            .map_err(|e| Errors::format(BadFormat::Received, e.to_string()))?;
         let target = serde_json::from_slice::<Value>(&bytes)
             .ok()
             .and_then(|body| Self::extract_offer_target(&body));

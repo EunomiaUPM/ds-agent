@@ -70,14 +70,10 @@ impl NegotiationRpcFlow {
         let status = response.status();
         let text = response.text().await.unwrap_or_default();
         if !status.is_success() {
-            return Err(Errors::petition(
-                &url,
-                "POST",
-                Some(status),
-                PetitionFailure::HttpStatus(status),
-                text,
-                None,
-            ));
+            return Err(
+                Errors::petition(&url, "POST", PetitionFailure::HttpStatus(status), text)
+                    .with_http_code(status),
+            );
         }
         Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
     }

@@ -56,10 +56,7 @@ pub trait VerifierModule:
     ) -> Outcome<InteractionFinishResponse> {
         let mut verification = self.repo().recv_verification().get_by_state(&state).await?;
         if verification.status != VerificationStatus::Pending {
-            return Err(Errors::conflict(
-                "Verification has already been processed",
-                None,
-            ));
+            return Err(Errors::conflict("Verification has already been processed"));
         }
         let verification_result = match (payload.vp_token(), payload.refusal()) {
             (Some(vp_token), _) => self
@@ -70,7 +67,7 @@ pub trait VerifierModule:
             (None, refusal) => {
                 verification.ended_at = Some(Utc::now());
                 verification.status = VerificationStatus::Refused;
-                Err(refusal.unwrap_or_else(|| Errors::forbidden("no presentation", None)))
+                Err(refusal.unwrap_or_else(|| Errors::forbidden("no presentation")))
             }
         };
 

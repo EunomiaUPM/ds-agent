@@ -55,12 +55,11 @@ impl SecretString {
         match &self.source {
             SecretSource::Plain(value) => Ok(value.clone()),
             SecretSource::Base64(encoded) => {
-                let bytes = STANDARD.decode(encoded).map_err(|e| {
-                    Errors::parse("Failed to decode Base64 secret", Some(Box::new(e)))
-                })?;
-                String::from_utf8(bytes).map_err(|e| {
-                    Errors::parse("Base64 secret is not valid UTF-8", Some(Box::new(e)))
-                })
+                let bytes = STANDARD
+                    .decode(encoded)
+                    .map_err(|e| Errors::parse("Failed to decode Base64 secret").with_source(e))?;
+                String::from_utf8(bytes)
+                    .map_err(|e| Errors::parse("Base64 secret is not valid UTF-8").with_source(e))
             }
         }
     }

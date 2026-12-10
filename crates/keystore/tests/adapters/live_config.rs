@@ -78,7 +78,7 @@ impl ParameterStore<Value> for MemoryParameterStore {
         let mut g = self.rows.lock().unwrap();
         let composite = (user.id().to_string(), cmd.key.as_str().to_string());
         if g.contains_key(&composite) {
-            return Err(Errors::conflict("parameter already exists", None));
+            return Err(Errors::conflict("parameter already exists"));
         }
         g.insert(composite, (cmd.value.clone(), Version::INITIAL));
         Ok(Self::entry(
@@ -94,7 +94,7 @@ impl ParameterStore<Value> for MemoryParameterStore {
         let (v, ver) = g
             .get(&(user.id().to_string(), key.as_str().to_string()))
             .cloned()
-            .ok_or_else(|| Errors::missing_resource(key.as_str(), "not found", None))?;
+            .ok_or_else(|| Errors::missing_resource(key.as_str(), "not found"))?;
         Ok(Self::entry(user.id(), key.clone(), v, ver))
     }
 
@@ -108,9 +108,9 @@ impl ParameterStore<Value> for MemoryParameterStore {
         let mut g = self.rows.lock().unwrap();
         let slot = g
             .get_mut(&(user.id().to_string(), key.as_str().to_string()))
-            .ok_or_else(|| Errors::missing_resource(key.as_str(), "not found", None))?;
+            .ok_or_else(|| Errors::missing_resource(key.as_str(), "not found"))?;
         if slot.1 != cmd.expected_version {
-            return Err(Errors::conflict("stale expectedVersion", None));
+            return Err(Errors::conflict("stale expectedVersion"));
         }
         let next = slot.1.next();
         *slot = (cmd.value.clone(), next);
@@ -120,7 +120,7 @@ impl ParameterStore<Value> for MemoryParameterStore {
     async fn delete(&self, user: &UserInfo, key: &Key) -> Outcome<()> {
         let mut g = self.rows.lock().unwrap();
         g.remove(&(user.id().to_string(), key.as_str().to_string()))
-            .ok_or_else(|| Errors::missing_resource(key.as_str(), "not found", None))?;
+            .ok_or_else(|| Errors::missing_resource(key.as_str(), "not found"))?;
         Ok(())
     }
 
@@ -175,7 +175,7 @@ async fn live_config_router_validates_hot_swaps_enforces_409_cas_and_recovers_at
         .returning(|tok| match tok {
             Some("root-tok") => Ok(TestUsers::root()),
             Some("user-tok") => Ok(TestUsers::user("ana", "/admin/upm")),
-            _ => Err(Errors::unauthorized("bad token", None)),
+            _ => Err(Errors::unauthorized("bad token")),
         });
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(validator);
     let router = live_cfg

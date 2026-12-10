@@ -238,7 +238,7 @@ pub trait VcRequesterModule:
     async fn get_vc_request(&self, id: &str) -> Outcome<grant::Model> {
         let grant = self.repo().sent_grant().get_by_id(id).await?;
         if grant.kind != GrantKind::CredentialRequest {
-            return Err(Errors::missing_resource(id, "VC request not found", None));
+            return Err(Errors::missing_resource(id, "VC request not found"));
         }
         Ok(grant)
     }
@@ -354,7 +354,7 @@ pub trait VcRequesterModule:
             verification.ended_at = Some(Utc::now());
             let verification = self.repo().sent_verification().update(verification).await?;
             self.vc_presented_event(&verification).await;
-            return Err(Errors::security(reason, None));
+            return Err(Errors::security(reason));
         }
         match self.wallet().process_oid4vp(uri).await {
             Ok(_) => verification.status = VerificationStatus::Verified,

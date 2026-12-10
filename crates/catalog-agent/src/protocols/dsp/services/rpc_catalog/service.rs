@@ -79,7 +79,6 @@ impl RpcCatalogService {
             Err(Errors::format(
                 BadFormat::Sent,
                 format!("the peer's answer describes no {class}"),
-                None,
             ))
         }
     }

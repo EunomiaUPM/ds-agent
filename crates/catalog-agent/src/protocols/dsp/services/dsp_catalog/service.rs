@@ -46,14 +46,14 @@ impl DspCatalogService {
         self.ctx
             .profiles
             .get(DspProfileAdapter::KEY)
-            .ok_or_else(|| Errors::crazy("the DSP profile is not registered", None))
+            .ok_or_else(|| Errors::crazy("the DSP profile is not registered"))
     }
 
     /// Every peer reads the same: what the connector publishes.
     const READER: &'static str = "published";
 
     fn not_found(id: &Urn) -> Errors {
-        Errors::missing_resource(id.to_string(), "dataset not found", None)
+        Errors::missing_resource(id.to_string(), "dataset not found")
     }
 }
 

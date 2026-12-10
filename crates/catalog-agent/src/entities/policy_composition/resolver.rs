@@ -75,35 +75,32 @@ impl<'a> CompositionResolver<'a> {
             let child = self.child(&reference, slot)?;
             for (name, value) in &reference.with {
                 if !child.parameters.contains_key(name) {
-                    return Err(Errors::validation(
-                        format!("{} has no parameter '{name}'", reference.name()),
-                        None,
-                    ));
+                    return Err(Errors::validation(format!(
+                        "{} has no parameter '{name}'",
+                        reference.name()
+                    )));
                 }
                 let forwarded = value.as_str().and_then(Placeholder::name);
                 if let Some(parent) = forwarded.filter(|p| !parameters.contains_key(*p)) {
-                    return Err(Errors::validation(
-                        format!(
-                            "'{parent}' bound to {} is not a parameter of this template",
-                            reference.name()
-                        ),
-                        None,
-                    ));
+                    return Err(Errors::validation(format!(
+                        "'{parent}' bound to {} is not a parameter of this template",
+                        reference.name()
+                    )));
                 }
             }
             if let Some((name, _)) = child.parameters.iter().find(|(name, def)| {
                 def.default_value.is_none() && !reference.with.contains_key(*name)
             }) {
-                return Err(Errors::validation(
-                    format!("{} needs '{name}' bound in {WITH}", reference.name()),
-                    None,
-                ));
+                return Err(Errors::validation(format!(
+                    "{} needs '{name}' bound in {WITH}",
+                    reference.name()
+                )));
             }
             if 1 + self.depth(child, 1)? > Self::MAX_DEPTH {
-                return Err(Errors::validation(
-                    format!("references nest deeper than {}", Self::MAX_DEPTH),
-                    None,
-                ));
+                return Err(Errors::validation(format!(
+                    "references nest deeper than {}",
+                    Self::MAX_DEPTH
+                )));
             }
         }
         Ok(())
@@ -153,16 +150,16 @@ impl<'a> CompositionResolver<'a> {
         Self::walk(kind, &filled, &mut |reference, slot, path| {
             let child = self.child(reference, slot)?;
             if stack.contains(&reference.name()) {
-                return Err(Errors::validation(
-                    format!("{path}: {} references itself", reference.name()),
-                    None,
-                ));
+                return Err(Errors::validation(format!(
+                    "{path}: {} references itself",
+                    reference.name()
+                )));
             }
             if stack.len() > Self::MAX_DEPTH {
-                return Err(Errors::validation(
-                    format!("{path}: references nest deeper than {}", Self::MAX_DEPTH),
-                    None,
-                ));
+                return Err(Errors::validation(format!(
+                    "{path}: references nest deeper than {}",
+                    Self::MAX_DEPTH
+                )));
             }
             let child_values = child.resolve_values(&reference.with)?;
             stack.push(reference.name());
@@ -180,22 +177,19 @@ impl<'a> CompositionResolver<'a> {
     fn child(&self, reference: &TemplateRef, slot: Slot) -> Outcome<&'a PolicyTemplateDto> {
         let child = self.library.get(reference)?;
         if child.kind != slot.kind() {
-            return Err(Errors::validation(
-                format!(
-                    "{} is a {}, but a {} goes here",
-                    reference.name(),
-                    child.kind,
-                    slot.kind()
-                ),
-                None,
-            ));
+            return Err(Errors::validation(format!(
+                "{} is a {}, but a {} goes here",
+                reference.name(),
+                child.kind,
+                slot.kind()
+            )));
         }
         if let Slot::Rule(list) = slot {
             if child.content.get(list).is_none() {
-                return Err(Errors::validation(
-                    format!("{} is not a {list} rule", reference.name()),
-                    None,
-                ));
+                return Err(Errors::validation(format!(
+                    "{} is not a {list} rule",
+                    reference.name()
+                )));
             }
         }
         Ok(child)
@@ -276,14 +270,12 @@ impl<'a> CompositionResolver<'a> {
         let (Some(key), None) = (keys.next(), keys.next()) else {
             return Err(Errors::validation(
                 "content: a rule is an object with exactly one of permission, prohibition or obligation",
-                None,
             ));
         };
         let Some(list) = RULE_LISTS.iter().find(|l| *l == key) else {
-            return Err(Errors::validation(
-                format!("content: '{key}' is not a rule list"),
-                None,
-            ));
+            return Err(Errors::validation(format!(
+                "content: '{key}' is not a rule list"
+            )));
         };
         let rule = Self::walk_rule(
             &object[key.as_str()],
@@ -387,10 +379,7 @@ impl<'a> CompositionResolver<'a> {
         match value {
             Value::Object(object) => {
                 if let Some(key) = [REF, INCLUDE].into_iter().find(|k| object.contains_key(*k)) {
-                    return Err(Errors::validation(
-                        format!("{path}: {key} cannot go here"),
-                        None,
-                    ));
+                    return Err(Errors::validation(format!("{path}: {key} cannot go here")));
                 }
                 object
                     .iter()
@@ -407,12 +396,12 @@ impl<'a> CompositionResolver<'a> {
     fn object<'v>(value: &'v Value, path: &str) -> Outcome<&'v Map<String, Value>> {
         value
             .as_object()
-            .ok_or_else(|| Errors::validation(format!("{path} must be an object"), None))
+            .ok_or_else(|| Errors::validation(format!("{path} must be an object")))
     }
 
     fn array<'v>(value: &'v Value, path: &str) -> Outcome<&'v Vec<Value>> {
         value
             .as_array()
-            .ok_or_else(|| Errors::validation(format!("{path} must be a list"), None))
+            .ok_or_else(|| Errors::validation(format!("{path} must be a list")))
     }
 }

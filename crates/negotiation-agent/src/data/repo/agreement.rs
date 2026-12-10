@@ -105,10 +105,8 @@ impl RepoIntoErrors for AgreementRepoErrors {
     fn into_errors(self) -> ymir_core::errors::Errors {
         use ymir_core::errors::Errors;
         match self {
-            Self::AgreementNotFound => {
-                Errors::missing_resource("agreement", self.to_string(), None)
-            }
-            other => Errors::db(other.to_string(), Some(Box::new(other))),
+            Self::AgreementNotFound => Errors::missing_resource("agreement", self.to_string()),
+            other => Errors::db(other.to_string()).with_source(other),
         }
     }
 }

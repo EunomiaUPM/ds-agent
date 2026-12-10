@@ -37,7 +37,7 @@ impl DataPlaneStrategy for ConsumerPushStrategy {
         let transfer_id = ctx.process_id.clone();
         let data_address: DataplaneAddress = ctx
             .dataplane_address()
-            .ok_or_else(|| Errors::crazy("Data address instance should be defined", None))?;
+            .ok_or_else(|| Errors::crazy("Data address instance should be defined"))?;
         let res = mgr
             .execute_command(DataplaneCommand::SetInit(
                 DataplaneInitCommandTypes::AsConsumer {
@@ -53,10 +53,7 @@ impl DataPlaneStrategy for ConsumerPushStrategy {
         if let DataplaneCommandResponse::OkWithAddress(address) = res {
             Ok(Some(address.into()))
         } else {
-            Err(Errors::crazy(
-                "Dataplane should retrieve Dataplane ad",
-                None,
-            ))
+            Err(Errors::crazy("Dataplane should retrieve Dataplane ad"))
         }
     }
 

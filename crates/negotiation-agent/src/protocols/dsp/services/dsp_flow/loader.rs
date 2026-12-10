@@ -134,7 +134,7 @@ impl NegotiationDspLoader {
             (Some(peer_pid), None) => Ok(NegotiationProcessSlot::New { peer_pid }),
             _ => {
                 let pid = pids.into_iter().flatten().next().unwrap_or_default();
-                Err(Errors::missing_resource(pid, "negotiation not found", None))
+                Err(Errors::missing_resource(pid, "negotiation not found"))
             }
         }
     }

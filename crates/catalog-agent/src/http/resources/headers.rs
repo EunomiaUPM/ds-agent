@@ -53,7 +53,6 @@ impl AdminHeaders {
                     "{} must be Private, Anonymous or Public, not {text}",
                     Self::VISIBILITY
                 ),
-                None,
             )
         })
     }
@@ -72,7 +71,6 @@ impl AdminHeaders {
             Errors::format(
                 BadFormat::Received,
                 format!("If-Match {text} names no version"),
-                None,
             )
         })
     }

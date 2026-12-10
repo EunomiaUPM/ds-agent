@@ -138,7 +138,7 @@ async fn identity_router_inspects_keeps_replaces_and_rejects_expired_or_mismatch
         .returning(|tok| match tok {
             Some("root-tok") => Ok(TestUsers::root()),
             Some("user-tok") => Ok(TestUsers::user("ana", "/admin/upm")),
-            _ => Err(Errors::unauthorized("bad token", None)),
+            _ => Err(Errors::unauthorized("bad token")),
         });
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(validator);
     let router = identity
@@ -309,7 +309,7 @@ async fn keystore_listener_reacts_only_to_matching_parameter_writes_and_survives
         async move {
             let n = hits.fetch_add(1, Ordering::SeqCst) + 1;
             if n == 1 {
-                return Err(Errors::crazy("transient wallet failure", None));
+                return Err(Errors::crazy("transient wallet failure"));
             }
             done.notify_waiters();
             Ok(())

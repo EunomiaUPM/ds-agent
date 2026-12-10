@@ -283,7 +283,6 @@ impl PolicyTemplateServiceTrait for PolicyTemplateService {
             _ => {
                 return Err(Errors::validation(
                     "give either id and version of a stored template, or a draft template",
-                    None,
                 ))
             }
         };

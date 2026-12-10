@@ -88,8 +88,8 @@ impl RepoIntoErrors for OfferRepoErrors {
     fn into_errors(self) -> ymir_core::errors::Errors {
         use ymir_core::errors::Errors;
         match self {
-            Self::OfferNotFound => Errors::missing_resource("offer", self.to_string(), None),
-            other => Errors::db(other.to_string(), Some(Box::new(other))),
+            Self::OfferNotFound => Errors::missing_resource("offer", self.to_string()),
+            other => Errors::db(other.to_string()).with_source(other),
         }
     }
 }

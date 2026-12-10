@@ -74,9 +74,11 @@ impl TransferDspLoader {
             .await?;
         let connector_instance = match (&process, role) {
             (TransferContextProcessSlot::New { .. }, TransferRole::Provider) => {
-                let format = typed.fields.format.as_deref().ok_or_else(|| {
-                    Errors::format(BadFormat::Received, "format is required", None)
-                })?;
+                let format = typed
+                    .fields
+                    .format
+                    .as_deref()
+                    .ok_or_else(|| Errors::format(BadFormat::Received, "format is required"))?;
                 let connector = self
                     .ctx
                     .ports
@@ -130,18 +132,10 @@ impl TransferDspLoader {
                 .clone()
                 .or_else(|| typed.fields.consumer_pid.clone())
                 .unwrap_or_default();
-            return Err(Errors::missing_resource(
-                pid,
-                "transfer process not found",
-                None,
-            ));
+            return Err(Errors::missing_resource(pid, "transfer process not found"));
         }
         let consumer_pid = typed.fields.consumer_pid.clone().ok_or_else(|| {
-            Errors::format(
-                BadFormat::Received,
-                "new transfer requires a consumerPid",
-                None,
-            )
+            Errors::format(BadFormat::Received, "new transfer requires a consumerPid")
         })?;
         Ok(TransferContextProcessSlot::New { consumer_pid })
     }
@@ -159,11 +153,10 @@ impl TransferDspLoader {
                 .correlation()
                 .agreement_id
                 .clone()
-                .ok_or_else(|| Errors::crazy("stored transfer process has no agreement", None)),
+                .ok_or_else(|| Errors::crazy("stored transfer process has no agreement")),
             TransferContextProcessSlot::New { .. } => Err(Errors::format(
                 BadFormat::Received,
                 "agreementId is required",
-                None,
             )),
         }
     }
@@ -201,7 +194,6 @@ impl TransferDspLoader {
             Errors::format(
                 BadFormat::Received,
                 format!("{field} is not a URN: {value}"),
-                None,
             )
         })
     }

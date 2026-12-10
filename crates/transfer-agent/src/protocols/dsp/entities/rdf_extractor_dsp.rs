@@ -182,7 +182,6 @@ impl DspTransfer {
         Errors::format(
             BadFormat::Received,
             format!("expanded message is missing {field}"),
-            None,
         )
     }
 }

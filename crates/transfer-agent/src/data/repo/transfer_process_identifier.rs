@@ -65,9 +65,9 @@ impl RepoIntoErrors for TransferIdentifierRepoErrors {
         use ymir_core::errors::Errors;
         match self {
             Self::TransferIdentifierNotFound => {
-                Errors::missing_resource("transfer_identifier", self.to_string(), None)
+                Errors::missing_resource("transfer_identifier", self.to_string())
             }
-            other => Errors::db(other.to_string(), Some(Box::new(other))),
+            other => Errors::db(other.to_string()).with_source(other),
         }
     }
 }

@@ -96,7 +96,7 @@ impl ConnectorInstanceRouter {
         match state.service.get_instance_by_id(&user, &id).await {
             Ok(Some(instance)) => (StatusCode::OK, Json(JsonLd(instance))).into_response(),
             Ok(None) => {
-                let err = Errors::missing_resource("instance", "Instance not found", None);
+                let err = Errors::missing_resource("instance", "Instance not found");
                 err.into_response()
             }
             Err(err) => err.into_response(),
@@ -119,7 +119,7 @@ impl ConnectorInstanceRouter {
         {
             Ok(Some(instance)) => (StatusCode::OK, Json(JsonLd(instance))).into_response(),
             Ok(None) => {
-                let err = Errors::missing_resource("instance", "Instance not found", None);
+                let err = Errors::missing_resource("instance", "Instance not found");
                 err.into_response()
             }
             Err(err) => err.into_response(),

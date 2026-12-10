@@ -78,7 +78,6 @@ impl CatalogRemoteFacade {
             }) => Err(Errors::missing_resource(
                 path,
                 format!("{what} not found in the catalog"),
-                None,
             )),
             other => other,
         }
@@ -96,7 +95,7 @@ impl CatalogRemoteFacade {
             .and_then(|nodes| nodes.first())
             .cloned()
             .ok_or_else(|| {
-                Errors::missing_resource(path, format!("{what} not found in the catalog"), None)
+                Errors::missing_resource(path, format!("{what} not found in the catalog"))
             })
     }
 
@@ -183,15 +182,14 @@ impl CatalogFacadeTrait for CatalogRemoteFacade {
             .get(&format!("odrl-policies/{offer_id}"), "Offer")
             .await?;
         offer.odrl_offer = JsonLd::<OdrlPolicyInfo>::untag(offer.odrl_offer)
-            .map_err(|reason| Errors::format(BadFormat::Received, reason, None))?;
+            .map_err(|reason| Errors::format(BadFormat::Received, reason))?;
         if offer.entity_type == "Dataset" {
             let dataset = Urn::from_str(&offer.entity)
-                .map_err(|_| Errors::format(BadFormat::Received, "offer entity is no URN", None))?;
+                .map_err(|_| Errors::format(BadFormat::Received, "offer entity is no URN"))?;
             if self.get_dataset(&dataset).await?.draft {
                 return Err(Errors::missing_resource(
                     offer_id.to_string(),
                     "the offer's dataset is a draft",
-                    None,
                 ));
             }
         }

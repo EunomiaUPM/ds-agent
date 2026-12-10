@@ -282,7 +282,7 @@ async fn wallet_failure_marks_the_presentation_failed() {
     });
     d.wallet
         .expect_process_oid4vp()
-        .returning(|_| Err(Errors::crazy("wallet down", None)));
+        .returning(|_| Err(Errors::crazy("wallet down")));
     d.repos
         .sent_verification
         .expect_update()
@@ -374,7 +374,7 @@ async fn forged_callback_is_not_continued() {
         });
     d.callback
         .expect_check_callback()
-        .returning(|_, _| Err(Errors::unauthorized("hash mismatch", None)));
+        .returning(|_, _| Err(Errors::unauthorized("hash mismatch")));
     d.repos
         .sent_interaction
         .expect_update()

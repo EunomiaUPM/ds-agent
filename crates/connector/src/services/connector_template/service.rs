@@ -75,29 +75,24 @@ impl ConnectorTemplateService {
         let spec = model.spec;
         let authentication: AuthenticationConfig = serde_json::from_value(
             spec.get("authentication")
-                .ok_or_else(|| Errors::parse("Missing 'authentication' in template spec", None))?
+                .ok_or_else(|| Errors::parse("Missing 'authentication' in template spec"))?
                 .clone(),
         )
-        .map_err(|e| {
-            Errors::parse(
-                format!("Error deserializing authentication config: {e}"),
-                None,
-            )
-        })?;
+        .map_err(|e| Errors::parse(format!("Error deserializing authentication config: {e}")))?;
 
         let interaction: InteractionConfig = serde_json::from_value(
             spec.get("interaction")
-                .ok_or_else(|| Errors::parse("Missing 'interaction' in template spec", None))?
+                .ok_or_else(|| Errors::parse("Missing 'interaction' in template spec"))?
                 .clone(),
         )
-        .map_err(|e| Errors::parse(format!("Error deserializing interaction config: {e}"), None))?;
+        .map_err(|e| Errors::parse(format!("Error deserializing interaction config: {e}")))?;
 
         let parameters: Vec<ParameterDefinition> = serde_json::from_value(
             spec.get("parameters")
-                .ok_or_else(|| Errors::parse("Missing 'parameters' in template spec", None))?
+                .ok_or_else(|| Errors::parse("Missing 'parameters' in template spec"))?
                 .clone(),
         )
-        .map_err(|e| Errors::parse(format!("Error deserializing parameters: {e}"), None))?;
+        .map_err(|e| Errors::parse(format!("Error deserializing parameters: {e}")))?;
 
         let description = spec
             .get("description")
@@ -145,7 +140,7 @@ impl ConnectorTemplateServiceTrait for ConnectorTemplateService {
             .await
             .map_err(|e| {
                 error!("{e}");
-                Errors::db(e.to_string(), None)
+                Errors::db(e.to_string())
             })?;
 
         let dtos: Outcome<Vec<ConnectorTemplateDto>> =
@@ -176,7 +171,7 @@ impl ConnectorTemplateServiceTrait for ConnectorTemplateService {
             .await
             .map_err(|e| {
                 error!("{e}");
-                Errors::db(e.to_string(), None)
+                Errors::db(e.to_string())
             })?;
 
         models.into_iter().map(Self::map_model_to_dto).collect()
@@ -196,7 +191,7 @@ impl ConnectorTemplateServiceTrait for ConnectorTemplateService {
             .await
             .map_err(|e| {
                 error!("{e}");
-                Errors::db(e.to_string(), None)
+                Errors::db(e.to_string())
             })?;
 
         result.map(Self::map_model_to_dto).transpose()
@@ -225,7 +220,7 @@ impl ConnectorTemplateServiceTrait for ConnectorTemplateService {
             .into_model(Owner::private(user))
             .map_err(|e: Errors| {
                 error!("{e}");
-                Errors::parse(format!("Error preparing template model: {e}"), None)
+                Errors::parse(format!("Error preparing template model: {e}"))
             })?;
         let saved_model = self
             .repo
@@ -234,7 +229,7 @@ impl ConnectorTemplateServiceTrait for ConnectorTemplateService {
             .await
             .map_err(|e| {
                 error!("{e}");
-                Errors::db(e.to_string(), None)
+                Errors::db(e.to_string())
             })?;
         // create output
         let owner = saved_model.owner();

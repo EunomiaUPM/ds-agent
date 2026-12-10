@@ -161,19 +161,13 @@ impl AppContext {
         config: &TransferConfig,
     ) -> Outcome<redis::aio::MultiplexedConnection> {
         let client = redis::Client::open(config.get_full_cache_url()?).map_err(|e| {
-            Errors::crazy(
-                "dataplane setup: failed to open redis client",
-                Some(Box::new(e)),
-            )
+            Errors::crazy("dataplane setup: failed to open redis client").with_source(e)
         })?;
         client
             .get_multiplexed_async_connection()
             .await
             .map_err(|e| {
-                Errors::crazy(
-                    "dataplane setup: failed to get redis connection",
-                    Some(Box::new(e)),
-                )
+                Errors::crazy("dataplane setup: failed to get redis connection").with_source(e)
             })
     }
 }

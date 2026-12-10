@@ -458,7 +458,6 @@ async fn continuation_not_found_returns_err() {
             Err(ymir_core::errors::Errors::missing_resource(
                 "dataplane transfer",
                 "not found",
-                None,
             ))
         });
 

@@ -49,7 +49,7 @@ impl OauthTokenValidatorTrait for StubTokenValidator {
                 extra,
             ))
         } else {
-            Err(Errors::unauthorized("invalid token", None))
+            Err(Errors::unauthorized("invalid token"))
         }
     }
 }

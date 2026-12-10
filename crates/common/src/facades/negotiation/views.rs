@@ -41,9 +41,8 @@ impl StoredAgreement {
     /// The agreement as ODRL: the provider assigns, the consumer is assigned; the target must
     /// be a URN.
     pub fn into_odrl(self, agreement_id: &Urn) -> Outcome<OdrlAgreement> {
-        let target = Urn::from_str(&self.target).map_err(|_| {
-            Errors::parse(format!("agreement {agreement_id} has no URN target"), None)
-        })?;
+        let target = Urn::from_str(&self.target)
+            .map_err(|_| Errors::parse(format!("agreement {agreement_id} has no URN target")))?;
         Ok(OdrlAgreement::from_stored(
             agreement_id.clone(),
             target,

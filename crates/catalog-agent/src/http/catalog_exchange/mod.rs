@@ -174,7 +174,6 @@ impl CatalogExchangeRouter {
                 Errors::format(
                     BadFormat::Received,
                     format!("unknown format {format}; use jsonld, turtle, ntriples or rdfxml"),
-                    None,
                 )
             });
         }
@@ -233,6 +232,6 @@ impl CatalogExchangeRouter {
 
     fn urn(id: &str) -> Outcome<Urn> {
         Urn::from_str(id)
-            .map_err(|_| Errors::format(BadFormat::Received, format!("{id} is not a URN"), None))
+            .map_err(|_| Errors::format(BadFormat::Received, format!("{id} is not a URN")))
     }
 }

@@ -92,7 +92,6 @@ impl GnapGateKeeperService {
             Errors::format(
                 BadFormat::Received,
                 "Petition malformed, interact field expected",
-                None,
             )
         })?;
 
@@ -100,7 +99,6 @@ impl GnapGateKeeperService {
             return Err(Errors::format(
                 BadFormat::Received,
                 "Expected interact method oid4vp",
-                None,
             ));
         }
 
@@ -108,16 +106,14 @@ impl GnapGateKeeperService {
             Errors::format(
                 BadFormat::Received,
                 "Petition malformed. Expected inclusion of finish indicator in request",
-                None,
             )
         })?;
 
         let method = match finish.method {
             FinishMethod::Other(other) => {
-                return Err(Errors::not_impl(
-                    format!("Interact method {other} not supported"),
-                    None,
-                ))
+                return Err(Errors::not_impl(format!(
+                    "Interact method {other} not supported"
+                )))
             }
             supported => supported,
         };
@@ -126,15 +122,11 @@ impl GnapGateKeeperService {
             Errors::format(
                 BadFormat::Received,
                 "Petition malformed. Expected inclusion of a callback uri in request",
-                None,
             )
         })?;
 
         if let Some(HashMethod::Other(other)) = &finish.hash_method {
-            return Err(Errors::not_impl(
-                format!("Unsupported hash method {other}"),
-                None,
-            ));
+            return Err(Errors::not_impl(format!("Unsupported hash method {other}")));
         }
 
         let host = format!(
@@ -230,7 +222,6 @@ impl GateKeeperTrait for GnapGateKeeperService {
             Errors::format(
                 BadFormat::Received,
                 "Missing field class_id (used for nick) in the petition",
-                None,
             )
         })?;
 
@@ -256,12 +247,11 @@ impl GateKeeperTrait for GnapGateKeeperService {
                 return Err(Errors::format(
                     BadFormat::Received,
                     "Unable to issue credentials, just tokens",
-                    None,
                 ))
             }
         };
         if access_req.access.is_empty() {
-            return Err(Errors::format(BadFormat::Received, "Empty access", None));
+            return Err(Errors::format(BadFormat::Received, "Empty access"));
         }
 
         Ok(resource_req::Model {
@@ -328,10 +318,9 @@ impl GateKeeperTrait for GnapGateKeeperService {
         match grant_request.client.key.proof {
             KeyProof::HttpSig => {}
             other => {
-                return Err(Errors::not_impl(
-                    format!("Proof method {other} not implemented"),
-                    None,
-                ))
+                return Err(Errors::not_impl(format!(
+                    "Proof method {other} not implemented"
+                )))
             }
         }
 
@@ -383,12 +372,12 @@ impl GateKeeperTrait for GnapGateKeeperService {
             continue_req.interact_ref.as_bytes(),
             interaction.interact_ref.as_bytes(),
         ) {
-            return Err(Errors::security("Interact reference mismatch", None));
+            return Err(Errors::security("Interact reference mismatch"));
         }
 
         let token = extract_gnap_token(headers)?;
         if !Self::constant_time_eq(token.as_bytes(), interaction.continuation_token.as_bytes()) {
-            return Err(Errors::security("Continuation token mismatch", None));
+            return Err(Errors::security("Continuation token mismatch"));
         }
         Ok(())
     }
@@ -411,12 +400,12 @@ impl GateKeeperTrait for GnapGateKeeperService {
 
         let token = extract_gnap_token(headers)?;
         if !Self::constant_time_eq(token.as_bytes(), interaction.continuation_token.as_bytes()) {
-            return Err(Errors::security("Continuation token mismatch", None));
+            return Err(Errors::security("Continuation token mismatch"));
         }
 
         let modify: ModifyRequest = serde_json::from_slice(payload)?;
         if modify.access_token.access.is_empty() {
-            return Err(Errors::format(BadFormat::Received, "Empty access", None));
+            return Err(Errors::format(BadFormat::Received, "Empty access"));
         }
         Ok(modify)
     }
@@ -516,17 +505,12 @@ impl GateKeeperTrait for GnapGateKeeperService {
     ) -> Outcome<(FinalRotation, IssuedToken)> {
         let managing_expires_at = match grant.managing_expires_at {
             Some(at) if at > now => at,
-            _ => {
-                return Err(Errors::security(
-                    "Grant can no longer rotate its token",
-                    None,
-                ))
-            }
+            _ => return Err(Errors::security("Grant can no longer rotate its token")),
         };
         let managing_id = grant
             .managing_id
             .as_deref()
-            .ok_or_else(|| Errors::security("Grant has no token management", None))?;
+            .ok_or_else(|| Errors::security("Grant has no token management"))?;
         Ok(self.new_tokens(managing_id, managing_expires_at, now))
     }
 
@@ -543,7 +527,7 @@ impl GateKeeperTrait for GnapGateKeeperService {
         let managing_id = grant
             .managing_id
             .as_deref()
-            .ok_or_else(|| Errors::security("Grant has no token management", None))?;
+            .ok_or_else(|| Errors::security("Grant has no token management"))?;
         let key_source = Self::key_source(interaction)?;
         HttpSig::verify(
             headers,
@@ -558,7 +542,7 @@ impl GateKeeperTrait for GnapGateKeeperService {
         if grant.managing_token_hash.as_deref().is_none_or(|expected| {
             !Self::constant_time_eq(expected.as_bytes(), token_hash.as_bytes())
         }) {
-            return Err(Errors::security("Managing token mismatch", None));
+            return Err(Errors::security("Managing token mismatch"));
         }
         Ok(())
     }

@@ -225,7 +225,6 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
             return Err(Errors::format(
                 BadFormat::Received,
                 format!("batch request exceeds maximum of {MAX_BATCH_IDS} ids"),
-                None,
             ));
         }
 

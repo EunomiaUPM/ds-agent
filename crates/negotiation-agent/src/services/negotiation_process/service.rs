@@ -82,7 +82,7 @@ impl NegotiationProcessService {
         process: NegotiationProcessModel,
     ) -> Outcome<NegotiationProcessView> {
         let process_urn = Urn::from_str(&process.id)
-            .map_err(|e| Errors::format(BadFormat::Received, e.to_string(), None))?;
+            .map_err(|e| Errors::format(BadFormat::Received, e.to_string()))?;
 
         let identifiers: HashMap<String, String> = self
             .identifiers_repo()
@@ -217,7 +217,6 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
             return Err(Errors::format(
                 BadFormat::Received,
                 format!("batch request exceeds the maximum of {MAX_BATCH_IDS} ids"),
-                None,
             ));
         }
         if req.ids.is_empty() {
@@ -281,9 +280,8 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
                     .create_negotiation_process(&new_process_model)
                     .await?;
 
-                let process_urn = Urn::from_str(&created_process.id).map_err(|e| {
-                    Errors::parse(format!("Generated ID is not a valid URN: {e}"), None)
-                })?;
+                let process_urn = Urn::from_str(&created_process.id)
+                    .map_err(|e| Errors::parse(format!("Generated ID is not a valid URN: {e}")))?;
 
                 if let Some(identifiers) = &cmd.identifiers {
                     let id_repo = ctx.repos.negotiation_identifier_repo();
@@ -333,9 +331,8 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
                     .put_negotiation_process(&scope, &id, &edit_model)
                     .await?;
 
-                let process_urn = Urn::from_str(&updated_process.id).map_err(|e| {
-                    Errors::parse(format!("Updated ID is not a valid URN: {e}"), None)
-                })?;
+                let process_urn = Urn::from_str(&updated_process.id)
+                    .map_err(|e| Errors::parse(format!("Updated ID is not a valid URN: {e}")))?;
 
                 let id_repo = ctx.repos.negotiation_identifier_repo();
                 if let Some(identifiers) = &identifiers {
@@ -349,7 +346,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
                         if let Some(existing) = identifier_model {
                             let id_urn_ident =
                                 Urn::from_str(existing.id.as_str()).map_err(|e| {
-                                    Errors::parse(format!("Identifier URN malformed: {e}"), None)
+                                    Errors::parse(format!("Identifier URN malformed: {e}"))
                                 })?;
                             id_repo
                                 .put_identifier(&id_urn_ident, &new_ident_model)

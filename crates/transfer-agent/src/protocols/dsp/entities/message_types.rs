@@ -72,7 +72,6 @@ impl std::str::FromStr for TransferDSPMessageType {
             other => Err(Errors::format(
                 BadFormat::Received,
                 format!("unknown DSP message type: {other}"),
-                None,
             )),
         }
     }

@@ -306,13 +306,13 @@ impl ProxyHttpClient {
         let host_permit = host_sem
             .acquire_owned()
             .await
-            .map_err(|_| Errors::crazy("Proxy per-host semaphore closed", None))?;
+            .map_err(|_| Errors::crazy("Proxy per-host semaphore closed"))?;
         let global_permit = self
             .global_limiter
             .clone()
             .acquire_owned()
             .await
-            .map_err(|_| Errors::crazy("Proxy global semaphore closed", None))?;
+            .map_err(|_| Errors::crazy("Proxy global semaphore closed"))?;
         let method_label = method.as_str().to_string();
         let response = tokio::time::timeout(
             UPSTREAM_TIMEOUT,

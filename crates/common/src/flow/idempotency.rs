@@ -132,7 +132,7 @@ impl InMemoryIdempotencyStore {
     fn lock(&self) -> Outcome<std::sync::MutexGuard<'_, HashMap<String, IdempotencyRecord>>> {
         self.records
             .lock()
-            .map_err(|_| Errors::crazy("idempotency store mutex is poisoned", None))
+            .map_err(|_| Errors::crazy("idempotency store mutex is poisoned"))
     }
 }
 
@@ -218,10 +218,7 @@ impl PostgresIdempotencyStore {
             [self.agent.clone().into(), now.into()],
         );
         let res = self.db.execute(stmt).await.map_err(|e| {
-            Errors::db(
-                "failed to purge expired idempotency records",
-                Some(Box::new(e)),
-            )
+            Errors::db("failed to purge expired idempotency records").with_source(e)
         })?;
         Ok(res.rows_affected())
     }
@@ -243,23 +240,22 @@ impl PostgresIdempotencyStore {
     fn decode_row(key: &IdempotencyKey, row: QueryResult) -> Outcome<IdempotencyRecord> {
         let hash_vec: Vec<u8> = row
             .try_get("", "canonical_hash")
-            .map_err(|e| Errors::db("invalid canonical_hash column", Some(Box::new(e))))?;
+            .map_err(|e| Errors::db("invalid canonical_hash column").with_source(e))?;
         let canonical_hash: [u8; 32] = hash_vec
             .try_into()
-            .map_err(|_| Errors::db("stored canonical_hash is not 32 bytes", None))?;
+            .map_err(|_| Errors::db("stored canonical_hash is not 32 bytes"))?;
         let first_seen: DateTime<FixedOffset> = row
             .try_get("", "first_seen_at")
-            .map_err(|e| Errors::db("invalid first_seen_at column", Some(Box::new(e))))?;
-        let version_at_claim: Option<i64> =
-            row.try_get("", "process_version_at_claim").map_err(|e| {
-                Errors::db("invalid process_version_at_claim column", Some(Box::new(e)))
-            })?;
+            .map_err(|e| Errors::db("invalid first_seen_at column").with_source(e))?;
+        let version_at_claim: Option<i64> = row
+            .try_get("", "process_version_at_claim")
+            .map_err(|e| Errors::db("invalid process_version_at_claim column").with_source(e))?;
         let version_after: Option<i64> = row
             .try_get("", "process_version_after")
-            .map_err(|e| Errors::db("invalid process_version_after column", Some(Box::new(e))))?;
+            .map_err(|e| Errors::db("invalid process_version_after column").with_source(e))?;
         let response: Option<serde_json::Value> = row
             .try_get("", "response")
-            .map_err(|e| Errors::db("invalid response column", Some(Box::new(e))))?;
+            .map_err(|e| Errors::db("invalid response column").with_source(e))?;
 
         Ok(IdempotencyRecord {
             key: key.clone(),
@@ -299,7 +295,7 @@ impl IdempotencyStoreTrait for PostgresIdempotencyStore {
             .db
             .query_one(stmt)
             .await
-            .map_err(|e| Errors::db("failed to query idempotency record", Some(Box::new(e))))?;
+            .map_err(|e| Errors::db("failed to query idempotency record").with_source(e))?;
         row.map(|r| Self::decode_row(key, r)).transpose()
     }
 
@@ -332,7 +328,7 @@ impl IdempotencyStoreTrait for PostgresIdempotencyStore {
         self.db
             .execute(stmt)
             .await
-            .map_err(|e| Errors::db("failed to store idempotency record", Some(Box::new(e))))?;
+            .map_err(|e| Errors::db("failed to store idempotency record").with_source(e))?;
         Ok(())
     }
 
@@ -348,7 +344,7 @@ impl IdempotencyStoreTrait for PostgresIdempotencyStore {
         self.db
             .execute(stmt)
             .await
-            .map_err(|e| Errors::db("failed to remove idempotency record", Some(Box::new(e))))?;
+            .map_err(|e| Errors::db("failed to remove idempotency record").with_source(e))?;
         Ok(())
     }
 
@@ -399,10 +395,11 @@ impl IdempotencyStoreTrait for PostgresIdempotencyStore {
                     expires_at.into(),
                 ],
             );
-            let res =
-                self.db.execute(stmt).await.map_err(|e| {
-                    Errors::db("failed to claim idempotency key", Some(Box::new(e)))
-                })?;
+            let res = self
+                .db
+                .execute(stmt)
+                .await
+                .map_err(|e| Errors::db("failed to claim idempotency key").with_source(e))?;
             if res.rows_affected() > 0 {
                 return Ok(ClaimOutcome::Claimed(IdempotencyRecord {
                     key,
@@ -418,7 +415,7 @@ impl IdempotencyStoreTrait for PostgresIdempotencyStore {
             }
         }
 
-        Err(Errors::conflict("concurrent idempotency claim race", None))
+        Err(Errors::conflict("concurrent idempotency claim race"))
     }
 }
 

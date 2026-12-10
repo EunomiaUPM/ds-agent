@@ -87,7 +87,7 @@
 //! Validator::new()
 //!     .rule(move |exp: &u64| AuthRules::token_not_expired(*exp, now, "exp"))
 //!     .validate(&claims.exp)
-//!     .map_err(|vs| Errors::format(BadFormat::Received, vs.to_string(), None))?;
+//!     .map_err(|vs| Errors::format(BadFormat::Received, vs.to_string()))?;
 //! ```
 //!
 //! A violation can echo the offending value with `with_value`, but only when it cannot be a

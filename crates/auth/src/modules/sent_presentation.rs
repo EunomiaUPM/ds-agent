@@ -41,7 +41,6 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
             return Err(Errors::missing_resource(
                 &grant.id,
                 "no pending presentation",
-                None,
             ));
         }
         Ok(verification)
@@ -75,7 +74,6 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
         if checked.verifier.blocks() {
             return Err(Errors::security(
                 "The presentation request is not the counterpart's",
-                None,
             ));
         }
         verification.status = match self
@@ -156,7 +154,6 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
         if verification.uri != uri {
             return Err(Errors::security(
                 "The request is not the one this grant received",
-                None,
             ));
         }
         Ok(verification)

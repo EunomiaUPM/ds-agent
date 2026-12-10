@@ -283,7 +283,7 @@ async fn domain_not_found_maps_to_not_found() {
 async fn domain_forbidden_maps_to_permission_denied() {
     let mut svc = MockTransferProcessServiceTrait::new();
     svc.expect_delete()
-        .returning(|_, _| Err(Errors::forbidden("read-only role", None)));
+        .returning(|_, _| Err(Errors::forbidden("read-only role")));
     let g = grpc(svc);
     let err = g
         .delete_transfer_process(GrpcRequests::owner(id_request()))

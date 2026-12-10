@@ -48,7 +48,7 @@ fn build_router(d: Doubles) -> axum::Router {
         if tok == Some("ana-token") {
             Ok(TestUsers::user("ana", "/admin/upm"))
         } else {
-            Err(ymir_core::errors::Errors::unauthorized("bad token", None))
+            Err(ymir_core::errors::Errors::unauthorized("bad token"))
         }
     });
     AuthRouter::new(core, Arc::new(validator)).router()

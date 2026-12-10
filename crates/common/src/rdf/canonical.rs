@@ -117,22 +117,13 @@ impl RdfCanonicalizer {
     }
 
     async fn run_expand(&self, canonicalize: bool) -> Outcome<RdfExpansion> {
-        let message = serde_json::to_string(&self.message).map_err(|_| {
-            Errors::format(
-                BadFormat::Received,
-                "message is not serializable JSON",
-                None,
-            )
-        })?;
+        let message = serde_json::to_string(&self.message)
+            .map_err(|_| Errors::format(BadFormat::Received, "message is not serializable JSON"))?;
 
         let base: ArcIri = Iri::new_unchecked(Arc::from(Self::DOCUMENT_BASE));
         let json = JsonSyntaxValue::parse_str(&message, |span| Location::new(base.clone(), span))
             .map_err(|e| {
-            Errors::format(
-                BadFormat::Received,
-                format!("body is not valid JSON: {e}"),
-                None,
-            )
+            Errors::format(BadFormat::Received, format!("body is not valid JSON: {e}"))
         })?;
         let document = RemoteDocument::new(Some(base), None, json);
 
@@ -155,7 +146,6 @@ impl RdfCanonicalizer {
                 Errors::format(
                     BadFormat::Received,
                     format!("JSON-LD expansion failed: {e}"),
-                    None,
                 )
             })?;
 
@@ -178,10 +168,7 @@ impl RdfCanonicalizer {
         let mut options = LdOptions::default();
         if let Some(ctx_str) = &self.expand_context {
             let expand_context = ctx_str.as_str().try_into_context_ref().map_err(|e| {
-                Errors::crazy(
-                    format!("default expand @context is not valid JSON-LD: {e}"),
-                    None,
-                )
+                Errors::crazy(format!("default expand @context is not valid JSON-LD: {e}"))
             })?;
             options.expand_context = Some(expand_context);
         }
@@ -204,7 +191,7 @@ impl RdfCanonicalizer {
             .compact_print()
             .to_string();
         serde_json::from_str(&rendered)
-            .map_err(|e| Errors::crazy(format!("expanded JSON-LD is not valid JSON: {e}"), None))
+            .map_err(|e| Errors::crazy(format!("expanded JSON-LD is not valid JSON: {e}")))
     }
 
     /// Converts an rdf_types Quad to a Sophia Spog quad representation.
@@ -223,7 +210,7 @@ impl RdfCanonicalizer {
     fn to_canonical_n_quads(quads: &Quads) -> Outcome<String> {
         let mut buf = Vec::new();
         rdfc10::normalize(quads, &mut buf)
-            .map_err(|e| Errors::crazy(format!("RDF canonicalization failed: {e}"), None))?;
-        String::from_utf8(buf).map_err(|_| Errors::crazy("canonical n-quads are not UTF-8", None))
+            .map_err(|e| Errors::crazy(format!("RDF canonicalization failed: {e}")))?;
+        String::from_utf8(buf).map_err(|_| Errors::crazy("canonical n-quads are not UTF-8"))
     }
 }

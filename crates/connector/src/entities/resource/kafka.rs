@@ -148,22 +148,16 @@ impl KafkaSpec {
     /// `clientProperties`, and the enclosing `AuthenticationConfig`.
     pub fn validate_with_auth(&self, auth: &AuthenticationConfig) -> Outcome<()> {
         if self.security_protocol.is_sasl() && self.sasl_mechanism.is_none() {
-            return Err(Errors::validation(
-                format!(
-                    "KAFKA securityProtocol {:?} requires saslMechanism to be set",
-                    self.security_protocol
-                ),
-                None,
-            ));
+            return Err(Errors::validation(format!(
+                "KAFKA securityProtocol {:?} requires saslMechanism to be set",
+                self.security_protocol
+            )));
         }
         if !self.security_protocol.is_sasl() && self.sasl_mechanism.is_some() {
-            return Err(Errors::validation(
-                format!(
-                    "KAFKA saslMechanism must be omitted when securityProtocol is {:?}",
-                    self.security_protocol
-                ),
-                None,
-            ));
+            return Err(Errors::validation(format!(
+                "KAFKA saslMechanism must be omitted when securityProtocol is {:?}",
+                self.security_protocol
+            )));
         }
 
         match auth {
@@ -171,7 +165,6 @@ impl KafkaSpec {
                 if self.security_protocol.is_sasl() {
                     return Err(Errors::validation(
                         "KAFKA with NO_AUTH requires securityProtocol PLAINTEXT or SSL",
-                        None,
                     ));
                 }
             }
@@ -188,7 +181,6 @@ impl KafkaSpec {
                 {
                     return Err(Errors::validation(
                         "KAFKA with BASIC_AUTH requires SASL_PLAINTEXT or SASL_SSL and saslMechanism PLAIN, SCRAM_SHA_256, or SCRAM_SHA_512",
-                        None,
                     ));
                 }
             }
@@ -198,14 +190,12 @@ impl KafkaSpec {
                 {
                     return Err(Errors::validation(
                         "KAFKA with BEARER_TOKEN or OAUTH2 requires SASL_PLAINTEXT or SASL_SSL and saslMechanism OAUTHBEARER",
-                        None,
                     ));
                 }
             }
             AuthenticationConfig::ApiKey { .. } => {
                 return Err(Errors::validation(
                     "API_KEY authentication is not supported for KAFKA protocol; use NO_AUTH, BASIC_AUTH, BEARER_TOKEN, or OAUTH2",
-                    None,
                 ));
             }
         }
@@ -213,13 +203,10 @@ impl KafkaSpec {
         if let Some(TemplateMapString::Value(props)) = &self.client_properties {
             for key in props.keys() {
                 if key != "__EXTRA__" && !ALLOWED_KAFKA_CLIENT_PROPERTIES.contains(&key.as_str()) {
-                    return Err(Errors::validation(
-                        format!(
-                            "KAFKA clientProperties key '{key}' is not allowed; permitted keys: {}",
-                            ALLOWED_KAFKA_CLIENT_PROPERTIES.join(", ")
-                        ),
-                        None,
-                    ));
+                    return Err(Errors::validation(format!(
+                        "KAFKA clientProperties key '{key}' is not allowed; permitted keys: {}",
+                        ALLOWED_KAFKA_CLIENT_PROPERTIES.join(", ")
+                    )));
                 }
             }
         }
@@ -234,12 +221,9 @@ impl KafkaSpec {
             TemplateVecString::Value(brokers) if !brokers.is_empty() => {
                 for broker in brokers {
                     if !Self::has_runtime_placeholder(broker) && !Self::is_valid_host_port(broker) {
-                        return Err(Errors::validation(
-                            format!(
-                                "invalid KAFKA broker address '{broker}'; expected 'host:port'"
-                            ),
-                            None,
-                        ));
+                        return Err(Errors::validation(format!(
+                            "invalid KAFKA broker address '{broker}'; expected 'host:port'"
+                        )));
                     }
                 }
             }
@@ -247,7 +231,6 @@ impl KafkaSpec {
             _ => {
                 return Err(Errors::validation(
                     "KAFKA brokers list must resolve to at least one 'host:port' entry",
-                    None,
                 ));
             }
         }
@@ -258,7 +241,6 @@ impl KafkaSpec {
                     "invalid KAFKA topic '{}'; must be 1..=249 chars of [a-zA-Z0-9._-] and not '.' or '..'",
                     self.topic
                 ),
-                None,
             ));
         }
 
@@ -266,7 +248,6 @@ impl KafkaSpec {
             if !Self::has_runtime_placeholder(group_id) && group_id.trim().is_empty() {
                 return Err(Errors::validation(
                     "KAFKA groupId cannot be empty when specified",
-                    None,
                 ));
             }
         }
@@ -276,22 +257,18 @@ impl KafkaSpec {
             Some(TemplateMapString::Value(props)) => {
                 for key in props.keys() {
                     if !ALLOWED_KAFKA_CLIENT_PROPERTIES.contains(&key.as_str()) {
-                        return Err(Errors::validation(
-                            format!(
-                                "KAFKA clientProperties key '{key}' is not allowed; permitted keys: {}",
-                                ALLOWED_KAFKA_CLIENT_PROPERTIES.join(", ")
-                            ),
-                            None,
-                        ));
+                        return Err(Errors::validation(format!(
+                            "KAFKA clientProperties key '{key}' is not allowed; permitted keys: {}",
+                            ALLOWED_KAFKA_CLIENT_PROPERTIES.join(", ")
+                        )));
                     }
                 }
             }
             Some(TemplateMapString::Template(raw)) if Self::has_runtime_placeholder(raw) => {}
             Some(TemplateMapString::Template(raw)) => {
-                return Err(Errors::validation(
-                    format!("unresolved KAFKA clientProperties placeholder '{raw}'"),
-                    None,
-                ));
+                return Err(Errors::validation(format!(
+                    "unresolved KAFKA clientProperties placeholder '{raw}'"
+                )));
             }
         }
 

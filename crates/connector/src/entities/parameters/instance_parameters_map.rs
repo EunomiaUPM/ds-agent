@@ -107,7 +107,6 @@ impl InstanceParametersMapBuilder {
                         format!(
                             "Template Definition Error: Default value '{raw_val}' for param '{param_name}' is not a valid Integer."
                         ),
-                        None,
                     )
                 })?;
                 Ok(json!(parsed))
@@ -118,27 +117,24 @@ impl InstanceParametersMapBuilder {
                         format!(
                             "Template Definition Error: Default value '{raw_val}' for param '{param_name}' is not a valid Boolean."
                         ),
-                        None,
                     )
                 })?;
                 Ok(json!(parsed))
             }
             ParameterType::VecString | ParameterType::MapStringString => {
                 let parsed: serde_json::Value = serde_json::from_str(raw_val).map_err(|e| {
-                    Errors::crazy(format!("Template Definition Error: Default value '{raw_val}' for complex param '{param_name}' is not valid JSON: {e}"), None)
+                    Errors::crazy(format!("Template Definition Error: Default value '{raw_val}' for complex param '{param_name}' is not valid JSON: {e}"))
                 })?;
 
                 if matches!(param_type, ParameterType::VecString) && !parsed.is_array() {
-                    return Err(Errors::crazy(
-                        format!("Default value for '{param_name}' must be a JSON Array"),
-                        None,
-                    ));
+                    return Err(Errors::crazy(format!(
+                        "Default value for '{param_name}' must be a JSON Array"
+                    )));
                 }
                 if matches!(param_type, ParameterType::MapStringString) && !parsed.is_object() {
-                    return Err(Errors::crazy(
-                        format!("Default value for '{param_name}' must be a JSON Object"),
-                        None,
-                    ));
+                    return Err(Errors::crazy(format!(
+                        "Default value for '{param_name}' must be a JSON Object"
+                    )));
                 }
 
                 Ok(parsed)

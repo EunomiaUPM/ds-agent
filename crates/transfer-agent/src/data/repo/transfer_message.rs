@@ -83,10 +83,10 @@ impl RepoIntoErrors for TransferMessageRepoErrors {
         use ymir_core::errors::{BadFormat, Errors};
         match self {
             Self::TransferMessageNotFound => {
-                Errors::missing_resource("transfer_message", self.to_string(), None)
+                Errors::missing_resource("transfer_message", self.to_string())
             }
-            Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string(), None),
-            other => Errors::db(other.to_string(), Some(Box::new(other))),
+            Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string()),
+            other => Errors::db(other.to_string()).with_source(other),
         }
     }
 }

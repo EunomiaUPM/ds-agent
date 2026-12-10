@@ -86,7 +86,6 @@ impl TransferRpcLoader {
             Errors::format(
                 BadFormat::Received,
                 format!("agreementId is not a URN: {id}"),
-                None,
             )
         })?;
         self.ctx.ports.negotiation.get_agreement(&id).await
@@ -204,9 +203,10 @@ impl TransferRpcLoader {
         typed: TransferRpcTyped,
     ) -> Outcome<TransferRpcDomain> {
         let id = typed.process_id().unwrap_or_default().to_string();
-        let process = self.persistence.process_by_id(&id).await?.ok_or_else(|| {
-            Errors::missing_resource(id.clone(), "transfer process not found", None)
-        })?;
+        let process =
+            self.persistence.process_by_id(&id).await?.ok_or_else(|| {
+                Errors::missing_resource(id.clone(), "transfer process not found")
+            })?;
         let correlation = process.correlation().clone();
         let peer_id = correlation
             .peer_participant_id
@@ -236,7 +236,7 @@ impl TransferRpcLoader {
         let agreement_id = correlation
             .agreement_id
             .as_ref()
-            .ok_or_else(|| Errors::crazy("stored transfer process has no agreement", None))?;
+            .ok_or_else(|| Errors::crazy("stored transfer process has no agreement"))?;
         let (agreement, peer_mate) = tokio::join!(
             self.ctx.ports.negotiation.get_agreement(agreement_id),
             self.peer_mate(caller, &peer_id),

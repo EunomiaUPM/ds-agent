@@ -107,7 +107,7 @@ impl SchemaService {
     }
 
     fn bad(reason: impl Into<String>) -> Errors {
-        Errors::format(BadFormat::Received, reason.into(), None)
+        Errors::format(BadFormat::Received, reason.into())
     }
 
     /// Resources the caller sees whose own `schema` is `url`.
@@ -249,7 +249,7 @@ impl SchemaServiceTrait for SchemaService {
             .get_versions(&OwnerScope::seeing(user), id)
             .await?;
         if versions.is_empty() {
-            return Err(Errors::missing_resource(id, "schema not found", None));
+            return Err(Errors::missing_resource(id, "schema not found"));
         }
         Ok(versions.into_iter().map(|s| self.view(s)).collect())
     }
@@ -336,7 +336,7 @@ impl SchemaServiceTrait for SchemaService {
             .filter(|s| version.is_none_or(|v| s.version == v))
             .collect();
         if versions.is_empty() {
-            return Err(Errors::missing_resource(id, "schema not found", None));
+            return Err(Errors::missing_resource(id, "schema not found"));
         }
         self.ensure_unused(&versions).await?;
         repo.delete(&scope, id, version).await?;
@@ -456,7 +456,6 @@ impl SchemaServiceTrait for SchemaService {
             return Err(Errors::missing_resource(
                 format!("{id}/{version}"),
                 "schema not found",
-                None,
             ));
         }
         Ok(Self::served(&schema, &self.url(id, version)))

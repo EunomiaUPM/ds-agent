@@ -50,7 +50,6 @@ pub trait RdfProtocolTrait: Send + Sync + 'static {
             Errors::format(
                 BadFormat::Received,
                 "expanded JSON-LD is not an array of node objects",
-                None,
             )
         })?;
         let (message, node) = Self::root_message(&doc)?;
@@ -68,14 +67,12 @@ pub trait RdfProtocolTrait: Send + Sync + 'static {
             Errors::format(
                 BadFormat::Received,
                 "expanded body declares no message type",
-                None,
             )
         })?;
         if matching.next().is_some() {
             return Err(Errors::format(
                 BadFormat::Received,
                 "expanded body declares more than one message node",
-                None,
             ));
         }
         Ok(found)
@@ -130,7 +127,6 @@ impl<P: RdfProtocolTrait> RdfMessage<P> {
                     P::compact_type(&read.message),
                     P::compact_type(expected)
                 ),
-                None,
             ));
         }
         Ok(read)

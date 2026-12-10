@@ -64,9 +64,7 @@ impl PeerCatalogRouter {
     ) -> Response {
         match state.ctx.peer_catalogs().get(&user, &peer_id).await {
             Ok(Some(catalog)) => (StatusCode::OK, Json(catalog)).into_response(),
-            Ok(None) => {
-                Errors::missing_resource(peer_id, "peer catalog not found", None).into_response()
-            }
+            Ok(None) => Errors::missing_resource(peer_id, "peer catalog not found").into_response(),
             Err(e) => e.into_response(),
         }
     }

@@ -71,7 +71,7 @@ impl InboundTransition {
         state: NegotiationState,
     ) -> Outcome<NegotiationDspOutcome> {
         let NegotiationProcessSlot::New { peer_pid } = &domain.process else {
-            return Err(Errors::crazy("only a new process is opened", None));
+            return Err(Errors::crazy("only a new process is opened"));
         };
         let own_pid = format!("urn:uuid:{}", uuid::Uuid::new_v4());
         let (consumer_pid, provider_pid) = match domain.role {
@@ -119,9 +119,7 @@ impl InboundTransition {
             .offer
             .as_ref()
             .and_then(|o| o.id.clone())
-            .ok_or_else(|| {
-                Errors::crazy("an offer message without an offer passed the rules", None)
-            })?;
+            .ok_or_else(|| Errors::crazy("an offer message without an offer passed the rules"))?;
         Ok(NegotiationAttachment::Offer(OfferRecord {
             offer_id,
             content: domain.typed.offer_content().cloned().unwrap_or_default(),

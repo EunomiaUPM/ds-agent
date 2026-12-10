@@ -327,7 +327,6 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
                         instance_dto.template_name, instance_dto.template_version
                     ),
                     "connector template not found",
-                    None,
                 )
             })?;
         let mut connector_template_dto: ConnectorTemplateDto =

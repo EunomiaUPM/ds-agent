@@ -67,7 +67,7 @@ fn guarded_config_router() -> Router {
         .returning(|tok| match tok {
             Some("root-tok") => Ok(TestUsers::root()),
             Some("tenant-tok") => Ok(TestUsers::user("ana", "/admin/tenant-a")),
-            _ => Err(Errors::unauthorized("invalid token", None)),
+            _ => Err(Errors::unauthorized("invalid token")),
         });
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(validator);
     ConfigRouter::new(svc)

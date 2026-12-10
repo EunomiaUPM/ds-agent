@@ -154,13 +154,13 @@ impl HasGaiaSelfAttester for AuthCore {
     fn gaia(&self) -> Outcome<Arc<dyn GaiaSelfAttesterTrait>> {
         self.gaia
             .clone()
-            .ok_or_else(|| Errors::not_impl("Gaia-X module is not configured", None))
+            .ok_or_else(|| Errors::not_impl("Gaia-X module is not configured"))
     }
 
     fn try_issuer(&self) -> Outcome<Arc<dyn IssuerTrait>> {
         self.issuer
             .clone()
-            .ok_or_else(|| Errors::not_impl("Gaia-X issuer module is not configured", None))
+            .ok_or_else(|| Errors::not_impl("Gaia-X issuer module is not configured"))
     }
 }
 

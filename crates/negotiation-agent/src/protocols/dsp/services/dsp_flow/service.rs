@@ -99,10 +99,7 @@ impl FlowTrait for NegotiationDspFlow {
             ContractNegotiationTerminationMessage => {
                 TerminationHandler::handle(&persistence, domain).await
             }
-            other => Err(Errors::crazy(
-                format!("{other} is not an inbound message"),
-                None,
-            )),
+            other => Err(Errors::crazy(format!("{other} is not an inbound message"))),
         }
     }
 }

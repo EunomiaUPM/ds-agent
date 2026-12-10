@@ -17,6 +17,7 @@
 
 use std::sync::Arc;
 
+use crate::errors::PeerErrors;
 use async_trait::async_trait;
 use common::config::types::traits::EntityClientTrait;
 use common::routes::auth::vc_request;

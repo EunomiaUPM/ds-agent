@@ -48,7 +48,7 @@ impl OutboundTransition {
         let current = domain
             .process
             .as_ref()
-            .ok_or_else(|| Errors::crazy("a state change needs a process", None))?;
+            .ok_or_else(|| Errors::crazy("a state change needs a process"))?;
         let change = StateChange {
             target,
             code: domain.typed.body.code.clone(),

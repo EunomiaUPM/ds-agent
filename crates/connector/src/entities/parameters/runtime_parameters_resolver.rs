@@ -202,9 +202,8 @@ impl<'a> RuntimeParametersResolver<'a> {
     /// Copy of the instance with every placeholder it can resolve filled in.
     pub async fn resolve(&self) -> Outcome<ConnectorInstanceDto> {
         // Serialize once; reuse for keystore regex scan and for in-place mutation.
-        let mut value = serde_json::to_value(self.connector_instance).map_err(|e| {
-            Errors::crazy(format!("Failed to serialize connector instance: {e}"), None)
-        })?;
+        let mut value = serde_json::to_value(self.connector_instance)
+            .map_err(|e| Errors::crazy(format!("Failed to serialize connector instance: {e}")))?;
         let json = value.to_string();
 
         let (param_cache, secret_cache) = tokio::join!(
@@ -219,10 +218,9 @@ impl<'a> RuntimeParametersResolver<'a> {
             &secret_cache,
         )?;
         serde_json::from_value(value).map_err(|e| {
-            Errors::crazy(
-                format!("Failed to deserialize resolved connector instance: {e}"),
-                None,
-            )
+            Errors::crazy(format!(
+                "Failed to deserialize resolved connector instance: {e}"
+            ))
         })
     }
 
@@ -419,10 +417,9 @@ impl<'a> RuntimeParametersResolver<'a> {
                 if (raw == "." || raw == "..")
                     && Self::is_standalone_url_path_segment(template, start, end)
                 {
-                    return Err(Errors::validation(
-                        format!("Unsafe RUNTIME_JSON path segment '{raw}' in urlTemplate"),
-                        None,
-                    ));
+                    return Err(Errors::validation(format!(
+                        "Unsafe RUNTIME_JSON path segment '{raw}' in urlTemplate"
+                    )));
                 }
                 Ok(Self::percent_encode_url_component(&raw))
             }

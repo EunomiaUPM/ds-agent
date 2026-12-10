@@ -191,7 +191,7 @@ async fn gaia_certificate_notary_compliance_and_dispatcher_flows() {
     });
     d.wallet
         .expect_preview_oid4vp()
-        .returning(|_| Err(Errors::not_impl("no preview", None)));
+        .returning(|_| Err(Errors::not_impl("no preview")));
     d.wallet.expect_present_oid4vp().times(1).returning(|_, _| {
         Ok(Some(
             "openid-credential-offer://dispatcher?credential_offer={}".into(),

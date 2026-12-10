@@ -111,26 +111,24 @@ impl SsrfSafeDnsResolver {
     /// Parses and validates `raw_url` against static and DNS anti-SSRF rules.
     pub async fn ensure_url(&self, raw_url: &str) -> Outcome<Url> {
         let parsed = Url::parse(raw_url)
-            .map_err(|e| Errors::format(BadFormat::Received, format!("invalid URL: {e}"), None))?;
+            .map_err(|e| Errors::format(BadFormat::Received, format!("invalid URL: {e}")))?;
         self.ensure_parsed_url(&parsed).await?;
         Ok(parsed)
     }
 
     /// Validates an already-parsed URL against static and DNS anti-SSRF rules.
     pub async fn ensure_parsed_url(&self, parsed: &Url) -> Outcome<()> {
-        Self::validate_static_url(parsed).map_err(|e| Errors::forbidden(e.to_string(), None))?;
+        Self::validate_static_url(parsed).map_err(|e| Errors::forbidden(e.to_string()))?;
         if let Some(Host::Domain(domain)) = parsed.host() {
             self.resolve_domain(domain).await.map_err(|e| match e {
                 DnsSafetyError::ForbiddenHost(_) | DnsSafetyError::ForbiddenPrivateIp => {
-                    Errors::forbidden(e.to_string(), None)
+                    Errors::forbidden(e.to_string())
                 }
                 DnsSafetyError::ResolutionFailed => Errors::petition(
                     parsed.as_str(),
                     "DNS",
-                    None,
                     ymir_core::errors::PetitionFailure::Network,
                     e.to_string(),
-                    None,
                 ),
             })?;
         }

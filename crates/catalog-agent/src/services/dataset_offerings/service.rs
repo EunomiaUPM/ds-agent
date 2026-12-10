@@ -72,7 +72,6 @@ impl DatasetOfferingService {
                     kind.term(),
                     kind.term()
                 ),
-                None,
             ));
         }
         Ok(document)
@@ -88,7 +87,6 @@ impl DatasetOfferingService {
                 Errors::missing_resource(
                     "main",
                     format!("the connector has no main {}", kind.term()),
-                    None,
                 )
             })
     }
@@ -109,7 +107,7 @@ impl DatasetOfferingService {
             visibility: Some(dataset.owner().visibility.clone()),
             owner: Some(dataset.owner().clone()),
             odrl_offer: serde_json::from_value(offer)
-                .map_err(|e| Errors::format(BadFormat::Received, e.to_string(), None))?,
+                .map_err(|e| Errors::format(BadFormat::Received, e.to_string()))?,
             entity_id: dataset.id().clone(),
             entity_type: CatalogEntityTypes::Dataset,
             source_template_id: None,
@@ -184,7 +182,6 @@ impl DatasetOfferingServiceTrait for DatasetOfferingService {
                     return Err(Errors::format(
                         BadFormat::Received,
                         "the distribution of an offering belongs to its dataset",
-                        None,
                     ));
                 }
                 let distribution = tx_ctx

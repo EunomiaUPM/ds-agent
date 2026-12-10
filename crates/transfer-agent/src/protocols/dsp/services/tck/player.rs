@@ -57,7 +57,7 @@ impl TckPlayerTrait<TckMessage> for TransferTckPlayer {
             .hydrate_process(pid)
             .await?
             .ok_or_else(|| {
-                Errors::missing_resource(pid.to_string(), "transfer process not found", None)
+                Errors::missing_resource(pid.to_string(), "transfer process not found")
             })?;
         let body = TransferRpcBody {
             id: Some(process.id().as_urn().to_string()),

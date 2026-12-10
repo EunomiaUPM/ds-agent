@@ -18,6 +18,7 @@
 use std::sync::Arc;
 
 use super::super::PeerConnectorTrait;
+use crate::errors::PeerErrors;
 use crate::services::peer_connector::gnap::config::GnapPeerConnectorConfig;
 use crate::types::entities::ReachProvider;
 use crate::types::response::{RotationOutcome, TokenWhatResponse};

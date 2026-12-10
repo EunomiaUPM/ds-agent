@@ -86,9 +86,9 @@ impl RepoIntoErrors for NegotiationMessageRepoErrors {
         use ymir_core::errors::Errors;
         match self {
             Self::NegotiationMessageNotFound => {
-                Errors::missing_resource("negotiation_message", self.to_string(), None)
+                Errors::missing_resource("negotiation_message", self.to_string())
             }
-            other => Errors::db(other.to_string(), Some(Box::new(other))),
+            other => Errors::db(other.to_string()).with_source(other),
         }
     }
 }

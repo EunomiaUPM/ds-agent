@@ -257,7 +257,7 @@ impl ResourceService {
     }
 
     fn format_error(reason: &str) -> Errors {
-        Errors::format(BadFormat::Received, reason.to_string(), None)
+        Errors::format(BadFormat::Received, reason.to_string())
     }
 
     /// The document read as a resource of `kind`; one with no `@type` is taken as one.
@@ -371,7 +371,6 @@ impl ResourceServiceTrait for ResourceService {
                 Errors::missing_resource(
                     dataset.to_string(),
                     format!("the dataset has no distribution in format {format}"),
-                    None,
                 )
             })
     }

@@ -46,7 +46,7 @@ impl OauthTokenValidatorTrait for TestValidator {
                 Map::new(),
             ))
         } else {
-            Err(Errors::unauthorized("invalid token", None))
+            Err(Errors::unauthorized("invalid token"))
         }
     }
 }
@@ -94,7 +94,7 @@ async fn rpc_well_known_requires_oauth_and_forwards_caller_user_info() {
         .withf(|user, id| {
             user.id() == "alice" && user.role().as_str() == "/admin/org-a" && id == "did:web:peer"
         })
-        .returning(|_, id| Err(Errors::missing_resource(id, "not visible", None)));
+        .returning(|_, id| Err(Errors::missing_resource(id, "not visible")));
 
     let app =
         WellKnownRoot::get_well_known_router(&cfg, Some(Arc::new(mates)), Arc::new(TestValidator))

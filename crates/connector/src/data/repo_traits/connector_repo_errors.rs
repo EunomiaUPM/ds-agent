@@ -72,9 +72,9 @@ impl RepoIntoErrors for ConnectorTemplateRepoErrors {
     fn into_errors(self) -> Errors {
         match self {
             Self::TemplateNotFound => {
-                Errors::missing_resource("connector_template", self.to_string(), None)
+                Errors::missing_resource("connector_template", self.to_string())
             }
-            other => Errors::db(other.to_string(), Some(Box::new(other))),
+            other => Errors::db(other.to_string()).with_source(other),
         }
     }
 }
@@ -83,10 +83,10 @@ impl RepoIntoErrors for ConnectorInstanceRepoErrors {
     fn into_errors(self) -> Errors {
         match self {
             Self::InstanceNotFound => {
-                Errors::missing_resource("connector_instance", self.to_string(), None)
+                Errors::missing_resource("connector_instance", self.to_string())
             }
-            Self::ErrorCreatingTemplateByDuplication(msg) => Errors::conflict(msg, None),
-            other => Errors::db(other.to_string(), Some(Box::new(other))),
+            Self::ErrorCreatingTemplateByDuplication(msg) => Errors::conflict(msg),
+            other => Errors::db(other.to_string()).with_source(other),
         }
     }
 }
@@ -95,9 +95,9 @@ impl RepoIntoErrors for ConnectorDistroRelationRepoErrors {
     fn into_errors(self) -> Errors {
         match self {
             Self::RelationNotFound => {
-                Errors::missing_resource("connector_distro_relation", self.to_string(), None)
+                Errors::missing_resource("connector_distro_relation", self.to_string())
             }
-            other => Errors::db(other.to_string(), Some(Box::new(other))),
+            other => Errors::db(other.to_string()).with_source(other),
         }
     }
 }

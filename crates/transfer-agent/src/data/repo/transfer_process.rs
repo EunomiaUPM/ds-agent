@@ -92,11 +92,11 @@ impl RepoIntoErrors for TransferProcessRepoErrors {
         use ymir_core::errors::{BadFormat, Errors};
         match self {
             Self::TransferProcessNotFound => {
-                Errors::missing_resource("transfer_process", self.to_string(), None)
+                Errors::missing_resource("transfer_process", self.to_string())
             }
-            Self::VersionConflict => Errors::conflict(self.to_string(), None),
-            Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string(), None),
-            other => Errors::db(other.to_string(), Some(Box::new(other))),
+            Self::VersionConflict => Errors::conflict(self.to_string()),
+            Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string()),
+            other => Errors::db(other.to_string()).with_source(other),
         }
     }
 }

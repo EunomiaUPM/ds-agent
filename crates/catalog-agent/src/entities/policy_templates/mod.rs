@@ -191,10 +191,10 @@ impl PolicyTemplateDto {
         given: &HashMap<String, Value>,
     ) -> Outcome<HashMap<String, Value>> {
         if let Some(unknown) = given.keys().find(|k| !self.parameters.contains_key(*k)) {
-            return Err(Errors::validation(
-                format!("{} has no parameter '{unknown}'", self.reference()),
-                None,
-            ));
+            return Err(Errors::validation(format!(
+                "{} has no parameter '{unknown}'",
+                self.reference()
+            )));
         }
         let mut values = HashMap::with_capacity(self.parameters.len());
         for (name, definition) in &self.parameters {
@@ -202,22 +202,22 @@ impl PolicyTemplateDto {
                 (Some(value), _) => value.clone(),
                 (None, Some(default)) => default.to_json(),
                 (None, None) => {
-                    return Err(Errors::validation(
-                        format!("{} needs a value for '{name}'", self.reference()),
-                        None,
-                    ))
+                    return Err(Errors::validation(format!(
+                        "{} needs a value for '{name}'",
+                        self.reference()
+                    )))
                 }
             };
             let typed: ParameterValue = serde_json::from_value(value.clone()).map_err(|_| {
-                Errors::validation(
-                    format!("'{name}' of {} cannot be {value}", self.reference()),
-                    None,
-                )
+                Errors::validation(format!(
+                    "'{name}' of {} cannot be {value}",
+                    self.reference()
+                ))
             })?;
             ValidatorFactory::get_validator(definition.data_type)
                 .validate(&typed, &definition.restrictions)
                 .map_err(|e| {
-                    Errors::validation(format!("'{name}' of {}: {e}", self.reference()), None)
+                    Errors::validation(format!("'{name}' of {}: {e}", self.reference()))
                 })?;
             values.insert(name.clone(), value);
         }
@@ -230,7 +230,7 @@ impl NewPolicyTemplateDto {
     pub fn stored_content(&self) -> Outcome<Value> {
         match self.kind {
             PolicyTemplateKind::Policy => JsonLd::<OdrlPolicyInfo>::untag(self.content.clone())
-                .map_err(|e| Errors::validation(format!("content: {e}"), None)),
+                .map_err(|e| Errors::validation(format!("content: {e}"))),
             _ => Ok(self.content.clone()),
         }
     }

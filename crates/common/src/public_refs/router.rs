@@ -74,11 +74,7 @@ impl PublicRefsRouter {
     /// The first resolver's document; the same 404 whether the URN is unknown or not public.
     pub async fn resolve(&self, urn: &str, query: &PublicQuery) -> Outcome<PublicDocument> {
         let parsed = Urn::from_str(urn).map_err(|e| {
-            Errors::format(
-                BadFormat::Received,
-                format!("{urn} is not a URN"),
-                Some(Box::new(e)),
-            )
+            Errors::format(BadFormat::Received, format!("{urn} is not a URN")).with_source(e)
         })?;
         for resolver in self.resolvers.iter() {
             if let Some(document) = resolver.resolve(&parsed, query).await? {
@@ -87,10 +83,6 @@ impl PublicRefsRouter {
                     .with_canonical(self.canonical(&parsed)));
             }
         }
-        Err(Errors::missing_resource(
-            urn,
-            "public reference not found",
-            None,
-        ))
+        Err(Errors::missing_resource(urn, "public reference not found"))
     }
 }

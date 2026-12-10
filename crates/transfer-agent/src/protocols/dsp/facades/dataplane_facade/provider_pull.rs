@@ -50,7 +50,7 @@ impl DataPlaneStrategy for ProviderPullStrategy {
         let TransferContextConnectorRole::ProviderHavingConnector(connector_instance) =
             &ctx.connector_instance
         else {
-            return Err(Errors::crazy("Connector instance should be defined", None));
+            return Err(Errors::crazy("Connector instance should be defined"));
         };
         let cmd = DataplaneCommand::SetInit(DataplaneInitCommandTypes::AsProvider {
             transfer_process_id: id,
@@ -76,10 +76,7 @@ impl DataPlaneStrategy for ProviderPullStrategy {
         if let DataplaneCommandResponse::OkWithAddress(address) = res {
             Ok(Some(address.into()))
         } else {
-            Err(Errors::crazy(
-                "Data address instance should be defined",
-                None,
-            ))
+            Err(Errors::crazy("Data address instance should be defined"))
         }
     }
 
@@ -92,7 +89,6 @@ impl DataPlaneStrategy for ProviderPullStrategy {
         if !ctx.is_restart && ctx.resolved_data_address.is_none() {
             return Err(Errors::crazy(
                 "Dataplane_address required for provider pull start_post",
-                None,
             ));
         }
         mgr.execute_command(DataplaneCommand::SetStarted(ctx.continuation()))

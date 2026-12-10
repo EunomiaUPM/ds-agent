@@ -51,7 +51,7 @@ impl RequestHandler {
         mut domain: TransferDspDomain,
     ) -> Outcome<TransferDspOutcome> {
         let TransferContextProcessSlot::New { consumer_pid } = &domain.process else {
-            return Err(Errors::crazy("a request opens a new process", None));
+            return Err(Errors::crazy("a request opens a new process"));
         };
         let consumer_pid = consumer_pid.clone();
         let provider_pid = format!("urn:uuid:{}", uuid::Uuid::new_v4());

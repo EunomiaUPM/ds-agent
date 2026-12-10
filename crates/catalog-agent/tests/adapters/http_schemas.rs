@@ -76,7 +76,7 @@ async fn public_version_errors() {
     let mut service = MockSchemaServiceTrait::new();
     service
         .expect_published()
-        .returning(|id, _| Err(Errors::missing_resource(id, "schema not found", None)));
+        .returning(|id, _| Err(Errors::missing_resource(id, "schema not found")));
     let router = PublicSchemaRouter::new(TestContext::new().schemas(service).build()).router();
 
     let bad = router

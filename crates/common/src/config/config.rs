@@ -107,16 +107,15 @@ impl ApplicationConfig {
         if missing.is_empty() {
             Ok(())
         } else {
-            Err(Errors::parse(
-                format!("config file lacks sections: {}", missing.join(", ")),
-                None,
-            ))
+            Err(Errors::parse(format!(
+                "config file lacks sections: {}",
+                missing.join(", ")
+            )))
         }
     }
 
     fn section<'a, T>(section: Option<&'a T>, name: &str) -> Outcome<&'a T> {
-        section
-            .ok_or_else(|| Errors::parse(format!("config file lacks the `{name}` section"), None))
+        section.ok_or_else(|| Errors::parse(format!("config file lacks the `{name}` section")))
     }
 
     /// Reads, expands `${VAR}` / `${VAR:-default}` / `${VAR:?error}` placeholders, and parses the YAML file.
@@ -138,7 +137,7 @@ impl ApplicationConfig {
     {
         let expanded = Self::expand_env_vars_with(raw, lookup)?;
         serde_norway::from_str(&expanded)
-            .map_err(|e| Errors::parse("Unable to parse config file", Some(Box::new(e))))
+            .map_err(|e| Errors::parse("Unable to parse config file").with_source(e))
     }
 
     /// Expands `${UPPER_VAR}`, `${UPPER_VAR:-default}`, and `${UPPER_VAR:?reason}` outside `#` comments.
@@ -181,17 +180,15 @@ impl ApplicationConfig {
                             match (val, op) {
                                 (Some(v), _) => out.push_str(&v),
                                 (None, Some((true, msg))) => {
-                                    return Err(Errors::parse(
-                                        format!("missing required env var `{var}`: {msg}"),
-                                        None,
-                                    ));
+                                    return Err(Errors::parse(format!(
+                                        "missing required env var `{var}`: {msg}"
+                                    )));
                                 }
                                 (None, Some((false, def))) => out.push_str(def),
                                 (None, None) => {
-                                    return Err(Errors::parse(
-                                        format!("missing required env var `{var}`"),
-                                        None,
-                                    ));
+                                    return Err(Errors::parse(format!(
+                                        "missing required env var `{var}`"
+                                    )));
                                 }
                             }
                             i += 2 + rel_end + 1;

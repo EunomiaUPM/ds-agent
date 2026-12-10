@@ -184,7 +184,7 @@ async fn failed_policy_rolls_back_unit_of_work_without_side_effects() {
     offer_repo
         .expect_insert()
         .times(1)
-        .returning(|_, _| Err(Errors::db("offer table failure", None)));
+        .returning(|_, _| Err(Errors::db("offer table failure")));
 
     let cache = MockCatalogCacheTrait::new();
     let auth_registry = MockRegistryFacadeTrait::new();

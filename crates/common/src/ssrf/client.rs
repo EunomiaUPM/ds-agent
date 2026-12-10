@@ -121,7 +121,7 @@ impl SsrfSafeClient {
     ) -> Outcome<String> {
         let bytes = self.get_bytes_bounded(url, headers, max_bytes).await?;
         String::from_utf8(bytes)
-            .map_err(|e| Errors::parse("Response body is not valid UTF-8", Some(Box::new(e))))
+            .map_err(|e| Errors::parse("Response body is not valid UTF-8").with_source(e))
     }
 
     /// Performs a `GET` and parses JSON after reading at most `max_bytes` from the response body.
@@ -133,7 +133,7 @@ impl SsrfSafeClient {
     ) -> Outcome<T> {
         let bytes = self.get_bytes_bounded(url, headers, max_bytes).await?;
         serde_json::from_slice(&bytes)
-            .map_err(|e| Errors::parse("Failed to deserialize JSON response", Some(Box::new(e))))
+            .map_err(|e| Errors::parse("Failed to deserialize JSON response").with_source(e))
     }
 
     async fn get_bytes_bounded(
@@ -150,18 +150,16 @@ impl SsrfSafeClient {
             return Err(Errors::petition(
                 url,
                 "GET",
-                Some(status),
                 PetitionFailure::HttpStatus(status),
                 format!("HTTP {status}"),
-                None,
-            ));
+            )
+            .with_http_code(status));
         }
         if let Some(len) = response.content_length() {
             if len > max_bytes as u64 {
                 return Err(Errors::format(
                     BadFormat::Received,
                     format!("response exceeds maximum allowed size of {max_bytes} bytes"),
-                    None,
                 ));
             }
         }
@@ -172,17 +170,15 @@ impl SsrfSafeClient {
                 Errors::petition(
                     url,
                     "GET",
-                    None,
                     PetitionFailure::Network,
                     "Error reading response stream",
-                    Some(Box::new(e)),
                 )
+                .with_source(e)
             })?;
             if buf.len().saturating_add(chunk.len()) > max_bytes {
                 return Err(Errors::format(
                     BadFormat::Received,
                     format!("response exceeds maximum allowed size of {max_bytes} bytes"),
-                    None,
                 ));
             }
             buf.extend_from_slice(&chunk);
@@ -192,12 +188,11 @@ impl SsrfSafeClient {
 
     async fn check_target(&self, method: &Method, url: &str) -> Outcome<()> {
         let parsed = Url::parse(url)
-            .map_err(|e| Errors::format(BadFormat::Received, format!("invalid URL: {e}"), None))?;
+            .map_err(|e| Errors::format(BadFormat::Received, format!("invalid URL: {e}")))?;
         if !matches!(parsed.scheme(), "http" | "https") || parsed.host().is_none() {
             return Err(Errors::format(
                 BadFormat::Received,
                 "only absolute http and https URLs are allowed",
-                None,
             ));
         }
         if !self.allow_private_egress {
@@ -205,14 +200,9 @@ impl SsrfSafeClient {
                 .ensure_parsed_url(&parsed)
                 .await
                 .map_err(|e| match e {
-                    Errors::PetitionError { reason, .. } => Errors::petition(
-                        url,
-                        method.as_str(),
-                        None,
-                        PetitionFailure::Network,
-                        reason,
-                        None,
-                    ),
+                    Errors::PetitionError { reason, .. } => {
+                        Errors::petition(url, method.as_str(), PetitionFailure::Network, reason)
+                    }
                     other => other,
                 })?;
         }
@@ -239,7 +229,7 @@ impl ClientTrait for SsrfSafeClient {
             HttpBody::Bytes(bytes) => req.body(bytes),
             HttpBody::Form(pairs) => {
                 let encoded = serde_urlencoded::to_string(&pairs)
-                    .map_err(|e| Errors::parse("Unable to encode form body", Some(Box::new(e))))?;
+                    .map_err(|e| Errors::parse("Unable to encode form body").with_source(e))?;
                 req.header(
                     reqwest::header::CONTENT_TYPE,
                     "application/x-www-form-urlencoded",
@@ -252,11 +242,11 @@ impl ClientTrait for SsrfSafeClient {
             Errors::petition(
                 url,
                 method.as_str(),
-                e.status(),
                 PetitionFailure::Network,
                 e.to_string(),
-                Some(Box::new(e)),
             )
+            .with_http_code_opt(e.status())
+            .with_source(e)
         })?;
         if response.status().is_server_error() {
             let status = response.status();
@@ -264,11 +254,10 @@ impl ClientTrait for SsrfSafeClient {
             return Err(Errors::petition(
                 url,
                 method.as_str(),
-                Some(status),
                 PetitionFailure::HttpStatus(status),
                 text,
-                None,
-            ));
+            )
+            .with_http_code(status));
         }
         Ok(response)
     }
@@ -296,11 +285,11 @@ impl ClientTrait for SsrfSafeClient {
             Errors::petition(
                 url,
                 method.as_str(),
-                e.status(),
                 PetitionFailure::Network,
                 e.to_string(),
-                Some(Box::new(e)),
             )
+            .with_http_code_opt(e.status())
+            .with_source(e)
         })
     }
 }

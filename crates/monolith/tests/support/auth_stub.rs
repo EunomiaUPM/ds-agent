@@ -107,11 +107,7 @@ impl MatesFacadeTrait for StubAuth {
         } else if mate_id == self.me.participant_id {
             Ok(self.me.clone())
         } else {
-            Err(Errors::missing_resource(
-                mate_id,
-                "unknown participant",
-                None,
-            ))
+            Err(Errors::missing_resource(mate_id, "unknown participant"))
         }
     }
 
@@ -156,7 +152,7 @@ impl GrantsFacadeTrait for StubAuth {
                 visibility: Visibility::Public,
             })
         } else {
-            Err(Errors::unauthorized("unknown peer token", None))
+            Err(Errors::unauthorized("unknown peer token"))
         }
     }
 
@@ -174,11 +170,7 @@ impl GrantsFacadeTrait for StubAuth {
         if participant_id == self.peer.participant_id {
             Ok(PeerToken::Ready(self.outbound_token.clone()))
         } else {
-            Err(Errors::missing_resource(
-                participant_id,
-                "unknown peer",
-                None,
-            ))
+            Err(Errors::missing_resource(participant_id, "unknown peer"))
         }
     }
 
@@ -230,7 +222,7 @@ impl OauthTokenValidatorTrait for OwnerValidator {
                 "/admin/orgB".parse().expect("valid role"),
                 serde_json::Map::new(),
             )),
-            _ => Err(Errors::unauthorized("invalid token", None)),
+            _ => Err(Errors::unauthorized("invalid token")),
         }
     }
 }

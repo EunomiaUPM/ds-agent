@@ -50,10 +50,9 @@ impl FromStr for NegotiationState {
             "VERIFIED" => Ok(Self::VERIFIED),
             "FINALIZED" => Ok(Self::FINALIZED),
             "TERMINATED" => Ok(Self::TERMINATED),
-            _ => Err(Errors::parse(
-                format!("negotiation state not recognized: {s}"),
-                None,
-            )),
+            _ => Err(Errors::parse(format!(
+                "negotiation state not recognized: {s}"
+            ))),
         }
     }
 }

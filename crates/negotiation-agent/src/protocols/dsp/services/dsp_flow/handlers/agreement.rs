@@ -71,6 +71,6 @@ impl AgreementHandler {
 
     fn urn(value: Option<&str>, field: &str) -> Outcome<Urn> {
         Urn::from_str(value.unwrap_or_default())
-            .map_err(|_| Errors::format(BadFormat::Received, format!("{field} is not a URN"), None))
+            .map_err(|_| Errors::format(BadFormat::Received, format!("{field} is not a URN")))
     }
 }

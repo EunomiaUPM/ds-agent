@@ -47,7 +47,7 @@ async fn admin_reads_through_the_repository() {
     let mut repo = MockKeystoreConfigRepo::new();
     repo.expect_get_config()
         .times(1)
-        .returning(|| Err(Errors::crazy("vault unreachable", None)));
+        .returning(|| Err(Errors::crazy("vault unreachable")));
     let svc = ConfigStoreImpl::new(Arc::new(repo));
 
     let err = svc

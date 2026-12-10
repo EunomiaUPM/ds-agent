@@ -224,7 +224,7 @@ impl FlowTrait for FlakyApplyFlow {
     async fn apply(&self, _: &FlowCx<'_, ()>, facts: Facts, _: Option<Value>) -> Outcome<Reply> {
         let attempt = self.attempts.fetch_add(1, Ordering::SeqCst) + 1;
         if attempt == 1 {
-            return Err(ymir_core::errors::Errors::db("transient db error", None));
+            return Err(ymir_core::errors::Errors::db("transient db error"));
         }
         Ok(Reply {
             key: facts.key,

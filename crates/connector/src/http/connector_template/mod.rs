@@ -125,11 +125,8 @@ impl ConnectorTemplateRouter {
         {
             Ok(Some(template)) => (StatusCode::OK, Json(JsonLd(template))).into_response(),
             Ok(None) => {
-                let err = ymir_core::errors::Errors::missing_resource(
-                    "template",
-                    "Template not found",
-                    None,
-                );
+                let err =
+                    ymir_core::errors::Errors::missing_resource("template", "Template not found");
                 err.into_response()
             }
             Err(err) => err.into_response(),

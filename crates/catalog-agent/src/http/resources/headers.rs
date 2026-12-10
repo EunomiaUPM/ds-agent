@@ -21,10 +21,10 @@
 use axum::http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use ymir_data::paginated_spec::Paginated;
 use serde_json::json;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::participants::Visibility;
+use ymir_data::paginated_spec::Paginated;
 
 use crate::entities::admin_document::AdminDocument;
 use crate::entities::resource::CatalogResource;
@@ -49,7 +49,10 @@ impl AdminHeaders {
         serde_json::from_value(json!(text)).map(Some).map_err(|_| {
             Errors::format(
                 BadFormat::Received,
-                format!("{} must be Private, Anonymous or Public, not {text}", Self::VISIBILITY),
+                format!(
+                    "{} must be Private, Anonymous or Public, not {text}",
+                    Self::VISIBILITY
+                ),
             )
         })
     }
@@ -65,7 +68,10 @@ impl AdminHeaders {
         }
         let bare = text.trim_start_matches("W/").trim_matches('"');
         bare.parse::<i64>().map(Some).map_err(|_| {
-            Errors::format(BadFormat::Received, format!("If-Match {text} names no version"))
+            Errors::format(
+                BadFormat::Received,
+                format!("If-Match {text} names no version"),
+            )
         })
     }
 
@@ -76,9 +82,21 @@ impl AdminHeaders {
         Self::json_ld(headers);
         let owner = resource.owner();
         Self::set(headers, header::ETAG, &resource.etag());
-        Self::set(headers, HeaderName::from_static(Self::VISIBILITY), Self::visibility_name(&owner.visibility));
-        Self::set(headers, HeaderName::from_static(Self::OWNER), &owner.user_id);
-        Self::set(headers, HeaderName::from_static(Self::OWNER_ROLE), &owner.role.to_string());
+        Self::set(
+            headers,
+            HeaderName::from_static(Self::VISIBILITY),
+            Self::visibility_name(&owner.visibility),
+        );
+        Self::set(
+            headers,
+            HeaderName::from_static(Self::OWNER),
+            &owner.user_id,
+        );
+        Self::set(
+            headers,
+            HeaderName::from_static(Self::OWNER_ROLE),
+            &owner.role.to_string(),
+        );
         response
     }
 
@@ -94,11 +112,19 @@ impl AdminHeaders {
         let mut response = Self::graph(&page.items);
         let headers = response.headers_mut();
         if let Some(total) = page.total {
-            Self::set(headers, HeaderName::from_static(Self::TOTAL), &total.to_string());
+            Self::set(
+                headers,
+                HeaderName::from_static(Self::TOTAL),
+                &total.to_string(),
+            );
         }
         if let Some(cursor) = &page.next_cursor {
             Self::set(headers, HeaderName::from_static(Self::NEXT_CURSOR), cursor);
-            Self::set(headers, header::LINK, &format!("<?cursor={cursor}>; rel=\"next\""));
+            Self::set(
+                headers,
+                header::LINK,
+                &format!("<?cursor={cursor}>; rel=\"next\""),
+            );
         }
         response
     }
@@ -112,7 +138,10 @@ impl AdminHeaders {
     }
 
     fn json_ld(headers: &mut HeaderMap) {
-        headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(Self::JSON_LD));
+        headers.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static(Self::JSON_LD),
+        );
     }
 
     fn set(headers: &mut HeaderMap, name: HeaderName, value: &str) {

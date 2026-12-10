@@ -22,10 +22,9 @@ use std::sync::Arc;
 use crate::core::AuthCore;
 use crate::modules::ParticipantModule;
 use ymir_config::types::EventNodeIdentity;
-use ymir_module_loader::seeders::{BootPhase, BootSeeder};
-use ymir_core::errors::{Errors, Outcome};
-use ymir_wallet_client::WalletModuleTrait;
+use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::UserInfo;
+use ymir_module_loader::seeders::{BootPhase, BootSeeder};
 
 /// Links the agent's own wallet as a participant when the auth plane does not know it yet.
 #[derive(Clone)]
@@ -57,14 +56,7 @@ impl BootSeeder for SelfParticipantOnboarder {
 
     async fn seed(&self) -> Outcome<()> {
         let user = UserInfo::system();
-        let participant = match self.core.get_myself(&user).await {
-            Ok(participant) => participant,
-            Err(Errors::MissingResourceError { .. }) => {
-                self.core.link().await?;
-                self.core.get_myself(&user).await?
-            }
-            Err(e) => return Err(e),
-        };
+        let participant = self.core.get_myself(&user).await?;
         self.node_identity
             .set_participant_id(Some(participant.participant_id.clone()));
         tracing::info!(

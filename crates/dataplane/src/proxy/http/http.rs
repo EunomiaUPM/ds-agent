@@ -19,6 +19,7 @@
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::transfer_event::{LogLevel, NewTransferEvent};
+use crate::engine::dataplane_drivers::authentication::OAuthTokenRefresher;
 use crate::engine::dataplane_drivers::proxy::http::HttpProxyDriver;
 use crate::engine::dataplane_manager::dataplane_proxy::{
     DataplaneProxyEgress, DataplaneProxyIngress,
@@ -35,8 +36,6 @@ use crate::proxy::tracker::{DeliveryTracker, ReserveOutcome};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::setup::DataplaneEvents;
 use crate::signals::{DataplaneSignal, DataplaneSignalSender};
-use events::schemas::dataspace::PolicyDecisionOutcome;
-use events::{EventSinkTrait, NoopEventSink};
 use axum::body::{to_bytes, Body, Bytes};
 use axum::extract::{FromRef, Path, Request, State};
 use axum::http::header::{AUTHORIZATION, CONTENT_LENGTH, TRANSFER_ENCODING};
@@ -47,7 +46,9 @@ use axum::{Json, Router};
 use chrono::{DateTime, FixedOffset};
 use common::routes::dataplane as routes;
 use connector::{KeystoreLookup, TransferLifetime};
-use futures_util::Stream;
+use events::schemas::dataspace::PolicyDecisionOutcome;
+use events::{EventSinkTrait, NoopEventSink};
+use futures_util::{Stream, StreamExt};
 use hyper::Method;
 use reqwest::redirect::Policy as RedirectPolicy;
 use serde_json::{json, Value};
@@ -57,21 +58,23 @@ use std::str::FromStr;
 use std::sync::{Arc, RwLock};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tracing::{debug, error};
 use url::{Host, Url};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_oauth::OwnedTrait;
 use ymir_core::types::http::{Response as UpstreamResponse, StreamBody};
 use ymir_core::types::oauth::UserInfo;
 use ymir_core::utils::get_urn_from_string;
+use ymir_oauth::OwnedTrait;
 
 /// Maximum request body we buffer before forwarding upstream (2 MiB).
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
+/// Maximum upstream 4xx/5xx error body logged before truncation (64 KiB).
+const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 /// Cap on establishing the upstream TCP connection.
 const UPSTREAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-/// Cap on the whole upstream request/response exchange.
+/// Cap on receiving upstream response headers (body streaming continues past this once headers arrive).
 const UPSTREAM_TIMEOUT: Duration = Duration::from_secs(30);
 /// Maximum idle connections and in-flight requests on the data proxy client pool.
 const PROXY_CLIENT_CONCURRENCY: usize = 256;
@@ -108,6 +111,7 @@ enum ProxyError {
     DataplaneNotFound,
     DataplaneLookupFailed,
     NotStarted(TransferState),
+    ForbiddenIngress,
     MissingIngressAuth,
     InvalidIngressAuth,
     InvalidEgressConfig,
@@ -135,6 +139,10 @@ impl IntoResponse for ProxyError {
             ProxyError::NotStarted(state) => (
                 StatusCode::FORBIDDEN,
                 format!("Transfer is not STARTED (current: {state:?})"),
+            ),
+            ProxyError::ForbiddenIngress => (
+                StatusCode::FORBIDDEN,
+                "dataplane transfer does not expose an HTTP ingress".to_string(),
             ),
             ProxyError::MissingIngressAuth => (
                 StatusCode::UNAUTHORIZED,
@@ -175,7 +183,30 @@ impl IntoResponse for ProxyError {
 struct OutboundRequest {
     method: Method,
     headers: HeaderMap,
-    body: StreamBody,
+    body_bytes: Bytes,
+}
+
+struct ProxyBulkheadPermits {
+    _host: OwnedSemaphorePermit,
+    _global: OwnedSemaphorePermit,
+}
+
+struct ProxyUpstreamResponse {
+    response: UpstreamResponse,
+    permits: ProxyBulkheadPermits,
+}
+
+struct PermitBoundStream<S> {
+    inner: S,
+    _permits: ProxyBulkheadPermits,
+}
+
+impl<S: Stream + Unpin> Stream for PermitBoundStream<S> {
+    type Item = S::Item;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        Pin::new(&mut self.inner).poll_next(cx)
+    }
 }
 
 /// Dedicated `reqwest::Client` wrapper with global/per-host concurrency limits and IP-pinned DNS.
@@ -197,7 +228,7 @@ impl ProxyHttpClient {
             .tcp_nodelay(true)
             .tcp_keepalive(PROXY_TCP_KEEPALIVE)
             .connect_timeout(UPSTREAM_CONNECT_TIMEOUT)
-            .timeout(UPSTREAM_TIMEOUT)
+            .read_timeout(UPSTREAM_TIMEOUT)
             .danger_accept_invalid_certs(accept_invalid_certs);
 
         if !allow_private_egress {
@@ -207,7 +238,9 @@ impl ProxyHttpClient {
         }
 
         Self {
-            client: builder.build().expect("Failed to build proxy reqwest client"),
+            client: builder
+                .build()
+                .expect("Failed to build proxy reqwest client"),
             global_limiter: Arc::new(Semaphore::new(PROXY_CLIENT_CONCURRENCY)),
             host_limiters: RwLock::new(HashMap::new()),
         }
@@ -266,28 +299,52 @@ impl ProxyHttpClient {
         headers: HeaderMap,
         body: StreamBody,
         credentials: &ResolvedAuthCredentials,
-    ) -> Outcome<UpstreamResponse> {
+    ) -> Outcome<ProxyUpstreamResponse> {
         let host_sem = self.host_semaphore(&Self::authority_key(target_url));
-        // Acquire per-host permit before global permit so one slow host cannot starve others.
-        let _host_permit = host_sem
-            .acquire()
+        // Acquire per-host permit before global permit so one slow host cannot starve others,
+        // and retain both owned permits until the response body stream reaches EOF.
+        let host_permit = host_sem
+            .acquire_owned()
             .await
             .map_err(|_| Errors::crazy("Proxy per-host semaphore closed"))?;
-        let _global_permit = self
+        let global_permit = self
             .global_limiter
-            .acquire()
+            .clone()
+            .acquire_owned()
             .await
             .map_err(|_| Errors::crazy("Proxy global semaphore closed"))?;
-        HttpProxyDriver::forward_owned_reqwest(
-            &self.client,
-            method,
-            target_url,
-            headers,
-            body,
-            credentials,
+        let method_label = method.as_str().to_string();
+        let response = tokio::time::timeout(
+            UPSTREAM_TIMEOUT,
+            HttpProxyDriver::forward_owned_reqwest(
+                &self.client,
+                method,
+                target_url,
+                headers,
+                body,
+                credentials,
+            ),
         )
         .await
+        .map_err(|_| crate::errors::DataplaneError::ProxyRequestFailed {
+            method: method_label,
+            url: HttpDataProxy::redact_url(target_url),
+            reason: "timed out waiting for upstream response headers".to_string(),
+        })??;
+        Ok(ProxyUpstreamResponse {
+            response,
+            permits: ProxyBulkheadPermits {
+                _host: host_permit,
+                _global: global_permit,
+            },
+        })
     }
+}
+
+#[derive(Clone)]
+enum IngressAuthPolicy {
+    RequireToken { scheme: String, token: String },
+    Forbidden,
 }
 
 struct CompiledRoute {
@@ -295,7 +352,7 @@ struct CompiledRoute {
     raw_ingress: Value,
     raw_egress: Value,
     raw_flow_control: Option<Value>,
-    ingress_auth: Option<(String, String)>,
+    ingress_auth: IngressAuthPolicy,
     ingress_label: &'static str,
     delivery_policy: DeliveryPolicy,
     runtime: Option<DataplaneRuntime>,
@@ -343,7 +400,7 @@ impl CachedCredentials {
         } = &self.credentials
         {
             let now = u64::try_from(chrono::Utc::now().timestamp().max(0)).unwrap_or(0);
-            return *exp > now.saturating_add(5);
+            return *exp > now.saturating_add(30);
         }
         true
     }
@@ -389,11 +446,19 @@ impl ProxyCaches {
                 let scheme = token_type
                     .filter(|s| !s.is_empty())
                     .unwrap_or_else(|| "Bearer".to_string());
-                ("HttpListener", Some((scheme, expected)))
+                (
+                    "HttpListener",
+                    IngressAuthPolicy::RequireToken {
+                        scheme,
+                        token: expected,
+                    },
+                )
             }
-            Some(DataplaneProxyIngress::HttpListener { .. }) => ("HttpListener", None),
-            Some(DataplaneProxyIngress::NoOp) => ("NoOp", None),
-            None => ("Unknown", None),
+            Some(DataplaneProxyIngress::HttpListener { .. }) => {
+                ("HttpListener", IngressAuthPolicy::Forbidden)
+            }
+            Some(DataplaneProxyIngress::NoOp) => ("NoOp", IngressAuthPolicy::Forbidden),
+            None => ("Unknown", IngressAuthPolicy::Forbidden),
         };
         let runtime = dp
             .inner
@@ -449,6 +514,15 @@ impl ProxyCaches {
                     cached_at: Instant::now(),
                 },
             );
+        }
+    }
+
+    fn invalidate(&self, dataplane_id: &str) {
+        if let Ok(mut guard) = self.routes.write() {
+            guard.remove(dataplane_id);
+        }
+        if let Ok(mut guard) = self.creds.write() {
+            guard.remove(dataplane_id);
         }
     }
 }
@@ -593,6 +667,7 @@ pub struct HttpDataProxy {
     dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
     repo: Arc<dyn DataplaneRepoTrait>,
     keystore: Option<Arc<dyn KeystoreLookup>>,
+    oauth_refresher: Option<Arc<OAuthTokenRefresher>>,
     accept_invalid_certs: bool,
     allow_private_egress: bool,
     signals: DataplaneSignalSender,
@@ -623,6 +698,7 @@ impl HttpDataProxy {
             dataplane_service,
             repo,
             keystore: None,
+            oauth_refresher: None,
             accept_invalid_certs: false,
             allow_private_egress: false,
             signals: DataplaneSignalSender::noop(),
@@ -644,6 +720,12 @@ impl HttpDataProxy {
     /// Attaches the keystore used to resolve vaulted credentials when proxying.
     pub fn with_keystore(mut self, keystore: Arc<dyn KeystoreLookup>) -> Self {
         self.keystore = Some(keystore);
+        self
+    }
+
+    /// Attaches the live OAuth2 singleflight token refresher for `(Provider, Pull)` transfers.
+    pub fn with_oauth_refresher(mut self, refresher: Arc<OAuthTokenRefresher>) -> Self {
+        self.oauth_refresher = Some(refresher);
         self
     }
 
@@ -749,11 +831,9 @@ impl HttpDataProxy {
         // Capture the query string before the body consumes the request.
         let req_method = req.method().clone();
         let raw_query = req.uri().query().map(str::to_owned);
-        if let Err(err) = Self::verify_ingress_auth(
-            route.ingress_auth.as_ref(),
-            req.headers(),
-            raw_query.as_deref(),
-        ) {
+        if let Err(err) =
+            Self::verify_ingress_auth(&route.ingress_auth, req.headers(), raw_query.as_deref())
+        {
             let status_code = match err {
                 ProxyError::MissingIngressAuth => 401,
                 _ => 403,
@@ -866,6 +946,22 @@ impl HttpDataProxy {
 
         let target = match Self::build_target_url(egress, path, clean_query.as_deref()) {
             Ok(target) => target,
+            Err(err @ ProxyError::ForbiddenTarget(reason)) => {
+                if is_provider_finite {
+                    self.tracker.release_finite_slot(&dataplane.inner.id).await;
+                }
+                self.record_rejection_event(
+                    &dataplane,
+                    data_plane_id,
+                    path,
+                    &outbound.method,
+                    403,
+                    None,
+                    reason,
+                )
+                .await;
+                return Err(err);
+            }
             Err(err) => {
                 self.emit_failed(
                     &dataplane,
@@ -960,11 +1056,12 @@ impl HttpDataProxy {
             }
         };
         let credentials = self
-            .resolve_credentials_cached(&dataplane, egress, &route)
+            .resolve_credentials_cached(&urn, &dataplane, egress, &route)
             .await;
 
         Ok(self
             .forward_and_log(
+                &urn,
                 &dataplane,
                 data_plane_id,
                 path,
@@ -1021,17 +1118,19 @@ impl HttpDataProxy {
         Ok(dataplane)
     }
 
-    /// Enforces per-transfer ingress capability authentication when the transfer's
-    /// `HttpListener` defines a non-empty token. Accepts either an `Authorization`
-    /// header (`<token_type> <token>`, defaulting to `Bearer`) or an `ingress_token`
-    /// query parameter (used by backend webhook callbacks).
+    /// Enforces fail-closed per-transfer ingress authentication. Transfers with `NoOp` ingress
+    /// (such as Kafka relays), malformed ingress configs, or missing tokens are rejected with 403.
     fn verify_ingress_auth(
-        ingress_auth: Option<&(String, String)>,
+        ingress_auth: &IngressAuthPolicy,
         headers: &HeaderMap,
         raw_query: Option<&str>,
     ) -> Result<(), ProxyError> {
-        let Some((expected_scheme, expected)) = ingress_auth else {
-            return Ok(());
+        let IngressAuthPolicy::RequireToken {
+            scheme: expected_scheme,
+            token: expected,
+        } = ingress_auth
+        else {
+            return Err(ProxyError::ForbiddenIngress);
         };
 
         if let Some(raw_header) = headers.get(AUTHORIZATION) {
@@ -1107,22 +1206,45 @@ impl HttpDataProxy {
                 Method::GET | Method::HEAD | Method::DELETE | Method::OPTIONS
             ) && !has_content_length
                 && !has_transfer_encoding);
-        let body = if bodyless {
-            StreamBody::from(Bytes::new())
+        let body_bytes = if bodyless {
+            Bytes::new()
         } else {
-            let bytes = to_bytes(body, MAX_BODY_BYTES)
+            to_bytes(body, MAX_BODY_BYTES)
                 .await
-                .map_err(|_| ProxyError::BodyTooLarge)?;
-            StreamBody::from(bytes)
+                .map_err(|_| ProxyError::BodyTooLarge)?
         };
         Ok(OutboundRequest {
             method: parts.method,
             headers: parts.headers,
-            body,
+            body_bytes,
         })
     }
 
-    /// Builds the upstream URL: egress base path + optional wildcard path + query.
+    fn has_path_traversal(raw_path: &str) -> bool {
+        if raw_path.contains('\\') || raw_path.contains('\0') {
+            return true;
+        }
+        for segment in raw_path.split('/') {
+            if segment == ".." {
+                return true;
+            }
+            if let Ok(decoded) = urlencoding::decode(segment) {
+                if decoded == ".."
+                    || decoded.contains('\\')
+                    || decoded.contains('\0')
+                    || decoded.split('/').any(|s| s == "..")
+                {
+                    return true;
+                }
+            } else {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Builds the upstream URL: egress base path + optional wildcard path (inserted before any
+    /// base query string) + merged query parameters, rejecting `..` path traversal segments.
     fn build_target_url(
         egress: &DataplaneProxyEgress,
         path: Option<&str>,
@@ -1131,22 +1253,48 @@ impl HttpDataProxy {
         let DataplaneProxyEgress::HttpProxy { path: base, .. } = egress else {
             return Err(ProxyError::UnsupportedEgress);
         };
-        let mut url = base.clone();
-
-        // Join the wildcard segment, guarding against missing/double slashes.
         if let Some(p) = path {
-            if !url.ends_with('/') {
-                url.push('/');
+            if Self::has_path_traversal(p) {
+                return Err(ProxyError::ForbiddenTarget(
+                    "path traversal segment '..' is not allowed",
+                ));
             }
-            url.push_str(p);
         }
 
-        // Preserve the cleaned query string.
-        if let Some(q) = query {
-            if !q.is_empty() {
-                url.push(if url.contains('?') { '&' } else { '?' });
-                url.push_str(q);
+        let base_no_frag = base.split('#').next().unwrap_or(base);
+        let (base_path, base_query) = match base_no_frag.split_once('?') {
+            Some((p, q)) => (p, Some(q).filter(|s| !s.is_empty())),
+            None => (base_no_frag, None),
+        };
+
+        let mut url = base_path.to_string();
+        if let Some(p) = path.filter(|s| !s.is_empty()) {
+            let trimmed = p.trim_start_matches('/');
+            if !trimmed.is_empty() {
+                if !url.ends_with('/') {
+                    url.push('/');
+                }
+                url.push_str(trimmed);
             }
+        }
+
+        let clean_incoming = query.filter(|s| !s.is_empty());
+        match (base_query, clean_incoming) {
+            (Some(bq), Some(iq)) => {
+                url.push('?');
+                url.push_str(bq);
+                url.push('&');
+                url.push_str(iq);
+            }
+            (Some(bq), None) => {
+                url.push('?');
+                url.push_str(bq);
+            }
+            (None, Some(iq)) => {
+                url.push('?');
+                url.push_str(iq);
+            }
+            (None, None) => {}
         }
         Ok(url)
     }
@@ -1210,6 +1358,7 @@ impl HttpDataProxy {
 
     async fn resolve_credentials_cached(
         &self,
+        urn: &Urn,
         dataplane: &DataplaneTransferDto,
         egress: &DataplaneProxyEgress,
         route: &CompiledRoute,
@@ -1218,7 +1367,7 @@ impl HttpDataProxy {
             return cached;
         }
         let resolved = self
-            .resolve_credentials(dataplane, egress, route.runtime.clone())
+            .resolve_credentials(urn, dataplane, egress, route.runtime.clone())
             .await;
         self.caches.put_credentials(dataplane, resolved.clone());
         resolved
@@ -1233,6 +1382,7 @@ impl HttpDataProxy {
     /// preventing provider backend credentials from ever leaking to a consumer sink.
     async fn resolve_credentials(
         &self,
+        urn: &Urn,
         dataplane: &DataplaneTransferDto,
         egress: &DataplaneProxyEgress,
         runtime: Option<DataplaneRuntime>,
@@ -1247,15 +1397,38 @@ impl HttpDataProxy {
         // Resolve vaulted placeholders when a keystore is configured.
         let runtime = match (runtime, &self.keystore) {
             (Some(rt), Some(lookup)) => Some(
-                RuntimeSecretVault::resolve_with_lookup(rt, lookup, &dataplane.inner.user_id)
-                    .await,
+                RuntimeSecretVault::resolve_with_lookup(rt, lookup, &dataplane.inner.user_id).await,
             ),
             (rt, _) => rt,
         };
 
-        let auth = runtime
+        let mut auth = runtime
             .map(|rt| rt.auth)
             .unwrap_or(ResolvedAuthCredentials::NoAuth);
+
+        if OAuthTokenRefresher::needs_proactive_refresh(&auth) {
+            if let Some(refresher) = &self.oauth_refresher {
+                let stale = match &auth {
+                    ResolvedAuthCredentials::OAuth2 { access_token, .. } => {
+                        Some(access_token.as_str())
+                    }
+                    _ => None,
+                };
+                match refresher.refresh(urn, stale, false).await {
+                    Ok(fresh) => {
+                        self.caches.invalidate(&dataplane.inner.id);
+                        auth = fresh;
+                    }
+                    Err(e) => {
+                        tracing::warn!(
+                            dataplane_id = %dataplane.inner.id,
+                            error = %e,
+                            "Proactive OAuth2 token refresh failed; proceeding with current token"
+                        );
+                    }
+                }
+            }
+        }
 
         match auth {
             ResolvedAuthCredentials::NoAuth => Self::egress_credentials(egress),
@@ -1290,6 +1463,7 @@ impl HttpDataProxy {
     #[allow(clippy::too_many_arguments)]
     async fn forward_and_log(
         &self,
+        urn: &Urn,
         dataplane: &DataplaneTransferDto,
         data_plane_id: &str,
         path: Option<&str>,
@@ -1302,8 +1476,9 @@ impl HttpDataProxy {
         policy: DeliveryPolicy,
         is_provider_finite: bool,
     ) -> Response {
+        let mut active_creds = credentials.clone();
         let auth_preview = if tracing::enabled!(tracing::Level::DEBUG) {
-            Some(Self::preview_auth(credentials))
+            Some(Self::preview_auth(&active_creds))
         } else {
             None
         };
@@ -1357,16 +1532,52 @@ impl HttpDataProxy {
 
         let started = Instant::now();
         let method = outbound.method;
-        let response = self
+        let body_bytes = outbound.body_bytes;
+        let retry_headers = headers.clone();
+        let mut response = self
             .client
             .forward(
                 method.clone(),
                 target,
                 headers,
-                outbound.body,
-                credentials,
+                StreamBody::from(body_bytes.clone()),
+                &active_creds,
             )
             .await;
+
+        let can_refresh_on_401 = dataplane.inner.role == TransferRole::Provider
+            && dataplane.inner.interaction_mode == InteractionMode::Pull
+            && matches!(
+                &response,
+                Ok(up) if up.response.status() == StatusCode::UNAUTHORIZED
+            );
+        if can_refresh_on_401 {
+            if let (
+                Some(refresher),
+                ResolvedAuthCredentials::OAuth2 {
+                    access_token: stale,
+                    ..
+                },
+            ) = (&self.oauth_refresher, &active_creds)
+            {
+                if let Ok(fresh) = refresher.refresh(urn, Some(stale.as_str()), true).await {
+                    self.caches.invalidate(&dataplane.inner.id);
+                    self.caches.put_credentials(dataplane, fresh.clone());
+                    active_creds = fresh;
+                    response = self
+                        .client
+                        .forward(
+                            method.clone(),
+                            target,
+                            retry_headers,
+                            StreamBody::from(body_bytes),
+                            &active_creds,
+                        )
+                        .await;
+                }
+            }
+        }
+
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
 
         self.record_event(
@@ -1383,9 +1594,11 @@ impl HttpDataProxy {
         .await;
 
         let auth_preview = auth_preview.unwrap_or_else(|| {
-            if matches!(&response, Ok(r) if r.status().is_client_error() || r.status().is_server_error())
-            {
-                Self::preview_auth(credentials)
+            if matches!(
+                &response,
+                Ok(r) if r.response.status().is_client_error() || r.response.status().is_server_error()
+            ) {
+                Self::preview_auth(&active_creds)
             } else {
                 String::new()
             }
@@ -1424,16 +1637,19 @@ impl HttpDataProxy {
         egress_type: &'static str,
         safe_target: &str,
         method: &Method,
-        response: &Outcome<UpstreamResponse>,
+        response: &Outcome<ProxyUpstreamResponse>,
         duration_ms: u64,
     ) {
         let role = &dataplane.inner.role;
         let mode = &dataplane.inner.interaction_mode;
-        let status = response.as_ref().map(|r| r.status().as_u16()).unwrap_or(0);
-        let allowed = matches!(response, Ok(r) if r.status().as_u16() < 400);
+        let status = response
+            .as_ref()
+            .map(|r| r.response.status().as_u16())
+            .unwrap_or(0);
+        let allowed = matches!(response, Ok(r) if r.response.status().as_u16() < 400);
         let denial_reason = match response {
-            Ok(r) if r.status().as_u16() >= 400 => {
-                Some(format!("upstream HTTP {}", r.status().as_u16()))
+            Ok(r) if r.response.status().as_u16() >= 400 => {
+                Some(format!("upstream HTTP {}", r.response.status().as_u16()))
             }
             Err(e) => Some(e.reason().to_string()),
             _ => None,
@@ -1511,7 +1727,8 @@ impl HttpDataProxy {
             })),
         };
 
-        self.persist_transfer_event(event, "rejection transfer").await;
+        self.persist_transfer_event(event, "rejection transfer")
+            .await;
     }
 
     async fn persist_transfer_event(&self, event: NewTransferEvent, label: &'static str) {
@@ -1529,6 +1746,32 @@ impl HttpDataProxy {
         }
     }
 
+    async fn read_bounded_error_body(res: UpstreamResponse) -> String {
+        let mut buf = Vec::new();
+        let mut stream = res.bytes_stream();
+        let mut truncated = false;
+        while let Some(chunk) = stream.next().await {
+            let Ok(bytes) = chunk else {
+                if buf.is_empty() {
+                    return "<unreadable>".to_string();
+                }
+                break;
+            };
+            let remaining = MAX_ERROR_BODY_BYTES.saturating_sub(buf.len());
+            if bytes.len() > remaining {
+                buf.extend_from_slice(&bytes[..remaining]);
+                truncated = true;
+                break;
+            }
+            buf.extend_from_slice(&bytes);
+        }
+        let mut text = String::from_utf8_lossy(&buf).into_owned();
+        if truncated {
+            text.push_str("... [truncated]");
+        }
+        text
+    }
+
     /// Evaluates control-plane signaling (`Completed` / `Failed` with `maxRetries`) and maps
     /// the upstream result to the client HTTP response, masking upstream error bodies.
     #[allow(clippy::too_many_arguments)]
@@ -1537,7 +1780,7 @@ impl HttpDataProxy {
         dataplane: &DataplaneTransferDto,
         policy: DeliveryPolicy,
         is_provider_finite: bool,
-        result: Outcome<UpstreamResponse>,
+        result: Outcome<ProxyUpstreamResponse>,
         method: &Method,
         safe_target: &str,
         auth_preview: &str,
@@ -1548,31 +1791,28 @@ impl HttpDataProxy {
         let keystore_present = self.keystore.is_some();
 
         match result {
-            Ok(res) if res.status().is_client_error() => {
+            Ok(up) if up.response.status().is_client_error() => {
+                let ProxyUpstreamResponse {
+                    response: res,
+                    permits: _permits,
+                } = up;
                 let status = res.status();
-                let body_text = res
-                    .text()
-                    .await
-                    .unwrap_or_else(|_| "<unreadable>".to_string());
+                let body_text = Self::read_bounded_error_body(res).await;
                 error!(
                     "Upstream {} {} -> {} | sent=[{}] keystore={} | body: {}",
                     method, safe_target, status, auth_preview, keystore_present, body_text
                 );
-                self.classify_upstream_client_error(
-                    dataplane,
-                    policy,
-                    is_provider_finite,
-                    status,
-                )
-                .await;
+                self.classify_upstream_client_error(dataplane, policy, is_provider_finite, status)
+                    .await;
                 (status, Json(json!({"error": "upstream error"}))).into_response()
             }
-            Ok(res) if res.status().is_server_error() => {
+            Ok(up) if up.response.status().is_server_error() => {
+                let ProxyUpstreamResponse {
+                    response: res,
+                    permits: _permits,
+                } = up;
                 let status = res.status();
-                let body_text = res
-                    .text()
-                    .await
-                    .unwrap_or_else(|_| "<unreadable>".to_string());
+                let body_text = Self::read_bounded_error_body(res).await;
                 error!(
                     "Upstream {} {} -> {} | sent=[{}] keystore={} | body: {}",
                     method, safe_target, status, auth_preview, keystore_present, body_text
@@ -1592,12 +1832,12 @@ impl HttpDataProxy {
                 }
                 (status, Json(json!({"error": "upstream error"}))).into_response()
             }
-            Ok(res) => {
+            Ok(up) => {
                 if is_provider_finite {
                     match (role, mode) {
                         (TransferRole::Provider, InteractionMode::Pull) => {
                             // Keep transient-failure count intact until the finite body reaches EOF.
-                            return self.relay_finite_pull_response(dataplane, policy, res);
+                            return self.relay_finite_pull_response(dataplane, policy, up);
                         }
                         (TransferRole::Provider, InteractionMode::Push) => {
                             self.tracker.record_success(dp_id).await;
@@ -1623,7 +1863,7 @@ impl HttpDataProxy {
                 } else {
                     self.tracker.record_success(dp_id).await;
                 }
-                Self::relay_response(res)
+                Self::relay_response(up)
             }
             Err(e) => {
                 error!("Proxy forward failed {} {}: {:?}", method, safe_target, e);
@@ -1729,10 +1969,11 @@ impl HttpDataProxy {
         &self,
         dataplane: &DataplaneTransferDto,
         policy: DeliveryPolicy,
-        upstream: UpstreamResponse,
+        upstream: ProxyUpstreamResponse,
     ) -> Response {
-        let status = upstream.status();
-        let headers = upstream.headers().clone();
+        let ProxyUpstreamResponse { response, permits } = upstream;
+        let status = response.status();
+        let headers = response.headers().clone();
         let expected_bytes = if status == StatusCode::NO_CONTENT {
             Some(0)
         } else {
@@ -1741,8 +1982,12 @@ impl HttpDataProxy {
                 .and_then(|v| v.to_str().ok())
                 .and_then(|s| s.trim().parse::<u64>().ok())
         };
+        let permit_stream = PermitBoundStream {
+            inner: Box::pin(response.bytes_stream()),
+            _permits: permits,
+        };
         let mut wrapped = SignalOnEofStream {
-            inner: Box::pin(upstream.bytes_stream()),
+            inner: Box::pin(permit_stream),
             dataplane_id: dataplane.inner.id.clone(),
             transfer_process_id: Urn::from_str(&dataplane.inner.transfer_process_id).ok(),
             max_retries: policy.max_retries,
@@ -1768,10 +2013,14 @@ impl HttpDataProxy {
 
     /// Streams the upstream response back to the client, dropping hop-by-hop
     /// headers that must not be relayed end-to-end (RFC 7230 §6.1).
-    fn relay_response(upstream: UpstreamResponse) -> Response {
-        let status = upstream.status();
-        let headers = upstream.headers().clone();
-        let body = Body::from_stream(upstream.bytes_stream());
+    fn relay_response(upstream: ProxyUpstreamResponse) -> Response {
+        let ProxyUpstreamResponse { response, permits } = upstream;
+        let status = response.status();
+        let headers = response.headers().clone();
+        let body = Body::from_stream(PermitBoundStream {
+            inner: Box::pin(response.bytes_stream()),
+            _permits: permits,
+        });
 
         let mut response = Response::builder().status(status);
         if let Some(out_headers) = response.headers_mut() {
@@ -1790,7 +2039,7 @@ impl HttpDataProxy {
             {
                 continue;
             }
-            dst.insert(key, value.clone());
+            dst.append(key.clone(), value.clone());
         }
     }
 
@@ -1836,7 +2085,10 @@ impl HttpDataProxy {
         if parsed.password().is_some() {
             let _ = parsed.set_password(Some("[REDACTED]"));
         }
-        if parsed.query().is_some() && parsed.query_pairs().any(|(k, _)| Self::is_sensitive_key(&k))
+        if parsed.query().is_some()
+            && parsed
+                .query_pairs()
+                .any(|(k, _)| Self::is_sensitive_key(&k))
         {
             let redacted: Vec<(String, String)> = parsed
                 .query_pairs()

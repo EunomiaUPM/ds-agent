@@ -21,11 +21,11 @@ use common::config::ApplicationConfig;
 use common::public_refs::PublicRefsModule;
 use common::well_known::WellKnownModule;
 use sea_orm_migration::MigrationTrait;
-use ymir_module_loader::seeders::{BootSeeder, RedisCacheFlush};
 use ymir_boot::BootstrapServiceTrait;
 use ymir_config::traits::CommonConfigTrait;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::seeders::{BootSeeder, RedisCacheFlush};
 use ymir_module_loader::service_composer::ServiceComposer;
 
 use crate::setup::composition::MonolithModule;
@@ -57,6 +57,7 @@ impl BootstrapServiceTrait for CoreBoot {
             .register(WellKnownModule::new(
                 config.common(),
                 Some(ports.mates.clone()),
+                root.validator.clone(),
             )?))
     }
 

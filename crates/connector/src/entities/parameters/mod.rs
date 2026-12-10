@@ -125,6 +125,7 @@ pub enum TemplateMapString {
 pub enum FoundParameterType {
     String,
     VecString,
+    VecStringElement,
     MapString,
 }
 

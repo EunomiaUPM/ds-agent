@@ -20,22 +20,22 @@ use crate::modules::SentPresentationModule;
 use crate::services::{HasCallback, HasEventSink, HasRepo, HasVcRequester};
 use crate::types::entities::ReachAuthority;
 use crate::types::events::AuthEvents;
-use events::schemas::identity::VerificationAction;
 use crate::types::response::{ResolvedPresentation, VcWhatResponse};
 use async_trait::async_trait;
 use chrono::Utc;
+use events::schemas::identity::VerificationAction;
 use serde_json::{json, Value};
-use ymir_data::entities::sent::{grant, interaction, verification};
 use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::{UserInfo, UserTrait};
+use ymir_data::entities::sent::{grant, interaction, verification};
+use ymir_data::listing::{GrantSort, VcRequestListFilter};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
-use ymir_wallet_client::HasWallet;
 use ymir_gnap::grant_request::GrantKind;
 use ymir_gnap::grant_response::GrantResponse;
 use ymir_gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus};
-use ymir_data::listing::{GrantSort, VcRequestListFilter};
-use ymir_core::types::oauth::{UserInfo, UserTrait};
 use ymir_oid4vc::verification::VerificationStatus;
 use ymir_wallet_client::types::{OidcUri, PresentationChoice};
+use ymir_wallet_client::HasWallet;
 
 /// Requesting credentials from an authority through GNAP, then OID4VCI or OID4VP.
 ///
@@ -44,8 +44,15 @@ use ymir_wallet_client::types::{OidcUri, PresentationChoice};
 /// on it.
 #[async_trait]
 pub trait VcRequesterModule:
-    HasVcRequester + HasRepo + HasCallback + HasWallet + HasEventSink + SentPresentationModule
-    + Send + Sync + 'static
+    HasVcRequester
+    + HasRepo
+    + HasCallback
+    + HasWallet
+    + HasEventSink
+    + SentPresentationModule
+    + Send
+    + Sync
+    + 'static
 {
     // ==========================================================================================
     // VC requests: queries
@@ -108,8 +115,16 @@ pub trait VcRequesterModule:
         user.ensure_sees(&grant.user_id, &grant.role, &grant.visibility, id)?;
         let (interaction, verification) = if user.reaches(&grant.user_id, &grant.role) {
             (
-                self.repo().sent_interaction().get_latest_by_grant(id).await.ok(),
-                self.repo().sent_verification().get_latest_by_grant(id).await.ok(),
+                self.repo()
+                    .sent_interaction()
+                    .get_latest_by_grant(id)
+                    .await
+                    .ok(),
+                self.repo()
+                    .sent_verification()
+                    .get_latest_by_grant(id)
+                    .await
+                    .ok(),
             )
         } else {
             (None, None)
@@ -168,11 +183,16 @@ pub trait VcRequesterModule:
     /// Answers the pending presentation request of request `id` through the wallet, if `user`
     /// reaches the request (the verification shares its id).
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn process_oid4vp(&self, user: &UserInfo, id: &str, payload: OidcUri) -> Outcome<verification::Model> {
+    async fn process_oid4vp(
+        &self,
+        user: &UserInfo,
+        id: &str,
+        payload: OidcUri,
+    ) -> Outcome<verification::Model> {
         let grant = self.get_vc_request(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
         let verification = self.pending_at(&grant, &payload.uri).await?;
-        self.manage_oid4vp(verification, &payload.uri).await
+        self.manage_oid4vp(&grant, verification, &payload.uri).await
     }
 
     /// The pending presentation request of request `id`, unanswered: who asks for it, checked
@@ -226,7 +246,11 @@ pub trait VcRequesterModule:
     /// Checks the callback, sends the GNAP continuation and follows its answer.
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn req_vc_continuation(&self, id: &str, payload: ApprovedCallbackBody) -> Outcome<()> {
-        let mut interaction = self.repo().sent_interaction().get_latest_by_grant(id).await?;
+        let mut interaction = self
+            .repo()
+            .sent_interaction()
+            .get_latest_by_grant(id)
+            .await?;
         let grant = self.repo().sent_grant().get_by_id(id).await?;
         self.callback().apply_callback(&mut interaction, &payload);
 
@@ -306,19 +330,32 @@ pub trait VcRequesterModule:
         let verification = self.repo().sent_verification().create(verification).await?;
 
         if grant.auto {
-            self.manage_oid4vp(verification, uri).await.map(|_| ())
+            self.manage_oid4vp(grant, verification, uri)
+                .await
+                .map(|_| ())
         } else {
             Ok(())
         }
     }
 
-    /// Presents through the wallet and records whether it was verified.
+    /// Verifies authority authenticity before presenting through the wallet.
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn manage_oid4vp(
         &self,
+        grant: &grant::Model,
         mut verification: verification::Model,
         uri: &str,
     ) -> Outcome<verification::Model> {
+        let checked = self.check_presentation(grant, uri).await?;
+        if checked.verifier.blocks() {
+            let reason = "The presentation request is not the counterpart's";
+            verification.status = VerificationStatus::Failed;
+            verification.reason = Some(reason.to_string());
+            verification.ended_at = Some(Utc::now());
+            let verification = self.repo().sent_verification().update(verification).await?;
+            self.vc_presented_event(&verification).await;
+            return Err(Errors::security(reason));
+        }
         match self.wallet().process_oid4vp(uri).await {
             Ok(_) => verification.status = VerificationStatus::Verified,
             Err(e) => {
@@ -348,18 +385,24 @@ pub trait VcRequesterModule:
     }
 
     async fn vc_presented_event(&self, verification: &verification::Model) {
-        let grant = match self.repo().sent_grant().get_by_id(&verification.grant_id).await {
+        let grant = match self
+            .repo()
+            .sent_grant()
+            .get_by_id(&verification.grant_id)
+            .await
+        {
             Ok(grant) => grant,
             Err(e) => {
                 tracing::warn!("No request for presentation {}: {e}", verification.id);
                 return;
             }
         };
-        let action = if verification.status == ymir_oid4vc::verification::VerificationStatus::Verified {
-            VerificationAction::Verified
-        } else {
-            VerificationAction::Failed
-        };
+        let action =
+            if verification.status == ymir_oid4vc::verification::VerificationStatus::Verified {
+                VerificationAction::Verified
+            } else {
+                VerificationAction::Failed
+            };
         AuthEvents::sent_verification(self.event_sink().as_ref(), &grant, verification, action)
             .await;
     }

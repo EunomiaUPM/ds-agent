@@ -256,17 +256,94 @@ async fn commit_hooks_only_run_on_commit() {
     assert_eq!(hits.load(Ordering::SeqCst), 1);
 }
 
-/// Missing resources map to 404 and parse errors to 400; anything else is a 500.
+/// Missing resources map to 404, conflicts to 409, and parse errors to 400; anything else is a 500.
 #[test]
 fn ymir_errors_map_to_flow_errors() {
     let missing: FlowError =
         ymir_core::errors::Errors::missing_resource("x", "process not found").into();
     assert_eq!(missing.status(), 404);
+    let conflict: FlowError = ymir_core::errors::Errors::conflict("stale version").into();
+    assert_eq!(conflict.status(), 409);
     let parse: FlowError = ymir_core::errors::Errors::parse("bad").into();
     assert_eq!(parse.status(), 400);
     let db: FlowError = ymir_core::errors::Errors::db("down").into();
     assert_eq!(db.status(), 500);
     assert_eq!(db.reasons(), vec!["internal error"]);
+}
+
+struct CountingUowFactory {
+    begins: Arc<AtomicUsize>,
+}
+
+#[async_trait::async_trait]
+impl UnitOfWorkFactoryTrait for CountingUowFactory {
+    async fn begin(&self) -> Outcome<UnitOfWork> {
+        self.begins.fetch_add(1, Ordering::SeqCst);
+        Ok(UnitOfWork::autocommit())
+    }
+}
+
+struct OrderCheckingFlow {
+    uow_begins: Arc<AtomicUsize>,
+    fail_send: bool,
+}
+
+#[async_trait::async_trait]
+impl FlowTrait for OrderCheckingFlow {
+    type Key = ();
+    type Caller = ();
+    type Input = u32;
+    type Facts = u32;
+    type Output = u32;
+
+    fn key(&self, _: &u32) {}
+
+    async fn load(&self, cx: &FlowCx<'_, ()>, input: u32) -> Outcome<u32> {
+        assert_eq!(self.uow_begins.load(Ordering::SeqCst), 0);
+        assert!(cx.uow.executor().is_none());
+        Ok(input)
+    }
+
+    async fn send(&self, cx: &FlowCx<'_, ()>, _: &u32) -> Outcome<Option<Value>> {
+        assert_eq!(self.uow_begins.load(Ordering::SeqCst), 0);
+        assert!(cx.uow.executor().is_none());
+        if self.fail_send {
+            return Err(ymir_core::errors::Errors::crazy("peer timeout"));
+        }
+        Ok(None)
+    }
+
+    async fn apply(&self, _: &FlowCx<'_, ()>, facts: u32, _: Option<Value>) -> Outcome<u32> {
+        assert_eq!(self.uow_begins.load(Ordering::SeqCst), 1);
+        Ok(facts + 1)
+    }
+}
+
+/// The unit of work opens strictly around `apply`, never during `load` or `send`.
+#[tokio::test]
+async fn unit_of_work_opens_only_for_apply_after_send() {
+    let begins = Arc::new(AtomicUsize::new(0));
+    let uow = Arc::new(CountingUowFactory {
+        begins: begins.clone(),
+    });
+    let ok_flow = Arc::new(OrderCheckingFlow {
+        uow_begins: begins.clone(),
+        fail_send: false,
+    });
+    let ok_runner =
+        FlowRunner::builder(ok_flow, uow.clone(), rules(|_| true), rules(|_| true)).build();
+    assert_eq!(ok_runner.run(&(), 10).await.unwrap(), 11);
+    assert_eq!(begins.load(Ordering::SeqCst), 1);
+
+    begins.store(0, Ordering::SeqCst);
+    let failing_flow = Arc::new(OrderCheckingFlow {
+        uow_begins: begins.clone(),
+        fail_send: true,
+    });
+    let fail_runner =
+        FlowRunner::builder(failing_flow, uow, rules(|_| true), rules(|_| true)).build();
+    assert!(fail_runner.run(&(), 10).await.is_err());
+    assert_eq!(begins.load(Ordering::SeqCst), 0);
 }
 
 /// A peer's refusal is reported as a 502 that carries what the peer answered.
@@ -277,7 +354,8 @@ fn peer_failures_map_to_bad_gateway() {
         "POST",
         ymir_core::errors::PetitionFailure::HttpStatus(axum::http::StatusCode::BAD_REQUEST),
         "code: is required",
-    ).with_http_code(axum::http::StatusCode::BAD_REQUEST);
+    )
+    .with_http_code(axum::http::StatusCode::BAD_REQUEST);
     let err: FlowError = refused.into();
     assert_eq!(err.status(), 502);
     assert_eq!(err.reasons(), vec!["peer answered 400: code: is required"]);

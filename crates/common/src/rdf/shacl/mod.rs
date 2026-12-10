@@ -110,7 +110,10 @@ impl ShapeSet {
         let mut results = Vec::new();
         for group in &selected {
             let mut validation = GraphValidation::new(Graph::from(
-                store.as_ref().expect("non-empty selection builds store").clone(),
+                store
+                    .as_ref()
+                    .expect("non-empty selection builds store")
+                    .clone(),
             ));
             let report = validation
                 .validate(
@@ -118,9 +121,7 @@ impl ShapeSet {
                     &ShaclValidationMode::Native,
                     &ShaclConfig::new(),
                 )
-                .map_err(|e| {
-                    Errors::crazy(format!("SHACL validation ({}): {e}", group.name))
-                })?;
+                .map_err(|e| Errors::crazy(format!("SHACL validation ({}): {e}", group.name)))?;
             results.extend(
                 report
                     .results()

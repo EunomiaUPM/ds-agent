@@ -22,25 +22,36 @@ use std::sync::Arc;
 use urn::{Urn, UrnBuilder};
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{ErrorReason, Errors, Outcome};
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use ymir_core::types::oauth::UserInfo;
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
-use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::{Owner, OwnerScope};
 
 use crate::entities::commands::NewOdrlOfferCommand;
 use crate::entities::filters::OdrlPolicyFilter;
 use crate::entities::odrl_offer::OdrlOffer;
-use crate::services::odrl_policies::views::OdrlPolicyView;
 use crate::services::odrl_policies::OdrlPolicyServiceTrait;
-use crate::setup::context::AppContext;
+use crate::setup::context::{AppContext, CtxRef};
 
 pub struct OdrlPolicyService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl OdrlPolicyService {
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     fn mint() -> Urn {
@@ -50,8 +61,9 @@ impl OdrlPolicyService {
     }
 
     async fn emit_deleted(&self, offer: &OdrlOffer) {
+        let ctx = self.ctx();
         crate::setup::CatalogEvents::odrl_offer(
-            self.ctx.events.as_ref(),
+            ctx.events.as_ref(),
             offer,
             events::schemas::dataspace::ResourceAction::Deleted,
             None,
@@ -73,7 +85,7 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
         filter.validate()?;
         let page = page.clamped();
         let scope = OwnerScope::seeing(user);
-        let repo = self.ctx.repos.odrl_offer_repo();
+        let repo = self.ctx().repos.odrl_offer_repo();
         let items = repo.get_page(&scope, filter, &page, sort).await?;
         let total = repo.count(&scope, filter).await?;
         Ok(Paginated::from_page(items, &page, Some(total), |o| {
@@ -83,7 +95,7 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn batch(&self, user: &UserInfo, ids: &[Urn]) -> Outcome<Vec<OdrlOffer>> {
-        self.ctx
+        self.ctx()
             .repos
             .odrl_offer_repo()
             .get_batch(&OwnerScope::seeing(user), ids)
@@ -92,7 +104,7 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn by_entities(&self, user: &UserInfo, entities: &[Urn]) -> Outcome<Vec<OdrlOffer>> {
-        self.ctx
+        self.ctx()
             .repos
             .odrl_offer_repo()
             .get_by_entities(&OwnerScope::seeing(user), entities)
@@ -101,7 +113,7 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn get(&self, user: &UserInfo, id: &Urn) -> Outcome<OdrlOffer> {
-        self.ctx
+        self.ctx()
             .repos
             .odrl_offer_repo()
             .get_by_id(&OwnerScope::seeing(user), id)
@@ -111,8 +123,8 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn create(&self, user: &UserInfo, command: &NewOdrlOfferCommand) -> Outcome<OdrlOffer> {
-        let target = self
-            .ctx
+        let ctx = self.ctx();
+        let target = ctx
             .repos
             .resource_repo()
             .get_by_id(&OwnerScope::seeing(user), &command.entity_id)
@@ -142,15 +154,16 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
             description: command.description.clone(),
             composition: command.composition.clone(),
         };
-        let stored = self
-            .ctx
+        let stored = ctx
             .repos
             .odrl_offer_repo()
             .insert(&offer, &command.references)
             .await?;
-        self.ctx.cache.invalidate().await;
+        if !ctx.defer_side_effects {
+            ctx.cache.invalidate().await;
+        }
         crate::setup::CatalogEvents::odrl_offer(
-            self.ctx.events.as_ref(),
+            ctx.events.as_ref(),
             &stored,
             events::schemas::dataspace::ResourceAction::Created,
             Some(events::EventActor::human(user)),
@@ -161,26 +174,30 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn delete(&self, user: &UserInfo, id: &Urn) -> Outcome<()> {
-        let deleted = self
-            .ctx
+        let ctx = self.ctx();
+        let deleted = ctx
             .repos
             .odrl_offer_repo()
             .delete(&OwnerScope::acting(user), id)
             .await?;
-        self.ctx.cache.invalidate().await;
+        if !ctx.defer_side_effects {
+            ctx.cache.invalidate().await;
+        }
         self.emit_deleted(&deleted).await;
         Ok(())
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn delete_by_entity(&self, user: &UserInfo, entity: &Urn) -> Outcome<()> {
-        let deleted = self
-            .ctx
+        let ctx = self.ctx();
+        let deleted = ctx
             .repos
             .odrl_offer_repo()
             .delete_by_entity(&OwnerScope::acting(user), entity)
             .await?;
-        self.ctx.cache.invalidate().await;
+        if !ctx.defer_side_effects {
+            ctx.cache.invalidate().await;
+        }
         for offer in &deleted {
             self.emit_deleted(offer).await;
         }

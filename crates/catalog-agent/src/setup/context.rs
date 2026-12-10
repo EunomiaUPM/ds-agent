@@ -18,9 +18,13 @@
 //! What every catalog module uses: config, repos, events, cache, ports, the profile registry and
 //! the services built on them.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, Weak};
 
 use common::config::services::CatalogConfig;
+use common::db::{
+    AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,
+    SeaOrmUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait,
+};
 use events::EventSinkTrait;
 use ymir_module_loader::root_context::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
@@ -57,6 +61,24 @@ use crate::services::schemas::service::SchemaService;
 use crate::services::schemas::SchemaServiceTrait;
 use crate::setup::ports::CatalogPorts;
 
+/// Strong on the long-lived root context, weak on transaction-scoped clones so `Arc<TxCell>` drops cleanly.
+#[derive(Clone)]
+pub(crate) enum CtxRef {
+    Root(Arc<AppContext>),
+    Scoped(Weak<AppContext>),
+}
+
+impl CtxRef {
+    pub(crate) fn upgrade(&self) -> Arc<AppContext> {
+        match self {
+            Self::Root(ctx) => ctx.clone(),
+            Self::Scoped(weak) => weak
+                .upgrade()
+                .expect("scoped AppContext is alive while its services execute"),
+        }
+    }
+}
+
 /// The catalog agent's context; every service, router and adapter keeps it whole.
 pub struct AppContext {
     pub config: Arc<CatalogConfig>,
@@ -65,8 +87,10 @@ pub struct AppContext {
     pub cache: Arc<dyn CatalogCacheTrait>,
     pub ports: CatalogPorts,
     pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
+    pub units: Arc<dyn UnitOfWorkFactoryTrait>,
     /// The profile adapters the composition registered.
     pub profiles: ProfileRegistry,
+    pub(crate) defer_side_effects: bool,
     services: OnceLock<CatalogServices>,
 }
 
@@ -86,6 +110,10 @@ pub struct CatalogServices {
     pub imports: Arc<dyn CatalogImportServiceTrait>,
     pub schemas: Arc<dyn SchemaServiceTrait>,
     pub registry: Arc<dyn RegistryServiceTrait>,
+    own_resources: bool,
+    own_offers: bool,
+    own_schemas: bool,
+    own_offerings: bool,
 }
 
 impl CatalogServices {
@@ -105,12 +133,69 @@ impl CatalogServices {
             imports: Arc::new(CatalogImportService::new(ctx.clone())),
             schemas: Arc::new(SchemaService::new(ctx.clone())),
             registry: Arc::new(RegistryService::new(ctx.clone())),
+            own_resources: true,
+            own_offers: true,
+            own_schemas: true,
+            own_offerings: true,
+        }
+    }
+
+    pub fn override_resources(&mut self, service: Arc<dyn ResourceServiceTrait>) {
+        self.resources = service;
+        self.own_resources = false;
+    }
+
+    pub fn override_offers(&mut self, service: Arc<dyn OdrlPolicyServiceTrait>) {
+        self.offers = service;
+        self.own_offers = false;
+    }
+
+    pub fn override_schemas(&mut self, service: Arc<dyn SchemaServiceTrait>) {
+        self.schemas = service;
+        self.own_schemas = false;
+    }
+
+    fn scoped(&self, ctx: &Arc<AppContext>) -> Self {
+        Self {
+            resources: if self.own_resources {
+                Arc::new(ResourceService::new_scoped(ctx))
+            } else {
+                self.resources.clone()
+            },
+            offers: if self.own_offers {
+                Arc::new(OdrlPolicyService::new_scoped(ctx))
+            } else {
+                self.offers.clone()
+            },
+            schemas: if self.own_schemas {
+                Arc::new(SchemaService::new_scoped(ctx))
+            } else {
+                self.schemas.clone()
+            },
+            offerings: if self.own_offerings {
+                Arc::new(DatasetOfferingService::new_scoped(ctx))
+            } else {
+                self.offerings.clone()
+            },
+            closures: self.closures.clone(),
+            templates: self.templates.clone(),
+            composition: self.composition.clone(),
+            peer_catalogs: self.peer_catalogs.clone(),
+            main_catalog: self.main_catalog.clone(),
+            doctor: self.doctor.clone(),
+            projections: self.projections.clone(),
+            imports: self.imports.clone(),
+            registry: self.registry.clone(),
+            own_resources: self.own_resources,
+            own_offers: self.own_offers,
+            own_schemas: self.own_schemas,
+            own_offerings: self.own_offerings,
         }
     }
 }
 
 impl AppContext {
-    /// SeaORM repos on the shared pool, the given cache, events and ports, and the own services.
+    /// SeaORM repos on the shared pool, transactional UoW, cache, events, ports, and own services.
     pub fn build(
         config: &CatalogConfig,
         root: &RootContext,
@@ -118,19 +203,20 @@ impl AppContext {
         events: Arc<dyn EventSinkTrait>,
         ports: CatalogPorts,
     ) -> Arc<Self> {
-        let ctx = Self::bare(
+        let ctx = Self::with_units(
             Arc::new(config.clone()),
             Arc::new(SeaOrmDataFactory::new(root.db.clone())),
             cache,
             events,
             ports,
             root.validator.clone(),
+            Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())),
         );
         ctx.attach(CatalogServices::own(&ctx));
         ctx
     }
 
-    /// The context without services; `attach` completes it (tests attach mocks).
+    /// The context without services (autocommit UoW); `attach` completes it (tests attach mocks).
     pub fn bare(
         config: Arc<CatalogConfig>,
         repos: Arc<dyn DataFactory>,
@@ -139,6 +225,27 @@ impl AppContext {
         ports: CatalogPorts,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
     ) -> Arc<Self> {
+        Self::with_units(
+            config,
+            repos,
+            cache,
+            events,
+            ports,
+            oauth_validator,
+            Arc::new(AutocommitUnitOfWorkFactory),
+        )
+    }
+
+    /// Builds a context with an explicit unit-of-work factory.
+    pub fn with_units(
+        config: Arc<CatalogConfig>,
+        repos: Arc<dyn DataFactory>,
+        cache: Arc<dyn CatalogCacheTrait>,
+        events: Arc<dyn EventSinkTrait>,
+        ports: CatalogPorts,
+        oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
+        units: Arc<dyn UnitOfWorkFactoryTrait>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             config,
             repos,
@@ -146,7 +253,9 @@ impl AppContext {
             cache,
             ports,
             oauth_validator,
+            units,
             profiles: ProfileRegistry::default(),
+            defer_side_effects: false,
             services: OnceLock::new(),
         })
     }
@@ -212,5 +321,38 @@ impl AppContext {
         self.services
             .get()
             .expect("services are attached before any module runs")
+    }
+}
+
+impl ScopedContextTrait for AppContext {
+    fn scoped(self: &Arc<Self>, uow: &UnitOfWork) -> Arc<Self> {
+        let repos = match uow.executor() {
+            Some(exec) => self.repos.scoped(exec),
+            None => self.repos.clone(),
+        };
+        let events = self
+            .events
+            .within(uow)
+            .unwrap_or_else(|| self.events.clone());
+        let scoped = Arc::new(Self {
+            config: self.config.clone(),
+            repos,
+            events,
+            cache: self.cache.clone(),
+            ports: self.ports.clone(),
+            oauth_validator: self.oauth_validator.clone(),
+            units: Arc::new(JoinedUnitOfWorkFactory::new(uow)),
+            profiles: self.profiles.clone(),
+            defer_side_effects: true,
+            services: OnceLock::new(),
+        });
+        if let Some(existing) = self.services.get() {
+            scoped.attach(existing.scoped(&scoped));
+        }
+        scoped
+    }
+
+    fn units(&self) -> &Arc<dyn UnitOfWorkFactoryTrait> {
+        &self.units
     }
 }

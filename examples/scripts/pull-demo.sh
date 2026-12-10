@@ -136,7 +136,10 @@ api_json POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-start" "$(jq -n \
     '{"@context": $ctx, "@type": "RpcTransferStartMessage", "@id": $id}')" >/dev/null
 
 PROVIDER_DP_ID=$(api_json GET "$PROVIDER_URL/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/$PROVIDER_TP_ID" | jq -r '.id')
-CONSUMER_DP_ID=$(api_json GET "$CONSUMER_URL/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/$CONSUMER_TP_ID" | jq -r '.id')
+CONSUMER_DP_JSON=$(api_json GET "$CONSUMER_URL/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/$CONSUMER_TP_ID")
+CONSUMER_DP_ID=$(printf '%s' "$CONSUMER_DP_JSON" | jq -r '.id')
+CONSUMER_TOKEN=$(printf '%s' "$CONSUMER_DP_JSON" | jq -r '.ingressConfig.HttpListener.token')
+[[ -n "$CONSUMER_TOKEN" && "$CONSUMER_TOKEN" != "null" ]] || { echo "Expected consumer ingress capability token" >&2; exit 1; }
 log_ok "Transfer STARTED (Provider dataplane: $PROVIDER_DP_ID, Consumer dataplane: $CONSUMER_DP_ID)"
 
 log_step "6. Verifying Security & Governance Invariants while transfer is STARTED"
@@ -148,7 +151,11 @@ UNAUTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$PROVIDER_URL/dataplane/pr
 [[ "$UNAUTH_CODE" == "401" ]] || { echo "Expected 401 Unauthorized on bare provider proxy call, got $UNAUTH_CODE" >&2; exit 1; }
 log_ok "Unauthenticated call to Provider HttpDataProxy rejected with HTTP 401 Unauthorized"
 
-GEOJSON=$(api_json GET "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID?where=1%3D1&f=geojson")
+CONSUMER_UNAUTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID")
+[[ "$CONSUMER_UNAUTH_CODE" == "401" ]] || { echo "Expected 401 Unauthorized on bare consumer proxy call, got $CONSUMER_UNAUTH_CODE" >&2; exit 1; }
+log_ok "Unauthenticated call to Consumer HttpDataProxy rejected with HTTP 401 Unauthorized"
+
+GEOJSON=$(api_json_bearer GET "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID?where=1%3D1&f=geojson" "$CONSUMER_TOKEN")
 FEATURE_COUNT=$(printf '%s' "$GEOJSON" | jq '.features | length')
 [[ "$FEATURE_COUNT" == "3" ]] || { echo "Expected 3 GeoJSON features, got $FEATURE_COUNT" >&2; exit 1; }
 log_ok "Consumer pulled $FEATURE_COUNT GeoJSON stations via local HttpDataProxy (ArcGIS token injected server-side)"
@@ -157,14 +164,16 @@ log_step "7. Exercising Suspension -> Resume -> Termination lifecycle"
 api_json POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-suspension" "$(jq -n \
     --arg ctx "$EUNOMIA_CONTEXT" --arg id "$PROVIDER_TP_ID" \
     '{"@context": $ctx, "@type": "RpcTransferSuspensionMessage", "@id": $id}')" >/dev/null
-SUSP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID")
+SUSP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+    -H "Authorization: Bearer $CONSUMER_TOKEN" \
+    "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID")
 [[ "$SUSP_CODE" == "403" ]] || { echo "Expected 403 Forbidden while SUSPENDED, got $SUSP_CODE" >&2; exit 1; }
 log_ok "Suspended transfer gates proxy forwarding with HTTP 403 Forbidden"
 
 api_json POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-start" "$(jq -n \
     --arg ctx "$EUNOMIA_CONTEXT" --arg id "$PROVIDER_TP_ID" \
     '{"@context": $ctx, "@type": "RpcTransferStartMessage", "@id": $id}')" >/dev/null
-RESUME_COUNT=$(api_json GET "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID?f=geojson" | jq '.features | length')
+RESUME_COUNT=$(api_json_bearer GET "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID?f=geojson" "$CONSUMER_TOKEN" | jq '.features | length')
 [[ "$RESUME_COUNT" == "3" ]]
 log_ok "Resumed transfer serves GeoJSON again (3 features)"
 
@@ -173,6 +182,10 @@ api_json POST "$CONSUMER_URL/dsp/current/transfers/rpc/setup-termination" "$(jq 
     '{"@context": $ctx, "@type": "RpcTransferTerminationMessage", "@id": $id}')" >/dev/null
 TERM_STATE=$(api_json GET "$PROVIDER_URL/api/v1/transfer-agent/dataplane/dataplane-processes/$PROVIDER_DP_ID" | jq -r '.state')
 [[ "$TERM_STATE" == "Terminated" ]] || { echo "Expected Provider dataplane Terminated, got $TERM_STATE" >&2; exit 1; }
-log_ok "Terminated transfer drove dataplane cleanly to state '$TERM_STATE'"
+TERM_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+    -H "Authorization: Bearer $CONSUMER_TOKEN" \
+    "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID")
+[[ "$TERM_CODE" == "403" || "$TERM_CODE" == "410" ]] || { echo "Expected 403 or 410 after TERMINATED, got $TERM_CODE" >&2; exit 1; }
+log_ok "Terminated transfer drove dataplane cleanly to '$TERM_STATE' and rejected proxy pull with HTTP $TERM_CODE"
 
 printf '\n\033[1;32mHTTP PULL demo succeeded end-to-end!\033[0m\n'

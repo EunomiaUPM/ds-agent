@@ -35,11 +35,28 @@ impl MigrationTrait for Migration {
             .create_table(
                 Table::create()
                     .table(CatalogResources::Table)
-                    .col(ColumnDef::new(CatalogResources::Id).string().not_null().primary_key())
-                    .col(ColumnDef::new(CatalogResources::Kind).string_len(32).not_null())
+                    .col(
+                        ColumnDef::new(CatalogResources::Id)
+                            .string()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogResources::Kind)
+                            .string_len(32)
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(CatalogResources::UserId).string().not_null())
-                    .col(ColumnDef::new(CatalogResources::UserRole).string_len(255).not_null())
-                    .col(ColumnDef::new(CatalogResources::Visibility).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(CatalogResources::UserRole)
+                            .string_len(255)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogResources::Visibility)
+                            .string_len(16)
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(CatalogResources::CatalogId).string().null())
                     .col(ColumnDef::new(CatalogResources::DatasetId).string().null())
                     .col(
@@ -54,14 +71,22 @@ impl MigrationTrait for Migration {
                             .timestamp_with_time_zone()
                             .not_null(),
                     )
-                    .col(ColumnDef::new(CatalogResources::Modified).timestamp_with_time_zone().null())
+                    .col(
+                        ColumnDef::new(CatalogResources::Modified)
+                            .timestamp_with_time_zone()
+                            .null(),
+                    )
                     .col(
                         ColumnDef::new(CatalogResources::Version)
                             .big_integer()
                             .not_null()
                             .default(1),
                     )
-                    .col(ColumnDef::new(CatalogResources::Description).json_binary().not_null())
+                    .col(
+                        ColumnDef::new(CatalogResources::Description)
+                            .json_binary()
+                            .not_null(),
+                    )
                     .foreign_key(
                         ForeignKey::create()
                             .name("fk_catalog_resources_catalog")

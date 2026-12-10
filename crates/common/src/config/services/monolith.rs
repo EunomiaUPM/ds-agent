@@ -19,10 +19,10 @@ use serde::{Deserialize, Serialize};
 use ymir_core::errors::Outcome;
 
 use crate::config::services::traits::MonolithConfigTrait;
-use ymir_config::types::CommonConfig;
 use crate::config::types::cache::CacheConfig;
 use crate::config::types::traits::{CacheConfigTrait, GlobalConfigLoader};
 use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
+use ymir_config::types::CommonConfig;
 
 /// `monolith` section: drives the process when every agent runs together.
 #[derive(Serialize, Deserialize, Clone, Debug)]

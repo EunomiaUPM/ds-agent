@@ -17,12 +17,12 @@
 
 //! The Transfer Process states (DSP 9.1), as they travel on the wire.
 
+use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use common::validation::StateMachine;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
 use ymir_core::errors::Errors;
-use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 
 /// DSP transfer process states.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]

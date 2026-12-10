@@ -21,9 +21,6 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::Utc;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
-use ymir_oauth::OwnerScope;
 use common::test_utils::scopes::TestUsers;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::transfer_event::{MockTransferEventRepo, TransferEventRepo};
@@ -32,6 +29,9 @@ use dataplane::entities::filters::TransferEventFilter;
 use dataplane::entities::transfer_events::NewTransferEventDto;
 use dataplane::services::transfer_events::{TransferEventServiceTrait, TransferEventsService};
 use urn::Urn;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!("urn:uuid:{n:08x}-0000-0000-0000-000000000000")).expect("valid URN")
@@ -79,12 +79,17 @@ fn make_events_svc(repo: MockTransferEventRepo) -> TransferEventsService {
 async fn get_one_foreign_tenant_returns_not_found() {
     let mut repo = MockTransferEventRepo::new();
     repo.expect_get_transfer_event_by_id()
-        .withf(|scope, id| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &test_urn(1))
+        .withf(|scope, id| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &test_urn(1)
+        })
         .returning(|_, _| Ok(None));
 
     let svc = make_events_svc(repo);
     let result = svc
-        .get_one(&TestUsers::user("tenant-2", "/admin/tenant-2"), &test_urn(1))
+        .get_one(
+            &TestUsers::user("tenant-2", "/admin/tenant-2"),
+            &test_urn(1),
+        )
         .await;
     assert!(result.is_err());
 }
@@ -123,12 +128,17 @@ async fn get_all_of_another_user_stays_within_what_the_caller_sees() {
 async fn get_by_process_id_passes_acting_tenant() {
     let mut repo = MockTransferEventRepo::new();
     repo.expect_get_all_transfer_events_by_process_id()
-        .withf(|scope, pid| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && pid == &test_urn(10))
+        .withf(|scope, pid| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && pid == &test_urn(10)
+        })
         .returning(|_, _| Ok(vec![make_event_model(1, "tenant-2")]));
 
     let svc = make_events_svc(repo);
     let events = svc
-        .get_by_process_id(&TestUsers::user("tenant-2", "/admin/tenant-2"), &test_urn(10))
+        .get_by_process_id(
+            &TestUsers::user("tenant-2", "/admin/tenant-2"),
+            &test_urn(10),
+        )
         .await
         .unwrap();
 
@@ -140,7 +150,9 @@ async fn get_by_process_id_passes_acting_tenant() {
 async fn batch_filters_out_foreign_tenant_records() {
     let mut repo = MockTransferEventRepo::new();
     repo.expect_get_batch_transfer_events()
-        .withf(|scope, ids| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && ids == [test_urn(1)])
+        .withf(|scope, ids| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && ids == [test_urn(1)]
+        })
         .returning(|_, _| Ok(vec![]));
 
     let svc = make_events_svc(repo);

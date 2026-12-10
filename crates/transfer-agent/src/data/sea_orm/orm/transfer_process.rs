@@ -16,13 +16,13 @@
  */
 
 use chrono::Utc;
-use ymir_oauth::Owner;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use compact_str::CompactString;
 use sea_orm::ActiveValue::Set;
 use sea_orm::entity::prelude::*;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 use crate::data::sea_orm::orm::helpers::OrmCodec;
 use crate::entities::commands::NewTransferProcessCommand;
@@ -67,10 +67,14 @@ impl Model {
         let version = u32::try_from(self.version).unwrap_or(0);
         let protocol = OrmCodec::deser_enum::<ProtocolId>(&self.protocol)?;
         let protocol_state = ProtocolState(CompactString::from(self.protocol_state));
-        let state_metadata =
-            OrmCodec::deser_json::<StateMetadata>(self.state_metadata, "transfer_process.state_metadata")?;
-        let correlation =
-            OrmCodec::deser_json::<TransferCorrelation>(self.correlation, "transfer_process.correlation")?;
+        let state_metadata = OrmCodec::deser_json::<StateMetadata>(
+            self.state_metadata,
+            "transfer_process.state_metadata",
+        )?;
+        let correlation = OrmCodec::deser_json::<TransferCorrelation>(
+            self.correlation,
+            "transfer_process.correlation",
+        )?;
 
         Ok(TransferProcess::rehydrate(
             id,
@@ -97,7 +101,11 @@ impl ActiveModel {
         })?;
         let now = chrono::Utc::now();
         // The pids live in the identifiers table too; keeping them here lets a read answer DSP.
-        let pid = |key: &str| cmd.identifiers.as_ref().and_then(|ids| ids.get(key).cloned());
+        let pid = |key: &str| {
+            cmd.identifiers
+                .as_ref()
+                .and_then(|ids| ids.get(key).cloned())
+        };
         let correlation = TransferCorrelation {
             identifiers: std::collections::HashMap::new(),
             consumer_pid: pid(crate::entities::protocol::CONSUMER_PID_KEY),

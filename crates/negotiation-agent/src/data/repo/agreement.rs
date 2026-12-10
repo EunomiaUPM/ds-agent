@@ -18,14 +18,14 @@
 //! Agreement repository.
 
 use crate::data::sea_orm::orm::agreement;
-use ymir_oauth::{Owner, OwnerScope};
 use crate::data::sea_orm::orm::agreement::{EditAgreementModel, NewAgreementModel};
 use crate::entities::filters::AgreementFilter;
-use ymir_data::paginated_spec::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_core::errors::RepoIntoErrors;
+use ymir_data::paginated_spec::{Page, Sort};
+use ymir_oauth::{Owner, OwnerScope};
 
 /// Persistence of agreements, within the owner scope each call gives.
 #[mockall::automock]
@@ -101,4 +101,12 @@ pub enum AgreementRepoErrors {
     ErrorDeletingAgreement(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for AgreementRepoErrors {}
+impl RepoIntoErrors for AgreementRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::Errors;
+        match self {
+            Self::AgreementNotFound => Errors::missing_resource("agreement", self.to_string()),
+            other => Errors::db(other.to_string()).with_source(other),
+        }
+    }
+}

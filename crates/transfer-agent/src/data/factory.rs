@@ -17,6 +17,8 @@
 
 use std::sync::Arc;
 
+use common::db::Executor;
+
 use crate::data::repo::transfer_message::TransferMessageRepoTrait;
 use crate::data::repo::transfer_process::TransferProcessRepoTrait;
 use crate::data::repo::transfer_process_identifier::TransferIdentifierRepoTrait;
@@ -25,4 +27,5 @@ pub trait DataFactory: Send + Sync {
     fn transfer_process_repo(&self) -> Arc<dyn TransferProcessRepoTrait>;
     fn transfer_message_repo(&self) -> Arc<dyn TransferMessageRepoTrait>;
     fn transfer_identifier_repo(&self) -> Arc<dyn TransferIdentifierRepoTrait>;
+    fn scoped(&self, exec: &Executor) -> Arc<dyn DataFactory>;
 }

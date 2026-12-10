@@ -72,7 +72,9 @@ impl OdrlPolicyView {
                 .and_then(|c| c.get("controlPoints"))
                 .and_then(|points| serde_json::from_value(points.clone()).ok())
                 .unwrap_or_default(),
-            composition: offer.composition.and_then(|mut c| c.get_mut("parts").map(serde_json::Value::take)),
+            composition: offer
+                .composition
+                .and_then(|mut c| c.get_mut("parts").map(serde_json::Value::take)),
         }
     }
 }

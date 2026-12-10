@@ -20,6 +20,7 @@
 use std::sync::Arc;
 
 use common::routes::catalog as routes;
+use common::ssrf::SsrfSafeClient;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use ymir_config::traits::CommonConfigTrait;
@@ -27,13 +28,11 @@ use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait};
 use ymir_config::types::HostType;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 use ymir_data::json_schema::{JsonSchemaCheck, JsonSchemaInference, SchemaIssue};
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
-use ymir_core::client::ClientExt;
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::utils::http_client;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::entities::commands::NewSchemaVersionCommand;
 use crate::entities::errors::CatalogErrors;
@@ -46,11 +45,11 @@ use crate::services::schemas::views::{
     SchemaUrlCheckView, SchemaUsageView, SchemaValidationView, SchemaVersionView, SchemaView,
 };
 use crate::services::schemas::SchemaServiceTrait;
-use crate::setup::context::AppContext;
+use crate::setup::context::{AppContext, CtxRef};
 use crate::SERVICE_NAME;
 
 pub struct SchemaService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl SchemaService {
@@ -60,7 +59,19 @@ impl SchemaService {
     const MAX_USAGE: u32 = 100;
 
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     fn view(&self, schema: DataSchema) -> SchemaView {
@@ -107,7 +118,7 @@ impl SchemaService {
         };
         let page = Page::new(Self::MAX_USAGE, None);
         let resources = self
-            .ctx
+            .ctx()
             .repos
             .resource_repo()
             .get_page(&OwnerScope::seeing(user), &filter, &page, &Sort::default())
@@ -124,7 +135,7 @@ impl SchemaService {
 
     /// Fails with a 409 when any resource, whoever owns it, uses one of `versions`.
     async fn ensure_unused(&self, versions: &[DataSchema]) -> Outcome<()> {
-        let resources = self.ctx.repos.resource_repo();
+        let resources = self.ctx().repos.resource_repo();
         for schema in versions {
             let url = self.url(&schema.id, schema.version);
             let filter = ResourceFilter {
@@ -147,7 +158,7 @@ impl SchemaService {
             schema: Some(self.url(id, version)),
             ..Default::default()
         };
-        let resources = self.ctx.repos.resource_repo();
+        let resources = self.ctx().repos.resource_repo();
         for resource in resources.get_all(&OwnerScope::All, &filter).await? {
             if resource.is_draft() {
                 continue;
@@ -164,14 +175,16 @@ impl SchemaService {
     }
 
     async fn store(&self, command: NewSchemaVersionCommand) -> Outcome<SchemaView> {
-        let stored = self.ctx.repos.schema_repo().insert(&command).await?;
-        crate::setup::CatalogEvents::schema_created(self.ctx.events.as_ref(), &stored).await;
+        let ctx = self.ctx();
+        let stored = ctx.repos.schema_repo().insert(&command).await?;
+        crate::setup::CatalogEvents::schema_created(ctx.events.as_ref(), &stored).await;
         Ok(self.view(stored))
     }
 
     /// `{host}{api}/catalog-agent/open`, where hosted versions are served.
     fn public_base(&self) -> String {
-        let common = self.ctx.config.common();
+        let ctx = self.ctx();
+        let common = ctx.config.common();
         format!(
             "{}{}/{SERVICE_NAME}{}",
             common.get_host(HostType::Http),
@@ -218,7 +231,7 @@ impl SchemaServiceTrait for SchemaService {
         filter.validate()?;
         let page = page.clamped();
         let scope = OwnerScope::seeing(user);
-        let repo = self.ctx.repos.schema_repo();
+        let repo = self.ctx().repos.schema_repo();
         let items = repo.get_page(&scope, filter, &page, sort).await?;
         let total = repo.count(&scope, filter).await?;
         let paginated = Paginated::from_page(items, &page, Some(total), |s| {
@@ -230,7 +243,7 @@ impl SchemaServiceTrait for SchemaService {
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn versions(&self, user: &UserInfo, id: &str) -> Outcome<Vec<SchemaView>> {
         let versions = self
-            .ctx
+            .ctx()
             .repos
             .schema_repo()
             .get_versions(&OwnerScope::seeing(user), id)
@@ -244,7 +257,7 @@ impl SchemaServiceTrait for SchemaService {
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn version(&self, user: &UserInfo, id: &str, version: i32) -> Outcome<SchemaVersionView> {
         let schema = self
-            .ctx
+            .ctx()
             .repos
             .schema_repo()
             .get_version(&OwnerScope::seeing(user), id, version)
@@ -286,7 +299,7 @@ impl SchemaServiceTrait for SchemaService {
         input: &NewSchemaVersionDto,
     ) -> Outcome<SchemaView> {
         let latest = self
-            .ctx
+            .ctx()
             .repos
             .schema_repo()
             .get_versions(&OwnerScope::acting(user), id)
@@ -313,7 +326,8 @@ impl SchemaServiceTrait for SchemaService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn delete(&self, user: &UserInfo, id: &str, version: Option<i32>) -> Outcome<()> {
-        let repo = self.ctx.repos.schema_repo();
+        let ctx = self.ctx();
+        let repo = ctx.repos.schema_repo();
         let scope = OwnerScope::acting(user);
         let versions: Vec<DataSchema> = repo
             .get_versions(&scope, id)
@@ -331,7 +345,7 @@ impl SchemaServiceTrait for SchemaService {
             None => id.to_string(),
         };
         crate::setup::CatalogEvents::schema_deleted(
-            self.ctx.events.as_ref(),
+            ctx.events.as_ref(),
             &versions[0].owner(),
             deleted,
             version,
@@ -364,8 +378,13 @@ impl SchemaServiceTrait for SchemaService {
         })
     }
 
-    #[tracing::instrument(level = "info", skip_all, err)]
-    async fn check_url(&self, input: &CheckSchemaUrlDto) -> Outcome<SchemaUrlCheckView> {
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn check_url(
+        &self,
+        user: &UserInfo,
+        input: &CheckSchemaUrlDto,
+    ) -> Outcome<SchemaUrlCheckView> {
+        const MAX_SCHEMA_BYTES: usize = 2 * 1024 * 1024;
         let url = input.url.trim().to_string();
         let parsed: axum::http::Uri = url
             .parse()
@@ -373,16 +392,23 @@ impl SchemaServiceTrait for SchemaService {
         if !matches!(parsed.scheme_str(), Some("http" | "https")) || parsed.host().is_none() {
             return Err(Self::bad("only absolute http and https URLs are fetched"));
         }
-        let fetched = http_client().get_json::<Value>(&url, None).await;
+        let fetched = SsrfSafeClient::global()
+            .get_json_bounded::<Value>(&url, None, MAX_SCHEMA_BYTES)
+            .await;
         let document = match fetched {
             Ok(document) => document,
+            Err(e @ Errors::ForbiddenError { .. }) => return Err(e),
+            Err(e @ Errors::FormatError { .. }) => return Err(e),
             Err(e) => {
                 return Ok(SchemaUrlCheckView {
                     url,
                     reachable: false,
                     is_json_schema: false,
                     title: None,
-                    issues: vec![Self::url_issue(format!("could not fetch it as JSON: {e}"))],
+                    issues: vec![Self::url_issue(format!(
+                        "could not fetch it as JSON: {}",
+                        e.reason()
+                    ))],
                 })
             }
         };
@@ -420,20 +446,28 @@ impl SchemaServiceTrait for SchemaService {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn published(&self, id: &str, version: i32) -> Outcome<Value> {
         let schema = self
-            .ctx
+            .ctx()
             .repos
             .schema_repo()
             .get_version(&OwnerScope::All, id, version)
             .await?
             .or_not_found(format!("{id}/{version}"), "schema")?;
         if !self.in_published_use(id, version).await? {
-            return Err(Errors::missing_resource(format!("{id}/{version}"), "schema not found"));
+            return Err(Errors::missing_resource(
+                format!("{id}/{version}"),
+                "schema not found",
+            ));
         }
         Ok(Self::served(&schema, &self.url(id, version)))
     }
 
     async fn public(&self, id: &str, version: Option<i32>) -> Outcome<Option<(Value, String)>> {
-        let mut versions = self.ctx.repos.schema_repo().get_versions(&OwnerScope::All, id).await?;
+        let mut versions = self
+            .ctx()
+            .repos
+            .schema_repo()
+            .get_versions(&OwnerScope::All, id)
+            .await?;
         versions.retain(|schema| version.is_none_or(|v| schema.version == v));
         versions.sort_by_key(|schema| std::cmp::Reverse(schema.version));
         for schema in versions {
@@ -454,22 +488,64 @@ impl SchemaServiceTrait for SchemaService {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn check_reference(&self, user: &UserInfo, url: &str) -> Outcome<()> {
+        let ctx = self.ctx();
+        let repo = ctx.repos.schema_repo();
+        let scope = OwnerScope::seeing(user);
         let prefix = format!("{}/schemas/", self.public_base());
-        let Some((id, version)) = url
+        if let Some((id, version)) = url
             .strip_prefix(&prefix)
             .and_then(|rest| rest.rsplit_once('/'))
-        else {
+        {
+            let found = match version.trim_start_matches('v').parse::<i32>() {
+                Ok(v) => repo.get_version(&scope, id, v).await?.is_some(),
+                Err(_) => false,
+            };
+            return if found {
+                Ok(())
+            } else {
+                Err(Self::bad(format!(
+                    "schema: {url} is no hosted schema version you can see"
+                )))
+            };
+        }
+
+        let open_prefix = format!("{}/open/", ctx.config.common().get_host(HostType::Http));
+        let urn_target = if let Some(rest) = url.strip_prefix(&open_prefix) {
+            rest.starts_with("urn:schema:").then_some(rest)
+        } else {
+            url.starts_with("urn:schema:").then_some(url)
+        };
+        let Some(urn_target) = urn_target else {
             return Ok(());
         };
-        let found = match version.trim_start_matches('v').parse::<i32>() {
-            Ok(version) => self
-                .ctx
-                .repos
-                .schema_repo()
-                .get_version(&OwnerScope::seeing(user), id, version)
-                .await?
-                .is_some(),
-            Err(_) => false,
+        let (urn_part, query) = urn_target
+            .split_once('?')
+            .map_or((urn_target, None), |(u, q)| (u, Some(q)));
+        if let Some(q) = query {
+            for pair in q.split('&') {
+                if let Some(val) = pair.strip_prefix("version=") {
+                    let found = match val.trim_start_matches('v').parse::<i32>() {
+                        Ok(v) => repo.get_version(&scope, urn_part, v).await?.is_some(),
+                        Err(_) => false,
+                    };
+                    return if found {
+                        Ok(())
+                    } else {
+                        Err(Self::bad(format!(
+                            "schema: {url} is no hosted schema version you can see"
+                        )))
+                    };
+                }
+            }
+        }
+        let found = match urn_part.rsplit_once('/') {
+            Some((id, ver)) if id.starts_with("urn:schema:") => {
+                match ver.trim_start_matches('v').parse::<i32>() {
+                    Ok(v) => repo.get_version(&scope, id, v).await?.is_some(),
+                    Err(_) => repo.get_latest(&scope, urn_part).await?.is_some(),
+                }
+            }
+            _ => repo.get_latest(&scope, urn_part).await?.is_some(),
         };
         if found {
             Ok(())

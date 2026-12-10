@@ -21,9 +21,9 @@ pub mod service;
 
 pub use service::DataplaneTransferLogsService;
 
-use ymir_core::types::oauth::UserInfo;
 use urn::Urn;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::dataplane_transfer_logs::DataplaneTransferLogDto;
 

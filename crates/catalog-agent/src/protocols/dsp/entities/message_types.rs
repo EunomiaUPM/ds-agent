@@ -66,6 +66,8 @@ impl FromStr for CatalogDspMessageType {
         Self::ALL
             .into_iter()
             .find(|t| t.as_str() == s)
-            .ok_or_else(|| Errors::format(BadFormat::Received, format!("unknown catalog message {s}")))
+            .ok_or_else(|| {
+                Errors::format(BadFormat::Received, format!("unknown catalog message {s}"))
+            })
     }
 }

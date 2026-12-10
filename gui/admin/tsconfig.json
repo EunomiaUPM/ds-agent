@@ -14,19 +14,15 @@
     "jsx": "react-jsx",
     /* Linting */
     "strict": true,
-    //    "strictNullChecks": true,
-    //    "noUnusedLocals": false,
-    //    "noUnusedParameters": false,
-    //    "noFallthroughCasesInSwitch": false,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
       "shared/*": ["../shared/src/*"]
     }
   },
-  "include": ["src", "../shared/src/types.d.ts"],
-  // Pages of the former built-in OAuth module, out of the route tree (kept as they were).
-  "exclude": ["src/routes/-oauth", "src/routes/-login"],
+  "include": ["src", "../shared/src/types.d.ts", "../shared/src/__tests__"],
   "references": [
     {
       "path": "./tsconfig.node.json"

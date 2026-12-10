@@ -24,17 +24,6 @@ use ymir_issuer::oid4vci_1_0::IssuerConfig;
 use ymir_verifier::oid4vp_1_0;
 use ymir_verifier::oid4vp_draft20;
 use ymir_wallet_client::fafnir::FafnirConfig;
-use ymir_wallet_client::walt_id::WaltIdConfig;
-
-impl From<&SsiAuthConfig> for WaltIdConfig {
-    fn from(value: &SsiAuthConfig) -> Self {
-        WaltIdConfig::new(
-            value.common().hosts().clone(),
-            value.wallet_config().clone(),
-            value.did_config().clone(),
-        )
-    }
-}
 
 impl From<&SsiAuthConfig> for FafnirConfig {
     fn from(value: &SsiAuthConfig) -> Self {
@@ -60,7 +49,7 @@ impl From<&SsiAuthConfig> for oid4vp_1_0::VerifierConfig {
         oid4vp_1_0::VerifierConfig::new(
             value.common().hosts().clone(),
             value.common().get_api_version(),
-            value.get_request_passing().clone(),
+            *value.get_request_passing(),
         )
     }
 }

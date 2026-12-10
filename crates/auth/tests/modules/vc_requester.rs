@@ -22,14 +22,16 @@ use std::sync::{Arc, Mutex};
 use auth::modules::VcRequesterModule;
 use auth::types::response::VcWhatResponse;
 use common::test_utils::scopes::TestUsers;
-use ymir_gnap::GrantStatus;
 use ymir_core::types::oauth::UserInfo;
 use ymir_core::types::participants::ParticipantType;
+use ymir_gnap::GrantStatus;
+use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
 use ymir_wallet_client::types::OidcUri;
 
 use crate::support::builders::{
-    issued_token_response, participant, participant_plan, reach_authority, relation, resource_req,
-    sent_grant_plan, sent_interaction, sent_interaction_plan, vc_request,
+    issued_token_response, participant, participant_plan, presentation_request, reach_authority,
+    relation, resource_req, sent_grant_plan, sent_interaction, sent_interaction_plan,
+    sent_verification, sent_verification_plan, vc_request,
 };
 use crate::support::mocks::Doubles;
 
@@ -48,7 +50,12 @@ fn request(d: &mut Doubles, auto: bool, what: VcWhatResponse) -> Arc<Mutex<Vec<G
         .expect_build_interaction_plan()
         .returning(|id, _| sent_interaction_plan(id));
     d.repos.sent_grant.expect_create().returning(move |plan| {
-        Ok(vc_request(&plan.user_id, plan.role.as_str(), &plan.id, auto))
+        Ok(vc_request(
+            &plan.user_id,
+            plan.role.as_str(),
+            &plan.id,
+            auto,
+        ))
     });
     d.repos
         .sent_interaction
@@ -104,7 +111,9 @@ async fn automatic_issuance_redeems_and_stores_the_authority() {
     d.repos
         .participant_relation
         .expect_force_update()
-        .withf(|relation| relation.user_id == "ana" && relation.participant_id == "did:web:authority")
+        .withf(|relation| {
+            relation.user_id == "ana" && relation.participant_id == "did:web:authority"
+        })
         .times(1)
         .returning(Ok);
 
@@ -162,7 +171,10 @@ async fn root_redeems_any_offer() {
         .sent_grant
         .expect_get_by_id()
         .returning(|id| Ok(vc_request("bea", "/admin/upm", id, false)));
-    d.wallet.expect_process_oid4vci().times(1).returning(|_| Ok(()));
+    d.wallet
+        .expect_process_oid4vci()
+        .times(1)
+        .returning(|_| Ok(()));
     d.repos.sent_grant.expect_update().returning(Ok);
     d.vc_requester
         .expect_build_authority_plan()
@@ -189,4 +201,51 @@ async fn root_redeems_any_offer() {
         )
         .await
         .unwrap();
+}
+
+/// Automatic (`auto=true`) VC requests also check presentation counterparty authenticity and block
+/// cross-origin unsigned OID4VP challenges before touching the wallet.
+#[tokio::test]
+async fn automatic_vc_request_blocks_cross_origin_unsigned_presentation() {
+    let mut d = Doubles::default();
+    let _updates = request(
+        &mut d,
+        true,
+        VcWhatResponse::Presentation("openid4vp://peer".to_string()),
+    );
+    d.vc_requester
+        .expect_build_verification_plan()
+        .returning(|_, id| Ok(sent_verification_plan(id)));
+    d.repos
+        .sent_verification
+        .expect_create()
+        .times(1)
+        .returning(|plan| Ok(sent_verification(&plan.grant_id)));
+    d.repos
+        .sent_grant
+        .expect_get_by_id()
+        .returning(|id| Ok(vc_request("ana", "/admin/upm", id, true)));
+    d.wallet.expect_resolve_oid4vp().returning(|_| {
+        Ok(presentation_request(
+            VerifierProof::Unsigned,
+            "http://evil.example/verify",
+        ))
+    });
+    d.wallet.expect_process_oid4vp().never();
+    d.repos
+        .sent_verification
+        .expect_update()
+        .withf(|v| v.status == VerificationStatus::Failed && v.ended_at.is_some())
+        .times(1)
+        .returning(Ok);
+
+    let err = d
+        .core()
+        .beg_vc(&ana(), reach_authority())
+        .await
+        .expect_err("cross-origin unsigned authority challenge must be blocked");
+    assert!(matches!(
+        err,
+        ymir_core::errors::Errors::SecurityError { .. }
+    ));
 }

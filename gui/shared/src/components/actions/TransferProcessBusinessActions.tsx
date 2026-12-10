@@ -1,4 +1,3 @@
-import React from "react";
 import { cva } from "class-variance-authority";
 import { TransferProcessTerminationDialog } from "shared/src/components/dialogs/TransferProcessTerminationDialog";
 import { TransferProcessCompletionDialog } from "shared/src/components/dialogs/TransferProcessCompletionDialog";

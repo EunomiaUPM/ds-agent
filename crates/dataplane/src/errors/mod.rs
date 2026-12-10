@@ -87,7 +87,9 @@ pub enum DataplaneError {
     #[error("Dataplane Error: RoleConfig::NotDefined is not valid in dataplane context")]
     InvalidRoleConfig,
 
-    #[error("Dataplane Error: Unresolved runtime placeholder '{placeholder}' in {operation}.{field}")]
+    #[error(
+        "Dataplane Error: Unresolved runtime placeholder '{placeholder}' in {operation}.{field}"
+    )]
     UnresolvedRuntimePlaceholder {
         operation: String,
         field: String,
@@ -139,7 +141,8 @@ impl From<DataplaneError> for Errors {
                     "POST",
                     PetitionFailure::HttpStatus(sc),
                     format!("{DP} {body}"),
-                ).with_http_code(sc)
+                )
+                .with_http_code(sc)
             }
 
             DataplaneError::AuthResponseParseFailed { url, reason } => Errors::petition(
@@ -171,10 +174,9 @@ impl From<DataplaneError> for Errors {
                 format!("{DP} {reason}"),
             ),
 
-            DataplaneError::InvalidHeaderValue { header, reason } => Errors::format(
-                BadFormat::Sent,
-                format!("{DP} [header={header}] {reason}"),
-            ),
+            DataplaneError::InvalidHeaderValue { header, reason } => {
+                Errors::format(BadFormat::Sent, format!("{DP} [header={header}] {reason}"))
+            }
 
             DataplaneError::UnexpectedCommand { command } => {
                 Errors::crazy(format!("{DP} Unexpected command: {command}"))
@@ -188,39 +190,37 @@ impl From<DataplaneError> for Errors {
                 Errors::crazy(format!("{DP} No driver for role={role} mode={mode}"))
             }
 
-            DataplaneError::AuthConfigMismatch { expected } => Errors::crazy(
-                format!("{DP} Auth config mismatch: expected {expected}"),
-            ),
+            DataplaneError::AuthConfigMismatch { expected } => {
+                Errors::crazy(format!("{DP} Auth config mismatch: expected {expected}"))
+            }
 
-            DataplaneError::WrongInteractionType { expected, found } => Errors::crazy(
-                format!("{DP} Wrong interaction type: expected={expected} found={found}"),
-            ),
+            DataplaneError::WrongInteractionType { expected, found } => Errors::crazy(format!(
+                "{DP} Wrong interaction type: expected={expected} found={found}"
+            )),
 
             DataplaneError::MissingTransferContext { detail } => {
                 Errors::crazy(format!("{DP} Missing transfer context: {detail}"))
             }
 
-            DataplaneError::PubSubConnectorNotAvailable { operation } => Errors::crazy(
-                format!("{DP} No connector for pubsub operation: {operation}"),
-            ),
+            DataplaneError::PubSubConnectorNotAvailable { operation } => Errors::crazy(format!(
+                "{DP} No connector for pubsub operation: {operation}"
+            )),
 
             DataplaneError::RuntimeSerializationFailed { reason } => {
                 Errors::crazy(format!("{DP} Runtime serialization failed: {reason}"))
             }
 
-            DataplaneError::InvalidRoleConfig => Errors::crazy(
-                format!("{DP} RoleConfig::NotDefined is not valid in dataplane context"),
-            ),
+            DataplaneError::InvalidRoleConfig => Errors::crazy(format!(
+                "{DP} RoleConfig::NotDefined is not valid in dataplane context"
+            )),
 
             DataplaneError::UnresolvedRuntimePlaceholder {
                 operation,
                 field,
                 placeholder,
-            } => Errors::validation(
-                format!(
-                    "{DP} Unresolved runtime placeholder '{placeholder}' in {operation}.{field}"
-                ),
-            ),
+            } => Errors::validation(format!(
+                "{DP} Unresolved runtime placeholder '{placeholder}' in {operation}.{field}"
+            )),
 
             DataplaneError::InvalidBodyTemplate { operation, reason } => Errors::format(
                 BadFormat::Sent,

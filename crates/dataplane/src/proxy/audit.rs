@@ -24,12 +24,13 @@ use events::{EventEnvelope, EventSinkTrait, NoopEventSink};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::{error, warn};
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_core::errors::Outcome;
+use ymir_module_loader::workers::BackgroundWorker;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::transfer_event::NewTransferEvent;
 
+#[allow(clippy::large_enum_variant)]
 enum ProxyAuditItem {
     TransferEvent(NewTransferEvent),
     TelemetryEnvelope(EventEnvelope),
@@ -56,7 +57,10 @@ impl ProxyAuditSender {
         if self.tx.try_send(item).is_err() {
             let count = self.dropped.fetch_add(1, Ordering::Relaxed) + 1;
             if count == 1 || count.is_multiple_of(256) {
-                warn!(dropped = count, "Dataplane audit event queue full; dropping event");
+                warn!(
+                    dropped = count,
+                    "Dataplane audit event queue full; dropping event"
+                );
             }
         }
     }
@@ -137,7 +141,10 @@ impl ProxyAuditWorker {
             .create_transfer_events_batch(&batch)
             .await
         {
-            error!(count = batch.len(), "Failed to log transfer event batch: {err:?}");
+            error!(
+                count = batch.len(),
+                "Failed to log transfer event batch: {err:?}"
+            );
         }
     }
 

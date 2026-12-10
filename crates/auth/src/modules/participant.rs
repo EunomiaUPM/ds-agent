@@ -20,18 +20,18 @@ use crate::services::{HasConfig, HasRepo};
 use async_trait::async_trait;
 use chrono::Utc;
 use json_value_merge::Merge;
-use ymir_data::batch_requests::BatchRequestsAsString;
 use ymir_config::traits::CommonConfigTrait;
 use ymir_config::traits::HostsConfigTrait;
 use ymir_config::types::HostType;
-use ymir_data::entities::shared::participant::{Model, Plan};
-use ymir_data::entities::shared::participant_relation;
 use ymir_core::errors::Outcome;
-use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
-use ymir_wallet_client::HasWallet;
-use ymir_data::listing::{ParticipantListFilter, ParticipantSort};
 use ymir_core::types::oauth::{RoleTrait, UserInfo};
 use ymir_core::types::participants::{ParticipantType, Visibility};
+use ymir_data::batch_requests::BatchRequestsAsString;
+use ymir_data::entities::shared::participant::{Model, Plan};
+use ymir_data::entities::shared::participant_relation;
+use ymir_data::listing::{ParticipantListFilter, ParticipantSort};
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_wallet_client::HasWallet;
 
 /// The participant registry: peers and authorities this connector knows, and itself. Every read
 /// done for a user applies the visibility rules of the participant repository.

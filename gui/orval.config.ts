@@ -17,13 +17,7 @@ export default defineConfig({
           name: "customInstance",
         },
         query: {
-          useQuery: true,
           useInfinite: true,
-          // This ensures compatibility with TanStack Router's loader pattern
-          // by generating the queryOptions helper.
-          options: {
-            // staleTime: 10000,
-          },
         },
       },
     },

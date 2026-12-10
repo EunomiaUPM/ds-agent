@@ -17,10 +17,12 @@
 
 //! Discovery of a peer's DSP endpoint.
 
+#[allow(clippy::module_inception)]
 pub mod rpc;
 
 use serde::{Deserialize, Serialize};
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::dsp_common::well_known_types::{DSPProtocolVersions, VersionPath, VersionResponse};
 
@@ -32,17 +34,39 @@ pub const DSP_CURRENT_VERSION: DSPProtocolVersions = DSPProtocolVersions::V2025_
 pub struct WellKnownRPCRequest {
     pub participant_id: String,
 }
+
 /// Reading a peer's version document.
 #[async_trait::async_trait]
 pub trait WellKnownRPCTrait: Send + Sync {
-    /// The peer's version document and its base URL.
+    /// The peer's version document and its base URL, scoped to `user`'s visible participants.
+    async fn fetch_dataspace_well_known_as(
+        &self,
+        user: &UserInfo,
+        input: &WellKnownRPCRequest,
+    ) -> Outcome<(VersionResponse, String)>;
+
+    /// The peer's base URL for the current DSP version, scoped to `user`'s visible participants.
+    async fn fetch_dataspace_current_path_as(
+        &self,
+        user: &UserInfo,
+        input: &WellKnownRPCRequest,
+    ) -> Outcome<VersionPath>;
+
+    /// System-scoped lookup for internal DSP protocol callers.
     async fn fetch_dataspace_well_known(
         &self,
         input: &WellKnownRPCRequest,
-    ) -> Outcome<(VersionResponse, String)>;
-    /// The peer's base URL for the current DSP version.
+    ) -> Outcome<(VersionResponse, String)> {
+        self.fetch_dataspace_well_known_as(&UserInfo::system(), input)
+            .await
+    }
+
+    /// System-scoped current-path lookup for internal DSP protocol callers.
     async fn fetch_dataspace_current_path(
         &self,
         input: &WellKnownRPCRequest,
-    ) -> Outcome<VersionPath>;
+    ) -> Outcome<VersionPath> {
+        self.fetch_dataspace_current_path_as(&UserInfo::system(), input)
+            .await
+    }
 }

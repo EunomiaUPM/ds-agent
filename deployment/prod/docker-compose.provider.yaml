@@ -4,14 +4,19 @@ services:
   provider-vault:
     image: hashicorp/vault:1.21
     container_name: provider-vault
-    ports:
-      - "8200:8200"
+    restart: unless-stopped
     cap_add:
       - IPC_LOCK
+    expose:
+      - "8200"
+    networks:
+      - provider-internal
     volumes:
-      - ./../../static/vault/provider:/vault
+      - ./../../static/vault/provider/config:/vault/config:ro
+      - provider-vault-data:/vault/data
     environment:
-      VAULT_CACERT: /vault/config/root-ca.pem
+      VAULT_CACERT: /vault/config/vault-ca.pem
+      VAULT_ADDR: https://127.0.0.1:8200
       VAULT_LOCAL_CONFIG: >
         {
           "storage": { "file": { "path": "/vault/data" } },
@@ -20,82 +25,203 @@ services:
               "address": "0.0.0.0:8200",
               "tls_cert_file": "/vault/config/vault-cert.pem",
               "tls_key_file": "/vault/config/vault-key.pem",
-              "tls_client_ca_file": "/vault/config/vault-ca.pem"
+              "tls_client_ca_file": "/vault/config/vault-ca.pem",
+              "tls_require_and_verify_client_cert": true
             }
           }],
-          "ui": true,
-          "api_addr": "https://127.0.0.1:8200",
+          "ui": false,
+          "api_addr": "https://provider-vault:8200",
           "default_lease_ttl": "168h",
           "max_lease_ttl": "720h"
         }
     command: server
+    healthcheck:
+      test: ["CMD-SHELL", "vault status -tls-skip-verify || [ $$? -eq 2 ]"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
   provider-db:
-    container_name: "provider-db"
-    image: "postgres"
-    restart: always
-    env_file:
-      - ./../../static/environment/envs/provider.db.env
-    ports:
-      - "1400:5432"
+    container_name: provider-db
+    image: postgres:16-alpine
+    restart: unless-stopped
+    expose:
+      - "5432"
+    networks:
+      - provider-internal
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set}
+    volumes:
+      - provider-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
   provider-redis:
-    image: redis:alpine
-    restart: always
+    image: redis:7-alpine
     container_name: provider-redis
-    ports:
-      - "6379:6379"
-    command: >
-      redis-server
-      --requirepass ds_core_provider_redis
-      --user admin on >ds_core_provider_redis ~* +@all
+    restart: unless-stopped
+    expose:
+      - "6379"
+    networks:
+      - provider-internal
+    volumes:
+      - provider-redis-data:/data
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
-  # =========================
-  # Setup job (one-shot)
-  # =========================
+  provider-fafnir-setup:
+    container_name: provider-fafnir-setup
+    image: rmenendez8/fafnir:v0.5.0
+    platform: linux/amd64
+    restart: "no"
+    networks:
+      - provider-internal
+    depends_on:
+      provider-db:
+        condition: service_healthy
+      provider-vault:
+        condition: service_healthy
+    volumes:
+      - ./../../static/environment/fafnir/prod-provider-wallet.yaml:/app/static/fafnir/config.yaml:ro
+      - ./../../static/vault/provider:/app/vault:ro
+    env_file:
+      - ${ENV_FILE:-./../../static/environment/envs/prod.provider.env.example}
+    command: ["setup", "--env-file", "/app/static/fafnir/config.yaml"]
+
+  provider-fafnir-wallet:
+    container_name: provider-fafnir-wallet
+    image: rmenendez8/fafnir:v0.5.0
+    platform: linux/amd64
+    restart: unless-stopped
+    expose:
+      - "7001"
+    networks:
+      - provider-internal
+    depends_on:
+      provider-fafnir-setup:
+        condition: service_completed_successfully
+      provider-db:
+        condition: service_healthy
+      provider-vault:
+        condition: service_healthy
+    volumes:
+      - ./../../static/environment/fafnir/prod-provider-wallet.yaml:/app/static/fafnir/config.yaml:ro
+      - ./../../static/vault/provider:/app/vault:ro
+      - provider-fafnir-data:/app/data
+    env_file:
+      - ${ENV_FILE:-./../../static/environment/envs/prod.provider.env.example}
+    command: ["start", "--env-file", "/app/static/fafnir/config.yaml"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:7001/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
   provider-setup:
     container_name: provider-setup
-    image: quay.io/eunomia_upm/ds-agent
-    command: ["setup", "-e", "/app/static/environment/config/prod/core.provider.yaml"]
-    volumes:
-      - ./../../static/environment/config/prod/core.provider.yaml:/app/static/environment/config/prod/core.provider.yaml
-      - ./../../static/specs:/app/static/specs
-      - ./../../static/policy_templates:/app/static/policy_templates
-      - ./../../static/vault/provider:/app/vault
-    depends_on:
-      - provider-db
-      - provider-vault
-      - provider-redis
-    env_file:
-      - ./../../static/environment/envs/core.provider.env.example
-    restart: "no"
-
-  # =========================
-  # Main service
-  # =========================
-  provider:
-    container_name: provider
+    image: ${EUNOMIA_IMAGE:-quay.io/eunomia_upm/ds-agent:0.4.0}
     build:
       context: ../..
       dockerfile: deployment/Dockerfile
+    command: ["setup", "-e", "/app/static/environment/config/prod/core.provider.yaml"]
+    networks:
+      - provider-internal
+    volumes:
+      - ./../../static/environment/config/prod/core.provider.yaml:/app/static/environment/config/prod/core.provider.yaml:ro
+      - ./../../static/specs:/app/static/specs:ro
+      - ./../../static/policy_templates:/app/static/policy_templates:ro
+      - ./../../static/vault/provider:/app/vault:ro
+    depends_on:
+      provider-db:
+        condition: service_healthy
+      provider-vault:
+        condition: service_healthy
+      provider-redis:
+        condition: service_healthy
+    env_file:
+      - ${ENV_FILE:-./../../static/environment/envs/prod.provider.env.example}
+    restart: "no"
+
+  provider:
+    container_name: provider
+    image: ${EUNOMIA_IMAGE:-quay.io/eunomia_upm/ds-agent:0.4.0}
+    restart: unless-stopped
     command: ["start", "-e", "/app/static/environment/config/prod/core.provider.yaml"]
     ports:
-      - "1200:1200"
+      - "${EUNOMIA_BIND_ADDR:-127.0.0.1}:1200:1200"
+    networks:
+      - provider-internal
+      - provider-edge
     volumes:
-      - ./../../static/environment/config/prod/core.provider.yaml:/app/static/environment/config/prod/core.provider.yaml
-      - ./../../static/specs:/app/static/specs
-      - ./../../static/policy_templates:/app/static/policy_templates
-      - ./../../static/vault/provider:/app/vault
+      - ./../../static/environment/config/prod/core.provider.yaml:/app/static/environment/config/prod/core.provider.yaml:ro
+      - ./../../static/specs:/app/static/specs:ro
+      - ./../../static/policy_templates:/app/static/policy_templates:ro
+      - ./../../static/vault/provider:/app/vault:ro
     depends_on:
       provider-setup:
         condition: service_completed_successfully
       provider-db:
-        condition: service_started
+        condition: service_healthy
       provider-vault:
-        condition: service_started
+        condition: service_healthy
       provider-redis:
-        condition: service_started
+        condition: service_healthy
+      provider-fafnir-wallet:
+        condition: service_healthy
     env_file:
-      - ./../../static/environment/envs/core.provider.env.example
+      - ${ENV_FILE:-./../../static/environment/envs/prod.provider.env.example}
     environment:
-      RUST_BACKTRACE: full
+      RUST_LOG: ${RUST_LOG:-info}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:1200/.well-known/dspace-version"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  provider-tls-proxy:
+    container_name: provider-tls-proxy
+    image: caddy:2.9-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - provider-edge
+    depends_on:
+      provider:
+        condition: service_healthy
+    environment:
+      EUNOMIA_PUBLIC_HOST: ${EUNOMIA_PUBLIC_HOST:?EUNOMIA_PUBLIC_HOST must be set}
+      EUNOMIA_UPSTREAM: ${EUNOMIA_TLS_UPSTREAM:-provider:1200}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - provider-caddy-data:/data
+      - provider-caddy-config:/config
+
+networks:
+  provider-internal:
+    internal: true
+  provider-edge:
+
+volumes:
+  provider-db-data:
+  provider-redis-data:
+  provider-vault-data:
+  provider-fafnir-data:
+  provider-caddy-data:
+  provider-caddy-config:

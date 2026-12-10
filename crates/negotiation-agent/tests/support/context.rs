@@ -19,11 +19,11 @@
 
 use std::sync::Arc;
 
+use common::facades::AuthPorts;
 use common::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{GrantsFacadeTrait, MockGrantsFacadeTrait};
 use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
 use common::facades::registry_facade::MockRegistryFacadeTrait;
-use common::facades::AuthPorts;
 use common::test_utils::config_fixtures::contracts_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
@@ -39,18 +39,19 @@ use negotiation_agent::data::repo::negotiation_process_identifier::{
     MockNegotiationIdentifierRepoTrait, NegotiationIdentifierRepoTrait,
 };
 use negotiation_agent::data::repo::offer::{MockOfferRepoTrait, OfferRepoTrait};
-use negotiation_agent::services::agreement::service::AgreementService;
 use negotiation_agent::services::agreement::AgreementServiceTrait;
-use negotiation_agent::services::negotiation_message::service::NegotiationMessageService;
+use negotiation_agent::services::agreement::service::AgreementService;
 use negotiation_agent::services::negotiation_message::NegotiationMessageServiceTrait;
-use negotiation_agent::services::negotiation_process::service::NegotiationProcessService;
+use negotiation_agent::services::negotiation_message::service::NegotiationMessageService;
 use negotiation_agent::services::negotiation_process::NegotiationProcessServiceTrait;
-use negotiation_agent::services::offer::service::OfferService;
+use negotiation_agent::services::negotiation_process::service::NegotiationProcessService;
 use negotiation_agent::services::offer::OfferServiceTrait;
-use negotiation_agent::setup::context::{AppContext, NegotiationServices};
+use negotiation_agent::services::offer::service::OfferService;
 use negotiation_agent::setup::NegotiationPorts;
+use negotiation_agent::setup::context::{AppContext, NegotiationServices};
 
 /// The repos a test hands in.
+#[derive(Clone)]
 struct StubRepos {
     processes: Arc<dyn NegotiationProcessRepoTrait>,
     messages: Arc<dyn NegotiationMessageRepoTrait>,
@@ -78,6 +79,10 @@ impl DataFactory for StubRepos {
 
     fn agreement_repo(&self) -> Arc<dyn AgreementRepoTrait> {
         self.agreements.clone()
+    }
+
+    fn scoped(&self, _exec: &common::db::Executor) -> Arc<dyn DataFactory> {
+        Arc::new(self.clone())
     }
 }
 
@@ -189,24 +194,32 @@ impl TestContext {
             ports,
             Arc::new(StubTokenValidator),
         );
-        let processes = self
-            .processes
-            .unwrap_or_else(|| Arc::new(NegotiationProcessService::new(ctx.clone())));
-        let messages = self
-            .messages
-            .unwrap_or_else(|| Arc::new(NegotiationMessageService::new(ctx.clone())));
-        let offers = self
-            .offers
-            .unwrap_or_else(|| Arc::new(OfferService::new(ctx.clone())));
-        let agreements = self
-            .agreements
-            .unwrap_or_else(|| Arc::new(AgreementService::new(ctx.clone())));
-        ctx.attach(NegotiationServices {
-            processes,
-            messages,
-            offers,
-            agreements,
-        });
+        if self.processes.is_none()
+            && self.messages.is_none()
+            && self.offers.is_none()
+            && self.agreements.is_none()
+        {
+            ctx.attach_own(NegotiationServices::own(&ctx));
+        } else {
+            let processes = self
+                .processes
+                .unwrap_or_else(|| Arc::new(NegotiationProcessService::new(ctx.clone())));
+            let messages = self
+                .messages
+                .unwrap_or_else(|| Arc::new(NegotiationMessageService::new(ctx.clone())));
+            let offers = self
+                .offers
+                .unwrap_or_else(|| Arc::new(OfferService::new(ctx.clone())));
+            let agreements = self
+                .agreements
+                .unwrap_or_else(|| Arc::new(AgreementService::new(ctx.clone())));
+            ctx.attach(NegotiationServices {
+                processes,
+                messages,
+                offers,
+                agreements,
+            });
+        }
         ctx
     }
 }

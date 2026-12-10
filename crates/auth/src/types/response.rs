@@ -55,21 +55,50 @@ pub enum RotationOutcome {
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum VerifierCheck {
     /// Signed by the DID of the peer.
-    Verified { did: String },
+    Verified {
+        did: String,
+    },
     /// Signed by `did`, with no peer to check it against (a Gaia-X Dispatcher).
-    Signed { did: String },
+    Signed {
+        did: String,
+    },
     /// Signed by another DID: never presented to.
-    Mismatch { did: String },
+    Mismatch {
+        did: String,
+    },
     /// Unsigned, but answered to the host the grant was sent to.
     SameOrigin,
     Unsigned,
     /// Its signature is not valid: never presented to.
-    Untrusted { reason: String },
+    Untrusted {
+        reason: String,
+    },
 }
 
 impl VerifierCheck {
     pub fn blocks(&self) -> bool {
-        matches!(self, Self::Mismatch { .. } | Self::Untrusted { .. })
+        matches!(
+            self,
+            Self::Mismatch { .. } | Self::Untrusted { .. } | Self::Unsigned
+        )
+    }
+
+    pub fn same_host(a: &str, b: &str) -> bool {
+        let origin = |raw: &str| {
+            url::Url::parse(raw).ok().and_then(|u| {
+                u.host_str().map(|h| {
+                    (
+                        u.scheme().to_ascii_lowercase(),
+                        h.to_ascii_lowercase(),
+                        u.port_or_known_default(),
+                    )
+                })
+            })
+        };
+        match (origin(a), origin(b)) {
+            (Some(oa), Some(ob)) => oa == ob,
+            _ => false,
+        }
     }
 }
 

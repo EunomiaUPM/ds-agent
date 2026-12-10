@@ -24,9 +24,9 @@ use crate::entities::filters::PolicyTemplateFilter;
 use crate::entities::policy_composition::{TemplateLibrary, TemplatePreviewDto};
 use crate::entities::policy_templates::{NewPolicyTemplateDto, PolicyTemplateDto};
 use crate::services::policy_templates::views::{PolicyPreviewView, TemplateUsagesView};
-use ymir_data::paginated_spec::{Page, Paginated, Sort};
 use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::UserInfo;
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
 
 /// Management of policy templates and their versions.
 #[mockall::automock]
@@ -79,7 +79,15 @@ pub trait PolicyTemplateServiceTrait: Sync + Send {
         version_id: &str,
     ) -> Outcome<TemplateUsagesView>;
     /// The plain ODRL of a stored version or a draft, filled with the given values; stores nothing.
-    async fn preview(&self, user: &UserInfo, request: &TemplatePreviewDto) -> Outcome<PolicyPreviewView>;
+    async fn preview(
+        &self,
+        user: &UserInfo,
+        request: &TemplatePreviewDto,
+    ) -> Outcome<PolicyPreviewView>;
     /// The versions named by `(id, version)` that the caller sees, and every piece below them.
-    async fn library(&self, user: &UserInfo, keys: Vec<(String, String)>) -> Outcome<TemplateLibrary>;
+    async fn library(
+        &self,
+        user: &UserInfo,
+        keys: Vec<(String, String)>,
+    ) -> Outcome<TemplateLibrary>;
 }

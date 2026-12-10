@@ -25,11 +25,11 @@ use common::facades::grants_facade::read_with_peer_token;
 use common::rdf::{ExpandedDoc, RdfMessage};
 use common::well_known::rpc::WellKnownRPCRequest;
 use serde_json::{json, Map, Value};
-use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::client::ClientExt;
-use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 use ymir_core::utils::http_client;
+use ymir_gnap::grant_request::access::AccessNeed;
 
 use crate::entities::vocab::Vocab;
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
@@ -52,7 +52,11 @@ impl RpcCatalogService {
     }
 
     fn peer(request: &RdfMessage<EunomiaCatalog>) -> String {
-        request.fields.associated_agent_peer.clone().unwrap_or_default()
+        request
+            .fields
+            .associated_agent_peer
+            .clone()
+            .unwrap_or_default()
     }
 
     /// The peer's current DSP endpoint, from its well-known document.
@@ -88,7 +92,10 @@ impl RpcCatalogServiceTrait for RpcCatalogService {
         user: &UserInfo,
         request: &RdfMessage<EunomiaCatalog>,
     ) -> Outcome<RpcCatalogResult> {
-        CatalogRpcRules::check(CatalogDspMessageType::CatalogRequestMessage, &request.fields)?;
+        CatalogRpcRules::check(
+            CatalogDspMessageType::CatalogRequestMessage,
+            &request.fields,
+        )?;
         let peer = Self::peer(request);
         let no_cache = request.fields.no_cache;
         if !no_cache {
@@ -102,7 +109,8 @@ impl RpcCatalogServiceTrait for RpcCatalogService {
             members.insert("filter".into(), json!(request.fields.filter));
         }
         let message =
-            RdfMessage::<DspCatalog>::build(&CatalogDspMessageType::CatalogRequestMessage, members).await?;
+            RdfMessage::<DspCatalog>::build(&CatalogDspMessageType::CatalogRequestMessage, members)
+                .await?;
         let url = format!("{provider}/catalog/request");
         let need = AccessNeed::of_call(&url, None, false);
         let answer: Value = read_with_peer_token(
@@ -126,7 +134,10 @@ impl RpcCatalogServiceTrait for RpcCatalogService {
         user: &UserInfo,
         request: &RdfMessage<EunomiaCatalog>,
     ) -> Outcome<RpcCatalogResult> {
-        CatalogRpcRules::check(CatalogDspMessageType::DatasetRequestMessage, &request.fields)?;
+        CatalogRpcRules::check(
+            CatalogDspMessageType::DatasetRequestMessage,
+            &request.fields,
+        )?;
         let peer = Self::peer(request);
         let dataset = request.fields.dataset.clone().unwrap_or_default();
         let provider = self.provider(&peer).await?;

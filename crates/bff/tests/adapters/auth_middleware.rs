@@ -23,11 +23,11 @@ use axum::extract::Request;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::get;
 use axum::Router;
-use ymir_core::types::oauth::UserInfo;
-use ymir_oauth::OauthHttpMiddleware;
-use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use ymir_core::client::ClientTrait;
+use ymir_core::types::oauth::UserInfo;
 use ymir_core::utils::http_client;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
+use ymir_oauth::OauthHttpMiddleware;
 
 use crate::support::fixtures::serve;
 use crate::support::mocks::StubTokenValidator;

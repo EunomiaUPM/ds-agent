@@ -8,25 +8,13 @@
  * <ContractNegotiationOfferDialog process={cnProcess} />
  */
 
-import React, { useContext, useMemo, useState } from "react";
-import { GlobalInfoContext, GlobalInfoContextType } from "shared/src/context/GlobalInfoContext";
-import {
-  useRpcSetupOffer,
-  useRpcSetupOfferInit,
-} from "shared/src/data/orval/negotiation-rp-c/negotiation-rp-c";
+import { useState } from "react";
+import { useRpcSetupOfferInit } from "shared/src/data/orval/negotiation-rp-c/negotiation-rp-c";
 import { EUNOMIA_CONTEXT } from "shared/src/data/eunomia";
-import {
-  useGetNegotiationProcesses,
-  useGetOffersByProcessId,
-} from "shared/src/data/orval/negotiations/negotiations";
-import { NegotiationProcessDto } from "shared/src/data/orval/model/negotiationProcessDto";
-import { OdrlOffer } from "shared/src/data/orval/model/odrlOffer";
-import { OdrlInfo } from "shared/src/data/orval/model/odrlInfo";
-import { PolicyWrapperEdit } from "../PolicyWrapperEdit";
 import { BaseProcessDialog } from "./base";
-import { mapCNProcessToInfoItemsForProvider, urnInfoItem } from "./base/infoItemMappers";
+import { urnInfoItem } from "./base/infoItemMappers";
 import { Heading } from "@eunomia/ui";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { PolicyWrapperShow } from "../PolicyWrapperShow";
 import { InfoItemProps } from "@eunomia/ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
@@ -77,11 +65,7 @@ export const ContractNegotiationNewOfferDialog = ({
   // State & Hooks
   // ---------------------------------------------------------------------------
 
-  /** Current edited policy state (declarative pattern) */
   const navigate = useNavigate();
-  const [currentPolicy, setCurrentPolicy] = useState<OdrlInfo | null>(null); // OdrlInfo matches OdrlOffer structure roughly
-  const { refetch } = useGetNegotiationProcesses();
-  const router = useRouter();
   const { mutateAsync: setupOffer } = useRpcSetupOfferInit();
   const { data: participants, refetch: refetchParticipants } = useGetAllParticipants();
   const [selectedParticipant, setSelectedParticipant] = useState<ParticipantDto | null>(null);
@@ -96,18 +80,6 @@ export const ContractNegotiationNewOfferDialog = ({
     urnInfoItem("Catalog ID", catalogId),
     urnInfoItem("Dataset ID", datasetId),
   ].filter((item): item is InfoItemProps => item !== undefined);
-
-  // ---------------------------------------------------------------------------
-  // Helpers
-  // ---------------------------------------------------------------------------
-
-  const sanitizePolicy = (policy: OdrlOffer): OdrlOffer => {
-    const p = { ...policy };
-    if (p.permission && p.permission.length === 0) p.permission = undefined;
-    if (p.prohibition && p.prohibition.length === 0) p.prohibition = undefined;
-    if (p.obligation && p.obligation.length === 0) p.obligation = undefined;
-    return p;
-  };
 
   // ---------------------------------------------------------------------------
   // Submit Handler
@@ -131,7 +103,7 @@ export const ContractNegotiationNewOfferDialog = ({
       },
     });
     if (res.status === 201) {
-      // closeDialogRef.current?.click();
+      onClose?.();
       navigate({
         to: "/contract-negotiation",
       });

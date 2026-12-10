@@ -19,10 +19,10 @@
 
 use crate::data::sea_orm::orm::negotiation_message::Model as NegotiationMessageModel;
 use chrono::{DateTime, Utc};
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 /// Management view of a negotiation message.
 #[derive(Debug, Serialize, Deserialize, Clone)]

@@ -23,32 +23,37 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use sha2::{Digest, Sha256, Sha384, Sha512};
 use tracing::info;
-use ymir_crypto::capabilities::HttpSig;
-use ymir_data::entities::sent::{grant, interaction};
-use ymir_core::errors::{Errors, Outcome};
 use ymir_core::client::ClientTrait;
-use ymir_vault::{VaultService, VaultTrait};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::http::HttpBody;
+use ymir_core::types::secrets::StringHelper;
+use ymir_core::utils::{
+    expect_from_env, http_client, json_headers, require_field, ParseHeaderExt, ResponseExt,
+};
+use ymir_crypto::capabilities::HttpSig;
+use ymir_crypto::keys::{Certificate, KeySource, PrivateKey};
+use ymir_crypto::PemHelper;
+use ymir_data::entities::sent::{grant, interaction};
 use ymir_gnap::grant_request::interact::HashMethod;
 use ymir_gnap::grant_response::GrantResponse;
 use ymir_gnap::{ApprovedCallbackBody, ContinueRequest};
-use ymir_core::types::http::HttpBody;
-use ymir_crypto::keys::{Certificate, KeySource, PrivateKey};
-use ymir_crypto::PemHelper;
-use ymir_core::types::secrets::StringHelper;
-use ymir_core::utils::{
-    ParseHeaderExt, ResponseExt, expect_from_env, http_client, json_headers, require_field,
-};
+use ymir_vault::errors::VaultErrors;
+use ymir_vault::{VaultService, VaultTrait};
 
 use crate::services::callback::CallbackTrait;
 
 /// Default callback handling.
 pub struct BasicCallbackService {
-    vault: Arc<VaultService>,
+    vault: Option<Arc<VaultService>>,
 }
 
 impl BasicCallbackService {
     pub fn new(vault: Arc<VaultService>) -> BasicCallbackService {
-        BasicCallbackService { vault }
+        BasicCallbackService { vault: Some(vault) }
+    }
+
+    pub fn without_vault() -> BasicCallbackService {
+        BasicCallbackService { vault: None }
     }
 }
 
@@ -89,9 +94,9 @@ impl CallbackTrait for BasicCallbackService {
                 h.finalize().to_vec()
             }
             HashMethod::Other(other) => {
-                return Err(Errors::not_impl(
-                    format!("Hash method '{other}' not supported"),
-                ));
+                return Err(Errors::not_impl(format!(
+                    "Hash method '{other}' not supported"
+                )));
             }
         };
 
@@ -99,9 +104,7 @@ impl CallbackTrait for BasicCallbackService {
 
         let hash = require_field(interaction.hash.as_ref(), "hash")?;
         if &calculated_hash != hash {
-            return Err(Errors::security(
-                "Hash does not match the calculated one",
-            ));
+            return Err(Errors::security("Hash does not match the calculated one"));
         }
 
         info!("Hash matches the calculated one");
@@ -112,16 +115,23 @@ impl CallbackTrait for BasicCallbackService {
     async fn send_continue_req(&self, interaction: &interaction::Model) -> Outcome<GrantResponse> {
         info!("Continuing grant request");
 
-        let url = require_field(interaction.continuation_endpoint.as_ref(), "continue-endpoint")?;
+        let url = require_field(
+            interaction.continuation_endpoint.as_ref(),
+            "continue-endpoint",
+        )?;
         let token = require_field(interaction.continuation_token.as_ref(), "continue token")?;
 
+        let vault = self
+            .vault
+            .as_ref()
+            .ok_or_else(|| Errors::vault("Vault service not configured"))?;
         let cert = expect_from_env("VAULT_APP_CERT");
-        let cert: StringHelper = self.vault.read(None, &cert).await?;
+        let cert: StringHelper = vault.read(None, &cert).await?;
         let certificate = Certificate::try_from_pem(cert.data())?;
         let key_source = KeySource::Cert(certificate);
 
         let priv_key = expect_from_env("VAULT_APP_PRIV_KEY");
-        let priv_key: PemHelper = self.vault.read(None, &priv_key).await?;
+        let priv_key: PemHelper = vault.read(None, &priv_key).await?;
         let priv_key = PrivateKey::from_safe_pem(priv_key.pem(), priv_key.kty(), priv_key.crv())?;
 
         let interact_ref = require_field(interaction.interact_ref.as_ref(), "interact_ref")?;

@@ -80,15 +80,14 @@ async fn spawn_webhook_backend() -> (String, WebhookBackendState) {
                     let map = headers
                         .iter()
                         .filter_map(|(k, v)| {
-                            v.to_str().ok().map(|val| (k.as_str().to_string(), val.to_string()))
+                            v.to_str()
+                                .ok()
+                                .map(|val| (k.as_str().to_string(), val.to_string()))
                         })
                         .collect();
                     *st.subscribe_headers.lock().unwrap() = map;
                     *st.subscribe_body.lock().unwrap() = body;
-                    (
-                        StatusCode::CREATED,
-                        Json(json!({ "id": "sub-99" })),
-                    )
+                    (StatusCode::CREATED, Json(json!({ "id": "sub-99" })))
                 },
             ),
         )
@@ -231,13 +230,12 @@ async fn set_subscribing_persists_subscription_and_unsubscribe_resolves_runtime_
         .expect_get_instance_by_id()
         .returning(move |_| Ok(Some(conn_clone.clone())));
 
-    let factory = Arc::new(
-        DataplaneDriverFactory::new().with_keystore(Arc::new(StubKeystoreLookup)),
-    );
+    let factory =
+        Arc::new(DataplaneDriverFactory::new().with_keystore(Arc::new(StubKeystoreLookup)));
     let manager = DataplaneManager::new(
         Arc::new(svc),
         Arc::new(conn_facade),
-        transfer_config_fixture(),
+        transfer_config_allowing_local(),
     )
     .with_driver_factory(factory);
 
@@ -263,16 +261,23 @@ async fn set_subscribing_persists_subscription_and_unsubscribe_resolves_runtime_
 
     // 2. SetSubscribing (rehydrated from persisted row) -> calls POST /hooks, saves subscription in flow_control!
     manager
-        .execute_command(DataplaneCommand::SetSubscribing(DataplaneContinuation::new(tp_urn.clone())))
+        .execute_command(DataplaneCommand::SetSubscribing(
+            DataplaneContinuation::new(tp_urn.clone()),
+        ))
         .await
         .unwrap();
 
     {
         let stored = persisted.lock().unwrap();
         assert_eq!(stored.inner.state, TransferState::Started);
-        let rt: DataplaneRuntime =
-            serde_json::from_value(stored.inner.flow_control.clone().expect("flow_control saved"))
-                .expect("valid DataplaneRuntime");
+        let rt: DataplaneRuntime = serde_json::from_value(
+            stored
+                .inner
+                .flow_control
+                .clone()
+                .expect("flow_control saved"),
+        )
+        .expect("valid DataplaneRuntime");
         assert_eq!(
             rt.subscription,
             json!({ "id": "sub-99" }),
@@ -324,7 +329,9 @@ async fn set_subscribing_persists_subscription_and_unsubscribe_resolves_runtime_
 
     // 3. SetUnsubscribing (rehydrated from persisted row) -> resolves {{__RUNTIME_JSON_{.subscription.id}__}} -> sub-99!
     manager
-        .execute_command(DataplaneCommand::SetUnsubscribing(DataplaneContinuation::new(tp_urn)))
+        .execute_command(DataplaneCommand::SetUnsubscribing(
+            DataplaneContinuation::new(tp_urn),
+        ))
         .await
         .unwrap();
 
@@ -333,7 +340,10 @@ async fn set_subscribing_persists_subscription_and_unsubscribe_resolves_runtime_
         Some("sub-99"),
         "unsubscribe must resolve {{__RUNTIME_JSON_{{.subscription.id}}__}} from persisted flow_control"
     );
-    assert_eq!(persisted.lock().unwrap().inner.state, TransferState::Stopped);
+    assert_eq!(
+        persisted.lock().unwrap().inner.state,
+        TransferState::Stopped
+    );
 }
 
 async fn build_http_pubsub_context(
@@ -370,7 +380,7 @@ async fn build_http_pubsub_context(
     let mut ctx = DataplaneContext::from_init(
         Arc::new(svc),
         Arc::new(MockConnectorInstanceFacadeTrait::new()),
-        transfer_config_fixture(),
+        transfer_config_allowing_local(),
         DataplaneInitCommandTypes::AsProvider {
             owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id: tp_urn,
@@ -387,7 +397,10 @@ async fn build_http_pubsub_context(
     ctx
 }
 
-fn push_connector_with_specs(subscribe: HttpSpec, unsubscribe: Option<HttpSpec>) -> ConnectorInstanceDto {
+fn push_connector_with_specs(
+    subscribe: HttpSpec,
+    unsubscribe: Option<HttpSpec>,
+) -> ConnectorInstanceDto {
     ConnectorInstanceDto {
         id: Urn::from_str("urn:connector-instance:push-hardening").unwrap(),
         user_id: "tenant-1".to_string(),
@@ -480,7 +493,8 @@ async fn subscribe_fails_fast_with_invalid_body_template_on_malformed_json() {
         .await
         .expect_err("malformed JSON bodyTemplate must fail fast");
     assert!(
-        err.reason().contains("Invalid bodyTemplate for 'subscribe'"),
+        err.reason()
+            .contains("Invalid bodyTemplate for 'subscribe'"),
         "unexpected error reason: {}",
         err.reason()
     );
@@ -515,4 +529,205 @@ async fn subscribe_fails_fast_with_invalid_request_url_and_redacts_secrets() {
         !msg.contains("super-secret-tok"),
         "secret token must be redacted from InvalidRequestUrl error: {msg}"
     );
+}
+
+fn transfer_config_allowing_local() -> Arc<common::config::services::TransferConfig> {
+    let mut val = serde_json::to_value(transfer_config_fixture().as_ref()).unwrap();
+    val["proxy_allow_private_egress"] = json!(true);
+    Arc::new(serde_json::from_value(val).unwrap())
+}
+
+/// Subscribe blocks private, loopback, and metadata targets by default when private egress is off.
+#[tokio::test]
+async fn subscribe_blocks_loopback_and_metadata_ssrf_when_private_egress_disabled() {
+    let (base_url, backend) = spawn_webhook_backend().await;
+    let connector = push_connector_with_specs(
+        HttpSpec {
+            url_template: format!("{base_url}/hooks"),
+            method: TemplateVecString::Value(vec!["POST".to_string()]),
+            headers: None,
+            body_template: Some(r#"{"cb":"ok"}"#.into()),
+        },
+        None,
+    );
+    let tp_urn = Urn::from_str("urn:transfer-process:push-ssrf").unwrap();
+    let tp_urn_str = tp_urn.to_string();
+    let conn_id = connector.id.to_string();
+    let mut svc = MockDataplaneTransferServiceTrait::new();
+    svc.expect_create().returning(move |_, _| {
+        Ok(DataplaneTransferDto {
+            inner: dataplane_transfers::Model {
+                user_id: "tenant-1".to_string(),
+                user_role: ymir_core::types::oauth::RolePath::root(),
+                visibility: ymir_core::types::participants::Visibility::Private,
+                id: "urn:dataplane-transfer:push-ssrf".to_string(),
+                transfer_process_id: tp_urn_str.clone(),
+                role: TransferRole::Provider,
+                interaction_mode: InteractionMode::Push,
+                state: TransferState::Started,
+                connector_instance_id: Some(conn_id.clone()),
+                ingress_config: json!("NoOp"),
+                egress_config: json!("NoOp"),
+                flow_control: None,
+                created_at: chrono::Utc::now().into(),
+                updated_at: None,
+            },
+            fields: Default::default(),
+            logs: vec![],
+        })
+    });
+    let ctx = DataplaneContext::from_init(
+        Arc::new(svc),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
+        transfer_config_fixture(),
+        DataplaneInitCommandTypes::AsProvider {
+            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            transfer_process_id: tp_urn,
+            connector_instance: connector,
+            direction: DataplaneInitCommandDirection::Push { data_address: None },
+        },
+    )
+    .await
+    .unwrap();
+
+    let err = HttpPubSubscriber::new(None)
+        .subscribe(&ctx)
+        .await
+        .expect_err(
+            "loopback webhook target must be blocked when proxy_allow_private_egress=false",
+        );
+    assert!(err.reason().contains("blocked"), "{}", err.reason());
+    assert_eq!(backend.subscribe_hits.load(Ordering::SeqCst), 0);
+}
+
+/// Non-JSON `Content-Type` (`text/plain`) is preserved verbatim on `POST`, and `DELETE` sends a body when configured.
+#[tokio::test]
+async fn pubsub_preserves_non_json_post_body_and_sends_delete_body() {
+    use axum::body::Bytes;
+    use axum::routing::post;
+    use axum::Router as AxumRouter;
+
+    let captured = Arc::new(std::sync::Mutex::new(Vec::<(String, String, String)>::new()));
+    let cap_sub = captured.clone();
+    let cap_unsub = captured.clone();
+    let app = AxumRouter::new().route(
+        "/raw-hooks",
+        post(move |headers: axum::http::HeaderMap, body: Bytes| {
+            let cap = cap_sub.clone();
+            async move {
+                let ct = headers
+                    .get(axum::http::header::CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or_default()
+                    .to_string();
+                cap.lock().unwrap().push((
+                    "POST".to_string(),
+                    ct,
+                    String::from_utf8_lossy(&body).into_owned(),
+                ));
+                axum::Json(json!({"id": "sub-raw-1"}))
+            }
+        })
+        .delete(move |headers: axum::http::HeaderMap, body: Bytes| {
+            let cap = cap_unsub.clone();
+            async move {
+                let ct = headers
+                    .get(axum::http::header::CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or_default()
+                    .to_string();
+                cap.lock().unwrap().push((
+                    "DELETE".to_string(),
+                    ct,
+                    String::from_utf8_lossy(&body).into_owned(),
+                ));
+                axum::http::StatusCode::NO_CONTENT
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let url = format!("http://{addr}/raw-hooks");
+
+    let connector = push_connector_with_specs(
+        HttpSpec {
+            url_template: url.clone(),
+            method: TemplateVecString::Value(vec!["POST".to_string()]),
+            headers: Some(connector::entities::parameters::TemplateMapString::Value(
+                std::collections::HashMap::from([(
+                    "Content-Type".to_string(),
+                    "text/plain; charset=utf-8".to_string(),
+                )]),
+            )),
+            body_template: Some("topic=readings&mode=push".to_string()),
+        },
+        Some(HttpSpec {
+            url_template: url,
+            method: TemplateVecString::Value(vec!["DELETE".to_string()]),
+            headers: Some(connector::entities::parameters::TemplateMapString::Value(
+                std::collections::HashMap::from([(
+                    "Content-Type".to_string(),
+                    "application/json".to_string(),
+                )]),
+            )),
+            body_template: Some(r#"{"reason":"done"}"#.to_string()),
+        }),
+    );
+
+    let tp_urn = Urn::from_str("urn:transfer-process:push-raw-del").unwrap();
+    let tp_urn_str = tp_urn.to_string();
+    let conn_id = connector.id.to_string();
+    let mut svc = MockDataplaneTransferServiceTrait::new();
+    svc.expect_create().returning(move |_, _| {
+        Ok(DataplaneTransferDto {
+            inner: dataplane_transfers::Model {
+                user_id: "tenant-1".to_string(),
+                user_role: ymir_core::types::oauth::RolePath::root(),
+                visibility: ymir_core::types::participants::Visibility::Private,
+                id: "urn:dataplane-transfer:push-raw-del".to_string(),
+                transfer_process_id: tp_urn_str.clone(),
+                role: TransferRole::Provider,
+                interaction_mode: InteractionMode::Push,
+                state: TransferState::Started,
+                connector_instance_id: Some(conn_id.clone()),
+                ingress_config: json!("NoOp"),
+                egress_config: json!("NoOp"),
+                flow_control: None,
+                created_at: chrono::Utc::now().into(),
+                updated_at: None,
+            },
+            fields: Default::default(),
+            logs: vec![],
+        })
+    });
+
+    let ctx = DataplaneContext::from_init(
+        Arc::new(svc),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
+        transfer_config_allowing_local(),
+        DataplaneInitCommandTypes::AsProvider {
+            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            transfer_process_id: tp_urn,
+            connector_instance: connector,
+            direction: DataplaneInitCommandDirection::Push { data_address: None },
+        },
+    )
+    .await
+    .unwrap();
+
+    let sub = HttpPubSubscriber::new(None);
+    let subscribed = sub.subscribe(&ctx).await.unwrap();
+    let _ = sub.unsubscribe(&subscribed).await.unwrap();
+
+    let calls = captured.lock().unwrap().clone();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].0, "POST");
+    assert_eq!(calls[0].1, "text/plain; charset=utf-8");
+    assert_eq!(calls[0].2, "topic=readings&mode=push");
+    assert_eq!(calls[1].0, "DELETE");
+    assert!(calls[1].1.starts_with("application/json"));
+    assert_eq!(calls[1].2, r#"{"reason":"done"}"#);
 }

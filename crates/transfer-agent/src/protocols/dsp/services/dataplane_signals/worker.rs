@@ -30,14 +30,14 @@ use dataplane::{DataplaneSignal, DataplaneSignalReceiver};
 use serde_json::json;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::UserInfo;
+use ymir_module_loader::workers::BackgroundWorker;
 
 use crate::entities::commands::EditTransferProcessCommand;
 use crate::entities::protocol::{ProtocolState, StateMetadata, TransferDirection, TransferRole};
 use crate::protocols::dsp::entities::context_common::{
-    TransferContextConnectorRole, DIRECTION_PROPERTY,
+    DIRECTION_PROPERTY, TransferContextConnectorRole,
 };
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcBody, TransferRpcTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
@@ -169,15 +169,15 @@ impl DataplaneSignalWorker {
             }
         }
 
-        // If a Failed signal could not be delivered to the peer after all retries, force local
-        // termination and dataplane teardown so neither state nor subscriptions/secrets leak.
-        if let DataplaneSignal::Failed { code, reason, .. } = signal {
-            Self::force_local_termination(&app, &persistence, &pid_str, &code, &reason).await;
-        } else {
-            tracing::error!(
-                process_id = %pid_str,
-                "dataplane completion signal exhausted retries without peer acknowledgement"
-            );
+        // When the peer remains unreachable after all retries, transition locally and tear down
+        // the dataplane so neither STARTED state nor ingress/subscriptions/secrets leak.
+        match signal {
+            DataplaneSignal::Failed { code, reason, .. } => {
+                Self::force_local_termination(&app, &persistence, &pid_str, &code, &reason).await;
+            }
+            DataplaneSignal::Completed { .. } => {
+                Self::force_local_completion(&app, &persistence, &pid_str).await;
+            }
         }
     }
 
@@ -259,7 +259,9 @@ impl DataplaneSignalWorker {
             _ => TransferDSPStateAttribute::ByConsumer,
         };
         let edit = EditTransferProcessCommand {
-            state: Some(ProtocolState(TransferDSPState::TERMINATED.to_string().into())),
+            state: Some(ProtocolState(
+                TransferDSPState::TERMINATED.to_string().into(),
+            )),
             state_metadata: Some(StateMetadata {
                 attribute: Some(attribute.to_string()),
                 reason: Some(vec![reason.to_string()]),
@@ -276,7 +278,11 @@ impl DataplaneSignalWorker {
 
         if let Err(err) = app
             .processes()
-            .edit(&TransferDspPersistence::actor(), process.id().as_urn(), &edit)
+            .edit(
+                &TransferDspPersistence::actor(),
+                process.id().as_urn(),
+                &edit,
+            )
             .await
         {
             tracing::error!(
@@ -309,8 +315,113 @@ impl DataplaneSignalWorker {
             is_restart: false,
             reason: Some(format!("Forced local termination [code={code}]: {reason}")),
         };
-        let _ = app.ports.dataplane.on_transfer_termination_pre(&hooks).await;
-        let _ = app.ports.dataplane.on_transfer_termination_post(&hooks).await;
+        let _ = app
+            .ports
+            .dataplane
+            .on_transfer_termination_pre(&hooks)
+            .await;
+        let _ = app
+            .ports
+            .dataplane
+            .on_transfer_termination_post(&hooks)
+            .await;
+    }
+
+    async fn force_local_completion(
+        app: &AppContext,
+        persistence: &TransferDspPersistence,
+        pid_str: &str,
+    ) {
+        let process = match persistence.process_by_id(pid_str).await {
+            Ok(Some(process)) => process,
+            Ok(None) => return,
+            Err(err) => {
+                tracing::error!(
+                    process_id = %pid_str,
+                    error = %err,
+                    "failed to load transfer process for forced local completion"
+                );
+                return;
+            }
+        };
+
+        if matches!(
+            TransferDSPState::from_str(process.state().0.as_str()),
+            Ok(TransferDSPState::COMPLETED | TransferDSPState::TERMINATED)
+        ) {
+            return;
+        }
+
+        let attribute = match process.role() {
+            TransferRole::Provider => TransferDSPStateAttribute::ByProvider,
+            _ => TransferDSPStateAttribute::ByConsumer,
+        };
+        let reason = "Forced local completion: peer unreachable after retries";
+        let code = "PEER_UNREACHABLE_ON_COMPLETION";
+        let edit = EditTransferProcessCommand {
+            state: Some(ProtocolState(
+                TransferDSPState::COMPLETED.to_string().into(),
+            )),
+            state_metadata: Some(StateMetadata {
+                attribute: Some(attribute.to_string()),
+                reason: Some(vec![reason.to_string()]),
+                code: Some(code.to_string()),
+            }),
+            identifiers: None,
+            properties: None,
+            error_details: Some(json!({
+                "forcedLocalCompletion": true,
+                "peerAcknowledged": false,
+                "code": code,
+                "reason": reason,
+            })),
+        };
+
+        if let Err(err) = app
+            .processes()
+            .edit(
+                &TransferDspPersistence::actor(),
+                process.id().as_urn(),
+                &edit,
+            )
+            .await
+        {
+            tracing::error!(
+                process_id = %pid_str,
+                error = %err,
+                "failed to persist forced local COMPLETED state"
+            );
+        } else {
+            tracing::warn!(
+                process_id = %pid_str,
+                code,
+                reason,
+                "peer unreachable after retries; forced local COMPLETED transition"
+            );
+        }
+
+        let transfer_direction = process
+            .properties()
+            .get(DIRECTION_PROPERTY)
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or(TransferDirection::Pull);
+        let hooks = DataplaneHookContext {
+            process_id: process.id().as_urn().clone(),
+            owner: process.owner().clone(),
+            role: process.role(),
+            transfer_direction,
+            connector_instance: TransferContextConnectorRole::ConsumerNotHavingConnector,
+            resolved_data_address: None,
+            data_address: None,
+            is_restart: false,
+            reason: Some(reason.to_string()),
+        };
+        let _ = app.ports.dataplane.on_transfer_completion_pre(&hooks).await;
+        let _ = app
+            .ports
+            .dataplane
+            .on_transfer_completion_post(&hooks)
+            .await;
     }
 }
 

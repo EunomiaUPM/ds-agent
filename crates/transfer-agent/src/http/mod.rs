@@ -16,8 +16,8 @@
  */
 
 use axum::Router;
-use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use std::sync::Arc;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 pub mod transfer_message_router;
 pub mod transfer_process_router;

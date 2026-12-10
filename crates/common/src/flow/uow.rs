@@ -15,61 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The unit of work a flow's writes join. For now it only commits callbacks in order;
-//! the transaction behind it arrives with the integrity stage, keeping this API.
+//! Re-exports transactional and autocommit units of work from [`crate::db`].
 
-use std::sync::Mutex;
-use ymir_core::errors::Outcome;
-
-type CommitHook = Box<dyn FnOnce() + Send>;
-
-/// Everything one use case writes; callbacks run only if it commits.
-#[derive(Default)]
-pub struct UnitOfWork {
-    after_commit: Mutex<Vec<CommitHook>>,
-}
-
-impl UnitOfWork {
-    /// Unit of work without a transaction: each write stands on its own.
-    pub fn autocommit() -> Self {
-        Self::default()
-    }
-
-    /// Runs `hook` after a successful commit (cache writes, waking the outbox).
-    pub fn on_commit(&self, hook: impl FnOnce() + Send + 'static) {
-        self.after_commit
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .push(Box::new(hook));
-    }
-
-    pub async fn commit(self) -> Outcome<()> {
-        let hooks = self
-            .after_commit
-            .into_inner()
-            .unwrap_or_else(|p| p.into_inner());
-        hooks.into_iter().for_each(|hook| hook());
-        Ok(())
-    }
-
-    /// Discards the work and its commit hooks.
-    pub async fn rollback(self) -> Outcome<()> {
-        Ok(())
-    }
-}
-
-/// Opens one unit of work per flow run.
-#[async_trait::async_trait]
-pub trait UnitOfWorkFactoryTrait: Send + Sync {
-    async fn begin(&self) -> Outcome<UnitOfWork>;
-}
-
-/// Factory of units of work without a transaction.
-pub struct AutocommitUnitOfWorkFactory;
-
-#[async_trait::async_trait]
-impl UnitOfWorkFactoryTrait for AutocommitUnitOfWorkFactory {
-    async fn begin(&self) -> Outcome<UnitOfWork> {
-        Ok(UnitOfWork::autocommit())
-    }
-}
+pub use crate::db::{
+    AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, SeaOrmUnitOfWorkFactory, UnitOfWork,
+    UnitOfWorkFactoryTrait,
+};

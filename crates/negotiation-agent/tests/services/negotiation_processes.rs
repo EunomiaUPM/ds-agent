@@ -19,18 +19,15 @@
 
 use crate::support::context::TestContext;
 use chrono::Utc;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
-use ymir_oauth::OwnerScope;
 use common::test_utils::scopes::TestUsers;
-use negotiation_agent::data::sea_orm::orm::negotiation_process::Model as NegotiationProcessModel;
 use negotiation_agent::data::repo::agreement::MockAgreementRepoTrait;
 use negotiation_agent::data::repo::negotiation_message::MockNegotiationMessageRepoTrait;
-use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
 use negotiation_agent::data::repo::negotiation_process::{
     MockNegotiationProcessRepoTrait, NegotiationProcessRepoErrors,
 };
+use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
 use negotiation_agent::data::repo::offer::MockOfferRepoTrait;
+use negotiation_agent::data::sea_orm::orm::negotiation_process::Model as NegotiationProcessModel;
 use negotiation_agent::entities::filters::NegotiationProcessFilter;
 use negotiation_agent::entities::negotiation_process::{
     EditNegotiationProcessDto, NewNegotiationProcessDto,
@@ -40,6 +37,9 @@ use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!(
@@ -62,6 +62,7 @@ fn make_process_model(id: &Urn, tenant_id: &str) -> NegotiationProcessModel {
         role: "CONSUMER".to_string(),
         properties: serde_json::json!({}),
         error_details: None,
+        version: 0,
         created_at: Utc::now().into(),
         updated_at: None,
     }
@@ -93,7 +94,9 @@ async fn get_one_foreign_tenant_returns_not_found() {
     let id = test_urn(1);
     process_repo
         .expect_get_negotiation_process_by_id()
-        .withf(move |scope, pid| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && pid == &test_urn(1))
+        .withf(move |scope, pid| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && pid == &test_urn(1)
+        })
         .returning(|_, _| Ok(None));
 
     let svc = make_service(
@@ -151,7 +154,9 @@ async fn edit_foreign_tenant_returns_not_found_without_mutating() {
     let id = test_urn(1);
     process_repo
         .expect_put_negotiation_process()
-        .withf(move |scope, pid, _| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && pid == &test_urn(1))
+        .withf(move |scope, pid, _| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && pid == &test_urn(1)
+        })
         .returning(|_, _, _| {
             Err(NegotiationProcessRepoErrors::NegotiationProcessNotFound.into_errors())
         });
@@ -184,7 +189,9 @@ async fn delete_foreign_tenant_returns_not_found() {
     let id = test_urn(1);
     process_repo
         .expect_delete_negotiation_process()
-        .withf(move |scope, pid| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && pid == &test_urn(1))
+        .withf(move |scope, pid| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && pid == &test_urn(1)
+        })
         .returning(|_, _| {
             Err(NegotiationProcessRepoErrors::NegotiationProcessNotFound.into_errors())
         });
@@ -210,7 +217,9 @@ async fn batch_filters_out_foreign_tenant_records() {
     let id = test_urn(1);
     process_repo
         .expect_get_batch_negotiation_processes()
-        .withf(move |scope, ids| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && *ids == [test_urn(1)])
+        .withf(move |scope, ids| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && *ids == [test_urn(1)]
+        })
         .returning(|_, _| Ok(vec![]));
 
     let svc = make_service(
@@ -266,4 +275,35 @@ async fn create_forces_caller_tenant_for_non_admin() {
         .await
         .unwrap();
     assert_eq!(view.user_id, "tenant-2");
+}
+
+/// Repository version conflicts map to HTTP 409 Conflict errors.
+#[tokio::test]
+async fn edit_maps_version_conflict_to_409() {
+    let mut process_repo = MockNegotiationProcessRepoTrait::new();
+    process_repo
+        .expect_put_negotiation_process()
+        .returning(|_, _, _| Err(NegotiationProcessRepoErrors::VersionConflict.into_errors()));
+    let svc = make_service(
+        process_repo,
+        MockNegotiationIdentifierRepoTrait::new(),
+        MockNegotiationMessageRepoTrait::new(),
+        MockOfferRepoTrait::new(),
+        MockAgreementRepoTrait::new(),
+    );
+    let cmd = EditNegotiationProcessDto {
+        state: Some("AGREED".into()),
+        state_attribute: None,
+        properties: None,
+        error_details: None,
+        identifiers: None,
+    };
+    let err = svc
+        .edit(&TestUsers::user("tenant-1", "/admin"), &test_urn(1), &cmd)
+        .await
+        .expect_err("version conflict must fail");
+    assert!(matches!(
+        err,
+        ymir_core::errors::Errors::ConflictError { .. }
+    ));
 }

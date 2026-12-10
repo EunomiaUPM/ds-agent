@@ -224,10 +224,7 @@ impl FromStr for ResourceKind {
             .into_iter()
             .find(|kind| kind.as_str() == s || kind.term() == s)
             .ok_or_else(|| {
-                Errors::format(
-                    BadFormat::Received,
-                    format!("unknown resource kind {s}"),
-                )
+                Errors::format(BadFormat::Received, format!("unknown resource kind {s}"))
             })
     }
 }

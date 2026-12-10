@@ -25,10 +25,10 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::QuerySpec;
 use common::routes::catalog as routes;
 use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::QuerySpec;
 use ymir_http::extract::{extract_path_urn, extract_payload};
 
 use crate::entities::commands::NewOdrlOfferCommand;
@@ -52,11 +52,20 @@ impl OdrlOfferEntityRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::entity::ROOT, get(Self::handle_list).post(Self::handle_create))
+            .route(
+                routes::entity::ROOT,
+                get(Self::handle_list).post(Self::handle_create),
+            )
             .route(routes::entity::BATCH, post(Self::handle_batch))
             .route(routes::odrl_policies::COMPOSE, post(Self::handle_compose))
-            .route(routes::odrl_policies::COMPOSE_PREVIEW, post(Self::handle_compose_preview))
-            .route(routes::entity::BY_ID, get(Self::handle_get).delete(Self::handle_delete))
+            .route(
+                routes::odrl_policies::COMPOSE_PREVIEW,
+                post(Self::handle_compose_preview),
+            )
+            .route(
+                routes::entity::BY_ID,
+                get(Self::handle_get).delete(Self::handle_delete),
+            )
             .route(
                 routes::odrl_policies::BY_ENTITY,
                 get(Self::handle_by_entity).delete(Self::handle_delete_by_entity),
@@ -68,7 +77,11 @@ impl OdrlOfferEntityRouter {
         offers.into_iter().map(OdrlPolicyView::assemble).collect()
     }
 
-    async fn handle_list(State(state): State<Self>, user: UserInfo, Query(query): Query<OdrlPolicyQuery>) -> Response {
+    async fn handle_list(
+        State(state): State<Self>,
+        user: UserInfo,
+        Query(query): Query<OdrlPolicyQuery>,
+    ) -> Response {
         let (filter, page, sort) = query.into_domain();
         match state.ctx.offers().list(&user, &filter, &page, &sort).await {
             Ok(page) => Json(page.map(OdrlPolicyView::assemble)).into_response(),
@@ -91,18 +104,31 @@ impl OdrlOfferEntityRouter {
         }
     }
 
-    async fn handle_by_entity(State(state): State<Self>, user: UserInfo, Path(id): Path<String>) -> Response {
+    async fn handle_by_entity(
+        State(state): State<Self>,
+        user: UserInfo,
+        Path(id): Path<String>,
+    ) -> Response {
         let entity = match extract_path_urn(&id) {
             Ok(entity) => entity,
             Err(resp) => return resp.into_response(),
         };
-        match state.ctx.offers().by_entities(&user, std::slice::from_ref(&entity)).await {
+        match state
+            .ctx
+            .offers()
+            .by_entities(&user, std::slice::from_ref(&entity))
+            .await
+        {
             Ok(offers) => Json(Self::views(offers)).into_response(),
             Err(e) => e.into_response(),
         }
     }
 
-    async fn handle_get(State(state): State<Self>, user: UserInfo, Path(id): Path<String>) -> Response {
+    async fn handle_get(
+        State(state): State<Self>,
+        user: UserInfo,
+        Path(id): Path<String>,
+    ) -> Response {
         let id = match extract_path_urn(&id) {
             Ok(id) => id,
             Err(resp) => return resp.into_response(),
@@ -123,12 +149,18 @@ impl OdrlOfferEntityRouter {
             Err(e) => return e.into_response(),
         };
         match state.ctx.offers().create(&user, &input).await {
-            Ok(offer) => (StatusCode::CREATED, Json(OdrlPolicyView::assemble(offer))).into_response(),
+            Ok(offer) => {
+                (StatusCode::CREATED, Json(OdrlPolicyView::assemble(offer))).into_response()
+            }
             Err(e) => e.into_response(),
         }
     }
 
-    async fn handle_delete(State(state): State<Self>, user: UserInfo, Path(id): Path<String>) -> Response {
+    async fn handle_delete(
+        State(state): State<Self>,
+        user: UserInfo,
+        Path(id): Path<String>,
+    ) -> Response {
         let id = match extract_path_urn(&id) {
             Ok(id) => id,
             Err(resp) => return resp.into_response(),
@@ -139,7 +171,11 @@ impl OdrlOfferEntityRouter {
         }
     }
 
-    async fn handle_delete_by_entity(State(state): State<Self>, user: UserInfo, Path(id): Path<String>) -> Response {
+    async fn handle_delete_by_entity(
+        State(state): State<Self>,
+        user: UserInfo,
+        Path(id): Path<String>,
+    ) -> Response {
         let entity = match extract_path_urn(&id) {
             Ok(entity) => entity,
             Err(resp) => return resp.into_response(),
@@ -160,7 +196,9 @@ impl OdrlOfferEntityRouter {
             Err(e) => return e.into_response(),
         };
         match state.ctx.composition().compose(&user, &input).await {
-            Ok(offer) => (StatusCode::CREATED, Json(OdrlPolicyView::assemble(offer))).into_response(),
+            Ok(offer) => {
+                (StatusCode::CREATED, Json(OdrlPolicyView::assemble(offer))).into_response()
+            }
             Err(e) => e.into_response(),
         }
     }

@@ -1,4 +1,3 @@
-import React from "react";
 import { cn, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@eunomia/ui";
 
 /** Longest DID shown whole: every did:web of the mini, standalone and production fits. */

@@ -75,7 +75,12 @@ impl RedisCatalogCache {
         guard.projections.get(key).cloned()
     }
 
-    fn known_l1_generation(&self, profile: &str, root: &str, reader: &str) -> Option<(u64, String)> {
+    fn known_l1_generation(
+        &self,
+        profile: &str,
+        root: &str,
+        reader: &str,
+    ) -> Option<(u64, String)> {
         let guard = self.l1.read().ok()?;
         let key = ProjectionKey::of(profile, root, reader, guard.generation);
         guard
@@ -147,7 +152,9 @@ impl CatalogCacheTrait for RedisCatalogCache {
         let cached: Option<String> = conn.get(Self::projection_key(key)).await.ok().flatten();
         let parsed = cached.and_then(|json| serde_json::from_str(&json).ok());
         if let Some(value) = &parsed {
-            let gen = key.rsplit_once(':').and_then(|(_, g)| g.parse::<u64>().ok());
+            let gen = key
+                .rsplit_once(':')
+                .and_then(|(_, g)| g.parse::<u64>().ok());
             self.write_l1(gen, key.to_string(), value);
         }
         parsed
@@ -219,11 +226,17 @@ impl CatalogCacheTrait for RedisCatalogCache {
     }
 
     async fn put_projection(&self, key: &str, projection: &Value) {
-        let gen = key.rsplit_once(':').and_then(|(_, g)| g.parse::<u64>().ok());
+        let gen = key
+            .rsplit_once(':')
+            .and_then(|(_, g)| g.parse::<u64>().ok());
         self.write_l1(gen, key.to_string(), projection);
         let mut conn = self.connection.clone();
         let result: redis::RedisResult<()> = conn
-            .set_ex(Self::projection_key(key), projection.to_string(), Self::PROJECTION_TTL)
+            .set_ex(
+                Self::projection_key(key),
+                projection.to_string(),
+                Self::PROJECTION_TTL,
+            )
             .await;
         if let Err(e) = result {
             warn!(error = %e, "catalog cache: projection not stored");

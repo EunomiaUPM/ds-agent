@@ -21,11 +21,11 @@ use crate::data::sea_orm::orm::dataplane_transfers::{
     self, EditDataplaneTransferModel, NewDataplaneTransferModel,
 };
 use crate::entities::filters::DataplaneTransferFilter;
-use ymir_oauth::OwnerScope;
-use ymir_data::query::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 /// Persistence of dataplane processes, one per transfer process.
 #[mockall::automock]
@@ -40,7 +40,11 @@ pub trait DataplaneTransfersRepo: Send + Sync + 'static {
         sort: &Sort,
     ) -> Outcome<Vec<dataplane_transfers::Model>>;
 
-    async fn count_dataplane_transfers(&self, scope: &OwnerScope, filters: &DataplaneTransferFilter) -> Outcome<u64>;
+    async fn count_dataplane_transfers(
+        &self,
+        scope: &OwnerScope,
+        filters: &DataplaneTransferFilter,
+    ) -> Outcome<u64>;
 
     /// Processes found among `ids`, within `scope`.
     async fn get_batch_dataplane_transfers(
@@ -64,10 +68,8 @@ pub trait DataplaneTransfersRepo: Send + Sync + 'static {
     ) -> Outcome<Option<dataplane_transfers::Model>>;
 
     /// Number of non-terminated dataplane transfers referencing `connector_instance_id`.
-    async fn count_active_by_connector_instance(
-        &self,
-        connector_instance_id: &Urn,
-    ) -> Outcome<u64>;
+    async fn count_active_by_connector_instance(&self, connector_instance_id: &Urn)
+        -> Outcome<u64>;
 
     /// Process serving the given control-plane transfer process.
     async fn get_by_transfer_process_id(
@@ -89,11 +91,8 @@ pub trait DataplaneTransfersRepo: Send + Sync + 'static {
         new_dataplane_transfer: &EditDataplaneTransferModel,
     ) -> Outcome<dataplane_transfers::Model>;
 
-    async fn delete_dataplane_transfers(
-        &self,
-        scope: &OwnerScope,
-        process_id: &Urn,
-    ) -> Outcome<()>;
+    async fn delete_dataplane_transfers(&self, scope: &OwnerScope, process_id: &Urn)
+        -> Outcome<()>;
 }
 
 /// Failures of the process repository, mapped onto `Errors`.

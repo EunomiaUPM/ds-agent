@@ -19,35 +19,49 @@
 
 use std::sync::Arc;
 
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_core::errors::NotFoundExt;
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
 use common::dsp_common::context_field::CONTEXT;
 use serde_json::{Map, Value};
 use urn::Urn;
+use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::participants::Visibility;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::paginated_spec::Cursor;
+use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
+use ymir_oauth::{Owner, OwnerScope};
 
-use crate::data::sea_orm::orm::agreement::{EditAgreementModel, NewAgreementModel};
 use crate::data::repo::agreement::AgreementRepoTrait;
+use crate::data::sea_orm::orm::agreement::{EditAgreementModel, NewAgreementModel};
 use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
 use crate::entities::filters::AgreementFilter;
-use crate::setup::context::AppContext;
-use crate::setup::NegotiationEvents;
 use crate::services::agreement::AgreementServiceTrait;
 use crate::services::agreement::views::AgreementView;
+use crate::setup::NegotiationEvents;
+use crate::setup::context::{AppContext, CtxRef};
+use common::db::ScopedContextTrait;
 use events::EventActor;
 
 /// Agreement service over the context's repos, emitting `negotiations:` events.
 pub struct AgreementService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl AgreementService {
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     /// Stored content is compacted against the DSP context but does not carry it.
@@ -65,7 +79,7 @@ impl AgreementService {
     }
 
     fn agreement_repo(&self) -> Arc<dyn AgreementRepoTrait> {
-        self.ctx.repos.agreement_repo()
+        self.ctx().repos.agreement_repo()
     }
 }
 
@@ -119,7 +133,11 @@ impl AgreementServiceTrait for AgreementService {
             .agreement_repo()
             .get_agreement_by_id(&OwnerScope::All, id)
             .await?;
-        Ok(agreement.map(|a| Self::with_context(a.agreement_content)))
+        let active_state =
+            crate::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence::AGREEMENT_ACTIVE;
+        Ok(agreement
+            .filter(|a| a.visibility == Visibility::Public && a.state == active_state)
+            .map(|a| Self::with_context(a.agreement_content)))
     }
 
     #[tracing::instrument(
@@ -128,17 +146,10 @@ impl AgreementServiceTrait for AgreementService {
         err,
         fields(user = %user.id(), process_id = %process_id)
     )]
-    async fn get_by_process(
-        &self,
-        user: &UserInfo,
-        process_id: &Urn,
-    ) -> Outcome<AgreementView> {
+    async fn get_by_process(&self, user: &UserInfo, process_id: &Urn) -> Outcome<AgreementView> {
         let agreement = self
             .agreement_repo()
-            .get_agreement_by_negotiation_process(
-                &OwnerScope::seeing(user),
-                process_id,
-            )
+            .get_agreement_by_negotiation_process(&OwnerScope::seeing(user), process_id)
             .await?
             .or_not_found(process_id, "agreement")?;
 
@@ -151,17 +162,10 @@ impl AgreementServiceTrait for AgreementService {
         err,
         fields(user = %user.id(), message_id = %message_id)
     )]
-    async fn get_by_message(
-        &self,
-        user: &UserInfo,
-        message_id: &Urn,
-    ) -> Outcome<AgreementView> {
+    async fn get_by_message(&self, user: &UserInfo, message_id: &Urn) -> Outcome<AgreementView> {
         let agreement = self
             .agreement_repo()
-            .get_agreement_by_negotiation_message(
-                &OwnerScope::seeing(user),
-                message_id,
-            )
+            .get_agreement_by_negotiation_message(&OwnerScope::seeing(user), message_id)
             .await?
             .or_not_found(message_id, "agreement")?;
 
@@ -239,17 +243,20 @@ impl AgreementServiceTrait for AgreementService {
     async fn create(&self, user: &UserInfo, cmd: &NewAgreementDto) -> Outcome<AgreementView> {
         let owner = Owner::for_new(user, cmd.owner.clone(), cmd.visibility.clone());
         let new_model: NewAgreementModel = cmd.clone().into_model(owner);
-        let created = self.agreement_repo().create_agreement(&new_model).await?;
-
-        let view = AgreementView::assemble(created);
-        NegotiationEvents::agreement(
-            self.ctx.events.as_ref(),
-            &view,
-            "created",
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+        let actor = EventActor::human(user);
+        self.ctx()
+            .atomically(|ctx| async move {
+                let created = ctx
+                    .repos
+                    .agreement_repo()
+                    .create_agreement(&new_model)
+                    .await?;
+                let view = AgreementView::assemble(created);
+                NegotiationEvents::agreement(ctx.events.as_ref(), &view, "created", Some(actor))
+                    .await;
+                Ok(view)
+            })
+            .await
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
@@ -259,22 +266,23 @@ impl AgreementServiceTrait for AgreementService {
         id: &Urn,
         cmd: &EditAgreementDto,
     ) -> Outcome<AgreementView> {
-
         let edit_model: EditAgreementModel = cmd.clone().into();
-        let updated = self
-            .agreement_repo()
-            .put_agreement(&OwnerScope::acting(user), id, &edit_model)
-            .await?;
-
-        let view = AgreementView::assemble(updated);
-        NegotiationEvents::agreement(
-            self.ctx.events.as_ref(),
-            &view,
-            "updated",
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let updated = ctx
+                    .repos
+                    .agreement_repo()
+                    .put_agreement(&scope, &id, &edit_model)
+                    .await?;
+                let view = AgreementView::assemble(updated);
+                NegotiationEvents::agreement(ctx.events.as_ref(), &view, "updated", Some(actor))
+                    .await;
+                Ok(view)
+            })
+            .await
     }
 
     #[tracing::instrument(
@@ -284,17 +292,20 @@ impl AgreementServiceTrait for AgreementService {
         fields(user = %user.id(), id = %id)
     )]
     async fn delete(&self, user: &UserInfo, id: &Urn) -> Outcome<()> {
-        let owner = self
-            .agreement_repo()
-            .delete_agreement(&OwnerScope::acting(user), id)
-            .await?;
-        NegotiationEvents::agreement_deleted(
-            self.ctx.events.as_ref(),
-            owner,
-            id,
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(())
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let owner = ctx
+                    .repos
+                    .agreement_repo()
+                    .delete_agreement(&scope, &id)
+                    .await?;
+                NegotiationEvents::agreement_deleted(ctx.events.as_ref(), owner, &id, Some(actor))
+                    .await;
+                Ok(())
+            })
+            .await
     }
 }

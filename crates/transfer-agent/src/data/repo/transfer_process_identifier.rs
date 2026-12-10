@@ -60,4 +60,14 @@ pub enum TransferIdentifierRepoErrors {
     ErrorDeletingTransferIdentifier(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for TransferIdentifierRepoErrors {}
+impl RepoIntoErrors for TransferIdentifierRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::Errors;
+        match self {
+            Self::TransferIdentifierNotFound => {
+                Errors::missing_resource("transfer_identifier", self.to_string())
+            }
+            other => Errors::db(other.to_string()).with_source(other),
+        }
+    }
+}

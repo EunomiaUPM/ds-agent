@@ -198,3 +198,61 @@ async fn as_a_guard_a_repeat_replays_without_applying() {
         Err(FlowError::Conflict(_))
     ));
 }
+
+#[derive(Default)]
+struct FlakyApplyFlow {
+    attempts: AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl FlowTrait for FlakyApplyFlow {
+    type Key = ();
+    type Caller = ();
+    type Input = u8;
+    type Facts = Facts;
+    type Output = Reply;
+
+    fn key(&self, _: &u8) {}
+
+    async fn load(&self, _: &FlowCx<'_, ()>, input: u8) -> Outcome<Facts> {
+        Ok(Facts {
+            key: IdempotencyKey::new("flaky-k"),
+            hash: [input; 32],
+        })
+    }
+
+    async fn apply(&self, _: &FlowCx<'_, ()>, facts: Facts, _: Option<Value>) -> Outcome<Reply> {
+        let attempt = self.attempts.fetch_add(1, Ordering::SeqCst) + 1;
+        if attempt == 1 {
+            return Err(ymir_core::errors::Errors::db("transient db error"));
+        }
+        Ok(Reply {
+            key: facts.key,
+            applied: attempt,
+        })
+    }
+}
+
+/// When `apply` fails, `after_rollback` releases the claimed key so a retry executes cleanly.
+#[tokio::test]
+async fn failed_apply_releases_idempotency_claim_and_allows_retry() {
+    let flow = Arc::new(FlakyApplyFlow::default());
+    let runner = FlowRunner::builder(
+        flow.clone(),
+        Arc::new(AutocommitUnitOfWorkFactory),
+        Arc::new(ValidationRegistry::new("in").with((), Stage::Shape, Validator::new())),
+        Arc::new(ValidationRegistry::new("facts").with((), Stage::Domain, Validator::new())),
+    )
+    .guard(Arc::new(guard()))
+    .build();
+
+    assert!(matches!(
+        runner.run(&(), 7).await,
+        Err(FlowError::Failed(_))
+    ));
+    let retry = runner.run(&(), 7).await.unwrap();
+    assert_eq!(retry.applied, 2);
+    let replay = runner.run(&(), 7).await.unwrap();
+    assert_eq!(replay, retry);
+    assert_eq!(flow.attempts.load(Ordering::SeqCst), 2);
+}

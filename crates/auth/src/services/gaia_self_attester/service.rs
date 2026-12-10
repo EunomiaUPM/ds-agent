@@ -20,22 +20,22 @@ use crate::types::gaia::{CertificateNumber, NotaryNumber};
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
 use common::config::types::{GaiaConfig, LegalPersonInfo};
-use ymir_config::live::LiveView;
 use serde_json::Value;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
+use ymir_config::live::LiveView;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_crypto::jwt::JwtClaims;
 use ymir_gaiax::cert_numbers;
-use ymir_vc::{VcJwtClaimsBuilder, VcPayload};
-use ymir_vc::doc::VcDocumentBuilder;
-use ymir_gaiax::gx_issuer::{GAIA_X_TERMS_HASH, GxIssuerCredSub};
+use ymir_gaiax::gx_issuer::{GxIssuerCredSub, GAIA_X_TERMS_HASH};
 use ymir_gaiax::legal_person::{Address, LegalPersonCredentialSubject, RegistrationNumberRef};
+use ymir_gaiax::vc_types as gx;
+use ymir_vc::doc::VcDocumentBuilder;
 use ymir_vc::VcType;
 use ymir_vc::{VcIssuer, W3cDataModelVersion};
+use ymir_vc::{VcJwtClaimsBuilder, VcPayload};
 use ymir_wallet_client::types::Identity;
-use ymir_gaiax::vc_types as gx;
 
 /// Gaia-X self-attester over the configured legal person and the wallet identity.
 pub struct GaiaSelfAttester {
@@ -55,7 +55,10 @@ impl GaiaSelfAttester {
     }
 
     /// Reads the legal person from the runtime config.
-    pub fn with_live_legal_person(mut self, legal_person: LiveView<Option<LegalPersonInfo>>) -> Self {
+    pub fn with_live_legal_person(
+        mut self,
+        legal_person: LiveView<Option<LegalPersonInfo>>,
+    ) -> Self {
         self.legal_person = legal_person;
         self
     }
@@ -76,7 +79,10 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn generate_legal_person(&self, registration_number: &str) -> Outcome<JwtClaims<VcPayload>> {
+    async fn generate_legal_person(
+        &self,
+        registration_number: &str,
+    ) -> Outcome<JwtClaims<VcPayload>> {
         let identity = self.identity.read().await;
         let holder_did = identity.did().id().to_string();
 
@@ -136,14 +142,23 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
 impl GaiaSelfAttester {
     /// `own_node`: the subject is `<id>#cs`, not the holder (the Issuer: its closed shape cannot
     /// share a node with the LegalPerson).
-    async fn build(&self, mut cred_subj: Value, vc_type: VcType, own_node: bool) -> JwtClaims<VcPayload> {
+    async fn build(
+        &self,
+        mut cred_subj: Value,
+        vc_type: VcType,
+        own_node: bool,
+    ) -> JwtClaims<VcPayload> {
         let identity = self.identity.read().await;
         let holder_did = identity.did().id();
 
         let now = Utc::now();
         // TODO: Gaia-X uses the https URL where the credential is published as its id (plan row 44).
         let credential_id = format!("urn:uuid:{}", Uuid::new_v4());
-        let subject = if own_node { format!("{credential_id}#cs") } else { holder_did.to_string() };
+        let subject = if own_node {
+            format!("{credential_id}#cs")
+        } else {
+            holder_did.to_string()
+        };
         cred_subj["id"] = Value::String(subject.clone());
         let doc = VcDocumentBuilder::new(&vc_type, W3cDataModelVersion::default())
             .id(&credential_id)

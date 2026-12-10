@@ -21,10 +21,6 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
-use events::{EventEnvelope, EventSeverity, EventSinkTrait};
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
-use ymir_oauth::OwnerScope;
 use common::test_utils::scopes::TestUsers;
 use dataplane::cache::NoopCache;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
@@ -46,8 +42,12 @@ use dataplane::entities::filters::DataplaneTransferFilter;
 use dataplane::services::dataplane_transfers::{
     DataplaneTransferService, DataplaneTransferServiceTrait,
 };
+use events::{EventEnvelope, EventSeverity, EventSinkTrait};
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!("urn:uuid:{n:08x}-0000-0000-0000-000000000000")).expect("valid URN")
@@ -141,12 +141,17 @@ async fn get_one_foreign_tenant_returns_not_found() {
     let mut transfer_repo = MockDataplaneTransfersRepo::new();
     transfer_repo
         .expect_get_dataplane_transfers_by_id()
-        .withf(|scope, id| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &test_urn(1))
+        .withf(|scope, id| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &test_urn(1)
+        })
         .returning(|_, _| Ok(None));
 
     let svc = make_test_svc(transfer_repo);
     let result = svc
-        .get_one(&TestUsers::user("tenant-2", "/admin/tenant-2"), &test_urn(1))
+        .get_one(
+            &TestUsers::user("tenant-2", "/admin/tenant-2"),
+            &test_urn(1),
+        )
         .await;
     assert!(result.is_err());
 }
@@ -155,13 +160,16 @@ async fn get_one_foreign_tenant_returns_not_found() {
 #[tokio::test]
 async fn get_all_of_another_user_stays_within_what_the_caller_sees() {
     let mut transfer_repo = MockDataplaneTransfersRepo::new();
-    transfer_repo.expect_get_all_dataplane_transfers()
+    transfer_repo
+        .expect_get_all_dataplane_transfers()
         .withf(|scope, f, _, _| {
             *scope == OwnerScope::seeing(&TestUsers::alone("tenant-1"))
                 && f.user_id.as_deref() == Some("tenant-foreign")
         })
         .returning(|_, _, _, _| Ok(vec![]));
-    transfer_repo.expect_count_dataplane_transfers().returning(|_, _| Ok(0));
+    transfer_repo
+        .expect_count_dataplane_transfers()
+        .returning(|_, _| Ok(0));
     let svc = make_test_svc(transfer_repo);
 
     let filter = DataplaneTransferFilter {
@@ -186,7 +194,9 @@ async fn edit_foreign_tenant_returns_not_found_without_mutating() {
     let mut transfer_repo = MockDataplaneTransfersRepo::new();
     transfer_repo
         .expect_get_dataplane_transfers_by_id()
-        .withf(|scope, id| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && id == &test_urn(1))
+        .withf(|scope, id| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && id == &test_urn(1)
+        })
         .returning(|_, _| Ok(None));
     transfer_repo.expect_put_dataplane_transfers().never();
 
@@ -207,14 +217,19 @@ async fn delete_foreign_tenant_returns_not_found() {
     let mut transfer_repo = MockDataplaneTransfersRepo::new();
     transfer_repo
         .expect_delete_dataplane_transfers()
-        .withf(|scope, id| *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && id == &test_urn(1))
+        .withf(|scope, id| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-2")) && id == &test_urn(1)
+        })
         .returning(|_, _| {
             Err(DataplaneTransfersRepoErrors::DataplaneTransferNotFound.into_errors())
         });
 
     let svc = make_test_svc(transfer_repo);
     let result = svc
-        .delete(&TestUsers::user("tenant-2", "/admin/tenant-2"), &test_urn(1))
+        .delete(
+            &TestUsers::user("tenant-2", "/admin/tenant-2"),
+            &test_urn(1),
+        )
         .await;
     assert!(result.is_err());
 }
@@ -225,7 +240,9 @@ async fn batch_filters_out_foreign_tenant_records() {
     let mut transfer_repo = MockDataplaneTransfersRepo::new();
     transfer_repo
         .expect_get_batch_dataplane_transfers()
-        .withf(|scope, ids| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && ids == [test_urn(1)])
+        .withf(|scope, ids| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && ids == [test_urn(1)]
+        })
         .returning(|_, _| Ok(vec![]));
 
     let svc = make_test_svc(transfer_repo);
@@ -284,12 +301,17 @@ async fn get_by_process_id_foreign_tenant_returns_not_found() {
     let mut transfer_repo = MockDataplaneTransfersRepo::new();
     transfer_repo
         .expect_get_by_transfer_process_id()
-        .withf(|scope, id| *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &test_urn(1))
+        .withf(|scope, id| {
+            *scope == OwnerScope::seeing(&TestUsers::alone("tenant-2")) && id == &test_urn(1)
+        })
         .returning(|_, _| Ok(None));
 
     let svc = make_test_svc(transfer_repo);
     let result = svc
-        .get_by_process_id(&TestUsers::user("tenant-2", "/admin/tenant-2"), &test_urn(1))
+        .get_by_process_id(
+            &TestUsers::user("tenant-2", "/admin/tenant-2"),
+            &test_urn(1),
+        )
         .await;
     assert!(result.is_err());
 }
@@ -326,7 +348,9 @@ async fn admin_can_filter_specific_tenant() {
     let mut transfer_repo = MockDataplaneTransfersRepo::new();
     transfer_repo
         .expect_get_all_dataplane_transfers()
-        .withf(|scope, filter, _, _| *scope == OwnerScope::All && filter.user_id.as_deref() == Some("tenant-3"))
+        .withf(|scope, filter, _, _| {
+            *scope == OwnerScope::All && filter.user_id.as_deref() == Some("tenant-3")
+        })
         .returning(|_, _, _, _| Ok(vec![make_transfer_model(3, "tenant-3")]));
     transfer_repo
         .expect_count_dataplane_transfers()
@@ -399,10 +423,11 @@ async fn create_and_edit_propagate_normalized_reason_to_transfer_logs_and_events
         .expect_get_transfer_logs_by_dataplane_process_id()
         .returning(|_, _| Ok(vec![]));
     logs_repo.expect_create_log().returning(move |cmd| {
-        captured_logs
-            .lock()
-            .unwrap()
-            .push((cmd.previous_state.clone(), cmd.new_state.clone(), cmd.reason.clone()));
+        captured_logs.lock().unwrap().push((
+            cmd.previous_state.clone(),
+            cmd.new_state.clone(),
+            cmd.reason.clone(),
+        ));
         Ok(LogModel {
             id: test_urn(900).to_string(),
             user_id: cmd.owner.user_id,
@@ -484,7 +509,11 @@ async fn create_and_edit_propagate_normalized_reason_to_transfer_logs_and_events
     assert_eq!(
         logs,
         vec![
-            (None, TransferState::Init, Some("Initialized provider pull".to_string())),
+            (
+                None,
+                TransferState::Init,
+                Some("Initialized provider pull".to_string())
+            ),
             (
                 Some(TransferState::Init),
                 TransferState::Started,
@@ -508,5 +537,8 @@ async fn create_and_edit_propagate_normalized_reason_to_transfer_logs_and_events
     assert!(events[0].payload.get("error_reason").is_none());
     assert_eq!(events[1].severity, EventSeverity::Info);
     assert_eq!(events[2].severity, EventSeverity::Error);
-    assert_eq!(events[2].payload["error_reason"].as_str(), Some(term_reason));
+    assert_eq!(
+        events[2].payload["error_reason"].as_str(),
+        Some(term_reason)
+    );
 }

@@ -18,12 +18,12 @@
 use crate::types::entities::ReachAuthority;
 use crate::types::response::VcWhatResponse;
 use async_trait::async_trait;
+use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 use ymir_data::entities::sent::{grant, interaction, verification};
 use ymir_data::entities::shared::{participant, participant_relation};
-use ymir_core::errors::Outcome;
 use ymir_gnap::grant_request::interact::InteractStart;
 use ymir_gnap::grant_response::GrantResponse;
-use ymir_core::types::oauth::UserInfo;
 
 /// Client side of GNAP towards an authority: building, sending and reading credential requests.
 #[mockall::automock]

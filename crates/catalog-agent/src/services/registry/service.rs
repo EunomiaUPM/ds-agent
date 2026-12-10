@@ -22,10 +22,10 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use common::config::services::traits::CatalogConfigTrait;
 use common::config::types::traits::MinKnownConfigTrait;
-use ymir_oauth::OwnerScope;
 use ymir_config::types::HostType;
-use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
 use ymir_core::errors::Outcome;
+use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
+use ymir_oauth::OwnerScope;
 
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::ResourceKind;
@@ -117,7 +117,12 @@ impl RegistryServiceTrait for RegistryService {
         let location = self.location();
         if let Some(row) = Self::to_registered(resource, &location, Utc::now()) {
             Self::log_if_err(
-                self.ctx.ports.auth.registry.upsert_datasets(vec![row]).await,
+                self.ctx
+                    .ports
+                    .auth
+                    .registry
+                    .upsert_datasets(vec![row])
+                    .await,
                 "dataset not registered with auth",
             )
             .await;

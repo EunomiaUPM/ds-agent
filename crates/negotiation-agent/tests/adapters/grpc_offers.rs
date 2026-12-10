@@ -17,10 +17,6 @@
 
 //! NegotiationAgentOfferGrpc: auth, URN parsing, content mapping and paging.
 
-
-use ymir_core::errors::ResourceError;
-use ymir_http::grpc::JsonValueExt;
-use ymir_data::paginated_spec::Paginated;
 use common::test_utils::grpc::GrpcRequests;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_offers_service_server::NegotiationAgentOffersService;
 use negotiation_agent::grpc::api::negotiation_agent::{
@@ -32,6 +28,9 @@ use negotiation_agent::services::offer::MockOfferServiceTrait;
 use negotiation_agent::services::offer::views::OfferView;
 use serde_json::json;
 use tonic::Code;
+use ymir_core::errors::ResourceError;
+use ymir_data::paginated_spec::Paginated;
+use ymir_http::grpc::JsonValueExt;
 
 use crate::support::context::TestContext;
 use crate::support::fixtures::{offer_row, urn};

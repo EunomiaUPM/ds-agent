@@ -18,10 +18,10 @@
 //! Persistence of policy templates, one row per template version, and of which versions each
 //! one references.
 
-use ymir_oauth::OwnerScope;
-use ymir_data::paginated_spec::{Page, Sort};
 use thiserror::Error;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 use crate::entities::commands::NewPolicyTemplateCommand;
 use crate::entities::filters::PolicyTemplateFilter;
@@ -39,7 +39,11 @@ pub trait PolicyTemplateRepoTrait: Send + Sync {
         sort: &Sort,
     ) -> Outcome<Vec<PolicyTemplateDto>>;
     async fn count(&self, scope: &OwnerScope, filter: &PolicyTemplateFilter) -> Outcome<u64>;
-    async fn get_batch(&self, scope: &OwnerScope, ids: &[String]) -> Outcome<Vec<PolicyTemplateDto>>;
+    async fn get_batch(
+        &self,
+        scope: &OwnerScope,
+        ids: &[String],
+    ) -> Outcome<Vec<PolicyTemplateDto>>;
     /// Every version of the template.
     async fn get_versions(&self, scope: &OwnerScope, id: &str) -> Outcome<Vec<PolicyTemplateDto>>;
     async fn get_version(

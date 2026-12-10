@@ -64,7 +64,10 @@ impl RdfProtocolTrait for DspCatalog {
 
     fn extract(node: &RdfNode<'_, '_>) -> Outcome<CatalogProtocolFields> {
         Ok(CatalogProtocolFields {
-            filter: node.values(&format!("{}filter", Vocab::DSPACE)).cloned().collect(),
+            filter: node
+                .values(&format!("{}filter", Vocab::DSPACE))
+                .cloned()
+                .collect(),
             dataset: node
                 .iri_or_literal(&format!("{}dataset", Vocab::DSPACE))
                 .map(Self::below_base),

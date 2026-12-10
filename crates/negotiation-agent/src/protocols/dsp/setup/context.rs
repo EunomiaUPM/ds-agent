@@ -20,8 +20,7 @@
 
 use std::sync::Arc;
 
-use common::flow::{AutocommitUnitOfWorkFactory, FlowRunner};
-use common::flow::{IdempotencyGuard, InMemoryIdempotencyStore};
+use common::flow::{FlowRunner, IdempotencyGuard};
 use common::tck::{TckMapping, TckQueue, TckWorker};
 
 use crate::protocols::dsp::entities::tck::TckMessage;
@@ -79,13 +78,11 @@ impl DspContext {
     ) -> Arc<FlowRunner<NegotiationDspFlow>> {
         let mut runner = FlowRunner::builder(
             Arc::new(NegotiationDspFlow::new(app.clone())),
-            Arc::new(AutocommitUnitOfWorkFactory),
+            app.units.clone(),
             Arc::new(NegotiationDspRules::input_rules()),
             Arc::new(NegotiationDspRules::fact_rules()),
         )
-        .guard(Arc::new(IdempotencyGuard::new(Arc::new(
-            InMemoryIdempotencyStore::new(),
-        ))));
+        .guard(Arc::new(IdempotencyGuard::new(app.idempotency.clone())));
         if let Some(guard) = tck {
             runner = runner.guard(Arc::new(guard.clone()));
         }
@@ -99,7 +96,7 @@ impl DspContext {
     ) -> Arc<FlowRunner<NegotiationRpcFlow>> {
         let mut runner = FlowRunner::builder(
             Arc::new(NegotiationRpcFlow::new(app.clone())),
-            Arc::new(AutocommitUnitOfWorkFactory),
+            app.units.clone(),
             Arc::new(NegotiationRpcRules::input_rules()),
             Arc::new(NegotiationRpcRules::fact_rules()),
         )

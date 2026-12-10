@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use sea_orm::DatabaseConnection;
+use common::db::Executor;
 
 use crate::data::factory::DataFactory;
 use crate::data::repo::transfer_message::TransferMessageRepoTrait;
@@ -28,12 +28,12 @@ use crate::data::sea_orm::repos::transfer_message::SeaOrmTransferMessageRepo;
 use crate::data::sea_orm::repos::transfer_process::SeaOrmTransferProcessRepo;
 
 pub struct SeaOrmDataFactory {
-    db: Arc<DatabaseConnection>,
+    db: Executor,
 }
 
 impl SeaOrmDataFactory {
-    pub fn new(db: DatabaseConnection) -> Self {
-        Self { db: Arc::new(db) }
+    pub fn new(db: impl Into<Executor>) -> Self {
+        Self { db: db.into() }
     }
 }
 
@@ -48,5 +48,9 @@ impl DataFactory for SeaOrmDataFactory {
 
     fn transfer_identifier_repo(&self) -> Arc<dyn TransferIdentifierRepoTrait> {
         Arc::new(SeaOrmTransferIdentifierRepo::new(self.db.clone()))
+    }
+
+    fn scoped(&self, exec: &Executor) -> Arc<dyn DataFactory> {
+        Arc::new(Self { db: exec.clone() })
     }
 }

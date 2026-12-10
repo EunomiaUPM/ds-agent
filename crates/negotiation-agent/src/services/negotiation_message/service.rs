@@ -19,37 +19,50 @@
 
 use std::sync::Arc;
 
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use urn::Urn;
+use ymir_core::errors::NotFoundExt;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
-use ymir_core::errors::NotFoundExt;
 use ymir_data::paginated_spec::Cursor;
 use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
-use urn::Urn;
-use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_oauth::{Owner, OwnerScope};
 
-use crate::data::sea_orm::orm::negotiation_message::NewNegotiationMessageModel;
 use crate::data::repo::negotiation_message::NegotiationMessageRepoTrait;
+use crate::data::sea_orm::orm::negotiation_message::NewNegotiationMessageModel;
 use crate::entities::filters::NegotiationMessageFilter;
 use crate::entities::negotiation_message::NewNegotiationMessageDto;
-use crate::setup::context::AppContext;
-use crate::setup::NegotiationEvents;
 use crate::services::negotiation_message::NegotiationMessageServiceTrait;
 use crate::services::negotiation_message::views::NegotiationMessageView;
+use crate::setup::NegotiationEvents;
+use crate::setup::context::{AppContext, CtxRef};
+use common::db::ScopedContextTrait;
 use events::EventActor;
 
 /// Message service over the context's repos, emitting `negotiations:` events.
 pub struct NegotiationMessageService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl NegotiationMessageService {
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     fn message_repo(&self) -> Arc<dyn NegotiationMessageRepoTrait> {
-        self.ctx.repos.negotiation_message_repo()
+        self.ctx().repos.negotiation_message_repo()
     }
 }
 
@@ -134,19 +147,19 @@ impl NegotiationMessageServiceTrait for NegotiationMessageService {
     ) -> Outcome<NegotiationMessageView> {
         let owner = Owner::for_new(user, cmd.owner.clone(), cmd.visibility.clone());
         let new_model: NewNegotiationMessageModel = cmd.clone().into_model(owner);
-        let created = self
-            .message_repo()
-            .create_negotiation_message(&new_model)
-            .await?;
-
-        let view = NegotiationMessageView::assemble(created);
-        NegotiationEvents::message(
-            self.ctx.events.as_ref(),
-            &view,
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+        let actor = EventActor::human(user);
+        self.ctx()
+            .atomically(|ctx| async move {
+                let created = ctx
+                    .repos
+                    .negotiation_message_repo()
+                    .create_negotiation_message(&new_model)
+                    .await?;
+                let view = NegotiationMessageView::assemble(created);
+                NegotiationEvents::message(ctx.events.as_ref(), &view, Some(actor)).await;
+                Ok(view)
+            })
+            .await
     }
 
     #[tracing::instrument(
@@ -156,17 +169,20 @@ impl NegotiationMessageServiceTrait for NegotiationMessageService {
         fields(user = %user.id(), id = %id)
     )]
     async fn delete(&self, user: &UserInfo, id: &Urn) -> Outcome<()> {
-        let owner = self
-            .message_repo()
-            .delete_negotiation_message(&OwnerScope::acting(user), id)
-            .await?;
-        NegotiationEvents::message_deleted(
-            self.ctx.events.as_ref(),
-            owner,
-            id,
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(())
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let owner = ctx
+                    .repos
+                    .negotiation_message_repo()
+                    .delete_negotiation_message(&scope, &id)
+                    .await?;
+                NegotiationEvents::message_deleted(ctx.events.as_ref(), owner, &id, Some(actor))
+                    .await;
+                Ok(())
+            })
+            .await
     }
 }

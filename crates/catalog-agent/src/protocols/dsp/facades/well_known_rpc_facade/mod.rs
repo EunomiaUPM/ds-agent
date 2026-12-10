@@ -18,6 +18,7 @@
 use common::well_known::rpc::WellKnownRPCRequest;
 use ymir_core::errors::Outcome;
 
+#[allow(clippy::module_inception)]
 pub mod well_known_rpc_facade;
 
 /// Where a peer serves the current DSP version, as its well-known document says.

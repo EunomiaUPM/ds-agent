@@ -50,9 +50,9 @@ async fn new_provider_token(
         if let Some(token) = requests["items"]
             .as_array()
             .and_then(|items| {
-                items.iter().find(|r| {
-                    r["participant_id"] == provider_did && r["status"] == "Approved"
-                })
+                items
+                    .iter()
+                    .find(|r| r["participant_id"] == provider_did && r["status"] == "Approved")
             })
             .and_then(|r| r["final_token"].as_str())
             .filter(|t| Some(t.to_string()) != previous)

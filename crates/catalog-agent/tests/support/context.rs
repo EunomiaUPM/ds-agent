@@ -43,6 +43,7 @@ use catalog_agent::services::resources::ResourceServiceTrait;
 use catalog_agent::services::schemas::SchemaServiceTrait;
 use catalog_agent::setup::context::{AppContext, CatalogServices};
 use catalog_agent::setup::CatalogPorts;
+use common::db::{AutocommitUnitOfWorkFactory, Executor, UnitOfWorkFactoryTrait};
 use common::facades::grants_facade::{GrantsFacadeTrait, MockGrantsFacadeTrait};
 use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
 use common::facades::registry_facade::{MockRegistryFacadeTrait, RegistryFacadeTrait};
@@ -52,6 +53,7 @@ use common::test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
 
 /// The repos a test hands in.
+#[derive(Clone)]
 struct StubRepos {
     resources: Arc<dyn ResourceRepoTrait>,
     offers: Arc<dyn OdrlOfferRepoTrait>,
@@ -75,6 +77,10 @@ impl DataFactory for StubRepos {
     fn schema_repo(&self) -> Arc<dyn SchemaRepoTrait> {
         self.schemas.clone()
     }
+
+    fn scoped(&self, _exec: &Executor) -> Arc<dyn DataFactory> {
+        Arc::new(self.clone())
+    }
 }
 
 /// Builds an `AppContext` with the three profiles registered; services left out are the real
@@ -82,6 +88,7 @@ impl DataFactory for StubRepos {
 pub struct TestContext {
     repos: StubRepos,
     cache: Arc<dyn CatalogCacheTrait>,
+    units: Arc<dyn UnitOfWorkFactoryTrait>,
     grants: Arc<dyn GrantsFacadeTrait>,
     mates: Arc<dyn MatesFacadeTrait>,
     auth_registry: Option<Arc<dyn RegistryFacadeTrait>>,
@@ -106,6 +113,7 @@ impl TestContext {
                 schemas: Arc::new(MockSchemaRepoTrait::new()),
             },
             cache: Arc::new(NoopCatalogCache),
+            units: Arc::new(AutocommitUnitOfWorkFactory),
             grants: Arc::new(MockGrantsFacadeTrait::new()),
             mates: Arc::new(MockMatesFacadeTrait::new()),
             auth_registry: None,
@@ -148,6 +156,11 @@ impl TestContext {
 
     pub fn cache(mut self, cache: impl CatalogCacheTrait + 'static) -> Self {
         self.cache = Arc::new(cache);
+        self
+    }
+
+    pub fn units(mut self, units: impl UnitOfWorkFactoryTrait + 'static) -> Self {
+        self.units = Arc::new(units);
         self
     }
 
@@ -216,13 +229,14 @@ impl TestContext {
                 .auth_registry
                 .unwrap_or_else(|| Arc::new(MockRegistryFacadeTrait::new())),
         });
-        let ctx = AppContext::bare(
+        let ctx = AppContext::with_units(
             catalog_config_fixture(),
             Arc::new(self.repos),
             self.cache,
             Arc::new(NoopEventSink),
             ports,
             Arc::new(StubTokenValidator),
+            self.units,
         );
         let mut services = CatalogServices::own(&ctx);
         if !use_real_registry {
@@ -235,13 +249,13 @@ impl TestContext {
             services.registry = Arc::new(registry);
         }
         if let Some(resources) = self.resources {
-            services.resources = resources;
+            services.override_resources(resources);
         }
         if let Some(closures) = self.closures {
             services.closures = closures;
         }
         if let Some(offers) = self.offers {
-            services.offers = offers;
+            services.override_offers(offers);
         }
         if let Some(templates) = self.templates {
             services.templates = templates;
@@ -259,7 +273,7 @@ impl TestContext {
             services.imports = imports;
         }
         if let Some(schemas) = self.schemas {
-            services.schemas = schemas;
+            services.override_schemas(schemas);
         }
         ctx.attach(services);
         ctx.profiles.register(Arc::new(DspProfileAdapter::new()));

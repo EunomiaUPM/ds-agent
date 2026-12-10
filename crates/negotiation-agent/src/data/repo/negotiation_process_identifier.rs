@@ -89,4 +89,14 @@ pub enum NegotiationIdentifierRepoErrors {
     ErrorUpdatingNegotiationIdentifier(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for NegotiationIdentifierRepoErrors {}
+impl RepoIntoErrors for NegotiationIdentifierRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::Errors;
+        match self {
+            Self::NegotiationIdentifierNotFound => {
+                Errors::missing_resource("negotiation_identifier", self.to_string())
+            }
+            other => Errors::db(other.to_string()).with_source(other),
+        }
+    }
+}

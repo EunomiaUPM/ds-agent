@@ -33,11 +33,11 @@ use common::rdf::RdfEngine;
 use serde::Serialize;
 use serde_json::Value;
 use tonic::service::RoutesBuilder;
-use ymir_module_loader::seeders::BootSeeder;
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::module_group::ModuleGroup;
+use ymir_module_loader::seeders::BootSeeder;
 use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::workers::BackgroundWorker;
 
 pub use crate::entities::findings::{Finding, Severity};
 use crate::entities::resource::CatalogResource;
@@ -78,9 +78,9 @@ pub trait ProfileModuleTrait: ServiceModuleTrait {
 }
 
 /// The adapters registered in this process, by key.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct ProfileRegistry {
-    adapters: RwLock<Vec<Arc<dyn ProfileAdapterTrait>>>,
+    adapters: Arc<RwLock<Vec<Arc<dyn ProfileAdapterTrait>>>>,
 }
 
 impl ProfileRegistry {

@@ -50,7 +50,10 @@ impl CountingCache {
         }
     }
 
-    fn with_main_counter(get_single_calls: Arc<AtomicUsize>, get_main_calls: Arc<AtomicUsize>) -> Self {
+    fn with_main_counter(
+        get_single_calls: Arc<AtomicUsize>,
+        get_main_calls: Arc<AtomicUsize>,
+    ) -> Self {
         Self {
             map: Mutex::new(HashMap::new()),
             main_map: Mutex::new(HashMap::new()),
@@ -171,7 +174,10 @@ async fn l1_cache_serves_hits_until_ttl_or_local_invalidation() {
     let id = Urn::from_str("urn:dataplane-transfer:l1-test").unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
     let inner = CountingCache::new(calls.clone());
-    inner.set_single(&id, &dto(&id, TransferState::Started)).await.unwrap();
+    inner
+        .set_single(&id, &dto(&id, TransferState::Started))
+        .await
+        .unwrap();
 
     let cache = L1DataplaneTransferCache::with_ttl(inner, Duration::from_millis(60));
 
@@ -183,7 +189,10 @@ async fn l1_cache_serves_hits_until_ttl_or_local_invalidation() {
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 
     // Local write updates L1 immediately without causing another inner read.
-    cache.set_single(&id, &dto(&id, TransferState::Stopped)).await.unwrap();
+    cache
+        .set_single(&id, &dto(&id, TransferState::Stopped))
+        .await
+        .unwrap();
     let updated = cache.get_single(&id).await.unwrap().unwrap();
     assert_eq!(updated.inner.state, TransferState::Stopped);
     assert_eq!(calls.load(Ordering::Relaxed), 1);

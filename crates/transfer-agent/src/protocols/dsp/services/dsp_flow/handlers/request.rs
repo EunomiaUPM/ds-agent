@@ -17,8 +17,8 @@
 
 //! `TransferRequestMessage` received by the provider (DSP 9.2.1): opens the process.
 
-use std::collections::HashMap;
 use common::dsp_common::persistence::{DspPersistenceTrait, RecordedMessage};
+use std::collections::HashMap;
 
 use serde_json::json;
 use url::Url;
@@ -27,11 +27,11 @@ use ymir_core::errors::{Errors, Outcome};
 use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::{ParticipantId, TransferProcessId};
 use crate::entities::protocol::{
-    ProtocolId, ProtocolState, StateMetadata, TransferRole, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata, TransferRole,
 };
 use crate::entities::transfer_message::Direction;
 use crate::protocols::dsp::entities::context_common::{
-    TransferContextConnectorRole, TransferContextProcessSlot, DIRECTION_PROPERTY,
+    DIRECTION_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
 };
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;
@@ -138,9 +138,7 @@ impl RequestHandler {
                 .and_then(|u| Url::parse(u).ok()),
             connector_instance_id,
             agreement_id: domain.agreement.id.clone(),
-            peer_participant_id: ParticipantId::new(
-                domain.typed.peer().participant_id.clone(),
-            ),
+            peer_participant_id: ParticipantId::new(domain.typed.peer().participant_id.clone()),
             identifiers: Some(identifiers),
             properties: Some(json!({ DIRECTION_PROPERTY: domain.transfer_direction })),
         })

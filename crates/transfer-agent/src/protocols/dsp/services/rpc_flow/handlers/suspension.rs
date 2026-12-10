@@ -38,10 +38,16 @@ impl SuspensionHandler {
         reply: &Value,
     ) -> Outcome<TransferRpcOutcome> {
         let hooks = OutboundTransition::hooks(&domain);
-        ctx.ports.dataplane.on_transfer_suspension_pre(&hooks).await?;
+        ctx.ports
+            .dataplane
+            .on_transfer_suspension_pre(&hooks)
+            .await?;
         let process =
             OutboundTransition::apply(persistence, &domain, TransferDSPState::SUSPENDED).await?;
-        ctx.ports.dataplane.on_transfer_suspension_post(&hooks).await?;
+        ctx.ports
+            .dataplane
+            .on_transfer_suspension_post(&hooks)
+            .await?;
         Ok(TransferRpcOutcome::sent(domain, reply, process))
     }
 }

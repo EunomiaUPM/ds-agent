@@ -155,8 +155,7 @@ impl RuntimeParametersResolver<'_> {
     fn runtime_ingress_regex() -> &'static Regex {
         static REGEX: OnceLock<Regex> = OnceLock::new();
         REGEX.get_or_init(|| {
-            Regex::new(r"\{\{\s*__RUNTIME_INGRESS__\s*\}\}")
-                .expect("Invalid RUNTIME_INGRESS regex")
+            Regex::new(r"\{\{\s*__RUNTIME_INGRESS__\s*\}\}").expect("Invalid RUNTIME_INGRESS regex")
         })
     }
 
@@ -203,9 +202,8 @@ impl<'a> RuntimeParametersResolver<'a> {
     /// Copy of the instance with every placeholder it can resolve filled in.
     pub async fn resolve(&self) -> Outcome<ConnectorInstanceDto> {
         // Serialize once; reuse for keystore regex scan and for in-place mutation.
-        let mut value = serde_json::to_value(self.connector_instance).map_err(|e| {
-            Errors::crazy(format!("Failed to serialize connector instance: {e}"))
-        })?;
+        let mut value = serde_json::to_value(self.connector_instance)
+            .map_err(|e| Errors::crazy(format!("Failed to serialize connector instance: {e}")))?;
         let json = value.to_string();
 
         let (param_cache, secret_cache) = tokio::join!(
@@ -213,11 +211,16 @@ impl<'a> RuntimeParametersResolver<'a> {
             self.fetch_keystore(template_runtime_secret_regex(), &json, false)
         );
 
-        self.resolve_value(&mut value, FieldContext::Generic, &param_cache, &secret_cache)?;
+        self.resolve_value(
+            &mut value,
+            FieldContext::Generic,
+            &param_cache,
+            &secret_cache,
+        )?;
         serde_json::from_value(value).map_err(|e| {
-            Errors::crazy(
-                format!("Failed to deserialize resolved connector instance: {e}"),
-            )
+            Errors::crazy(format!(
+                "Failed to deserialize resolved connector instance: {e}"
+            ))
         })
     }
 
@@ -414,9 +417,9 @@ impl<'a> RuntimeParametersResolver<'a> {
                 if (raw == "." || raw == "..")
                     && Self::is_standalone_url_path_segment(template, start, end)
                 {
-                    return Err(Errors::validation(
-                        format!("Unsafe RUNTIME_JSON path segment '{raw}' in urlTemplate"),
-                    ));
+                    return Err(Errors::validation(format!(
+                        "Unsafe RUNTIME_JSON path segment '{raw}' in urlTemplate"
+                    )));
                 }
                 Ok(Self::percent_encode_url_component(&raw))
             }

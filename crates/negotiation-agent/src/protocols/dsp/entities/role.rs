@@ -63,9 +63,9 @@ impl FromStr for NegotiationRole {
         match s.to_ascii_lowercase().as_str() {
             "provider" => Ok(Self::Provider),
             "consumer" => Ok(Self::Consumer),
-            _ => Err(Errors::parse(
-                format!("negotiation role not recognized: {s}"),
-            )),
+            _ => Err(Errors::parse(format!(
+                "negotiation role not recognized: {s}"
+            ))),
         }
     }
 }

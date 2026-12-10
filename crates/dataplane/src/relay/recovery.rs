@@ -15,9 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Background reconciler (`KafkaRecoveryWorker`) ensuring active `Provider + Push + Started`
-//! Kafka transfers automatically resume after agent restarts or horizontal replica failovers
-//! within `<= 15 s`.
+//! Background reconciler (`KafkaRecoveryWorker`) resuming active `Provider + Push + Started`
+//! Kafka transfers across all cursor pages after restarts or replica failovers.
 
 use std::str::FromStr;
 use std::sync::Arc;
@@ -30,10 +29,11 @@ use connector::{
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use urn::Urn;
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_core::errors::Outcome;
-use ymir_oauth::{OwnedTrait, OwnerScope};
+use ymir_data::paginated_spec::Cursor;
 use ymir_data::query::{Page, Sort};
+use ymir_module_loader::workers::BackgroundWorker;
+use ymir_oauth::{OwnedTrait, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::dataplane_transfers::{
@@ -56,6 +56,7 @@ pub struct KafkaRecoveryWorker {
     keystore: Option<Arc<dyn KeystoreLookup>>,
     supervisor: Arc<KafkaRelaySupervisor>,
     sweep_interval: Duration,
+    page_size: u32,
 }
 
 impl KafkaRecoveryWorker {
@@ -71,6 +72,7 @@ impl KafkaRecoveryWorker {
             keystore,
             supervisor,
             sweep_interval: DEFAULT_RECOVERY_SWEEP_INTERVAL,
+            page_size: RECOVERY_PAGE_SIZE,
         }
     }
 
@@ -79,7 +81,13 @@ impl KafkaRecoveryWorker {
         self
     }
 
-    /// Runs a single reconciliation pass across all `Provider + Push + Started` transfers.
+    pub fn with_page_size(mut self, page_size: u32) -> Self {
+        self.page_size = page_size.max(1);
+        self
+    }
+
+    /// Runs a single cursor-paginated reconciliation pass across all `Provider + Push + Started`
+    /// transfers without a fixed row ceiling.
     pub async fn sweep_once(&self) {
         let filter = DataplaneTransferFilter {
             role: Some(TransferRole::Provider),
@@ -87,30 +95,49 @@ impl KafkaRecoveryWorker {
             state: Some(TransferState::Started),
             ..Default::default()
         };
-        let page = Page {
-            limit: RECOVERY_PAGE_SIZE,
-            page: None,
-            cursor: None,
-        };
+        let sort = Sort::CreatedAtAsc;
+        let mut cursor: Option<String> = None;
 
-        let models = match self
-            .repo
-            .get_dataplane_transfers_repo()
-            .get_all_dataplane_transfers(&OwnerScope::All, &filter, &page, &Sort::default())
-            .await
-        {
-            Ok(rows) => rows,
-            Err(e) => {
-                warn!(error = %e, "KafkaRecoveryWorker failed to query started transfers");
-                return;
-            }
-        };
+        loop {
+            let page = Page {
+                limit: self.page_size,
+                page: None,
+                cursor: cursor.clone(),
+            };
 
-        for model in models {
-            if self.supervisor.is_running(&model.id) {
-                continue;
+            let models = match self
+                .repo
+                .get_dataplane_transfers_repo()
+                .get_all_dataplane_transfers(&OwnerScope::All, &filter, &page, &sort)
+                .await
+            {
+                Ok(rows) => rows,
+                Err(e) => {
+                    warn!(error = %e, "KafkaRecoveryWorker failed to query started transfers");
+                    return;
+                }
+            };
+
+            if models.is_empty() {
+                break;
             }
-            self.reconcile_model(model).await;
+
+            let row_count = models.len();
+            let next_cursor = models
+                .last()
+                .map(|last| Cursor::encode_composite(&last.created_at, &last.id));
+
+            for model in models {
+                if self.supervisor.is_running(&model.id) {
+                    continue;
+                }
+                self.reconcile_model(model).await;
+            }
+
+            if row_count < self.page_size as usize || next_cursor == cursor {
+                break;
+            }
+            cursor = next_cursor;
         }
     }
 
@@ -134,7 +161,8 @@ impl KafkaRecoveryWorker {
         let Ok(transfer_process_id) = Urn::from_str(&model.transfer_process_id) else {
             return;
         };
-        let Ok(egress) = serde_json::from_value::<DataplaneProxyEgress>(model.egress_config.clone())
+        let Ok(egress) =
+            serde_json::from_value::<DataplaneProxyEgress>(model.egress_config.clone())
         else {
             return;
         };

@@ -19,12 +19,12 @@
 
 use std::sync::Arc;
 
+use common::facades::AuthPorts;
 use common::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{GrantsFacadeTrait, MockGrantsFacadeTrait};
 use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
-use common::facades::registry_facade::MockRegistryFacadeTrait;
 use common::facades::negotiation::{MockNegotiationFacadeTrait, NegotiationFacadeTrait};
-use common::facades::AuthPorts;
+use common::facades::registry_facade::MockRegistryFacadeTrait;
 use common::test_utils::config_fixtures::transfer_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
 use connector::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};
@@ -42,14 +42,15 @@ use transfer_agent::data::repo::transfer_process_identifier::{
 use transfer_agent::protocols::dsp::facades::dataplane_facade::{
     DataPlaneFacadeTrait, MockDataPlaneFacadeTrait,
 };
-use transfer_agent::services::transfer_message::service::TransferMessageService;
 use transfer_agent::services::transfer_message::TransferMessageServiceTrait;
-use transfer_agent::services::transfer_process::service::TransferProcessService;
+use transfer_agent::services::transfer_message::service::TransferMessageService;
 use transfer_agent::services::transfer_process::TransferProcessServiceTrait;
-use transfer_agent::setup::context::{AppContext, TransferServices};
+use transfer_agent::services::transfer_process::service::TransferProcessService;
 use transfer_agent::setup::TransferPorts;
+use transfer_agent::setup::context::{AppContext, TransferServices};
 
 /// The repos a test hands in.
+#[derive(Clone)]
 struct StubRepos {
     processes: Arc<dyn TransferProcessRepoTrait>,
     messages: Arc<dyn TransferMessageRepoTrait>,
@@ -67,6 +68,10 @@ impl DataFactory for StubRepos {
 
     fn transfer_identifier_repo(&self) -> Arc<dyn TransferIdentifierRepoTrait> {
         self.identifiers.clone()
+    }
+
+    fn scoped(&self, _exec: &common::db::Executor) -> Arc<dyn DataFactory> {
+        Arc::new(self.clone())
     }
 }
 
@@ -186,16 +191,20 @@ impl TestContext {
             ports,
             Arc::new(StubTokenValidator),
         );
-        let processes = self
-            .processes
-            .unwrap_or_else(|| Arc::new(TransferProcessService::new(ctx.clone())));
-        let messages = self
-            .messages
-            .unwrap_or_else(|| Arc::new(TransferMessageService::new(ctx.clone())));
-        ctx.attach(TransferServices {
-            processes,
-            messages,
-        });
+        if self.processes.is_none() && self.messages.is_none() {
+            ctx.attach_own(TransferServices::own(&ctx));
+        } else {
+            let processes = self
+                .processes
+                .unwrap_or_else(|| Arc::new(TransferProcessService::new(ctx.clone())));
+            let messages = self
+                .messages
+                .unwrap_or_else(|| Arc::new(TransferMessageService::new(ctx.clone())));
+            ctx.attach(TransferServices {
+                processes,
+                messages,
+            });
+        }
         ctx
     }
 }

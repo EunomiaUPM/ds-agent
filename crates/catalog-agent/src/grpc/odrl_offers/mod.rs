@@ -19,10 +19,10 @@
 
 use std::sync::Arc;
 
-use ymir_http::grpc::{IntoStatus, PageParams, ProtoField};
-use ymir_oauth::grpc::GrpcAuth;
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Errors;
+use ymir_http::grpc::{IntoStatus, PageParams, ProtoField};
+use ymir_oauth::grpc::GrpcAuth;
 
 use crate::entities::commands::NewOdrlOfferCommand;
 use crate::entities::filters::OdrlPolicyFilter;
@@ -49,7 +49,10 @@ impl OdrlOfferGrpc {
 
 #[tonic::async_trait]
 impl OdrlOfferService for OdrlOfferGrpc {
-    async fn list(&self, request: Request<ListJsonRequest>) -> Result<Response<JsonDocument>, Status> {
+    async fn list(
+        &self,
+        request: Request<ListJsonRequest>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         let filter: OdrlPolicyFilter = match request.filter.as_deref().filter(|f| !f.is_empty()) {
@@ -67,17 +70,29 @@ impl OdrlOfferService for OdrlOfferGrpc {
             .list(&user, &filter, &page, &sort)
             .await
             .map_err(Errors::into_status)?;
-        Ok(Response::new(GrpcJson::document(&found.map(OdrlPolicyView::assemble))?))
+        Ok(Response::new(GrpcJson::document(
+            &found.map(OdrlPolicyView::assemble),
+        )?))
     }
 
     async fn get(&self, request: Request<IdRequest>) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let id = request.into_inner().id.urn("id")?;
-        let offer = self.ctx.offers().get(&user, &id).await.map_err(Errors::into_status)?;
-        Ok(Response::new(GrpcJson::document(&OdrlPolicyView::assemble(offer))?))
+        let offer = self
+            .ctx
+            .offers()
+            .get(&user, &id)
+            .await
+            .map_err(Errors::into_status)?;
+        Ok(Response::new(GrpcJson::document(
+            &OdrlPolicyView::assemble(offer),
+        )?))
     }
 
-    async fn by_entity(&self, request: Request<IdRequest>) -> Result<Response<JsonDocument>, Status> {
+    async fn by_entity(
+        &self,
+        request: Request<IdRequest>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let entity = request.into_inner().id.urn("id")?;
         let offers = self
@@ -90,28 +105,48 @@ impl OdrlOfferService for OdrlOfferGrpc {
         Ok(Response::new(GrpcJson::document(&views)?))
     }
 
-    async fn create(&self, request: Request<JsonDocument>) -> Result<Response<JsonDocument>, Status> {
+    async fn create(
+        &self,
+        request: Request<JsonDocument>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let command: NewOdrlOfferCommand = GrpcJson::parse(&request.into_inner().json, "json")?;
-        let offer = self.ctx.offers().create(&user, &command).await.map_err(Errors::into_status)?;
-        Ok(Response::new(GrpcJson::document(&OdrlPolicyView::assemble(offer))?))
+        let offer = self
+            .ctx
+            .offers()
+            .create(&user, &command)
+            .await
+            .map_err(Errors::into_status)?;
+        Ok(Response::new(GrpcJson::document(
+            &OdrlPolicyView::assemble(offer),
+        )?))
     }
 
-    async fn compose(&self, request: Request<JsonDocument>) -> Result<Response<JsonDocument>, Status> {
+    async fn compose(
+        &self,
+        request: Request<JsonDocument>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
-        let composition: NewPolicyCompositionDto = GrpcJson::parse(&request.into_inner().json, "json")?;
+        let composition: NewPolicyCompositionDto =
+            GrpcJson::parse(&request.into_inner().json, "json")?;
         let offer = self
             .ctx
             .composition()
             .compose(&user, &composition)
             .await
             .map_err(Errors::into_status)?;
-        Ok(Response::new(GrpcJson::document(&OdrlPolicyView::assemble(offer))?))
+        Ok(Response::new(GrpcJson::document(
+            &OdrlPolicyView::assemble(offer),
+        )?))
     }
 
-    async fn compose_preview(&self, request: Request<JsonDocument>) -> Result<Response<JsonDocument>, Status> {
+    async fn compose_preview(
+        &self,
+        request: Request<JsonDocument>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
-        let preview: PolicyCompositionPreviewDto = GrpcJson::parse(&request.into_inner().json, "json")?;
+        let preview: PolicyCompositionPreviewDto =
+            GrpcJson::parse(&request.into_inner().json, "json")?;
         let found = self
             .ctx
             .composition()
@@ -124,7 +159,11 @@ impl OdrlOfferService for OdrlOfferGrpc {
     async fn delete(&self, request: Request<IdRequest>) -> Result<Response<()>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let id = request.into_inner().id.urn("id")?;
-        self.ctx.offers().delete(&user, &id).await.map_err(Errors::into_status)?;
+        self.ctx
+            .offers()
+            .delete(&user, &id)
+            .await
+            .map_err(Errors::into_status)?;
         Ok(Response::new(()))
     }
 }

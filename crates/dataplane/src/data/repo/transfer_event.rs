@@ -18,13 +18,13 @@
 //! Diagnostic events.
 
 use crate::data::sea_orm::orm::transfer_event;
-use ymir_oauth::OwnerScope;
 use crate::data::sea_orm::orm::transfer_event::NewTransferEvent;
 use crate::entities::filters::TransferEventFilter;
-use ymir_data::query::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 /// Persistence of diagnostic events emitted while a transfer runs.
 #[mockall::automock]
@@ -39,7 +39,11 @@ pub trait TransferEventRepo: Send + Sync + 'static {
         sort: &Sort,
     ) -> Outcome<Vec<transfer_event::Model>>;
 
-    async fn count_transfer_events(&self, scope: &OwnerScope, filters: &TransferEventFilter) -> Outcome<u64>;
+    async fn count_transfer_events(
+        &self,
+        scope: &OwnerScope,
+        filters: &TransferEventFilter,
+    ) -> Outcome<u64>;
 
     /// Events found among `ids`, within `scope`.
     async fn get_batch_transfer_events(

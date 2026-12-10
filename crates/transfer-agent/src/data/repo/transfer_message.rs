@@ -16,13 +16,13 @@
  */
 
 use crate::entities::commands::NewTransferMessageCommand;
-use ymir_oauth::{Owner, OwnerScope};
 use crate::entities::filters::TransferMessageFilter;
 use crate::entities::transfer_message::TransferMessage;
-use ymir_data::query::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::{Owner, OwnerScope};
 
 #[mockall::automock]
 #[async_trait::async_trait]
@@ -34,7 +34,11 @@ pub trait TransferMessageRepoTrait: Send + Sync {
         page: &Page,
         sort: &Sort,
     ) -> Outcome<Vec<TransferMessage>>;
-    async fn count_transfer_messages(&self, scope: &OwnerScope, filters: &TransferMessageFilter) -> Outcome<u64>;
+    async fn count_transfer_messages(
+        &self,
+        scope: &OwnerScope,
+        filters: &TransferMessageFilter,
+    ) -> Outcome<u64>;
 
     async fn get_messages_by_process_id(
         &self,
@@ -57,8 +61,7 @@ pub trait TransferMessageRepoTrait: Send + Sync {
     ) -> Outcome<TransferMessage>;
 
     /// Returns the owner of the removed record.
-    async fn delete_transfer_message(&self, scope: &OwnerScope, id: &Urn)
-    -> Outcome<Owner>;
+    async fn delete_transfer_message(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner>;
 }
 
 #[derive(Debug, Error)]
@@ -75,4 +78,15 @@ pub enum TransferMessageRepoErrors {
     ErrorDeletingTransferMessage(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for TransferMessageRepoErrors {}
+impl RepoIntoErrors for TransferMessageRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::{BadFormat, Errors};
+        match self {
+            Self::TransferMessageNotFound => {
+                Errors::missing_resource("transfer_message", self.to_string())
+            }
+            Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string()),
+            other => Errors::db(other.to_string()).with_source(other),
+        }
+    }
+}

@@ -1,7 +1,7 @@
 // Chooses the data schema of a dataset or distribution: none (or the dataset's, inherited), a
 // schema hosted here at a given version, or an external URL that is checked on demand.
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ExternalLink, Plus, XCircle } from "lucide-react";
 import { Button } from "@eunomia/ui";

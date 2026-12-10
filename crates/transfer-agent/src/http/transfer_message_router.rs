@@ -20,19 +20,19 @@ use std::sync::Arc;
 use crate::entities::commands::NewTransferMessageCommand;
 use crate::entities::filters::TransferMessageFilter;
 use crate::services::transfer_message::TransferMessageServiceTrait;
-use crate::setup::context::AppContext;
 use crate::services::transfer_message::views::TransferMessageView;
+use crate::setup::context::AppContext;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::get;
 use axum::{Json, Router};
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::http_tracing::ExtractedHeaders;
-use ymir_data::query::{Paginated, QuerySpec, Sort};
-use ymir_core::errors::AppResult;
-use ymir_http::extract::{extract_path_urn, extract_payload};
 use common::routes::transfer as routes;
+use ymir_core::errors::AppResult;
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::query::{Paginated, QuerySpec, Sort};
+use ymir_http::extract::{extract_path_urn, extract_payload};
+use ymir_http::http_tracing::ExtractedHeaders;
 
 #[derive(Clone)]
 pub struct TransferMessageRouter {
@@ -52,7 +52,10 @@ impl TransferMessageRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::entity::ROOT, get(Self::handle_get_all).post(Self::handle_create))
+            .route(
+                routes::entity::ROOT,
+                get(Self::handle_get_all).post(Self::handle_create),
+            )
             .route(
                 routes::entity::BY_ID,
                 get(Self::handle_get_one).delete(Self::handle_delete),

@@ -19,14 +19,14 @@
 
 use std::sync::Arc;
 
-use ymir_oauth::{Owner, OwnerScope};
+use urn::Urn;
+use ymir_core::errors::NotFoundExt;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
-use ymir_core::errors::NotFoundExt;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
-use urn::Urn;
-use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_data::query::{Page, Paginated, QueryFilter, Sort, MAX_BATCH_IDS};
+use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::repo::transfer_event::TransferEventRepo;
@@ -82,7 +82,6 @@ impl TransferEventServiceTrait for TransferEventsService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn get_one(&self, user: &UserInfo, id: &Urn) -> Outcome<TransferEventDto> {
-
         let event = self
             .repo()
             .get_transfer_event_by_id(&OwnerScope::seeing(user), id)
@@ -98,13 +97,9 @@ impl TransferEventServiceTrait for TransferEventsService {
         user: &UserInfo,
         process_id: &Urn,
     ) -> Outcome<Vec<TransferEventDto>> {
-
         let events = self
             .repo()
-            .get_all_transfer_events_by_process_id(
-                &OwnerScope::seeing(user),
-                process_id,
-            )
+            .get_all_transfer_events_by_process_id(&OwnerScope::seeing(user), process_id)
             .await?;
 
         Ok(events
@@ -114,12 +109,7 @@ impl TransferEventServiceTrait for TransferEventsService {
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn batch(
-        &self,
-        user: &UserInfo,
-        req: &BatchRequests,
-    ) -> Outcome<Vec<TransferEventDto>> {
-
+    async fn batch(&self, user: &UserInfo, req: &BatchRequests) -> Outcome<Vec<TransferEventDto>> {
         if req.ids.len() > MAX_BATCH_IDS {
             return Err(Errors::format(
                 BadFormat::Received,

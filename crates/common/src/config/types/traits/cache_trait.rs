@@ -34,9 +34,9 @@ pub trait CacheConfigTrait {
                 cache.url,
                 cache.port
             )),
-            ref other => Err(Errors::parse(
-                format!("cache_type `{other}` has no URL: only Redis is supported here"),
-            )),
+            ref other => Err(Errors::parse(format!(
+                "cache_type `{other}` has no URL: only Redis is supported here"
+            ))),
         }
     }
 }

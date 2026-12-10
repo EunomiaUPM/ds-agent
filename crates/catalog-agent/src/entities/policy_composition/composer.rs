@@ -43,9 +43,13 @@ impl<'a> OfferComposer<'a> {
         let mut keys = Vec::new();
         for part in parts {
             match part {
-                OfferPart::Template { reference, .. } => keys.push((reference.id.clone(), reference.version.clone())),
+                OfferPart::Template { reference, .. } => {
+                    keys.push((reference.id.clone(), reference.version.clone()))
+                }
                 OfferPart::Odrl(content) => {
-                    for (reference, _) in CompositionResolver::references(PolicyTemplateKind::Policy, content)? {
+                    for (reference, _) in
+                        CompositionResolver::references(PolicyTemplateKind::Policy, content)?
+                    {
                         keys.push((reference.id, reference.version));
                     }
                 }
@@ -67,27 +71,34 @@ impl<'a> OfferComposer<'a> {
                 OfferPart::Template { reference, into } => {
                     let (template, flat) = resolver.expand_reference(reference)?;
                     match (template.kind, into) {
-                        (PolicyTemplateKind::Constraint, Some(list)) => constraints.push((list, flat)),
+                        (PolicyTemplateKind::Constraint, Some(list)) => {
+                            constraints.push((list, flat))
+                        }
                         (PolicyTemplateKind::Constraint, None) => {
-                            return Err(Errors::validation(
-                                format!("{path}: {} is a constraint; say which rules it joins with 'into'", reference.name()),
-                            ))
+                            return Err(Errors::validation(format!(
+                                "{path}: {} is a constraint; say which rules it joins with 'into'",
+                                reference.name()
+                            )))
                         }
                         (_, Some(_)) => {
-                            return Err(Errors::validation(
-                                format!("{path}: 'into' is only for constraints"),
-                            ))
+                            return Err(Errors::validation(format!(
+                                "{path}: 'into' is only for constraints"
+                            )))
                         }
                         _ => Self::merge(&mut policy, &flat),
                     }
                 }
                 OfferPart::Offer(id) => {
                     let odrl = self.offers.get(id).ok_or_else(|| {
-                        Errors::validation(format!("{path}: offer {id} does not exist or is not visible"))
+                        Errors::validation(format!(
+                            "{path}: offer {id} does not exist or is not visible"
+                        ))
                     })?;
                     Self::merge(&mut policy, odrl);
                 }
-                OfferPart::Odrl(content) => Self::merge(&mut policy, &resolver.expand_policy(content)?),
+                OfferPart::Odrl(content) => {
+                    Self::merge(&mut policy, &resolver.expand_policy(content)?)
+                }
             }
         }
         for (list, constraint) in constraints {
@@ -95,10 +106,14 @@ impl<'a> OfferComposer<'a> {
                 .get_mut(list)
                 .and_then(Value::as_array_mut)
                 .filter(|rules| !rules.is_empty())
-                .ok_or_else(|| Errors::validation(format!("there is no {list} rule to add a constraint to")))?;
+                .ok_or_else(|| {
+                    Errors::validation(format!("there is no {list} rule to add a constraint to"))
+                })?;
             for rule in rules {
                 if let Some(rule) = rule.as_object_mut() {
-                    let target = rule.entry("constraint").or_insert_with(|| Value::Array(Vec::new()));
+                    let target = rule
+                        .entry("constraint")
+                        .or_insert_with(|| Value::Array(Vec::new()));
                     if let Value::Array(existing) = target {
                         existing.push(constraint.clone());
                     }
@@ -112,7 +127,11 @@ impl<'a> OfferComposer<'a> {
     pub fn control_points(&self, parts: &[OfferPart]) -> Outcome<BTreeSet<ControlPoint>> {
         let mut points = BTreeSet::new();
         for (id, version) in Self::keys(parts)? {
-            let reference = crate::entities::policy_composition::TemplateRef { id, version, with: HashMap::new() };
+            let reference = crate::entities::policy_composition::TemplateRef {
+                id,
+                version,
+                with: HashMap::new(),
+            };
             if let Ok(template) = self.library.get(&reference) {
                 points.extend(self.library.control_points(template));
             }
@@ -128,7 +147,9 @@ impl<'a> OfferComposer<'a> {
                 Some(rule @ Value::Object(_)) => vec![rule.clone()],
                 _ => continue,
             };
-            let target = policy.entry(list).or_insert_with(|| Value::Array(Vec::new()));
+            let target = policy
+                .entry(list)
+                .or_insert_with(|| Value::Array(Vec::new()));
             if let Value::Array(existing) = target {
                 existing.extend(incoming);
             }

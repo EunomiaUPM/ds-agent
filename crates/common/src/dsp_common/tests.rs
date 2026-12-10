@@ -115,6 +115,33 @@ async fn stashes_the_pre_rewrite_body() {
     );
 }
 
+/// Payloads exceeding 4 MiB are rejected with 413 Payload Too Large rather than truncated to empty.
+#[tokio::test]
+async fn normalizer_rejects_oversized_payload_with_413() {
+    async fn handler() -> &'static str {
+        "reached"
+    }
+
+    let app = Router::new()
+        .route("/request", post(handler))
+        .layer(axum::middleware::from_fn(dsp_namespace_normalizer));
+
+    let oversized = vec![b' '; MAX_BODY_BYTES + 16];
+    let response = app
+        .oneshot(
+            axum::extract::Request::builder()
+                .method("POST")
+                .uri("/request")
+                .header("content-type", "application/ld+json")
+                .body(axum::body::Body::from(oversized))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), axum::http::StatusCode::PAYLOAD_TOO_LARGE);
+}
+
 /// A pid must be a URN: a malformed one is MALFORMED and a missing optional one MISSING.
 #[test]
 fn is_urn_rejects_malformed_and_missing_pids() {
@@ -169,12 +196,18 @@ fn stored_agreement_reads_rules_leniently() {
 #[test]
 fn numeric_right_operand_keeps_the_constraint() {
     use crate::dsp_common::odrl::{OdrlConstraint, OdrlRightOperand};
-    let constraint: OdrlConstraint =
-        serde_json::from_value(json!({"leftOperand": "odrl:count", "operator": "lteq", "rightOperand": 10}))
-            .unwrap();
-    let OdrlConstraint::Atomic(atomic) = &constraint else { panic!("parsed as {constraint:?}") };
+    let constraint: OdrlConstraint = serde_json::from_value(
+        json!({"leftOperand": "odrl:count", "operator": "lteq", "rightOperand": 10}),
+    )
+    .unwrap();
+    let OdrlConstraint::Atomic(atomic) = &constraint else {
+        panic!("parsed as {constraint:?}")
+    };
     assert_eq!(atomic.right_operand, OdrlRightOperand::Number(10.into()));
-    assert_eq!(serde_json::to_value(&constraint).unwrap()["rightOperand"], json!(10));
+    assert_eq!(
+        serde_json::to_value(&constraint).unwrap()["rightOperand"],
+        json!(10)
+    );
 }
 
 /// A malformed constraint is refused rather than read as an empty logical one.
@@ -192,8 +225,8 @@ fn process_pids_must_match_the_stored_ones() {
     let stored = (Some("urn:uuid:c"), Some("urn:uuid:p"));
     assert!(DspRules::correlate_process_pids(stored, stored, "pids").is_ok());
 
-    let other = DspRules::correlate_process_pids(stored, (Some("urn:uuid:c"), None), "pids")
-        .unwrap_err();
+    let other =
+        DspRules::correlate_process_pids(stored, (Some("urn:uuid:c"), None), "pids").unwrap_err();
     assert_eq!(other.code(), Some(codes::NOT_ALLOWED));
 }
 
@@ -281,10 +314,10 @@ mod caller {
     use axum::{middleware, Extension, Router};
     use chrono::Utc;
     use tower::ServiceExt;
-    use ymir_data::entities::shared::participant::Model as Mates;
     use ymir_core::errors::Errors;
     use ymir_core::types::oauth::{RolePath, UserInfo};
     use ymir_core::types::participants::{ParticipantType, Visibility};
+    use ymir_data::entities::shared::participant::Model as Mates;
 
     use crate::dsp_common::{DspCaller, PeerAuth};
     use crate::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
@@ -405,7 +438,10 @@ mod caller {
             (StatusCode::OK, "TCK_PARTICIPANT false".to_string())
         );
         let off = auth(false).tck_mode(false);
-        assert_eq!(call(app(off), Some("TCK_PARTICIPANT")).await.0, StatusCode::NOT_FOUND);
+        assert_eq!(
+            call(app(off), Some("TCK_PARTICIPANT")).await.0,
+            StatusCode::NOT_FOUND
+        );
     }
 
     /// The OAuth user counts as the caller on RPC routes; with neither, it is a wiring error.
@@ -417,5 +453,50 @@ mod caller {
         let caller = DspCaller::from_extensions(&extensions).unwrap();
         assert!(caller.user().is_ok());
         assert!(caller.peer().is_err());
+    }
+
+    /// Compact `dspace:offer` / `odrl:target` payloads still enforce dataset-scoped GNAP authorization.
+    #[tokio::test]
+    async fn compact_prefixed_negotiation_request_authorizes_against_dataset_target() {
+        use axum::routing::post;
+
+        let mut grants = MockGrantsFacadeTrait::new();
+        grants
+            .expect_authorize()
+            .withf(|token, need| {
+                token == "scoped-token" && format!("{need:?}").contains("urn:dataset:compact-42")
+            })
+            .times(1)
+            .returning(|_, _| Ok(verified()));
+        let mut mates = MockMatesFacadeTrait::new();
+        mates.expect_get_mate_by_id().returning(|_, _| Ok(mate()));
+
+        let peer_auth = PeerAuth::new(Arc::new(grants), Arc::new(mates)).tck_mode(false);
+        let router = Router::new()
+            .route(
+                "/2025-1/negotiations/request",
+                post(|Extension(caller): Extension<DspCaller>| async move {
+                    caller.peer().unwrap().participant_id.clone()
+                }),
+            )
+            .layer(middleware::from_fn_with_state(peer_auth, PeerAuth::run));
+
+        let payload = serde_json::json!({
+            "@context": "https://w3id.org/dspace/2025/1/context.jsonld",
+            "@type": "dspace:ContractRequestMessage",
+            "dspace:offer": {
+                "@id": "urn:offer:1",
+                "odrl:target": { "@id": "urn:dataset:compact-42" }
+            }
+        });
+        let req = Request::builder()
+            .method("POST")
+            .uri("/2025-1/negotiations/request")
+            .header("authorization", "Bearer scoped-token")
+            .header("content-type", "application/ld+json")
+            .body(Body::from(serde_json::to_vec(&payload).unwrap()))
+            .unwrap();
+        let resp = router.oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
     }
 }

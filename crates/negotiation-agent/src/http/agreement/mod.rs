@@ -19,23 +19,23 @@
 
 use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
 use crate::entities::filters::AgreementFilter;
-use crate::setup::context::AppContext;
 use crate::services::agreement::AgreementServiceTrait;
 use crate::services::agreement::views::AgreementView;
+use crate::setup::context::AppContext;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::PathId;
-use ymir_http::http_tracing::ExtractedHeaders;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Paginated, QuerySpec, Sort};
+use common::routes::negotiation as routes;
 use std::sync::Arc;
 use ymir_core::errors::AppResult;
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Paginated, QuerySpec, Sort};
+use ymir_http::PathId;
 use ymir_http::extract::{extract_path_urn, extract_payload};
-use common::routes::negotiation as routes;
+use ymir_http::http_tracing::ExtractedHeaders;
 
 pub type AgreementQuery = QuerySpec<AgreementFilter, Sort>;
 
@@ -57,7 +57,10 @@ impl NegotiationAgentAgreementsRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::entity::ROOT, get(Self::handle_get_all).post(Self::handle_create))
+            .route(
+                routes::entity::ROOT,
+                get(Self::handle_get_all).post(Self::handle_create),
+            )
             .route(routes::entity::BATCH, post(Self::handle_batch))
             .route(
                 routes::entity::BY_ID,
@@ -66,8 +69,14 @@ impl NegotiationAgentAgreementsRouter {
                     .delete(Self::handle_delete),
             )
             .route(routes::entity::BY_PROCESS, get(Self::handle_get_by_process))
-            .route(routes::agreements::BY_ASSIGNEE, get(Self::handle_get_by_assignee))
-            .route(routes::agreements::BY_ASSIGNER, get(Self::handle_get_by_assigner))
+            .route(
+                routes::agreements::BY_ASSIGNEE,
+                get(Self::handle_get_by_assignee),
+            )
+            .route(
+                routes::agreements::BY_ASSIGNER,
+                get(Self::handle_get_by_assigner),
+            )
             .with_state(self)
     }
 
@@ -78,7 +87,11 @@ impl NegotiationAgentAgreementsRouter {
         Query(q): Query<AgreementQuery>,
     ) -> AppResult<(HeaderMap, Json<Paginated<AgreementView>>)> {
         let (filter, page, sort) = q.into_domain();
-        let result = state.ctx.agreements().get_all(&user, &filter, &page, &sort).await?;
+        let result = state
+            .ctx
+            .agreements()
+            .get_all(&user, &filter, &page, &sort)
+            .await?;
         let response_headers = headers.response_headers_paged(result.total);
         Ok((response_headers, Json(result)))
     }
@@ -93,7 +106,11 @@ impl NegotiationAgentAgreementsRouter {
         let process_urn = extract_path_urn(&process_id)?;
         let (mut filter, page, sort) = q.into_domain();
         filter.process_id = Some(process_urn.to_string());
-        let result = state.ctx.agreements().get_all(&user, &filter, &page, &sort).await?;
+        let result = state
+            .ctx
+            .agreements()
+            .get_all(&user, &filter, &page, &sort)
+            .await?;
         let response_headers = headers.response_headers_paged(result.total);
         Ok((response_headers, Json(result)))
     }
@@ -108,7 +125,11 @@ impl NegotiationAgentAgreementsRouter {
     ) -> AppResult<(HeaderMap, Json<Paginated<AgreementView>>)> {
         let (mut filter, page, sort) = q.into_domain();
         filter.consumer_id = Some(assignee);
-        let result = state.ctx.agreements().get_all(&user, &filter, &page, &sort).await?;
+        let result = state
+            .ctx
+            .agreements()
+            .get_all(&user, &filter, &page, &sort)
+            .await?;
         let response_headers = headers.response_headers_paged(result.total);
         Ok((response_headers, Json(result)))
     }
@@ -122,7 +143,11 @@ impl NegotiationAgentAgreementsRouter {
     ) -> AppResult<(HeaderMap, Json<Paginated<AgreementView>>)> {
         let (mut filter, page, sort) = q.into_domain();
         filter.provider_id = Some(assigner);
-        let result = state.ctx.agreements().get_all(&user, &filter, &page, &sort).await?;
+        let result = state
+            .ctx
+            .agreements()
+            .get_all(&user, &filter, &page, &sort)
+            .await?;
         let response_headers = headers.response_headers_paged(result.total);
         Ok((response_headers, Json(result)))
     }

@@ -31,8 +31,10 @@ use common::facades::grants_facade::VerifiedPeer;
 use common::flow::FlowError;
 use common::rdf::RdfMessage;
 use common::routes::catalog as routes;
+use common::tck::TckPeer;
 use serde_json::Value;
 use urn::Urn;
+use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 use ymir_core::errors::Errors;
 
 use crate::protocols::dsp::entities::catalog_error::CatalogErrorDto;
@@ -53,7 +55,9 @@ impl DspRouter {
     /// Every route behind `PeerAuth`; an unknown peer gets the 401 of the catalog.
     pub fn router(self) -> Router {
         let auth = &self.ctx.app.ports.auth;
+        let is_prod = self.ctx.app.config.common().is_prod();
         let peer_auth = PeerAuth::new(auth.grants.clone(), auth.mates.clone())
+            .tck_mode(TckPeer::enabled_for(is_prod))
             .rejecting_with(StatusCode::UNAUTHORIZED);
         Router::new()
             .route(routes::dsp::REQUEST, post(Self::handle_catalog_request))
@@ -69,13 +73,28 @@ impl DspRouter {
     ) -> Response {
         let json: Value = match serde_json::from_slice(&body) {
             Ok(json) => json,
-            Err(e) => return Self::catalog_error(StatusCode::BAD_REQUEST, vec![format!("body is not JSON: {e}")]),
+            Err(e) => {
+                return Self::catalog_error(
+                    StatusCode::BAD_REQUEST,
+                    vec![format!("body is not JSON: {e}")],
+                )
+            }
         };
-        let message = match RdfMessage::<DspCatalog>::read_as(&CatalogDspMessageType::CatalogRequestMessage, json).await {
+        let message = match RdfMessage::<DspCatalog>::read_as(
+            &CatalogDspMessageType::CatalogRequestMessage,
+            json,
+        )
+        .await
+        {
             Ok(message) => message,
             Err(e) => return Self::failure(e),
         };
-        match state.ctx.catalog.catalog(&peer.participant_id, &message.fields).await {
+        match state
+            .ctx
+            .catalog
+            .catalog(&peer.participant_id, &message.fields)
+            .await
+        {
             Ok(catalog) => (StatusCode::OK, Json(catalog)).into_response(),
             Err(e) => Self::failure(e),
         }
@@ -87,7 +106,10 @@ impl DspRouter {
         Path(id): Path<String>,
     ) -> Response {
         let Ok(id) = Urn::from_str(&id) else {
-            return Self::catalog_error(StatusCode::BAD_REQUEST, vec![format!("{id} is not a dataset id")]);
+            return Self::catalog_error(
+                StatusCode::BAD_REQUEST,
+                vec![format!("{id} is not a dataset id")],
+            );
         };
         match state.ctx.catalog.dataset(&peer.participant_id, &id).await {
             Ok(dataset) => (StatusCode::OK, Json(dataset)).into_response(),
@@ -97,13 +119,18 @@ impl DspRouter {
 
     /// A `CatalogError` (DSP 6.2.3) with the status as its code.
     fn catalog_error(status: StatusCode, reasons: Vec<String>) -> Response {
-        (status, Json(CatalogErrorDto::new(status.as_u16().to_string(), reasons))).into_response()
+        (
+            status,
+            Json(CatalogErrorDto::new(status.as_u16().to_string(), reasons)),
+        )
+            .into_response()
     }
 
     /// A failure as a `CatalogError`: an unknown dataset is a 404, internals stay hidden.
     fn failure(error: Errors) -> Response {
         let error = FlowError::from(error);
-        let status = StatusCode::from_u16(error.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        let status =
+            StatusCode::from_u16(error.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
         Self::catalog_error(status, error.reasons())
     }
 }

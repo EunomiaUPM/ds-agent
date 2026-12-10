@@ -5,8 +5,6 @@
  * Provider-side action to complete the negotiation after verification.
  */
 
-import React, { useContext } from "react";
-import { GlobalInfoContext, GlobalInfoContextType } from "../../context/GlobalInfoContext";
 import { BaseProcessDialog, mapCNProcessToInfoItemsForProvider } from "./base";
 import { useRpcSetupFinalization } from "../../data/orval/negotiation-rp-c/negotiation-rp-c";
 import { EUNOMIA_CONTEXT } from "../../data/eunomia";
@@ -25,7 +23,6 @@ export const ContractNegotiationFinalizationDialog = ({
   process: NegotiationProcessDto;
   onClose?: () => void;
 }) => {
-  const { api_gateway } = useContext<GlobalInfoContextType | null>(GlobalInfoContext)!;
   const { mutateAsync: finalizeAsync } = useRpcSetupFinalization();
   const { refetch } = useGetNegotiationProcesses();
   const { data: agreementsData } = useGetAgreementsByNegotiationProcess(process.id);

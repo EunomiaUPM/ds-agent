@@ -17,10 +17,10 @@
 
 use crate::data::repo::config::KeystoreConfigRepo;
 use crate::services::config::ConfigStore;
-use ymir_core::types::oauth::{RoleTrait, UserInfo};
 use common::config::ApplicationConfig;
 use std::sync::Arc;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::{RoleTrait, UserInfo};
 
 pub struct ConfigStoreImpl {
     repo: Arc<dyn KeystoreConfigRepo>,

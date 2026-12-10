@@ -1,0 +1,19 @@
+[advisories]
+# Accepted for now (team decision, 2026-12-10). Each entry needs an upstream major bump the
+# lockfile cannot take; review on every dependency upgrade and drop it once the fix is reachable.
+ignore = [
+    # rsa 0.9.x (Marvin) via ymir-crypto and jsonwebtoken; no stable 0.10 release yet.
+    "RUSTSEC-2023-0071",
+    # crypto-bigint 0.5 timing variability, via p256 0.13 (JWT ES256); fixed in the 0.7 line.
+    "RUSTSEC-2026-0387",
+    # curve25519-dalek 4.1 AVX-512 backend bug (backend not enabled), via ed25519-dalek 2.
+    "RUSTSEC-2026-0620",
+    # libsqlite3-sys 0.30 via sea-orm's sqlx-sqlite feature; the agents run on Postgres.
+    "RUSTSEC-2026-0459",
+    # quick-xml 0.37 via oxrdfxml 0.2 (RDF/XML import, DoS on hostile input); needs oxrdfxml upstream.
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+    # rkyv 0.7 archive validation, transitive and unused for archives here.
+    "RUSTSEC-2026-0235",
+]
+informational_warnings = []

@@ -23,8 +23,8 @@ use common::config::types::traits::MinKnownConfigTrait;
 use common::rdf::JsonLd;
 use urn::Urn;
 use ymir_config::types::HostType;
-use ymir_core::errors::{Errors, Outcome, PetitionFailure};
 use ymir_core::client::ClientExt;
+use ymir_core::errors::{Errors, Outcome, PetitionFailure};
 use ymir_core::utils::http_client;
 
 use crate::entities::connector_instance::ConnectorInstanceDto;
@@ -52,7 +52,10 @@ impl ConnectorInstanceRemoteFacade {
 
     /// A 404 is an absent instance, as the local service reports it.
     async fn fetch(&self, url: &str) -> Outcome<Option<ConnectorInstanceDto>> {
-        match http_client().get_json::<JsonLd<ConnectorInstanceDto>>(url, None).await {
+        match http_client()
+            .get_json::<JsonLd<ConnectorInstanceDto>>(url, None)
+            .await
+        {
             Ok(instance) => Ok(Some(instance.into_inner())),
             Err(Errors::PetitionError {
                 failure: PetitionFailure::HttpStatus(StatusCode::NOT_FOUND),

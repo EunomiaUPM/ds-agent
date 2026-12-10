@@ -52,36 +52,39 @@ impl TransferDspRules {
             .with(TransferTerminationMessage, Stage::Shape, pids())
     }
 
-    /// Inbound DSP rules over loaded facts: state machine, role, semaphore and correlation.
+    /// Inbound DSP rules over loaded facts: state machine, role, counterparty, semaphore and pids.
     pub fn fact_rules() -> ValidationRegistry<TransferDSPMessageType, TransferDspDomain> {
         use TransferDSPMessageType::*;
         let correlated = || {
             Validator::new()
                 .rule(Self::transition)
                 .rule(Self::correlated)
+                .rule(Self::role)
+                .rule(Self::path_matches_pid)
         };
         ValidationRegistry::new("transfer.dsp.facts")
             .with(
                 TransferRequestMessage,
                 Stage::Domain,
-                Validator::new().rule(Self::transition).rule(Self::role),
+                Validator::new()
+                    .rule(Self::transition)
+                    .rule(Self::role)
+                    .rule(Self::counterparty),
             )
             .with(
                 TransferStartMessage,
                 Stage::Domain,
                 correlated()
-                    .rule(Self::role)
                     .rule(Self::resume_only)
                     .rule(Self::semaphore)
-                    .rule(Self::data_address)
-                    .rule(Self::path_matches_pid),
+                    .rule(Self::data_address),
             )
             .with(TransferCompletionMessage, Stage::Domain, correlated())
             .with(TransferSuspensionMessage, Stage::Domain, correlated())
             .with(TransferTerminationMessage, Stage::Domain, correlated())
     }
 
-    /// Shape of a request message, sent or received; pids are opaque, DSP does not type them.
+    /// Shape of a request message (DSP 9.2.2), sent or received; pids are opaque.
     pub fn request_message() -> Validator<TransferProtocolFields> {
         Validator::new()
             .ensure_not_empty("consumerPid", |f: &TransferProtocolFields| {
@@ -91,6 +94,9 @@ impl TransferDspRules {
                 f.agreement_id.as_deref()
             })
             .ensure_not_empty("format", |f: &TransferProtocolFields| f.format.as_deref())
+            .ensure_http_url("callbackAddress", |f: &TransferProtocolFields| {
+                f.callback_address.as_deref()
+            })
     }
 
     /// Shape of a start, completion, suspension or termination message: both pids.
@@ -128,6 +134,15 @@ impl TransferDspRules {
 
     fn role(facts: &TransferDspDomain) -> Result<(), Violations> {
         TransferRules::role_for_message(&facts.role, &facts.typed.message, "role")
+    }
+
+    fn counterparty(facts: &TransferDspDomain) -> Result<(), Violations> {
+        TransferRules::agreement_counterparty(
+            &facts.agreement,
+            &facts.role,
+            &facts.typed.peer().participant_id,
+            "agreementId",
+        )
     }
 
     fn resume_only(facts: &TransferDspDomain) -> Result<(), Violations> {

@@ -72,7 +72,11 @@ impl RepoIntoErrors for ValidationError {}
 
 /// Checks one value of a parameter type.
 pub trait ParameterValidator: Send + Sync {
-    fn validate(&self, value: &ParameterValue, restrictions: &ValidationRestrictions) -> Outcome<()>;
+    fn validate(
+        &self,
+        value: &ParameterValue,
+        restrictions: &ValidationRestrictions,
+    ) -> Outcome<()>;
 }
 
 /// Strings with length and regex limits; also IRIs, which must look like one.
@@ -94,10 +98,18 @@ impl StringValidator {
 }
 
 impl ParameterValidator for StringValidator {
-    fn validate(&self, value: &ParameterValue, restrictions: &ValidationRestrictions) -> Outcome<()> {
+    fn validate(
+        &self,
+        value: &ParameterValue,
+        restrictions: &ValidationRestrictions,
+    ) -> Outcome<()> {
         let text = Self::text(value, if self.iri { "IRI" } else { "String" })?;
         if self.iri && !IRI.is_match(text) {
-            return Err(ValidationError::InvalidFormat { value: text.into(), kind: "IRI" }.into_errors());
+            return Err(ValidationError::InvalidFormat {
+                value: text.into(),
+                kind: "IRI",
+            }
+            .into_errors());
         }
         let length = text.chars().count();
         if let Some(min) = restrictions.min_length.filter(|min| length < *min) {
@@ -123,7 +135,11 @@ pub struct NumericValidator {
 }
 
 impl ParameterValidator for NumericValidator {
-    fn validate(&self, value: &ParameterValue, restrictions: &ValidationRestrictions) -> Outcome<()> {
+    fn validate(
+        &self,
+        value: &ParameterValue,
+        restrictions: &ValidationRestrictions,
+    ) -> Outcome<()> {
         let expected = if self.integer { "Integer" } else { "Number" };
         let number = match value {
             ParameterValue::Number(n) if !self.integer || n.is_i64() || n.is_u64() => n,
@@ -174,7 +190,11 @@ impl SelectionValidator {
 }
 
 impl ParameterValidator for SelectionValidator {
-    fn validate(&self, value: &ParameterValue, restrictions: &ValidationRestrictions) -> Outcome<()> {
+    fn validate(
+        &self,
+        value: &ParameterValue,
+        restrictions: &ValidationRestrictions,
+    ) -> Outcome<()> {
         let text = match value {
             ParameterValue::Text(text) => text.clone(),
             ParameterValue::Number(n) => n.to_string(),
@@ -199,7 +219,11 @@ impl ParameterValidator for SelectionValidator {
 pub struct ListValidator;
 
 impl ParameterValidator for ListValidator {
-    fn validate(&self, value: &ParameterValue, restrictions: &ValidationRestrictions) -> Outcome<()> {
+    fn validate(
+        &self,
+        value: &ParameterValue,
+        restrictions: &ValidationRestrictions,
+    ) -> Outcome<()> {
         let items = match value {
             ParameterValue::List(items) => items,
             other => {
@@ -218,8 +242,14 @@ impl ParameterValidator for ListValidator {
             return Err(ValidationError::MaxItems { count, max }.into_errors());
         }
         if let Some(allowed) = &restrictions.values {
-            if let Some(item) = items.iter().find(|item| !SelectionValidator::allowed(allowed, item)) {
-                return Err(ValidationError::InvalidSelection { value: item.clone() }.into_errors());
+            if let Some(item) = items
+                .iter()
+                .find(|item| !SelectionValidator::allowed(allowed, item))
+            {
+                return Err(ValidationError::InvalidSelection {
+                    value: item.clone(),
+                }
+                .into_errors());
             }
         }
         Ok(())
@@ -251,7 +281,9 @@ impl TemporalValidator {
                 .or_else(|_| NaiveTime::parse_from_str(text, "%H:%M"))
                 .ok()
                 .map(|t| t.signed_duration_since(NaiveTime::MIN).num_seconds()),
-            Temporal::DateTime => DateTime::parse_from_rfc3339(text).ok().map(|d| d.timestamp()),
+            Temporal::DateTime => DateTime::parse_from_rfc3339(text)
+                .ok()
+                .map(|d| d.timestamp()),
         }
     }
 
@@ -265,25 +297,42 @@ impl TemporalValidator {
 
     fn bound(&self, text: &str) -> Outcome<i64> {
         self.instant(text).ok_or_else(|| {
-            ValidationError::RestrictionConfig(format!("'{text}' is not a {}", self.label())).into_errors()
+            ValidationError::RestrictionConfig(format!("'{text}' is not a {}", self.label()))
+                .into_errors()
         })
     }
 }
 
 impl ParameterValidator for TemporalValidator {
-    fn validate(&self, value: &ParameterValue, restrictions: &ValidationRestrictions) -> Outcome<()> {
+    fn validate(
+        &self,
+        value: &ParameterValue,
+        restrictions: &ValidationRestrictions,
+    ) -> Outcome<()> {
         let text = StringValidator::text(value, self.label())?;
-        let instant = self
-            .instant(text)
-            .ok_or_else(|| ValidationError::InvalidFormat { value: text.into(), kind: self.label() }.into_errors())?;
+        let instant = self.instant(text).ok_or_else(|| {
+            ValidationError::InvalidFormat {
+                value: text.into(),
+                kind: self.label(),
+            }
+            .into_errors()
+        })?;
         if let Some(min) = &restrictions.min_date {
             if instant < self.bound(min)? {
-                return Err(ValidationError::MinDate { value: text.into(), min: min.clone() }.into_errors());
+                return Err(ValidationError::MinDate {
+                    value: text.into(),
+                    min: min.clone(),
+                }
+                .into_errors());
             }
         }
         if let Some(max) = &restrictions.max_date {
             if instant > self.bound(max)? {
-                return Err(ValidationError::MaxDate { value: text.into(), max: max.clone() }.into_errors());
+                return Err(ValidationError::MaxDate {
+                    value: text.into(),
+                    max: max.clone(),
+                }
+                .into_errors());
             }
         }
         Ok(())
@@ -306,7 +355,11 @@ impl ParameterValidator for DurationValidator {
         if Self::is_duration(text) {
             Ok(())
         } else {
-            Err(ValidationError::InvalidFormat { value: text.into(), kind: "xsd:duration" }.into_errors())
+            Err(ValidationError::InvalidFormat {
+                value: text.into(),
+                kind: "xsd:duration",
+            }
+            .into_errors())
         }
     }
 }
@@ -324,9 +377,15 @@ impl ValidatorFactory {
             ParameterDataType::Selection => Box::new(SelectionValidator),
             ParameterDataType::List => Box::new(ListValidator),
             ParameterDataType::Duration => Box::new(DurationValidator),
-            ParameterDataType::Date => Box::new(TemporalValidator { kind: Temporal::Date }),
-            ParameterDataType::Time => Box::new(TemporalValidator { kind: Temporal::Time }),
-            ParameterDataType::DateTime => Box::new(TemporalValidator { kind: Temporal::DateTime }),
+            ParameterDataType::Date => Box::new(TemporalValidator {
+                kind: Temporal::Date,
+            }),
+            ParameterDataType::Time => Box::new(TemporalValidator {
+                kind: Temporal::Time,
+            }),
+            ParameterDataType::DateTime => Box::new(TemporalValidator {
+                kind: Temporal::DateTime,
+            }),
         }
     }
 }

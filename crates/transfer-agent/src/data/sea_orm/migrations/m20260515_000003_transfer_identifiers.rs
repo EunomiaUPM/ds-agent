@@ -34,9 +34,21 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(TransferIdentifiers::Table)
                     .if_not_exists()
-                    .col(ColumnDef::new(TransferIdentifiers::UserId).string().not_null())
-                    .col(ColumnDef::new(TransferIdentifiers::UserRole).string_len(255).not_null())
-                    .col(ColumnDef::new(TransferIdentifiers::Visibility).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(TransferIdentifiers::UserId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(TransferIdentifiers::UserRole)
+                            .string_len(255)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(TransferIdentifiers::Visibility)
+                            .string_len(16)
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(TransferIdentifiers::TransferProcessId)
                             .string()
@@ -59,6 +71,17 @@ impl MigrationTrait for Migration {
                             .to(TransferProcesses::Table, TransferProcesses::Id)
                             .on_delete(ForeignKeyAction::Cascade),
                     )
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
+            .create_index(
+                Index::create()
+                    .if_not_exists()
+                    .table(TransferIdentifiers::Table)
+                    .col(TransferIdentifiers::Value)
+                    .name("idx_transfer_identifiers_value")
                     .to_owned(),
             )
             .await

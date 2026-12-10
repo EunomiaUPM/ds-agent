@@ -23,13 +23,13 @@ use std::sync::Arc;
 use axum::Router;
 use common::config::services::traits::TransferConfigTrait;
 use common::config::services::TransferConfig;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_module::ServiceModuleTrait;
 use sea_orm_migration::MigrationTrait;
+use ymir_config::traits::CommonConfigTrait;
 use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait};
 use ymir_config::types::HostType;
 use ymir_core::errors::Outcome;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use crate::engine::dataplane_manager::dataplane_proxy::HTTP_LISTENER_PATH;
@@ -106,7 +106,10 @@ impl DataplaneModule {
             .merge(events_router.clone().dataplane_processes_sub_router());
         Router::new()
             .nest(routes::dataplane_processes::PREFIX, processes_router)
-            .nest(routes::transfer_events::PREFIX, events_router.events_sub_router())
+            .nest(
+                routes::transfer_events::PREFIX,
+                events_router.events_sub_router(),
+            )
             .route_layer(axum::middleware::from_fn_with_state(
                 ctx.oauth_validator.clone(),
                 ymir_oauth::OauthHttpMiddleware::run,
@@ -118,6 +121,7 @@ impl DataplaneModule {
         let ctx = &self.ctx;
         HttpDataProxy::new(ctx.transfer_svc.clone(), ctx.repo.clone())
             .with_keystore(ctx.keystore_lookup.clone())
+            .with_oauth_refresher(ctx.oauth_refresher.clone())
             .with_accept_invalid_certs(self.proxy_accept_invalid_certs)
             .with_allow_private_egress(self.proxy_allow_private_egress)
             .with_signals(ctx.signals.clone())

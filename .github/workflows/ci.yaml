@@ -1,0 +1,173 @@
+name: CI
+
+# Fast gate for every PR and protected branch: one Rust build for lint, unit and integration
+# tests, plus the GUI. Docker end-to-end suites live in e2e.yaml.
+on:
+  push:
+    branches: [main, dev, dev-future]
+  pull_request:
+    branches: [main, dev, dev-future]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Smaller, faster CI builds: no incremental state, line tables only for backtraces.
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, unit and integration tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mini_provider
+          POSTGRES_PASSWORD: mini_provider
+          POSTGRES_DB: mini_provider
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U mini_provider"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=15
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=15
+      vault:
+        image: hashicorp/vault:1.21
+        env:
+          VAULT_DEV_ROOT_TOKEN_ID: ci-root-token
+          VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+        ports:
+          - 8200:8200
+        options: >-
+          --health-cmd="vault status -address=http://127.0.0.1:8200"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=15
+    env:
+      DATABASE_URL: postgres://mini_provider:mini_provider@127.0.0.1:5432/mini_provider
+      REDIS_URL: redis://127.0.0.1:6379
+      VAULT_ADDR: http://127.0.0.1:8200
+      VAULT_TOKEN: ci-root-token
+      VAULT_MOUNT: secret
+      KAFKA_BROKERS: 127.0.0.1:19092
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start Redpanda broker for the Kafka relay tests
+        run: |
+          docker run -d --name ci-redpanda -p 19092:19092 \
+            redpandadata/redpanda:v24.2.8 \
+            redpanda start --mode=dev-container --smp=1 --memory=512M \
+            --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092 \
+            --advertise-kafka-addr=internal://127.0.0.1:9092,external://127.0.0.1:19092
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libcurl4-openssl-dev protobuf-compiler libprotobuf-dev python3-yaml cmake g++
+
+      - name: Check OpenAPI specs are up to date
+        run: python3 scripts/tools/build-openapi.py --check
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Ensure embedded frontend placeholder directory exists
+        run: mkdir -p crates/bff/src/static/admin/dist
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Unit and service tests
+        run: cargo test --workspace --locked
+
+      - name: Wait for Redpanda
+        run: |
+          for i in $(seq 1 30); do
+            docker exec ci-redpanda rpk cluster info >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          docker logs ci-redpanda | tail -50
+          exit 1
+
+      # Same feature set as the unit tests, so the test binaries are already built.
+      - name: Integration suites (Postgres, Redis, Vault, Redpanda)
+        run: cargo test --workspace --locked --test repos --test security --test dsp --test cache -- --ignored
+
+  audit:
+    name: Dependency audit (RustSec)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+
+      - name: Audit Cargo.lock against RustSec
+        run: cargo audit
+
+  gui:
+    name: Admin console (unit tests, Orval contract, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Orval client matches the OpenAPI spec
+        run: |
+          npx orval
+          if [ -n "$(git status --porcelain -- shared/src/data/orval)" ]; then
+            git status --short -- shared/src/data/orval | head -20
+            echo "::error::The Orval client is out of date: run 'npx orval' in gui/ and commit the result."
+            exit 1
+          fi
+
+      - name: Type-check and build
+        working-directory: gui/admin
+        run: npm run build

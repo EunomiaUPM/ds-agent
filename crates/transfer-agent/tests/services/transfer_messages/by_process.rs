@@ -28,7 +28,8 @@ async fn get_all_by_process_happy_path() {
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_messages_by_process_id()
         .returning(move |_, _, _, _, _| Ok(vec![mc.clone()]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(1));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(1));
 
     let svc = make_svc(repo);
     let result = svc
@@ -53,7 +54,8 @@ async fn get_all_by_process_empty() {
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_messages_by_process_id()
         .returning(|_, _, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let svc = make_svc(repo);
     let result = svc
@@ -82,7 +84,8 @@ async fn get_all_by_process_full_page_produces_cursor() {
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_messages_by_process_id()
         .returning(move |_, _, _, _, _| Ok(vec![mc.clone()]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(1));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(1));
 
     let svc = make_svc(repo);
     let result = svc
@@ -108,7 +111,8 @@ async fn get_all_by_process_partial_page_no_cursor() {
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_messages_by_process_id()
         .returning(move |_, _, _, _, _| Ok(vec![mcc.clone()]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(1));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(1));
 
     let svc = make_svc(repo);
     let result = svc
@@ -134,7 +138,8 @@ async fn get_all_by_process_process_id_passed_through() {
     repo.expect_get_messages_by_process_id()
         .withf(move |_, id, _, _, _| *id == puc)
         .returning(|_, _, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let svc = make_svc(repo);
     svc.get_all_by_process(
@@ -156,7 +161,8 @@ async fn get_all_by_process_filter_direction_passed_through() {
     repo.expect_get_messages_by_process_id()
         .withf(|_, _, f, _, _| f.direction == Some(Direction::Inbound))
         .returning(|_, _, _, _, _| Ok(vec![]));
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let filter = TransferMessageFilter {
         direction: Some(Direction::Inbound),
@@ -183,7 +189,8 @@ async fn get_all_by_process_propagates_repo_error() {
         .returning(|_, _, _, _, _| {
             Err(TransferMessageRepoErrors::ErrorFetchingTransferMessage(io_err()).into_errors())
         });
-    repo.expect_count_transfer_messages().returning(|_, _| Ok(0));
+    repo.expect_count_transfer_messages()
+        .returning(|_, _| Ok(0));
 
     let svc = make_svc(repo);
     assert!(

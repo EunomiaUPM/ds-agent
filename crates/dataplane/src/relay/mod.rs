@@ -26,9 +26,15 @@ pub mod worker;
 
 pub use consumer::{
     KafkaConsumerConfig, KafkaConsumerFactory, KafkaConsumerSession, KafkaRecord,
-    RdkafkaConsumerFactory,
+    OAuthBearerConsumerContext, RdkafkaConsumerFactory,
 };
-pub use lease::{KafkaLeaseManager, DEFAULT_KAFKA_LEASE_TTL_MS};
+pub use lease::{
+    KafkaLeaseManager, LeaseBackendTrait, LeaseRenewOutcome, DEFAULT_KAFKA_LEASE_RENEW_MS,
+    DEFAULT_KAFKA_LEASE_TTL_MS,
+};
 pub use recovery::KafkaRecoveryWorker;
 pub use supervisor::KafkaRelaySupervisor;
-pub use worker::{KafkaRelayTaskSpec, KafkaRelayWorker, DEFAULT_KAFKA_RELAY_BACKOFF_MS};
+pub use worker::{
+    KafkaRelayTaskSpec, KafkaRelayWorker, DEFAULT_KAFKA_RELAY_BACKOFF_MS,
+    DEFAULT_KAFKA_STATE_CHECK_INTERVAL,
+};

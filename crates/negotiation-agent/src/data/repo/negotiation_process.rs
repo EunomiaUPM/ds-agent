@@ -18,16 +18,16 @@
 //! Process repository.
 
 use crate::data::sea_orm::orm::negotiation_process;
-use ymir_oauth::{Owner, OwnerScope};
 use crate::data::sea_orm::orm::negotiation_process::{
     EditNegotiationProcessModel, NewNegotiationProcessModel,
 };
 use crate::entities::filters::NegotiationProcessFilter;
-use ymir_data::paginated_spec::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_core::errors::RepoIntoErrors;
+use ymir_data::paginated_spec::{Page, Sort};
+use ymir_oauth::{Owner, OwnerScope};
 
 /// Persistence of negotiation processes, within the owner scope each call gives.
 #[mockall::automock]
@@ -64,6 +64,13 @@ pub trait NegotiationProcessRepoTrait: Send + Sync {
         scope: &OwnerScope,
         value: &str,
     ) -> Outcome<Option<negotiation_process::Model>>;
+    /// Process with `peer_id` whose own id or any identifier equals `value`.
+    async fn get_negotiation_process_by_peer_and_key_value(
+        &self,
+        scope: &OwnerScope,
+        peer_id: &str,
+        value: &str,
+    ) -> Outcome<Option<negotiation_process::Model>>;
     async fn create_negotiation_process(
         &self,
         new_model: &NewNegotiationProcessModel,
@@ -75,11 +82,7 @@ pub trait NegotiationProcessRepoTrait: Send + Sync {
         edit_model: &EditNegotiationProcessModel,
     ) -> Outcome<negotiation_process::Model>;
     /// Returns the owner of the removed record.
-    async fn delete_negotiation_process(
-        &self,
-        scope: &OwnerScope,
-        id: &Urn,
-    ) -> Outcome<Owner>;
+    async fn delete_negotiation_process(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner>;
 }
 
 /// Failures of the process repository, mapped onto `Errors`.
@@ -87,6 +90,10 @@ pub trait NegotiationProcessRepoTrait: Send + Sync {
 pub enum NegotiationProcessRepoErrors {
     #[error("Negotiation Process not found")]
     NegotiationProcessNotFound,
+    #[error("Negotiation Process version conflict")]
+    VersionConflict,
+    #[error("Invalid pagination cursor")]
+    InvalidCursor,
     #[error("Error fetching negotiation process. {0}")]
     ErrorFetchingNegotiationProcess(Box<dyn std::error::Error + Send + Sync>),
     #[error("Error creating negotiation process. {0}")]
@@ -97,4 +104,16 @@ pub enum NegotiationProcessRepoErrors {
     ErrorUpdatingNegotiationProcess(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for NegotiationProcessRepoErrors {}
+impl RepoIntoErrors for NegotiationProcessRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::{BadFormat, Errors};
+        match self {
+            Self::NegotiationProcessNotFound => {
+                Errors::missing_resource("negotiation_process", self.to_string())
+            }
+            Self::VersionConflict => Errors::conflict(self.to_string()),
+            Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string()),
+            other => Errors::db(other.to_string()).with_source(other),
+        }
+    }
+}

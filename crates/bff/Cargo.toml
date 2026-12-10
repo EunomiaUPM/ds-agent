@@ -35,5 +35,11 @@ ymir-oauth = { workspace = true }
 ymir-module-loader = { workspace = true }
 ymir-boot = { workspace = true }
 tokio-util = { workspace = true }
+url = { workspace = true }
 uuid = { workspace = true }
 async-trait = { workspace = true }
+
+[dev-dependencies]
+bytes = { workspace = true }
+tokio-tungstenite = { version = "0.29.0", default-features = false }
+tower = { workspace = true, features = ["util"] }

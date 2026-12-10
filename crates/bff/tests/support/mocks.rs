@@ -17,12 +17,12 @@
 
 //! Hand-written stubs.
 
-use ymir_oauth::token_validator::OauthTokenValidatorTrait;
-use ymir_core::types::oauth::{RolePath, UserInfo};
-use serde_json::Map;
+use serde_json::{Map, Value};
 use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-/// Accepts `valid-jwt-token` and any `pat_` token as the root `user-admin-123`.
+/// Accepts `valid-jwt-token` and `pat_*` as root, and `tenant-token` as `/admin/orgA`.
 pub struct StubTokenValidator;
 
 #[async_trait::async_trait]
@@ -30,7 +30,24 @@ impl OauthTokenValidatorTrait for StubTokenValidator {
     async fn validate_token<'a>(&self, token: Option<&'a str>) -> Outcome<UserInfo> {
         let token = token.unwrap_or_default();
         if token == "valid-jwt-token" || token.starts_with("pat_") {
-            Ok(UserInfo::new("user-admin-123", None, RolePath::root(), Map::new()))
+            Ok(UserInfo::new(
+                "user-admin-123",
+                Some("admin@eunomia.es".to_string()),
+                RolePath::root(),
+                Map::new(),
+            ))
+        } else if token == "tenant-token" {
+            let mut extra = Map::new();
+            extra.insert(
+                "preferred_username".to_string(),
+                Value::String("ana".to_string()),
+            );
+            Ok(UserInfo::new(
+                "user-org-a",
+                Some("ana@org-a.es".to_string()),
+                "/admin/orgA".parse().expect("valid role"),
+                extra,
+            ))
         } else {
             Err(Errors::unauthorized("invalid token"))
         }

@@ -1,0 +1,113 @@
+name: TRL 6 OTLP Trace Verification & Release Evidence Dossier
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  otlp-trace-correlation:
+    name: Verify Continuous Distributed OTLP Trace ID in Jaeger
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start OpenTelemetry Collector and Jaeger stack
+        run: |
+          docker compose -f deployment/dev/docker-compose.observability.yaml up -d jaeger otel-collector
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:16686/api/services >/dev/null && break
+            sleep 1
+          done
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libcurl4-openssl-dev protobuf-compiler libprotobuf-dev cmake g++
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Export correlated spans via OTLP and assert single Jaeger trace_id
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://127.0.0.1:4317
+          JAEGER_QUERY_URL: http://127.0.0.1:16686
+        run: |
+          mkdir -p artifacts/otlp
+          cargo test -p common --test otlp_export_tests --locked -- --ignored --nocapture | tee artifacts/otlp/otlp-test.log
+          curl -sf "http://127.0.0.1:16686/api/traces?service=otlp-export-smoke&limit=5" > artifacts/otlp/jaeger-traces.json
+          jq -e '.data | length >= 1' artifacts/otlp/jaeger-traces.json >/dev/null
+
+      - name: Upload OTLP trace snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: otlp-trace-evidence
+          path: artifacts/otlp/
+          if-no-files-found: error
+
+      - name: Stop observability stack
+        if: always()
+        run: |
+          docker compose -f deployment/dev/docker-compose.observability.yaml down -v
+
+  trl6-evidence-bundle:
+    name: Assemble Versioned TRL 6 Acceptance ZIP
+    needs: [otlp-trace-correlation]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libcurl4-openssl-dev protobuf-compiler libprotobuf-dev python3-yaml cmake g++ zip jq
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Install GUI dependencies
+        working-directory: gui
+        run: npm ci
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Download OTLP trace evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: otlp-trace-evidence
+          path: collected-artifacts/otlp
+
+      - name: Build production Monolith Docker image to record digest
+        run: |
+          docker build -f deployment/Dockerfile -t eunomia-release:${GITHUB_SHA::9} .
+
+      - name: Collect and package TRL 6 release evidence archive
+        run: |
+          EUNOMIA_IMAGE="eunomia-release:${GITHUB_SHA::9}" \
+            bash scripts/qa/collect-trl6-evidence.sh --artifacts-dir collected-artifacts
+
+      - name: Upload TRL 6 release evidence ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: trl6-release-evidence-zip
+          path: dist/trl6-evidence-*.zip
+          if-no-files-found: error

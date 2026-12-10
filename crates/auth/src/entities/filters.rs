@@ -20,10 +20,10 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use ymir_core::errors::Outcome;
-use ymir_data::query::{QueryFilter, validate_date_range};
+use ymir_core::types::participants::ParticipantType;
+use ymir_data::query::{validate_date_range, QueryFilter};
 use ymir_gnap::grant_request::GrantKind;
 use ymir_gnap::GrantStatus;
-use ymir_core::types::participants::ParticipantType;
 
 /// Filter criteria for querying participants/mates.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -51,23 +51,28 @@ impl QueryFilter for ParticipantFilter {
     }
 }
 
-/// Deserializes optional grant status case-insensitively.
-pub fn deserialize_opt_grant_status<'de, D>(
-    deserializer: D,
-) -> Result<Option<GrantStatus>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let opt = Option::<String>::deserialize(deserializer)?;
-    match opt.as_deref() {
-        None => Ok(None),
-        Some(s) => match s.to_lowercase().as_str() {
-            "approved" => Ok(Some(GrantStatus::Approved)),
-            "pending" => Ok(Some(GrantStatus::Pending)),
-            "processing" => Ok(Some(GrantStatus::Processing)),
-            "finalized" => Ok(Some(GrantStatus::Finalized)),
-            _ => Ok(None),
-        },
+/// Case-insensitive `GrantStatus` query/JSON deserializer rejecting unknown variants.
+pub struct GrantStatusFilterCodec;
+
+impl GrantStatusFilterCodec {
+    pub fn deserialize_opt<'de, D>(deserializer: D) -> Result<Option<GrantStatus>, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let opt = Option::<String>::deserialize(deserializer)?;
+        match opt.as_deref().map(str::trim) {
+            None | Some("") => Ok(None),
+            Some(s) => match s.to_ascii_lowercase().as_str() {
+                "approved" => Ok(Some(GrantStatus::Approved)),
+                "pending" => Ok(Some(GrantStatus::Pending)),
+                "processing" => Ok(Some(GrantStatus::Processing)),
+                "finalized" => Ok(Some(GrantStatus::Finalized)),
+                _ => Err(serde::de::Error::unknown_variant(
+                    s,
+                    &["approved", "pending", "processing", "finalized"],
+                )),
+            },
+        }
     }
 }
 
@@ -80,7 +85,7 @@ pub struct SentGrantFilter {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "deserialize_opt_grant_status"
+        deserialize_with = "GrantStatusFilterCodec::deserialize_opt"
     )]
     pub status: Option<GrantStatus>,
     pub kind: Option<GrantKind>,
@@ -111,7 +116,7 @@ pub struct RecvGrantFilter {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "deserialize_opt_grant_status"
+        deserialize_with = "GrantStatusFilterCodec::deserialize_opt"
     )]
     pub status: Option<GrantStatus>,
     pub kind: Option<GrantKind>,

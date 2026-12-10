@@ -20,19 +20,19 @@
 
 pub mod adapter;
 
-use std::sync::Arc;
 use axum::body::Body;
+use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Request, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use common::dsp_common::{paths, DspCaller};
-use ymir_core::types::oauth::UserInfo;
+use common::dsp_common::{DspCaller, paths};
 use http::header::HOST;
 use http::{HeaderMap, StatusCode};
 use serde::Deserialize;
+use ymir_core::types::oauth::UserInfo;
 
 use crate::protocols::dsp::entities::context_rpc::TransferRpcBody;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
@@ -64,8 +64,14 @@ impl TransferRpcRouter {
         Router::new()
             .route(routes::rpc::SETUP_REQUEST, post(Self::handle_setup_request))
             .route(routes::rpc::SETUP_START, post(Self::handle_setup_start))
-            .route(routes::rpc::SETUP_COMPLETION, post(Self::handle_setup_completion))
-            .route(routes::rpc::SETUP_SUSPENSION, post(Self::handle_setup_suspension))
+            .route(
+                routes::rpc::SETUP_COMPLETION,
+                post(Self::handle_setup_completion),
+            )
+            .route(
+                routes::rpc::SETUP_SUSPENSION,
+                post(Self::handle_setup_suspension),
+            )
             .route(
                 routes::rpc::SETUP_TERMINATION,
                 post(Self::handle_setup_termination),
@@ -123,7 +129,7 @@ impl TransferRpcRouter {
         let tck = match body {
             Ok(Json(tck)) => tck,
             Err(rejection) => {
-                return (StatusCode::BAD_REQUEST, rejection.body_text()).into_response()
+                return (StatusCode::BAD_REQUEST, rejection.body_text()).into_response();
             }
         };
         let body = TransferRpcBody {

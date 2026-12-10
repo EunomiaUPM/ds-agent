@@ -116,7 +116,7 @@ interface PolicyConstraintProps extends PolicyChildProps {
 const Policy = React.forwardRef<HTMLDivElement, PolicyProps>(
   ({ className, variant, children, ...props }, ref) => {
     return (
-      <div className={cn(policyVariants({ variant, className }))} {...props}>
+      <div ref={ref} className={cn(policyVariants({ variant, className }))} {...props}>
         <p className={`uppercase mb-0 font-bold ${HeadingColor({ variant })}`}>{variant}</p>
         {children}
       </div>

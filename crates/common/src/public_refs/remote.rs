@@ -21,8 +21,8 @@
 use axum::http::{header, HeaderMap, HeaderValue};
 use serde_json::Value;
 use urn::Urn;
-use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::client::ClientTrait;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::utils::http_client;
 
 use crate::public_refs::{PublicDocument, PublicQuery, PublicResolverTrait};
@@ -99,10 +99,7 @@ impl PublicResolverTrait for RemotePublicResolver {
         }
         let headers = response.headers().clone();
         let bytes = response.bytes().await.map_err(|e| {
-            Errors::format(
-                BadFormat::Received,
-                "unreadable public reference",
-            ).with_source(e)
+            Errors::format(BadFormat::Received, "unreadable public reference").with_source(e)
         })?;
         if status == 400 {
             let detail = String::from_utf8_lossy(&bytes).to_string();
@@ -112,10 +109,7 @@ impl PublicResolverTrait for RemotePublicResolver {
             return Err(Errors::crazy(format!("{url} answered {status}")));
         }
         let body: Value = serde_json::from_slice(&bytes).map_err(|e| {
-            Errors::format(
-                BadFormat::Received,
-                "public reference is not JSON",
-            ).with_source(e)
+            Errors::format(BadFormat::Received, "public reference is not JSON").with_source(e)
         })?;
         let mut document =
             PublicDocument::json_ld(body).with_media_type(Self::media_type(&headers));

@@ -5,8 +5,6 @@
  * Consumer-side action to verify the agreement received from provider.
  */
 
-import React, { useContext } from "react";
-import { GlobalInfoContext, GlobalInfoContextType } from "../../context/GlobalInfoContext";
 import { BaseProcessDialog, mapCNProcessToInfoItemsForConsumer } from "./base";
 import { useRpcSetupVerification } from "../../data/orval/negotiation-rp-c/negotiation-rp-c";
 import { EUNOMIA_CONTEXT } from "../../data/eunomia";
@@ -25,7 +23,6 @@ export const ContractNegotiationVerificationDialog = ({
   process: NegotiationProcessDto;
   onClose?: () => void;
 }) => {
-  const { api_gateway } = useContext<GlobalInfoContextType | null>(GlobalInfoContext)!;
   const { mutateAsync: verifyAsync } = useRpcSetupVerification();
   const { refetch } = useGetNegotiationProcesses();
   const { data: agreementsData } = useGetAgreementsByNegotiationProcess(process.id);

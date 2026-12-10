@@ -17,6 +17,9 @@
 
 use crate::data::entities::connector_instances;
 use crate::data::factory_trait::ConnectorRepoTrait;
+use crate::data::repo_traits::connector_repo_errors::{
+    ConnectorAgentRepoErrors, ConnectorInstanceRepoErrors,
+};
 use crate::entities::auth_config::AuthenticationConfig;
 use crate::entities::connector_instance::{
     ConnectorInstanceDto, ConnectorInstantiationDto, InstanceMetadataDto,
@@ -29,6 +32,7 @@ use crate::entities::parameters::instance_parameters_resolver::InstanceParameter
 use crate::entities::parameters::instance_parameters_validator::InstanceParametersValidator;
 use crate::services::connector_instance::ConnectorInstanceServiceTrait;
 use crate::setup::ActiveTransferGuard;
+use common::db::{AutocommitUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait};
 use common::facades::catalog::CatalogFacadeTrait;
 use events::schemas::dataspace::{
     ConnectorLifecyclePayload, PolicyDecisionOutcome, PolicyDecisionPayload, ResourceAction,
@@ -39,7 +43,7 @@ use std::str::FromStr;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 use urn::Urn;
-use ymir_core::errors::{Errors, Outcome};
+use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
 
 #[derive(Default)]
 struct InstanceL1Cache {
@@ -55,6 +59,7 @@ pub struct ConnectorInstanceService {
     own_url: String,
     events: Arc<dyn EventSinkTrait>,
     transfer_guard: Option<Arc<dyn ActiveTransferGuard>>,
+    units: Arc<dyn UnitOfWorkFactoryTrait>,
     l1: RwLock<InstanceL1Cache>,
 }
 
@@ -73,12 +78,29 @@ impl ConnectorInstanceService {
             own_url,
             events: Arc::new(NoopEventSink),
             transfer_guard: None,
+            units: Arc::new(AutocommitUnitOfWorkFactory),
             l1: RwLock::new(InstanceL1Cache::default()),
         }
     }
 
+    pub fn with_units(mut self, units: Arc<dyn UnitOfWorkFactoryTrait>) -> Self {
+        self.units = units;
+        self
+    }
+
+    fn repo_for(&self, uow: &UnitOfWork) -> Arc<dyn ConnectorRepoTrait> {
+        match uow.executor() {
+            Some(exec) => self.repo.scoped(exec),
+            None => self.repo.clone(),
+        }
+    }
+
     fn cache_key(user: &UserInfo, id: &str) -> (String, String, String) {
-        (user.id().to_string(), user.role().to_string(), id.to_string())
+        (
+            user.id().to_string(),
+            user.role().to_string(),
+            id.to_string(),
+        )
     }
 
     fn read_by_id(&self, user: &UserInfo, id: &str) -> Option<ConnectorInstanceDto> {
@@ -95,24 +117,20 @@ impl ConnectorInstanceService {
         (ts.elapsed() < Self::L1_TTL).then(|| dto.clone())
     }
 
-    fn write_l1(
-        &self,
-        user: &UserInfo,
-        distro_id: Option<&str>,
-        dto: &ConnectorInstanceDto,
-    ) {
+    fn write_l1(&self, user: &UserInfo, distro_id: Option<&str>, dto: &ConnectorInstanceDto) {
         if let Ok(mut guard) = self.l1.write() {
             let now = Instant::now();
             if guard.by_id.len() >= Self::L1_MAX_ENTRIES {
                 guard.by_id.retain(|_, (ts, _)| ts.elapsed() < Self::L1_TTL);
             }
             if guard.by_distro.len() >= Self::L1_MAX_ENTRIES {
-                guard.by_distro.retain(|_, (ts, _)| ts.elapsed() < Self::L1_TTL);
+                guard
+                    .by_distro
+                    .retain(|_, (ts, _)| ts.elapsed() < Self::L1_TTL);
             }
-            guard.by_id.insert(
-                Self::cache_key(user, &dto.id.to_string()),
-                (now, dto.clone()),
-            );
+            guard
+                .by_id
+                .insert(Self::cache_key(user, dto.id.as_ref()), (now, dto.clone()));
             if let Some(d) = distro_id {
                 guard
                     .by_distro
@@ -221,8 +239,8 @@ impl ConnectorInstanceService {
     }
 }
 
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 #[async_trait::async_trait]
 impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
@@ -274,10 +292,7 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
         let result = self
             .repo
             .get_instances_repo()
-            .get_instance_by_id(
-                &OwnerScope::seeing(user),
-                &relation.connector_instance_id,
-            )
+            .get_instance_by_id(&OwnerScope::seeing(user), &relation.connector_instance_id)
             .await?;
 
         let dto = result.map(Self::map_model_to_dto).transpose()?;
@@ -333,18 +348,21 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
             .get_distribution(user, &instance_dto.distribution_id)
             .await?;
 
-        // validate instance parameters
+        // Apply defaults before validating so required parameters with a defaultValue succeed.
+        let effective_instance_params = InstanceParametersMapBuilder::new(self.own_url.clone())
+            .with_instance_parameters(&instance_dto.parameters)
+            .with_default_parameters(&connector_template_dto.parameters)?
+            .build()
+            .collect();
         let instance_parameters_validator = InstanceParametersValidator::new(
-            &instance_dto.parameters,
+            &effective_instance_params,
             &connector_template_dto.parameters,
         );
         instance_parameters_validator.validate()?;
 
-        // get all possible params (instance_dto + sys params + defaults)
         let params = InstanceParametersMapBuilder::new(self.own_url.clone())
-            .with_instance_parameters(&instance_dto.parameters)
+            .with_instance_parameters(&effective_instance_params)
             .with_system_parameters(&mut connector_template_dto)?
-            .with_default_parameters(&connector_template_dto.parameters)?
             .build()
             .collect();
 
@@ -367,7 +385,7 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
         // dry run
         if instance_dto.dry_run {
             return Ok(ConnectorInstanceDto {
-                id: Urn::from_str("urn:conector-instance:dry-run")?,
+                id: Urn::from_str("urn:connector-instance:dry-run")?,
                 user_id: owner.user_id.clone(),
                 metadata: metadata_json,
                 authentication_config: authentication,
@@ -376,7 +394,7 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
             });
         }
 
-        // persist instance
+        // persist instance + distro relation atomically, cleaning up any idle previous instance
         let new_instance = connector_instances::NewConnectorInstanceModel {
             id: None,
             owner: owner.clone(),
@@ -388,38 +406,79 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
             authentication: serde_json::to_value(authentication)?,
             interaction: serde_json::to_value(interaction)?,
         };
-        let saved_model = self
-            .repo
-            .get_instances_repo()
-            .create_instance(&new_instance)
-            .await?;
-
-        // create or edit relation
-        let instance_distro_relation = self
-            .repo
-            .get_distro_relation_repo()
-            .get_relation_by_distribution(&OwnerScope::acting(user), &distribution_id)
-            .await?;
-        let action = match instance_distro_relation {
-            None => {
-                self.repo
-                    .get_distro_relation_repo()
-                    .create_relation(&owner, &distribution_id, &saved_model.id)
+        let acting_scope = OwnerScope::acting(user);
+        let uow = self.units.begin().await?;
+        let tx_repo = self.repo_for(&uow);
+        let tx_outcome: Outcome<(connector_instances::Model, ResourceAction, Option<String>)> =
+            async {
+                let saved_model = tx_repo
+                    .get_instances_repo()
+                    .create_instance(&new_instance)
                     .await?;
-                ResourceAction::Created
+                let existing_relation = tx_repo
+                    .get_distro_relation_repo()
+                    .get_relation_by_distribution(&acting_scope, &distribution_id)
+                    .await?;
+                let (action, retired_id) = match existing_relation {
+                    None => {
+                        tx_repo
+                            .get_distro_relation_repo()
+                            .create_relation(&owner, &distribution_id, &saved_model.id)
+                            .await?;
+                        (ResourceAction::Created, None)
+                    }
+                    Some(prev) => {
+                        let prev_id = prev.connector_instance_id;
+                        tx_repo
+                            .get_distro_relation_repo()
+                            .update_relation(&acting_scope, &distribution_id, &saved_model.id)
+                            .await?;
+                        let mut retired = None;
+                        if prev_id != saved_model.id {
+                            let active = match (&self.transfer_guard, Urn::from_str(&prev_id)) {
+                                (Some(guard), Ok(prev_urn)) => {
+                                    guard.count_active_transfers(&prev_urn).await.unwrap_or(1)
+                                }
+                                _ => 0,
+                            };
+                            if active == 0 {
+                                match tx_repo
+                                    .get_instances_repo()
+                                    .delete_instance_by_id(&acting_scope, &prev_id)
+                                    .await
+                                {
+                                    Ok(_) | Err(Errors::MissingResourceError { .. }) => {
+                                        retired = Some(prev_id);
+                                    }
+                                    Err(err) => return Err(err),
+                                }
+                            }
+                        }
+                        (ResourceAction::Updated, retired)
+                    }
+                };
+                Ok((saved_model, action, retired_id))
             }
-            Some(_) => {
-                self.repo
-                    .get_distro_relation_repo()
-                    .update_relation(&OwnerScope::acting(user), &distribution_id, &saved_model.id)
-                    .await?;
-                ResourceAction::Updated
+            .await;
+        drop(tx_repo);
+
+        let (saved_model, action, retired_id) = match tx_outcome {
+            Ok(val) => {
+                uow.commit().await?;
+                val
+            }
+            Err(err) => {
+                let _ = uow.rollback().await;
+                return Err(err);
             }
         };
 
         let owner = saved_model.owner();
         let result = Self::map_model_to_dto(saved_model)?;
-        self.evict_instance(&result.id.to_string(), Some(&distribution_id));
+        self.evict_instance(result.id.as_ref(), Some(&distribution_id));
+        if let Some(prev_id) = retired_id {
+            self.evict_instance(&prev_id, Some(&distribution_id));
+        }
         let connector_type = match &result.interaction {
             InteractionConfig::Pull(_) => "pull",
             InteractionConfig::Push(_) => "push",
@@ -442,16 +501,31 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn delete_instance_by_id(&self, user: &UserInfo, id: &Urn) -> Outcome<()> {
+        let id_str = id.to_string();
+        let acting_scope = OwnerScope::acting(user);
+
+        // Verify existence and caller ownership before consulting the active transfer guard.
+        let existing = self
+            .repo
+            .get_instances_repo()
+            .get_instance_by_id(&acting_scope, &id_str)
+            .await?;
+        if existing.is_none() {
+            return Err(ConnectorAgentRepoErrors::ConnectorInstanceRepoErrors(
+                ConnectorInstanceRepoErrors::InstanceNotFound,
+            )
+            .into_errors());
+        }
+
         let guard_checked = if let Some(guard) = &self.transfer_guard {
             let active = guard.count_active_transfers(id).await?;
             if active > 0 {
-                let reason = format!(
-                    "connector instance {id} is referenced by {active} active transfer(s)"
-                );
+                let reason =
+                    format!("connector instance {id} is referenced by {active} active transfer(s)");
                 self.emit_guard_decision(
-                    EventContext::for_user(user).with_correlation(id.to_string()),
+                    EventContext::for_user(user).with_correlation(id_str.clone()),
                     PolicyDecisionOutcome::Deny,
-                    &id.to_string(),
+                    &id_str,
                     Some(reason),
                 )
                 .await;
@@ -464,19 +538,36 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
             false
         };
 
-        let id_str = id.to_string();
+        let uow = self.units.begin().await?;
+        let tx_repo = self.repo_for(&uow);
+        let tx_outcome: Outcome<Owner> = async {
+            match tx_repo
+                .get_distro_relation_repo()
+                .delete_relation_by_instance(&acting_scope, &id_str)
+                .await
+            {
+                Ok(()) | Err(Errors::MissingResourceError { .. }) => {}
+                Err(err) => return Err(err),
+            }
+            tx_repo
+                .get_instances_repo()
+                .delete_instance_by_id(&acting_scope, &id_str)
+                .await
+        }
+        .await;
+        drop(tx_repo);
 
-        let _ = self
-            .repo
-            .get_distro_relation_repo()
-            .delete_relation_by_instance(&OwnerScope::acting(user), &id_str)
-            .await;
+        let owner = match tx_outcome {
+            Ok(owner) => {
+                uow.commit().await?;
+                owner
+            }
+            Err(err) => {
+                let _ = uow.rollback().await;
+                return Err(err);
+            }
+        };
 
-        let owner = self
-            .repo
-            .get_instances_repo()
-            .delete_instance_by_id(&OwnerScope::acting(user), &id_str)
-            .await?;
         self.evict_instance(&id_str, None);
         if guard_checked {
             self.emit_guard_decision(

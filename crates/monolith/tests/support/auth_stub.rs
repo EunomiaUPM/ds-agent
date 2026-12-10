@@ -25,14 +25,14 @@ use common::facades::grants_facade::{GrantsFacadeTrait, PeerToken, VerifiedPeer}
 use common::facades::mates_facade::MatesFacadeTrait;
 use common::facades::registry_facade::RegistryFacadeTrait;
 use common::facades::AuthPorts;
-use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
-use ymir_oauth::token_validator::OauthTokenValidatorTrait;
-use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::participants::ParticipantType;
 use ymir_core::types::participants::Visibility;
 use ymir_data::entities::shared::participant::Model as Mates;
-use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::participants::ParticipantType;
+use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
+use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 /// What one participant knows: itself, its peer, the token it presents to that peer and the
 /// token that peer must present.
@@ -43,6 +43,11 @@ pub struct StubAuth {
     outbound_token: String,
     /// Token a call from the peer carries (the grant we gave it).
     inbound_token: String,
+    /// Additional onboarded peers (`(token, did)`) for multi-peer authorization tests.
+    extra_inbound: Vec<(String, String)>,
+    /// Additional management tokens (`(token, user_id, role_path)`) for RBAC tests.
+    #[allow(dead_code)]
+    extra_users: Vec<(String, String, String)>,
 }
 
 impl StubAuth {
@@ -54,11 +59,25 @@ impl StubAuth {
         outbound_token: &str,
         inbound_token: &str,
     ) -> AuthPorts {
+        Self::ports_with_extras(_tenant, me, peer, outbound_token, inbound_token, vec![])
+    }
+
+    /// Like [`ports`](Self::ports), registering extra `(inbound_token, peer_did)` pairs.
+    pub fn ports_with_extras(
+        _tenant: &str,
+        me: (&str, &str),
+        peer: (&str, &str),
+        outbound_token: &str,
+        inbound_token: &str,
+        extra_inbound: Vec<(String, String)>,
+    ) -> AuthPorts {
         let stub = Arc::new(Self {
             me: Self::mate(me.0, me.1),
             peer: Self::mate(peer.0, peer.1),
             outbound_token: outbound_token.to_string(),
             inbound_token: inbound_token.to_string(),
+            extra_inbound,
+            extra_users: vec![],
         });
         AuthPorts {
             mates: stub.clone(),
@@ -88,10 +107,7 @@ impl MatesFacadeTrait for StubAuth {
         } else if mate_id == self.me.participant_id {
             Ok(self.me.clone())
         } else {
-            Err(Errors::missing_resource(
-                mate_id,
-                "unknown participant",
-            ))
+            Err(Errors::missing_resource(mate_id, "unknown participant"))
         }
     }
 
@@ -129,6 +145,12 @@ impl GrantsFacadeTrait for StubAuth {
                 role: RolePath::root(),
                 visibility: Visibility::Public,
             })
+        } else if let Some((_, did)) = self.extra_inbound.iter().find(|(t, _)| *t == token) {
+            Ok(VerifiedPeer {
+                participant_id: did.clone(),
+                role: RolePath::root(),
+                visibility: Visibility::Public,
+            })
         } else {
             Err(Errors::unauthorized("unknown peer token"))
         }
@@ -148,10 +170,7 @@ impl GrantsFacadeTrait for StubAuth {
         if participant_id == self.peer.participant_id {
             Ok(PeerToken::Ready(self.outbound_token.clone()))
         } else {
-            Err(Errors::missing_resource(
-                participant_id,
-                "unknown peer",
-            ))
+            Err(Errors::missing_resource(participant_id, "unknown peer"))
         }
     }
 
@@ -184,14 +203,26 @@ pub struct OwnerValidator {
 #[async_trait::async_trait]
 impl OauthTokenValidatorTrait for OwnerValidator {
     async fn validate_token<'a>(&self, token: Option<&'a str>) -> Outcome<UserInfo> {
-        if token != Some("owner") {
-            return Err(Errors::unauthorized("invalid token"));
+        match token {
+            Some("owner") => Ok(UserInfo::new(
+                self.tenant.clone(),
+                None,
+                RolePath::root(),
+                serde_json::Map::new(),
+            )),
+            Some("org-a-user") => Ok(UserInfo::new(
+                "user-org-a".to_string(),
+                None,
+                "/admin/orgA".parse().expect("valid role"),
+                serde_json::Map::new(),
+            )),
+            Some("org-b-user") => Ok(UserInfo::new(
+                "user-org-b".to_string(),
+                None,
+                "/admin/orgB".parse().expect("valid role"),
+                serde_json::Map::new(),
+            )),
+            _ => Err(Errors::unauthorized("invalid token")),
         }
-        Ok(UserInfo::new(
-            self.tenant.clone(),
-            None,
-            RolePath::root(),
-            serde_json::Map::new(),
-        ))
     }
 }

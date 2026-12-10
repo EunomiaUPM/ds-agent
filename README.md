@@ -3,7 +3,7 @@
 [![Dataspace Protocol](https://img.shields.io/badge/Dataspace_Protocol-2025--1-0B6E99?style=flat-square)](https://eclipse-dataspace-protocol-base.github.io/DataspaceProtocol/2025-1/)
 [![DSP TCK](https://img.shields.io/badge/DSP_TCK-1.0.0--RC6-0B6E99?style=flat-square)](https://github.com/eclipse-dataspacetck/dsp-tck)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE.md)
-[![Tests](https://img.shields.io/github/actions/workflow/status/EunomiaUPM/rainbow/test.yaml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests)](https://github.com/EunomiaUPM/rainbow/actions/workflows/test.yaml)
+[![CI](https://img.shields.io/github/actions/workflow/status/EunomiaUPM/ds-agent/ci.yaml?branch=dev-future&style=flat-square&logo=githubactions&logoColor=white&label=ci)](https://github.com/EunomiaUPM/ds-agent/actions/workflows/ci.yaml)
 [![Docker image](https://img.shields.io/docker/v/rmenendez8/eunomia?sort=semver&style=flat-square&logo=docker&logoColor=white&label=image)](https://hub.docker.com/r/rmenendez8/eunomia)
 [![Containers](https://img.shields.io/github/actions/workflow/status/EunomiaUPM/rainbow/build-containers.yaml?branch=dev&style=flat-square&logo=githubactions&logoColor=white&label=containers)](https://github.com/EunomiaUPM/rainbow/actions/workflows/build-containers.yaml)
 [![Docs](https://img.shields.io/github/actions/workflow/status/EunomiaUPM/rainbow/deploy-docs.yaml?branch=main&style=flat-square&logo=githubpages&logoColor=white&label=docs)](https://github.com/EunomiaUPM/rainbow/actions/workflows/deploy-docs.yaml)
@@ -79,18 +79,12 @@ issued, and from then on the agents recognise each other on every call.
 - **Connect your back ends.** Connector templates describe how to reach an HTTP system, pull
   or push, with basic, bearer, API key or OAuth 2.0 credentials. Partners never see the back
   end: the data plane relays the data through its own proxy and adds the credentials itself.
-- **Secrets kept secret.** A versioned keystore for parameters and secrets, backed by Vault.
-- **Multi-tenant by design.** One deployment serves many organisations, each isolated in its
-  own tenant, with role-based access for its users.
-- **Built-in OAuth server.** Users, clients, personal access tokens, and every common grant,
-  PKCE included. Services authenticate to each other with client credentials.
-- **Live events.** Every change is published on an event bus. Follow it in the browser through
-  server-sent events, or subscribe signed webhooks with retries and a dead letter queue.
-- **Admin console.** A web UI to run all of the above, served by the agent itself.
-- **Observable.** OpenTelemetry traces and metrics, with a ready-made Jaeger, Prometheus and
-  Grafana stack.
-- **One binary or many services.** Run everything in a single process, or split it into one
-  service per agent. The same code composes both.
+- **Secrets kept secret.** A versioned keystore for parameters and secrets, backed by HashiCorp Vault (with mTLS in production).
+- **Role-scoped multi-tenancy with external OIDC.** Hierarchical role isolation (`/admin`, `/admin/<org>`, ...) backed by **Keycloak** (`oauth2-proxy` or `strict` OIDC JWT verification; `static` user mode for local development only).
+- **Live events.** Every change is published on a transactional outbox event bus. Follow it in the browser over the live WebSocket/SSE stream, or subscribe HMAC-signed webhooks with retries and a dead letter queue.
+- **Admin console.** A web UI to run all of the above, embedded in and served by the agent itself.
+- **Observable.** OpenTelemetry traces and metrics, with a ready-made Jaeger, Prometheus and Grafana stack.
+- **Certified Monolith distribution.** All domain modules (`catalog-agent`, `negotiation-agent`, `transfer-agent`, `dataplane`, `connector`, `auth`, `keystore`, `events`, `bff`) run in one single-binary process (`monolith`, built by `deployment/Dockerfile`) communicating via zero-overhead in-process ports.
 
 ## Inside an agent
 
@@ -129,10 +123,10 @@ Each box is a crate of this workspace:
 | Dataspace Protocol | [`catalog-agent`](crates/catalog-agent), [`negotiation-agent`](crates/negotiation-agent), [`transfer-agent`](crates/transfer-agent) |
 | Identity | [`auth`](crates/auth) |
 | Data plane | [`dataplane`](crates/dataplane), [`connector`](crates/connector) |
-| Platform | [`keystore`](crates/keystore), plus OAuth and event bus from [`ymir`](https://github.com/EunomiaUPM/ymir) |
+| Platform | [`keystore`](crates/keystore), plus external OIDC validation (`ymir-oauth` / Keycloak) and event bus (`ymir-events`) from [`ymir`](https://github.com/EunomiaUPM/ymir) |
 | Gateway and console | [`bff`](crates/bff), [`gui/`](gui) |
-| Foundation | [`common`](crates/common): boot, composition, config, auth, RDF and DSP building blocks |
-| All in one | [`monolith`](crates/monolith): every agent in one process, the `rmenendez8/eunomia` image |
+| Foundation | [`common`](crates/common): boot, composition, config, auth, anti-SSRF, RDF and DSP building blocks |
+| Certified distribution | [`monolith`](crates/monolith): every agent composed in one process (`quay.io/eunomia_upm/ds-agent`) |
 
 Every crate has its own README with its structure, API and tests.
 
@@ -153,9 +147,11 @@ task deployment:mini:provider   # provider on http://localhost:1200
 task deployment:mini:consumer   # consumer on http://localhost:1100
 ```
 
-On Windows, `scripts/run/run-mini.ps1` does the same and waits until each agent answers
-(`-Target provider|consumer|all`, `-Down` to stop). The mini stacks use the `static` identity: no
-sign-in, every request acts as the root system user.
+`scripts/run/run-mini.sh [provider|consumer|all] [--down]` brings up the same stacks and waits until
+each agent answers on `/.well-known/dspace-version`. The mini stacks use the `static` identity
+(local evaluation only: no sign-in, every request acts as the root system user). For production
+deployments with Vault mTLS, persistent volumes, TLS reverse proxy, and Keycloak OIDC, see
+[`deployment/prod/README.md`](deployment/prod/README.md).
 
 To run a whole dataspace (authority, provider and consumer), optionally behind Keycloak, use the
 mini deployment of [eunomia-deployment](https://github.com/EunomiaUPM/eunomia-deployment).
@@ -207,7 +203,7 @@ stack with an OpenTelemetry collector, Jaeger (`:16686`), Prometheus (`:9090`) a
 ## Conformance
 
 `scripts/tck/run-tck.sh` seeds the agents and runs the Eclipse DSP TCK (`1.0.0-RC6`) against them,
-using the fixtures in `tck/` and `static/dsp_tck`.
+writing runtime properties and mapping fixtures to `tck/` (see `tck/README.md`).
 
 ## Tests
 

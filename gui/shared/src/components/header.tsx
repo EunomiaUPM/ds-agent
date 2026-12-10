@@ -5,11 +5,9 @@
  * and user action controls, powered by @eunomia/ui's AppShellHeader.
  */
 
-import React, { useContext } from "react";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, Radio } from "lucide-react";
 import { AppShellHeader, type SessionUser } from "@eunomia/ui";
-import { AuthContext, AuthContextType } from "shared/src/context/AuthContext";
 import { NotificationBell } from "@eunomia/ui/events";
 import { EventTopics } from "shared/src/lib/eventTopics";
 
@@ -17,10 +15,7 @@ export const Header = ({
   user,
   onSignOut,
 }: { user?: SessionUser | null; onSignOut?: () => void } = {}) => {
-  const authCtx = useContext<AuthContextType | null>(AuthContext);
-
   const handleSignOut = () => {
-    authCtx?.unsetAuthentication?.();
     onSignOut?.();
   };
 

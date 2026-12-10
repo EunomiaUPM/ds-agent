@@ -107,13 +107,8 @@ impl<'a> RuntimeSecretVault<'a> {
         ymir_oauth::acting_as(self.user_id)
     }
 
-    /// Vaults ephemeral credentials in `runtime` that are not owned by the connector config.
-    ///
-    /// Only `OAuth2` tokens are vaulted — access/refresh tokens are acquired at runtime and
-    /// have no persistent home in the connector. Static connector credentials (`BearerToken`,
-    /// `ApiKey`, `BasicAuth`) are passed through unchanged: their source of truth is the
-    /// connector's own `SecretString`, so duplicating them under `/runtime/<id>/...` would
-    /// create an unnecessary copy. Returns an error if any vault write fails.
+    /// Vaults all sensitive credentials (`BearerToken`, `ApiKey`, `BasicAuth`, and `OAuth2`)
+    /// under `/runtime/{id}/...` so `dataplane_transfers.flow_control` never persists plaintext secrets.
     pub async fn export(
         &self,
         runtime: &DataplaneRuntime,
@@ -124,59 +119,52 @@ impl<'a> RuntimeSecretVault<'a> {
         let auth = match &runtime.auth {
             ResolvedAuthCredentials::NoAuth => ResolvedAuthCredentials::NoAuth,
 
-            // Static connector credentials: vault the literal value so the DB never stores
-            // the secret in plain text. If the value is already a RUNTIME_SECRET placeholder
-            // (i.e. the connector's SecretString points directly into the keystore), pass it
-            // through — the proxy resolves it at request time without an intermediate vault entry.
             ResolvedAuthCredentials::BearerToken { token } => {
-                ResolvedAuthCredentials::BearerToken {
-                    token: token.clone(),
-                }
+                let exported = self
+                    .export_secret_str(token, &format!("{prefix}/bearer-token"))
+                    .await?;
+                ResolvedAuthCredentials::BearerToken { token: exported }
             }
 
             ResolvedAuthCredentials::ApiKey {
                 key,
                 value,
                 location,
-            } => ResolvedAuthCredentials::ApiKey {
-                key: key.clone(),
-                value: value.clone(),
-                location: location.clone(),
-            },
-
-            ResolvedAuthCredentials::BasicAuth { username, password } => {
-                ResolvedAuthCredentials::BasicAuth {
-                    username: username.clone(),
-                    password: password.clone(),
+            } => {
+                let exported = self
+                    .export_secret_str(value, &format!("{prefix}/api-key"))
+                    .await?;
+                ResolvedAuthCredentials::ApiKey {
+                    key: key.clone(),
+                    value: exported,
+                    location: location.clone(),
                 }
             }
 
-            // OAuth2 tokens are ephemeral — not stored in the connector config — so they
-            // must be vaulted to survive across continuation events.
+            ResolvedAuthCredentials::BasicAuth { username, password } => {
+                let exported = self
+                    .export_secret_str(password, &format!("{prefix}/basic-password"))
+                    .await?;
+                ResolvedAuthCredentials::BasicAuth {
+                    username: username.clone(),
+                    password: exported,
+                }
+            }
+
             ResolvedAuthCredentials::OAuth2 {
                 access_token,
                 token_type,
                 expires_at,
                 refresh_token,
             } => {
-                let re = template_runtime_secret_regex();
-                let at_already_vaulted = re.is_match(access_token);
-                let at_path = format!("{prefix}/access-token");
-
-                let exported_at = if at_already_vaulted {
-                    access_token.clone()
-                } else {
-                    self.upsert(&at_path, json!(access_token)).await?;
-                    Self::placeholder(&at_path)
-                };
-
+                let exported_at = self
+                    .export_secret_str(access_token, &format!("{prefix}/access-token"))
+                    .await?;
                 let resolved_refresh = match refresh_token {
-                    Some(rt) if re.is_match(rt) => Some(rt.clone()),
-                    Some(rt) => {
-                        let rt_path = format!("{prefix}/refresh-token");
-                        self.upsert(&rt_path, json!(rt)).await?;
-                        Some(Self::placeholder(&rt_path))
-                    }
+                    Some(rt) => Some(
+                        self.export_secret_str(rt, &format!("{prefix}/refresh-token"))
+                            .await?,
+                    ),
                     None => None,
                 };
 
@@ -195,6 +183,15 @@ impl<'a> RuntimeSecretVault<'a> {
             unsubscription: runtime.unsubscription.clone(),
             delivery_policy: runtime.delivery_policy,
         })
+    }
+
+    async fn export_secret_str(&self, raw: &str, path: &str) -> Outcome<String> {
+        if raw.is_empty() || template_runtime_secret_regex().is_match(raw) {
+            Ok(raw.to_string())
+        } else {
+            self.upsert(path, json!(raw)).await?;
+            Ok(Self::placeholder(path))
+        }
     }
 
     /// Resolves `{{__RUNTIME_SECRET_{path}__}}` placeholders back to their actual values.

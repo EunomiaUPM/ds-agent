@@ -1,0 +1,283 @@
+name: E2E (Docker)
+
+# Heavy end-to-end suites on the agent image: built once, then shared by every suite.
+# Nightly on dev-future (skipped when nothing was committed in the last day), on demand,
+# on PRs to main, and on PRs to dev or dev-future that carry the `e2e` label.
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or SHA to test
+        default: dev-future
+  pull_request:
+    branches: [main, dev, dev-future]
+    types: [opened, synchronize, reopened, labeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The PR's merge commit, the requested ref, or dev-future for the nightly run.
+  TARGET_REF: ${{ github.event_name == 'pull_request' && github.sha || inputs.ref || 'dev-future' }}
+  EUNOMIA_IMAGE: eunomia-ci:e2e
+
+jobs:
+  changes:
+    name: Decide whether to run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_REF }}
+          fetch-depth: 50
+
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'e2e') }}
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          run=true
+          if [ "$EVENT" = "schedule" ] && [ -z "$(git log --since='25 hours ago' --format=%H)" ]; then
+            echo "No commits on $TARGET_REF in the last day; skipping the nightly run."
+            run=false
+          fi
+          if [ "$EVENT" = "pull_request" ] && [ "$BASE" != "main" ] && [ "$HAS_LABEL" != "true" ]; then
+            echo "PR to $BASE without the 'e2e' label; skipping."
+            run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Build agent image
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build monolith image (with GitHub Actions layer cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deployment/Dockerfile
+          tags: ${{ env.EUNOMIA_IMAGE }}
+          outputs: type=docker,dest=/tmp/eunomia-image.tar
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eunomia-image
+          path: /tmp/eunomia-image.tar
+          retention-days: 1
+
+  examples:
+    name: Examples (pull, finite pull, push, Kafka push)
+    needs: [changes, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eunomia-image
+          path: /tmp
+
+      - name: Load agent image
+        run: docker load -i /tmp/eunomia-image.tar
+
+      - name: Start examples stack with the Redpanda profile
+        run: docker compose -f examples/docker-compose.yaml --profile kafka up -d --no-build --wait
+
+      - name: SSI onboarding (GNAP + OID4VP)
+        run: ./examples/scripts/onboard.sh
+
+      - name: HTTP PULL
+        run: ./examples/scripts/pull-demo.sh
+
+      - name: FINITE HTTP PULL
+        run: ./examples/scripts/pull-finite-demo.sh
+
+      - name: HTTP PUSH
+        run: ./examples/scripts/push-demo.sh
+
+      - name: Kafka provider PUSH
+        run: ./examples/scripts/kafka-push-demo.sh
+
+      - name: Dump compose logs on failure
+        if: failure()
+        run: docker compose -f examples/docker-compose.yaml --profile kafka logs --tail=250
+
+  dsp-tck:
+    name: DSP 2025-1 TCK conformance
+    needs: [changes, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eunomia-image
+          path: /tmp
+
+      - name: Load agent image
+        run: docker load -i /tmp/eunomia-image.tar
+
+      - name: Run Eclipse DSP TCK 1.0.0-RC6
+        env:
+          AGENT_IMAGE: ${{ env.EUNOMIA_IMAGE }}
+          TCK_LOG_FILE: artifacts/dsp-tck/tck-run.log
+        run: |
+          mkdir -p artifacts/dsp-tck
+          bash scripts/tck/run-tck.sh --agents=standalone --tck=docker
+
+      - name: Every suite ran with zero failures
+        run: |
+          clean_log="$(sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g' artifacts/dsp-tck/tck-run.log)"
+          for prefix in "MET:01-01" "CAT:01-01" "CN:01-01" "CN_C:01-01" "TP:01-01" "TP_C:01-01"; do
+            printf '%s\n' "$clean_log" | grep -Fq "SUCCESSFUL: $prefix" || {
+              echo "Missing expected suite pass marker: SUCCESSFUL: $prefix" >&2
+              exit 1
+            }
+          done
+          printf '%s\n' "$clean_log" | grep -Eq "Failed tests: 0$"
+          printf '%s\n' "$clean_log" | grep -Eq "Passed tests: (6[5-9]|[7-9][0-9]|[1-9][0-9]{2,})$"
+
+      - name: Collect TCK properties, mapping and container logs
+        if: always()
+        run: |
+          cp -f tck/tck.properties artifacts/dsp-tck/ 2>/dev/null || true
+          cp -f tck/tck_mapping.json artifacts/dsp-tck/ 2>/dev/null || true
+          docker compose -f examples/docker-compose.yaml logs --no-color > artifacts/dsp-tck/agents-compose.log 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dsp-tck-conformance-report
+          path: artifacts/dsp-tck/
+          if-no-files-found: ignore
+
+  full-ssi:
+    name: Full-SSI scenarios (Keycloak, Heimdall, Fafnir, Vault, Kafka)
+    needs: [changes, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eunomia-image
+          path: /tmp
+
+      - name: Load agent image
+        run: docker load -i /tmp/eunomia-image.tar
+
+      - name: Start Full-SSI QA stack
+        run: docker compose -f deployment/qa/docker-compose.full-ssi.yaml up -d --no-build --wait
+
+      - name: Run the Full-SSI scenarios
+        run: bash deployment/qa/run-full-ssi-e2e.sh
+
+      - name: Collect container logs on failure
+        if: failure()
+        run: |
+          mkdir -p artifacts/full-ssi
+          docker compose -f deployment/qa/docker-compose.full-ssi.yaml logs --no-color > artifacts/full-ssi/compose.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-ssi-e2e-logs
+          path: artifacts/full-ssi/
+          if-no-files-found: ignore
+
+  playwright:
+    name: Admin console Playwright journeys
+    needs: [changes, image]
+    # Playwright 1.51 ships Chromium dependencies up to Ubuntu 24.04; ubuntu-latest is 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: eunomia-image
+          path: /tmp
+
+      - name: Load agent image
+        run: docker load -i /tmp/eunomia-image.tar
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Install GUI dependencies and Playwright Chromium
+        working-directory: gui
+        run: |
+          npm ci
+          npm install --no-save @playwright/test@1.51.1
+          npx playwright install --with-deps chromium
+
+      - name: Start Full-SSI stack with the embedded admin console
+        run: docker compose -f deployment/qa/docker-compose.full-ssi.yaml up -d --no-build --wait
+
+      - name: Run Playwright journeys
+        working-directory: gui
+        env:
+          CI: "true"
+          PROVIDER_BASE_URL: http://127.0.0.1:1200
+          CONSUMER_BASE_URL: http://127.0.0.1:1100
+          PROVIDER_INTERNAL_URL: http://provider:1200
+          CONSUMER_INTERNAL_URL: http://consumer:1100
+          AUTHORITY_URL: http://127.0.0.1:1500
+          KEYCLOAK_URL: http://127.0.0.1:18090
+          MOCK_HOST_URL: http://127.0.0.1:18080
+          MOCK_INTERNAL_URL: http://mock-services:8080
+        run: npx playwright test
+
+      - name: Collect container logs on failure
+        if: failure()
+        run: |
+          mkdir -p gui/test-results
+          docker compose -f deployment/qa/docker-compose.full-ssi.yaml logs --no-color > gui/test-results/compose.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-e2e-report
+          path: |
+            gui/playwright-report/
+            gui/test-results/
+          if-no-files-found: ignore

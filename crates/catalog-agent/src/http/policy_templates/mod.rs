@@ -32,11 +32,11 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use ymir_data::batch_requests::BatchRequestsAsString;
-use ymir_data::query::QuerySpec;
 use common::routes::catalog as routes;
 use serde::Deserialize;
 use std::sync::Arc;
+use ymir_data::batch_requests::BatchRequestsAsString;
+use ymir_data::query::QuerySpec;
 use ymir_http::extract::extract_payload;
 
 #[derive(Clone)]
@@ -58,10 +58,22 @@ impl PolicyTemplateEntityRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::entity::ROOT, get(Self::handle_get_all_policy_templates))
-            .route(routes::entity::ROOT, post(Self::handle_create_policy_template))
-            .route(routes::entity::BATCH, post(Self::handle_get_batch_policy_templates))
-            .route(routes::entity::BY_ID, get(Self::handle_get_policy_template_by_id))
+            .route(
+                routes::entity::ROOT,
+                get(Self::handle_get_all_policy_templates),
+            )
+            .route(
+                routes::entity::ROOT,
+                post(Self::handle_create_policy_template),
+            )
+            .route(
+                routes::entity::BATCH,
+                post(Self::handle_get_batch_policy_templates),
+            )
+            .route(
+                routes::entity::BY_ID,
+                get(Self::handle_get_policy_template_by_id),
+            )
             .route(
                 routes::policy_templates::BY_ID_AND_VERSION,
                 get(Self::handle_get_policy_template_by_id_and_version),
@@ -71,7 +83,10 @@ impl PolicyTemplateEntityRouter {
                 delete(Self::handle_delete_policy_template_by_id_and_version),
             )
             .route(routes::policy_templates::USAGES, get(Self::handle_usages))
-            .route(routes::policy_templates::PREVIEW, post(Self::handle_preview))
+            .route(
+                routes::policy_templates::PREVIEW,
+                post(Self::handle_preview),
+            )
             .route(
                 routes::policy_templates::INSTANTIATE_ODRL_OFFER,
                 post(Self::handle_instantiate_offer),
@@ -118,7 +133,12 @@ impl PolicyTemplateEntityRouter {
         user: ymir_core::types::oauth::UserInfo,
         Path(id): Path<String>,
     ) -> impl IntoResponse {
-        match state.ctx.templates().get_policies_template_by_id(&user, &id).await {
+        match state
+            .ctx
+            .templates()
+            .get_policies_template_by_id(&user, &id)
+            .await
+        {
             Ok(templates) => (StatusCode::OK, Json(ToCamelCase(templates))).into_response(),
             Err(e) => e.into_response(),
         }
@@ -155,7 +175,12 @@ impl PolicyTemplateEntityRouter {
                 return (StatusCode::BAD_REQUEST, format!("Invalid JSON: {e}")).into_response();
             }
         };
-        match state.ctx.templates().create_policy_template(&user, &input).await {
+        match state
+            .ctx
+            .templates()
+            .create_policy_template(&user, &input)
+            .await
+        {
             Ok(template) => (StatusCode::OK, Json(ToCamelCase(template))).into_response(),
             Err(e) if silent && CatalogErrors::is_conflict(&e) => {
                 tracing::warn!(
@@ -194,7 +219,9 @@ impl PolicyTemplateEntityRouter {
             Err(e) => return e.into_response(),
         };
         match state.ctx.composition().instantiate(&user, &input).await {
-            Ok(offer) => (StatusCode::ACCEPTED, Json(OdrlPolicyView::assemble(offer))).into_response(),
+            Ok(offer) => {
+                (StatusCode::ACCEPTED, Json(OdrlPolicyView::assemble(offer))).into_response()
+            }
             Err(e) => e.into_response(),
         }
     }

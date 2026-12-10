@@ -22,19 +22,17 @@ use crate::data::sea_orm::orm::negotiation_process_identifier;
 use crate::data::sea_orm::orm::negotiation_process_identifier::{
     EditNegotiationIdentifierModel, Model, NewNegotiationIdentifierModel,
 };
-use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
-    QuerySelect,
-};
+use common::db::Executor;
+use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 
 pub struct NegotiationProcessIdentifierRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl NegotiationProcessIdentifierRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
+    pub fn new(db_connection: Executor) -> Self {
         Self { db_connection }
     }
 }

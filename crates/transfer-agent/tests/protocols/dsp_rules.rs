@@ -17,12 +17,13 @@
 
 //! TransferRules and the registries of the inbound DSP flow.
 
-use common::validation::codes;
+use common::validation::{Rule, codes};
 use transfer_agent::entities::protocol::TransferRole::{Consumer, Provider, Relay};
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType::{
     TransferCompletionMessage, TransferRequestMessage, TransferStartMessage,
     TransferSuspensionMessage, TransferTerminationMessage,
 };
+use transfer_agent::protocols::dsp::entities::protocol_fields::TransferProtocolFields;
 use transfer_agent::protocols::dsp::entities::state::TransferDSPState::{
     COMPLETED, REQUESTED, STARTED, SUSPENDED,
 };
@@ -49,12 +50,10 @@ fn transfer_rules_state_machine_transitions() {
         TransferRules::state_transition(Some(&STARTED), &TransferSuspensionMessage, "state")
             .is_ok()
     );
-    assert!(TransferRules::state_transition(
-        Some(&REQUESTED),
-        &TransferTerminationMessage,
-        "state"
-    )
-    .is_ok());
+    assert!(
+        TransferRules::state_transition(Some(&REQUESTED), &TransferTerminationMessage, "state")
+            .is_ok()
+    );
 
     // Illegal transitions
     let err_req =
@@ -156,4 +155,34 @@ fn registries_are_populated_for_dsp_lifecycle() {
         assert!(dsp_reg.has_key(&msg));
         assert!(edge_reg.has_key(&msg));
     }
+}
+
+/// DSP 9.2.2 requires TransferRequestMessage to carry a valid HTTP/HTTPS callbackAddress.
+#[test]
+fn request_message_requires_valid_http_callback_address() {
+    let validator = TransferDspRules::request_message();
+    let base = TransferProtocolFields {
+        consumer_pid: Some("urn:uuid:cc".into()),
+        agreement_id: Some("urn:agreement:1".into()),
+        format: Some("example:HTTP_PULL".into()),
+        callback_address: Some("https://consumer.example.org/dsp/current".into()),
+        ..TransferProtocolFields::default()
+    };
+    assert!(validator.check(&base).is_ok());
+
+    let missing_cb = TransferProtocolFields {
+        callback_address: None,
+        ..base.clone()
+    };
+    let err = validator.check(&missing_cb).unwrap_err();
+    assert_eq!(err.code(), Some(codes::MISSING));
+    assert!(err.to_string().contains("callbackAddress"));
+
+    let invalid_cb = TransferProtocolFields {
+        callback_address: Some("javascript:alert(1)".into()),
+        ..base
+    };
+    let err = validator.check(&invalid_cb).unwrap_err();
+    assert_eq!(err.code(), Some(codes::MALFORMED));
+    assert!(err.to_string().contains("callbackAddress"));
 }

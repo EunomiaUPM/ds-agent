@@ -120,10 +120,7 @@ fn kafka_spec_sasl_mechanisms_round_trip_and_map_to_rdkafka() {
 
     assert_eq!(KafkaOffsetReset::Latest.as_rdkafka_str(), "latest");
     assert_eq!(KafkaOffsetReset::Earliest.as_rdkafka_str(), "earliest");
-    assert_eq!(
-        KafkaSecurityProtocol::SaslSsl.as_rdkafka_str(),
-        "SASL_SSL"
-    );
+    assert_eq!(KafkaSecurityProtocol::SaslSsl.as_rdkafka_str(), "SASL_SSL");
 }
 
 #[test]
@@ -133,14 +130,20 @@ fn no_auth_accepts_plaintext_and_ssl_but_rejects_sasl() {
         topic: "sensors".into(),
         ..Default::default()
     };
-    assert!(spec.validate_with_auth(&AuthenticationConfig::NoAuth).is_ok());
+    assert!(spec
+        .validate_with_auth(&AuthenticationConfig::NoAuth)
+        .is_ok());
 
     spec.security_protocol = KafkaSecurityProtocol::Ssl;
-    assert!(spec.validate_with_auth(&AuthenticationConfig::NoAuth).is_ok());
+    assert!(spec
+        .validate_with_auth(&AuthenticationConfig::NoAuth)
+        .is_ok());
 
     spec.security_protocol = KafkaSecurityProtocol::SaslSsl;
     spec.sasl_mechanism = Some(KafkaSaslMechanism::Plain);
-    assert!(spec.validate_with_auth(&AuthenticationConfig::NoAuth).is_err());
+    assert!(spec
+        .validate_with_auth(&AuthenticationConfig::NoAuth)
+        .is_err());
 }
 
 #[test]
@@ -231,7 +234,9 @@ fn sasl_mechanism_presence_must_match_security_protocol() {
         sasl_mechanism: None,
         ..Default::default()
     };
-    assert!(missing_mech.validate_with_auth(&sample_basic_auth()).is_err());
+    assert!(missing_mech
+        .validate_with_auth(&sample_basic_auth())
+        .is_err());
 
     let stray_mech = KafkaSpec {
         brokers: TemplateVecString::Value(vec!["broker:9092".into()]),
@@ -287,7 +292,6 @@ fn client_properties_allowlist_accepts_safe_keys_and_blocks_dangerous_keys() {
     allowed.insert("max.poll.interval.ms".to_string(), "300000".to_string());
     allowed.insert("fetch.min.bytes".to_string(), "1".to_string());
     allowed.insert("fetch.max.bytes".to_string(), "1048576".to_string());
-    allowed.insert("ssl.ca.location".to_string(), "/etc/ssl/ca.pem".to_string());
 
     let ok_spec = KafkaSpec {
         brokers: TemplateVecString::Value(vec!["broker:9092".into()]),
@@ -300,7 +304,12 @@ fn client_properties_allowlist_accepts_safe_keys_and_blocks_dangerous_keys() {
         .is_ok());
     assert!(ok_spec.validate_resolved().is_ok());
 
-    for forbidden in ["plugin.library.paths", "sasl.password", "bootstrap.servers"] {
+    for forbidden in [
+        "plugin.library.paths",
+        "sasl.password",
+        "bootstrap.servers",
+        "ssl.ca.location",
+    ] {
         let mut bad = HashMap::new();
         bad.insert(forbidden.to_string(), "injected".to_string());
         let bad_spec = KafkaSpec {
@@ -360,7 +369,14 @@ fn validate_resolved_rejects_invalid_brokers() {
 #[test]
 fn validate_resolved_rejects_invalid_topics_and_empty_group_id() {
     let long_topic = "a".repeat(250);
-    for bad_topic in ["", ".", "..", "topic/slash", "topic space", long_topic.as_str()] {
+    for bad_topic in [
+        "",
+        ".",
+        "..",
+        "topic/slash",
+        "topic space",
+        long_topic.as_str(),
+    ] {
         let spec = KafkaSpec {
             brokers: TemplateVecString::Value(vec!["broker:9092".into()]),
             topic: bad_topic.to_string(),

@@ -78,11 +78,7 @@ impl ConnectorTemplateService {
                 .ok_or_else(|| Errors::parse("Missing 'authentication' in template spec"))?
                 .clone(),
         )
-        .map_err(|e| {
-            Errors::parse(
-                format!("Error deserializing authentication config: {e}"),
-            )
-        })?;
+        .map_err(|e| Errors::parse(format!("Error deserializing authentication config: {e}")))?;
 
         let interaction: InteractionConfig = serde_json::from_value(
             spec.get("interaction")
@@ -119,10 +115,10 @@ impl ConnectorTemplateService {
 }
 
 use crate::entities::filters::ConnectorTemplateFilter;
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 #[async_trait::async_trait]
 impl ConnectorTemplateServiceTrait for ConnectorTemplateService {

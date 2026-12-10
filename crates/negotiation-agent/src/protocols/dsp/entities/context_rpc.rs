@@ -19,12 +19,12 @@
 //! (RDF) and read (typed), then everything resolved to send it (domain), and what it produced.
 
 use axum::extract::Request;
-use ymir_oauth::Owner;
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
-use serde_json::{json, Value};
-use ymir_data::entities::shared::participant::Model as Mates;
+use serde_json::{Value, json};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_oauth::Owner;
 
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
 use crate::protocols::dsp::entities::process::NegotiationProcess;
@@ -68,7 +68,6 @@ impl NegotiationRpcBody {
         }
         json
     }
-
 }
 
 /// The RPC body as it arrived, with the RPC its route serves.
@@ -90,12 +89,9 @@ impl NegotiationRpcRaw {
     pub async fn from_request(route: NegotiationRpcMessage, request: Request) -> Outcome<Self> {
         let body = axum::body::to_bytes(request.into_body(), Self::MAX_BODY_BYTES)
             .await
-            .map_err(|_| {
-                Errors::format(BadFormat::Received, "failed to read request body")
-            })?;
-        let json = serde_json::from_slice(&body).map_err(|e| {
-            Errors::format(BadFormat::Received, format!("body is not JSON: {e}"))
-        })?;
+            .map_err(|_| Errors::format(BadFormat::Received, "failed to read request body"))?;
+        let json = serde_json::from_slice(&body)
+            .map_err(|e| Errors::format(BadFormat::Received, format!("body is not JSON: {e}")))?;
         Ok(Self::new(route, json))
     }
 }
@@ -190,11 +186,7 @@ pub struct NegotiationRpcOutcome {
 
 impl NegotiationRpcOutcome {
     /// What sending `domain`'s message produced, given the peer's `reply` and the process it left.
-    pub fn sent(
-        domain: NegotiationRpcDomain,
-        reply: &Value,
-        process: NegotiationProcess,
-    ) -> Self {
+    pub fn sent(domain: NegotiationRpcDomain, reply: &Value, process: NegotiationProcess) -> Self {
         Self {
             request: domain.typed.rdf.raw.json,
             response: reply["raw"].clone(),

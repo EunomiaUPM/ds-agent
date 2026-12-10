@@ -59,9 +59,11 @@ async fn a_body_of_another_rpc_is_refused() {
         body,
     )
     .await;
-    assert!(NegotiationRpcRules::input_rules()
-        .validate(&NegotiationRpcMessage::Termination, &input)
-        .is_err());
+    assert!(
+        NegotiationRpcRules::input_rules()
+            .validate(&NegotiationRpcMessage::Termination, &input)
+            .is_err()
+    );
 }
 
 /// A state change names the process it moves by `@id`, a URN.
@@ -97,7 +99,9 @@ fn an_opening_request_needs_the_providers_ack() {
 #[test]
 fn state_changes_take_any_answer() {
     let rules = NegotiationRpcRules::reply_rules();
-    assert!(rules
-        .validate(&NegotiationRpcMessage::Verification, &json!({"raw": null}))
-        .is_ok());
+    assert!(
+        rules
+            .validate(&NegotiationRpcMessage::Verification, &json!({"raw": null}))
+            .is_ok()
+    );
 }

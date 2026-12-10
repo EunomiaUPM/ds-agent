@@ -18,10 +18,10 @@
 //! Negotiation messages.
 
 use crate::data::sea_orm::orm::negotiation_message::NewNegotiationMessageModel;
-use ymir_oauth::Owner;
-use ymir_core::types::participants::Visibility;
 use serde::{Deserialize, Serialize};
 use urn::Urn;
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 /// New negotiation message.
 #[derive(Debug, Serialize, Deserialize, Clone)]

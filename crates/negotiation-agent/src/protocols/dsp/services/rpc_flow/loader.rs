@@ -21,18 +21,18 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use ymir_config::traits::CommonConfigTrait;
 use common::dsp_common::paths;
 use common::dsp_common::{DspActor, DspCaller};
-use ymir_oauth::Owner;
-use ymir_core::types::oauth::UserInfo;
 use common::rdf::RdfMessage;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use urn::Urn;
+use ymir_config::traits::CommonConfigTrait;
 use ymir_config::traits::HostsConfigTrait;
 use ymir_config::types::HostType;
-use ymir_data::entities::shared::participant::Model as Mates;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_oauth::Owner;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcTyped};
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
@@ -212,7 +212,7 @@ impl NegotiationRpcLoader {
             Some(target) => (offer.offer_content.clone(), target.clone()),
             None => self.published(&offer.offer_id).await?,
         };
-        let assigner = me.map(|me| me.participant_id).unwrap_or_default();
+        let assigner = me?.participant_id;
         let mut agreement = json!({
             "@id": format!("urn:agreement:{}", uuid::Uuid::new_v4()),
             "@type": "Agreement",

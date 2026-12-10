@@ -103,7 +103,9 @@ impl DataplaneDriverFactory {
                 AuthenticationConfig::BasicAuth(_) => Ok(Arc::new(BasicConfigAuthenticator)),
                 AuthenticationConfig::BearerToken { .. } => Ok(Arc::new(BearerTokenAuthenticator)),
                 AuthenticationConfig::ApiKey { .. } => Ok(Arc::new(ApiKeyAuthenticator)),
-                AuthenticationConfig::OAuth2 { .. } => Ok(Arc::new(OauthAuthenticator)),
+                AuthenticationConfig::OAuth2 { .. } => {
+                    Ok(Arc::new(OauthAuthenticator::new(self.keystore.clone())))
+                }
             }
         } else {
             match context.dataplane_process_role() {

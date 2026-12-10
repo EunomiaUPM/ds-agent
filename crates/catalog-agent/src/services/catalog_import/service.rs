@@ -26,17 +26,17 @@ use common::rdf::shacl::ShapeSet;
 use common::rdf::{RdfGraph, RdfSyntax};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_oauth::{Owner, OwnerScope};
 use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::resource::{ImportWrite, ResourceRepoTrait};
-use crate::entities::admin_document::AdminDocument;
 use crate::entities::commands::{ImportCatalogCommand, ImportMode};
 use crate::entities::errors::CatalogErrors;
 use crate::entities::findings::Severity;
 use crate::entities::import_plan::{ImportPlan, PlannedResource};
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::{Parent, ResourceKind};
+use crate::entities::vocab::Vocab;
 use crate::services::catalog_import::views::{ImportAction, ImportReport, ImportedResource};
 use crate::services::catalog_import::CatalogImportServiceTrait;
 use crate::setup::context::AppContext;
@@ -157,8 +157,33 @@ impl CatalogImportService {
     }
 
     /// Every `urn:` link must reach a resource of the plan or one the caller sees, of the kind
-    /// the link expects.
+    /// the link expects; hosted `eunomia:schema` references must exist and be visible to the caller.
     async fn check_links(&self, user: &UserInfo, plan: &mut ImportPlan) -> Outcome<()> {
+        let schema_refs: Vec<(String, String)> = plan
+            .resources
+            .iter()
+            .flat_map(|r| {
+                r.description
+                    .iris(Vocab::EUNOMIA_SCHEMA)
+                    .into_iter()
+                    .map(move |iri| (r.source.clone(), iri.to_string()))
+            })
+            .collect();
+        for (source, schema_iri) in schema_refs {
+            match self.ctx.schemas().check_reference(user, &schema_iri).await {
+                Ok(()) => {}
+                Err(err @ Errors::FormatError { .. }) => {
+                    plan.issue(
+                        Severity::Violation,
+                        &source,
+                        Vocab::EUNOMIA_SCHEMA,
+                        err.reason(),
+                    );
+                }
+                Err(err) => return Err(err),
+            }
+        }
+
         let planned: HashMap<String, ResourceKind> = plan
             .resources
             .iter()
@@ -347,8 +372,7 @@ impl CatalogImportServiceTrait for CatalogImportService {
                 )
             })
             .collect();
-        crate::setup::CatalogEvents::resources_batch(self.ctx.events.as_ref(), &events, None)
-            .await;
+        crate::setup::CatalogEvents::resources_batch(self.ctx.events.as_ref(), &events, None).await;
         report.imported = true;
         Ok(report)
     }

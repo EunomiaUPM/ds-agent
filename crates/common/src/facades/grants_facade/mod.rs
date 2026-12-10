@@ -29,10 +29,10 @@ use axum::http::{HeaderMap, StatusCode};
 use serde::{Deserialize, Serialize};
 use tokio::time::Instant;
 use ymir_core::errors::{Errors, Outcome, PetitionFailure};
-use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_core::types::oauth::{RolePath, UserInfo};
 use ymir_core::types::participants::Visibility;
 use ymir_core::utils::bearer_headers;
+use ymir_gnap::grant_request::access::AccessNeed;
 
 use crate::tck::TckPeer;
 use ymir_oauth::Owner;
@@ -218,9 +218,9 @@ where
         }
     };
     let Some(token) = token else {
-        return Err(Errors::forbidden(
-            format!("no access to this at {participant_id}"),
-        ));
+        return Err(Errors::forbidden(format!(
+            "no access to this at {participant_id}"
+        )));
     };
     send(Some(bearer_headers(&token)?)).await
 }

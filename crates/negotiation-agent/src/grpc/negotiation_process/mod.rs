@@ -30,11 +30,11 @@ use crate::grpc::api::negotiation_agent::{
     PutNegotiationProcessRequest,
 };
 use crate::setup::context::AppContext;
-use ymir_oauth::grpc::GrpcAuth;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Errors;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
+use ymir_oauth::grpc::GrpcAuth;
 
 /// gRPC adapter of the process service.
 pub struct NegotiationAgentProcessesGrpc {
@@ -59,7 +59,9 @@ impl NegotiationAgentProcessesService for NegotiationAgentProcessesGrpc {
     ) -> Result<Response<NegotiationProcessListResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let params = ListParams::try_from(request.into_inner())?;
-        let result = self.ctx.processes()
+        let result = self
+            .ctx
+            .processes()
             .get_all(&user, &params.filter, &params.page, &params.sort)
             .await
             .map_err(Errors::into_status)?;
@@ -72,7 +74,9 @@ impl NegotiationAgentProcessesService for NegotiationAgentProcessesGrpc {
     ) -> Result<Response<NegotiationProcessListResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let batch = BatchRequests::try_from(request.into_inner())?;
-        let views = self.ctx.processes()
+        let views = self
+            .ctx
+            .processes()
             .batch(&user, &batch)
             .await
             .map_err(Errors::into_status)?;
@@ -85,7 +89,9 @@ impl NegotiationAgentProcessesService for NegotiationAgentProcessesGrpc {
     ) -> Result<Response<NegotiationProcessResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let id = request.into_inner().id.urn("id")?;
-        let view = self.ctx.processes()
+        let view = self
+            .ctx
+            .processes()
             .get_one(&user, &id)
             .await
             .map_err(Errors::into_status)?;
@@ -99,7 +105,9 @@ impl NegotiationAgentProcessesService for NegotiationAgentProcessesGrpc {
         let user = self.auth.user(request.metadata()).await?;
         let req = request.into_inner();
         let id = req.id.urn("id")?;
-        let view = self.ctx.processes()
+        let view = self
+            .ctx
+            .processes()
             .get_by_key_id(&user, &req.key_id, &id)
             .await
             .map_err(Errors::into_status)?;
@@ -112,7 +120,9 @@ impl NegotiationAgentProcessesService for NegotiationAgentProcessesGrpc {
     ) -> Result<Response<NegotiationProcessResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let id = request.into_inner().id;
-        let view = self.ctx.processes()
+        let view = self
+            .ctx
+            .processes()
             .get_by_key_value(&user, &id)
             .await
             .map_err(Errors::into_status)?;
@@ -125,7 +135,9 @@ impl NegotiationAgentProcessesService for NegotiationAgentProcessesGrpc {
     ) -> Result<Response<NegotiationProcessResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let dto = request.into_inner().try_into()?;
-        let view = self.ctx.processes()
+        let view = self
+            .ctx
+            .processes()
             .create(&user, &dto)
             .await
             .map_err(Errors::into_status)?;
@@ -139,7 +151,9 @@ impl NegotiationAgentProcessesService for NegotiationAgentProcessesGrpc {
         let user = self.auth.user(request.metadata()).await?;
         let req = request.into_inner();
         let id = req.id.urn("id")?;
-        let view = self.ctx.processes()
+        let view = self
+            .ctx
+            .processes()
             .edit(&user, &id, &req.into())
             .await
             .map_err(Errors::into_status)?;
@@ -152,7 +166,8 @@ impl NegotiationAgentProcessesService for NegotiationAgentProcessesGrpc {
     ) -> Result<Response<()>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let id = request.into_inner().id.urn("id")?;
-        self.ctx.processes()
+        self.ctx
+            .processes()
             .delete(&user, &id)
             .await
             .map_err(Errors::into_status)?;

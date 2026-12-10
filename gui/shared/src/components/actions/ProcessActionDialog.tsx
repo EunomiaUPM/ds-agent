@@ -17,8 +17,8 @@
  * />
  */
 
-import React, { FC, useState } from "react";
-import { Button, ButtonSizes } from "@eunomia/ui";
+import { FC, useState } from "react";
+import { Button } from "@eunomia/ui";
 import { Dialog, DialogTrigger } from "@eunomia/ui";
 
 // =============================================================================

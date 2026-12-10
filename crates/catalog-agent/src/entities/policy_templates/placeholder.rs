@@ -43,7 +43,8 @@ impl Placeholder {
             Value::String(text) => {
                 if let Some(replacement) = Self::name(text).and_then(|name| values.get(name)) {
                     *value = replacement.clone();
-                } else if let Some(literal) = text.strip_prefix('$').filter(|t| t.starts_with('$')) {
+                } else if let Some(literal) = text.strip_prefix('$').filter(|t| t.starts_with('$'))
+                {
                     *value = Value::String(literal.to_string());
                 }
             }

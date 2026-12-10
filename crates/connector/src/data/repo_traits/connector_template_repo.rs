@@ -16,11 +16,11 @@
  */
 
 use crate::data::entities::connector_templates;
-use ymir_oauth::OwnerScope;
 use crate::data::entities::connector_templates::NewConnectorTemplateModel;
 use crate::entities::filters::ConnectorTemplateFilter;
-use ymir_data::paginated_spec::{Page, Sort};
 use ymir_core::errors::Outcome;
+use ymir_data::paginated_spec::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 #[mockall::automock]
 #[async_trait::async_trait]

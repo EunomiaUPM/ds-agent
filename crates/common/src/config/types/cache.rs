@@ -42,18 +42,13 @@ impl CacheConfigTrait for CacheConfig {
 }
 
 /// Cache backend; Redis is implemented and `Noop` disables caching. Memcached and Memory are not.
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub enum CacheType {
     Redis,
     Memcached,
     Memory,
+    #[default]
     Noop,
-}
-
-impl Default for CacheType {
-    fn default() -> Self {
-        Self::Noop
-    }
 }
 
 impl Default for CacheConfig {

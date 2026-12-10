@@ -21,11 +21,11 @@ use ymir_config::types::ConnectionConfig;
 use ymir_core::errors::Outcome;
 
 use crate::config::services::traits::TransferConfigTrait;
-use ymir_config::types::CommonConfig;
 use crate::config::types::cache::CacheConfig;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::{CacheConfigTrait, GlobalConfigLoader};
 use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
+use ymir_config::types::CommonConfig;
 
 /// `transfer` section: transfer agent config.
 #[derive(Serialize, Deserialize, Clone, Debug)]

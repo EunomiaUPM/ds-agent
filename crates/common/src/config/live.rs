@@ -26,10 +26,10 @@ use ymir_config::traits::VerifyReqConfigTrait;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_vc::VcRequirement;
 
-use crate::config::ApplicationConfig;
 use crate::config::services::traits::TransferConfigTrait;
-use crate::config::types::LegalPersonInfo;
 use crate::config::types::traits::{EntityClientTrait, GaiaConfigTrait};
+use crate::config::types::LegalPersonInfo;
+use crate::config::ApplicationConfig;
 
 /// The monolith's runtime config; the rest of [`ApplicationConfig`] needs a restart.
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -54,7 +54,10 @@ impl AgentLive {
             vcs_requested: ssi.get_requested_vcs().to_vec(),
             class_id: ssi.client_config().class_id.clone(),
             legal_person: ssi.gaia_config().map(|g| g.legal_person.clone()),
-            proxy_max_retries: config.transfer().map(|t| t.proxy_max_retries()).unwrap_or(0),
+            proxy_max_retries: config
+                .transfer()
+                .map(|t| t.proxy_max_retries())
+                .unwrap_or(0),
         })
     }
 
@@ -76,9 +79,15 @@ impl AgentLive {
         Ok(())
     }
 
-    /// Installs it for the process (the monolith's compose); a second call keeps the first.
+    /// Installs or refreshes the process-wide live handle (supports simulated restarts in tests).
     pub fn install(value: AgentLive) -> Live<AgentLive> {
-        Live::from_static(LIVE.get_or_init(|| ArcSwap::from_pointee(value)))
+        match LIVE.get() {
+            Some(cell) => {
+                cell.store(Arc::new(value));
+                Live::from_static(cell)
+            }
+            None => Live::from_static(LIVE.get_or_init(|| ArcSwap::from_pointee(value))),
+        }
     }
 
     /// The installed one: `None` in tests and outside the monolith.

@@ -206,7 +206,10 @@ async fn state_of(participant: &Participant, token: &str, pid: &str) -> Value {
 }
 
 /// `participant`'s own id of the transfer whose provider pid is `provider_pid`.
-async fn process_id_by_provider_pid(participant: &Participant, provider_pid: &str) -> Value {
+pub(crate) async fn process_id_by_provider_pid(
+    participant: &Participant,
+    provider_pid: &str,
+) -> Value {
     let processes = participant
         .get("/api/v1/transfer-agent-ref/transfer-processes")
         .await;
@@ -270,14 +273,44 @@ async fn consumer_and_provider_drive_a_transfer_over_rpc() {
     let theirs = process_id_by_provider_pid(provider, &provider_pid).await;
 
     let steps: [(&Participant, &str, &str, &str); 6] = [
-        (provider, "setup-start", "RpcTransferStartMessage", "STARTED"),
+        (
+            provider,
+            "setup-start",
+            "RpcTransferStartMessage",
+            "STARTED",
+        ),
         // Option A: Provider suspends -> Consumer resume fails -> Provider resumes
-        (provider, "setup-suspension", "RpcTransferSuspensionMessage", "SUSPENDED"),
-        (provider, "setup-start", "RpcTransferStartMessage", "STARTED"),
+        (
+            provider,
+            "setup-suspension",
+            "RpcTransferSuspensionMessage",
+            "SUSPENDED",
+        ),
+        (
+            provider,
+            "setup-start",
+            "RpcTransferStartMessage",
+            "STARTED",
+        ),
         // Option B: Consumer suspends -> Provider resume fails -> Consumer resumes
-        (consumer, "setup-suspension", "RpcTransferSuspensionMessage", "SUSPENDED"),
-        (consumer, "setup-start", "RpcTransferStartMessage", "STARTED"),
-        (consumer, "setup-termination", "RpcTransferTerminationMessage", "TERMINATED"),
+        (
+            consumer,
+            "setup-suspension",
+            "RpcTransferSuspensionMessage",
+            "SUSPENDED",
+        ),
+        (
+            consumer,
+            "setup-start",
+            "RpcTransferStartMessage",
+            "STARTED",
+        ),
+        (
+            consumer,
+            "setup-termination",
+            "RpcTransferTerminationMessage",
+            "TERMINATED",
+        ),
     ];
     for (idx, (who, step, rpc_type, expected)) in steps.into_iter().enumerate() {
         // Before Option A resume (idx == 2), Consumer attempting setup-start must fail.
@@ -293,7 +326,10 @@ async fn consumer_and_provider_drive_a_transfer_over_rpc() {
                     }),
                 )
                 .await;
-            assert!(status >= 400, "consumer must not resume provider suspension: {status} {err}");
+            assert!(
+                status >= 400,
+                "consumer must not resume provider suspension: {status} {err}"
+            );
         }
         // Before Option B resume (idx == 4), Provider attempting setup-start must fail.
         if idx == 4 {
@@ -308,9 +344,16 @@ async fn consumer_and_provider_drive_a_transfer_over_rpc() {
                     }),
                 )
                 .await;
-            assert!(status >= 400, "provider must not resume consumer suspension: {status} {err}");
+            assert!(
+                status >= 400,
+                "provider must not resume consumer suspension: {status} {err}"
+            );
         }
-        let id = if std::ptr::eq(who, provider) { &theirs } else { &mine };
+        let id = if std::ptr::eq(who, provider) {
+            &theirs
+        } else {
+            &mine
+        };
         let body = json!({
             "@context": EUNOMIA_CONTEXT_URL,
             "@type": rpc_type,
@@ -335,7 +378,7 @@ async fn consumer_and_provider_drive_a_transfer_over_rpc() {
 }
 
 /// Polls a participant's transfer process over DSP until it reaches `expected` (or times out).
-async fn wait_for_dsp_state(
+pub(crate) async fn wait_for_dsp_state(
     participant: &Participant,
     token: &str,
     pid: &str,
@@ -358,7 +401,7 @@ async fn wait_for_dsp_state(
 
 /// Issues a single `GET` (no client-side retries) against a dataplane proxy URL, returning
 /// `(http_status, body_text)` across `2xx`, `4xx`, and `5xx` responses.
-async fn proxy_get(url: &str, token: Option<&str>) -> (u16, String) {
+pub(crate) async fn proxy_get(url: &str, token: Option<&str>) -> (u16, String) {
     let client = ClientService::builder().build();
     let headers = token.map(|t| bearer_headers(t).unwrap());
     match client.get(url, headers).await {
@@ -376,7 +419,7 @@ async fn proxy_get(url: &str, token: Option<&str>) -> (u16, String) {
 }
 
 /// Extracts `(proxy_url, optional_ingress_token)` from a participant's local dataplane transfer.
-async fn local_proxy_endpoint(
+pub(crate) async fn local_proxy_endpoint(
     participant: &Participant,
     process_id: &str,
 ) -> (String, Option<String>) {
@@ -612,9 +655,8 @@ async fn push_finite_transfer_completes_and_unsubscribes_after_single_webhook() 
         r#"{{"callback":"{}{{{{__RUNTIME_INGRESS__}}}}"}}"#,
         provider.base_url
     );
-    let unsubscribe_url_template = format!(
-        "http://{producer_addr}/hooks/{{{{__RUNTIME_JSON_{{.subscription.id}}__}}}}"
-    );
+    let unsubscribe_url_template =
+        format!("http://{producer_addr}/hooks/{{{{__RUNTIME_JSON_{{.subscription.id}}__}}}}");
 
     provider
         .post(

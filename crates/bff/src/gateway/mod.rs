@@ -20,7 +20,7 @@
 mod discovery;
 mod frontend;
 mod live;
-mod session;
 pub mod router;
+mod session;
 
 pub use router::GatewayHttpRouter;

@@ -18,6 +18,7 @@
 use std::sync::Arc;
 
 use super::super::PeerConnectorTrait;
+use crate::errors::PeerErrors;
 use crate::services::peer_connector::gnap::config::GnapPeerConnectorConfig;
 use crate::types::entities::ReachProvider;
 use crate::types::response::{RotationOutcome, TokenWhatResponse};
@@ -31,34 +32,32 @@ use common::dsp_common::well_known_types::VersionResponse;
 use common::routes::auth::{gate, peer_connection};
 use serde_json::Value;
 use tracing::info;
-use ymir_crypto::capabilities::HttpSig;
 use ymir_config::traits::HostsConfigTrait;
 use ymir_config::types::HostType;
+use ymir_core::client::{ClientExt, ClientTrait};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::http::HttpBody;
+use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::participants::ParticipantType;
+use ymir_core::types::secrets::StringHelper;
+use ymir_core::utils::{
+    expect_from_env, http_client, json_headers, require_field, trim_4_base, ParseHeaderExt,
+    ResponseExt,
+};
+use ymir_crypto::capabilities::HttpSig;
+use ymir_crypto::keys::{Certificate, KeySource, PrivateKey};
+use ymir_crypto::PemHelper;
 use ymir_data::entities::sent::{grant, interaction, verification};
 use ymir_data::entities::shared::{participant, participant_relation, resource_req};
-use ymir_core::errors::{Errors, Outcome};
-
-use crate::errors::PeerErrors;
-use ymir_http::routes::{fill, wallet};
-use ymir_core::client::{ClientExt, ClientTrait};
-use ymir_vault::global::VaultService;
-use ymir_vault::VaultTrait;
 use ymir_gnap::access_token::AccessToken;
 use ymir_gnap::grant_request::access::{AccessTokenRequest, ResourceAccess};
 use ymir_gnap::grant_request::interact::{FinishMethod, InteractStart};
 use ymir_gnap::grant_request::{GrantKind, GrantRequest};
 use ymir_gnap::grant_response::{ErrorCode, GrantResponse, GrantResponseKind};
 use ymir_gnap::{GrantStatus, ModifyRequest};
-use ymir_core::types::http::HttpBody;
-use ymir_crypto::keys::{Certificate, KeySource, PrivateKey};
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::types::participants::ParticipantType;
-use ymir_crypto::PemHelper;
-use ymir_core::types::secrets::StringHelper;
-use ymir_core::utils::{
-    ParseHeaderExt, ResponseExt, expect_from_env, http_client, json_headers, require_field,
-    trim_4_base,
-};
+use ymir_http::routes::{fill, wallet};
+use ymir_vault::global::VaultService;
+use ymir_vault::VaultTrait;
 
 const DSPACE_VERSION: &str = "/.well-known/dspace-version";
 
@@ -94,7 +93,7 @@ impl GnapPeerConnectorService {
         let token = require_field(grant.managing_token.as_ref(), "managing token")?;
         let (_, key_source, priv_key) = self.signing_material().await?;
 
-        let authorization = format!("GNAP {}", token);
+        let authorization = format!("GNAP {token}");
         let mut headers = HeaderMap::new();
         headers.insert(AUTHORIZATION, authorization.parse_header()?);
         let httpsig = HttpSig::build(
@@ -170,7 +169,11 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
             hints: None,
         }
     }
-    fn build_resource_req_plan(&self, id: &str, access: Vec<ResourceAccess>) -> resource_req::Model {
+    fn build_resource_req_plan(
+        &self,
+        id: &str,
+        access: Vec<ResourceAccess>,
+    ) -> resource_req::Model {
         resource_req::Model {
             id: id.to_string(),
             access,
@@ -406,7 +409,7 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
             },
             GrantResponse::Error(error) => match error.error {
                 ErrorCode::InvalidRotation => Ok(RotationOutcome::Refused),
-                other => Err(Errors::provider_grant(format!("Provider said {}", other))),
+                other => Err(Errors::provider_grant(format!("Provider said {other}"))),
             },
             _ => Err(Errors::provider_grant(
                 "Provider answered a token rotation with an unexpected response",

@@ -127,14 +127,14 @@ impl InstanceParametersMapBuilder {
                 })?;
 
                 if matches!(param_type, ParameterType::VecString) && !parsed.is_array() {
-                    return Err(Errors::crazy(
-                        format!("Default value for '{param_name}' must be a JSON Array"),
-                    ));
+                    return Err(Errors::crazy(format!(
+                        "Default value for '{param_name}' must be a JSON Array"
+                    )));
                 }
                 if matches!(param_type, ParameterType::MapStringString) && !parsed.is_object() {
-                    return Err(Errors::crazy(
-                        format!("Default value for '{param_name}' must be a JSON Object"),
-                    ));
+                    return Err(Errors::crazy(format!(
+                        "Default value for '{param_name}' must be a JSON Object"
+                    )));
                 }
 
                 Ok(parsed)

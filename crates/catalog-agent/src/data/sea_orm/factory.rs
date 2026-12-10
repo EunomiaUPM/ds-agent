@@ -19,6 +19,7 @@
 
 use std::sync::Arc;
 
+use common::db::Executor;
 use sea_orm::DatabaseConnection;
 
 use crate::data::factory::DataFactory;
@@ -31,7 +32,7 @@ use crate::data::sea_orm::repos::policy_template::SeaOrmPolicyTemplateRepo;
 use crate::data::sea_orm::repos::resource::SeaOrmResourceRepo;
 use crate::data::sea_orm::repos::schema::SeaOrmSchemaRepo;
 
-/// Every repository over one connection pool.
+/// Every repository over one connection pool or active SQL transaction.
 pub struct SeaOrmDataFactory {
     resources: Arc<dyn ResourceRepoTrait>,
     offers: Arc<dyn OdrlOfferRepoTrait>,
@@ -41,12 +42,15 @@ pub struct SeaOrmDataFactory {
 
 impl SeaOrmDataFactory {
     pub fn new(db: DatabaseConnection) -> Self {
-        let db = Arc::new(db);
+        Self::from_executor(Executor::Pool(Arc::new(db)))
+    }
+
+    pub fn from_executor(exec: Executor) -> Self {
         Self {
-            resources: Arc::new(SeaOrmResourceRepo::new(db.clone())),
-            offers: Arc::new(SeaOrmOdrlOfferRepo::new(db.clone())),
-            templates: Arc::new(SeaOrmPolicyTemplateRepo::new(db.clone())),
-            schemas: Arc::new(SeaOrmSchemaRepo::new(db)),
+            resources: Arc::new(SeaOrmResourceRepo::new(exec.clone())),
+            offers: Arc::new(SeaOrmOdrlOfferRepo::new(exec.clone())),
+            templates: Arc::new(SeaOrmPolicyTemplateRepo::new(exec.clone())),
+            schemas: Arc::new(SeaOrmSchemaRepo::new(exec)),
         }
     }
 }
@@ -66,5 +70,9 @@ impl DataFactory for SeaOrmDataFactory {
 
     fn schema_repo(&self) -> Arc<dyn SchemaRepoTrait> {
         self.schemas.clone()
+    }
+
+    fn scoped(&self, exec: &Executor) -> Arc<dyn DataFactory> {
+        Arc::new(Self::from_executor(exec.clone()))
     }
 }

@@ -28,10 +28,10 @@ use crate::grpc::api::negotiation_agent::{
     ListNegotiationMessagesRequest, NegotiationMessageListResponse, NegotiationMessageResponse,
 };
 use crate::setup::context::AppContext;
-use ymir_oauth::grpc::GrpcAuth;
-use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Errors;
+use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
+use ymir_oauth::grpc::GrpcAuth;
 
 /// gRPC adapter of the message service.
 pub struct NegotiationAgentMessagesGrpc {
@@ -56,7 +56,9 @@ impl NegotiationAgentMessagesService for NegotiationAgentMessagesGrpc {
     ) -> Result<Response<NegotiationMessageListResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let params = ListParams::try_from(request.into_inner())?;
-        let result = self.ctx.messages()
+        let result = self
+            .ctx
+            .messages()
             .get_all(&user, &params.filter, &params.page, &params.sort)
             .await
             .map_err(Errors::into_status)?;
@@ -69,7 +71,9 @@ impl NegotiationAgentMessagesService for NegotiationAgentMessagesGrpc {
     ) -> Result<Response<NegotiationMessageListResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let params = ListParams::try_from(request.into_inner())?;
-        let result = self.ctx.messages()
+        let result = self
+            .ctx
+            .messages()
             .get_all(&user, &params.filter, &params.page, &params.sort)
             .await
             .map_err(Errors::into_status)?;
@@ -82,7 +86,9 @@ impl NegotiationAgentMessagesService for NegotiationAgentMessagesGrpc {
     ) -> Result<Response<NegotiationMessageResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let id = request.into_inner().id.urn("id")?;
-        let view = self.ctx.messages()
+        let view = self
+            .ctx
+            .messages()
             .get_one(&user, &id)
             .await
             .map_err(Errors::into_status)?;
@@ -95,7 +101,9 @@ impl NegotiationAgentMessagesService for NegotiationAgentMessagesGrpc {
     ) -> Result<Response<NegotiationMessageResponse>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let dto = request.into_inner().try_into()?;
-        let view = self.ctx.messages()
+        let view = self
+            .ctx
+            .messages()
             .create(&user, &dto)
             .await
             .map_err(Errors::into_status)?;
@@ -108,7 +116,8 @@ impl NegotiationAgentMessagesService for NegotiationAgentMessagesGrpc {
     ) -> Result<Response<()>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let id = request.into_inner().id.urn("id")?;
-        self.ctx.messages()
+        self.ctx
+            .messages()
             .delete(&user, &id)
             .await
             .map_err(Errors::into_status)?;

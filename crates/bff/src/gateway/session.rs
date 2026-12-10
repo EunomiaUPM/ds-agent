@@ -24,8 +24,8 @@
 //! proxy's sign-in.
 
 use axum::Json;
-use ymir_core::types::oauth::{RoleTrait, UserInfo};
 use serde::Serialize;
+use ymir_core::types::oauth::{RoleTrait, UserInfo};
 
 /// The session's user, as the SPA shows it.
 #[derive(Debug, Serialize)]

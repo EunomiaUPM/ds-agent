@@ -23,10 +23,10 @@ use chrono::Utc;
 use sea_orm::entity::prelude::*;
 use sea_orm::ActiveValue::Set;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_oauth::Owner;
 use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;
 use ymir_core::utils::parse_urn;
+use ymir_oauth::Owner;
 
 use crate::data::repo::resource::ResourceRepoErrors;
 use crate::entities::graph::ResourceGraph;

@@ -64,8 +64,7 @@ impl TransferRpcRules {
                 rules.with(
                     message,
                     Stage::Shape,
-                    Validator::new()
-                        .ensure_urn("@id", |c: &TransferRpcTyped| c.process_id()),
+                    Validator::new().ensure_urn("@id", |c: &TransferRpcTyped| c.process_id()),
                 )
             },
         )
@@ -109,11 +108,7 @@ impl TransferRpcRules {
                 Stage::Domain,
                 Validator::new()
                     .rule(|f: &TransferRpcDomain| {
-                        TransferRules::start_sent_in(
-                            &f.role,
-                            f.current_state().as_ref(),
-                            "state",
-                        )
+                        TransferRules::start_sent_in(&f.role, f.current_state().as_ref(), "state")
                     })
                     .rule(|f: &TransferRpcDomain| {
                         TransferRules::outbound_semaphore(

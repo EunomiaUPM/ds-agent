@@ -37,9 +37,21 @@ impl MigrationTrait for Migration {
                             .not_null()
                             .primary_key(),
                     )
-                    .col(ColumnDef::new(ConnectorInstances::UserId).string().not_null())
-                    .col(ColumnDef::new(ConnectorInstances::UserRole).string_len(255).not_null())
-                    .col(ColumnDef::new(ConnectorInstances::Visibility).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(ConnectorInstances::UserId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(ConnectorInstances::UserRole)
+                            .string_len(255)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(ConnectorInstances::Visibility)
+                            .string_len(16)
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(ConnectorInstances::TemplateName)
                             .string()
@@ -92,10 +104,7 @@ impl MigrationTrait for Migration {
                             )
                             .to(
                                 ConnectorTemplates::Table,
-                                (
-                                    ConnectorTemplates::Name,
-                                    ConnectorTemplates::Version,
-                                ),
+                                (ConnectorTemplates::Name, ConnectorTemplates::Version),
                             )
                             .on_delete(ForeignKeyAction::Restrict),
                     )

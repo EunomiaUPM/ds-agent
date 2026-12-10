@@ -13,7 +13,6 @@
  * />
  */
 
-import React, { useRef } from "react";
 import { PolicyWrapperShow } from "shared/src/components/PolicyWrapperShow";
 import { BaseProcessDialog } from "./base";
 import { urnInfoItem } from "./base/infoItemMappers";

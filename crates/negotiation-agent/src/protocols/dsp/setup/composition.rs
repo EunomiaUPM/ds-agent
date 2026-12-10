@@ -23,8 +23,8 @@ use std::sync::{Arc, Mutex};
 use axum::Router;
 use common::dsp_common::paths;
 use common::tck::TckWorker;
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::workers::BackgroundWorker;
 
 use crate::protocols::dsp::entities::tck::TckMessage;
 use crate::protocols::dsp::http::bff::NegotiationBffRouter;

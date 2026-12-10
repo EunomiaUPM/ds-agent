@@ -4,35 +4,43 @@
 #              (eclipse-dataspacetck/dsp-tck release/1.0.0-RC6)
 #
 # Two independent choices, each with or without Docker:
-#   --agents=docker|local   docker: start heimdall + mini provider/consumer with compose
-#                           local:  use agents already running on this machine (cargo, IDE)
-#   --tck=docker|jar        docker: run the TCK image
-#                           jar:    run the TCK runtime jar with java (TCK_JAR=<path>)
-# Both default to docker when the docker CLI is available, otherwise local and jar.
+#   --agents=standalone|docker|local
+#             standalone: self-contained examples stack (Provider + Consumer + Fafnir + Mock Backend,
+#                         no external Heimdall repo checkout needed — recommended for CI)
+#             docker:     start heimdall + mini provider/consumer with compose
+#             local:      use agents already running on this machine (cargo, IDE)
+#   --tck=docker|jar
+#             docker:     run eclipsedataspacetck/dsp-tck-runtime:1.0.0-RC6
+#             jar:        run the TCK runtime jar with java (TCK_JAR=<path>)
 #
-# The agents must run with DSP_TCK_MAPPING pointing at tck/tck_mapping.json: in docker mode
-# the script adds it through a compose override; in local mode export it before starting them.
+# The agents must run with DSP_TCK_MAPPING pointing at tck/tck_mapping.json: in standalone/docker
+# mode the script injects it via a compose override; in local mode export it before starting them.
 #
-# Other flags: --seed-only, --tck-only, --no-consumer-tests.
+# Other flags: --seed-only, --tck-only, --no-consumer-tests, --teardown.
 # =============================================================================
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 DEPLOYMENT_DIR="$ROOT_DIR/deployment"
+EXAMPLES_COMPOSE="$ROOT_DIR/examples/docker-compose.yaml"
 HEIMDALL_DIR="${HEIMDALL_DIR:-$(cd "$ROOT_DIR/../heimdall" 2>/dev/null && pwd || echo "")}"
 TCK_DIR="$ROOT_DIR/tck"
 TCK_PROPS="$TCK_DIR/tck.properties"
 TCK_MAPPING="$TCK_DIR/tck_mapping.json"
+TCK_LOG_FILE="${TCK_LOG_FILE:-$TCK_DIR/tck-run.log}"
 
 PROVIDER_URL="${PROVIDER_URL:-http://127.0.0.1:1200}"
 CONSUMER_URL="${CONSUMER_URL:-http://127.0.0.1:1100}"
 AUTHORITY_URL="${AUTHORITY_URL:-http://127.0.0.1:1500}"
 
-# URLs visible from inside Docker containers
-DOCKER_PROVIDER_URL="${DOCKER_PROVIDER_URL:-http://host.docker.internal:1200}"
-DOCKER_CONSUMER_URL="${DOCKER_CONSUMER_URL:-http://host.docker.internal:1100}"
+# URLs visible from inside Docker containers (overridden automatically in --agents=standalone).
+DOCKER_PROVIDER_URL="${DOCKER_PROVIDER_URL:-}"
+DOCKER_CONSUMER_URL="${DOCKER_CONSUMER_URL:-}"
 DOCKER_HOST_NAME="${DOCKER_HOST_NAME:-host.docker.internal}"
+TCK_CALLBACK_URL="${TCK_CALLBACK_URL:-}"
+TCK_DOCKER_NETWORK="${TCK_DOCKER_NETWORK:-}"
+TCK_ACCESS_URL="${TCK_ACCESS_URL:-}"
 
 TCK_IMAGE="${TCK_IMAGE:-eclipsedataspacetck/dsp-tck-runtime:1.0.0-RC6}"
 # 8888 is often taken by Jupyter on loopback, which then answers the agents' callbacks.
@@ -48,7 +56,11 @@ TCK_MAPPING_IN_CONTAINER="/app/tck/tck_mapping.json"
 TCK_OVERRIDE_DIR="${TCK_OVERRIDE_DIR:-${TMPDIR:-/tmp}/ds-protocol-tck}"
 
 if command -v docker >/dev/null 2>&1; then
-  AGENTS_MODE="${AGENTS_MODE:-docker}"
+  if [[ -n "$HEIMDALL_DIR" && -f "$HEIMDALL_DIR/docker-compose.yml" ]]; then
+    AGENTS_MODE="${AGENTS_MODE:-docker}"
+  else
+    AGENTS_MODE="${AGENTS_MODE:-standalone}"
+  fi
   TCK_RUNNER="${TCK_RUNNER:-docker}"
 else
   AGENTS_MODE="${AGENTS_MODE:-local}"
@@ -58,27 +70,46 @@ fi
 SEED_ONLY=false
 TCK_ONLY=false
 NO_CONSUMER_TESTS=false
+TEARDOWN_AFTER=false
 
 for arg in "$@"; do
   case $arg in
     --seed-only)         SEED_ONLY=true ;;
     --tck-only)          TCK_ONLY=true ;;
     --no-consumer-tests) NO_CONSUMER_TESTS=true ;;
+    --teardown)          TEARDOWN_AFTER=true ;;
     --agents=*)          AGENTS_MODE="${arg#*=}" ;;
     --tck=*)             TCK_RUNNER="${arg#*=}" ;;
-    -h|--help)           sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help)           sed -n '2,20p' "$0"; exit 0 ;;
     *)                   echo "Unknown option: $arg (see --help)" >&2; exit 2 ;;
   esac
 done
 
-case "$AGENTS_MODE" in docker|local) ;; *) echo "--agents must be docker or local" >&2; exit 2 ;; esac
+case "$AGENTS_MODE" in standalone|docker|local) ;; *) echo "--agents must be standalone, docker, or local" >&2; exit 2 ;; esac
 case "$TCK_RUNNER" in docker|jar) ;; *) echo "--tck must be docker or jar" >&2; exit 2 ;; esac
 
+if [[ "$AGENTS_MODE" == "standalone" ]]; then
+  DOCKER_PROVIDER_URL="${DOCKER_PROVIDER_URL:-http://provider:1200}"
+  DOCKER_CONSUMER_URL="${DOCKER_CONSUMER_URL:-http://consumer:1100}"
+  TCK_DOCKER_NETWORK="${TCK_DOCKER_NETWORK:-ds-protocol-examples_default}"
+  TCK_ACCESS_URL="${TCK_ACCESS_URL:-http://mock-backend:8080/health}"
+  if [[ "$TCK_RUNNER" == "docker" ]]; then
+    TCK_CALLBACK_URL="${TCK_CALLBACK_URL:-http://dsp-tck:${TCK_PORT}}"
+  else
+    TCK_CALLBACK_URL="${TCK_CALLBACK_URL:-http://${DOCKER_HOST_NAME}:${TCK_PORT}}"
+  fi
+else
+  DOCKER_PROVIDER_URL="${DOCKER_PROVIDER_URL:-http://host.docker.internal:1200}"
+  DOCKER_CONSUMER_URL="${DOCKER_CONSUMER_URL:-http://host.docker.internal:1100}"
+  TCK_ACCESS_URL="${TCK_ACCESS_URL:-http://127.0.0.1:18080/health}"
+fi
+
 # ── helpers ───────────────────────────────────────────────────────────────────
-log()  { echo -e "\n\033[36m▶ $*\033[0m" >&2; }
-ok()   { echo -e "\033[32m  ✓ $*\033[0m" >&2; }
-warn() { echo -e "\033[33m  ! $*\033[0m" >&2; }
-die()  { echo -e "\033[31m  ✗ $*\033[0m" >&2; exit 1; }
+log()  { printf '\n\033[36m▶ %s\033[0m\n' "$*" >&2; }
+ok()   { printf '\033[32m  ✓ %s\033[0m\n' "$*" >&2; }
+warn() { printf '\033[33m  ! %s\033[0m\n' "$*" >&2; }
+die()  { printf '\033[31m  ✗ %s\033[0m\n' "$*" >&2; exit 1; }
+new_uuid() { uuidgen 2>/dev/null | tr '[:upper:]' '[:lower:]' || cat /proc/sys/kernel/random/uuid; }
 
 # shellcheck source=../lib/auth.sh
 source "$SCRIPT_DIR/../lib/auth.sh"
@@ -118,13 +149,16 @@ wait_for_authority() {
 }
 
 # ── Where each side reaches the other ────────────────────────────────────────
-# The TCK calls the agents: from a container through the Docker host, from a jar directly.
 tck_to_provider() { [[ "$TCK_RUNNER" == "docker" ]] && echo "$DOCKER_PROVIDER_URL" || echo "$PROVIDER_URL"; }
 tck_to_consumer() { [[ "$TCK_RUNNER" == "docker" ]] && echo "$DOCKER_CONSUMER_URL" || echo "$CONSUMER_URL"; }
-# The agents call the TCK back: from their containers through the Docker host, locally on loopback.
 tck_callback() {
-  [[ "$AGENTS_MODE" == "docker" ]] && echo "http://${DOCKER_HOST_NAME}:${TCK_PORT}" \
-    || echo "http://127.0.0.1:${TCK_PORT}"
+  if [[ -n "$TCK_CALLBACK_URL" ]]; then
+    echo "$TCK_CALLBACK_URL"
+  elif [[ "$AGENTS_MODE" == "docker" || "$AGENTS_MODE" == "standalone" ]]; then
+    echo "http://${DOCKER_HOST_NAME}:${TCK_PORT}"
+  else
+    echo "http://127.0.0.1:${TCK_PORT}"
+  fi
 }
 
 require() {
@@ -135,7 +169,7 @@ require() {
 # Compose override giving <service> the TCK mapping (and AGENT_IMAGE when set).
 write_override() {
   local service=$1 file="$TCK_OVERRIDE_DIR/docker-compose.tck.$1.yaml"
-  mkdir -p "$TCK_OVERRIDE_DIR"
+  mkdir -p "$TCK_OVERRIDE_DIR" "$TCK_DIR"
   {
     echo "services:"
     if [[ -n "$AGENT_IMAGE" ]]; then
@@ -152,12 +186,49 @@ write_override() {
   echo "$file"
 }
 
-start_stacks() {
-  require docker "--agents=docker"
-  log "Starting Docker stacks (heimdall + provider + consumer) in TCK mode"
+write_standalone_override() {
+  local file="$TCK_OVERRIDE_DIR/docker-compose.tck.standalone.yaml"
+  mkdir -p "$TCK_OVERRIDE_DIR" "$TCK_DIR"
+  cat > "$file" <<EOF
+services:
+  provider:
+    environment:
+      DSP_TCK_MAPPING: "${TCK_MAPPING_IN_CONTAINER}"
+    volumes:
+      - "${TCK_DIR}:$(dirname "$TCK_MAPPING_IN_CONTAINER")"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  consumer:
+    environment:
+      DSP_TCK_MAPPING: "${TCK_MAPPING_IN_CONTAINER}"
+    volumes:
+      - "${TCK_DIR}:$(dirname "$TCK_MAPPING_IN_CONTAINER")"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+EOF
+  echo "$file"
+}
 
+start_stacks() {
+  require docker "--agents=$AGENTS_MODE"
+  if [[ "$AGENTS_MODE" == "standalone" ]]; then
+    log "Starting standalone Docker stack (Provider + Consumer + Fafnir + Mock Backend) in TCK mode"
+    local override
+    override="$(write_standalone_override)"
+    # A prebuilt AGENT_IMAGE (as in CI) is used as is; otherwise the image is built here.
+    local build_flag="--build"
+    if [[ -n "$AGENT_IMAGE" ]] && docker image inspect "$AGENT_IMAGE" >/dev/null 2>&1; then
+      build_flag="--no-build"
+    fi
+    EUNOMIA_IMAGE="${AGENT_IMAGE:-eunomia-local:tck}" \
+      docker compose -f "$EXAMPLES_COMPOSE" -f "$override" up -d "$build_flag" --wait
+    ok "Standalone TCK stack started"
+    return
+  fi
+
+  log "Starting Docker stacks (heimdall + provider + consumer) in TCK mode"
   if [[ -z "$HEIMDALL_DIR" || ! -f "$HEIMDALL_DIR/docker-compose.yml" ]]; then
-    die "Heimdall directory not found. Set HEIMDALL_DIR or place heimdall repo next to ds-protocol."
+    die "Heimdall directory not found. Set HEIMDALL_DIR, place heimdall next to ds-protocol, or pass --agents=standalone."
   fi
   [[ -n "$AGENT_IMAGE" ]] || warn "AGENT_IMAGE not set: the compose image must already include TCK mode"
 
@@ -167,6 +238,14 @@ start_stacks() {
   docker compose -f "$DEPLOYMENT_DIR/docker-compose.mini.consumer.yaml" \
     -f "$(write_override consumer)" up -d
   ok "Containers started"
+}
+
+teardown_stacks() {
+  [[ "$TEARDOWN_AFTER" == "true" ]] || return 0
+  if [[ "$AGENTS_MODE" == "standalone" ]]; then
+    log "Tearing down standalone TCK stack"
+    docker compose -f "$EXAMPLES_COMPOSE" down -v || true
+  fi
 }
 
 local_agents_hint() {
@@ -184,17 +263,20 @@ check_tck_mode() {
     code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Content-Type: application/json" \
       -d '{}' "$url/dsp/current/transfers/tck/transfers/requests" || true)
     if [[ "$code" == "404" || "$code" == "000" ]]; then
-      die "$name at $url is not in TCK mode (got $code): start it with task deployment:dev:$(echo "$name" | tr '[:upper:]' '[:lower:]'):tck"
+      die "$name at $url is not in TCK mode (got $code): start it with DSP_TCK_MAPPING set"
     fi
   done
   ok "Provider and consumer are in TCK mode"
 }
 
 # ── PHASE 2: onboarding ───────────────────────────────────────────────────────
-# The agents address each other through the Docker host in docker mode, directly otherwise.
 run_onboarding() {
-  log "Executing full onboarding ($AGENTS_MODE agents)"
-  if [[ "$AGENTS_MODE" == "docker" ]]; then
+  log "Executing peer onboarding ($AGENTS_MODE agents)"
+  if [[ "$AGENTS_MODE" == "standalone" ]]; then
+    PROVIDER_URL="$PROVIDER_URL" \
+    CONSUMER_URL="$CONSUMER_URL" \
+      bash "$ROOT_DIR/examples/scripts/onboard.sh"
+  elif [[ "$AGENTS_MODE" == "docker" ]]; then
     AUTHORITY_URL="$AUTHORITY_URL" \
     CONSUMER_URL="$CONSUMER_URL"   \
     PROVIDER_URL="$PROVIDER_URL"   \
@@ -222,7 +304,8 @@ run_seeding() {
   PROVIDER_URL="$PROVIDER_URL" \
   CONSUMER_URL="$CONSUMER_URL" \
   OUTPUT_MAPPING="$TCK_MAPPING" \
-    zsh "$SCRIPT_DIR/populate_tck.sh"
+  TCK_ACCESS_URL="$TCK_ACCESS_URL" \
+    bash "$SCRIPT_DIR/populate_tck.sh"
 }
 
 # ── PHASE 6: generate tck.properties ──────────────────────────────────────────
@@ -234,17 +317,25 @@ generate_properties() {
     die "Mapping file $TCK_MAPPING not found. Seeding must have failed."
   fi
 
-  local mapping=$(cat "$TCK_MAPPING")
-  
+  local mapping
+  mapping=$(cat "$TCK_MAPPING")
+
   lookup_ds()    { echo "$mapping" | jq -r --arg k "$1" '.datasets[$k] // "MISSING"'; }
   lookup_offer() { echo "$mapping" | jq -r --arg k "$1" '.offers[$k] // "MISSING"'; }
   lookup_agr_p() { echo "$mapping" | jq -r --arg k "$1" '.provider_agreements[$k] // "MISSING"'; }
   lookup_agr_c() { echo "$mapping" | jq -r --arg k "$1" '.consumer_agreements[$k] // "MISSING"'; }
 
-  local agent_id provider_url consumer_url
+  local agent_id provider_url consumer_url consumer_init_block
   agent_id=$(curl_j GET "$PROVIDER_URL/api/v1/mates/myself" | jq -r '.participant_id // "urn:provider"')
   provider_url=$(tck_to_provider)
   consumer_url=$(tck_to_consumer)
+
+  if [[ "$NO_CONSUMER_TESTS" == "true" ]]; then
+    consumer_init_block="# Consumer-side suites (CN_C, TP_C) disabled via --no-consumer-tests"
+  else
+    consumer_init_block="dataspacetck.dsp.connector.negotiation.initiate.url=${consumer_url}/dsp/current/negotiations/tck/negotiations/requests
+dataspacetck.dsp.connector.transfer.initiate.url=${consumer_url}/dsp/current/transfers/tck/transfers/requests"
+  fi
 
   cat > "$TCK_PROPS" <<EOF
 # ============================================================
@@ -267,14 +358,13 @@ dataspacetck.dsp.connector.http.headers.authorization=Bearer ${token}
 
 dataspacetck.dsp.default.wait=15000
 
-dataspacetck.dsp.connector.negotiation.initiate.url=${consumer_url}/dsp/current/negotiations/tck/negotiations/requests
-dataspacetck.dsp.connector.transfer.initiate.url=${consumer_url}/dsp/current/transfers/tck/transfers/requests
+${consumer_init_block}
 
 # ── Catalog ───────────────────────────────────────────────────────────────────
 CAT_01_01_DATASETID=$(lookup_ds CAT0101)
 CAT_01_02_DATASETID=$(lookup_ds CAT0102)
 # CAT:01-03 asks for a dataset that must not exist, so it gets a fresh id, never a seeded one.
-CAT_01_03_DATASETID=urn:dataset:$(uuidgen | tr 'A-Z' 'a-z')
+CAT_01_03_DATASETID=urn:dataset:$(new_uuid)
 
 # ── Negotiation Provider (CN) ─────────────────────────────────────────────────
 CN_01_01_DATASETID=$(lookup_ds CN0101)
@@ -359,6 +449,7 @@ TP_02_02_AGREEMENTID=$(lookup_agr_p TP0202)
 TP_02_02_FORMAT=HttpData-PULL
 TP_02_03_AGREEMENTID=$(lookup_agr_p TP0203)
 TP_02_03_FORMAT=HttpData-PULL
+# Note: upstream dsp-tck 1.0.0-RC6 skips 02-04 numbering; seeded for forward compatibility.
 TP_02_04_AGREEMENTID=$(lookup_agr_p TP0204)
 TP_02_04_FORMAT=HttpData-PULL
 TP_02_05_AGREEMENTID=$(lookup_agr_p TP0205)
@@ -393,6 +484,7 @@ TP_C_02_02_AGREEMENTID=$(lookup_agr_c TPC0202)
 TP_C_02_02_FORMAT=HttpData-PULL
 TP_C_02_03_AGREEMENTID=$(lookup_agr_c TPC0203)
 TP_C_02_03_FORMAT=HttpData-PULL
+# Note: upstream dsp-tck 1.0.0-RC6 skips 02-04 numbering; seeded for forward compatibility.
 TP_C_02_04_AGREEMENTID=$(lookup_agr_c TPC0204)
 TP_C_02_04_FORMAT=HttpData-PULL
 TP_C_02_05_AGREEMENTID=$(lookup_agr_c TPC0205)
@@ -414,45 +506,76 @@ EOF
   ok "tck.properties generated at $TCK_PROPS"
 }
 
-# ── PHASE 7: launch TCK ───────────────────────────────────────────────────────
-# Something else on the callback port would take the agents' calls meant for the TCK.
+# ── PHASE 7: launch TCK & assert zero failures ────────────────────────────────
 check_tck_port() {
   command -v lsof >/dev/null 2>&1 || return 0
   local holders
-  # lsof exits 1 when nothing listens, which pipefail would turn into a silent exit.
   holders=$(lsof -nP -iTCP:"$TCK_PORT" -sTCP:LISTEN 2>/dev/null \
     | awk 'NR>1 {print $1" (pid "$2")"}' | sort -u || true)
-  [[ -z "$holders" ]] || die "Port $TCK_PORT is taken by: $(echo $holders) — free it or set TCK_PORT"
+  [[ -z "$holders" ]] || die "Port $TCK_PORT is taken by: $(echo "$holders") — free it or set TCK_PORT"
+}
+
+assert_tck_passed() {
+  local log_file=$1
+  [[ -f "$log_file" ]] || die "TCK log file $log_file was not produced"
+
+  local clean_log passed failed
+  clean_log=$(sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g' "$log_file")
+  passed=$(printf '%s\n' "$clean_log" | sed -nE 's/.*Passed tests: ([0-9]+).*/\1/p' | tail -n 1)
+  failed=$(printf '%s\n' "$clean_log" | sed -nE 's/.*Failed tests: ([0-9]+).*/\1/p' | tail -n 1)
+
+  if [[ -z "$passed" || -z "$failed" ]]; then
+    die "TCK run did not complete with a summary line (see $log_file)"
+  fi
+  if (( failed > 0 )); then
+    die "TCK reported $failed failed test(s) (passed: $passed) — see $log_file"
+  fi
+  if (( passed == 0 )); then
+    die "TCK executed 0 passing tests — check $TCK_PROPS and $log_file"
+  fi
+  ok "DSP TCK passed: $passed passed, $failed failed (log: $log_file)"
 }
 
 run_tck() {
   [[ -f "$TCK_PROPS" ]] || die "$TCK_PROPS not found: run without --tck-only first"
-  # A TCK container left from an earlier run keeps the port and the name.
+  mkdir -p "$(dirname "$TCK_LOG_FILE")"
   if command -v docker >/dev/null 2>&1; then
     docker rm -f dsp-tck >/dev/null 2>&1 || true
   fi
   check_tck_port
+
+  local status=0
   if [[ "$TCK_RUNNER" == "docker" ]]; then
     require docker "--tck=docker"
-    log "Launching TCK Docker: $TCK_IMAGE"
+    log "Launching TCK Docker: $TCK_IMAGE (logging to $TCK_LOG_FILE)"
     docker pull "$TCK_IMAGE" >&2
+    local net_args=()
+    [[ -n "$TCK_DOCKER_NETWORK" ]] && net_args=(--network "$TCK_DOCKER_NETWORK")
     docker run --rm --name dsp-tck \
+      ${net_args[@]+"${net_args[@]}"} \
       --add-host "host.docker.internal:host-gateway" \
       -p "${TCK_PORT}:${TCK_PORT}" \
       --mount "type=bind,source=${TCK_PROPS},target=/etc/tck/config.properties" \
-      "$TCK_IMAGE"
+      "$TCK_IMAGE" 2>&1 | tee "$TCK_LOG_FILE" || status=$?
   else
     require java "--tck=jar"
     [[ -n "$TCK_JAR" && -f "$TCK_JAR" ]] \
       || die "--tck=jar needs TCK_JAR pointing at the dsp-tck runtime jar (release 1.0.0-RC6)"
-    log "Launching TCK jar: $TCK_JAR"
+    log "Launching TCK jar: $TCK_JAR (logging to $TCK_LOG_FILE)"
     # shellcheck disable=SC2086
-    java $TCK_JAVA_OPTS -jar "$TCK_JAR" -config "$TCK_PROPS"
+    java $TCK_JAVA_OPTS -jar "$TCK_JAR" -config "$TCK_PROPS" 2>&1 | tee "$TCK_LOG_FILE" || status=$?
   fi
+
+  if (( status != 0 )); then
+    die "TCK runner exited with non-zero status $status (see $TCK_LOG_FILE)"
+  fi
+  assert_tck_passed "$TCK_LOG_FILE"
 }
 
 # ── Main Orchestration ────────────────────────────────────────────────────────
 main() {
+  trap teardown_stacks EXIT
+
   echo ""
   echo "╔══════════════════════════════════════════════════════╗"
   echo "║        DSP TCK runner — eclipse-dataspacetck         ║"
@@ -466,12 +589,16 @@ main() {
   fi
 
   if [[ "$SEED_ONLY" != "true" ]]; then
-    if [[ "$AGENTS_MODE" == "docker" ]]; then
+    if [[ "$AGENTS_MODE" == "docker" || "$AGENTS_MODE" == "standalone" ]]; then
       start_stacks
     else
       local_agents_hint
     fi
-    wait_for_authority "Authority" "$AUTHORITY_URL"
+    if [[ "$AGENTS_MODE" == "docker" ]]; then
+      wait_for_authority "Authority" "$AUTHORITY_URL"
+    elif [[ "$AGENTS_MODE" == "local" ]] && curl -sf "$AUTHORITY_URL/.well-known/openid-credential-issuer" >/dev/null 2>&1; then
+      ok "Authority ready"
+    fi
     wait_for_health "Provider" "$PROVIDER_URL"
     wait_for_health "Consumer" "$CONSUMER_URL"
     check_tck_mode

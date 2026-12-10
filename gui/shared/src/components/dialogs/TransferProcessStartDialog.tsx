@@ -5,10 +5,8 @@
  * Available to both provider and consumer roles.
  */
 
-import React, { useContext } from "react";
-import { GlobalInfoContext, GlobalInfoContextType } from "../../context/GlobalInfoContext";
 import { BaseProcessDialog, mapTransferProcessToInfoItems } from "./base";
-import { DataAddressDto, TransferProcessDto } from "../../data/orval/model";
+import { TransferProcessDto } from "../../data/orval/model";
 import { useSetupTransferStart } from "../../data/orval/transfer-rp-c/transfer-rp-c";
 import { useRouter } from "@tanstack/react-router";
 import {

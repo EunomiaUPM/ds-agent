@@ -23,8 +23,8 @@ use common::rdf::{RdfGraph, RdfSyntax};
 use serde_json::{json, Value};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_oauth::OwnerScope;
 use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::OwnerScope;
 
 use crate::cache::ProjectionKey;
 use crate::entities::resource_kind::ResourceKind;
@@ -148,10 +148,7 @@ impl ProjectionServiceTrait for ProjectionService {
             .await?
             .filter(|(root, _)| root.kind() == kind)
             .ok_or_else(|| {
-                Errors::missing_resource(
-                    root_id.clone(),
-                    format!("{} not found", kind.term()),
-                )
+                Errors::missing_resource(root_id.clone(), format!("{} not found", kind.term()))
             })?;
         // A profile is what the connector shares, so drafts stay out of it.
         let shared = set.shared_from(&root).ok_or_else(|| {

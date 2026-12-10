@@ -18,10 +18,10 @@
 //! The inbound flow's load step: the process, agreement, connector, role and direction a
 //! typed message refers to.
 
+use common::dsp_common::DspCaller;
+use common::dsp_common::persistence::DspPersistenceTrait;
 use std::str::FromStr;
 use std::sync::Arc;
-use common::dsp_common::persistence::DspPersistenceTrait;
-use common::dsp_common::DspCaller;
 
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -29,7 +29,7 @@ use ymir_core::errors::{BadFormat, Errors, Outcome};
 use crate::entities::protocol::{TransferDirection, TransferRole};
 use crate::entities::transfer_process::TransferProcess;
 use crate::protocols::dsp::entities::context_common::{
-    TransferContextConnectorRole, TransferContextProcessSlot, DIRECTION_PROPERTY,
+    DIRECTION_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
 };
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
@@ -74,9 +74,11 @@ impl TransferDspLoader {
             .await?;
         let connector_instance = match (&process, role) {
             (TransferContextProcessSlot::New { .. }, TransferRole::Provider) => {
-                let format = typed.fields.format.as_deref().ok_or_else(|| {
-                    Errors::format(BadFormat::Received, "format is required")
-                })?;
+                let format = typed
+                    .fields
+                    .format
+                    .as_deref()
+                    .ok_or_else(|| Errors::format(BadFormat::Received, "format is required"))?;
                 let connector = self
                     .ctx
                     .ports
@@ -130,16 +132,10 @@ impl TransferDspLoader {
                 .clone()
                 .or_else(|| typed.fields.consumer_pid.clone())
                 .unwrap_or_default();
-            return Err(Errors::missing_resource(
-                pid,
-                "transfer process not found",
-            ));
+            return Err(Errors::missing_resource(pid, "transfer process not found"));
         }
         let consumer_pid = typed.fields.consumer_pid.clone().ok_or_else(|| {
-            Errors::format(
-                BadFormat::Received,
-                "new transfer requires a consumerPid",
-            )
+            Errors::format(BadFormat::Received, "new transfer requires a consumerPid")
         })?;
         Ok(TransferContextProcessSlot::New { consumer_pid })
     }

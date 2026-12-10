@@ -79,8 +79,10 @@ async fn get_all_full_page_produces_cursor() {
         .await
         .unwrap();
 
-    let expected =
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(process.created_at().to_rfc3339());
+    let expected = ymir_data::paginated_spec::Cursor::encode_composite(
+        &process.created_at(),
+        process.id().as_urn().as_str(),
+    );
     assert_eq!(result.items.len(), 1);
     assert_eq!(result.next_cursor.as_deref(), Some(expected.as_str()));
 }
@@ -136,7 +138,10 @@ async fn get_all_cursor_uses_updated_at_for_sort_updated_at_desc() {
         serde_json::json!({}),
         None,
     );
-    let expected = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(updated.to_rfc3339());
+    let expected = ymir_data::paginated_spec::Cursor::encode_composite(
+        &updated,
+        process.id().as_urn().as_str(),
+    );
     let pc = process.clone();
     let mut proc_repo = MockTransferProcessRepoTrait::new();
     proc_repo
@@ -184,7 +189,10 @@ async fn get_all_cursor_uses_created_at_for_sort_created_at_asc() {
         serde_json::json!({}),
         None,
     );
-    let expected = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(created.to_rfc3339());
+    let expected = ymir_data::paginated_spec::Cursor::encode_composite(
+        &created,
+        process.id().as_urn().as_str(),
+    );
     let pc = process.clone();
     let mut proc_repo = MockTransferProcessRepoTrait::new();
     proc_repo
@@ -280,4 +288,43 @@ async fn get_all_total_forwarded_from_count() {
         .unwrap();
 
     assert_eq!(result.total, Some(42));
+}
+
+/// Composite cursors distinguish two processes sharing the exact same timestamp.
+#[tokio::test]
+async fn get_all_cursor_includes_process_id_for_tie_breaking() {
+    let ts = Utc::now();
+    let p1 = TransferProcess::rehydrate(
+        TransferProcessId::new(p_urn(1)),
+        common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        TransferRole::Provider,
+        ts,
+        ts,
+        0,
+        ProtocolId::Dsp2025_1,
+        ProtocolState(CompactString::from("STARTED")),
+        StateMetadata::empty(),
+        empty_correlation(),
+        serde_json::json!({}),
+        None,
+    );
+    let p2 = TransferProcess::rehydrate(
+        TransferProcessId::new(p_urn(2)),
+        common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        TransferRole::Provider,
+        ts,
+        ts,
+        0,
+        ProtocolId::Dsp2025_1,
+        ProtocolState(CompactString::from("STARTED")),
+        StateMetadata::empty(),
+        empty_correlation(),
+        serde_json::json!({}),
+        None,
+    );
+    let c1 = ymir_data::paginated_spec::Cursor::encode_composite(&ts, p1.id().as_urn().as_str());
+    let c2 = ymir_data::paginated_spec::Cursor::encode_composite(&ts, p2.id().as_urn().as_str());
+    assert_ne!(c1, c2);
+    let decoded = ymir_data::paginated_spec::Cursor::decode(&c1).unwrap();
+    assert_eq!(decoded.id.as_deref(), Some(p1.id().as_urn().as_str()));
 }

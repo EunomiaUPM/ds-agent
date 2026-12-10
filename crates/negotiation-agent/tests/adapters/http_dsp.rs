@@ -21,15 +21,13 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
-use axum::Router;
 use chrono::Utc;
 use common::facades::catalog::{CatalogOffer, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use http::StatusCode;
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
 use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
@@ -37,17 +35,19 @@ use negotiation_agent::data::repo::offer::MockOfferRepoTrait;
 use negotiation_agent::data::sea_orm::orm::negotiation_process::Model as ProcessModel;
 use negotiation_agent::protocols::dsp::http::dsp::DspRouter;
 use negotiation_agent::protocols::dsp::setup::context::DspContext;
-use negotiation_agent::services::agreement::views::AgreementView;
 use negotiation_agent::services::agreement::MockAgreementServiceTrait;
-use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
+use negotiation_agent::services::agreement::views::AgreementView;
 use negotiation_agent::services::negotiation_message::MockNegotiationMessageServiceTrait;
-use negotiation_agent::services::negotiation_process::views::NegotiationProcessView;
+use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
 use negotiation_agent::services::negotiation_process::MockNegotiationProcessServiceTrait;
-use negotiation_agent::services::offer::views::OfferView;
+use negotiation_agent::services::negotiation_process::views::NegotiationProcessView;
 use negotiation_agent::services::offer::MockOfferServiceTrait;
-use serde_json::{json, Value};
+use negotiation_agent::services::offer::views::OfferView;
+use serde_json::{Value, json};
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 use crate::support::context::TestContext;
 use crate::support::fixtures::{agreement_row, message_row, offer_row, process_row};
@@ -95,6 +95,15 @@ impl Store {
             .cloned()
     }
 
+    fn find_for_peer(&self, peer_id: &str, pid: &str) -> Option<Row> {
+        self.processes
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|r| r.model.associated_agent_peer == peer_id && r.ids.values().any(|v| v == pid))
+            .cloned()
+    }
+
     fn state_of(&self, pid: &str) -> String {
         self.find(pid).unwrap().model.state
     }
@@ -114,6 +123,10 @@ impl Store {
         processes
             .expect_get_negotiation_process_by_key_value()
             .returning(move |_, pid| Ok(s.find(pid).map(|r| r.model)));
+        let s = self.clone();
+        processes
+            .expect_get_negotiation_process_by_peer_and_key_value()
+            .returning(move |_, peer_id, pid| Ok(s.find_for_peer(peer_id, pid).map(|r| r.model)));
         let mut identifiers = MockNegotiationIdentifierRepoTrait::new();
         let s = self.clone();
         identifiers
@@ -155,6 +168,7 @@ impl Store {
             if let Some(state) = &edit.state {
                 row.model.state = state.clone();
             }
+            row.model.version += 1;
             row.model.updated_at = Some(Utc::now().into());
             Ok(Self::view(row))
         });
@@ -196,10 +210,7 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
                 odrl_offer: json!({}),
             })
         } else {
-            Err(Errors::missing_resource(
-                id.to_string(),
-                "no such offer",
-            ))
+            Err(Errors::missing_resource(id.to_string(), "no such offer"))
         }
     });
     let mut grants = MockGrantsFacadeTrait::new();
@@ -220,9 +231,9 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
         .expect_get_mate_by_id()
         .returning(|_, id| Err(Errors::missing_resource(id, "not a mate")));
     let mut messages = MockNegotiationMessageServiceTrait::new();
-    messages.expect_create().returning(|_, _| {
-        Ok(NegotiationMessageView::assemble(message_row(200)))
-    });
+    messages
+        .expect_create()
+        .returning(|_, _| Ok(NegotiationMessageView::assemble(message_row(200))));
     let mut offers = MockOfferServiceTrait::new();
     offers
         .expect_create()
@@ -540,4 +551,69 @@ async fn get_answers_the_ack_to_its_peer_only() {
     assert_eq!(ack["state"], "VERIFIED");
     let (status, _) = send(router(&store, Some("did:web:other")), get()).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// Two distinct consumers using the same `consumerPid` negotiate independently without collision.
+#[tokio::test]
+async fn two_distinct_consumers_sharing_the_same_consumer_pid_do_not_collide() {
+    let store = Store::default();
+    let (status_a, ack_a) = send(
+        router(&store, Some("did:web:consumer-a")),
+        post("/request", request(OFFER, DATASET)),
+    )
+    .await;
+    assert_eq!(status_a, StatusCode::CREATED, "{ack_a}");
+    let provider_a = ack_a["providerPid"].as_str().unwrap().to_string();
+
+    let (status_b, ack_b) = send(
+        router(&store, Some("did:web:consumer-b")),
+        post("/request", request(OFFER, DATASET)),
+    )
+    .await;
+    assert_eq!(status_b, StatusCode::CREATED, "{ack_b}");
+    let provider_b = ack_b["providerPid"].as_str().unwrap().to_string();
+
+    assert_ne!(provider_a, provider_b);
+    assert_eq!(store.processes.lock().unwrap().len(), 2);
+}
+
+/// An agreement whose assigner does not match the provider peer or injects unnegotiated obligations is refused.
+#[tokio::test]
+async fn an_agreement_mismatching_assigner_or_injecting_obligations_is_refused() {
+    let store = Store::default();
+    let (consumer, provider) = store.seed("Consumer", "ACCEPTED", "did:web:provider");
+
+    let mut spoofed_assigner = pids_message("ContractAgreementMessage", &consumer, &provider);
+    spoofed_assigner["agreement"] = json!({
+        "@id": "urn:agreement:spoofed",
+        "@type": "Agreement",
+        "target": DATASET,
+        "assigner": "did:web:evil-other",
+        "assignee": "did:web:consumer",
+        "permission": [{"action": "use"}]
+    });
+    let (status, _) = send(
+        router(&store, Some("did:web:provider")),
+        post(&format!("/{consumer}/agreement"), spoofed_assigner),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let mut sneaky_obligation = pids_message("ContractAgreementMessage", &consumer, &provider);
+    sneaky_obligation["agreement"] = json!({
+        "@id": "urn:agreement:sneaky",
+        "@type": "Agreement",
+        "target": DATASET,
+        "assigner": "did:web:provider",
+        "assignee": "did:web:consumer",
+        "permission": [{"action": "use"}],
+        "obligation": [{"action": "compensate"}]
+    });
+    let (status, _) = send(
+        router(&store, Some("did:web:provider")),
+        post(&format!("/{consumer}/agreement"), sneaky_obligation),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(store.state_of(&consumer), "ACCEPTED");
 }

@@ -45,8 +45,16 @@ impl MigrationTrait for Migration {
                             .not_null(),
                     )
                     .col(ColumnDef::new(TransferMessages::UserId).string().not_null())
-                    .col(ColumnDef::new(TransferMessages::UserRole).string_len(255).not_null())
-                    .col(ColumnDef::new(TransferMessages::Visibility).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(TransferMessages::UserRole)
+                            .string_len(255)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(TransferMessages::Visibility)
+                            .string_len(16)
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(TransferMessages::Direction)
                             .string()

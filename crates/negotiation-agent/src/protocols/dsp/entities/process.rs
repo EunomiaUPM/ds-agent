@@ -116,9 +116,8 @@ impl NegotiationProcess {
         .collect()
     }
 
-    /// Microseconds of the last write: the table has no counter, and every write stamps it.
+    /// Monotonic optimistic-concurrency version of the stored process row.
     pub fn version(&self) -> u64 {
-        let at = self.model.updated_at.unwrap_or(self.model.created_at);
-        u64::try_from(at.timestamp_micros()).unwrap_or_default()
+        u64::try_from(self.model.version).unwrap_or_default()
     }
 }

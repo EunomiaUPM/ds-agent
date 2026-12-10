@@ -4,14 +4,19 @@ services:
   consumer-vault:
     image: hashicorp/vault:1.21
     container_name: consumer-vault
-    ports:
-      - "8200:8200"
+    restart: unless-stopped
     cap_add:
       - IPC_LOCK
+    expose:
+      - "8200"
+    networks:
+      - consumer-internal
     volumes:
-      - ./../../static/vault/consumer:/vault
+      - ./../../static/vault/consumer/config:/vault/config:ro
+      - consumer-vault-data:/vault/data
     environment:
-      VAULT_CACERT: /vault/config/root-ca.pem
+      VAULT_CACERT: /vault/config/vault-ca.pem
+      VAULT_ADDR: https://127.0.0.1:8200
       VAULT_LOCAL_CONFIG: >
         {
           "storage": { "file": { "path": "/vault/data" } },
@@ -20,82 +25,203 @@ services:
               "address": "0.0.0.0:8200",
               "tls_cert_file": "/vault/config/vault-cert.pem",
               "tls_key_file": "/vault/config/vault-key.pem",
-              "tls_client_ca_file": "/vault/config/vault-ca.pem"
+              "tls_client_ca_file": "/vault/config/vault-ca.pem",
+              "tls_require_and_verify_client_cert": true
             }
           }],
-          "ui": true,
-          "api_addr": "https://127.0.0.1:8200",
+          "ui": false,
+          "api_addr": "https://consumer-vault:8200",
           "default_lease_ttl": "168h",
           "max_lease_ttl": "720h"
         }
     command: server
+    healthcheck:
+      test: ["CMD-SHELL", "vault status -tls-skip-verify || [ $$? -eq 2 ]"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
   consumer-db:
-    container_name: "consumer-db"
-    image: "postgres"
-    restart: always
-    env_file:
-      - ./../../static/environment/envs/consumer.db.env
-    ports:
-      - "1300:5432"
+    container_name: consumer-db
+    image: postgres:16-alpine
+    restart: unless-stopped
+    expose:
+      - "5432"
+    networks:
+      - consumer-internal
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set}
+    volumes:
+      - consumer-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
   consumer-redis:
-    image: redis:alpine
-    restart: always
+    image: redis:7-alpine
     container_name: consumer-redis
-    ports:
-      - "6380:6379"
-    command: >
-      redis-server
-      --requirepass ds_core_consumer_redis
-      --user admin on >ds_core_consumer_redis ~* +@all
+    restart: unless-stopped
+    expose:
+      - "6379"
+    networks:
+      - consumer-internal
+    volumes:
+      - consumer-redis-data:/data
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
-  # =========================
-  # Setup job (one-shot)
-  # =========================
+  consumer-fafnir-setup:
+    container_name: consumer-fafnir-setup
+    image: rmenendez8/fafnir:v0.5.0
+    platform: linux/amd64
+    restart: "no"
+    networks:
+      - consumer-internal
+    depends_on:
+      consumer-db:
+        condition: service_healthy
+      consumer-vault:
+        condition: service_healthy
+    volumes:
+      - ./../../static/environment/fafnir/prod-consumer-wallet.yaml:/app/static/fafnir/config.yaml:ro
+      - ./../../static/vault/consumer:/app/vault:ro
+    env_file:
+      - ${ENV_FILE:-./../../static/environment/envs/prod.consumer.env.example}
+    command: ["setup", "--env-file", "/app/static/fafnir/config.yaml"]
+
+  consumer-fafnir-wallet:
+    container_name: consumer-fafnir-wallet
+    image: rmenendez8/fafnir:v0.5.0
+    platform: linux/amd64
+    restart: unless-stopped
+    expose:
+      - "7001"
+    networks:
+      - consumer-internal
+    depends_on:
+      consumer-fafnir-setup:
+        condition: service_completed_successfully
+      consumer-db:
+        condition: service_healthy
+      consumer-vault:
+        condition: service_healthy
+    volumes:
+      - ./../../static/environment/fafnir/prod-consumer-wallet.yaml:/app/static/fafnir/config.yaml:ro
+      - ./../../static/vault/consumer:/app/vault:ro
+      - consumer-fafnir-data:/app/data
+    env_file:
+      - ${ENV_FILE:-./../../static/environment/envs/prod.consumer.env.example}
+    command: ["start", "--env-file", "/app/static/fafnir/config.yaml"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:7001/readiness"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
   consumer-setup:
     container_name: consumer-setup
-    image: quay.io/eunomia_upm/ds-agent
-    command: ["setup", "-e", "/app/static/environment/config/prod/core.consumer.yaml"]
-    volumes:
-      - ./../../static/environment/config/prod/core.consumer.yaml:/app/static/environment/config/prod/core.consumer.yaml
-      - ./../../static/specs:/app/static/specs
-      - ./../../static/policy_templates:/app/static/policy_templates
-      - ./../../static/vault/consumer:/app/vault
-    depends_on:
-      - consumer-db
-      - consumer-vault
-      - consumer-redis
-    env_file:
-      - ./../../static/environment/envs/core.consumer.env
-    restart: "no"
-
-  # =========================
-  # Main service
-  # =========================
-  consumer:
-    container_name: consumer
+    image: ${EUNOMIA_IMAGE:-quay.io/eunomia_upm/ds-agent:0.4.0}
     build:
       context: ../..
       dockerfile: deployment/Dockerfile
+    command: ["setup", "-e", "/app/static/environment/config/prod/core.consumer.yaml"]
+    networks:
+      - consumer-internal
+    volumes:
+      - ./../../static/environment/config/prod/core.consumer.yaml:/app/static/environment/config/prod/core.consumer.yaml:ro
+      - ./../../static/specs:/app/static/specs:ro
+      - ./../../static/policy_templates:/app/static/policy_templates:ro
+      - ./../../static/vault/consumer:/app/vault:ro
+    depends_on:
+      consumer-db:
+        condition: service_healthy
+      consumer-vault:
+        condition: service_healthy
+      consumer-redis:
+        condition: service_healthy
+    env_file:
+      - ${ENV_FILE:-./../../static/environment/envs/prod.consumer.env.example}
+    restart: "no"
+
+  consumer:
+    container_name: consumer
+    image: ${EUNOMIA_IMAGE:-quay.io/eunomia_upm/ds-agent:0.4.0}
+    restart: unless-stopped
     command: ["start", "-e", "/app/static/environment/config/prod/core.consumer.yaml"]
     ports:
-      - "1100:1100"
+      - "${EUNOMIA_BIND_ADDR:-127.0.0.1}:1100:1100"
+    networks:
+      - consumer-internal
+      - consumer-edge
     volumes:
-      - ./../../static/environment/config/prod/core.consumer.yaml:/app/static/environment/config/prod/core.consumer.yaml
-      - ./../../static/specs:/app/static/specs
-      - ./../../static/policy_templates:/app/static/policy_templates
-      - ./../../static/vault/consumer:/app/vault
+      - ./../../static/environment/config/prod/core.consumer.yaml:/app/static/environment/config/prod/core.consumer.yaml:ro
+      - ./../../static/specs:/app/static/specs:ro
+      - ./../../static/policy_templates:/app/static/policy_templates:ro
+      - ./../../static/vault/consumer:/app/vault:ro
     depends_on:
       consumer-setup:
         condition: service_completed_successfully
       consumer-db:
-        condition: service_started
+        condition: service_healthy
       consumer-vault:
-        condition: service_started
+        condition: service_healthy
       consumer-redis:
-        condition: service_started
+        condition: service_healthy
+      consumer-fafnir-wallet:
+        condition: service_healthy
     env_file:
-      - ./../../static/environment/envs/core.consumer.env
+      - ${ENV_FILE:-./../../static/environment/envs/prod.consumer.env.example}
     environment:
-      RUST_BACKTRACE: full
+      RUST_LOG: ${RUST_LOG:-info}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:1100/.well-known/dspace-version"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+
+  consumer-tls-proxy:
+    container_name: consumer-tls-proxy
+    image: caddy:2.9-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - consumer-edge
+    depends_on:
+      consumer:
+        condition: service_healthy
+    environment:
+      EUNOMIA_PUBLIC_HOST: ${EUNOMIA_PUBLIC_HOST:?EUNOMIA_PUBLIC_HOST must be set}
+      EUNOMIA_UPSTREAM: ${EUNOMIA_TLS_UPSTREAM:-consumer:1100}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - consumer-caddy-data:/data
+      - consumer-caddy-config:/config
+
+networks:
+  consumer-internal:
+    internal: true
+  consumer-edge:
+
+volumes:
+  consumer-db-data:
+  consumer-redis-data:
+  consumer-vault-data:
+  consumer-fafnir-data:
+  consumer-caddy-data:
+  consumer-caddy-config:

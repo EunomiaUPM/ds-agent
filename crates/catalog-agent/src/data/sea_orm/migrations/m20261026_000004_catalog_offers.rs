@@ -38,10 +38,23 @@ impl MigrationTrait for Migration {
             .create_table(
                 Table::create()
                     .table(CatalogOffers::Table)
-                    .col(ColumnDef::new(CatalogOffers::Id).string().not_null().primary_key())
+                    .col(
+                        ColumnDef::new(CatalogOffers::Id)
+                            .string()
+                            .not_null()
+                            .primary_key(),
+                    )
                     .col(ColumnDef::new(CatalogOffers::UserId).string().not_null())
-                    .col(ColumnDef::new(CatalogOffers::UserRole).string_len(255).not_null())
-                    .col(ColumnDef::new(CatalogOffers::Visibility).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(CatalogOffers::UserRole)
+                            .string_len(255)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogOffers::Visibility)
+                            .string_len(16)
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(CatalogOffers::OdrlOffer)
                             .json_binary()
@@ -49,21 +62,37 @@ impl MigrationTrait for Migration {
                             .default("{}"),
                     )
                     .col(ColumnDef::new(CatalogOffers::Entity).string().not_null())
-                    .col(ColumnDef::new(CatalogOffers::EntityType).string().not_null())
+                    .col(
+                        ColumnDef::new(CatalogOffers::EntityType)
+                            .string()
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(CatalogOffers::CreatedAt)
                             .timestamp_with_time_zone()
                             .not_null(),
                     )
-                    .col(ColumnDef::new(CatalogOffers::SourceTemplateId).string().null())
-                    .col(ColumnDef::new(CatalogOffers::SourceTemplateVersion).string().null())
+                    .col(
+                        ColumnDef::new(CatalogOffers::SourceTemplateId)
+                            .string()
+                            .null(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogOffers::SourceTemplateVersion)
+                            .string()
+                            .null(),
+                    )
                     .col(
                         ColumnDef::new(CatalogOffers::InstantiationParameters)
                             .json_binary()
                             .null(),
                     )
                     .col(ColumnDef::new(CatalogOffers::Description).text().null())
-                    .col(ColumnDef::new(CatalogOffers::Composition).json_binary().null())
+                    .col(
+                        ColumnDef::new(CatalogOffers::Composition)
+                            .json_binary()
+                            .null(),
+                    )
                     .foreign_key(
                         ForeignKey::create()
                             .name("fk_catalog_offers_entity")
@@ -93,9 +122,17 @@ impl MigrationTrait for Migration {
             .create_table(
                 Table::create()
                     .table(CatalogOfferRefs::Table)
-                    .col(ColumnDef::new(CatalogOfferRefs::OfferId).string().not_null())
+                    .col(
+                        ColumnDef::new(CatalogOfferRefs::OfferId)
+                            .string()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(CatalogOfferRefs::RefId).string().not_null())
-                    .col(ColumnDef::new(CatalogOfferRefs::RefVersion).string().not_null())
+                    .col(
+                        ColumnDef::new(CatalogOfferRefs::RefVersion)
+                            .string()
+                            .not_null(),
+                    )
                     .primary_key(
                         Index::create()
                             .name("pk_catalog_offer_refs")

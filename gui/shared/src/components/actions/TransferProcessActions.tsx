@@ -1,6 +1,5 @@
-import React, { FC, useContext } from "react";
+import { FC } from "react";
 import { cva } from "class-variance-authority";
-import { GlobalInfoContext, GlobalInfoContextType } from "shared/src/context/GlobalInfoContext";
 import { TransferProcessStartDialog } from "shared/src/components/dialogs/TransferProcessStartDialog";
 import { TransferProcessTerminationDialog } from "shared/src/components/dialogs/TransferProcessTerminationDialog";
 import { NoFurtherActions } from "@eunomia/ui";

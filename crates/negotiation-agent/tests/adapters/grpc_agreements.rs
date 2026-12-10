@@ -17,10 +17,6 @@
 
 //! NegotiationAgentAgreementGrpc: auth, URN parsing, DTO mapping and paging.
 
-
-use ymir_core::errors::ResourceError;
-use ymir_http::grpc::JsonValueExt;
-use ymir_data::paginated_spec::Paginated;
 use common::test_utils::grpc::GrpcRequests;
 use negotiation_agent::grpc::agreement::NegotiationAgentAgreementGrpc;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_agreements_service_server::NegotiationAgentAgreementsService;
@@ -32,6 +28,9 @@ use negotiation_agent::services::agreement::MockAgreementServiceTrait;
 use negotiation_agent::services::agreement::views::AgreementView;
 use serde_json::json;
 use tonic::Code;
+use ymir_core::errors::ResourceError;
+use ymir_data::paginated_spec::Paginated;
+use ymir_http::grpc::JsonValueExt;
 
 use crate::support::context::TestContext;
 use crate::support::fixtures::{agreement_row, urn};

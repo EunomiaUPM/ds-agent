@@ -23,11 +23,11 @@ pub mod views;
 use crate::entities::filters::OfferFilter;
 use crate::entities::offer::NewOfferDto;
 use crate::services::offer::views::OfferView;
+use urn::Urn;
+use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
 use ymir_data::paginated_spec::{Page, Paginated, Sort};
-use urn::Urn;
-use ymir_core::errors::Outcome;
 
 /// Management of offers.
 #[mockall::automock]
@@ -56,18 +56,10 @@ pub trait OfferServiceTrait: Send + Sync + 'static {
     async fn get_by_offer_id(&self, user: &UserInfo, offer_id: &Urn) -> Outcome<OfferView>;
 
     /// Every offer made in the process.
-    async fn get_by_process(
-        &self,
-        user: &UserInfo,
-        process_id: &Urn,
-    ) -> Outcome<Vec<OfferView>>;
+    async fn get_by_process(&self, user: &UserInfo, process_id: &Urn) -> Outcome<Vec<OfferView>>;
 
     /// Most recent offer of the process.
-    async fn get_last_by_process(
-        &self,
-        user: &UserInfo,
-        process_id: &Urn,
-    ) -> Outcome<OfferView>;
+    async fn get_last_by_process(&self, user: &UserInfo, process_id: &Urn) -> Outcome<OfferView>;
 
     /// Offers found among the requested ids.
     async fn batch(&self, user: &UserInfo, req: &BatchRequests) -> Outcome<Vec<OfferView>>;

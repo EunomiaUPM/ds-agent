@@ -20,16 +20,17 @@
 
 use std::sync::Arc;
 
+use common::db::ScopedContextTrait;
 use common::dsp_common::DspCaller;
 use common::facades::grants_facade::send_with_peer_token;
 use common::flow::{FlowCx, FlowTrait};
 use common::rdf::RdfMessage;
-use serde_json::{json, Value};
-use ymir_core::errors::{Errors, Outcome, PetitionFailure};
+use serde_json::{Value, json};
 use ymir_core::client::ClientTrait;
-use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_core::errors::{Errors, Outcome, PetitionFailure};
 use ymir_core::types::http::HttpBody;
 use ymir_core::utils::http_client;
+use ymir_gnap::grant_request::access::AccessNeed;
 
 use crate::protocols::dsp::entities::context_rpc::{
     NegotiationRpcDomain, NegotiationRpcOutcome, NegotiationRpcTyped,
@@ -51,14 +52,12 @@ use crate::setup::context::AppContext;
 pub struct NegotiationRpcFlow {
     ctx: Arc<AppContext>,
     loader: NegotiationRpcLoader,
-    persistence: NegotiationDspPersistence,
 }
 
 impl NegotiationRpcFlow {
     pub fn new(ctx: Arc<AppContext>) -> Self {
         Self {
             loader: NegotiationRpcLoader::new(ctx.clone()),
-            persistence: NegotiationDspPersistence::new(ctx.clone()),
             ctx,
         }
     }
@@ -71,12 +70,10 @@ impl NegotiationRpcFlow {
         let status = response.status();
         let text = response.text().await.unwrap_or_default();
         if !status.is_success() {
-            return Err(Errors::petition(
-                &url,
-                "POST",
-                PetitionFailure::HttpStatus(status),
-                text,
-            ).with_http_code(status));
+            return Err(
+                Errors::petition(&url, "POST", PetitionFailure::HttpStatus(status), text)
+                    .with_http_code(status),
+            );
         }
         Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
     }
@@ -142,18 +139,17 @@ impl FlowTrait for NegotiationRpcFlow {
     ) -> Outcome<NegotiationRpcOutcome> {
         use NegotiationRpcMessage::*;
         let reply = reply.unwrap_or(Value::Null);
-        let (persistence, user) = (&self.persistence, cx.caller.user()?);
+        let persistence = NegotiationDspPersistence::new(self.ctx.scoped(cx.uow));
+        let user = cx.caller.user()?;
         match domain.typed.message {
             RequestInit | Request => {
-                RequestHandler::handle(persistence, user, domain, &reply).await
+                RequestHandler::handle(&persistence, user, domain, &reply).await
             }
-            OfferInit | Offer => OfferHandler::handle(persistence, user, domain, &reply).await,
-            Acceptance | Finalization => {
-                EventHandler::handle(persistence, domain, &reply).await
-            }
-            Agreement => AgreementHandler::handle(persistence, domain, &reply).await,
-            Verification => VerificationHandler::handle(persistence, domain, &reply).await,
-            Termination => TerminationHandler::handle(persistence, domain, &reply).await,
+            OfferInit | Offer => OfferHandler::handle(&persistence, user, domain, &reply).await,
+            Acceptance | Finalization => EventHandler::handle(&persistence, domain, &reply).await,
+            Agreement => AgreementHandler::handle(&persistence, domain, &reply).await,
+            Verification => VerificationHandler::handle(&persistence, domain, &reply).await,
+            Termination => TerminationHandler::handle(&persistence, domain, &reply).await,
         }
     }
 }

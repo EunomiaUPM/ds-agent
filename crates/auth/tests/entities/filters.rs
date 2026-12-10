@@ -19,10 +19,10 @@
 
 use auth::entities::filters::{ParticipantFilter, RecvGrantFilter, SentGrantFilter};
 use chrono::{Duration, Utc};
+use ymir_core::types::participants::ParticipantType;
 use ymir_data::query::{QueryFilter, QuerySpec, Sort};
 use ymir_gnap::grant_request::GrantKind;
 use ymir_gnap::GrantStatus;
-use ymir_core::types::participants::ParticipantType;
 
 /// A default participant filter is empty, and a filled one is not; both are valid.
 #[test]
@@ -155,4 +155,18 @@ fn recv_grant_query_deserialization() {
     assert_eq!(spec.filter.participant_nick.as_deref(), Some("ProviderX"));
     assert_eq!(spec.page.limit, 15);
     assert_eq!(spec.sort, Sort::UpdatedAtDesc);
+}
+
+/// An unrecognized `GrantStatus` fails deserialization instead of silently dropping the filter.
+#[test]
+fn invalid_grant_status_returns_deserialization_error() {
+    let bad_sent = serde_json::json!({ "status": "bogus_state" });
+    assert!(serde_json::from_value::<QuerySpec<SentGrantFilter>>(bad_sent).is_err());
+
+    let bad_recv_qs = "status=unknown&limit=10";
+    assert!(serde_urlencoded::from_str::<QuerySpec<RecvGrantFilter>>(bad_recv_qs).is_err());
+
+    let empty_qs = "status=&limit=10";
+    let parsed: QuerySpec<RecvGrantFilter> = serde_urlencoded::from_str(empty_qs).unwrap();
+    assert_eq!(parsed.filter.status, None);
 }

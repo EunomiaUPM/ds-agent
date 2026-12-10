@@ -28,6 +28,7 @@
 //! - HTTP and tests: [`middleware`], [`test_utils`].
 
 pub mod config;
+pub mod db;
 pub mod dsp_common;
 pub mod eunomia;
 pub mod facades;
@@ -37,6 +38,7 @@ pub mod middleware;
 pub mod public_refs;
 pub mod rdf;
 pub mod routes;
+pub mod ssrf;
 pub mod tck;
 pub mod test_utils;
 pub mod validation;

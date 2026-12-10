@@ -52,7 +52,7 @@ services:
       retries: 15
 
   provider-fafnir-setup:
-    image: rmenendez8/fafnir:v0.4.1
+    image: rmenendez8/fafnir:v0.5.0
     platform: linux/amd64
     container_name: examples-provider-fafnir-setup
     depends_on:
@@ -66,7 +66,7 @@ services:
     command: ["setup", "--env-file", "/app/static/fafnir/config.yaml"]
 
   provider-fafnir-wallet:
-    image: rmenendez8/fafnir:v0.4.1
+    image: rmenendez8/fafnir:v0.5.0
     platform: linux/amd64
     container_name: examples-provider-fafnir-wallet
     restart: unless-stopped
@@ -163,7 +163,7 @@ services:
       retries: 15
 
   consumer-fafnir-setup:
-    image: rmenendez8/fafnir:v0.4.1
+    image: rmenendez8/fafnir:v0.5.0
     platform: linux/amd64
     container_name: examples-consumer-fafnir-setup
     depends_on:
@@ -177,7 +177,7 @@ services:
     command: ["setup", "--env-file", "/app/static/fafnir/config.yaml"]
 
   consumer-fafnir-wallet:
-    image: rmenendez8/fafnir:v0.4.1
+    image: rmenendez8/fafnir:v0.5.0
     platform: linux/amd64
     container_name: examples-consumer-fafnir-wallet
     restart: unless-stopped

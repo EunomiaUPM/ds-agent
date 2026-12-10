@@ -4,92 +4,80 @@ version: '3'
 vars:
   SCRIPTS_DIR: scripts
 
-# ─────────────────────────────────────────────────────────────────────────────
-# SETUP — initialise databases and run migrations
-# Usage:
-#   task setup                   (defaults to module=core)
-#   task setup MODULE=catalog
-# Valid modules: core | catalog | contracts | transfer | auth
-# ─────────────────────────────────────────────────────────────────────────────
 tasks:
-  setup:
-    desc: "Restart databases and run migrations for MODULE (default: core)"
-    vars:
-      MODULE: '{{.MODULE | default "core"}}'
-    cmds:
-      - bash {{.SCRIPTS_DIR}}/auto-setup.sh {{.MODULE}}
-
   # ─────────────────────────────────────────────────────────────────────────
-  # START — launch Consumer and Provider services in separate terminals
-  # Usage:
-  #   task start
-  #   task start MODULE=catalog
-  # ─────────────────────────────────────────────────────────────────────────
-  start:
-    desc: "Start Consumer and Provider services for MODULE (default: core)"
-    vars:
-      MODULE: '{{.MODULE | default "core"}}'
-    cmds:
-      - bash {{.SCRIPTS_DIR}}/auto-start.sh {{.MODULE}}
-
-  # ─────────────────────────────────────────────────────────────────────────
-  # DEV — run a single role locally against Vault secrets
-  # Usage:
-  #   task dev:provider:setup
-  #   task dev:provider:start
-  #   task dev:consumer:setup
-  #   task dev:consumer:start
+  # DEV — run Provider or Consumer monolith locally against dev Docker infra
   # ─────────────────────────────────────────────────────────────────────────
   dev:provider:setup:
-    desc: "Provider — setup (dev, reads Vault secrets)"
-    dir: "{{.SCRIPTS_DIR}}"
+    desc: "Provider — run monolith setup (Vault secrets & DB migrations)"
+    dir: crates/monolith
+    env:
+      VAULT_PATH: ./../../static/vault/provider/secrets
+      VAULT_APP_DB: db.json.example
+      VAULT_APP_WALLET: wallet.json.example
+      VAULT_APP_PRIV_KEY: private_key.json.example
+      VAULT_APP_PUB_PKEY: public_key.json.example
+      VAULT_APP_CERT: cert.json.example
     cmds:
-      - bash dev.sh provider setup
+      - cargo run -- setup -e ../../static/environment/config/dev/dev.provider.yaml
 
   dev:provider:start:
-    desc: "Provider — start (dev, reads Vault secrets)"
-    dir: "{{.SCRIPTS_DIR}}"
+    desc: "Provider — run monolith start against local dev infra"
+    dir: crates/monolith
+    env:
+      VAULT_PATH: ./../../static/vault/provider/secrets
+      VAULT_APP_DB: db.json.example
+      VAULT_APP_WALLET: wallet.json.example
+      VAULT_APP_PRIV_KEY: private_key.json.example
+      VAULT_APP_PUB_PKEY: public_key.json.example
+      VAULT_APP_CERT: cert.json.example
     cmds:
-      - bash dev.sh provider start
+      - cargo run -- start -e ../../static/environment/config/dev/dev.provider.yaml
 
   dev:consumer:setup:
-    desc: "Consumer — setup (dev, reads Vault secrets)"
-    dir: "{{.SCRIPTS_DIR}}"
+    desc: "Consumer — run monolith setup (Vault secrets & DB migrations)"
+    dir: crates/monolith
+    env:
+      VAULT_PATH: ./../../static/vault/consumer/secrets
+      VAULT_APP_DB: db.json.example
+      VAULT_APP_WALLET: wallet.json.example
+      VAULT_APP_PRIV_KEY: private_key.json.example
+      VAULT_APP_PUB_PKEY: public_key.json.example
+      VAULT_APP_CERT: cert.json.example
     cmds:
-      - bash dev.sh consumer setup
+      - cargo run -- setup -e ../../static/environment/config/dev/dev.consumer.yaml
 
   dev:consumer:start:
-    desc: "Consumer — start (dev, reads Vault secrets)"
-    dir: "{{.SCRIPTS_DIR}}"
+    desc: "Consumer — run monolith start against local dev infra"
+    dir: crates/monolith
+    env:
+      VAULT_PATH: ./../../static/vault/consumer/secrets
+      VAULT_APP_DB: db.json.example
+      VAULT_APP_WALLET: wallet.json.example
+      VAULT_APP_PRIV_KEY: private_key.json.example
+      VAULT_APP_PUB_PKEY: public_key.json.example
+      VAULT_APP_CERT: cert.json.example
     cmds:
-      - bash dev.sh consumer start
+      - cargo run -- start -e ../../static/environment/config/dev/dev.consumer.yaml
 
   # ─────────────────────────────────────────────────────────────────────────
-  # ONBOARD — full OIDC4VCI / OIDC4VP onboarding flow
-  # Usage:
-  #   task onboard
+  # ONBOARD — full bidirectional OID4VCI + GNAP/OID4VP onboarding flow
   # ─────────────────────────────────────────────────────────────────────────
   onboard:mini:
-    desc: "Run the full onboarding sequence (Authority - Consumer - Provider)"
+    desc: "Run bidirectional onboarding sequence for mini Docker stacks"
     cmds:
       - bash {{.SCRIPTS_DIR}}/onboarding/auto-onboarding-mini.sh
+
   onboard:dev:
-    desc: "Run the full onboarding sequence (Authority - Consumer - Provider) but for dev purposes"
+    desc: "Run bidirectional onboarding sequence for local dev stacks"
     cmds:
       - bash {{.SCRIPTS_DIR}}/onboarding/auto-onboarding-dev.sh
 
   # ─────────────────────────────────────────────────────────────────────────
   # POPULATE — seed mock data into a running environment
-  # Usage:
-  #   task populate               (all: data + contracts + transfers)
-  #   task populate:data
-  #   task populate:schemas
-  #   task populate:contracts
-  #   task populate:transfers
-  #   task populate:transfers AGREEMENT_ID=urn:agreement:abc-123
   # ─────────────────────────────────────────────────────────────────────────
   populate:
-    desc: "Seed all mock data (catalog data + contracts + transfers)"
+    desc: "Seed all mock data (catalog data + schemas + contracts + transfers)"
     cmds:
       - task: populate:data
       - task: populate:schemas

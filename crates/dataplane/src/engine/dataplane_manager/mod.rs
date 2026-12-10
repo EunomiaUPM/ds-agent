@@ -25,6 +25,7 @@ pub mod dataplane_handlers_consumer_push;
 pub mod dataplane_handlers_provider_pull;
 pub mod dataplane_handlers_provider_push;
 pub mod dataplane_handlers_strategy;
+#[allow(clippy::module_inception)]
 pub mod dataplane_manager;
 pub mod dataplane_proxy;
 pub mod dataplane_runtime;

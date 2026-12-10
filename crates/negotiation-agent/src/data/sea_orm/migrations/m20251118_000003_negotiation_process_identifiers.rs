@@ -31,15 +31,28 @@ impl MigrationTrait for Migration {
             .create_table(
                 Table::create()
                     .table(NegotiationAgentIdentifiers::Table)
+                    .if_not_exists()
                     .col(
                         ColumnDef::new(NegotiationAgentIdentifiers::Id)
                             .string()
                             .not_null()
                             .primary_key(),
                     )
-                    .col(ColumnDef::new(NegotiationAgentIdentifiers::UserId).string().not_null())
-                    .col(ColumnDef::new(NegotiationAgentIdentifiers::UserRole).string_len(255).not_null())
-                    .col(ColumnDef::new(NegotiationAgentIdentifiers::Visibility).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(NegotiationAgentIdentifiers::UserId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(NegotiationAgentIdentifiers::UserRole)
+                            .string_len(255)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(NegotiationAgentIdentifiers::Visibility)
+                            .string_len(16)
+                            .not_null(),
+                    )
                     .col(
                         ColumnDef::new(NegotiationAgentIdentifiers::NegotiationAgentProcessId)
                             .string()
@@ -61,6 +74,30 @@ impl MigrationTrait for Migration {
                             .to(NegotiationAgentProcess::Table, NegotiationAgentProcess::Id)
                             .on_delete(ForeignKeyAction::Cascade),
                     )
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
+            .create_index(
+                Index::create()
+                    .if_not_exists()
+                    .unique()
+                    .table(NegotiationAgentIdentifiers::Table)
+                    .col(NegotiationAgentIdentifiers::NegotiationAgentProcessId)
+                    .col(NegotiationAgentIdentifiers::IdKey)
+                    .name("uk_negotiation_identifiers_process_key")
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
+            .create_index(
+                Index::create()
+                    .if_not_exists()
+                    .table(NegotiationAgentIdentifiers::Table)
+                    .col(NegotiationAgentIdentifiers::IdValue)
+                    .name("idx_negotiation_identifiers_value")
                     .to_owned(),
             )
             .await

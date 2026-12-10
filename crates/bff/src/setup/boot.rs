@@ -22,10 +22,10 @@ use common::config::services::GatewayConfig;
 use common::config::types::traits::MinKnownConfigTrait;
 use common::public_refs::{PublicRefsModule, RemotePublicResolver};
 use common::well_known::WellKnownModule;
-use ymir_config::types::HostType;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_config::traits::CommonConfigTrait;
+use ymir_config::types::HostType;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::root_context::RootContext;
 use ymir_module_loader::service_composer::ServiceComposer;
@@ -52,13 +52,21 @@ impl BootstrapServiceTrait for GatewayBoot {
         let public_refs = PublicRefsModule::new(
             config.common(),
             vec![
-                Arc::new(RemotePublicResolver::new(config.contracts().get_host(HostType::Http))),
-                Arc::new(RemotePublicResolver::new(config.catalog().get_host(HostType::Http))),
+                Arc::new(RemotePublicResolver::new(
+                    config.contracts().get_host(HostType::Http),
+                )),
+                Arc::new(RemotePublicResolver::new(
+                    config.catalog().get_host(HostType::Http),
+                )),
             ],
         );
         Ok(ServiceComposer::new()
             .register(BffModule::compose(config, root))
             .register(public_refs)
-            .register(WellKnownModule::new(config.common(), None)?))
+            .register(WellKnownModule::new(
+                config.common(),
+                None,
+                root.validator.clone(),
+            )?))
     }
 }

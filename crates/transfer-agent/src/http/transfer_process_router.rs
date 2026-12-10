@@ -20,20 +20,20 @@ use std::sync::Arc;
 use crate::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
 use crate::entities::filters::TransferProcessFilter;
 use crate::services::transfer_process::TransferProcessServiceTrait;
-use crate::setup::context::AppContext;
 use crate::services::transfer_process::views::TransferProcessView;
+use crate::setup::context::AppContext;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use common::routes::transfer as routes;
+use ymir_core::errors::AppResult;
 use ymir_core::types::oauth::UserInfo;
-use ymir_http::http_tracing::ExtractedHeaders;
 use ymir_data::batch_requests::BatchRequests;
 use ymir_data::query::{Paginated, QuerySpec, Sort};
-use ymir_core::errors::AppResult;
 use ymir_http::extract::{extract_path_urn, extract_payload};
-use common::routes::transfer as routes;
+use ymir_http::http_tracing::ExtractedHeaders;
 
 #[derive(Clone)]
 pub struct TransferProcessRouter {
@@ -53,7 +53,10 @@ impl TransferProcessRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::entity::ROOT, get(Self::handle_get_all).post(Self::handle_create))
+            .route(
+                routes::entity::ROOT,
+                get(Self::handle_get_all).post(Self::handle_create),
+            )
             .route(routes::entity::BATCH, post(Self::handle_batch))
             .route(
                 routes::entity::BY_ID,

@@ -16,7 +16,7 @@
  */
 
 use thiserror::Error;
-use ymir_core::errors::RepoIntoErrors;
+use ymir_core::errors::{Errors, RepoIntoErrors};
 
 #[derive(Error, Debug)]
 pub enum ConnectorAgentRepoErrors {
@@ -68,7 +68,46 @@ pub enum ConnectorDistroRelationRepoErrors {
     ErrorUpdatingRelation(String),
 }
 
-impl RepoIntoErrors for ConnectorAgentRepoErrors {}
-impl RepoIntoErrors for ConnectorTemplateRepoErrors {}
-impl RepoIntoErrors for ConnectorInstanceRepoErrors {}
-impl RepoIntoErrors for ConnectorDistroRelationRepoErrors {}
+impl RepoIntoErrors for ConnectorTemplateRepoErrors {
+    fn into_errors(self) -> Errors {
+        match self {
+            Self::TemplateNotFound => {
+                Errors::missing_resource("connector_template", self.to_string())
+            }
+            other => Errors::db(other.to_string()).with_source(other),
+        }
+    }
+}
+
+impl RepoIntoErrors for ConnectorInstanceRepoErrors {
+    fn into_errors(self) -> Errors {
+        match self {
+            Self::InstanceNotFound => {
+                Errors::missing_resource("connector_instance", self.to_string())
+            }
+            Self::ErrorCreatingTemplateByDuplication(msg) => Errors::conflict(msg),
+            other => Errors::db(other.to_string()).with_source(other),
+        }
+    }
+}
+
+impl RepoIntoErrors for ConnectorDistroRelationRepoErrors {
+    fn into_errors(self) -> Errors {
+        match self {
+            Self::RelationNotFound => {
+                Errors::missing_resource("connector_distro_relation", self.to_string())
+            }
+            other => Errors::db(other.to_string()).with_source(other),
+        }
+    }
+}
+
+impl RepoIntoErrors for ConnectorAgentRepoErrors {
+    fn into_errors(self) -> Errors {
+        match self {
+            Self::ConnectorTemplateRepoErrors(e) => e.into_errors(),
+            Self::ConnectorInstanceRepoErrors(e) => e.into_errors(),
+            Self::ConnectorDistroRelationRepoErrors(e) => e.into_errors(),
+        }
+    }
+}

@@ -23,6 +23,7 @@ use std::sync::Arc;
 use contextual::WithContext;
 use json_syntax::{Parse, Value as JsonSyntaxValue};
 use locspan::{Location, Span};
+use sha2::{Digest, Sha256};
 use sophia_api::quad::Spog;
 use sophia_api::term::Term as _;
 use sophia_c14n::rdfc10;
@@ -32,7 +33,6 @@ use sophia_jsonld::json_ld::syntax::context::Value as ContextValue;
 use sophia_jsonld::json_ld::{JsonLdProcessor, Options as JsonLdOptions, RemoteDocument};
 use sophia_jsonld::parser::RdfTerm;
 use sophia_jsonld::vocabulary::{ArcIri, ArcVoc};
-use sha2::{Digest, Sha256};
 use sophia_term::ArcTerm;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 
@@ -65,6 +65,13 @@ pub struct RdfCanonicalizer {
     loader: Option<RdfContextLoader>,
     expand_context: Option<String>,
 }
+
+type RdfQuadId = rdf_types::Id<ArcIri, sophia_jsonld::vocabulary::ArcBnode>;
+type RdfQuadObject = rdf_types::Term<
+    RdfQuadId,
+    rdf_types::Literal<rdf_types::literal::Type<ArcIri, sophia_jsonld::vocabulary::ArcTag>, String>,
+>;
+type RdfQuad = rdf_types::Quad<RdfQuadId, RdfQuadId, RdfQuadObject, RdfQuadId>;
 
 impl RdfCanonicalizer {
     /// Base the message is expanded against; a relative IRI or bare `@vocab` term ends up below it.
@@ -110,20 +117,13 @@ impl RdfCanonicalizer {
     }
 
     async fn run_expand(&self, canonicalize: bool) -> Outcome<RdfExpansion> {
-        let message = serde_json::to_string(&self.message).map_err(|_| {
-            Errors::format(
-                BadFormat::Received,
-                "message is not serializable JSON",
-            )
-        })?;
+        let message = serde_json::to_string(&self.message)
+            .map_err(|_| Errors::format(BadFormat::Received, "message is not serializable JSON"))?;
 
         let base: ArcIri = Iri::new_unchecked(Arc::from(Self::DOCUMENT_BASE));
         let json = JsonSyntaxValue::parse_str(&message, |span| Location::new(base.clone(), span))
             .map_err(|e| {
-            Errors::format(
-                BadFormat::Received,
-                format!("body is not valid JSON: {e}"),
-            )
+            Errors::format(BadFormat::Received, format!("body is not valid JSON: {e}"))
         })?;
         let document = RemoteDocument::new(Some(base), None, json);
 
@@ -168,9 +168,7 @@ impl RdfCanonicalizer {
         let mut options = LdOptions::default();
         if let Some(ctx_str) = &self.expand_context {
             let expand_context = ctx_str.as_str().try_into_context_ref().map_err(|e| {
-                Errors::crazy(
-                    format!("default expand @context is not valid JSON-LD: {e}"),
-                )
+                Errors::crazy(format!("default expand @context is not valid JSON-LD: {e}"))
             })?;
             options.expand_context = Some(expand_context);
         }
@@ -197,20 +195,7 @@ impl RdfCanonicalizer {
     }
 
     /// Converts an rdf_types Quad to a Sophia Spog quad representation.
-    fn to_sophia_quad(
-        quad: rdf_types::Quad<
-            rdf_types::Id<ArcIri, sophia_jsonld::vocabulary::ArcBnode>,
-            rdf_types::Id<ArcIri, sophia_jsonld::vocabulary::ArcBnode>,
-            rdf_types::Term<
-                rdf_types::Id<ArcIri, sophia_jsonld::vocabulary::ArcBnode>,
-                rdf_types::Literal<
-                    rdf_types::literal::Type<ArcIri, sophia_jsonld::vocabulary::ArcTag>,
-                    String,
-                >,
-            >,
-            rdf_types::Id<ArcIri, sophia_jsonld::vocabulary::ArcBnode>,
-        >,
-    ) -> Spog<ArcTerm> {
+    fn to_sophia_quad(quad: RdfQuad) -> Spog<ArcTerm> {
         (
             [
                 RdfTerm::from(quad.0).into_term::<ArcTerm>(),

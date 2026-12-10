@@ -1,16 +1,18 @@
-#!/bin/zsh
+#!/usr/bin/env bash
 # =============================================================================
 # populate_tck.sh — Seeds the provider catalog and agreements for DSP TCK
 # Datasets of the previous run are reused; TCK_PRUNE=1 deletes the other tck-* ones.
+# Compatible with Bash 3.2+ (macOS) and Bash 5.x (Linux CI).
 # =============================================================================
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 PROVIDER_URL="${PROVIDER_URL:-http://127.0.0.1:1200}"
 CONSUMER_URL="${CONSUMER_URL:-http://127.0.0.1:1100}"
 OUTPUT_MAPPING="${OUTPUT_MAPPING:-$ROOT_DIR/tck/tck_mapping.json}"
+TCK_ACCESS_URL="${TCK_ACCESS_URL:-http://127.0.0.1:18080/health}"
 
 # JSON-LD contexts of the bodies this script sends.
 CATALOG_CTX="https://w3id.org/eunomia/v1/catalog-context.jsonld"
@@ -18,10 +20,10 @@ CONNECTOR_CTX="https://w3id.org/eunomia/v1/connector-context.jsonld"
 ODRL_CTX="http://www.w3.org/ns/odrl.jsonld"
 
 # ── helpers ───────────────────────────────────────────────────────────────────
-log()  { echo -e "\033[36m▶ $*\033[0m" >&2; }
-ok()   { echo -e "\033[32m  ✓ $*\033[0m" >&2; }
-warn() { echo -e "\033[33m  ! $*\033[0m" >&2; }
-die()  { echo -e "\033[31m  ✗ $*\033[0m" >&2; exit 1; }
+log()  { printf '\033[36m▶ %s\033[0m\n' "$*" >&2; }
+ok()   { printf '\033[32m  ✓ %s\033[0m\n' "$*" >&2; }
+warn() { printf '\033[33m  ! %s\033[0m\n' "$*" >&2; }
+die()  { printf '\033[31m  ✗ %s\033[0m\n' "$*" >&2; exit 1; }
 new_uuid() { uuidgen 2>/dev/null | tr '[:upper:]' '[:lower:]' || cat /proc/sys/kernel/random/uuid; }
 
 # shellcheck source=../lib/auth.sh
@@ -44,20 +46,30 @@ curl_jh() {
   curl -sf -D "$headers" -X "$method" ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} -H "Content-Type: application/json" ${body:+-d "$body"} "$url"
 }
 
-# ── Globals ──────────────────────────────────────────────────────────────────
+tsv_to_json() {
+  printf '%s' "$1" \
+    | jq -Rs 'split("\n")|map(select(length>0))|map(split("\t"))|map({(.[0]): .[1]})|add // {}'
+}
+
+# ── Globals (portable TSV accumulators; no zsh/Bash-4 associative arrays) ────
 CATALOG_ID=""
 DS_SVC_ID=""
 TPL_NAME=""
 TPL_VER=""
 CONSUMER_DID=""
 PROVIDER_DID=""
+CN0101_DS=""
 # The id the TCK always uses for itself; in TCK mode the agents also take it as its token.
 TCK_PARTICIPANT="TCK_PARTICIPANT"
-declare -A DS OFFER AGR_PROV AGR_CONS
+DS_TSV=""
+OFFER_TSV=""
+AGR_PROV_TSV=""
+AGR_CONS_TSV=""
+DS_KEEP=" "
 
 # ── Catalog seeding ──────────────────────────────────────────────────────────
 seed_catalog() {
-  log "Seeding provider catalog for TCK"
+  log "Seeding provider catalog for TCK (upstream data URL: $TCK_ACCESS_URL)"
 
   CATALOG_ID=$(curl_j POST "$PROVIDER_URL/api/v1/catalog-agent/catalogs/main" \
     "$(jq -n --arg ctx "$CATALOG_CTX" '{"@context":$ctx,"@type":"Catalog"}')" | jq -r '.["@id"]')
@@ -77,10 +89,19 @@ seed_catalog() {
   ok "Template: $TPL_NAME v$TPL_VER"
 
   CONSUMER_DID=$(curl_j GET "$PROVIDER_URL/api/v1/mates/all" \
-    | jq -r '[.items[] | select(.participant_type == "Agent")] | first | .participant_id // empty')
-  [[ -z "$CONSUMER_DID" ]] && die "Could not resolve consumer DID from provider mates"
+    | jq -r '[.items[]? | select(.participant_type == "Agent")] | first | .participant_id // empty' || true)
+  if [[ -z "$CONSUMER_DID" ]]; then
+    CONSUMER_DID=$(curl -sf "$CONSUMER_URL/.well-known/did.json" | jq -r '.id // empty' || true)
+  fi
+  if [[ -z "$CONSUMER_DID" ]]; then
+    CONSUMER_DID=$(curl_j GET "$CONSUMER_URL/api/v1/mates/myself" | jq -r '.participant_id // empty' || true)
+  fi
+  [[ -z "$CONSUMER_DID" ]] && die "Could not resolve consumer DID from provider mates or consumer agent"
 
-  PROVIDER_DID=$(curl -sf "$PROVIDER_URL/.well-known/did.json" | jq -r '.id // empty')
+  PROVIDER_DID=$(curl -sf "$PROVIDER_URL/.well-known/did.json" | jq -r '.id // empty' || true)
+  if [[ -z "$PROVIDER_DID" ]]; then
+    PROVIDER_DID=$(curl_j GET "$PROVIDER_URL/api/v1/mates/myself" | jq -r '.participant_id // empty' || true)
+  fi
   [[ -z "$PROVIDER_DID" ]] && die "Could not resolve provider DID"
   ok "Provider: ${PROVIDER_DID:0:25}..."
   ok "Consumer: ${CONSUMER_DID:0:25}..."
@@ -96,8 +117,8 @@ seed_catalog() {
   )
 
   log "Seeding ${#all_keys[@]} datasets (reusing those of the last run still in the catalog)..."
+  local key pair ds_val offer_val
   for key in "${all_keys[@]}"; do
-    local pair
     pair=$(reuse_dataset "$key")
     if [[ -n "$pair" ]]; then
       ok "$key - reused ds=${pair:0:30}..."
@@ -105,8 +126,14 @@ seed_catalog() {
       pair=$(make_dataset "tck-$key")
       ok "$key - created ds=${pair:0:30}..."
     fi
-    DS[$key]="${pair%% *}"
-    OFFER[$key]="${pair##* }"
+    ds_val="${pair%% *}"
+    offer_val="${pair##* }"
+    DS_TSV="${DS_TSV}${key}"$'\t'"${ds_val}"$'\n'
+    OFFER_TSV="${OFFER_TSV}${key}"$'\t'"${offer_val}"$'\n'
+    DS_KEEP="${DS_KEEP}${ds_val} "
+    if [[ "$key" == "CN0101" ]]; then
+      CN0101_DS="$ds_val"
+    fi
   done
 }
 
@@ -126,20 +153,20 @@ reuse_dataset() {
 prune_datasets() {
   [[ "${TCK_PRUNE:-0}" == "1" ]] || return 0
   log "Pruning TCK datasets left by earlier runs"
-  local keep cursor="" page ids id headers
-  keep=" ${DS[*]} "
-  ids=()
+  local cursor="" page id headers line
+  local ids=()
   headers=$(mktemp)
   while :; do
     page=$(curl_jh GET "$PROVIDER_URL/api/v1/catalog-agent/datasets?title=tck-&limit=100${cursor:+&cursor=$cursor}" "" "$headers") || break
-    # Titles are language maps; the listing filter already kept the tck-* ones.
-    ids+=($(echo "$page" | jq -r '.["@graph"][] | .["@id"]'))
-    cursor=$(grep -i '^x-next-cursor:' "$headers" | cut -d' ' -f2 | tr -d '\r')
+    while IFS= read -r line; do
+      [[ -n "$line" ]] && ids+=("$line")
+    done < <(echo "$page" | jq -r '.["@graph"][]? | .["@id"]')
+    cursor=$(grep -i '^x-next-cursor:' "$headers" | cut -d' ' -f2 | tr -d '\r' || true)
     [[ -n "$cursor" ]] || break
   done
   rm -f "$headers"
-  for id in "${ids[@]}"; do
-    [[ "$keep" == *" $id "* ]] && continue
+  for id in ${ids[@]+"${ids[@]}"}; do
+    [[ "$DS_KEEP" == *" $id "* ]] && continue
     if curl_j DELETE "$PROVIDER_URL/api/v1/catalog-agent/datasets/$id" >/dev/null 2>&1; then
       ok "pruned $id"
     else
@@ -162,8 +189,8 @@ make_dataset() {
     | jq -r '.["@id"]')
 
   curl_j POST "$PROVIDER_URL/api/v1/connector/instances" \
-    "$(jq -n --arg tn "$TPL_NAME" --arg tv "$TPL_VER" --arg di "$dist_id" --arg ctx "$CONNECTOR_CTX" \
-      '{"@context":$ctx,"@type":"ConnectorInstance","templateName":$tn,"templateVersion":$tv,"distributionId":$di,"metadata":{"description":"tck","ownerId":"tck"},"dryRun":false,"parameters":{"ACCESS_URL":"https://jsonplaceholder.typicode.com/posts","ACCESS_METHODS":["GET"],"ACCESS_HEADERS":{"Content-Type":"application/json"}}}')" \
+    "$(jq -n --arg tn "$TPL_NAME" --arg tv "$TPL_VER" --arg di "$dist_id" --arg ctx "$CONNECTOR_CTX" --arg url "$TCK_ACCESS_URL" \
+      '{"@context":$ctx,"@type":"ConnectorInstance","templateName":$tn,"templateVersion":$tv,"distributionId":$di,"metadata":{"description":"tck","ownerId":"tck"},"dryRun":false,"parameters":{"ACCESS_URL":$url,"ACCESS_METHODS":["GET"],"ACCESS_HEADERS":{"Content-Type":"application/json"}}}')" \
     >/dev/null
 
   offer_id=$(curl_j POST "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies" \
@@ -178,22 +205,26 @@ make_dataset() {
 seed_agreements() {
   log "Seeding agreements for TCK, with the TCK (TCK_PARTICIPANT) as the other party"
 
-  local anchor_ds="${DS[CN0101]}"
+  local anchor_ds="$CN0101_DS"
+  [[ -n "$anchor_ds" ]] || die "Missing CN0101 anchor dataset ID"
 
+  local key agr_id
   log "Creating 16 provider-role agreements (TP*) in the provider..."
   for key in TP0101 TP0102 TP0103 TP0104 TP0105 \
              TP0201 TP0202 TP0203 TP0204 TP0205 \
              TP0301 TP0302 TP0303 TP0304 TP0305 TP0306; do
-    AGR_PROV[$key]=$(make_agreement "$PROVIDER_URL" PROVIDER "$anchor_ds" "$PROVIDER_DID" "$TCK_PARTICIPANT")
-    ok "$key - ${AGR_PROV[$key]:0:40}..."
+    agr_id=$(make_agreement "$PROVIDER_URL" PROVIDER "$anchor_ds" "$PROVIDER_DID" "$TCK_PARTICIPANT")
+    AGR_PROV_TSV="${AGR_PROV_TSV}${key}"$'\t'"${agr_id}"$'\n'
+    ok "$key - ${agr_id:0:40}..."
   done
 
   log "Creating 16 consumer-role agreements (TPC*) in the consumer..."
   for key in TPC0101 TPC0102 TPC0103 TPC0104 TPC0105 \
              TPC0201 TPC0202 TPC0203 TPC0204 TPC0205 \
              TPC0301 TPC0302 TPC0303 TPC0304 TPC0305 TPC0306; do
-    AGR_CONS[$key]=$(make_agreement "$CONSUMER_URL" CONSUMER "$anchor_ds" "$TCK_PARTICIPANT" "$CONSUMER_DID")
-    ok "$key - ${AGR_CONS[$key]:0:40}..."
+    agr_id=$(make_agreement "$CONSUMER_URL" CONSUMER "$anchor_ds" "$TCK_PARTICIPANT" "$CONSUMER_DID")
+    AGR_CONS_TSV="${AGR_CONS_TSV}${key}"$'\t'"${agr_id}"$'\n'
+    ok "$key - ${agr_id:0:40}..."
   done
 }
 
@@ -254,22 +285,17 @@ main() {
   log "Writing mapping to $OUTPUT_MAPPING"
   mkdir -p "$(dirname "$OUTPUT_MAPPING")"
 
-  local DS_JSON OFFER_JSON AGR_PROV_JSON AGR_CONS_JSON
-
-  DS_JSON=$(for k in "${(@k)DS}"; do printf '%s\t%s\n' "$k" "${DS[$k]}"; done \
-    | jq -Rs 'split("\n")|map(select(length>0))|map(split("\t"))|map({(.[0]): .[1]})|add')
-  OFFER_JSON=$(for k in "${(@k)OFFER}"; do printf '%s\t%s\n' "$k" "${OFFER[$k]}"; done \
-    | jq -Rs 'split("\n")|map(select(length>0))|map(split("\t"))|map({(.[0]): .[1]})|add')
-  AGR_PROV_JSON=$(for k in "${(@k)AGR_PROV}"; do printf '%s\t%s\n' "$k" "${AGR_PROV[$k]}"; done \
-    | jq -Rs 'split("\n")|map(select(length>0))|map(split("\t"))|map({(.[0]): .[1]})|add')
-  AGR_CONS_JSON=$(for k in "${(@k)AGR_CONS}"; do printf '%s\t%s\n' "$k" "${AGR_CONS[$k]}"; done \
-    | jq -Rs 'split("\n")|map(select(length>0))|map(split("\t"))|map({(.[0]): .[1]})|add')
+  local ds_json offer_json agr_prov_json agr_cons_json
+  ds_json=$(tsv_to_json "$DS_TSV")
+  offer_json=$(tsv_to_json "$OFFER_TSV")
+  agr_prov_json=$(tsv_to_json "$AGR_PROV_TSV")
+  agr_cons_json=$(tsv_to_json "$AGR_CONS_TSV")
 
   jq -n \
-    --argjson ds    "$DS_JSON" \
-    --argjson offer "$OFFER_JSON" \
-    --argjson agr_p "$AGR_PROV_JSON" \
-    --argjson agr_c "$AGR_CONS_JSON" \
+    --argjson ds    "$ds_json" \
+    --argjson offer "$offer_json" \
+    --argjson agr_p "$agr_prov_json" \
+    --argjson agr_c "$agr_cons_json" \
     '{datasets: $ds, offers: $offer, provider_agreements: $agr_p, consumer_agreements: $agr_c}' \
     > "$OUTPUT_MAPPING"
 

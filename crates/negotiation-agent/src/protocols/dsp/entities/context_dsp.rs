@@ -32,6 +32,7 @@ use sha2::{Digest, Sha256};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_oauth::Owner;
 
+use crate::data::sea_orm::orm::offer::Model as OfferModel;
 use crate::protocols::dsp::entities::ack::NegotiationAck;
 use crate::protocols::dsp::entities::context_common::NegotiationProcessSlot;
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
@@ -62,9 +63,7 @@ impl NegotiationDspRaw {
         let (mut parts, body) = request.into_parts();
         let body = axum::body::to_bytes(body, Self::MAX_BODY_BYTES)
             .await
-            .map_err(|_| {
-                Errors::format(BadFormat::Received, "failed to read request body")
-            })?;
+            .map_err(|_| Errors::format(BadFormat::Received, "failed to read request body"))?;
         let supplied_idempotency_key = parts
             .headers
             .get("idempotency-key")
@@ -96,9 +95,8 @@ pub struct NegotiationDspParsed {
 
 impl NegotiationDspParsed {
     pub fn from_raw(raw: NegotiationDspRaw, route: NegotiationMessageType) -> Outcome<Self> {
-        let json = serde_json::from_slice(&raw.body).map_err(|e| {
-            Errors::format(BadFormat::Received, format!("body is not JSON: {e}"))
-        })?;
+        let json = serde_json::from_slice(&raw.body)
+            .map_err(|e| Errors::format(BadFormat::Received, format!("body is not JSON: {e}")))?;
         Ok(Self { raw, route, json })
     }
 }
@@ -229,6 +227,8 @@ pub struct NegotiationDspDomain {
     pub catalog_offer: Option<CatalogOffer>,
     /// The target of the offer that opened the process; the TCK names its tests by it.
     pub opening_target: Option<String>,
+    /// Most recent offer recorded in the negotiation, used to validate inbound agreements.
+    pub last_offer: Option<OfferModel>,
 }
 
 impl NegotiationDspDomain {

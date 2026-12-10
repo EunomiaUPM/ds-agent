@@ -33,29 +33,29 @@ use crate::setup::seeders::SelfParticipantOnboarder;
 use crate::workers::GrantExpiryWorker;
 use crate::SERVICE_NAME;
 use axum::Router;
-use ymir_module_loader::workers::BackgroundWorker;
+use common::config::live::AgentLive;
 use common::config::services::SsiAuthConfig;
 use common::config::types::traits::{GaiaConfigTrait, Oid4VpServiceTrait};
-use ymir_config::traits::CommonConfigTrait;
-use common::config::live::AgentLive;
 use common::config::types::Oid4VpService;
 use common::facades::AuthPorts;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_module::ServiceModuleTrait;
 use common::routes::auth::gate;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
+use ymir_config::traits::CommonConfigTrait;
 use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait, WalletConfigTrait};
 use ymir_config::types::{EventNodeIdentity, HostType};
 use ymir_core::errors::{Errors, Outcome};
-use ymir_issuer::{IssuerTrait, oid4vci_1_0};
+use ymir_crypto::dids::{DidService, DidServiceType};
+use ymir_issuer::{oid4vci_1_0, IssuerTrait};
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::workers::BackgroundWorker;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use ymir_vault::VaultService;
-use ymir_verifier::{VerifierTrait, oid4vp_1_0, oid4vp_draft20};
+use ymir_verifier::{oid4vp_1_0, oid4vp_draft20, VerifierTrait};
 use ymir_wallet_client::fafnir::{FafnirConfig, FafnirService};
-use ymir_wallet_client::{HasWallet, WalletTrait};
-use ymir_crypto::dids::{DidService, DidServiceType};
 use ymir_wallet_client::types::WalletInstance;
+use ymir_wallet_client::{HasWallet, WalletTrait};
 
 /// SSI auth agent as a module: wallet, gatekeeper, verifier and, optionally, issuer and Gaia-X.
 pub struct AuthModule {
@@ -87,7 +87,8 @@ impl AuthModule {
             vc_req_config = vc_req_config.with_live_class_id(live.view(|l| l.class_id.clone()));
             peer_connector_config =
                 peer_connector_config.with_live_class_id(live.view(|l| l.class_id.clone()));
-            gatekeeper_config = gatekeeper_config.with_live_vcs(live.view(|l| l.vcs_requested.clone()));
+            gatekeeper_config =
+                gatekeeper_config.with_live_vcs(live.view(|l| l.vcs_requested.clone()));
         }
         let core_config = Arc::new(config.clone());
 
@@ -126,7 +127,8 @@ impl AuthModule {
 
                 let mut attester = GaiaSelfAttester::new(gaia_config.clone(), arc_identity.clone());
                 if let Some(live) = live {
-                    attester = attester.with_live_legal_person(live.view(|l| l.legal_person.clone()));
+                    attester =
+                        attester.with_live_legal_person(live.view(|l| l.legal_person.clone()));
                 }
                 let gaia: Arc<dyn GaiaSelfAttesterTrait> = Arc::new(attester);
 
@@ -205,10 +207,7 @@ impl AuthModule {
     pub fn local_ports(&self) -> AuthPorts {
         AuthPorts {
             mates: Arc::new(MatesLocalFacade::new(self.core.clone())),
-            grants: Arc::new(GrantsLocalFacade::new(
-                self.core.clone(),
-                self.core.clone(),
-            )),
+            grants: Arc::new(GrantsLocalFacade::new(self.core.clone(), self.core.clone())),
             registry: Arc::new(RegistryLocalFacade::new(self.core.clone())),
         }
     }
@@ -234,11 +233,9 @@ impl ServiceModuleTrait for AuthModule {
     }
 
     fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
-        vec![
-            Box::new(GrantExpiryWorker::new(
-                self.core.clone(),
-                self.core.clone(),
-            )),
-        ]
+        vec![Box::new(GrantExpiryWorker::new(
+            self.core.clone(),
+            self.core.clone(),
+        ))]
     }
 }

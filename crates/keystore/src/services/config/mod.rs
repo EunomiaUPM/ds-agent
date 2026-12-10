@@ -15,10 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir_core::types::oauth::UserInfo;
 use common::config::ApplicationConfig;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::UserInfo;
 
+#[allow(clippy::module_inception)]
 pub mod config;
 
 #[async_trait::async_trait]

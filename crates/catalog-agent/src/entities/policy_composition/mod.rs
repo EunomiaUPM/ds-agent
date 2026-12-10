@@ -62,20 +62,29 @@ impl TemplateRef {
         let (id, version) = name
             .rsplit_once('@')
             .filter(|(id, version)| !id.is_empty() && !version.is_empty())
-            .ok_or_else(|| {
-                Errors::validation(format!("{path}: '{name}' must be 'id@version'"))
-            })?;
-        if let Some(stray) = object.keys().find(|k| !matches!(k.as_str(), REF | WITH) && !extra.contains(&k.as_str())) {
-            return Err(Errors::validation(format!("{path}: '{stray}' is not allowed beside {REF}")));
+            .ok_or_else(|| Errors::validation(format!("{path}: '{name}' must be 'id@version'")))?;
+        if let Some(stray) = object
+            .keys()
+            .find(|k| !matches!(k.as_str(), REF | WITH) && !extra.contains(&k.as_str()))
+        {
+            return Err(Errors::validation(format!(
+                "{path}: '{stray}' is not allowed beside {REF}"
+            )));
         }
         let with = match object.get(WITH) {
             None => HashMap::new(),
             Some(Value::Object(bindings)) => bindings.clone().into_iter().collect(),
             Some(_) => {
-                return Err(Errors::validation(format!("{path}: {WITH} must be an object")))
+                return Err(Errors::validation(format!(
+                    "{path}: {WITH} must be an object"
+                )))
             }
         };
-        Ok(Self { id: id.to_string(), version: version.to_string(), with })
+        Ok(Self {
+            id: id.to_string(),
+            version: version.to_string(),
+            with,
+        })
     }
 
     /// `id@version`.
@@ -113,7 +122,9 @@ pub struct TemplateLibrary {
 
 impl TemplateLibrary {
     pub fn new(templates: impl IntoIterator<Item = PolicyTemplateDto>) -> Self {
-        Self { templates: templates.into_iter().map(|t| (t.reference(), t)).collect() }
+        Self {
+            templates: templates.into_iter().map(|t| (t.reference(), t)).collect(),
+        }
     }
 
     pub fn insert(&mut self, template: PolicyTemplateDto) {
@@ -122,8 +133,11 @@ impl TemplateLibrary {
 
     /// Every version held, as `(id, version)`.
     pub fn keys(&self) -> Vec<(String, String)> {
-        let mut keys: Vec<(String, String)> =
-            self.templates.values().map(|t| (t.id.clone(), t.version.clone())).collect();
+        let mut keys: Vec<(String, String)> = self
+            .templates
+            .values()
+            .map(|t| (t.id.clone(), t.version.clone()))
+            .collect();
         keys.sort();
         keys
     }
@@ -135,7 +149,10 @@ impl TemplateLibrary {
     /// The referenced version; it fails as missing when the caller cannot see it either.
     pub fn get(&self, reference: &TemplateRef) -> Outcome<&PolicyTemplateDto> {
         self.templates.get(&reference.name()).ok_or_else(|| {
-            Errors::validation(format!("{} does not exist or is not visible", reference.name()))
+            Errors::validation(format!(
+                "{} does not exist or is not visible",
+                reference.name()
+            ))
         })
     }
 
@@ -148,8 +165,9 @@ impl TemplateLibrary {
             if !seen.insert(current.reference()) {
                 continue;
             }
-            let children = resolver::CompositionResolver::references(current.kind, &current.content)
-                .unwrap_or_default();
+            let children =
+                resolver::CompositionResolver::references(current.kind, &current.content)
+                    .unwrap_or_default();
             for (reference, _) in children {
                 if let Ok(child) = self.get(&reference) {
                     points.extend(child.control_points.iter().copied());
@@ -181,7 +199,10 @@ pub struct TemplatePreviewDto {
 impl TemplatePreviewDto {
     /// The parameter values as JSON.
     pub fn values(&self) -> HashMap<String, Value> {
-        self.parameters.iter().map(|(k, v)| (k.clone(), v.to_json())).collect()
+        self.parameters
+            .iter()
+            .map(|(k, v)| (k.clone(), v.to_json()))
+            .collect()
     }
 }
 
@@ -194,7 +215,10 @@ pub const INTO: &str = "into";
 #[derive(Debug, Clone, PartialEq)]
 pub enum OfferPart {
     /// A template version with its values; a constraint names the rule list it joins.
-    Template { reference: TemplateRef, into: Option<&'static str> },
+    Template {
+        reference: TemplateRef,
+        into: Option<&'static str>,
+    },
     /// An existing offer, copied as it is.
     Offer(urn::Urn),
     /// ODRL written by hand; it may hold references of its own.
@@ -215,9 +239,9 @@ impl OfferPart {
                         .into_iter()
                         .find(|l| list.as_str() == Some(l))
                         .ok_or_else(|| {
-                            Errors::validation(
-                                format!("{path}.{INTO} must be permission, prohibition or obligation"),
-                            )
+                            Errors::validation(format!(
+                                "{path}.{INTO} must be permission, prohibition or obligation"
+                            ))
                         })?,
                 ),
             };
@@ -230,7 +254,9 @@ impl OfferPart {
             let id = offer
                 .as_str()
                 .and_then(|s| s.parse::<urn::Urn>().ok())
-                .ok_or_else(|| Errors::validation(format!("{path}.{OFFER} must be an offer URN")))?;
+                .ok_or_else(|| {
+                    Errors::validation(format!("{path}.{OFFER} must be an offer URN"))
+                })?;
             return Ok(Self::Offer(id));
         }
         Ok(Self::Odrl(value.clone()))

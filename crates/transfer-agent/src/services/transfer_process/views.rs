@@ -16,8 +16,6 @@
  */
 
 use crate::entities::ids::TransferProcessId;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use crate::entities::protocol::{
     CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata,
     TransferCorrelation, TransferRole,
@@ -27,6 +25,8 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value as Json;
 use std::collections::HashMap;
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,10 +48,7 @@ pub struct TransferProcessView {
 }
 
 impl TransferProcessView {
-    pub fn assemble(
-        process: TransferProcess,
-        extra_identifiers: HashMap<String, String>,
-    ) -> Self {
+    pub fn assemble(process: TransferProcess, extra_identifiers: HashMap<String, String>) -> Self {
         let mut correlation = process.correlation().clone();
         correlation.identifiers.extend(extra_identifiers);
         if correlation.consumer_pid.is_none() {

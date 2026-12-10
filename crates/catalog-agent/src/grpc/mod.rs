@@ -30,7 +30,8 @@ pub mod api {
     }
 
     /// Encoded descriptors for the reflection service.
-    pub const FILE_DESCRIPTOR_SET: &[u8] = tonic::include_file_descriptor_set!("catalog_descriptor");
+    pub const FILE_DESCRIPTOR_SET: &[u8] =
+        tonic::include_file_descriptor_set!("catalog_descriptor");
 }
 
 use serde::Serialize;

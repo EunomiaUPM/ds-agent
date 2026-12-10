@@ -22,15 +22,22 @@ use std::sync::Arc;
 use common::config::services::traits::TransferConfigTrait;
 use common::config::services::TransferConfig;
 use connector::{ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
+use keystore::{ParameterStore, SecretStore};
 use ymir_module_loader::root_context::RootContext;
 
 use crate::signals::DataplaneSignalSender;
 
-/// Ports the dataplane consumes; today the connector instances and optional control-plane signals.
+pub type SharedKeystoreStores = (
+    Arc<dyn ParameterStore<serde_json::Value>>,
+    Arc<dyn SecretStore>,
+);
+
+/// Ports the dataplane consumes: connector instances, control-plane signals, and optional shared keystore stores.
 #[derive(Clone)]
 pub struct DataplanePorts {
     pub connector: Arc<dyn ConnectorInstanceFacadeTrait>,
     pub signals: DataplaneSignalSender,
+    pub keystore_stores: Option<SharedKeystoreStores>,
 }
 
 impl DataplanePorts {
@@ -39,6 +46,7 @@ impl DataplanePorts {
         Self {
             connector: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),
             signals: DataplaneSignalSender::noop(),
+            keystore_stores: None,
         }
     }
 
@@ -47,12 +55,19 @@ impl DataplanePorts {
         Self {
             connector,
             signals: DataplaneSignalSender::noop(),
+            keystore_stores: None,
         }
     }
 
     /// Attaches a control-plane signal sender (`Completed` / `Failed`).
     pub fn with_signals(mut self, signals: DataplaneSignalSender) -> Self {
         self.signals = signals;
+        self
+    }
+
+    /// Reuses already constructed keystore stores instead of instantiating duplicate repositories.
+    pub fn with_keystore_stores(mut self, stores: SharedKeystoreStores) -> Self {
+        self.keystore_stores = Some(stores);
         self
     }
 }

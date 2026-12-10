@@ -27,8 +27,8 @@ use axum::{Json, Router};
 use common::rdf::RdfMessage;
 use common::routes::catalog as routes;
 use serde_json::Value;
-use ymir_oauth::OauthHttpMiddleware;
 use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::OauthHttpMiddleware;
 
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_rpc::EunomiaCatalog;
@@ -48,30 +48,55 @@ impl RpcRouter {
     pub fn router(self) -> Router {
         let validator = self.ctx.app.oauth_validator.clone();
         Router::new()
-            .route(routes::rpc::SETUP_CATALOG_REQUEST, post(Self::handle_catalog_request))
-            .route(routes::rpc::SETUP_DATASET_REQUEST, post(Self::handle_dataset_request))
-            .route_layer(axum::middleware::from_fn_with_state(validator, OauthHttpMiddleware::run))
+            .route(
+                routes::rpc::SETUP_CATALOG_REQUEST,
+                post(Self::handle_catalog_request),
+            )
+            .route(
+                routes::rpc::SETUP_DATASET_REQUEST,
+                post(Self::handle_dataset_request),
+            )
+            .route_layer(axum::middleware::from_fn_with_state(
+                validator,
+                OauthHttpMiddleware::run,
+            ))
             .with_state(self)
     }
 
-    async fn handle_catalog_request(State(state): State<Self>, user: UserInfo, Json(body): Json<Value>) -> Response {
-        let request =
-            match RdfMessage::<EunomiaCatalog>::read_as(&CatalogDspMessageType::CatalogRequestMessage, body).await {
-                Ok(request) => request,
-                Err(e) => return e.into_response(),
-            };
+    async fn handle_catalog_request(
+        State(state): State<Self>,
+        user: UserInfo,
+        Json(body): Json<Value>,
+    ) -> Response {
+        let request = match RdfMessage::<EunomiaCatalog>::read_as(
+            &CatalogDspMessageType::CatalogRequestMessage,
+            body,
+        )
+        .await
+        {
+            Ok(request) => request,
+            Err(e) => return e.into_response(),
+        };
         match state.ctx.rpc.request_catalog(&user, &request).await {
             Ok(result) => (StatusCode::OK, Json(result)).into_response(),
             Err(e) => e.into_response(),
         }
     }
 
-    async fn handle_dataset_request(State(state): State<Self>, user: UserInfo, Json(body): Json<Value>) -> Response {
-        let request =
-            match RdfMessage::<EunomiaCatalog>::read_as(&CatalogDspMessageType::DatasetRequestMessage, body).await {
-                Ok(request) => request,
-                Err(e) => return e.into_response(),
-            };
+    async fn handle_dataset_request(
+        State(state): State<Self>,
+        user: UserInfo,
+        Json(body): Json<Value>,
+    ) -> Response {
+        let request = match RdfMessage::<EunomiaCatalog>::read_as(
+            &CatalogDspMessageType::DatasetRequestMessage,
+            body,
+        )
+        .await
+        {
+            Ok(request) => request,
+            Err(e) => return e.into_response(),
+        };
         match state.ctx.rpc.request_dataset(&user, &request).await {
             Ok(result) => (StatusCode::OK, Json(result)).into_response(),
             Err(e) => e.into_response(),

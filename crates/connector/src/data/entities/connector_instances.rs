@@ -16,13 +16,13 @@
  */
 
 use sea_orm::entity::prelude::*;
-use ymir_oauth::Owner;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use sea_orm::ActiveValue;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use urn::{Urn, UrnBuilder};
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 /// `connector_instances` row: a template bound to concrete parameters, owned by who set it up.
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Deserialize, Serialize)]

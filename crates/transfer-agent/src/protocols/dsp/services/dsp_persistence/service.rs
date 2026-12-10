@@ -19,18 +19,19 @@
 
 use std::sync::Arc;
 
+use common::db::ScopedContextTrait;
 use common::dsp_common::persistence::{DspPersistenceTrait, INITIAL_STATE};
-use ymir_oauth::OwnerScope;
-use ymir_core::types::oauth::UserInfo;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::OwnerScope;
 
 use crate::entities::commands::{
     EditTransferProcessCommand, NewTransferMessageCommand, NewTransferProcessCommand,
 };
 use crate::entities::protocol::{
-    ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata, TransferRole, CONSUMER_PID_KEY,
-    PROVIDER_PID_KEY,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolMessageType, ProtocolState,
+    StateMetadata, TransferRole,
 };
 use crate::entities::transfer_message::Direction;
 use crate::entities::transfer_process::TransferProcess;
@@ -63,7 +64,8 @@ impl TransferDspPersistence {
         user: &UserInfo,
         cmd: &NewTransferProcessCommand,
     ) -> Outcome<TransferProcess> {
-        self.ctx.processes().create(user, cmd).await?;
+        let user = user.clone();
+        let cmd = cmd.clone();
         let key = match cmd.role {
             TransferRole::Provider => PROVIDER_PID_KEY,
             _ => CONSUMER_PID_KEY,
@@ -72,15 +74,22 @@ impl TransferDspPersistence {
             .identifiers
             .as_ref()
             .and_then(|ids| ids.get(key))
+            .cloned()
             .ok_or_else(|| Errors::crazy("a new transfer process needs our pid"))?;
-        self.reload(pid).await
+        self.ctx
+            .atomically(|ctx| async move {
+                let scoped = Self::new(ctx);
+                scoped.ctx.processes().create(&user, &cmd).await?;
+                scoped.reload(&pid).await
+            })
+            .await
     }
 
     /// The process stored under our own `id`, whoever owns it.
     pub async fn process_by_id(&self, id: &str) -> Outcome<Option<TransferProcess>> {
-        let urn = id.parse::<Urn>().map_err(|_| {
-            Errors::format(BadFormat::Received, format!("not a process id: {id}"))
-        })?;
+        let urn = id
+            .parse::<Urn>()
+            .map_err(|_| Errors::format(BadFormat::Received, format!("not a process id: {id}")))?;
         self.ctx
             .repos
             .transfer_process_repo()
@@ -90,11 +99,9 @@ impl TransferDspPersistence {
 
     /// The process again after a write.
     async fn reload(&self, pid: &str) -> Outcome<TransferProcess> {
-        self.hydrate_process(pid).await?.ok_or_else(|| {
-            Errors::crazy(
-                format!("transfer process {pid} vanished after a write"),
-            )
-        })
+        self.hydrate_process(pid)
+            .await?
+            .ok_or_else(|| Errors::crazy(format!("transfer process {pid} vanished after a write")))
     }
 
     /// The pid this connector minted for the process.
@@ -175,14 +182,22 @@ impl DspPersistenceTrait for TransferDspPersistence {
             properties: None,
             error_details: None,
         };
+        let process_id = process.id().as_urn().clone();
+        let own_pid = Self::own_pid(process)?;
+        let message = change.message;
         self.ctx
-            .processes()
-            .edit(&Self::actor(), process.id().as_urn(), &edit)
-            .await?;
-        let updated = self.reload(&Self::own_pid(process)?).await?;
-        self.write_message(&updated, change.message, from, to)
-            .await?;
-        Ok(updated)
+            .atomically(|ctx| async move {
+                let scoped = Self::new(ctx);
+                scoped
+                    .ctx
+                    .processes()
+                    .edit(&Self::actor(), &process_id, &edit)
+                    .await?;
+                let updated = scoped.reload(&own_pid).await?;
+                scoped.write_message(&updated, message, from, to).await?;
+                Ok(updated)
+            })
+            .await
     }
 
     async fn record_message(
@@ -197,6 +212,13 @@ impl DspPersistenceTrait for TransferDspPersistence {
                 .into(),
         );
         let to = ProtocolState(message.to.to_string().into());
-        self.write_message(process, message.message, from, to).await
+        let process = process.clone();
+        let record = message.message;
+        self.ctx
+            .atomically(|ctx| async move {
+                let scoped = Self::new(ctx);
+                scoped.write_message(&process, record, from, to).await
+            })
+            .await
     }
 }

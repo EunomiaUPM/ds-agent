@@ -21,10 +21,10 @@ use crate::data::sea_orm::orm::negotiation_process::{
     EditNegotiationProcessModel, NewNegotiationProcessModel,
 };
 use serde::{Deserialize, Serialize};
-use ymir_oauth::Owner;
-use ymir_core::types::participants::Visibility;
 use std::collections::HashMap;
 use urn::Urn;
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 /// How a negotiation is matched with its peer: identifiers, pids, peer and callback.
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]

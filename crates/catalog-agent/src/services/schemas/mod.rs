@@ -22,8 +22,8 @@ pub mod views;
 
 use serde_json::Value;
 use ymir_core::errors::Outcome;
-use ymir_data::paginated_spec::{Page, Paginated, Sort};
 use ymir_core::types::oauth::UserInfo;
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
 
 use crate::entities::filters::SchemaFilter;
 use crate::entities::schemas::{
@@ -62,7 +62,11 @@ pub trait SchemaServiceTrait: Send + Sync {
     fn infer(&self, input: &InferSchemaDto) -> Outcome<Value>;
     fn validate(&self, input: &ValidateSchemaDto) -> Outcome<SchemaValidationView>;
     /// Fetches an external URL and says whether it holds a JSON Schema.
-    async fn check_url(&self, input: &CheckSchemaUrlDto) -> Outcome<SchemaUrlCheckView>;
+    async fn check_url(
+        &self,
+        user: &UserInfo,
+        input: &CheckSchemaUrlDto,
+    ) -> Outcome<SchemaUrlCheckView>;
     /// A version as anyone dereferences it, `$id` set to its URL; only one a published resource uses.
     async fn published(&self, id: &str, version: i32) -> Outcome<Value>;
     /// Like `published`, the newest such version when none is given, with its URL; none otherwise.

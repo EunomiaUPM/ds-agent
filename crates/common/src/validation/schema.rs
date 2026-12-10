@@ -61,10 +61,7 @@ impl SchemaRule {
     }
 
     fn invalid(reason: String) -> Errors {
-        Errors::format(
-            BadFormat::Unknown,
-            format!("invalid JSON Schema: {reason}"),
-        )
+        Errors::format(BadFormat::Unknown, format!("invalid JSON Schema: {reason}"))
     }
 }
 

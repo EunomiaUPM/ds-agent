@@ -23,10 +23,10 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use common::facades::grants_facade::VerifiedPeer;
-use ymir_data::entities::received::grant;
 use ymir_core::errors::Outcome;
-use ymir_gnap::grant_request::access::ResourceAccess;
 use ymir_core::utils::require_field;
+use ymir_data::entities::received::grant;
+use ymir_gnap::grant_request::access::ResourceAccess;
 
 /// Cached authorization snapshot for an approved bearer token hash.
 #[derive(Clone)]
@@ -81,7 +81,10 @@ impl TokenAuthCache {
         self.read_valid(token_hash).map(|entry| entry.peer)
     }
 
-    pub fn get_authorized(&self, token_hash: &str) -> Option<(String, VerifiedPeer, Vec<ResourceAccess>)> {
+    pub fn get_authorized(
+        &self,
+        token_hash: &str,
+    ) -> Option<(String, VerifiedPeer, Vec<ResourceAccess>)> {
         let entry = self.read_valid(token_hash)?;
         let granted = entry.granted?;
         Some((entry.grant_id, entry.peer, granted))
@@ -146,13 +149,18 @@ impl TokenAuthCache {
                 state.by_hash.retain(|_, v| {
                     v.cached_at.elapsed() < ttl && v.token_expires_at.is_none_or(|exp| exp > now)
                 });
-                state.grant_to_hash.retain(|_, h| state.by_hash.contains_key(h));
+                state
+                    .grant_to_hash
+                    .retain(|_, h| state.by_hash.contains_key(h));
                 if guard.by_hash.len() >= Self::MAX_ENTRIES {
                     guard.by_hash.clear();
                     guard.grant_to_hash.clear();
                 }
             }
-            if let Some(old_hash) = guard.grant_to_hash.insert(grant_id.clone(), token_hash.clone()) {
+            if let Some(old_hash) = guard
+                .grant_to_hash
+                .insert(grant_id.clone(), token_hash.clone())
+            {
                 if old_hash != token_hash {
                     guard.by_hash.remove(&old_hash);
                 }

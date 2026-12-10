@@ -27,10 +27,10 @@ use crate::services::offer::views::OfferView;
 use serde_json::Value as Json;
 use tonic::Status;
 use ymir_data::batch_requests::BatchRequests;
+use ymir_data::paginated_spec::Paginated;
 use ymir_http::grpc::{
     JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoField, ProtoFieldList,
 };
-use ymir_data::paginated_spec::Paginated;
 
 impl TryFrom<ListOffersRequest> for ListParams<OfferFilter> {
     type Error = Status;

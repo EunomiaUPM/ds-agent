@@ -6,7 +6,6 @@ import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react
 import { toast } from "sonner";
 import { GeneralErrorComponent, ThemeContextProvider } from "@eunomia/ui";
 import { routeTree } from "./routeTree.gen";
-import { AuthContextProvider } from "shared/src/context/AuthContext.tsx";
 import {
   GlobalInfoContextProvider,
   GlobalInfoContext,
@@ -42,11 +41,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <ThemeContextProvider>
     <GlobalInfoContextProvider>
       <QueryClientProvider client={queryClient}>
-        <AuthContextProvider>
-          <SSIAuthContextProvider>
-            <App />
-          </SSIAuthContextProvider>
-        </AuthContextProvider>
+        <SSIAuthContextProvider>
+          <App />
+        </SSIAuthContextProvider>
       </QueryClientProvider>
     </GlobalInfoContextProvider>
   </ThemeContextProvider>,

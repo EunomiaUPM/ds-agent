@@ -19,22 +19,22 @@
 
 use crate::entities::filters::OfferFilter;
 use crate::entities::offer::NewOfferDto;
-use crate::setup::context::AppContext;
 use crate::services::offer::OfferServiceTrait;
 use crate::services::offer::views::OfferView;
+use crate::setup::context::AppContext;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::http_tracing::ExtractedHeaders;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Paginated, QuerySpec, Sort};
+use common::routes::negotiation as routes;
 use std::sync::Arc;
 use ymir_core::errors::AppResult;
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::batch_requests::BatchRequests;
+use ymir_data::query::{Paginated, QuerySpec, Sort};
 use ymir_http::extract::{extract_path_urn, extract_payload};
-use common::routes::negotiation as routes;
+use ymir_http::http_tracing::ExtractedHeaders;
 
 pub type OfferQuery = QuerySpec<OfferFilter, Sort>;
 
@@ -56,15 +56,24 @@ impl NegotiationAgentOffersRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::entity::ROOT, get(Self::handle_get_all).post(Self::handle_create))
+            .route(
+                routes::entity::ROOT,
+                get(Self::handle_get_all).post(Self::handle_create),
+            )
             .route(routes::entity::BATCH, post(Self::handle_batch))
             .route(
                 routes::entity::BY_ID,
                 get(Self::handle_get_one).delete(Self::handle_delete),
             )
             .route(routes::entity::BY_PROCESS, get(Self::handle_get_by_process))
-            .route(routes::offers::LAST_BY_PROCESS, get(Self::handle_get_last_by_process))
-            .route(routes::offers::BY_OFFER_ID, get(Self::handle_get_by_offer_id))
+            .route(
+                routes::offers::LAST_BY_PROCESS,
+                get(Self::handle_get_last_by_process),
+            )
+            .route(
+                routes::offers::BY_OFFER_ID,
+                get(Self::handle_get_by_offer_id),
+            )
             .with_state(self)
     }
 
@@ -75,7 +84,11 @@ impl NegotiationAgentOffersRouter {
         Query(q): Query<OfferQuery>,
     ) -> AppResult<(HeaderMap, Json<Paginated<OfferView>>)> {
         let (filter, page, sort) = q.into_domain();
-        let result = state.ctx.offers().get_all(&user, &filter, &page, &sort).await?;
+        let result = state
+            .ctx
+            .offers()
+            .get_all(&user, &filter, &page, &sort)
+            .await?;
         let response_headers = headers.response_headers_paged(result.total);
         Ok((response_headers, Json(result)))
     }
@@ -90,7 +103,11 @@ impl NegotiationAgentOffersRouter {
         let process_urn = extract_path_urn(&process_id)?;
         let (mut filter, page, sort) = q.into_domain();
         filter.process_id = Some(process_urn.to_string());
-        let result = state.ctx.offers().get_all(&user, &filter, &page, &sort).await?;
+        let result = state
+            .ctx
+            .offers()
+            .get_all(&user, &filter, &page, &sort)
+            .await?;
         let response_headers = headers.response_headers_paged(result.total);
         Ok((response_headers, Json(result)))
     }
@@ -102,7 +119,11 @@ impl NegotiationAgentOffersRouter {
         Path(process_id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<OfferView>)> {
         let process_urn = extract_path_urn(&process_id)?;
-        let view = state.ctx.offers().get_last_by_process(&user, &process_urn).await?;
+        let view = state
+            .ctx
+            .offers()
+            .get_last_by_process(&user, &process_urn)
+            .await?;
         Ok((headers.response_headers(), Json(view)))
     }
 
@@ -115,7 +136,11 @@ impl NegotiationAgentOffersRouter {
     ) -> AppResult<(HeaderMap, Json<Paginated<OfferView>>)> {
         let (mut filter, page, sort) = q.into_domain();
         filter.offer_id = Some(offer_id);
-        let result = state.ctx.offers().get_all(&user, &filter, &page, &sort).await?;
+        let result = state
+            .ctx
+            .offers()
+            .get_all(&user, &filter, &page, &sort)
+            .await?;
         let response_headers = headers.response_headers_paged(result.total);
         Ok((response_headers, Json(result)))
     }

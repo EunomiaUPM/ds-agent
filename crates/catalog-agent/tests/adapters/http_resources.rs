@@ -27,16 +27,22 @@ use catalog_agent::services::doctor::views::DoctorReport;
 use catalog_agent::services::doctor::MockDoctorServiceTrait;
 use catalog_agent::services::resources::MockResourceServiceTrait;
 use common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
-use ymir_data::paginated_spec::Paginated;
 use common::test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 use ymir_core::types::participants::Visibility;
+use ymir_data::paginated_spec::Paginated;
 
 use crate::support::builders::{dataset, id};
 use crate::support::context::TestContext;
 
-async fn send(router: axum::Router, method: &str, uri: &str, headers: &[(&str, &str)], body: Option<Value>) -> Response {
+async fn send(
+    router: axum::Router,
+    method: &str,
+    uri: &str,
+    headers: &[(&str, &str)],
+    body: Option<Value>,
+) -> Response {
     let mut request = Request::builder().method(method).uri(uri);
     for (name, value) in headers {
         request = request.header(*name, *value);
@@ -54,7 +60,9 @@ async fn send(router: axum::Router, method: &str, uri: &str, headers: &[(&str, &
 }
 
 async fn json(response: Response) -> Value {
-    let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+    let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
     serde_json::from_slice(&bytes).unwrap()
 }
 
@@ -65,7 +73,10 @@ async fn create_answers_the_document_and_its_metadata() {
     service
         .expect_create_document()
         .withf(|_, kind, body, visibility, main| {
-            *kind == ResourceKind::Dataset && body["title"]["en"] == "Readings" && *visibility == Some(Visibility::Public) && !main
+            *kind == ResourceKind::Dataset
+                && body["title"]["en"] == "Readings"
+                && *visibility == Some(Visibility::Public)
+                && !main
         })
         .returning(|_, _, _, _, _| Ok(dataset(3, 1)));
     let ctx = TestContext::new().resources(service).build();
@@ -96,8 +107,16 @@ async fn list_is_a_graph_with_paging_headers() {
     let mut service = MockResourceServiceTrait::new();
     service
         .expect_list()
-        .withf(|_, filter, _, _| filter.kind == Some(ResourceKind::Dataset) && filter.title.as_deref() == Some("read"))
-        .returning(|_, _, _, _| Ok(Paginated::new(vec![dataset(3, 1)], Some("next".into()), Some(9))));
+        .withf(|_, filter, _, _| {
+            filter.kind == Some(ResourceKind::Dataset) && filter.title.as_deref() == Some("read")
+        })
+        .returning(|_, _, _, _| {
+            Ok(Paginated::new(
+                vec![dataset(3, 1)],
+                Some("next".into()),
+                Some(9),
+            ))
+        });
     let ctx = TestContext::new().resources(service).build();
     let router = ResourceRouter::new(ctx, ResourceKind::Dataset).router();
 
@@ -135,10 +154,19 @@ async fn if_match_is_the_expected_version() {
 /// A visibility header that names no visibility is a bad request.
 #[tokio::test]
 async fn unknown_visibility_is_refused() {
-    let ctx = TestContext::new().resources(MockResourceServiceTrait::new()).build();
+    let ctx = TestContext::new()
+        .resources(MockResourceServiceTrait::new())
+        .build();
     let router = ResourceRouter::new(ctx, ResourceKind::Dataset).router();
 
-    let response = send(router, "POST", "/", &[("eunomia-visibility", "Secret")], Some(json!({}))).await;
+    let response = send(
+        router,
+        "POST",
+        "/",
+        &[("eunomia-visibility", "Secret")],
+        Some(json!({})),
+    )
+    .await;
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
@@ -149,7 +177,9 @@ async fn doctor_route_answers_the_report() {
     let mut doctor = MockDoctorServiceTrait::new();
     doctor
         .expect_diagnose()
-        .withf(|_, kind, _, profile, deep| *kind == ResourceKind::Dataset && profile.as_deref() == Some("dcat-ap") && *deep)
+        .withf(|_, kind, _, profile, deep| {
+            *kind == ResourceKind::Dataset && profile.as_deref() == Some("dcat-ap") && *deep
+        })
         .returning(|_, _, id, _, _| {
             Ok(DoctorReport {
                 resource: id.to_string(),
@@ -161,10 +191,23 @@ async fn doctor_route_answers_the_report() {
     let ctx = TestContext::new().doctor(doctor).build();
     let router = ResourceRouter::new(ctx, ResourceKind::Dataset).router();
 
-    let response = send(router, "GET", &format!("/{}/doctor?profile=dcat-ap&deep=true", id(ResourceKind::Dataset, 3)), &[], None).await;
+    let response = send(
+        router,
+        "GET",
+        &format!(
+            "/{}/doctor?profile=dcat-ap&deep=true",
+            id(ResourceKind::Dataset, 3)
+        ),
+        &[],
+        None,
+    )
+    .await;
 
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(json(response).await["resource"], id(ResourceKind::Dataset, 3));
+    assert_eq!(
+        json(response).await["resource"],
+        id(ResourceKind::Dataset, 3)
+    );
 }
 
 /// Only catalogs and data services have a main route; distributions answer by dataset and format.
@@ -177,7 +220,14 @@ async fn kind_specific_routes() {
         .returning(|_, _, _| Ok(crate::support::builders::distribution(4, 3, 2, "http+pull")));
     let ctx = TestContext::new().resources(service).build();
 
-    let main = send(ResourceRouter::new(ctx.clone(), ResourceKind::Dataset).router(), "GET", "/main", &[], None).await;
+    let main = send(
+        ResourceRouter::new(ctx.clone(), ResourceKind::Dataset).router(),
+        "GET",
+        "/main",
+        &[],
+        None,
+    )
+    .await;
     let by_format = send(
         ResourceRouter::new(ctx, ResourceKind::Distribution).router(),
         "GET",

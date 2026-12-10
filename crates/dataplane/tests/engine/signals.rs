@@ -55,8 +55,8 @@ use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 use urn::Urn;
-use ymir_oauth::Owner;
 use ymir_core::types::oauth::UserInfo;
+use ymir_oauth::Owner;
 
 const DP_ID: &str = "urn:dataplane-transfer:sig-1";
 const TP_ID: &str = "urn:transfer-process:sig-tp-1";
@@ -65,22 +65,20 @@ fn mock_repo() -> Arc<MockDataplaneRepoTrait> {
     let mut repo = MockDataplaneRepoTrait::new();
     repo.expect_get_transfer_events_repo().returning(|| {
         let mut events_repo = MockTransferEventRepo::new();
-        events_repo
-            .expect_create_transfer_event()
-            .returning(|ev| {
-                Ok(transfer_event::Model {
-                    id: "urn:transfer-event:1".to_string(),
-                    user_id: ev.owner.user_id.clone(),
-                    user_role: ev.owner.role.clone(),
-                    visibility: ev.owner.visibility.clone(),
-                    transfer_id: ev.transfer_id.clone(),
-                    level: ev.level.clone(),
-                    component: ev.component.clone(),
-                    message: ev.message.clone(),
-                    data: ev.data.clone(),
-                    created_at: chrono::Utc::now().into(),
-                })
-            });
+        events_repo.expect_create_transfer_event().returning(|ev| {
+            Ok(transfer_event::Model {
+                id: "urn:transfer-event:1".to_string(),
+                user_id: ev.owner.user_id.clone(),
+                user_role: ev.owner.role.clone(),
+                visibility: ev.owner.visibility.clone(),
+                transfer_id: ev.transfer_id.clone(),
+                level: ev.level.clone(),
+                component: ev.component.clone(),
+                message: ev.message.clone(),
+                data: ev.data.clone(),
+                created_at: chrono::Utc::now().into(),
+            })
+        });
         Arc::new(events_repo)
     });
     Arc::new(repo)
@@ -137,24 +135,20 @@ fn transfer_dto(
 async fn spawn_scripted_upstream(
     statuses: Vec<(StatusCode, &'static str)>,
 ) -> (String, Arc<AtomicUsize>) {
+    type ScriptedState = (Arc<AtomicUsize>, Arc<Vec<(StatusCode, &'static str)>>);
     let hits = Arc::new(AtomicUsize::new(0));
     let scripted = Arc::new(statuses);
     let app = Router::new()
         .route(
             "/data",
-            any(
-                |State((hits, scripted)): State<(
-                    Arc<AtomicUsize>,
-                    Arc<Vec<(StatusCode, &'static str)>>,
-                )>| async move {
-                    let idx = hits.fetch_add(1, Ordering::SeqCst);
-                    let &(status, body) = scripted
-                        .get(idx)
-                        .or_else(|| scripted.last())
-                        .unwrap_or(&(StatusCode::OK, "ok"));
-                    (status, body)
-                },
-            ),
+            any(|State((hits, scripted)): State<ScriptedState>| async move {
+                let idx = hits.fetch_add(1, Ordering::SeqCst);
+                let &(status, body) = scripted
+                    .get(idx)
+                    .or_else(|| scripted.last())
+                    .unwrap_or(&(StatusCode::OK, "ok"));
+                (status, body)
+            }),
         )
         .with_state((hits.clone(), scripted));
 
@@ -168,7 +162,8 @@ async fn spawn_scripted_upstream(
 
 #[tokio::test]
 async fn provider_pull_finite_emits_completed_on_eof_and_blocks_second_call_with_410() {
-    let (upstream_url, hits) = spawn_scripted_upstream(vec![(StatusCode::OK, "payload-bytes")]).await;
+    let (upstream_url, hits) =
+        spawn_scripted_upstream(vec![(StatusCode::OK, "payload-bytes")]).await;
     let dto = transfer_dto(
         TransferRole::Provider,
         InteractionMode::Pull,
@@ -177,8 +172,7 @@ async fn provider_pull_finite_emits_completed_on_eof_and_blocks_second_call_with
         0,
     );
     let mut svc = MockDataplaneTransferServiceTrait::new();
-    svc.expect_get_one()
-        .returning(move |_, _| Ok(dto.clone()));
+    svc.expect_get_one().returning(move |_, _| Ok(dto.clone()));
 
     let (tx, mut rx) = DataplaneSignalSender::open(8);
     let router = HttpDataProxy::new(Arc::new(svc), mock_repo())
@@ -189,7 +183,12 @@ async fn provider_pull_finite_emits_completed_on_eof_and_blocks_second_call_with
     // Unauthenticated callers must get 401/403, never emit Failed, and never burn the finite slot.
     let unauth_res = router
         .clone()
-        .oneshot(Request::builder().uri(format!("/{DP_ID}")).body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{DP_ID}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     assert_eq!(unauth_res.status(), StatusCode::UNAUTHORIZED);
@@ -248,8 +247,7 @@ async fn provider_push_finite_emits_completed_on_2xx_and_blocks_duplicate_push()
         0,
     );
     let mut svc = MockDataplaneTransferServiceTrait::new();
-    svc.expect_get_one()
-        .returning(move |_, _| Ok(dto.clone()));
+    svc.expect_get_one().returning(move |_, _| Ok(dto.clone()));
 
     let (tx, mut rx) = DataplaneSignalSender::open(8);
     let router = HttpDataProxy::new(Arc::new(svc), mock_repo())
@@ -310,8 +308,7 @@ async fn transient_5xx_respects_max_retries_and_resets_after_200_ok() {
         2, // tolerates 2 consecutive transient errors; fails on the 3rd consecutive one
     );
     let mut svc = MockDataplaneTransferServiceTrait::new();
-    svc.expect_get_one()
-        .returning(move |_, _| Ok(dto.clone()));
+    svc.expect_get_one().returning(move |_, _| Ok(dto.clone()));
 
     let (tx, mut rx) = DataplaneSignalSender::open(8);
     let router = HttpDataProxy::new(Arc::new(svc), mock_repo())
@@ -351,7 +348,10 @@ async fn transient_5xx_respects_max_retries_and_resets_after_200_ok() {
     assert!(rx.try_recv().is_err());
     assert_eq!(call().await, StatusCode::BAD_GATEWAY);
 
-    match rx.try_recv().expect("Failed signal after exceeding maxRetries") {
+    match rx
+        .try_recv()
+        .expect("Failed signal after exceeding maxRetries")
+    {
         DataplaneSignal::Failed {
             transfer_process_id,
             code,
@@ -380,8 +380,7 @@ async fn infinite_pull_functional_404_never_fails_but_backend_401_fails_immediat
         5, // even with maxRetries=5, 401 from provider's own backend is permanent
     );
     let mut svc = MockDataplaneTransferServiceTrait::new();
-    svc.expect_get_one()
-        .returning(move |_, _| Ok(dto.clone()));
+    svc.expect_get_one().returning(move |_, _| Ok(dto.clone()));
 
     let (tx, mut rx) = DataplaneSignalSender::open(8);
     let router = HttpDataProxy::new(Arc::new(svc), mock_repo())
@@ -563,7 +562,9 @@ async fn subscribe_hook_failure_emits_failed_and_termination_is_idempotent() {
 
     // SetSubscribing fails against dead webhook -> emits Failed and terminates dataplane!
     let err = mgr
-        .execute_command(DataplaneCommand::SetSubscribing(DataplaneContinuation::new(tp_urn.clone())))
+        .execute_command(DataplaneCommand::SetSubscribing(
+            DataplaneContinuation::new(tp_urn.clone()),
+        ))
         .await;
     assert!(err.is_err());
 
@@ -598,7 +599,9 @@ async fn subscribe_hook_failure_emits_failed_and_termination_is_idempotent() {
     );
 
     // Subsequent SetTerminating (e.g. from control-plane on_terminate_post) is an idempotent no-op!
-    mgr.execute_command(DataplaneCommand::SetTerminating(DataplaneContinuation::new(tp_urn)))
+    mgr.execute_command(DataplaneCommand::SetTerminating(
+        DataplaneContinuation::new(tp_urn),
+    ))
     .await
     .unwrap();
     assert_eq!(edits_after_terminated.load(Ordering::SeqCst), 0);

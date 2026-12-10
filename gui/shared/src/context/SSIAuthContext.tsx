@@ -1,4 +1,4 @@
-import React, { createContext, ReactNode, useState } from "react";
+import { createContext, ReactNode, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetWalletDid,
@@ -106,7 +106,7 @@ export const SSIAuthContext = createContext<SSIAuthContextType>({
     oidc4vci: false,
   },
   onboardInWallet: async () => {},
-  fetchAuthDid: async (url: string) => {},
+  fetchAuthDid: async (_url: string) => {},
   fetchPeerDid: async (_url: string) => {},
   requestVCtoAuthority: async () => {},
   fetchAuthRequests: async () => {},
@@ -120,7 +120,6 @@ export const SSIAuthContext = createContext<SSIAuthContextType>({
 export const SSIAuthContextProvider = ({ children }: { children: ReactNode }) => {
   const queryClient = useQueryClient();
   // State
-  const [isContextWorking, setIsContextWorking] = useState<boolean>(false);
   const [tempPeer, setTempPeer] = useState<SSIAuthContextType["tempPeer"]>({
     url: null,
     did: null,
@@ -131,10 +130,9 @@ export const SSIAuthContextProvider = ({ children }: { children: ReactNode }) =>
     did: null,
     didDocument: null,
   });
-  const [authRequests, setAuthRequests] = useState<VCRequestDto[]>([]);
   const [authRequestsPollInterval, setAuthRequestsPollInterval] = useState<number>(0);
   const [authRequestsLastPoll, setAuthRequestsLastPoll] = useState<Date>(new Date());
-  const [currentAuthRequestId, setCurrentAuthRequestId] = useState<string | null>(null);
+  const [currentAuthRequestId] = useState<string | null>(null);
   const [oidc4vpRequestUri, setOidc4vpRequestUriState] = useState<string | null>(null);
   const [oidc4vciRequestUri, setOidc4vciRequestUriState] = useState<string | null>(null);
   const [oidc4vpSuccess, setOidc4vpSuccess] = useState<boolean>(false);

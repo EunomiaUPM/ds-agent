@@ -59,7 +59,11 @@ fn expanded_dataset() -> Value {
 }
 
 async fn n_quads(document: &Value) -> String {
-    EunomiaProfile::shared().expand(document).await.unwrap().canonical_n_quads
+    EunomiaProfile::shared()
+        .expand(document)
+        .await
+        .unwrap()
+        .canonical_n_quads
 }
 
 async fn round_trips(table: &TermTable, context: Value) {
@@ -96,12 +100,21 @@ async fn known_terms_and_compact_iris() {
     let compact = Compactor::new(&table).node(expanded_dataset().as_object().unwrap());
 
     assert_eq!(compact["@type"], "Dataset");
-    assert_eq!(compact["title"], json!({"en": "Readings", "es": "Lecturas"}));
+    assert_eq!(
+        compact["title"],
+        json!({"en": "Readings", "es": "Lecturas"})
+    );
     assert_eq!(compact["description"], "Untagged text");
-    assert_eq!(compact["theme"], json!(["http://publications.europa.eu/resource/authority/data-theme/ENER"]));
+    assert_eq!(
+        compact["theme"],
+        json!(["http://publications.europa.eu/resource/authority/data-theme/ENER"])
+    );
     assert_eq!(compact["issued"], "2026-01-01T00:00:00.000Z");
     assert_eq!(compact["format"], "http+pull");
-    assert_eq!(compact["https://example.org/ns#extension"], json!({"@value": 3}));
+    assert_eq!(
+        compact["https://example.org/ns#extension"],
+        json!({"@value": 3})
+    );
 }
 
 /// A context protects its terms, so a peer cannot redefine them under our documents.

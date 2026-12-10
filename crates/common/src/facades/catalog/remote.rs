@@ -23,8 +23,8 @@ use async_trait::async_trait;
 use axum::http::StatusCode;
 use urn::Urn;
 use ymir_config::types::HostType;
-use ymir_core::errors::{BadFormat, Errors, Outcome, PetitionFailure};
 use ymir_core::client::ClientExt;
+use ymir_core::errors::{BadFormat, Errors, Outcome, PetitionFailure};
 use ymir_core::types::oauth::UserInfo;
 use ymir_core::utils::http_client;
 

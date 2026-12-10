@@ -15,20 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::data::sea_orm::orm::negotiation_message;
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
-use crate::data::sea_orm::orm::negotiation_message::{Model, NewNegotiationMessageModel};
 use crate::data::repo::negotiation_message::{
     NegotiationMessageRepoErrors, NegotiationMessageRepoTrait,
 };
+use crate::data::sea_orm::orm::negotiation_message;
+use crate::data::sea_orm::orm::negotiation_message::{Model, NewNegotiationMessageModel};
 use crate::entities::filters::NegotiationMessageFilter;
-use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir_data::query::FilterApplier;
-use sea_orm::{
-    ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select,
-};
+use common::db::Executor;
+use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 impl FilterApplier<Select<negotiation_message::Entity>> for NegotiationMessageFilter {
     fn apply_to(
@@ -64,11 +63,11 @@ impl FilterApplier<Select<negotiation_message::Entity>> for NegotiationMessageFi
 }
 
 pub struct NegotiationMessageRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl NegotiationMessageRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
+    pub fn new(db_connection: Executor) -> Self {
         Self { db_connection }
     }
 }
@@ -119,7 +118,11 @@ impl NegotiationMessageRepoTrait for NegotiationMessageRepoForSql {
     ) -> Outcome<Vec<Model>> {
         let message_ids = ids.iter().map(|t| t.to_string()).collect::<Vec<_>>();
         let messages = negotiation_message::Entity::find()
-            .filter(scope.condition(negotiation_message::Column::UserId, negotiation_message::Column::UserRole, negotiation_message::Column::Visibility))
+            .filter(scope.condition(
+                negotiation_message::Column::UserId,
+                negotiation_message::Column::UserRole,
+                negotiation_message::Column::Visibility,
+            ))
             .filter(negotiation_message::Column::Id.is_in(message_ids))
             .all(&self.db_connection)
             .await;
@@ -141,7 +144,11 @@ impl NegotiationMessageRepoTrait for NegotiationMessageRepoForSql {
     ) -> Outcome<Vec<Model>> {
         let pid = process_id.to_string();
         let messages = negotiation_message::Entity::find()
-            .filter(scope.condition(negotiation_message::Column::UserId, negotiation_message::Column::UserRole, negotiation_message::Column::Visibility))
+            .filter(scope.condition(
+                negotiation_message::Column::UserId,
+                negotiation_message::Column::UserRole,
+                negotiation_message::Column::Visibility,
+            ))
             .filter(negotiation_message::Column::NegotiationAgentProcessId.eq(pid))
             .order_by_asc(negotiation_message::Column::CreatedAt)
             .all(&self.db_connection)
@@ -164,7 +171,11 @@ impl NegotiationMessageRepoTrait for NegotiationMessageRepoForSql {
     ) -> Outcome<Option<Model>> {
         let mid = id.to_string();
         let message = negotiation_message::Entity::find_by_id(mid)
-            .filter(scope.condition(negotiation_message::Column::UserId, negotiation_message::Column::UserRole, negotiation_message::Column::Visibility))
+            .filter(scope.condition(
+                negotiation_message::Column::UserId,
+                negotiation_message::Column::UserRole,
+                negotiation_message::Column::Visibility,
+            ))
             .one(&self.db_connection)
             .await;
         match message {
@@ -195,15 +206,15 @@ impl NegotiationMessageRepoTrait for NegotiationMessageRepoForSql {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn delete_negotiation_message(
-        &self,
-        scope: &OwnerScope,
-        id: &Urn,
-    ) -> Outcome<Owner> {
+    async fn delete_negotiation_message(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner> {
         let mid = id.to_string();
         let result = negotiation_message::Entity::delete_many()
             .filter(negotiation_message::Column::Id.eq(&mid))
-            .filter(scope.condition(negotiation_message::Column::UserId, negotiation_message::Column::UserRole, negotiation_message::Column::Visibility))
+            .filter(scope.condition(
+                negotiation_message::Column::UserId,
+                negotiation_message::Column::UserRole,
+                negotiation_message::Column::Visibility,
+            ))
             .exec_with_returning(&self.db_connection)
             .await;
 

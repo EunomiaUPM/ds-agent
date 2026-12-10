@@ -1,0 +1,63 @@
+# Reference Keycloak + oauth2-proxy + OTLP observability overlay for a production Monolith.
+# Usage (Provider example):
+#   docker compose \
+#     -f deployment/prod/docker-compose.provider.yaml \
+#     -f deployment/prod/docker-compose.keycloak.yaml \
+#     --profile tls up -d
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1
+    container_name: eunomia-keycloak
+    restart: unless-stopped
+    command: ["start", "--http-enabled=true", "--proxy-headers=xforwarded"]
+    expose:
+      - "8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?KEYCLOAK_ADMIN must be set}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD must be set}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_HOST:?KEYCLOAK_PUBLIC_HOST must be set}
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+    networks:
+      - edge
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/master HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1
+    container_name: eunomia-oauth2-proxy
+    restart: unless-stopped
+    expose:
+      - "4180"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:?OIDC_ISSUER_URL must be set}
+      OAUTH2_PROXY_CLIENT_ID: ${OAUTH2_PROXY_CLIENT_ID:?OAUTH2_PROXY_CLIENT_ID must be set}
+      OAUTH2_PROXY_CLIENT_SECRET: ${OAUTH2_PROXY_CLIENT_SECRET:?OAUTH2_PROXY_CLIENT_SECRET must be set}
+      OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_COOKIE_SECRET:?OAUTH2_PROXY_COOKIE_SECRET must be set}
+      OAUTH2_PROXY_UPSTREAMS: ${OAUTH2_PROXY_UPSTREAM:-http://provider:1200}
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_PASS_ACCESS_TOKEN: "true"
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      # DSP, GNAP, OID4VP/VCI, public well-known and dataplane proxy authenticate with their own protocol tokens.
+      OAUTH2_PROXY_SKIP_AUTH_ROUTES: "^/(\\.well-known|dsp|dataplane/proxy|api/v1/(gate|verifier|wallet/did\\.json)|open)/"
+    command:
+      - --pass-authorization-header=false
+      - --set-authorization-header=false
+    networks:
+      - edge
+
+networks:
+  edge:
+    name: ${EUNOMIA_EDGE_NETWORK:-eunomia-ds-agent-provider_provider-edge}
+    external: true
+
+volumes:
+  keycloak-data:

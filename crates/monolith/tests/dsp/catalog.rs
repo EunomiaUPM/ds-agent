@@ -43,7 +43,10 @@ async fn consumer_reads_the_provider_catalog() {
             }),
         )
         .await;
-    assert!(found["response"]["service"][0]["endpointURL"].is_string(), "{found}");
+    assert!(
+        found["response"]["service"][0]["endpointURL"].is_string(),
+        "{found}"
+    );
     assert_eq!(found["@type"], "RpcCatalogResult", "{found}");
 }
 
@@ -56,7 +59,10 @@ async fn published_dataset_is_seen_by_every_profile() {
     let published = crate::negotiation::publish_offer(&ds.provider).await;
     let distribution = ds
         .provider
-        .get(&format!("/api/v1/catalog-agent/distributions/{}", published.distribution_id.as_str().unwrap()))
+        .get(&format!(
+            "/api/v1/catalog-agent/distributions/{}",
+            published.distribution_id.as_str().unwrap()
+        ))
         .await;
     let dataset = distribution["ofDataset"].as_str().unwrap().to_string();
 
@@ -64,7 +70,12 @@ async fn published_dataset_is_seen_by_every_profile() {
         .provider
         .get(&format!("/api/v1/catalog-agent/datasets/{dataset}/doctor"))
         .await;
-    let dsp = report["profiles"].as_array().unwrap().iter().find(|p| p["profile"] == "dsp").unwrap();
+    let dsp = report["profiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["profile"] == "dsp")
+        .unwrap();
     assert_eq!(dsp["compliant"], true, "{report}");
 
     let found = ds
@@ -79,7 +90,10 @@ async fn published_dataset_is_seen_by_every_profile() {
             }),
         )
         .await;
-    assert_eq!(found["response"]["distribution"][0]["format"], "http+pull", "{found}");
+    assert_eq!(
+        found["response"]["distribution"][0]["format"], "http+pull",
+        "{found}"
+    );
 }
 
 /// A DCAT-AP document of the EDACCIT deployment is validated, imported in one go, projected
@@ -93,25 +107,56 @@ async fn dcat_ap_document_is_imported_and_projected_back() {
     ))
     .unwrap();
 
-    let dry = ds.provider.post("/api/v1/catalog-agent/catalogs/import?dryRun=true", document.clone()).await;
+    let dry = ds
+        .provider
+        .post(
+            "/api/v1/catalog-agent/catalogs/import?dryRun=true",
+            document.clone(),
+        )
+        .await;
     assert_eq!(dry["conforms"], true, "{dry}");
     assert_eq!(dry["imported"], false, "{dry}");
 
-    let report = ds.provider.post("/api/v1/catalog-agent/catalogs/import", document.clone()).await;
+    let report = ds
+        .provider
+        .post("/api/v1/catalog-agent/catalogs/import", document.clone())
+        .await;
     assert_eq!(report["imported"], true, "{report}");
     assert_eq!(report["created"], 5, "{report}");
     let catalog = "urn:catalog:puertos-es-ocean-forecast";
 
-    let projected = ds.provider.get(&format!("/api/v1/catalog-agent/catalogs/{catalog}/profiles/dcat-ap")).await;
-    let ids: Vec<&str> = projected["@graph"].as_array().unwrap().iter().filter_map(|n| n["@id"].as_str()).collect();
-    assert!(ids.contains(&"urn:dataset:fc-lastcycle-daily-palma"), "{projected}");
+    let projected = ds
+        .provider
+        .get(&format!(
+            "/api/v1/catalog-agent/catalogs/{catalog}/profiles/dcat-ap"
+        ))
+        .await;
+    let ids: Vec<&str> = projected["@graph"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|n| n["@id"].as_str())
+        .collect();
+    assert!(
+        ids.contains(&"urn:dataset:fc-lastcycle-daily-palma"),
+        "{projected}"
+    );
 
     let doctor = ds
         .provider
-        .get(&format!("/api/v1/catalog-agent/catalogs/{catalog}/doctor?profile=dcat-ap&deep=true"))
+        .get(&format!(
+            "/api/v1/catalog-agent/catalogs/{catalog}/doctor?profile=dcat-ap&deep=true"
+        ))
         .await;
     assert_eq!(doctor["profiles"][0]["compliant"], true, "{doctor}");
 
-    let again = ds.provider.post("/api/v1/catalog-agent/catalogs/import", document).await;
-    assert_eq!((again["created"].as_u64(), again["updated"].as_u64()), (Some(0), Some(5)), "{again}");
+    let again = ds
+        .provider
+        .post("/api/v1/catalog-agent/catalogs/import", document)
+        .await;
+    assert_eq!(
+        (again["created"].as_u64(), again["updated"].as_u64()),
+        (Some(0), Some(5)),
+        "{again}"
+    );
 }

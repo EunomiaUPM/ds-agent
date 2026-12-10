@@ -133,11 +133,14 @@ api_json POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-start" "$(jq -n \
     --arg ctx "$EUNOMIA_CONTEXT" --arg id "$PROVIDER_TP_ID" \
     '{"@context": $ctx, "@type": "RpcTransferStartMessage", "@id": $id}')" >/dev/null
 
-CONSUMER_DP_ID=$(api_json GET "$CONSUMER_URL/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/$CONSUMER_TP_ID" | jq -r '.id')
+CONSUMER_DP_JSON=$(api_json GET "$CONSUMER_URL/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/$CONSUMER_TP_ID")
+CONSUMER_DP_ID=$(printf '%s' "$CONSUMER_DP_JSON" | jq -r '.id')
+CONSUMER_TOKEN=$(printf '%s' "$CONSUMER_DP_JSON" | jq -r '.ingressConfig.HttpListener.token')
+[[ -n "$CONSUMER_TOKEN" && "$CONSUMER_TOKEN" != "null" ]] || { echo "Expected consumer ingress capability token" >&2; exit 1; }
 log_ok "Transfer STARTED (Consumer dataplane: $CONSUMER_DP_ID)"
 
 log_step "5. Executing single-shot pull and verifying autonomous DSP COMPLETED signaling"
-GEOJSON=$(api_json GET "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID?where=1%3D1&f=geojson")
+GEOJSON=$(api_json_bearer GET "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID?where=1%3D1&f=geojson" "$CONSUMER_TOKEN")
 FEATURE_COUNT=$(printf '%s' "$GEOJSON" | jq '.features | length')
 [[ "$FEATURE_COUNT" == "3" ]] || { echo "Expected 3 GeoJSON features, got $FEATURE_COUNT" >&2; exit 1; }
 log_ok "Consumer pulled $FEATURE_COUNT GeoJSON stations via single-shot proxy"
@@ -156,7 +159,9 @@ done
 }
 log_ok "DataplaneSignal::Completed automatically drove Provider ($PROV_STATE) and Consumer ($CONS_STATE) to COMPLETED"
 
-SECOND_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID?where=1%3D1&f=geojson")
+SECOND_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+    -H "Authorization: Bearer $CONSUMER_TOKEN" \
+    "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID?where=1%3D1&f=geojson")
 [[ "$SECOND_CODE" == "403" || "$SECOND_CODE" == "410" ]] || {
     echo "Expected 403 or 410 on second pull after FINITE completion, got $SECOND_CODE" >&2
     exit 1

@@ -20,10 +20,10 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::extract::{Request, State};
 use axum::response::Response;
 use axum::routing::post;
-use axum::Router;
 
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
 use crate::protocols::dsp::http::rpc::NegotiationRpcRouter;
@@ -48,10 +48,22 @@ impl NegotiationBffRouter {
                 routes::bff_rpc::SETUP_REQUEST_INIT,
                 post(Self::handle_request_init),
             )
-            .route(routes::bff_rpc::SETUP_OFFER_INIT, post(Self::handle_offer_init))
-            .route(routes::bff_rpc::SETUP_ACCEPTANCE, post(Self::handle_acceptance))
-            .route(routes::bff_rpc::SETUP_AGREEMENT, post(Self::handle_agreement))
-            .route(routes::bff_rpc::SETUP_TERMINATION, post(Self::handle_termination))
+            .route(
+                routes::bff_rpc::SETUP_OFFER_INIT,
+                post(Self::handle_offer_init),
+            )
+            .route(
+                routes::bff_rpc::SETUP_ACCEPTANCE,
+                post(Self::handle_acceptance),
+            )
+            .route(
+                routes::bff_rpc::SETUP_AGREEMENT,
+                post(Self::handle_agreement),
+            )
+            .route(
+                routes::bff_rpc::SETUP_TERMINATION,
+                post(Self::handle_termination),
+            )
             .with_state(self)
     }
 

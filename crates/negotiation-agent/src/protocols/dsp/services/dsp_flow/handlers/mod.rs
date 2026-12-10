@@ -119,9 +119,7 @@ impl InboundTransition {
             .offer
             .as_ref()
             .and_then(|o| o.id.clone())
-            .ok_or_else(|| {
-                Errors::crazy("an offer message without an offer passed the rules")
-            })?;
+            .ok_or_else(|| Errors::crazy("an offer message without an offer passed the rules"))?;
         Ok(NegotiationAttachment::Offer(OfferRecord {
             offer_id,
             content: domain.typed.offer_content().cloned().unwrap_or_default(),

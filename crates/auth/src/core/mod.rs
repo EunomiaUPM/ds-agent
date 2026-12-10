@@ -17,6 +17,7 @@
 
 //! `AuthCore` and the trait bundling every module.
 
+#[allow(clippy::module_inception)]
 mod core;
 mod orchestrator;
 

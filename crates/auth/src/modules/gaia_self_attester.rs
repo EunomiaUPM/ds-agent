@@ -23,36 +23,37 @@ use crate::types::gaia::{
 };
 use crate::types::response::{ResolvedPresentation, VerifierCheck};
 use async_trait::async_trait;
-use serde_json::Value;
-use ymir_data::entities::wallet::vc;
-use axum::http::{HeaderMap, StatusCode};
 use axum::http::header::ACCEPT;
+use axum::http::{HeaderMap, StatusCode};
+use serde_json::Value;
 use url::Url;
 use uuid::Uuid;
-use ymir_crypto::capabilities::Verifier;
-use ymir_core::errors::{BadFormat, Errors, Outcome, PetitionFailure};
-use ymir_crypto::jwt::Jwt;
-use ymir_vc::VcPayload;
 use ymir_core::client::ClientTrait;
-use ymir_core::utils::{ParseHeaderExt, ResponseExt, protocol_client};
-use ymir_issuer::HasIssuer;
-use ymir_wallet_client::HasWallet;
-use ymir_oid4vc::issuance::VcBody;
+use ymir_core::errors::{BadFormat, Errors, Outcome, PetitionFailure};
 use ymir_core::types::oauth::{RoleTrait, UserInfo};
-use ymir_oid4vc::verification::VerifierProof;
-use ymir_gaiax::ComplianceRequest;
-use ymir_wallet_client::types::OidcUri;
+use ymir_core::utils::{protocol_client, ParseHeaderExt, ResponseExt};
+use ymir_crypto::capabilities::Verifier;
+use ymir_crypto::jwt::Jwt;
+use ymir_data::entities::wallet::vc;
 use ymir_gaiax::vc_types as gx;
+use ymir_gaiax::ComplianceRequest;
+use ymir_oid4vc::issuance::VcBody;
+use ymir_oid4vc::verification::VerifierProof;
+use ymir_vc::VcPayload;
+use ymir_wallet_client::types::OidcUri;
+use ymir_wallet_client::HasWallet;
 
 /// Issuing this participant's own Gaia-X credentials.
 #[async_trait]
 pub trait GaiaSelfAttesterModule:
-    HasGaiaSelfAttester + HasIssuer + HasWallet + HasEventSink + Send + Sync + 'static
+    HasGaiaSelfAttester + HasWallet + HasEventSink + Send + Sync + 'static
 {
     /// Attests the connector's shared identity, hence admin only.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn generate_gaia_vcs(&self, user: &UserInfo) -> Outcome<()> {
         user.require_root()?;
+        let gaia = self.gaia()?;
+        let issuer = self.try_issuer()?;
         // The legal person links the subject of the newest registration number in the wallet.
         let registration = self
             .newest_registration()
@@ -62,10 +63,10 @@ pub trait GaiaSelfAttesterModule:
             .and_then(Value::as_str)
             .map(str::to_string)
             .ok_or_else(|| Errors::forbidden("The registration number has no subject"))?;
-        let legal_p = self.gaia().generate_legal_person(&registration).await?;
-        let terms = self.gaia().generate_terms_cons_vc().await?;
-        let legal_p = self.issuer().sign_claims(&legal_p).await?;
-        let terms = self.issuer().sign_claims(&terms).await?;
+        let legal_p = gaia.generate_legal_person(&registration).await?;
+        let terms = gaia.generate_terms_cons_vc().await?;
+        let legal_p = issuer.sign_claims(&legal_p).await?;
+        let terms = issuer.sign_claims(&terms).await?;
 
         let legal_p = vc::Plan {
             vc_body: VcBody::Jwt(legal_p.as_str().to_string()),
@@ -87,7 +88,11 @@ pub trait GaiaSelfAttesterModule:
     /// Gaia-X compliance by plain POST to the service at `form.url`: the wallet presents its legal
     /// person, terms and newest registration number, and stores the credential it gets back.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn request_compliance(&self, user: &UserInfo, form: ComplianceForm) -> Outcome<vc::Model> {
+    async fn request_compliance(
+        &self,
+        user: &UserInfo,
+        form: ComplianceForm,
+    ) -> Outcome<vc::Model> {
         user.require_root()?;
         let registration = self.newest_registration().await?.vc_type;
         let request = ComplianceRequest {
@@ -104,7 +109,7 @@ pub trait GaiaSelfAttesterModule:
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn certificate_numbers(&self, user: &UserInfo) -> Outcome<Vec<CertificateNumber>> {
         user.require_root()?;
-        self.gaia().certificate_numbers().await
+        self.gaia()?.certificate_numbers().await
     }
 
     /// A registration number credential from the Gaia-X Notary at `form.url`, stored in the wallet.
@@ -118,8 +123,11 @@ pub trait GaiaSelfAttesterModule:
             .unwrap_or_else(|| format!("urn:uuid:{}", Uuid::new_v4()));
         let base = form.url.trim().trim_end_matches('/');
         let invalid = || Errors::format(BadFormat::Received, "Invalid notary URL");
-        let mut url = Url::parse(&format!("{base}/registration-numbers/{}/", form.kind.path()))
-            .map_err(|_| invalid())?;
+        let mut url = Url::parse(&format!(
+            "{base}/registration-numbers/{}/",
+            form.kind.path()
+        ))
+        .map_err(|_| invalid())?;
         url.path_segments_mut()
             .map_err(|_| invalid())?
             .pop_if_empty()
@@ -129,7 +137,7 @@ pub trait GaiaSelfAttesterModule:
             .append_pair("subjectId", &format!("{vcid}#cs"));
 
         // The Notary asks VIES, GLEIF or OpenCorporates before answering.
-        let body = get_text(url.as_str(), "application/vc+jwt", "Notary").await?;
+        let body = GaiaHttpHelper::get_text(url.as_str(), "application/vc+jwt", "Notary").await?;
         let jwt = body.trim().to_string();
         let issued = Verifier::verify_enveloped(Jwt::<VcPayload>::parse(&jwt)?, None).await?;
         let is_number = issued
@@ -138,9 +146,16 @@ pub trait GaiaSelfAttesterModule:
             .specialized_type()
             .is_some_and(|t| gx::is_registration_number(&t));
         if !is_number {
-            return Err(Errors::forbidden("The notary did not issue a registration number"));
+            return Err(Errors::forbidden(
+                "The notary did not issue a registration number",
+            ));
         }
-        let stored = self.wallet().store_vc(vc::Plan { vc_body: VcBody::Jwt(jwt) }).await?;
+        let stored = self
+            .wallet()
+            .store_vc(vc::Plan {
+                vc_body: VcBody::Jwt(jwt),
+            })
+            .await?;
         self.compliance_event(&stored).await;
         Ok(stored)
     }
@@ -155,7 +170,7 @@ pub trait GaiaSelfAttesterModule:
         user.require_root()?;
         let base = url.trim().trim_end_matches('/');
         let url = format!("{base}/api/ecosystem-compliance/extensions");
-        let body = get_text(&url, "application/json", "Dispatcher").await?;
+        let body = GaiaHttpHelper::get_text(&url, "application/json", "Dispatcher").await?;
         Ok(serde_json::from_str(&body)?)
     }
 
@@ -180,14 +195,20 @@ pub trait GaiaSelfAttesterModule:
         if let Some(level) = form.compliance_level.filter(|l| !l.is_empty()) {
             url.query_pairs_mut().append_pair("complianceLevel", &level);
         }
-        let uri = get_text(url.as_str(), "text/plain", "Dispatcher").await?;
-        Ok(OidcUri { uri: uri.trim().to_string() })
+        let uri = GaiaHttpHelper::get_text(url.as_str(), "text/plain", "Dispatcher").await?;
+        Ok(OidcUri {
+            uri: uri.trim().to_string(),
+        })
     }
 
     /// A Dispatcher's OID4VP request `uri`, unanswered: who signs it and what the wallet would
     /// present.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn resolve_dispatcher(&self, user: &UserInfo, uri: &str) -> Outcome<ResolvedPresentation> {
+    async fn resolve_dispatcher(
+        &self,
+        user: &UserInfo,
+        uri: &str,
+    ) -> Outcome<ResolvedPresentation> {
         user.require_root()?;
         let request = match self.wallet().resolve_oid4vp(uri).await {
             Ok(request) => request,
@@ -195,7 +216,9 @@ pub trait GaiaSelfAttesterModule:
                 return Ok(ResolvedPresentation {
                     uri: uri.to_string(),
                     request: None,
-                    verifier: VerifierCheck::Untrusted { reason: e.reason().to_string() },
+                    verifier: VerifierCheck::Untrusted {
+                        reason: e.reason().to_string(),
+                    },
                     preview: None,
                 })
             }
@@ -212,7 +235,12 @@ pub trait GaiaSelfAttesterModule:
                 None
             }
         };
-        Ok(ResolvedPresentation { uri: uri.to_string(), request: Some(request), verifier, preview })
+        Ok(ResolvedPresentation {
+            uri: uri.to_string(),
+            request: Some(request),
+            verifier,
+            preview,
+        })
     }
 
     /// Gaia-X compliance through a Dispatcher: presents to its OID4VP request the credentials the
@@ -225,13 +253,22 @@ pub trait GaiaSelfAttesterModule:
         present: DispatcherPresent,
     ) -> Outcome<DispatcherOutcome> {
         user.require_root()?;
-        let next = self.wallet().present_oid4vp(&present.uri, present.choice).await?;
+        let next = self
+            .wallet()
+            .present_oid4vp(&present.uri, present.choice)
+            .await?;
         match next {
-            Some(offer) if is_credential_offer(&offer) => {
+            Some(offer) if GaiaHttpHelper::is_credential_offer(&offer) => {
                 self.wallet().process_oid4vci(&offer).await?;
-                Ok(DispatcherOutcome { received: true, redirect_uri: None })
+                Ok(DispatcherOutcome {
+                    received: true,
+                    redirect_uri: None,
+                })
             }
-            other => Ok(DispatcherOutcome { received: false, redirect_uri: other }),
+            other => Ok(DispatcherOutcome {
+                received: false,
+                redirect_uri: other,
+            }),
         }
     }
 
@@ -247,41 +284,54 @@ pub trait GaiaSelfAttesterModule:
     }
 
     async fn compliance_event(&self, stored: &vc::Model) {
-        AuthEvents::gaia_received(self.event_sink().as_ref(), &stored.id, stored.vc_type.to_string()).await;
+        AuthEvents::gaia_received(
+            self.event_sink().as_ref(),
+            &stored.id,
+            stored.vc_type.to_string(),
+        )
+        .await;
     }
 }
 
-/// The body of a GET to a Gaia-X service (`who`), or its refusal with the `message` it gives.
-async fn get_text(url: &str, accept: &str, who: &str) -> Outcome<String> {
-    let mut headers = HeaderMap::new();
-    headers.insert(ACCEPT, accept.parse_header()?);
-    // A 5xx comes back as an error before we can read it; both are told the same way.
-    let res = protocol_client().get(url, Some(headers)).await.map_err(|e| match &e {
-        Errors::PetitionError { failure: PetitionFailure::HttpStatus(status), reason, .. } => {
-            refused(who, reason, *status)
+struct GaiaHttpHelper;
+
+impl GaiaHttpHelper {
+    /// The body of a GET to a Gaia-X service (`who`), or its refusal with the `message` it gives.
+    async fn get_text(url: &str, accept: &str, who: &str) -> Outcome<String> {
+        let mut headers = HeaderMap::new();
+        headers.insert(ACCEPT, accept.parse_header()?);
+        let res = protocol_client()
+            .get(url, Some(headers))
+            .await
+            .map_err(|e| match &e {
+                Errors::PetitionError {
+                    failure: PetitionFailure::HttpStatus(status),
+                    reason,
+                    ..
+                } => Self::refused(who, reason, *status),
+                _ => e,
+            })?;
+        let status = res.status();
+        let body = res.parse_text().await?;
+        if !status.is_success() {
+            return Err(Self::refused(who, &body, status));
         }
-        _ => e,
-    })?;
-    let status = res.status();
-    let body = res.parse_text().await?;
-    if !status.is_success() {
-        return Err(refused(who, &body, status));
+        Ok(body)
     }
-    Ok(body)
-}
 
-/// A Gaia-X service's refusal, with the `message` of its body.
-fn refused(who: &str, body: &str, status: StatusCode) -> Errors {
-    let reason = serde_json::from_str::<Value>(body)
-        .ok()
-        .and_then(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
-        .unwrap_or_else(|| format!("it answered {status}"));
-    Errors::forbidden(format!("{who} refused: {reason} ({status})"))
-}
+    /// A Gaia-X service's refusal, with the `message` of its body.
+    fn refused(who: &str, body: &str, status: StatusCode) -> Errors {
+        let reason = serde_json::from_str::<Value>(body)
+            .ok()
+            .and_then(|v| v.get("message").and_then(Value::as_str).map(str::to_string))
+            .unwrap_or_else(|| format!("it answered {status}"));
+        Errors::forbidden(format!("{who} refused: {reason} ({status})"))
+    }
 
-/// Whether `uri` is an OpenID4VCI credential offer (by value or by reference).
-fn is_credential_offer(uri: &str) -> bool {
-    uri.starts_with("openid-credential-offer:")
-        || uri.contains("credential_offer=")
-        || uri.contains("credential_offer_uri=")
+    /// Whether `uri` is an OpenID4VCI credential offer (by value or by reference).
+    fn is_credential_offer(uri: &str) -> bool {
+        uri.starts_with("openid-credential-offer:")
+            || uri.contains("credential_offer=")
+            || uri.contains("credential_offer_uri=")
+    }
 }

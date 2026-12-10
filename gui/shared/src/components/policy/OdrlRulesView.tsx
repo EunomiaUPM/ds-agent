@@ -1,4 +1,3 @@
-import React from "react";
 import { Ban, CheckCircle2, ClipboardList } from "lucide-react";
 import { cn } from "@eunomia/ui";
 import { formatOperator } from "@eunomia/ui";

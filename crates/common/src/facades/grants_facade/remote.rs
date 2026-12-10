@@ -22,14 +22,14 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use axum::http::StatusCode;
 use ymir_config::types::HostType;
-use ymir_core::errors::Outcome;
-use ymir_http::routes::fill;
 use ymir_core::client::{ClientExt, ClientTrait};
-use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_core::errors::Outcome;
 use ymir_core::types::http::HttpBody;
 use ymir_core::types::oauth::UserInfo;
+use ymir_core::utils::{http_client, ResponseExt};
+use ymir_gnap::grant_request::access::AccessNeed;
+use ymir_http::routes::fill;
 use ymir_http::PathId;
-use ymir_core::utils::{ResponseExt, http_client};
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;
@@ -98,13 +98,22 @@ impl GrantsFacadeTrait for GrantsRemoteFacade {
     async fn verify_token(&self, token: String) -> Outcome<VerifiedPeer> {
         let url = format!("{}{}{}", self.base_url(), gate::PREFIX, gate::TOKEN_VERIFY);
         http_client()
-            .post_json::<VerifyTokenRequest, VerifiedPeer>(&url, None, &VerifyTokenRequest { token })
+            .post_json::<VerifyTokenRequest, VerifiedPeer>(
+                &url,
+                None,
+                &VerifyTokenRequest { token },
+            )
             .await
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "auth"))]
     async fn authorize(&self, token: String, need: AccessNeed) -> Outcome<VerifiedPeer> {
-        let url = format!("{}{}{}", self.base_url(), gate::PREFIX, gate::TOKEN_AUTHORIZE);
+        let url = format!(
+            "{}{}{}",
+            self.base_url(),
+            gate::PREFIX,
+            gate::TOKEN_AUTHORIZE
+        );
         let body = AuthorizeTokenRequest { token, need };
         http_client()
             .post_json::<AuthorizeTokenRequest, VerifiedPeer>(&url, None, &body)
@@ -134,8 +143,13 @@ impl GrantsFacadeTrait for GrantsRemoteFacade {
         need: AccessNeed,
         requested: bool,
     ) -> Outcome<PeerToken> {
-        self.post_token(peer_connection::TOKEN_REFRESH, &participant_id, need, requested)
-            .await
+        self.post_token(
+            peer_connection::TOKEN_REFRESH,
+            &participant_id,
+            need,
+            requested,
+        )
+        .await
     }
 
     /// `participant_id` travels as in `peer_token`, and `user` does not travel yet either.

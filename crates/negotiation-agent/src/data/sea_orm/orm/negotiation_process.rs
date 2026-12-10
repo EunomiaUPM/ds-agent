@@ -18,15 +18,15 @@
 //! Negotiation processes table.
 
 use sea_orm::prelude::{DateTimeWithTimeZone, Json};
-use ymir_oauth::Owner;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
 use sea_orm::{
     ActiveModelBehavior, ActiveValue, DeriveEntityModel, DerivePrimaryKey, DeriveRelation,
     EntityTrait, EnumIter, PrimaryKeyTrait, Related, RelationDef, RelationTrait,
 };
 use serde::{Deserialize, Serialize};
 use urn::{Urn, UrnBuilder};
+use ymir_core::types::oauth::RolePath;
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 /// `negotiation_agent_process` row: state, role, peer and protocol of a negotiation.
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
@@ -46,6 +46,8 @@ pub struct Model {
     pub role: String,
     pub properties: Json,
     pub error_details: Option<Json>,
+    #[serde(default)]
+    pub version: i64,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: Option<DateTimeWithTimeZone>,
 }
@@ -144,6 +146,7 @@ impl From<NewNegotiationProcessModel> for ActiveModel {
             role: ActiveValue::Set(value.role),
             properties: ActiveValue::Set(value.properties),
             error_details: ActiveValue::Set(value.error_details),
+            version: ActiveValue::Set(0),
             created_at: ActiveValue::Set(chrono::Utc::now().into()),
             updated_at: ActiveValue::Set(None),
         }

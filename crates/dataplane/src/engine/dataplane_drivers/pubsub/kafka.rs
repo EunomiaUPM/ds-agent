@@ -26,9 +26,7 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use connector::{
-    InteractionConfig, KeystoreLookup, ProtocolSpec, RuntimeParametersResolver,
-};
+use connector::{InteractionConfig, KeystoreLookup, ProtocolSpec, RuntimeParametersResolver};
 use serde_json::json;
 use urn::Urn;
 use ymir_core::errors::Outcome;
@@ -160,11 +158,8 @@ impl DriverPubSubTrait for KafkaPubSubscriber {
             .into());
         }
 
-        let consumer_config = KafkaConsumerConfig::from_spec(
-            kafka_spec,
-            &dataplane_id,
-            resolved_rt.auth.clone(),
-        )?;
+        let consumer_config =
+            KafkaConsumerConfig::from_spec(kafka_spec, &dataplane_id, resolved_rt.auth.clone())?;
         let egress = Self::resolve_egress(context)?;
 
         // Fail fast before transitioning to STARTED if broker or topic metadata is unreachable.

@@ -20,9 +20,6 @@
 use std::collections::HashMap;
 
 use chrono::Utc;
-use ymir_core::errors::ResourceError;
-use ymir_http::grpc::JsonValueExt;
-use ymir_data::paginated_spec::Paginated;
 use common::test_utils::grpc::{GrpcRequests, TENANT};
 use negotiation_agent::data::sea_orm::orm::negotiation_process;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_processes_service_server::NegotiationAgentProcessesService;
@@ -37,6 +34,9 @@ use negotiation_agent::services::negotiation_process::views::NegotiationProcessV
 use serde_json::json;
 use tonic::Code;
 use ymir_core::errors::Errors;
+use ymir_core::errors::ResourceError;
+use ymir_data::paginated_spec::Paginated;
+use ymir_http::grpc::JsonValueExt;
 
 use crate::support::context::TestContext;
 use crate::support::fixtures::urn;
@@ -60,6 +60,7 @@ fn view(n: u32) -> NegotiationProcessView {
             role: "provider".into(),
             properties: json!({"k": "v"}),
             error_details: None,
+            version: 0,
             created_at: Utc::now().into(),
             updated_at: None,
         },

@@ -25,24 +25,24 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::Value;
-use ymir_data::entities::sent::{grant, verification};
 use ymir_core::errors::AppResult;
-use ymir_gnap::CallbackBody;
 use ymir_core::types::oauth::UserInfo;
-use ymir_wallet_client::types::OidcUri;
+use ymir_data::entities::sent::{grant, verification};
+use ymir_gnap::CallbackBody;
 use ymir_http::extract::extract_payload;
+use ymir_wallet_client::types::OidcUri;
 
 use crate::entities::filters::SentGrantFilter;
-use ymir_http::PathId;
 use crate::modules::PeerConnectorModule;
 use crate::types::entities::ReachProvider;
 use crate::types::request::PresentBody;
 use crate::types::response::{ResolvedPresentation, SentGrantView};
 use common::facades::grants_facade::PeerToken;
 use common::facades::{HeldTokenRequest, PeerTokenRequest};
+use common::routes::auth::peer_connection;
 use ymir_data::paginated_spec::Paginated;
 use ymir_data::query::{QueryFilter, QuerySpec};
-use common::routes::auth::peer_connection;
+use ymir_http::PathId;
 
 pub type PeerConnectorQuery = QuerySpec<SentGrantFilter>;
 
@@ -79,7 +79,10 @@ impl OnboarderRouter {
                 peer_connection::REQUEST,
                 get(Self::get_one).delete(Self::disconnect),
             )
-            .route(peer_connection::REQUEST_DETAILS, get(Self::get_one_with_details))
+            .route(
+                peer_connection::REQUEST_DETAILS,
+                get(Self::get_one_with_details),
+            )
             .route(peer_connection::REQUEST_ACCESS, post(Self::request_access))
             .route(peer_connection::OID4VP, post(Self::manage_oid4vp))
             .route(peer_connection::OID4VP_RESOLVE, post(Self::resolve_oid4vp))
@@ -172,7 +175,7 @@ impl OnboarderRouter {
         let token = peer_connector
             .peer_token(&user, &id, &payload.need, payload.requested)
             .await?;
-        Ok(token_response(token))
+        Ok(Self::token_response(token))
     }
 
     async fn refresh_peer_token(
@@ -186,7 +189,7 @@ impl OnboarderRouter {
         let token = peer_connector
             .refresh_peer_token(&user, &id, &payload.need, payload.requested)
             .await?;
-        Ok(token_response(token))
+        Ok(Self::token_response(token))
     }
 
     /// The token the caller already holds towards peer `id`, or `null` if none covers the need.
@@ -198,7 +201,9 @@ impl OnboarderRouter {
     ) -> AppResult<Json<Option<String>>> {
         let id = PathId::decode(&id)?;
         let payload = extract_payload(payload)?;
-        let token = peer_connector.held_peer_token(&user, &id, &payload.need).await?;
+        let token = peer_connector
+            .held_peer_token(&user, &id, &payload.need)
+            .await?;
         Ok(Json(token))
     }
 
@@ -256,7 +261,9 @@ impl OnboarderRouter {
         body: Option<Json<PresentBody>>,
     ) -> AppResult<Json<verification::Model>> {
         let choice = body.and_then(|Json(body)| body.choice);
-        Ok(Json(peer_connector.present_oid4vp(&user, &id, choice).await?))
+        Ok(Json(
+            peer_connector.present_oid4vp(&user, &id, choice).await?,
+        ))
     }
 
     async fn refuse_oid4vp(
@@ -266,11 +273,11 @@ impl OnboarderRouter {
     ) -> AppResult<()> {
         peer_connector.refuse_oid4vp(&user, &id).await
     }
-}
 
-fn token_response(token: PeerToken) -> Response {
-    match token {
-        PeerToken::Ready(token) => Json(token).into_response(),
-        PeerToken::Pending => (StatusCode::ACCEPTED, [(RETRY_AFTER, "1")]).into_response(),
+    fn token_response(token: PeerToken) -> Response {
+        match token {
+            PeerToken::Ready(token) => Json(token).into_response(),
+            PeerToken::Pending => (StatusCode::ACCEPTED, [(RETRY_AFTER, "1")]).into_response(),
+        }
     }
 }

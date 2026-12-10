@@ -20,7 +20,6 @@ use crate::modules::SentPresentationModule;
 use crate::services::{HasCallback, HasEventSink, HasPeerConnector, HasRepo};
 use crate::types::entities::ReachProvider;
 use crate::types::events::AuthEvents;
-use events::schemas::identity::VerificationAction;
 use crate::types::response::{
     ResolvedPresentation, RotationOutcome, SentGrantView, TokenWhatResponse,
 };
@@ -29,26 +28,34 @@ use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
 use common::facades::grants_facade::PeerToken;
 use common::well_known::rpc::rpc::federated_dsp_base;
+use events::schemas::identity::VerificationAction;
 use serde_json::{json, Value};
-use ymir_data::entities::sent::{grant, interaction, verification};
 use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::oauth::{UserInfo, UserTrait};
+use ymir_core::types::participants::Visibility;
+use ymir_data::entities::sent::{grant, interaction, verification};
+use ymir_data::listing::{GrantSort, SentGrantListFilter};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
-use ymir_wallet_client::HasWallet;
 use ymir_gnap::grant_request::access::{AccessNeed, ResourceAccess};
 use ymir_gnap::grant_request::GrantKind;
 use ymir_gnap::grant_response::GrantResponse;
 use ymir_gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus};
-use ymir_data::listing::{GrantSort, SentGrantListFilter};
-use ymir_core::types::oauth::{UserInfo, UserTrait};
-use ymir_core::types::participants::Visibility;
 use ymir_oid4vc::verification::VerificationStatus;
 use ymir_wallet_client::types::{OidcUri, PresentationChoice};
+use ymir_wallet_client::HasWallet;
 
 /// Onboarding with a peer through GNAP, presenting our credentials over OID4VP when asked.
 #[async_trait]
 pub trait PeerConnectorModule:
-    HasPeerConnector + HasRepo + HasCallback + HasWallet + HasEventSink + SentPresentationModule
-    + Send + Sync + 'static
+    HasPeerConnector
+    + HasRepo
+    + HasCallback
+    + HasWallet
+    + HasEventSink
+    + SentPresentationModule
+    + Send
+    + Sync
+    + 'static
 {
     // ==========================================================================================
     // Sent grants: queries
@@ -116,7 +123,11 @@ pub trait PeerConnectorModule:
         let resource_req = self.repo().resource_req().get_by_id(id).await?;
         let (interaction, verifications) = if reaches {
             (
-                self.repo().sent_interaction().get_latest_by_grant(id).await.ok(),
+                self.repo()
+                    .sent_interaction()
+                    .get_latest_by_grant(id)
+                    .await
+                    .ok(),
                 self.repo().sent_verification().get_all_by_grant(id).await?,
             )
         } else {
@@ -161,7 +172,10 @@ pub trait PeerConnectorModule:
         }
         match self.current_token(user, participant_id).await? {
             Some(token) => Ok(PeerToken::Ready(token)),
-            None => self.obtain_access(user, participant_id, need, requested).await,
+            None => {
+                self.obtain_access(user, participant_id, need, requested)
+                    .await
+            }
         }
     }
 
@@ -202,7 +216,8 @@ pub trait PeerConnectorModule:
         if let Some(grant) = active {
             self.finalize_sent(grant).await?;
         }
-        self.obtain_access(user, participant_id, need, requested).await
+        self.obtain_access(user, participant_id, need, requested)
+            .await
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
@@ -222,8 +237,8 @@ pub trait PeerConnectorModule:
 
         let now = Utc::now();
         let margin = Duration::seconds(EXPIRY_MARGIN_SECS);
-        let grant_ending = expires_within(grant.managing_expires_at, margin, now);
-        let token_ending = expires_within(grant.final_expires_at, margin, now);
+        let grant_ending = TokenExpiryCheck::expires_within(grant.managing_expires_at, margin, now);
+        let token_ending = TokenExpiryCheck::expires_within(grant.final_expires_at, margin, now);
 
         if grant_ending || (grant.managing_uri.is_none() && token_ending) {
             return self.renew_access(user, participant_id, grant, now).await;
@@ -288,7 +303,8 @@ pub trait PeerConnectorModule:
             .await?;
 
         let id = grant.id.clone();
-        self.manage_what_resp(grant_resp, grant, interaction).await?;
+        self.manage_what_resp(grant_resp, grant, interaction)
+            .await?;
         Ok(id)
     }
 
@@ -318,7 +334,12 @@ pub trait PeerConnectorModule:
     /// Answers the pending presentation request of grant `id` through the wallet, if `user`
     /// reaches the grant: acting needs more than seeing it (the verification shares its id).
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn process_oid4vp(&self, user: &UserInfo, id: &str, payload: OidcUri) -> Outcome<verification::Model> {
+    async fn process_oid4vp(
+        &self,
+        user: &UserInfo,
+        id: &str,
+        payload: OidcUri,
+    ) -> Outcome<verification::Model> {
         let grant = self.get_access_grant(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
         let verification = self.pending_at(&grant, &payload.uri).await?;
@@ -366,10 +387,17 @@ pub trait PeerConnectorModule:
         let known = self.repo().participant().get_all(None, None).await?;
         let base = match federated_dsp_base(&known, &grant.participant_id).await {
             Some(base) => base,
-            None => self.peer_connector().discover_dsp_base(&grant.grant_endpoint).await,
+            None => {
+                self.peer_connector()
+                    .discover_dsp_base(&grant.grant_endpoint)
+                    .await
+            }
         };
         let need = match dataset {
-            Some(id) => AccessNeed::Dataset { base, id: id.to_string() },
+            Some(id) => AccessNeed::Dataset {
+                base,
+                id: id.to_string(),
+            },
             None => AccessNeed::Catalog { base },
         };
         if self.covers(id, &need).await? {
@@ -409,7 +437,7 @@ pub trait PeerConnectorModule:
         grant: grant::Model,
         now: DateTime<Utc>,
     ) -> Outcome<Option<String>> {
-        let usable = is_valid_at(grant.final_expires_at, now);
+        let usable = TokenExpiryCheck::is_valid_at(grant.final_expires_at, now);
         let rotation = match self.peer_connector().send_rotation_req(&grant).await {
             Ok(response) => {
                 let mut rotated = grant.clone();
@@ -470,11 +498,12 @@ pub trait PeerConnectorModule:
             .get_active_access(user.id(), participant_id)
             .await?;
         if let Some(latest) = latest {
-            if latest.id != grant.id && is_valid_at(latest.final_expires_at, now) {
+            if latest.id != grant.id && TokenExpiryCheck::is_valid_at(latest.final_expires_at, now)
+            {
                 return Ok(latest.final_token);
             }
         }
-        if is_valid_at(grant.final_expires_at, now) {
+        if TokenExpiryCheck::is_valid_at(grant.final_expires_at, now) {
             return Ok(grant.final_token);
         }
         Ok(None)
@@ -503,9 +532,7 @@ pub trait PeerConnectorModule:
             .participant()
             .get_by_id(participant_id)
             .await
-            .map_err(|e| {
-                Errors::missing_resource(participant_id, "unknown peer").with_source(e)
-            })?;
+            .map_err(|e| Errors::missing_resource(participant_id, "unknown peer").with_source(e))?;
         let url = self.peer_connector().discover_gate(&mate.base_url).await?;
         let payload = ReachProvider {
             id: mate.participant_id,
@@ -547,11 +574,12 @@ pub trait PeerConnectorModule:
     }
 
     async fn peer_presented_event(&self, grant: &grant::Model, verification: &verification::Model) {
-        let action = if verification.status == ymir_oid4vc::verification::VerificationStatus::Verified {
-            VerificationAction::Verified
-        } else {
-            VerificationAction::Failed
-        };
+        let action =
+            if verification.status == ymir_oid4vc::verification::VerificationStatus::Verified {
+                VerificationAction::Verified
+            } else {
+                VerificationAction::Failed
+            };
         AuthEvents::sent_verification(self.event_sink().as_ref(), grant, verification, action)
             .await;
     }
@@ -559,7 +587,11 @@ pub trait PeerConnectorModule:
     /// Checks the callback, sends the GNAP continuation and follows its answer.
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn req_peer_continuation(&self, id: &str, payload: ApprovedCallbackBody) -> Outcome<()> {
-        let mut interaction = self.repo().sent_interaction().get_latest_by_grant(id).await?;
+        let mut interaction = self
+            .repo()
+            .sent_interaction()
+            .get_latest_by_grant(id)
+            .await?;
         let grant = self.repo().sent_grant().get_by_id(id).await?;
         self.callback().apply_callback(&mut interaction, &payload);
 
@@ -637,7 +669,7 @@ pub trait PeerConnectorModule:
         }
     }
 
-    /// Presents through the wallet and records whether it was verified, and why not.
+    /// Verifies counterparty authenticity before presenting through the wallet.
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn manage_oid4vp(
         &self,
@@ -645,6 +677,16 @@ pub trait PeerConnectorModule:
         mut verification: verification::Model,
         uri: &str,
     ) -> Outcome<verification::Model> {
+        let checked = self.check_presentation(grant, uri).await?;
+        if checked.verifier.blocks() {
+            let reason = "The presentation request is not the counterpart's";
+            verification.status = VerificationStatus::Failed;
+            verification.reason = Some(reason.to_string());
+            verification.ended_at = Some(Utc::now());
+            let verification = self.repo().sent_verification().update(verification).await?;
+            self.peer_presented_event(grant, &verification).await;
+            return Err(Errors::security(reason));
+        }
         match self.wallet().process_oid4vp(uri).await {
             Ok(_) => verification.status = VerificationStatus::Verified,
             Err(e) => {
@@ -698,10 +740,14 @@ pub trait PeerConnectorModule:
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn widen_access(&self, grant: grant::Model, need: &AccessNeed) -> Outcome<PeerToken> {
         let since = Utc::now() - Duration::seconds(PENDING_GRANT_TTL_SECS);
-        let latest = self.repo().sent_verification().get_latest_by_grant(&grant.id).await.ok();
-        let widening = latest.is_some_and(|v| {
-            v.status == VerificationStatus::Pending && v.created_at > since
-        });
+        let latest = self
+            .repo()
+            .sent_verification()
+            .get_latest_by_grant(&grant.id)
+            .await
+            .ok();
+        let widening =
+            latest.is_some_and(|v| v.status == VerificationStatus::Pending && v.created_at > since);
         if !widening {
             self.modify_access(grant.clone(), need.to_request()).await?;
         }
@@ -712,7 +758,11 @@ pub trait PeerConnectorModule:
             .get_latest_by_grant(&grant.id)
             .await
             .is_ok_and(|v| v.status == VerificationStatus::Pending);
-        match (self.covers(&grant.id, need).await?, pending, grant.final_token) {
+        match (
+            self.covers(&grant.id, need).await?,
+            pending,
+            grant.final_token,
+        ) {
             (false, true, _) | (_, _, None) => Ok(PeerToken::Pending),
             (_, _, Some(token)) => Ok(PeerToken::Ready(token)),
         }
@@ -721,9 +771,16 @@ pub trait PeerConnectorModule:
     /// Asks the peer for what grant `grant` has plus `more`, and follows its answer.
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn modify_access(&self, grant: grant::Model, more: Vec<ResourceAccess>) -> Outcome<()> {
-        let previous = self.repo().sent_interaction().get_latest_by_grant(&grant.id).await?;
+        let previous = self
+            .repo()
+            .sent_interaction()
+            .get_latest_by_grant(&grant.id)
+            .await?;
         let mut resource_req = self.repo().resource_req().get_by_id(&grant.id).await?;
-        let mut access = resource_req.granted.clone().unwrap_or(resource_req.access.clone());
+        let mut access = resource_req
+            .granted
+            .clone()
+            .unwrap_or(resource_req.access.clone());
         for item in more {
             if !access.contains(&item) {
                 access.push(item);
@@ -743,16 +800,20 @@ pub trait PeerConnectorModule:
     }
 }
 
-fn expires_within(at: Option<DateTime<Utc>>, margin: Duration, now: DateTime<Utc>) -> bool {
-    match at {
-        Some(at) => at - margin <= now,
-        None => false,
-    }
-}
+struct TokenExpiryCheck;
 
-fn is_valid_at(at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
-    match at {
-        Some(at) => at > now,
-        None => true,
+impl TokenExpiryCheck {
+    fn expires_within(at: Option<DateTime<Utc>>, margin: Duration, now: DateTime<Utc>) -> bool {
+        match at {
+            Some(at) => at - margin <= now,
+            None => false,
+        }
+    }
+
+    fn is_valid_at(at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+        match at {
+            Some(at) => at > now,
+            None => true,
+        }
     }
 }

@@ -15,18 +15,17 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::data::sea_orm::orm::offer;
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
-use crate::data::sea_orm::orm::offer::{Model, NewOfferModel};
 use crate::data::repo::offer::{OfferRepoErrors, OfferRepoTrait};
+use crate::data::sea_orm::orm::offer;
+use crate::data::sea_orm::orm::offer::{Model, NewOfferModel};
 use crate::entities::filters::OfferFilter;
-use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir_data::query::FilterApplier;
-use sea_orm::{
-    ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select,
-};
+use common::db::Executor;
+use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 impl FilterApplier<Select<offer::Entity>> for OfferFilter {
     fn apply_to(&self, mut q: Select<offer::Entity>) -> Select<offer::Entity> {
@@ -53,11 +52,11 @@ impl FilterApplier<Select<offer::Entity>> for OfferFilter {
 }
 
 pub struct OfferRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl OfferRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
+    pub fn new(db_connection: Executor) -> Self {
         Self { db_connection }
     }
 }
@@ -101,14 +100,14 @@ impl OfferRepoTrait for OfferRepoForSql {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn get_batch_offers(
-        &self,
-        scope: &OwnerScope,
-        ids: &[Urn],
-    ) -> Outcome<Vec<Model>> {
+    async fn get_batch_offers(&self, scope: &OwnerScope, ids: &[Urn]) -> Outcome<Vec<Model>> {
         let offer_ids = ids.iter().map(|t| t.to_string()).collect::<Vec<_>>();
         let offers = offer::Entity::find()
-            .filter(scope.condition(offer::Column::UserId, offer::Column::UserRole, offer::Column::Visibility))
+            .filter(scope.condition(
+                offer::Column::UserId,
+                offer::Column::UserRole,
+                offer::Column::Visibility,
+            ))
             .filter(offer::Column::Id.is_in(offer_ids))
             .all(&self.db_connection)
             .await;
@@ -127,7 +126,11 @@ impl OfferRepoTrait for OfferRepoForSql {
     ) -> Outcome<Vec<Model>> {
         let pid = id.to_string();
         let offers = offer::Entity::find()
-            .filter(scope.condition(offer::Column::UserId, offer::Column::UserRole, offer::Column::Visibility))
+            .filter(scope.condition(
+                offer::Column::UserId,
+                offer::Column::UserRole,
+                offer::Column::Visibility,
+            ))
             .filter(offer::Column::NegotiationAgentProcessId.eq(pid))
             .order_by_asc(offer::Column::CreatedAt)
             .all(&self.db_connection)
@@ -147,7 +150,11 @@ impl OfferRepoTrait for OfferRepoForSql {
     ) -> Outcome<Option<Model>> {
         let pid = id.to_string();
         let offers = offer::Entity::find()
-            .filter(scope.condition(offer::Column::UserId, offer::Column::UserRole, offer::Column::Visibility))
+            .filter(scope.condition(
+                offer::Column::UserId,
+                offer::Column::UserRole,
+                offer::Column::Visibility,
+            ))
             .filter(offer::Column::NegotiationAgentProcessId.eq(pid))
             .order_by_desc(offer::Column::CreatedAt)
             .one(&self.db_connection)
@@ -163,7 +170,11 @@ impl OfferRepoTrait for OfferRepoForSql {
     async fn get_offer_by_id(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Option<Model>> {
         let oid = id.to_string();
         let offer = offer::Entity::find_by_id(oid)
-            .filter(scope.condition(offer::Column::UserId, offer::Column::UserRole, offer::Column::Visibility))
+            .filter(scope.condition(
+                offer::Column::UserId,
+                offer::Column::UserRole,
+                offer::Column::Visibility,
+            ))
             .one(&self.db_connection)
             .await;
 
@@ -181,7 +192,11 @@ impl OfferRepoTrait for OfferRepoForSql {
     ) -> Outcome<Option<Model>> {
         let mid = id.to_string();
         let offer = offer::Entity::find()
-            .filter(scope.condition(offer::Column::UserId, offer::Column::UserRole, offer::Column::Visibility))
+            .filter(scope.condition(
+                offer::Column::UserId,
+                offer::Column::UserRole,
+                offer::Column::Visibility,
+            ))
             .filter(offer::Column::NegotiationAgentMessageId.eq(mid))
             .one(&self.db_connection)
             .await;
@@ -193,14 +208,14 @@ impl OfferRepoTrait for OfferRepoForSql {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn get_offer_by_offer_id(
-        &self,
-        scope: &OwnerScope,
-        id: &Urn,
-    ) -> Outcome<Option<Model>> {
+    async fn get_offer_by_offer_id(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Option<Model>> {
         let external_offer_id = id.to_string();
         let offer = offer::Entity::find()
-            .filter(scope.condition(offer::Column::UserId, offer::Column::UserRole, offer::Column::Visibility))
+            .filter(scope.condition(
+                offer::Column::UserId,
+                offer::Column::UserRole,
+                offer::Column::Visibility,
+            ))
             .filter(offer::Column::OfferId.eq(external_offer_id))
             .one(&self.db_connection)
             .await;
@@ -229,7 +244,11 @@ impl OfferRepoTrait for OfferRepoForSql {
         let oid = id.to_string();
         let result = offer::Entity::delete_many()
             .filter(offer::Column::Id.eq(&oid))
-            .filter(scope.condition(offer::Column::UserId, offer::Column::UserRole, offer::Column::Visibility))
+            .filter(scope.condition(
+                offer::Column::UserId,
+                offer::Column::UserRole,
+                offer::Column::Visibility,
+            ))
             .exec_with_returning(&self.db_connection)
             .await;
 

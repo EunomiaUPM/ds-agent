@@ -23,8 +23,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use common::facades::grants_facade::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
 use ymir_core::errors::Outcome;
-use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_core::types::oauth::UserInfo;
+use ymir_gnap::grant_request::access::AccessNeed;
 
 use crate::modules::{GateKeeperModule, PeerConnectorModule};
 

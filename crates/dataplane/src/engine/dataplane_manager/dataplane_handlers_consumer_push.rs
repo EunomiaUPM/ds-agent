@@ -112,7 +112,8 @@ impl DataplaneCommandStateMachine for DataplaneHandlerConsumerPush {
                     }
                     None => format!("Unsubscribe failed during termination: {e}"),
                 };
-                self.terminate_process_with_reason(context, err_reason).await
+                self.terminate_process_with_reason(context, err_reason)
+                    .await
             }
         }
     }

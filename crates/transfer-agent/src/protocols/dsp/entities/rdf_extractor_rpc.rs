@@ -18,9 +18,9 @@
 //! Reading an outbound transfer RPC body, typed with the eunomia context, off its expansion.
 //! DSP concepts use the DSP vocabulary there, so they are read as the inbound side reads them.
 
-use common::eunomia::{EunomiaProfile, EUNOMIA_CONTEXT_URL, EUNOMIA_NS};
+use common::eunomia::{EUNOMIA_CONTEXT_URL, EUNOMIA_NS, EunomiaProfile};
 use common::rdf::{RdfEngine, RdfNode, RdfProtocolTrait};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_rpc::TransferRpcBody;

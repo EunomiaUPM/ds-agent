@@ -24,8 +24,8 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use connector::ApiKeyLocation;
 use std::str::FromStr;
+use ymir_core::client::{ClientTrait, TraceContext};
 use ymir_core::errors::Outcome;
-use ymir_core::client::{ClientService, ClientTrait, TraceContext};
 use ymir_core::types::http::{Method, Response, StreamBody};
 
 /// Forwarding of proxied requests to the upstream with resolved connector credentials.
@@ -134,9 +134,9 @@ impl HttpProxyDriver {
                 if idx > 0 {
                     url.push('&');
                 }
-                url.push_str(k);
+                url.push_str(&urlencoding::encode(k));
                 url.push('=');
-                url.push_str(v);
+                url.push_str(&urlencoding::encode(v));
             }
             Some(url)
         };
@@ -153,7 +153,7 @@ impl HttpProxyDriver {
     /// Forward an HTTP request with owned headers and a streaming body, mutating
     /// headers in place to strip hop-by-hop fields and inject credentials.
     pub async fn forward_owned(
-        client: &ClientService,
+        client: &impl ClientTrait,
         method: Method,
         target_url: &str,
         mut headers: HeaderMap,
@@ -171,7 +171,7 @@ impl HttpProxyDriver {
                 DataplaneError::ProxyRequestFailed {
                     method: method_str,
                     url: Self::redact_url_for_error(target_url),
-                    reason: e.to_string(),
+                    reason: e.reason().to_string(),
                 }
                 .into()
             })
@@ -213,7 +213,7 @@ impl HttpProxyDriver {
     /// Incoming client headers are forwarded as-is; auth headers from `credentials`
     /// override any existing `Authorization` header from the client.
     pub async fn forward(
-        client: &ClientService,
+        client: &impl ClientTrait,
         method: Method,
         target_url: &str,
         extra_path: Option<&str>,

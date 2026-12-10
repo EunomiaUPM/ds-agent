@@ -8,8 +8,7 @@
  * <ContractNegotiationOfferDialog process={cnProcess} />
  */
 
-import React, { useContext, useState } from "react";
-import { GlobalInfoContext, GlobalInfoContextType } from "shared/src/context/GlobalInfoContext";
+import { useState } from "react";
 import { useRpcSetupOffer } from "shared/src/data/orval/negotiation-rp-c/negotiation-rp-c";
 import { EUNOMIA_CONTEXT } from "shared/src/data/eunomia";
 import {
@@ -17,7 +16,6 @@ import {
   useGetLastOfferByProcessId,
 } from "shared/src/data/orval/negotiations/negotiations";
 import { NegotiationProcessDto } from "shared/src/data/orval/model/negotiationProcessDto";
-import { OdrlOffer } from "shared/src/data/orval/model/odrlOffer";
 import { OdrlInfo } from "shared/src/data/orval/model/odrlInfo";
 import { PolicyWrapperEdit } from "../PolicyWrapperEdit";
 import { BaseProcessDialog } from "./base";

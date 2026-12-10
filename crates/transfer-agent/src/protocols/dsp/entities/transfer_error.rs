@@ -17,8 +17,8 @@
 
 //! The `TransferError` a peer gets when a message is rejected (DSP 9.3.2).
 
-use common::dsp_common::context_field::ContextField;
 use common::dsp_common::DspErrorBody;
+use common::dsp_common::context_field::ContextField;
 use serde::{Deserialize, Serialize};
 
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;

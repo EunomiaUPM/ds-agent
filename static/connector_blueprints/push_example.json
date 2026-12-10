@@ -1,7 +1,11 @@
 {
+  "name": "push-example",
+  "version": "1.0.0",
+  "author": "Eunomia",
+  "description": "HTTP PUSH webhook connector blueprint using runtime secret lookup.",
   "authentication": {
     "type": "BASIC_AUTH",
-    "username": "{{__BLA__}}",
+    "username": "{{__WEBHOOK_USER__}}",
     "password": {
       "type": "PLAIN",
       "content": "{{__RUNTIME_SECRET_{/push-secret}__}}"
@@ -11,44 +15,45 @@
     "mode": "PUSH",
     "subscribe": {
       "protocol": "HTTP",
-      "urlTemplate": "{{__TEMPL__}}",
-      "method": "POST",
-      "headers": {},
-      "bodyTemplate": ""
+      "urlTemplate": "{{__SUBSCRIBE_URL__}}",
+      "method": ["POST"],
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "bodyTemplate": "{\"callbackUrl\": \"{{__SYS_OWN_URL__}}{{__RUNTIME_INGRESS__}}\"}"
     },
     "unsubscribe": {
       "protocol": "HTTP",
-      "urlTemplate": "asdas",
-      "method": "POST",
-      "headers": "{{__BLI__}}"
+      "urlTemplate": "{{__UNSUBSCRIBE_URL__}}",
+      "method": ["POST"],
+      "headers": "{{__UNSUBSCRIBE_HEADERS__}}"
     }
   },
   "parameters": [
     {
       "paramType": "STRING",
-      "name": "BLA",
-      "title": "bla",
+      "name": "WEBHOOK_USER",
+      "title": "Webhook username",
       "required": true
     },
     {
       "paramType": "STRING",
-      "name": "TEMPL",
-      "title": "bla",
+      "name": "SUBSCRIBE_URL",
+      "title": "Subscribe URL",
+      "required": true
+    },
+    {
+      "paramType": "STRING",
+      "name": "UNSUBSCRIBE_URL",
+      "title": "Unsubscribe URL",
       "required": true
     },
     {
       "paramType": "MAP<STRING,STRING>",
-      "name": "BLI",
-      "title": "bla",
-      "required": true
-    },
-    {
-      "paramType": "STRING",
-      "name": "SYS_BLA",
-      "title": "sys bla",
-      "required": true,
-      "autoFilled": true,
-      "autoFilledType": "SYS_URN"
+      "name": "UNSUBSCRIBE_HEADERS",
+      "title": "Unsubscribe headers",
+      "required": false,
+      "defaultValue": "{}"
     }
   ]
 }

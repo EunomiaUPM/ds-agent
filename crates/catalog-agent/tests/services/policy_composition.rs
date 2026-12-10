@@ -23,9 +23,9 @@ use catalog_agent::data::repo::policy_template::MockPolicyTemplateRepoTrait;
 use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::policy_composition::NewPolicyCompositionDto;
 use catalog_agent::entities::policy_instantiation::NewPolicyInstantiationDto;
+use catalog_agent::entities::policy_templates::ControlPoint;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::services::odrl_policies::views::OdrlPolicyView;
-use catalog_agent::entities::policy_templates::ControlPoint;
 use common::test_utils::scopes::TestUsers;
 use serde_json::json;
 
@@ -55,7 +55,8 @@ fn templates() -> MockPolicyTemplateRepoTrait {
 
 fn resources() -> MockResourceRepoTrait {
     let mut repo = MockResourceRepoTrait::new();
-    repo.expect_get_by_id().returning(|_, _| Ok(Some(dataset(3, 1))));
+    repo.expect_get_by_id()
+        .returning(|_, _| Ok(Some(dataset(3, 1))));
     repo
 }
 
@@ -63,15 +64,25 @@ fn resources() -> MockResourceRepoTrait {
 #[tokio::test]
 async fn composed_offer_keeps_plain_odrl_and_its_parts() {
     let mut offers = MockOdrlOfferRepoTrait::new();
-    offers.expect_get_batch().returning(|_, ids| Ok(ids.iter().map(|id| {
-        let mut o = offer(9, &urn(ResourceKind::Dataset, 3));
-        o.id = id.clone();
-        o.odrl_offer = json!({"obligation": [{"action": "delete"}]});
-        o
-    }).collect()));
+    offers.expect_get_batch().returning(|_, ids| {
+        Ok(ids
+            .iter()
+            .map(|id| {
+                let mut o = offer(9, &urn(ResourceKind::Dataset, 3));
+                o.id = id.clone();
+                o.odrl_offer = json!({"obligation": [{"action": "delete"}]});
+                o
+            })
+            .collect())
+    });
     offers
         .expect_insert()
-        .withf(|_, refs| refs == [("expires-after".to_string(), "1".to_string()), ("use".to_string(), "1".to_string())])
+        .withf(|_, refs| {
+            refs == [
+                ("expires-after".to_string(), "1".to_string()),
+                ("use".to_string(), "1".to_string()),
+            ]
+        })
         .returning(|o, _| Ok(o.clone()));
     let ctx = TestContext::new()
         .template_repo(templates())
@@ -89,7 +100,11 @@ async fn composed_offer_keeps_plain_odrl_and_its_parts() {
     }))
     .unwrap();
 
-    let stored = ctx.composition().compose(&TestUsers::alone("ana"), &request).await.unwrap();
+    let stored = ctx
+        .composition()
+        .compose(&TestUsers::alone("ana"), &request)
+        .await
+        .unwrap();
     assert_eq!(
         stored.odrl_offer,
         json!({
@@ -101,7 +116,10 @@ async fn composed_offer_keeps_plain_odrl_and_its_parts() {
     );
     let view = OdrlPolicyView::assemble(stored);
     assert_eq!(view.composition, Some(json!(request.parts)));
-    assert_eq!(view.control_points, vec![ControlPoint::Transfer, ControlPoint::Validity]);
+    assert_eq!(
+        view.control_points,
+        vec![ControlPoint::Transfer, ControlPoint::Validity]
+    );
 }
 
 /// Parts that do not add up to valid ODRL are refused unstored.
@@ -110,7 +128,10 @@ async fn invalid_composition_is_refused() {
     let ctx = TestContext::new().template_repo(templates()).build();
     let preview = ctx
         .composition()
-        .preview(&TestUsers::alone("ana"), &[json!({"permission": [{"noAction": true}]})])
+        .preview(
+            &TestUsers::alone("ana"),
+            &[json!({"permission": [{"noAction": true}]})],
+        )
         .await
         .unwrap_err();
     assert_eq!(preview.info().status_code.as_u16(), 400);
@@ -133,7 +154,11 @@ async fn instantiation_is_a_one_part_composition() {
     });
     let mut offers = MockOdrlOfferRepoTrait::new();
     offers.expect_insert().returning(|o, _| Ok(o.clone()));
-    let ctx = TestContext::new().template_repo(repo).resource_repo(resources()).offer_repo(offers).build();
+    let ctx = TestContext::new()
+        .template_repo(repo)
+        .resource_repo(resources())
+        .offer_repo(offers)
+        .build();
     let request: NewPolicyInstantiationDto = serde_json::from_value(json!({
         "id": "research",
         "version": "1",
@@ -144,8 +169,18 @@ async fn instantiation_is_a_one_part_composition() {
     }))
     .unwrap();
 
-    let stored = ctx.composition().instantiate(&TestUsers::alone("ana"), &request).await.unwrap();
+    let stored = ctx
+        .composition()
+        .instantiate(&TestUsers::alone("ana"), &request)
+        .await
+        .unwrap();
     assert_eq!(stored.source_template_id.as_deref(), Some("research"));
-    assert_eq!(stored.instantiation_parameters, Some(json!({"$purpose": "science"})));
-    assert_eq!(stored.odrl_offer["permission"][0]["constraint"][0]["rightOperand"], json!("science"));
+    assert_eq!(
+        stored.instantiation_parameters,
+        Some(json!({"$purpose": "science"}))
+    );
+    assert_eq!(
+        stored.odrl_offer["permission"][0]["constraint"][0]["rightOperand"],
+        json!("science")
+    );
 }

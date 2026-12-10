@@ -24,47 +24,57 @@ use common::public_refs::{PublicQuery, PublicResolverTrait};
 use negotiation_agent::data::repo::agreement::MockAgreementRepoTrait;
 use negotiation_agent::data::sea_orm::orm::agreement::Model as AgreementModel;
 use negotiation_agent::facades::NegotiationPublicResolver;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use urn::Urn;
-use ymir_oauth::OwnerScope;
 use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;
+use ymir_oauth::OwnerScope;
 
 use crate::support::context::TestContext;
 
 const ID: &str = "urn:agreement:7f1c2b4e-1111-4222-8333-944444444444";
 
-fn stored(content: Value) -> AgreementModel {
+fn stored(content: Value, visibility: Visibility, state: &str) -> AgreementModel {
     AgreementModel {
         id: ID.to_string(),
         user_id: "ana".to_string(),
         user_role: RolePath::root(),
-        visibility: Visibility::Private,
+        visibility,
         negotiation_agent_process_id: "urn:uuid:process-1".to_string(),
         negotiation_agent_message_id: "urn:uuid:message-1".to_string(),
         consumer_participant_id: "did:web:consumer".to_string(),
         provider_participant_id: "did:web:provider".to_string(),
         agreement_content: content,
         target: "urn:dataset:1".to_string(),
-        state: "AGREED".to_string(),
+        state: state.to_string(),
         created_at: Utc::now().into(),
         updated_at: None,
     }
 }
 
 /// A repository holding one agreement, read with every owner in scope.
-fn resolver(content: Value) -> NegotiationPublicResolver {
+fn resolver_with(
+    content: Value,
+    visibility: Visibility,
+    state: &'static str,
+) -> NegotiationPublicResolver {
     let mut repo = MockAgreementRepoTrait::new();
     repo.expect_get_agreement_by_id()
         .withf(|scope, _| *scope == OwnerScope::All)
-        .returning(move |_, id| Ok((id.as_str() == ID).then(|| stored(content.clone()))));
+        .returning(move |_, id| {
+            Ok((id.as_str() == ID).then(|| stored(content.clone(), visibility.clone(), state)))
+        });
     let ctx = TestContext::new().agreement_repo(repo).build();
     NegotiationPublicResolver::new(ctx.agreements().clone())
 }
 
-/// A private agreement is still public, as its ODRL document with the DSP context.
+fn resolver(content: Value) -> NegotiationPublicResolver {
+    resolver_with(content, Visibility::Public, "ACTIVE")
+}
+
+/// A public active agreement resolves as its ODRL document with the DSP context.
 #[tokio::test]
-async fn private_agreement_is_public_with_dsp_context() {
+async fn public_active_agreement_resolves_with_dsp_context() {
     let content = json!({ "@id": ID, "@type": "Agreement", "target": "urn:dataset:1" });
     let document = resolver(content)
         .resolve(&Urn::from_str(ID).unwrap(), &PublicQuery::default())
@@ -78,6 +88,30 @@ async fn private_agreement_is_public_with_dsp_context() {
         "https://w3id.org/dspace/2025/1/context.jsonld"
     );
     assert_eq!(document.body["@type"], "Agreement");
+}
+
+/// Private agreements are not exposed on the unauthenticated `/open/{urn}` endpoint.
+#[tokio::test]
+async fn private_agreement_is_not_publicly_resolved() {
+    let content = json!({ "@id": ID, "@type": "Agreement", "target": "urn:dataset:1" });
+    let document = resolver_with(content, Visibility::Private, "ACTIVE")
+        .resolve(&Urn::from_str(ID).unwrap(), &PublicQuery::default())
+        .await
+        .unwrap();
+
+    assert!(document.is_none());
+}
+
+/// Unfinalized agreements are not exposed on `/open/{urn}` even when marked public.
+#[tokio::test]
+async fn unfinalized_agreement_is_not_publicly_resolved() {
+    let content = json!({ "@id": ID, "@type": "Agreement", "target": "urn:dataset:1" });
+    let document = resolver_with(content, Visibility::Public, "REQUESTED")
+        .resolve(&Urn::from_str(ID).unwrap(), &PublicQuery::default())
+        .await
+        .unwrap();
+
+    assert!(document.is_none());
 }
 
 /// A context the agreement already carries is kept as it is.

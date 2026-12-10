@@ -18,7 +18,7 @@
 //! Secret value storage and resolution.
 //!
 //! A [`SecretString`] wraps a [`SecretSource`] that describes how a credential
-//! value is supplied (`Plain`, `Base64`, or `EnvVar`). All variants accept
+//! value is supplied (`Plain` or `Base64`). Both variants accept
 //! `{{__PARAM__}}` instance placeholders as well as `{{__RUNTIME_SECRET_{/key}__}}`
 //! references resolved at runtime through the `keystore` service (which backs
 //! secrets with HashiCorp Vault automatically when Vault is enabled).
@@ -37,8 +37,6 @@ pub enum SecretSource {
     Plain(TemplateString),
     /// Base64-encoded value stored inline.
     Base64(TemplateString),
-    /// The name of an environment variable that holds the secret.
-    EnvVar(TemplateString),
 }
 
 /// An opaque credential value.
@@ -52,23 +50,17 @@ pub struct SecretString {
 }
 
 impl SecretString {
-    /// Resolve the secret to a plaintext string.
-    ///
-    /// Supported sources: `Plain`, `Base64`, `EnvVar`.
+    /// Resolve the secret to a plaintext string (`Plain` or `Base64`).
     pub async fn resolve(&self) -> Outcome<String> {
         match &self.source {
             SecretSource::Plain(value) => Ok(value.clone()),
             SecretSource::Base64(encoded) => {
-                let bytes = STANDARD.decode(encoded).map_err(|e| {
-                    Errors::parse("Failed to decode Base64 secret").with_source(e)
-                })?;
-                String::from_utf8(bytes).map_err(|e| {
-                    Errors::parse("Base64 secret is not valid UTF-8").with_source(e)
-                })
+                let bytes = STANDARD
+                    .decode(encoded)
+                    .map_err(|e| Errors::parse("Failed to decode Base64 secret").with_source(e))?;
+                String::from_utf8(bytes)
+                    .map_err(|e| Errors::parse("Base64 secret is not valid UTF-8").with_source(e))
             }
-            SecretSource::EnvVar(name) => std::env::var(name).map_err(|_| {
-                Errors::parse(format!("Environment variable '{name}' not found"))
-            }),
         }
     }
 }

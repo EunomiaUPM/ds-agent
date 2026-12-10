@@ -16,23 +16,24 @@
  */
 
 use crate::data::entities::connector_distro_relation;
-use ymir_oauth::{Owner, OwnerScope};
 use crate::data::repo_traits::connector_distro_relation_repo::ConnectorDistroRelationRepoTrait;
 use crate::data::repo_traits::connector_repo_errors::{
     ConnectorAgentRepoErrors, ConnectorDistroRelationRepoErrors,
 };
-use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
-};
+use common::db::Executor;
+use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_oauth::{Owner, OwnerScope};
 
 pub struct ConnectorDistroRelationRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl ConnectorDistroRelationRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
-        Self { db_connection }
+    pub fn new(db_connection: impl Into<Executor>) -> Self {
+        Self {
+            db_connection: db_connection.into(),
+        }
     }
 }
 
@@ -72,7 +73,11 @@ impl ConnectorDistroRelationRepoTrait for ConnectorDistroRelationRepoForSql {
         instance: &str,
     ) -> Outcome<connector_distro_relation::Model> {
         let existing = connector_distro_relation::Entity::find_by_id(distro)
-            .filter(scope.condition(connector_distro_relation::Column::UserId, connector_distro_relation::Column::UserRole, connector_distro_relation::Column::Visibility))
+            .filter(scope.condition(
+                connector_distro_relation::Column::UserId,
+                connector_distro_relation::Column::UserRole,
+                connector_distro_relation::Column::Visibility,
+            ))
             .one(&self.db_connection)
             .await
             .map_err(|e| {
@@ -106,7 +111,11 @@ impl ConnectorDistroRelationRepoTrait for ConnectorDistroRelationRepoForSql {
     ) -> Outcome<Option<connector_distro_relation::Model>> {
         let relation = connector_distro_relation::Entity::find()
             .filter(connector_distro_relation::Column::DistributionId.eq(distro))
-            .filter(scope.condition(connector_distro_relation::Column::UserId, connector_distro_relation::Column::UserRole, connector_distro_relation::Column::Visibility))
+            .filter(scope.condition(
+                connector_distro_relation::Column::UserId,
+                connector_distro_relation::Column::UserRole,
+                connector_distro_relation::Column::Visibility,
+            ))
             .one(&self.db_connection)
             .await;
         match relation {
@@ -126,7 +135,11 @@ impl ConnectorDistroRelationRepoTrait for ConnectorDistroRelationRepoForSql {
     ) -> Outcome<Option<connector_distro_relation::Model>> {
         let relation = connector_distro_relation::Entity::find()
             .filter(connector_distro_relation::Column::ConnectorInstanceId.eq(instance))
-            .filter(scope.condition(connector_distro_relation::Column::UserId, connector_distro_relation::Column::UserRole, connector_distro_relation::Column::Visibility))
+            .filter(scope.condition(
+                connector_distro_relation::Column::UserId,
+                connector_distro_relation::Column::UserRole,
+                connector_distro_relation::Column::Visibility,
+            ))
             .one(&self.db_connection)
             .await;
         match relation {
@@ -139,10 +152,18 @@ impl ConnectorDistroRelationRepoTrait for ConnectorDistroRelationRepoForSql {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn delete_relation_by_distribution(&self, scope: &OwnerScope, distro: &str) -> Outcome<()> {
+    async fn delete_relation_by_distribution(
+        &self,
+        scope: &OwnerScope,
+        distro: &str,
+    ) -> Outcome<()> {
         let result = connector_distro_relation::Entity::delete_many()
             .filter(connector_distro_relation::Column::DistributionId.eq(distro))
-            .filter(scope.condition(connector_distro_relation::Column::UserId, connector_distro_relation::Column::UserRole, connector_distro_relation::Column::Visibility))
+            .filter(scope.condition(
+                connector_distro_relation::Column::UserId,
+                connector_distro_relation::Column::UserRole,
+                connector_distro_relation::Column::Visibility,
+            ))
             .exec(&self.db_connection)
             .await;
         match result {
@@ -161,14 +182,14 @@ impl ConnectorDistroRelationRepoTrait for ConnectorDistroRelationRepoForSql {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn delete_relation_by_instance(
-        &self,
-        scope: &OwnerScope,
-        instance: &str,
-    ) -> Outcome<()> {
+    async fn delete_relation_by_instance(&self, scope: &OwnerScope, instance: &str) -> Outcome<()> {
         let result = connector_distro_relation::Entity::delete_many()
             .filter(connector_distro_relation::Column::ConnectorInstanceId.eq(instance))
-            .filter(scope.condition(connector_distro_relation::Column::UserId, connector_distro_relation::Column::UserRole, connector_distro_relation::Column::Visibility))
+            .filter(scope.condition(
+                connector_distro_relation::Column::UserId,
+                connector_distro_relation::Column::UserRole,
+                connector_distro_relation::Column::Visibility,
+            ))
             .exec(&self.db_connection)
             .await;
         match result {

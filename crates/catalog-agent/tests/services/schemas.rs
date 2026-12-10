@@ -28,9 +28,9 @@ use catalog_agent::entities::schemas::{
 use common::test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use ymir_core::errors::Errors;
-use ymir_oauth::OwnerScope;
 use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;
+use ymir_oauth::OwnerScope;
 
 use crate::support::builders::{dataset, provider_set, urn};
 use crate::support::context::TestContext;
@@ -284,7 +284,11 @@ async fn published_is_read_as_the_public() {
         .withf(|scope, f| matches!(scope, OwnerScope::All) && f.schema.is_some())
         .returning(|_, _| {
             let (_, set) = provider_set();
-            Ok(set.get(urn(ResourceKind::Dataset, 3).as_ref()).cloned().into_iter().collect())
+            Ok(set
+                .get(urn(ResourceKind::Dataset, 3).as_ref())
+                .cloned()
+                .into_iter()
+                .collect())
         });
     let ctx = TestContext::new()
         .schema_repo(repo)
@@ -348,27 +352,49 @@ async fn infer_and_validate_samples() {
     assert!(!report.samples[1].valid);
 }
 
-/// Only absolute http(s) URLs are fetched.
+/// Only absolute http(s) URLs are fetched, and private/loopback/metadata SSRF targets are blocked.
 #[tokio::test]
-async fn check_url_refuses_other_schemes() {
+async fn check_url_refuses_other_schemes_and_ssrf_targets() {
     let ctx = TestContext::new().build();
+    let user = TestUsers::alone("ana");
 
     for url in ["file:///etc/passwd", "not a url", "/relative"] {
         let error = ctx
             .schemas()
-            .check_url(&CheckSchemaUrlDto { url: url.into() })
+            .check_url(&user, &CheckSchemaUrlDto { url: url.into() })
             .await
             .unwrap_err();
         assert_eq!(status(&error), 400, "{url}");
     }
+
+    for blocked in [
+        "http://127.0.0.1:8080/schema.json",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://localhost:1200/schema.json",
+        "http://[64:ff9b::a9fe:a9fe]/schema.json",
+    ] {
+        let error = ctx
+            .schemas()
+            .check_url(
+                &user,
+                &CheckSchemaUrlDto {
+                    url: blocked.into(),
+                },
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(status(&error), 403, "{blocked}");
+    }
 }
 
-/// A resource may point to an external schema, or to a hosted version the user sees.
+/// A resource may point to an external schema, or to a hosted version or URN the user sees.
 #[tokio::test]
 async fn references_to_hosted_versions_must_exist() {
     let mut repo = MockSchemaRepoTrait::new();
     repo.expect_get_version()
-        .returning(|_, _, v| Ok((v == 1).then(|| stored(1, Visibility::Public))));
+        .returning(|_, id, v| Ok((id == ID && v == 1).then(|| stored(1, Visibility::Public))));
+    repo.expect_get_latest()
+        .returning(|_, id| Ok((id == ID).then(|| stored(1, Visibility::Public))));
     let ctx = TestContext::new().schema_repo(repo).build();
     let user = TestUsers::alone("ana");
     let schemas = ctx.schemas();
@@ -381,9 +407,19 @@ async fn references_to_hosted_versions_must_exist() {
         .check_reference(&user, &schemas.url(ID, 1))
         .await
         .unwrap();
+    schemas.check_reference(&user, ID).await.unwrap();
+    schemas
+        .check_reference(&user, &format!("{ID}/1"))
+        .await
+        .unwrap();
     let missing = schemas
         .check_reference(&user, &schemas.url(ID, 7))
         .await
         .unwrap_err();
     assert_eq!(status(&missing), 400);
+    let missing_urn = schemas
+        .check_reference(&user, "urn:schema:missing")
+        .await
+        .unwrap_err();
+    assert_eq!(status(&missing_urn), 400);
 }

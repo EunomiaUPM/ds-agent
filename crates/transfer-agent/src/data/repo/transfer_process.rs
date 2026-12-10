@@ -16,13 +16,13 @@
  */
 
 use crate::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
-use ymir_oauth::{Owner, OwnerScope};
 use crate::entities::filters::TransferProcessFilter;
 use crate::entities::transfer_process::TransferProcess;
-use ymir_data::query::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::query::{Page, Sort};
+use ymir_oauth::{Owner, OwnerScope};
 
 #[mockall::automock]
 #[async_trait::async_trait]
@@ -34,7 +34,11 @@ pub trait TransferProcessRepoTrait: Send + Sync {
         page: &Page,
         sort: &Sort,
     ) -> Outcome<Vec<TransferProcess>>;
-    async fn count_transfer_processes(&self, scope: &OwnerScope, filters: &TransferProcessFilter) -> Outcome<u64>;
+    async fn count_transfer_processes(
+        &self,
+        scope: &OwnerScope,
+        filters: &TransferProcessFilter,
+    ) -> Outcome<u64>;
     async fn get_batch_transfer_processes(
         &self,
         scope: &OwnerScope,
@@ -62,14 +66,15 @@ pub trait TransferProcessRepoTrait: Send + Sync {
         edit_model: &EditTransferProcessCommand,
     ) -> Outcome<TransferProcess>;
     /// Returns the owner of the removed record.
-    async fn delete_transfer_process(&self, scope: &OwnerScope, id: &Urn)
-    -> Outcome<Owner>;
+    async fn delete_transfer_process(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner>;
 }
 
 #[derive(Debug, Error)]
 pub enum TransferProcessRepoErrors {
     #[error("Transfer Process not found")]
     TransferProcessNotFound,
+    #[error("Transfer Process version conflict")]
+    VersionConflict,
     #[error("Invalid pagination cursor")]
     InvalidCursor,
     #[error("Error fetching transfer process. {0}")]
@@ -82,4 +87,16 @@ pub enum TransferProcessRepoErrors {
     ErrorUpdatingTransferProcess(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for TransferProcessRepoErrors {}
+impl RepoIntoErrors for TransferProcessRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::{BadFormat, Errors};
+        match self {
+            Self::TransferProcessNotFound => {
+                Errors::missing_resource("transfer_process", self.to_string())
+            }
+            Self::VersionConflict => Errors::conflict(self.to_string()),
+            Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string()),
+            other => Errors::db(other.to_string()).with_source(other),
+        }
+    }
+}

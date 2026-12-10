@@ -19,8 +19,8 @@
 
 use thiserror::Error;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_oauth::OwnerScope;
 use ymir_data::paginated_spec::{Page, Sort};
+use ymir_oauth::OwnerScope;
 
 use crate::entities::commands::NewSchemaVersionCommand;
 use crate::entities::filters::SchemaFilter;

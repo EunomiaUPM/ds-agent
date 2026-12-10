@@ -32,7 +32,7 @@ use common::facades::negotiation::MockNegotiationFacadeTrait;
 use common::test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::{DataplaneSignal, DataplaneSignalSender};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use transfer_agent::data::repo::transfer_message::MockTransferMessageRepoTrait;
@@ -41,13 +41,13 @@ use transfer_agent::data::repo::transfer_process_identifier::MockTransferIdentif
 use transfer_agent::entities::ids::{MessageId, ParticipantId, TransferProcessId};
 use transfer_agent::entities::message_envelope::MessageEnvelope;
 use transfer_agent::entities::protocol::{
-    ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata, TransferCorrelation,
-    TransferDirection, TransferRole, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolMessageType, ProtocolState,
+    StateMetadata, TransferCorrelation, TransferDirection, TransferRole,
 };
 use transfer_agent::entities::transfer_message::Direction;
 use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::protocols::dsp::entities::context_common::{
-    TransferContextConnectorRole, TransferContextProcessSlot, DIRECTION_PROPERTY,
+    DIRECTION_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
 };
 use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspDomain, TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,
@@ -63,15 +63,18 @@ use transfer_agent::services::transfer_message::views::TransferMessageView;
 use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
 use transfer_agent::services::transfer_process::views::TransferProcessView;
 use urn::Urn;
-use ymir_module_loader::workers::BackgroundWorker;
 use ymir_core::errors::Errors;
 use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;
+use ymir_module_loader::workers::BackgroundWorker;
 
 use crate::support::context::TestContext;
 
 fn sample_urn(suffix: u32) -> Urn {
-    Urn::from_str(&format!("urn:uuid:{suffix:08x}-0000-4000-8000-000000000000")).unwrap()
+    Urn::from_str(&format!(
+        "urn:uuid:{suffix:08x}-0000-4000-8000-000000000000"
+    ))
+    .unwrap()
 }
 
 fn sample_agreement(id: Urn) -> OdrlAgreement {
@@ -126,9 +129,7 @@ fn dummy_process_view(process: &TransferProcess) -> TransferProcessView {
 fn dummy_message_view(process_urn: Urn) -> TransferMessageView {
     let owner = TestUsers::owner("tenant-1");
     TransferMessageView {
-        id: MessageId::new(
-            Urn::from_str("urn:uuid:99999999-9999-4999-8999-999999999999").unwrap(),
-        ),
+        id: MessageId::new(Urn::from_str("urn:uuid:99999999-9999-4999-8999-999999999999").unwrap()),
         transfer_process_id: TransferProcessId::new(process_urn),
         user_id: owner.user_id,
         user_role: owner.role,
@@ -356,10 +357,7 @@ async fn failed_signal_forces_local_termination_and_dataplane_cleanup_when_peer_
         .times(1)
         .withf(|_, _, cmd| {
             cmd.state.as_ref().map(|s| s.0.as_str()) == Some("TERMINATED")
-                && cmd
-                    .state_metadata
-                    .as_ref()
-                    .and_then(|m| m.code.as_deref())
+                && cmd.state_metadata.as_ref().and_then(|m| m.code.as_deref())
                     == Some("DATAPLANE_MAX_RETRIES_EXCEEDED")
         })
         .returning(move |_, _, _| Ok(dummy_process_view(&terminated_view_proc)));
@@ -498,4 +496,178 @@ async fn request_handler_deletes_orphan_process_when_dataplane_init_fails() {
         .await
         .expect_err("RequestHandler should fail when dataplane SetInit fails");
     assert!(format!("{err:?}").contains("SetInit failed in dataplane"));
+}
+
+/// An unreachable peer on `Completed` forces local `COMPLETED` transition and cleans up the dataplane.
+#[tokio::test]
+async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_peer_unreachable() {
+    let process_urn = sample_urn(5);
+    let agreement_urn = sample_urn(99);
+    let started = sample_process(
+        process_urn.clone(),
+        "STARTED",
+        "http://127.0.0.1:9/dsp/current",
+        agreement_urn.clone(),
+    );
+
+    let mut proc_repo = MockTransferProcessRepoTrait::new();
+    let started_clone = started.clone();
+    proc_repo
+        .expect_get_transfer_process_by_id()
+        .returning(move |_, _| Ok(Some(started_clone.clone())));
+
+    let mut negotiation = MockNegotiationFacadeTrait::new();
+    let agr = sample_agreement(agreement_urn.clone());
+    negotiation
+        .expect_get_agreement()
+        .returning(move |_| Ok(agr.clone()));
+
+    let mut mates = MockMatesFacadeTrait::new();
+    mates
+        .expect_get_mate_by_id()
+        .returning(|_, _| Err(Errors::missing_resource("mate", "not found")));
+
+    let mut grants = MockGrantsFacadeTrait::new();
+    grants
+        .expect_peer_token()
+        .returning(|_, _, _, _| Err(Errors::crazy("peer offline")));
+
+    let mut proc_svc = MockTransferProcessServiceTrait::new();
+    let completed_view_proc = sample_process(
+        process_urn.clone(),
+        "COMPLETED",
+        "http://127.0.0.1:9/dsp/current",
+        agreement_urn,
+    );
+    proc_svc
+        .expect_edit()
+        .times(1)
+        .withf(|_, _, cmd| {
+            cmd.state.as_ref().map(|s| s.0.as_str()) == Some("COMPLETED")
+                && cmd.state_metadata.as_ref().and_then(|m| m.code.as_deref())
+                    == Some("PEER_UNREACHABLE_ON_COMPLETION")
+        })
+        .returning(move |_, _, _| Ok(dummy_process_view(&completed_view_proc)));
+
+    let mut dataplane = MockDataPlaneFacadeTrait::new();
+    dataplane
+        .expect_on_transfer_completion_pre()
+        .times(1)
+        .returning(|_| Ok(None));
+    dataplane
+        .expect_on_transfer_completion_post()
+        .times(1)
+        .withf(|ctx| {
+            ctx.reason.as_deref() == Some("Forced local completion: peer unreachable after retries")
+        })
+        .returning(|_| Ok(None));
+
+    let ctx = TestContext::new()
+        .process_repo(proc_repo)
+        .negotiation(negotiation)
+        .mates(mates)
+        .grants(grants)
+        .processes(proc_svc)
+        .dataplane(dataplane)
+        .build();
+    let (dsp, _) = DspContext::build(ctx.clone());
+
+    DataplaneSignalWorker::process_signal(
+        ctx,
+        dsp.outbound.clone(),
+        DataplaneSignal::Completed {
+            transfer_process_id: process_urn,
+        },
+        &[1, 1],
+    )
+    .await;
+}
+
+/// When an outbound `TransferRequestMessage` fails after `on_transfer_request_pre`, `on_rollback`
+/// terminates the initialized dataplane so no orphan ingress or runtime secret leaks.
+#[tokio::test]
+async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
+    use common::dsp_common::DspCaller;
+    use transfer_agent::protocols::dsp::entities::context_rpc::{
+        TransferRpcBody, TransferRpcTyped,
+    };
+    use transfer_agent::protocols::dsp::entities::data_address::DataAddressDto;
+
+    let agreement_urn = sample_urn(99);
+    let agr = sample_agreement(agreement_urn.clone());
+
+    let mut negotiation = MockNegotiationFacadeTrait::new();
+    negotiation
+        .expect_get_agreement()
+        .returning(move |_| Ok(agr.clone()));
+
+    let mut mates = MockMatesFacadeTrait::new();
+    mates
+        .expect_get_mate_by_id()
+        .returning(|_, _| Err(Errors::missing_resource("mate", "not found")));
+
+    let mut grants = MockGrantsFacadeTrait::new();
+    grants
+        .expect_peer_token()
+        .returning(|_, _, _, _| Ok(PeerToken::Ready("tok".into())));
+
+    let mut dataplane = MockDataPlaneFacadeTrait::new();
+    dataplane
+        .expect_on_transfer_request_pre()
+        .times(1)
+        .returning(|_| {
+            Ok(Some(DataAddressDto {
+                endpoint_type: "https://w3id.org/idsa/v4.1/HTTP".into(),
+                endpoint: Some("https://consumer.example/dataplane/proxy/dp-1".into()),
+                endpoint_properties: None,
+            }))
+        });
+    dataplane
+        .expect_on_transfer_termination_pre()
+        .times(1)
+        .returning(|_| Ok(None));
+    dataplane
+        .expect_on_transfer_termination_post()
+        .times(1)
+        .withf(|ctx| {
+            ctx.reason.as_deref() == Some("Compensating outbound TransferRequestMessage rollback")
+        })
+        .returning(|_| Ok(None));
+
+    let ctx = TestContext::new()
+        .negotiation(negotiation)
+        .mates(mates)
+        .grants(grants)
+        .dataplane(dataplane)
+        .build();
+    let (dsp, _) = DspContext::build(ctx);
+
+    let body = TransferRpcBody {
+        associated_agent_peer: Some("did:example:provider".into()),
+        agreement_id: Some(agreement_urn.to_string()),
+        format: Some("HTTP+PUSH".into()),
+        provider_address: Some("http://127.0.0.1:9/dsp/current".into()),
+        callback_address: Some("https://consumer.example/dsp/current".into()),
+        data_address: Some(DataAddressDto {
+            endpoint_type: "https://w3id.org/idsa/v4.1/HTTP".into(),
+            endpoint: Some("https://sink.example/ingest".into()),
+            endpoint_properties: None,
+        }),
+        ..Default::default()
+    };
+    let typed = TransferRpcTyped::from_body(&TransferDSPMessageType::TransferRequestMessage, &body)
+        .await
+        .unwrap();
+
+    let caller = DspCaller::User(TestUsers::root());
+    let err = dsp
+        .outbound
+        .run(&caller, typed)
+        .await
+        .expect_err("outbound send failure must abort flow and trigger rollback");
+    assert!(
+        matches!(err, common::flow::FlowError::Peer { .. }),
+        "unexpected error: {err}"
+    );
+    drop(dsp);
 }

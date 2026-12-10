@@ -28,10 +28,10 @@ use crate::services::negotiation_process::views::NegotiationProcessView;
 use std::collections::HashMap;
 use tonic::Status;
 use ymir_data::batch_requests::BatchRequests;
+use ymir_data::paginated_spec::Paginated;
 use ymir_http::grpc::{
     JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoField, ProtoFieldList,
 };
-use ymir_data::paginated_spec::Paginated;
 
 impl TryFrom<ListNegotiationProcessesRequest> for ListParams<NegotiationProcessFilter> {
     type Error = Status;

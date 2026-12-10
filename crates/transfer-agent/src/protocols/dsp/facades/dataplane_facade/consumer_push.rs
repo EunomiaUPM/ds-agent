@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
 use crate::protocols::dsp::entities::data_address::DataAddressDto;
+use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
 use crate::protocols::dsp::facades::dataplane_facade::strategy::DataPlaneStrategy;
 use dataplane::{
     DataplaneAddress, DataplaneCommand, DataplaneCommandResponse, DataplaneInitCommandDirection,
@@ -53,9 +53,7 @@ impl DataPlaneStrategy for ConsumerPushStrategy {
         if let DataplaneCommandResponse::OkWithAddress(address) = res {
             Ok(Some(address.into()))
         } else {
-            Err(Errors::crazy(
-                "Dataplane should retrieve Dataplane ad",
-            ))
+            Err(Errors::crazy("Dataplane should retrieve Dataplane ad"))
         }
     }
 

@@ -37,9 +37,12 @@ impl DspRules {
     const DATASET_SCHEMA: &'static str = include_str!("../../../dsp_schema/dataset-schema.json");
     const CONTRACT_SCHEMA: &'static str = include_str!("../../../dsp_schema/contract-schema.json");
     const CONTEXT_SCHEMA: &'static str = include_str!("../../../dsp_schema/context-schema.json");
-    const DATASET_SCHEMA_ID: &'static str = "https://w3id.org/dspace/2025/1/catalog/dataset-schema.json";
-    const CONTRACT_SCHEMA_ID: &'static str = "https://w3id.org/dspace/2025/1/negotiation/contract-schema.json";
-    const CONTEXT_SCHEMA_ID: &'static str = "https://w3id.org/dspace/2025/1/common/context-schema.json";
+    const DATASET_SCHEMA_ID: &'static str =
+        "https://w3id.org/dspace/2025/1/catalog/dataset-schema.json";
+    const CONTRACT_SCHEMA_ID: &'static str =
+        "https://w3id.org/dspace/2025/1/negotiation/contract-schema.json";
+    const CONTEXT_SCHEMA_ID: &'static str =
+        "https://w3id.org/dspace/2025/1/common/context-schema.json";
 
     /// The schemas are embedded, so a failure to compile them is a build defect.
     pub fn new() -> Self {
@@ -76,7 +79,11 @@ impl DspRules {
                 },
                 ClassRules {
                     kind: ResourceKind::DataService,
-                    properties: vec![PropertyRule::mandatory(Vocab::DCAT_ENDPOINT_URL, Expect::Iri).single()],
+                    properties: vec![PropertyRule::mandatory(
+                        Vocab::DCAT_ENDPOINT_URL,
+                        Expect::Iri,
+                    )
+                    .single()],
                 },
             ],
             language_tags: None,
@@ -84,7 +91,12 @@ impl DspRules {
     }
 
     /// A projected root catalog or dataset against its schema; other kinds have none.
-    pub fn check_schema(&self, kind: ResourceKind, resource: &str, projection: &Value) -> Vec<Finding> {
+    pub fn check_schema(
+        &self,
+        kind: ResourceKind,
+        resource: &str,
+        projection: &Value,
+    ) -> Vec<Finding> {
         let schema = match kind {
             ResourceKind::Catalog => &self.catalog_schema,
             ResourceKind::Dataset => &self.dataset_schema,

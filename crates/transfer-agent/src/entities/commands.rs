@@ -16,8 +16,6 @@
  */
 
 use crate::entities::ids::{MessageId, ParticipantId, TransferProcessId};
-use ymir_oauth::Owner;
-use ymir_core::types::participants::Visibility;
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{
     ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata, TransferRole,
@@ -28,6 +26,8 @@ use serde_json::Value as Json;
 use std::collections::HashMap;
 use url::Url;
 use urn::Urn;
+use ymir_core::types::participants::Visibility;
+use ymir_oauth::Owner;
 
 /// CommandType for creating a new `TransferProcess`
 #[derive(Clone, Deserialize)]

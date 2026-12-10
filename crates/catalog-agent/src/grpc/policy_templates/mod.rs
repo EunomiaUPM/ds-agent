@@ -19,17 +19,19 @@
 
 use std::sync::Arc;
 
-use ymir_http::grpc::{IntoStatus, PageParams};
-use ymir_oauth::grpc::GrpcAuth;
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Errors;
+use ymir_http::grpc::{IntoStatus, PageParams};
+use ymir_oauth::grpc::GrpcAuth;
 
 use crate::entities::filters::PolicyTemplateFilter;
 use crate::entities::policy_composition::TemplatePreviewDto;
 use crate::entities::policy_instantiation::NewPolicyInstantiationDto;
 use crate::entities::policy_templates::NewPolicyTemplateDto;
 use crate::grpc::api::catalog_agent::policy_template_service_server::PolicyTemplateService;
-use crate::grpc::api::catalog_agent::{IdRequest, JsonDocument, ListJsonRequest, TemplateVersionRequest};
+use crate::grpc::api::catalog_agent::{
+    IdRequest, JsonDocument, ListJsonRequest, TemplateVersionRequest,
+};
 use crate::grpc::GrpcJson;
 use crate::services::odrl_policies::views::OdrlPolicyView;
 use crate::setup::context::AppContext;
@@ -50,10 +52,14 @@ impl PolicyTemplateGrpc {
 
 #[tonic::async_trait]
 impl PolicyTemplateService for PolicyTemplateGrpc {
-    async fn list(&self, request: Request<ListJsonRequest>) -> Result<Response<JsonDocument>, Status> {
+    async fn list(
+        &self,
+        request: Request<ListJsonRequest>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
-        let filter: PolicyTemplateFilter = match request.filter.as_deref().filter(|f| !f.is_empty()) {
+        let filter: PolicyTemplateFilter = match request.filter.as_deref().filter(|f| !f.is_empty())
+        {
             Some(json) => GrpcJson::parse(json, "filter")?,
             None => PolicyTemplateFilter::default(),
         };
@@ -71,7 +77,10 @@ impl PolicyTemplateService for PolicyTemplateGrpc {
         Ok(Response::new(GrpcJson::document(&found)?))
     }
 
-    async fn versions(&self, request: Request<IdRequest>) -> Result<Response<JsonDocument>, Status> {
+    async fn versions(
+        &self,
+        request: Request<IdRequest>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let id = request.into_inner().id;
         let found = self
@@ -83,7 +92,10 @@ impl PolicyTemplateService for PolicyTemplateGrpc {
         Ok(Response::new(GrpcJson::document(&found)?))
     }
 
-    async fn get(&self, request: Request<TemplateVersionRequest>) -> Result<Response<JsonDocument>, Status> {
+    async fn get(
+        &self,
+        request: Request<TemplateVersionRequest>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         let found = self
@@ -95,7 +107,10 @@ impl PolicyTemplateService for PolicyTemplateGrpc {
         Ok(Response::new(GrpcJson::document(&found)?))
     }
 
-    async fn create(&self, request: Request<JsonDocument>) -> Result<Response<JsonDocument>, Status> {
+    async fn create(
+        &self,
+        request: Request<JsonDocument>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let template: NewPolicyTemplateDto = GrpcJson::parse(&request.into_inner().json, "json")?;
         let created = self
@@ -107,7 +122,10 @@ impl PolicyTemplateService for PolicyTemplateGrpc {
         Ok(Response::new(GrpcJson::document(&created)?))
     }
 
-    async fn delete(&self, request: Request<TemplateVersionRequest>) -> Result<Response<()>, Status> {
+    async fn delete(
+        &self,
+        request: Request<TemplateVersionRequest>,
+    ) -> Result<Response<()>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         self.ctx
@@ -118,7 +136,10 @@ impl PolicyTemplateService for PolicyTemplateGrpc {
         Ok(Response::new(()))
     }
 
-    async fn usages(&self, request: Request<TemplateVersionRequest>) -> Result<Response<JsonDocument>, Status> {
+    async fn usages(
+        &self,
+        request: Request<TemplateVersionRequest>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let request = request.into_inner();
         let found = self
@@ -130,7 +151,10 @@ impl PolicyTemplateService for PolicyTemplateGrpc {
         Ok(Response::new(GrpcJson::document(&found)?))
     }
 
-    async fn preview(&self, request: Request<JsonDocument>) -> Result<Response<JsonDocument>, Status> {
+    async fn preview(
+        &self,
+        request: Request<JsonDocument>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
         let preview: TemplatePreviewDto = GrpcJson::parse(&request.into_inner().json, "json")?;
         let found = self
@@ -142,15 +166,21 @@ impl PolicyTemplateService for PolicyTemplateGrpc {
         Ok(Response::new(GrpcJson::document(&found)?))
     }
 
-    async fn instantiate(&self, request: Request<JsonDocument>) -> Result<Response<JsonDocument>, Status> {
+    async fn instantiate(
+        &self,
+        request: Request<JsonDocument>,
+    ) -> Result<Response<JsonDocument>, Status> {
         let user = self.auth.user(request.metadata()).await?;
-        let instantiation: NewPolicyInstantiationDto = GrpcJson::parse(&request.into_inner().json, "json")?;
+        let instantiation: NewPolicyInstantiationDto =
+            GrpcJson::parse(&request.into_inner().json, "json")?;
         let offer = self
             .ctx
             .composition()
             .instantiate(&user, &instantiation)
             .await
             .map_err(Errors::into_status)?;
-        Ok(Response::new(GrpcJson::document(&OdrlPolicyView::assemble(offer))?))
+        Ok(Response::new(GrpcJson::document(
+            &OdrlPolicyView::assemble(offer),
+        )?))
     }
 }

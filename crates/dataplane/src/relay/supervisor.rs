@@ -21,25 +21,28 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use common::ssrf::SsrfSafeClient;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use ymir_core::errors::Outcome;
-use ymir_core::client::ClientService;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
-use crate::proxy::DeliveryTracker;
+use crate::proxy::{DeliveryTracker, ProxyAuditSender};
 use crate::relay::consumer::{KafkaConsumerConfig, KafkaConsumerFactory, RdkafkaConsumerFactory};
 use crate::relay::lease::KafkaLeaseManager;
 use crate::relay::worker::{
     KafkaRelayTaskSpec, KafkaRelayWorker, DEFAULT_KAFKA_RELAY_BACKOFF_MS,
+    DEFAULT_KAFKA_STATE_CHECK_INTERVAL,
 };
+use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::signals::DataplaneSignalSender;
 use events::{EventSinkTrait, NoopEventSink};
 
 const STOP_JOIN_TIMEOUT: Duration = Duration::from_secs(5);
 
 struct ActiveRelay {
+    owner_token: String,
     cancel: CancellationToken,
     handle: JoinHandle<()>,
 }
@@ -48,13 +51,17 @@ struct ActiveRelay {
 pub struct KafkaRelaySupervisor {
     lease: Arc<KafkaLeaseManager>,
     consumer_factory: Arc<dyn KafkaConsumerFactory>,
-    client: Arc<ClientService>,
+    client: Arc<SsrfSafeClient>,
+    transfer_svc: Option<Arc<dyn DataplaneTransferServiceTrait>>,
+    audit_tx: Option<ProxyAuditSender>,
     repo: Option<Arc<dyn DataplaneRepoTrait>>,
     tracker: Arc<DeliveryTracker>,
     signals: DataplaneSignalSender,
     events: Arc<dyn EventSinkTrait>,
+    accept_invalid_certs: bool,
     allow_private_egress: bool,
     backoff_ms: Vec<u64>,
+    state_check_interval: Duration,
     active: Mutex<HashMap<String, ActiveRelay>>,
 }
 
@@ -75,15 +82,32 @@ impl KafkaRelaySupervisor {
         Self {
             lease,
             consumer_factory,
-            client: Arc::new(KafkaRelayWorker::build_http_client(false)),
+            client: Arc::new(KafkaRelayWorker::build_http_client(false, false)),
+            transfer_svc: None,
+            audit_tx: None,
             repo: None,
             tracker: Arc::new(DeliveryTracker::in_memory()),
             signals: DataplaneSignalSender::noop(),
             events: Arc::new(NoopEventSink),
+            accept_invalid_certs: false,
             allow_private_egress: false,
             backoff_ms: DEFAULT_KAFKA_RELAY_BACKOFF_MS.to_vec(),
+            state_check_interval: DEFAULT_KAFKA_STATE_CHECK_INTERVAL,
             active: Mutex::new(HashMap::new()),
         }
+    }
+
+    pub fn with_transfer_service(
+        mut self,
+        transfer_svc: Arc<dyn DataplaneTransferServiceTrait>,
+    ) -> Self {
+        self.transfer_svc = Some(transfer_svc);
+        self
+    }
+
+    pub fn with_audit_sender(mut self, audit_tx: ProxyAuditSender) -> Self {
+        self.audit_tx = Some(audit_tx);
+        self
     }
 
     pub fn with_repo(mut self, repo: Arc<dyn DataplaneRepoTrait>) -> Self {
@@ -107,17 +131,30 @@ impl KafkaRelaySupervisor {
     }
 
     pub fn with_accept_invalid_certs(mut self, accept_invalid_certs: bool) -> Self {
-        self.client = Arc::new(KafkaRelayWorker::build_http_client(accept_invalid_certs));
+        self.accept_invalid_certs = accept_invalid_certs;
+        self.client = Arc::new(KafkaRelayWorker::build_http_client(
+            self.accept_invalid_certs,
+            self.allow_private_egress,
+        ));
         self
     }
 
     pub fn with_allow_private_egress(mut self, allow_private_egress: bool) -> Self {
         self.allow_private_egress = allow_private_egress;
+        self.client = Arc::new(KafkaRelayWorker::build_http_client(
+            self.accept_invalid_certs,
+            self.allow_private_egress,
+        ));
         self
     }
 
     pub fn with_backoff_ms(mut self, backoff_ms: Vec<u64>) -> Self {
         self.backoff_ms = backoff_ms;
+        self
+    }
+
+    pub fn with_state_check_interval(mut self, interval: Duration) -> Self {
+        self.state_check_interval = interval;
         self
     }
 
@@ -138,15 +175,16 @@ impl KafkaRelaySupervisor {
         false
     }
 
-    /// Idempotently ensures a `KafkaRelayWorker` is running for `spec.dataplane_id` if no other
-    /// replica holds the distributed lease.
+    /// Idempotently starts a `KafkaRelayWorker` with a fresh ownership token if no live replica
+    /// holds the distributed lease.
     pub async fn ensure_running(&self, spec: KafkaRelayTaskSpec) -> Outcome<bool> {
         let dp_id = spec.dataplane_id.clone();
         if self.is_running(&dp_id) {
             return Ok(true);
         }
 
-        if !self.lease.acquire(&dp_id).await {
+        let owner_token = self.lease.mint_owner_token();
+        if !self.lease.acquire_for(&dp_id, &owner_token).await {
             debug!(
                 dataplane_id = %dp_id,
                 "Another dataplane replica holds the Kafka relay lease; skipping local spawn"
@@ -161,7 +199,7 @@ impl KafkaRelaySupervisor {
         {
             Ok(s) => s,
             Err(e) => {
-                self.lease.release(&dp_id).await;
+                self.lease.release_for(&dp_id, &owner_token).await;
                 return Err(e);
             }
         };
@@ -170,15 +208,19 @@ impl KafkaRelaySupervisor {
         let child_cancel = cancel.child_token();
         let worker = KafkaRelayWorker {
             spec,
+            owner_token: owner_token.clone(),
             session,
             client: self.client.clone(),
             lease: self.lease.clone(),
+            transfer_svc: self.transfer_svc.clone(),
+            audit_tx: self.audit_tx.clone(),
             repo: self.repo.clone(),
             tracker: self.tracker.clone(),
             signals: self.signals.clone(),
             events: self.events.clone(),
             allow_private_egress: self.allow_private_egress,
             backoff_ms: self.backoff_ms.clone(),
+            state_check_interval: self.state_check_interval,
         };
 
         let handle = tokio::spawn(async move {
@@ -186,14 +228,21 @@ impl KafkaRelaySupervisor {
         });
 
         let mut guard = self.active.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(prev) = guard.insert(dp_id, ActiveRelay { cancel, handle }) {
+        if let Some(prev) = guard.insert(
+            dp_id,
+            ActiveRelay {
+                owner_token,
+                cancel,
+                handle,
+            },
+        ) {
             prev.cancel.cancel();
         }
         Ok(true)
     }
 
     /// Cancels the local relay task for `dataplane_id`, awaits clean drain up to 5 s, and
-    /// releases its distributed lease (`Suspend` / `Terminate`).
+    /// releases its unique ownership token.
     pub async fn stop(&self, dataplane_id: &str) {
         let entry = {
             let mut guard = self.active.lock().unwrap_or_else(|e| e.into_inner());
@@ -210,8 +259,10 @@ impl KafkaRelaySupervisor {
                     "Timed out waiting for KafkaRelayWorker to drain on stop"
                 );
             }
+            self.lease
+                .release_for(dataplane_id, &active.owner_token)
+                .await;
         }
-        self.lease.release(dataplane_id).await;
     }
 
     /// Cancels and drains all active relay tasks on agent shutdown.
@@ -225,7 +276,7 @@ impl KafkaRelaySupervisor {
         }
         for (dp_id, entry) in entries {
             let _ = tokio::time::timeout(STOP_JOIN_TIMEOUT, entry.handle).await;
-            self.lease.release(&dp_id).await;
+            self.lease.release_for(&dp_id, &entry.owner_token).await;
         }
     }
 }

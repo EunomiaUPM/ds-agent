@@ -17,14 +17,14 @@
 
 use axum::Router;
 use common::config::services::TransferConfig;
-use ymir_module_loader::module_group::ModuleGroup;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_module::ServiceModuleTrait;
 use dataplane::setup::DataplaneModule;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
 use std::sync::Arc;
 use tonic::service::RoutesBuilder;
+use ymir_module_loader::module_group::ModuleGroup;
+use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::SERVICE_NAME;
 use crate::protocols::dsp::setup::DspModule;

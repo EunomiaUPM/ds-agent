@@ -24,10 +24,12 @@ use std::sync::Arc;
 use axum::extract::{Path, Request, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{middleware, Extension, Json, Router};
+use axum::{Extension, Json, Router, middleware};
 use common::dsp_common::persistence::DspPersistenceTrait;
 use common::dsp_common::{DspCaller, PeerAuth};
+use common::tck::TckPeer;
 use http::StatusCode;
+use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 
 use crate::protocols::dsp::entities::ack::NegotiationAck;
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
@@ -49,7 +51,9 @@ impl DspRouter {
     /// Every route behind `PeerAuth`: an unknown peer gets the 404 of a missing negotiation.
     pub fn router(self) -> Router {
         let auth = &self.ctx.app.ports.auth;
-        let peer_auth = PeerAuth::new(auth.grants.clone(), auth.mates.clone());
+        let is_prod = self.ctx.app.config.common().is_prod();
+        let peer_auth = PeerAuth::new(auth.grants.clone(), auth.mates.clone())
+            .tck_mode(TckPeer::enabled_for(is_prod));
         Router::new()
             .route(routes::dsp::PROCESS, get(Self::handle_get_negotiation))
             .route(routes::dsp::REQUEST, post(Self::handle_request))
@@ -62,7 +66,10 @@ impl DspRouter {
                 routes::dsp::PROCESS_AGREEMENT_VERIFICATION,
                 post(Self::handle_verification),
             )
-            .route(routes::dsp::PROCESS_TERMINATION, post(Self::handle_termination))
+            .route(
+                routes::dsp::PROCESS_TERMINATION,
+                post(Self::handle_termination),
+            )
             .layer(middleware::from_fn_with_state(peer_auth, PeerAuth::run))
             .with_state(self)
     }
@@ -137,7 +144,15 @@ impl DspRouter {
     }
 
     async fn find_for(&self, caller: &DspCaller, pid: &str) -> Option<NegotiationAck> {
-        let process = self.ctx.persistence.hydrate_process(pid).await.ok()??;
+        let process = match caller.peer() {
+            Ok(peer) => self
+                .ctx
+                .persistence
+                .hydrate_process_for_peer(&peer.participant_id, pid)
+                .await
+                .ok()??,
+            Err(_) => self.ctx.persistence.hydrate_process(pid).await.ok()??,
+        };
         caller
             .actor()
             .authorize(&process.owner(), process.peer_id(), &process.id().ok()?)

@@ -21,11 +21,11 @@ pub mod service;
 
 pub use service::TransferEventsService;
 
+use urn::Urn;
+use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
 use ymir_data::query::{Page, Paginated, Sort};
-use urn::Urn;
-use ymir_core::errors::Outcome;
 
 use crate::entities::filters::TransferEventFilter;
 use crate::entities::transfer_events::{NewTransferEventDto, TransferEventDto};
@@ -54,15 +54,8 @@ pub trait TransferEventServiceTrait: Send + Sync + 'static {
     ) -> Outcome<Vec<TransferEventDto>>;
 
     /// Events found among the requested ids.
-    async fn batch(
-        &self,
-        user: &UserInfo,
-        req: &BatchRequests,
-    ) -> Outcome<Vec<TransferEventDto>>;
+    async fn batch(&self, user: &UserInfo, req: &BatchRequests) -> Outcome<Vec<TransferEventDto>>;
 
-    async fn create(
-        &self,
-        user: &UserInfo,
-        cmd: &NewTransferEventDto,
-    ) -> Outcome<TransferEventDto>;
+    async fn create(&self, user: &UserInfo, cmd: &NewTransferEventDto)
+        -> Outcome<TransferEventDto>;
 }

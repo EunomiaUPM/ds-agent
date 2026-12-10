@@ -18,7 +18,7 @@ fabric.properties
 **/pslm/
 gui/node_modules
 .DS_Store
-db
+/db
 .db
 pslm
 .run
@@ -70,3 +70,7 @@ static/environment/envs/**
 !/LICENSE.md
 !/CONTRIBUTING.md
 /docs/internal/
+__pycache__/
+gui/playwright-report/
+gui/test-results/
+dist/

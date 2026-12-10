@@ -1,7 +1,6 @@
 import { setApiGatewayBase as setOrvalApiGatewayBase } from "../data/orval-mutator";
 
 import { createContext, ReactNode, useEffect, useMemo, useState } from "react";
-import React from "react";
 
 export interface GlobalInfoContextType {
   catalog_type: "agent" | "datahub" | "both";
@@ -10,10 +9,6 @@ export interface GlobalInfoContextType {
   api_gateway: string;
   api_gateway_dsp_base: string;
 }
-
-type ConfigInfo = {
-  config_role: string;
-};
 
 export const GlobalInfoContext = createContext<GlobalInfoContextType | null>(null);
 

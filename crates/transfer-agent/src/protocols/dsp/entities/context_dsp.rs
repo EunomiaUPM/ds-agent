@@ -25,13 +25,13 @@ use bytes::Bytes;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::facades::grants_facade::VerifiedPeer;
 use common::flow::{IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait};
-use ymir_oauth::Owner;
 use common::rdf::RdfProtocolTrait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_oauth::Owner;
 
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{ProtocolId, TransferDirection, TransferRole};
@@ -68,9 +68,7 @@ impl TransferDspRaw {
         let (mut parts, body) = request.into_parts();
         let body = axum::body::to_bytes(body, Self::MAX_BODY_BYTES)
             .await
-            .map_err(|_| {
-                Errors::format(BadFormat::Received, "failed to read request body")
-            })?;
+            .map_err(|_| Errors::format(BadFormat::Received, "failed to read request body"))?;
         let supplied_idempotency_key = parts
             .headers
             .get("idempotency-key")
@@ -107,9 +105,8 @@ impl TransferDspParsed {
         version: &ProtocolId,
         route: &TransferDSPMessageType,
     ) -> Outcome<Self> {
-        let json = serde_json::from_slice(&raw.body).map_err(|e| {
-            Errors::format(BadFormat::Received, format!("body is not JSON: {e}"))
-        })?;
+        let json = serde_json::from_slice(&raw.body)
+            .map_err(|e| Errors::format(BadFormat::Received, format!("body is not JSON: {e}")))?;
         Ok(Self {
             raw,
             version: version.clone(),
@@ -203,9 +200,26 @@ impl TransferDspTyped {
         // A nested router strips the mount prefix, so the path alone cannot tell versions apart.
         field(parsed.version.to_string().as_bytes());
         field(message.to_string().as_bytes());
-        field(fields.consumer_pid.as_deref().unwrap_or_default().as_bytes());
-        field(fields.provider_pid.as_deref().unwrap_or_default().as_bytes());
-        field(raw.supplied_idempotency_key.as_deref().unwrap_or_default().as_bytes());
+        field(
+            fields
+                .consumer_pid
+                .as_deref()
+                .unwrap_or_default()
+                .as_bytes(),
+        );
+        field(
+            fields
+                .provider_pid
+                .as_deref()
+                .unwrap_or_default()
+                .as_bytes(),
+        );
+        field(
+            raw.supplied_idempotency_key
+                .as_deref()
+                .unwrap_or_default()
+                .as_bytes(),
+        );
         IdempotencyKey::new(format!("dsp-{}", hex::encode(hasher.finalize())))
     }
 }
@@ -257,9 +271,9 @@ impl TransferDspDomain {
     pub fn process_urn(&self) -> Outcome<Urn> {
         match &self.process {
             TransferContextProcessSlot::Existing(p) => Ok(p.id().as_urn().clone()),
-            TransferContextProcessSlot::New { .. } => Err(Errors::crazy(
-                "the process is not stored yet",
-            )),
+            TransferContextProcessSlot::New { .. } => {
+                Err(Errors::crazy("the process is not stored yet"))
+            }
         }
     }
 }

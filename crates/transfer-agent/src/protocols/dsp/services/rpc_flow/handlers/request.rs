@@ -18,21 +18,21 @@
 //! `TransferRequestMessage` sent (DSP 9.2.1): the provider accepted it, so our consumer process
 //! is stored with both pids.
 
+use common::dsp_common::persistence::{DspPersistenceTrait, RecordedMessage};
 use std::collections::HashMap;
 use std::str::FromStr;
-use common::dsp_common::persistence::{DspPersistenceTrait, RecordedMessage};
 
-use ymir_core::types::oauth::UserInfo;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use url::Url;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::{ParticipantId, TransferProcessId};
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{
-    ProtocolId, ProtocolState, StateMetadata, TransferRole, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata, TransferRole,
 };
 use crate::entities::transfer_message::Direction;
 use crate::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;
@@ -114,9 +114,8 @@ impl RequestHandler {
                 .as_deref()
                 .and_then(|u| Url::parse(u).ok()),
             connector_instance_id: None,
-            agreement_id: Urn::from_str(body.agreement_id.as_deref().unwrap_or_default()).map_err(
-                |_| Errors::format(BadFormat::Received, "agreementId is not a URN"),
-            )?,
+            agreement_id: Urn::from_str(body.agreement_id.as_deref().unwrap_or_default())
+                .map_err(|_| Errors::format(BadFormat::Received, "agreementId is not a URN"))?,
             peer_participant_id: ParticipantId::new(domain.peer_id.clone()),
             identifiers: Some(HashMap::from([
                 (CONSUMER_PID_KEY.to_string(), consumer_pid),

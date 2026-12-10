@@ -22,7 +22,12 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod bff_gateway;
 mod catalog;
 mod composed_policies;
+mod dataplane_auth;
+mod events_and_keystore;
 mod negotiation;
 mod transfer;
+mod transfer_kafka;
+mod transfer_push_lifecycle;

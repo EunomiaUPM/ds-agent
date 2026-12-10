@@ -21,9 +21,9 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use tracing::warn;
-use ymir_data::entities::shared::participant::Model as Mates;
 use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::UserInfo;
+use ymir_data::entities::shared::participant::Model as Mates;
 
 use crate::services::peer_catalogs::PeerCatalogServiceTrait;
 use crate::setup::context::AppContext;
@@ -45,10 +45,17 @@ impl PeerCatalogServiceTrait for PeerCatalogService {
         let mates = self.ctx.ports.auth.mates.get_all_mates(user).await?;
         let mut found = Vec::new();
         for mate in mates {
-            match self.ctx.cache.get_peer_catalog(user.id(), &mate.participant_id).await {
+            match self
+                .ctx
+                .cache
+                .get_peer_catalog(user.id(), &mate.participant_id)
+                .await
+            {
                 Ok(Some(catalog)) => found.push((mate, catalog)),
                 Ok(None) => {}
-                Err(e) => warn!(peer = %mate.participant_id, error = %e, "Peer catalog unreadable in the cache; skipping peer"),
+                Err(e) => {
+                    warn!(peer = %mate.participant_id, error = %e, "Peer catalog unreadable in the cache; skipping peer")
+                }
             }
         }
         Ok(found)
@@ -61,6 +68,9 @@ impl PeerCatalogServiceTrait for PeerCatalogService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn set(&self, user: &UserInfo, peer_id: &str, catalog: &Value) -> Outcome<()> {
-        self.ctx.cache.put_peer_catalog(user.id(), peer_id, catalog).await
+        self.ctx
+            .cache
+            .put_peer_catalog(user.id(), peer_id, catalog)
+            .await
     }
 }

@@ -22,8 +22,8 @@ pub mod views;
 
 use urn::Urn;
 use ymir_core::errors::Outcome;
-use ymir_data::paginated_spec::{Page, Paginated, Sort};
 use ymir_core::types::oauth::UserInfo;
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
 
 use crate::entities::commands::NewOdrlOfferCommand;
 use crate::entities::filters::OdrlPolicyFilter;

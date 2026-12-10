@@ -18,6 +18,7 @@
 //! HTTP data proxy.
 
 pub mod dns;
+#[allow(clippy::module_inception)]
 pub mod http;
 
 pub use dns::{DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver, SystemDnsLookup};

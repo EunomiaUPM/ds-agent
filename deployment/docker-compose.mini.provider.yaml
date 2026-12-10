@@ -3,7 +3,7 @@ name: mini-provider
 services:
   provider-db:
     container_name: "provider-db"
-    image: "postgres"
+    image: "postgres:16-alpine"
     restart: always
     env_file:
       - ./../static/environment/envs/provider.db.env.example
@@ -15,7 +15,7 @@ services:
       retries: 10
 
   provider-redis:
-    image: redis:alpine
+    image: redis:7-alpine
     restart: always
     container_name: provider-redis
     ports:
@@ -24,6 +24,10 @@ services:
       redis-server 
       --requirepass ds_core_provider_redis
       --user admin on >ds_core_provider_redis ~* +@all
+    healthcheck:
+      test: [ "CMD", "redis-cli", "-a", "ds_core_provider_redis", "ping" ]
+      interval: 10s
+      retries: 10
 
   fafnir-setup:
     container_name: "provider-fafnir-setup"
@@ -77,14 +81,16 @@ services:
   # =========================
   provider-setup:
     container_name: provider-setup
-    image: "rmenendez8/eunomia:v1.6.test"
+    image: "${EUNOMIA_IMAGE:-quay.io/eunomia_upm/ds-agent:0.4.0}"
     command: ["setup", "-e", "/app/static/environment/config/core.provider.mini.yaml"]
     volumes:
       - ./../static/:/app/static
       - ./../static/vault/provider:/app/vault
     depends_on:
-      - provider-db
-      - provider-redis
+      provider-db:
+        condition: service_healthy
+      provider-redis:
+        condition: service_healthy
     env_file:
       - ./../static/environment/envs/core.provider.env.example
     restart: "no"
@@ -96,7 +102,7 @@ services:
   # =========================
   provider:
     container_name: provider
-    image: "rmenendez8/eunomia:v1.6.test"
+    image: "${EUNOMIA_IMAGE:-quay.io/eunomia_upm/ds-agent:0.4.0}"
     command: ["start", "-e", "/app/static/environment/config/core.provider.mini.yaml"]
     ports:
       - "1200:1200"
@@ -107,14 +113,14 @@ services:
       provider-setup:
         condition: service_completed_successfully
       provider-db:
-        condition: service_started
+        condition: service_healthy
       provider-redis:
-        condition: service_started
+        condition: service_healthy
       fafnir-wallet:
         condition: service_healthy
     env_file:
       - ./../static/environment/envs/core.provider.env.example
     environment:
-      RUST_BACKTRACE: full
+      RUST_BACKTRACE: 1
     extra_hosts:
       - "host.docker.internal:host-gateway"

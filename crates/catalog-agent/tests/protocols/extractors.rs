@@ -37,9 +37,14 @@ async fn catalog_request_reads_with_terms_or_prefixes() {
         "@type": "dspace:CatalogRequestMessage"
     });
 
-    let plain = RdfMessage::<DspCatalog>::read_as(&CatalogDspMessageType::CatalogRequestMessage, plain).await.unwrap();
+    let plain =
+        RdfMessage::<DspCatalog>::read_as(&CatalogDspMessageType::CatalogRequestMessage, plain)
+            .await
+            .unwrap();
     let prefixed =
-        RdfMessage::<DspCatalog>::read_as(&CatalogDspMessageType::CatalogRequestMessage, prefixed).await.unwrap();
+        RdfMessage::<DspCatalog>::read_as(&CatalogDspMessageType::CatalogRequestMessage, prefixed)
+            .await
+            .unwrap();
 
     assert_eq!(plain.fields.filter.len(), 1);
     assert!(prefixed.fields.filter.is_empty());
@@ -54,7 +59,12 @@ async fn other_message_types_are_refused() {
         "dataset": "urn:dataset:1"
     });
 
-    assert!(RdfMessage::<DspCatalog>::read_as(&CatalogDspMessageType::CatalogRequestMessage, request).await.is_err());
+    assert!(RdfMessage::<DspCatalog>::read_as(
+        &CatalogDspMessageType::CatalogRequestMessage,
+        request
+    )
+    .await
+    .is_err());
 }
 
 /// The catalog RPC reads the peer, the dataset and `noCache` from its eunomia terms.
@@ -68,11 +78,17 @@ async fn rpc_bodies_read_their_eunomia_terms() {
         "noCache": true
     });
 
-    let read = RdfMessage::<EunomiaCatalog>::read_as(&CatalogDspMessageType::DatasetRequestMessage, request)
-        .await
-        .unwrap();
+    let read = RdfMessage::<EunomiaCatalog>::read_as(
+        &CatalogDspMessageType::DatasetRequestMessage,
+        request,
+    )
+    .await
+    .unwrap();
 
-    assert_eq!(read.fields.associated_agent_peer.as_deref(), Some("did:web:provider.example"));
+    assert_eq!(
+        read.fields.associated_agent_peer.as_deref(),
+        Some("did:web:provider.example")
+    );
     assert_eq!(read.fields.dataset.as_deref(), Some("urn:dataset:1"));
     assert!(read.fields.no_cache);
 }

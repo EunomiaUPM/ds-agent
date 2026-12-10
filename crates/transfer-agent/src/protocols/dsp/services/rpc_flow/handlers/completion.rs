@@ -38,10 +38,16 @@ impl CompletionHandler {
         reply: &Value,
     ) -> Outcome<TransferRpcOutcome> {
         let hooks = OutboundTransition::hooks(&domain);
-        ctx.ports.dataplane.on_transfer_completion_pre(&hooks).await?;
+        ctx.ports
+            .dataplane
+            .on_transfer_completion_pre(&hooks)
+            .await?;
         let process =
             OutboundTransition::apply(persistence, &domain, TransferDSPState::COMPLETED).await?;
-        ctx.ports.dataplane.on_transfer_completion_post(&hooks).await?;
+        ctx.ports
+            .dataplane
+            .on_transfer_completion_post(&hooks)
+            .await?;
         Ok(TransferRpcOutcome::sent(domain, reply, process))
     }
 }

@@ -15,19 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::data::sea_orm::orm::agreement;
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
-use crate::data::sea_orm::orm::agreement::{EditAgreementModel, Model, NewAgreementModel};
 use crate::data::repo::agreement::{AgreementRepoErrors, AgreementRepoTrait};
+use crate::data::sea_orm::orm::agreement;
+use crate::data::sea_orm::orm::agreement::{EditAgreementModel, Model, NewAgreementModel};
 use crate::entities::filters::AgreementFilter;
-use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir_data::query::FilterApplier;
+use common::db::Executor;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait,
-    QueryFilter, Select,
+    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Select,
 };
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 impl FilterApplier<Select<agreement::Entity>> for AgreementFilter {
     fn apply_to(&self, mut q: Select<agreement::Entity>) -> Select<agreement::Entity> {
@@ -68,11 +68,11 @@ impl FilterApplier<Select<agreement::Entity>> for AgreementFilter {
 }
 
 pub struct AgreementRepoForSql {
-    db_connection: DatabaseConnection,
+    db_connection: Executor,
 }
 
 impl AgreementRepoForSql {
-    pub fn new(db_connection: DatabaseConnection) -> Self {
+    pub fn new(db_connection: Executor) -> Self {
         Self { db_connection }
     }
 }
@@ -115,14 +115,14 @@ impl AgreementRepoTrait for AgreementRepoForSql {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn get_batch_agreements(
-        &self,
-        scope: &OwnerScope,
-        ids: &[Urn],
-    ) -> Outcome<Vec<Model>> {
+    async fn get_batch_agreements(&self, scope: &OwnerScope, ids: &[Urn]) -> Outcome<Vec<Model>> {
         let agreement_ids = ids.iter().map(|t| t.to_string()).collect::<Vec<_>>();
         let agreements = agreement::Entity::find()
-            .filter(scope.condition(agreement::Column::UserId, agreement::Column::UserRole, agreement::Column::Visibility))
+            .filter(scope.condition(
+                agreement::Column::UserId,
+                agreement::Column::UserRole,
+                agreement::Column::Visibility,
+            ))
             .filter(agreement::Column::Id.is_in(agreement_ids))
             .all(&self.db_connection)
             .await;
@@ -134,14 +134,14 @@ impl AgreementRepoTrait for AgreementRepoForSql {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn get_agreement_by_id(
-        &self,
-        scope: &OwnerScope,
-        id: &Urn,
-    ) -> Outcome<Option<Model>> {
+    async fn get_agreement_by_id(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Option<Model>> {
         let aid = id.to_string();
         let agreement = agreement::Entity::find_by_id(aid)
-            .filter(scope.condition(agreement::Column::UserId, agreement::Column::UserRole, agreement::Column::Visibility))
+            .filter(scope.condition(
+                agreement::Column::UserId,
+                agreement::Column::UserRole,
+                agreement::Column::Visibility,
+            ))
             .one(&self.db_connection)
             .await;
 
@@ -159,7 +159,11 @@ impl AgreementRepoTrait for AgreementRepoForSql {
     ) -> Outcome<Option<Model>> {
         let pid = id.to_string();
         let agreement = agreement::Entity::find()
-            .filter(scope.condition(agreement::Column::UserId, agreement::Column::UserRole, agreement::Column::Visibility))
+            .filter(scope.condition(
+                agreement::Column::UserId,
+                agreement::Column::UserRole,
+                agreement::Column::Visibility,
+            ))
             .filter(agreement::Column::NegotiationAgentProcessId.eq(pid))
             .one(&self.db_connection)
             .await;
@@ -177,7 +181,11 @@ impl AgreementRepoTrait for AgreementRepoForSql {
         id: &str,
     ) -> Outcome<Vec<Model>> {
         let agreement = agreement::Entity::find()
-            .filter(scope.condition(agreement::Column::UserId, agreement::Column::UserRole, agreement::Column::Visibility))
+            .filter(scope.condition(
+                agreement::Column::UserId,
+                agreement::Column::UserRole,
+                agreement::Column::Visibility,
+            ))
             .filter(agreement::Column::ConsumerParticipantId.eq(id))
             .all(&self.db_connection)
             .await;
@@ -195,7 +203,11 @@ impl AgreementRepoTrait for AgreementRepoForSql {
         id: &str,
     ) -> Outcome<Vec<Model>> {
         let agreement = agreement::Entity::find()
-            .filter(scope.condition(agreement::Column::UserId, agreement::Column::UserRole, agreement::Column::Visibility))
+            .filter(scope.condition(
+                agreement::Column::UserId,
+                agreement::Column::UserRole,
+                agreement::Column::Visibility,
+            ))
             .filter(agreement::Column::ProviderParticipantId.eq(id))
             .all(&self.db_connection)
             .await;
@@ -214,7 +226,11 @@ impl AgreementRepoTrait for AgreementRepoForSql {
     ) -> Outcome<Option<Model>> {
         let mid = id.to_string();
         let agreement = agreement::Entity::find()
-            .filter(scope.condition(agreement::Column::UserId, agreement::Column::UserRole, agreement::Column::Visibility))
+            .filter(scope.condition(
+                agreement::Column::UserId,
+                agreement::Column::UserRole,
+                agreement::Column::Visibility,
+            ))
             .filter(agreement::Column::NegotiationAgentMessageId.eq(mid))
             .one(&self.db_connection)
             .await;
@@ -247,7 +263,11 @@ impl AgreementRepoTrait for AgreementRepoForSql {
     ) -> Outcome<Model> {
         let aid = id.to_string();
         let old_model = agreement::Entity::find_by_id(&aid)
-            .filter(scope.condition(agreement::Column::UserId, agreement::Column::UserRole, agreement::Column::Visibility))
+            .filter(scope.condition(
+                agreement::Column::UserId,
+                agreement::Column::UserRole,
+                agreement::Column::Visibility,
+            ))
             .one(&self.db_connection)
             .await;
         let old_model = match old_model {
@@ -276,7 +296,11 @@ impl AgreementRepoTrait for AgreementRepoForSql {
         let aid = id.to_string();
         let result = agreement::Entity::delete_many()
             .filter(agreement::Column::Id.eq(&aid))
-            .filter(scope.condition(agreement::Column::UserId, agreement::Column::UserRole, agreement::Column::Visibility))
+            .filter(scope.condition(
+                agreement::Column::UserId,
+                agreement::Column::UserRole,
+                agreement::Column::Visibility,
+            ))
             .exec_with_returning(&self.db_connection)
             .await;
 

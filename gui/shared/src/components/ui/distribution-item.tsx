@@ -1,5 +1,4 @@
-import React from "react";
-import { Heading } from "@eunomia/ui";
+import type { FC } from "react";
 import { ArrowRight, Layers, Server } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -20,7 +19,7 @@ interface DistributionItemProps {
   dataserviceId?: string;
 }
 
-const DistributionItem: React.FC<DistributionItemProps> = ({
+const DistributionItem: FC<DistributionItemProps> = ({
   title,
   ownDataset,
   description,

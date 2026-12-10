@@ -30,7 +30,11 @@ impl CatalogRpcRules {
     /// The peer always; the dataset, as a URN, when one is asked for.
     pub fn check(message: CatalogDspMessageType, fields: &CatalogProtocolFields) -> Outcome<()> {
         let mut reasons = Vec::new();
-        if fields.associated_agent_peer.as_deref().is_none_or(str::is_empty) {
+        if fields
+            .associated_agent_peer
+            .as_deref()
+            .is_none_or(str::is_empty)
+        {
             reasons.push(Self::reason("associatedAgentPeer", "is required"));
         }
         if message == CatalogDspMessageType::DatasetRequestMessage {

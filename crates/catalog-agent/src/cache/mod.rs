@@ -86,9 +86,9 @@ impl CatalogCacheFactory {
                 Ok(std::sync::Arc::new(RedisCatalogCache::new(connection)))
             }
             CacheType::Noop => Ok(std::sync::Arc::new(NoopCatalogCache)),
-            ref other => Err(Errors::crazy(
-                format!("cache type {other:?} is not supported by the catalog agent"),
-            )),
+            ref other => Err(Errors::crazy(format!(
+                "cache type {other:?} is not supported by the catalog agent"
+            ))),
         }
     }
 }

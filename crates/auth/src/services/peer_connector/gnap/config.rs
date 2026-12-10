@@ -18,9 +18,9 @@
 use common::config::services::SsiAuthConfig;
 use common::config::types::traits::EntityClientTrait;
 use common::config::types::EntityClientConfig;
+use ymir_config::live::LiveView;
 use ymir_config::traits::CommonConfigTrait;
 use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait};
-use ymir_config::live::LiveView;
 use ymir_config::types::CommonHostsConfig;
 
 /// Hosts and API prefix the peer connector uses in its requests.

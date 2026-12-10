@@ -40,7 +40,10 @@ impl OrmCodec {
         serde_json::to_value(v).expect("domain type serialization never fails")
     }
 
-    pub(crate) fn deser_json<T: for<'de> Deserialize<'de>>(v: Json, field: &'static str) -> Outcome<T> {
+    pub(crate) fn deser_json<T: for<'de> Deserialize<'de>>(
+        v: Json,
+        field: &'static str,
+    ) -> Outcome<T> {
         serde_json::from_value(v).map_err(|e| Errors::crazy(field).with_source(e))
     }
 }

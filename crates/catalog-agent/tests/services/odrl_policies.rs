@@ -42,14 +42,22 @@ fn command(entity_type: CatalogEntityTypes) -> NewOdrlOfferCommand {
 #[tokio::test]
 async fn offer_on_a_seen_dataset_is_stored() {
     let mut resources = MockResourceRepoTrait::new();
-    resources.expect_get_by_id().returning(|_, _| Ok(Some(dataset(3, 1))));
+    resources
+        .expect_get_by_id()
+        .returning(|_, _| Ok(Some(dataset(3, 1))));
     let mut offers = MockOdrlOfferRepoTrait::new();
     offers.expect_insert().returning(|o, _| Ok(o.clone()));
-    let ctx = TestContext::new().resource_repo(resources).offer_repo(offers).build();
+    let ctx = TestContext::new()
+        .resource_repo(resources)
+        .offer_repo(offers)
+        .build();
 
     let stored = ctx
         .offers()
-        .create(&TestUsers::alone("ana"), &command(CatalogEntityTypes::Dataset))
+        .create(
+            &TestUsers::alone("ana"),
+            &command(CatalogEntityTypes::Dataset),
+        )
         .await
         .unwrap();
 
@@ -62,12 +70,17 @@ async fn offer_on_a_seen_dataset_is_stored() {
 #[tokio::test]
 async fn offer_on_the_wrong_resource_is_refused() {
     let mut resources = MockResourceRepoTrait::new();
-    resources.expect_get_by_id().returning(|_, _| Ok(Some(data_service(3, 1))));
+    resources
+        .expect_get_by_id()
+        .returning(|_, _| Ok(Some(data_service(3, 1))));
     let ctx = TestContext::new().resource_repo(resources).build();
 
     let refused = ctx
         .offers()
-        .create(&TestUsers::alone("ana"), &command(CatalogEntityTypes::Dataset))
+        .create(
+            &TestUsers::alone("ana"),
+            &command(CatalogEntityTypes::Dataset),
+        )
         .await
         .unwrap_err();
 

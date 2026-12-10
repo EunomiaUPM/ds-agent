@@ -17,8 +17,8 @@
 
 //! The connector's part of each transfer test of the DSP TCK 1.0.0-RC6.
 
-use common::tck::{TckScriptTrait, TckStep};
 use crate::protocols::dsp::entities::tck::{TckEvent, TckMessage};
+use common::tck::{TckScriptTrait, TckStep};
 
 /// What transfer plays in each TCK test, keyed by the agreement seeded for it.
 pub struct TransferTckScript;

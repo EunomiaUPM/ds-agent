@@ -21,47 +21,60 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+use urn::Urn;
+use ymir_core::errors::NotFoundExt;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
-use ymir_core::errors::NotFoundExt;
 use ymir_data::paginated_spec::Cursor;
 use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
-use urn::Urn;
-use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
+use crate::data::repo::negotiation_process::NegotiationProcessRepoTrait;
+use crate::data::repo::negotiation_process_identifier::NegotiationIdentifierRepoTrait;
 use crate::data::sea_orm::orm::negotiation_process::{
     EditNegotiationProcessModel, Model as NegotiationProcessModel, NewNegotiationProcessModel,
 };
 use crate::data::sea_orm::orm::negotiation_process_identifier::{
     EditNegotiationIdentifierModel, NewNegotiationIdentifierModel,
 };
-use crate::data::repo::negotiation_process_identifier::NegotiationIdentifierRepoTrait;
-use crate::data::repo::negotiation_process::NegotiationProcessRepoTrait;
 use crate::entities::filters::NegotiationProcessFilter;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
-use crate::setup::context::AppContext;
-use crate::setup::NegotiationEvents;
 use crate::services::negotiation_process::NegotiationProcessServiceTrait;
 use crate::services::negotiation_process::views::NegotiationProcessView;
+use crate::setup::NegotiationEvents;
+use crate::setup::context::{AppContext, CtxRef};
+use common::db::ScopedContextTrait;
 use events::EventActor;
 
 /// Process service over the context's repos, emitting `negotiations:` events.
 pub struct NegotiationProcessService {
-    ctx: Arc<AppContext>,
+    ctx: CtxRef,
 }
 
 impl NegotiationProcessService {
     pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+        Self {
+            ctx: CtxRef::Root(ctx),
+        }
+    }
+
+    pub(crate) fn new_scoped(ctx: &Arc<AppContext>) -> Self {
+        Self {
+            ctx: CtxRef::Scoped(Arc::downgrade(ctx)),
+        }
+    }
+
+    fn ctx(&self) -> Arc<AppContext> {
+        self.ctx.upgrade()
     }
 
     fn process_repo(&self) -> Arc<dyn NegotiationProcessRepoTrait> {
-        self.ctx.repos.negotiation_process_repo()
+        self.ctx().repos.negotiation_process_repo()
     }
 
     fn identifiers_repo(&self) -> Arc<dyn NegotiationIdentifierRepoTrait> {
-        self.ctx.repos.negotiation_identifier_repo()
+        self.ctx().repos.negotiation_identifier_repo()
     }
 
     async fn fetch_details(
@@ -133,7 +146,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
             .collect();
 
         Ok(Paginated::from_page(items, &page, total, |p| {
-            Cursor::encode_sorted(&p.created_at, &p.updated_at, sort)
+            Cursor::encode_composite(&p.created_at, &p.id)
         }))
     }
 
@@ -167,11 +180,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
     ) -> Outcome<NegotiationProcessView> {
         let process = self
             .process_repo()
-            .get_negotiation_process_by_key_id(
-                &OwnerScope::seeing(user),
-                key_id,
-                id,
-            )
+            .get_negotiation_process_by_key_id(&OwnerScope::seeing(user), key_id, id)
             .await?
             .or_not_found(id, "negotiation process")?;
 
@@ -262,39 +271,44 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
         let cmd = cmd.clone();
         let owner = Owner::for_new(user, cmd.owner.clone(), cmd.visibility.clone());
         let new_process_model: NewNegotiationProcessModel = cmd.clone().into_model(owner);
-        let created_process = self
-            .process_repo()
-            .create_negotiation_process(&new_process_model)
-            .await?;
-
-        let process_urn = Urn::from_str(&created_process.id)
-            .map_err(|e| Errors::parse(format!("Generated ID is not a valid URN: {e}")))?;
-
-        if let Some(identifiers) = &cmd.identifiers {
-            for (key, urn_value) in identifiers {
-                let new_ident_model = NewNegotiationIdentifierModel {
-                    id: None,
-                    owner: created_process.owner(),
-                    negotiation_agent_process_id: process_urn.clone(),
-                    id_key: key.clone(),
-                    id_value: Some(urn_value.to_string()),
-                };
-                self.identifiers_repo()
-                    .create_identifier(&new_ident_model)
+        let actor = EventActor::human(user);
+        self.ctx()
+            .atomically(|ctx| async move {
+                let created_process = ctx
+                    .repos
+                    .negotiation_process_repo()
+                    .create_negotiation_process(&new_process_model)
                     .await?;
-            }
-        }
 
-        let identifiers = cmd.identifiers.clone().unwrap_or_default();
-        let view = NegotiationProcessView::assemble(created_process, identifiers);
-        NegotiationEvents::process(
-            self.ctx.events.as_ref(),
-            &view,
-            "process.created",
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+                let process_urn = Urn::from_str(&created_process.id)
+                    .map_err(|e| Errors::parse(format!("Generated ID is not a valid URN: {e}")))?;
+
+                if let Some(identifiers) = &cmd.identifiers {
+                    let id_repo = ctx.repos.negotiation_identifier_repo();
+                    for (key, urn_value) in identifiers {
+                        let new_ident_model = NewNegotiationIdentifierModel {
+                            id: None,
+                            owner: created_process.owner(),
+                            negotiation_agent_process_id: process_urn.clone(),
+                            id_key: key.clone(),
+                            id_value: Some(urn_value.to_string()),
+                        };
+                        id_repo.create_identifier(&new_ident_model).await?;
+                    }
+                }
+
+                let identifiers = cmd.identifiers.unwrap_or_default();
+                let view = NegotiationProcessView::assemble(created_process, identifiers);
+                NegotiationEvents::process(
+                    ctx.events.as_ref(),
+                    &view,
+                    "process.created",
+                    Some(actor),
+                )
+                .await;
+                Ok(view)
+            })
+            .await
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
@@ -304,57 +318,70 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
         id: &Urn,
         cmd: &EditNegotiationProcessDto,
     ) -> Outcome<NegotiationProcessView> {
-
         let edit_model: EditNegotiationProcessModel = cmd.clone().into();
-        let updated_process = self
-            .process_repo()
-            .put_negotiation_process(&OwnerScope::acting(user), id, &edit_model)
-            .await?;
-
-        let process_urn = Urn::from_str(&updated_process.id)
-            .map_err(|e| Errors::parse(format!("Updated ID is not a valid URN: {e}")))?;
-
-        if let Some(identifiers) = &cmd.identifiers {
-            for (key, urn_value) in identifiers {
-                let new_ident_model = EditNegotiationIdentifierModel {
-                    id_key: Some(key.clone()),
-                    id_value: Some(urn_value.to_string()),
-                };
-                let identifier_model = self
-                    .identifiers_repo()
-                    .get_identifier_by_key(&process_urn, key)
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        let identifiers = cmd.identifiers.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let updated_process = ctx
+                    .repos
+                    .negotiation_process_repo()
+                    .put_negotiation_process(&scope, &id, &edit_model)
                     .await?;
-                if identifier_model.is_none() {
-                    self.identifiers_repo()
-                        .create_identifier(&NewNegotiationIdentifierModel {
-                            id: Some(ymir_core::utils::get_urn(None)),
-                            owner: updated_process.owner(),
-                            negotiation_agent_process_id: process_urn.clone(),
-                            id_key: key.clone(),
-                            id_value: Some(urn_value.to_string()),
-                        })
-                        .await?;
-                } else {
-                    let id_urn_ident = Urn::from_str(identifier_model.unwrap().id.as_str())
-                        .map_err(|e| {
-                            Errors::parse(format!("Identifier URN malformed: {e}"))
-                        })?;
-                    self.identifiers_repo()
-                        .put_identifier(&id_urn_ident, &new_ident_model)
-                        .await?;
-                }
-            }
-        }
 
-        let view = self.fetch_details(updated_process).await?;
-        NegotiationEvents::process(
-            self.ctx.events.as_ref(),
-            &view,
-            "process.updated",
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(view)
+                let process_urn = Urn::from_str(&updated_process.id)
+                    .map_err(|e| Errors::parse(format!("Updated ID is not a valid URN: {e}")))?;
+
+                let id_repo = ctx.repos.negotiation_identifier_repo();
+                if let Some(identifiers) = &identifiers {
+                    for (key, urn_value) in identifiers {
+                        let new_ident_model = EditNegotiationIdentifierModel {
+                            id_key: Some(key.clone()),
+                            id_value: Some(urn_value.to_string()),
+                        };
+                        let identifier_model =
+                            id_repo.get_identifier_by_key(&process_urn, key).await?;
+                        if let Some(existing) = identifier_model {
+                            let id_urn_ident =
+                                Urn::from_str(existing.id.as_str()).map_err(|e| {
+                                    Errors::parse(format!("Identifier URN malformed: {e}"))
+                                })?;
+                            id_repo
+                                .put_identifier(&id_urn_ident, &new_ident_model)
+                                .await?;
+                        } else {
+                            id_repo
+                                .create_identifier(&NewNegotiationIdentifierModel {
+                                    id: Some(ymir_core::utils::get_urn(None)),
+                                    owner: updated_process.owner(),
+                                    negotiation_agent_process_id: process_urn.clone(),
+                                    id_key: key.clone(),
+                                    id_value: Some(urn_value.to_string()),
+                                })
+                                .await?;
+                        }
+                    }
+                }
+
+                let stored_ids: HashMap<String, String> = id_repo
+                    .get_identifiers_by_process_id(&process_urn)
+                    .await?
+                    .into_iter()
+                    .filter_map(|i| i.id_value.map(|v| (i.id_key, v)))
+                    .collect();
+                let view = NegotiationProcessView::assemble(updated_process, stored_ids);
+                NegotiationEvents::process(
+                    ctx.events.as_ref(),
+                    &view,
+                    "process.updated",
+                    Some(actor),
+                )
+                .await;
+                Ok(view)
+            })
+            .await
     }
 
     #[tracing::instrument(
@@ -364,17 +391,20 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
         fields(user = %user.id(), id = %id)
     )]
     async fn delete(&self, user: &UserInfo, id: &Urn) -> Outcome<()> {
-        let owner = self
-            .process_repo()
-            .delete_negotiation_process(&OwnerScope::acting(user), id)
-            .await?;
-        NegotiationEvents::process_deleted(
-            self.ctx.events.as_ref(),
-            owner,
-            id,
-            Some(EventActor::human(user)),
-        )
-        .await;
-        Ok(())
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        self.ctx()
+            .atomically(|ctx| async move {
+                let owner = ctx
+                    .repos
+                    .negotiation_process_repo()
+                    .delete_negotiation_process(&scope, &id)
+                    .await?;
+                NegotiationEvents::process_deleted(ctx.events.as_ref(), owner, &id, Some(actor))
+                    .await;
+                Ok(())
+            })
+            .await
     }
 }

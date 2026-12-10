@@ -25,13 +25,13 @@ use common::test_utils::scopes::TestUsers;
 use ymir_core::errors::Errors;
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus, RejectedCallbackBody};
-use ymir_oid4vc::verification::VerificationStatus;
+use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
 use ymir_wallet_client::types::OidcUri;
 
 use crate::support::builders::{
-    issued_token_response, participant, participant_plan, reach_provider, relation, resource_req,
-    sent_grant, sent_grant_plan, sent_interaction, sent_interaction_plan, sent_verification,
-    sent_verification_plan,
+    issued_token_response, participant, participant_plan, presentation_request, reach_provider,
+    relation, resource_req, sent_grant, sent_grant_plan, sent_interaction, sent_interaction_plan,
+    sent_verification, sent_verification_plan,
 };
 use crate::support::mocks::Doubles;
 
@@ -49,7 +49,12 @@ fn connection(d: &mut Doubles, auto: bool, what: TokenWhatResponse) {
         .withf(|_, access| !access.is_empty())
         .returning(|id, _| resource_req(id));
     d.repos.sent_grant.expect_create().returning(move |plan| {
-        Ok(sent_grant(&plan.user_id, plan.role.as_str(), &plan.id, auto))
+        Ok(sent_grant(
+            &plan.user_id,
+            plan.role.as_str(),
+            &plan.id,
+            auto,
+        ))
     });
     d.repos
         .sent_interaction
@@ -128,7 +133,8 @@ async fn completed_grant_stores_the_peer_and_the_users_relation() {
         .unwrap();
 }
 
-/// With `auto`, the presentation the peer asks for goes out through the wallet at once.
+/// With `auto`, the presentation the peer asks for is checked against the peer and goes out
+/// through the wallet at once.
 #[tokio::test]
 async fn automatic_grant_presents_through_the_wallet() {
     let mut d = Doubles::default();
@@ -138,6 +144,18 @@ async fn automatic_grant_presents_through_the_wallet() {
         TokenWhatResponse::Presentation("openid4vp://peer".to_string()),
     );
     presentation_requested(&mut d);
+    d.wallet
+        .expect_resolve_oid4vp()
+        .withf(|uri| uri == "openid4vp://peer")
+        .times(1)
+        .returning(|_| {
+            Ok(presentation_request(
+                VerifierProof::SignedBy {
+                    did: "did:web:peer".to_string(),
+                },
+                "http://peer/verify",
+            ))
+        });
     d.wallet
         .expect_process_oid4vp()
         .withf(|uri| uri == "openid4vp://peer")
@@ -151,6 +169,75 @@ async fn automatic_grant_presents_through_the_wallet() {
         .returning(Ok);
 
     d.core()
+        .req_peer_connection(&ana(), reach_provider())
+        .await
+        .unwrap();
+}
+
+/// Automatic (`auto=true`) grants refuse OID4VP requests signed by another DID or sent unsigned
+/// to a cross-origin `response_uri`, while accepting same-origin unsigned requests.
+#[tokio::test]
+async fn automatic_grant_blocks_mismatched_and_cross_origin_unsigned_presentations() {
+    for (proof, response_uri) in [
+        (
+            VerifierProof::SignedBy {
+                did: "did:web:impostor".to_string(),
+            },
+            "http://peer/verify",
+        ),
+        (VerifierProof::Unsigned, "http://evil.example/verify"),
+    ] {
+        let mut d = Doubles::default();
+        connection(
+            &mut d,
+            true,
+            TokenWhatResponse::Presentation("openid4vp://peer".to_string()),
+        );
+        presentation_requested(&mut d);
+        d.wallet
+            .expect_resolve_oid4vp()
+            .returning(move |_| Ok(presentation_request(proof.clone(), response_uri)));
+        d.wallet.expect_process_oid4vp().never();
+        d.repos
+            .sent_verification
+            .expect_update()
+            .withf(|v| v.status == VerificationStatus::Failed && v.ended_at.is_some())
+            .times(1)
+            .returning(Ok);
+
+        let err = d
+            .core()
+            .req_peer_connection(&ana(), reach_provider())
+            .await
+            .expect_err("counterfeit or cross-origin unsigned request must be blocked");
+        assert!(matches!(err, Errors::SecurityError { .. }));
+    }
+
+    // Same-origin unsigned (`http://peer/verify` matching `http://peer/gnap/grant`) succeeds.
+    let mut ok_d = Doubles::default();
+    connection(
+        &mut ok_d,
+        true,
+        TokenWhatResponse::Presentation("openid4vp://peer".to_string()),
+    );
+    presentation_requested(&mut ok_d);
+    ok_d.wallet.expect_resolve_oid4vp().returning(|_| {
+        Ok(presentation_request(
+            VerifierProof::Unsigned,
+            "http://peer/verify",
+        ))
+    });
+    ok_d.wallet
+        .expect_process_oid4vp()
+        .times(1)
+        .returning(|_| Ok(None));
+    ok_d.repos
+        .sent_verification
+        .expect_update()
+        .withf(|v| v.status == VerificationStatus::Verified)
+        .times(1)
+        .returning(Ok);
+    ok_d.core()
         .req_peer_connection(&ana(), reach_provider())
         .await
         .unwrap();
@@ -185,6 +272,14 @@ async fn wallet_failure_marks_the_presentation_failed() {
         .sent_verification
         .expect_get_latest_by_grant()
         .returning(|id| Ok(sent_verification(id)));
+    d.wallet.expect_resolve_oid4vp().returning(|_| {
+        Ok(presentation_request(
+            VerifierProof::SignedBy {
+                did: "did:web:peer".to_string(),
+            },
+            "http://peer/verify",
+        ))
+    });
     d.wallet
         .expect_process_oid4vp()
         .returning(|_| Err(Errors::crazy("wallet down")));

@@ -3,7 +3,7 @@ name: provider-dev
 services:
   provider-db:
     container_name: "provider-db"
-    image: "postgres"
+    image: "postgres:16-alpine"
     restart: always
     env_file:
       - ./../../static/environment/envs/provider.db.env.example
@@ -15,7 +15,7 @@ services:
       retries: 10
 
   provider-redis:
-    image: redis:alpine
+    image: redis:7-alpine
     restart: always
     container_name: provider-redis
     ports:
@@ -24,6 +24,10 @@ services:
       redis-server 
       --requirepass ds_core_provider_redis
       --user admin on >ds_core_provider_redis ~* +@all
+    healthcheck:
+      test: [ "CMD", "redis-cli", "-a", "ds_core_provider_redis", "ping" ]
+      interval: 10s
+      retries: 10
 
   fafnir-setup:
     container_name: "provider-fafnir-setup"

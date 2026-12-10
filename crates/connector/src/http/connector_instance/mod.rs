@@ -24,13 +24,13 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use ymir_core::types::oauth::UserInfo;
 use common::rdf::JsonLd;
-use ymir_data::query::QuerySpec;
+use common::routes::connector as routes;
 use std::sync::Arc;
 use ymir_core::errors::Errors;
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::query::QuerySpec;
 use ymir_http::extract::{extract_path_urn, extract_payload};
-use common::routes::connector as routes;
 
 pub use ymir_data::paginated_spec::PaginationParams;
 pub type ConnectorInstanceQuery = QuerySpec<ConnectorInstanceFilter>;
@@ -54,12 +54,18 @@ impl ConnectorInstanceRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(routes::instances::ROOT, post(Self::handle_upsert_instance))
-            .route(routes::instances::BY_ID, get(Self::handle_get_instance_by_id))
+            .route(
+                routes::instances::BY_ID,
+                get(Self::handle_get_instance_by_id),
+            )
             .route(
                 routes::instances::BY_DISTRIBUTION,
                 get(Self::get_instance_by_distribution),
             )
-            .route(routes::instances::BY_ID, delete(Self::handle_delete_instance_by_id))
+            .route(
+                routes::instances::BY_ID,
+                delete(Self::handle_delete_instance_by_id),
+            )
             .with_state(self)
     }
 

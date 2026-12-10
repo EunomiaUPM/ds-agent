@@ -1,4 +1,3 @@
-import React from "react";
 import { CheckCircle2, CircleAlert, Info, XCircle } from "lucide-react";
 import type { DoctorReport, Finding, ProfileDiagnosis } from "shared/src/data/orval/model";
 import { Badge } from "@eunomia/ui";

@@ -47,7 +47,14 @@
 //! 4. Strips the same prefixes from the *values* of any `@type` key.
 //! 5. Puts the normalised JSON back as the request body for downstream handlers.
 
-use axum::{body::Body, body::Bytes, extract::Request, middleware::Next, response::Response};
+use axum::{
+    body::Body,
+    body::Bytes,
+    extract::Request,
+    http::StatusCode,
+    middleware::Next,
+    response::{IntoResponse, Response},
+};
 
 /// Cap on the inbound body this middleware will buffer.
 pub(super) const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
@@ -80,7 +87,11 @@ pub async fn dsp_namespace_normalizer(request: Request, next: Next) -> Response 
     let bytes = match axum::body::to_bytes(body, MAX_BODY_BYTES).await {
         Ok(b) => b,
         Err(_) => {
-            return next.run(Request::from_parts(parts, Body::empty())).await;
+            return (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "DSP payload exceeds 4 MiB limit",
+            )
+                .into_response();
         }
     };
 

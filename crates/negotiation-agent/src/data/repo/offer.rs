@@ -18,14 +18,14 @@
 //! Offer repository.
 
 use crate::data::sea_orm::orm::offer;
-use ymir_oauth::{Owner, OwnerScope};
 use crate::data::sea_orm::orm::offer::NewOfferModel;
 use crate::entities::filters::OfferFilter;
-use ymir_data::paginated_spec::{Page, Sort};
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_core::errors::RepoIntoErrors;
+use ymir_data::paginated_spec::{Page, Sort};
+use ymir_oauth::{Owner, OwnerScope};
 
 /// Persistence of offers, within the owner scope each call gives.
 #[mockall::automock]
@@ -39,11 +39,8 @@ pub trait OfferRepoTrait: Send + Sync {
         page: &Page,
         sort: &Sort,
     ) -> Outcome<(Vec<offer::Model>, Option<u64>)>;
-    async fn get_batch_offers(
-        &self,
-        scope: &OwnerScope,
-        ids: &[Urn],
-    ) -> Outcome<Vec<offer::Model>>;
+    async fn get_batch_offers(&self, scope: &OwnerScope, ids: &[Urn])
+    -> Outcome<Vec<offer::Model>>;
     /// Every offer made in the process.
     async fn get_offers_by_negotiation_process(
         &self,
@@ -56,11 +53,7 @@ pub trait OfferRepoTrait: Send + Sync {
         scope: &OwnerScope,
         id: &Urn,
     ) -> Outcome<Option<offer::Model>>;
-    async fn get_offer_by_id(
-        &self,
-        scope: &OwnerScope,
-        id: &Urn,
-    ) -> Outcome<Option<offer::Model>>;
+    async fn get_offer_by_id(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Option<offer::Model>>;
     /// Offer carried by the message.
     async fn get_offer_by_negotiation_message(
         &self,
@@ -91,4 +84,12 @@ pub enum OfferRepoErrors {
     ErrorDeletingOffer(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl RepoIntoErrors for OfferRepoErrors {}
+impl RepoIntoErrors for OfferRepoErrors {
+    fn into_errors(self) -> ymir_core::errors::Errors {
+        use ymir_core::errors::Errors;
+        match self {
+            Self::OfferNotFound => Errors::missing_resource("offer", self.to_string()),
+            other => Errors::db(other.to_string()).with_source(other),
+        }
+    }
+}

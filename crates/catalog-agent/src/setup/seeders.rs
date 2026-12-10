@@ -20,12 +20,12 @@
 
 use std::sync::Arc;
 
-use ymir_module_loader::seeders::{BootPhase, BootSeeder};
-use ymir_oauth::Owner;
 use serde_json::Value;
 use tokio::fs;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
+use ymir_module_loader::seeders::{BootPhase, BootSeeder};
+use ymir_oauth::Owner;
 
 use crate::entities::errors::CatalogErrors;
 use crate::entities::policy_templates::NewPolicyTemplateDto;
@@ -82,7 +82,11 @@ impl BootSeeder for MainCatalogProvisioner {
     }
 
     async fn seed(&self) -> Outcome<()> {
-        let provisioned = self.ctx.main_catalog().provision(&UserInfo::system()).await?;
+        let provisioned = self
+            .ctx
+            .main_catalog()
+            .provision(&UserInfo::system())
+            .await?;
         tracing::info!(
             catalog = %provisioned.catalog.id(),
             data_service = %provisioned.data_service.id(),
@@ -123,7 +127,10 @@ impl PolicyTemplateLoader {
         let mut entries = match fs::read_dir(&self.folder).await {
             Ok(entries) => entries,
             Err(e) => {
-                tracing::error!("Failed to read policy templates folder {}: {e}", self.folder);
+                tracing::error!(
+                    "Failed to read policy templates folder {}: {e}",
+                    self.folder
+                );
                 return Vec::new();
             }
         };
@@ -167,7 +174,12 @@ impl BootSeeder for PolicyTemplateLoader {
             let mut failed = Vec::new();
             let before = pending.len();
             for (path, template) in pending {
-                match self.ctx.templates().create_policy_template(&user, &template).await {
+                match self
+                    .ctx
+                    .templates()
+                    .create_policy_template(&user, &template)
+                    .await
+                {
                     Ok(_) => {}
                     Err(e) if Self::is_duplicate(&e) => tracing::info!(
                         "Policy template '{}' v{} already exists, skipping",
@@ -183,7 +195,10 @@ impl BootSeeder for PolicyTemplateLoader {
                 }
                 return Ok(());
             }
-            pending = failed.into_iter().map(|(path, template, _)| (path, template)).collect();
+            pending = failed
+                .into_iter()
+                .map(|(path, template, _)| (path, template))
+                .collect();
         }
     }
 }

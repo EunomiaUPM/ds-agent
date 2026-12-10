@@ -27,13 +27,13 @@ use axum::extract::Request;
 use common::facades::grants_facade::VerifiedPeer;
 use common::flow::idempotency::{IdempotencyRecord, IdempotencyVerdict};
 use common::flow::{IdempotencyGuard, IdempotencyKey, InMemoryIdempotencyStore};
-use ymir_core::types::oauth::RolePath;
 use transfer_agent::entities::protocol::ProtocolId;
 use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,
 };
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use ymir_core::errors::Outcome;
+use ymir_core::types::oauth::RolePath;
 
 const CTX: &str = "https://w3id.org/dspace/2025/1/context.jsonld";
 
@@ -42,7 +42,9 @@ struct Guard(IdempotencyGuard);
 
 impl Guard {
     fn new() -> Self {
-        Self(IdempotencyGuard::new(Arc::new(InMemoryIdempotencyStore::new())))
+        Self(IdempotencyGuard::new(Arc::new(
+            InMemoryIdempotencyStore::new(),
+        )))
     }
 
     async fn check(

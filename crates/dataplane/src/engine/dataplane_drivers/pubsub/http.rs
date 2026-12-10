@@ -26,6 +26,8 @@ use crate::errors::DataplaneError;
 use crate::proxy::HttpDataProxy;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
+use common::config::services::traits::TransferConfigTrait;
+use common::ssrf::SsrfSafeClient;
 use connector::entities::parameters::TemplateMapString;
 use connector::{
     HttpSpec, InteractionConfig, KeystoreLookup, ProtocolSpec, RuntimeParametersResolver,
@@ -34,9 +36,16 @@ use connector::{
 use serde_json::{json, Value};
 use std::str::FromStr;
 use std::sync::Arc;
+use std::time::Duration;
+use ymir_core::client::{ClientExt, ClientTrait};
 use ymir_core::errors::Outcome;
-use ymir_core::client::ClientExt;
-use ymir_core::utils::http_client;
+use ymir_core::types::http::{HttpBody, Method};
+
+enum PreparedPubSubBody {
+    None,
+    Json(Value),
+    Raw(String),
+}
 
 pub struct HttpPubSubscriber {
     keystore: Option<Arc<dyn KeystoreLookup>>,
@@ -73,7 +82,11 @@ impl HttpPubSubscriber {
 
     /// Resolves `{{__RUNTIME_SECRET_{...}__}}` placeholders inside `context.runtime()` when a
     /// keystore lookup is attached.
-    async fn resolved_runtime(&self, context: &DataplaneContext, user_id: &str) -> DataplaneRuntime {
+    async fn resolved_runtime(
+        &self,
+        context: &DataplaneContext,
+        user_id: &str,
+    ) -> DataplaneRuntime {
         let rt = context.runtime().cloned().unwrap_or_default();
         match &self.keystore {
             Some(ks) => RuntimeSecretVault::resolve_with_lookup(rt, ks, user_id).await,
@@ -88,7 +101,7 @@ impl HttpPubSubscriber {
         spec: &HttpSpec,
         runtime: &DataplaneRuntime,
         default_method: &str,
-    ) -> Outcome<(String, String, Option<HeaderMap>, Option<Value>)> {
+    ) -> Outcome<(String, String, Option<HeaderMap>, PreparedPubSubBody)> {
         if let Some((field, placeholder)) =
             RuntimeParametersResolver::find_unresolved_in_http_spec(spec)
                 .into_iter()
@@ -116,13 +129,7 @@ impl HttpPubSubscriber {
             let sep = if url.contains('?') { '&' } else { '?' };
             let qs = query_params
                 .iter()
-                .map(|(k, v)| {
-                    format!(
-                        "{}={}",
-                        urlencoding::encode(k),
-                        urlencoding::encode(v)
-                    )
-                })
+                .map(|(k, v)| format!("{}={}", urlencoding::encode(k), urlencoding::encode(v)))
                 .collect::<Vec<_>>()
                 .join("&");
             url.push(sep);
@@ -146,18 +153,16 @@ impl HttpPubSubscriber {
         let mut headers = HeaderMap::new();
         if let Some(TemplateMapString::Value(spec_headers)) = &spec.headers {
             for (k, v) in spec_headers {
-                let name = HeaderName::from_str(k).map_err(|e| {
-                    DataplaneError::InvalidHeaderValue {
+                let name =
+                    HeaderName::from_str(k).map_err(|e| DataplaneError::InvalidHeaderValue {
                         header: k.clone(),
                         reason: e.to_string(),
-                    }
-                })?;
-                let val = HeaderValue::from_str(v).map_err(|e| {
-                    DataplaneError::InvalidHeaderValue {
+                    })?;
+                let val =
+                    HeaderValue::from_str(v).map_err(|e| DataplaneError::InvalidHeaderValue {
                         header: k.clone(),
                         reason: e.to_string(),
-                    }
-                })?;
+                    })?;
                 headers.insert(name, val);
             }
         }
@@ -165,18 +170,17 @@ impl HttpPubSubscriber {
             headers.insert(name.clone(), val.clone());
         }
 
-        let body: Option<Value> = match spec.body_template.as_ref().filter(|s| !s.is_empty()) {
-            None => None,
+        let body = match spec.body_template.as_ref().filter(|s| !s.is_empty()) {
+            None => PreparedPubSubBody::None,
             Some(raw) if Self::expects_json_body(&headers) => {
-                let parsed = serde_json::from_str(raw).map_err(|e| {
-                    DataplaneError::InvalidBodyTemplate {
+                let parsed =
+                    serde_json::from_str(raw).map_err(|e| DataplaneError::InvalidBodyTemplate {
                         operation: operation.to_string(),
                         reason: e.to_string(),
-                    }
-                })?;
-                Some(parsed)
+                    })?;
+                PreparedPubSubBody::Json(parsed)
             }
-            Some(raw) => Some(serde_json::from_str(raw).unwrap_or_else(|_| json!(raw))),
+            Some(raw) => PreparedPubSubBody::Raw(raw.clone()),
         };
 
         let headers_opt = if headers.is_empty() {
@@ -200,63 +204,173 @@ impl HttpPubSubscriber {
             .unwrap_or("")
             .trim()
             .to_ascii_lowercase();
-        media_type.is_empty()
-            || media_type == "application/json"
-            || media_type.ends_with("+json")
+        media_type.is_empty() || media_type == "application/json" || media_type.ends_with("+json")
+    }
+
+    fn build_client(context: &DataplaneContext) -> SsrfSafeClient {
+        let cfg = context.config();
+        SsrfSafeClient::new(
+            cfg.proxy_allow_private_egress(),
+            cfg.proxy_accept_invalid_certs(),
+            Duration::from_secs(15),
+        )
+    }
+
+    async fn send_custom_request(
+        client: &SsrfSafeClient,
+        http_method: Method,
+        method_name: &str,
+        url: &str,
+        safe_url: &str,
+        headers: Option<HeaderMap>,
+        http_body: HttpBody,
+    ) -> Outcome<Value> {
+        let resp = client
+            .request(http_method, url, headers, http_body)
+            .await
+            .map_err(|e| DataplaneError::PubSubRequestFailed {
+                method: method_name.to_string(),
+                url: safe_url.to_string(),
+                reason: e.reason().to_string(),
+            })?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            return Err(DataplaneError::PubSubRequestFailed {
+                method: method_name.to_string(),
+                url: safe_url.to_string(),
+                reason: format!("HTTP {status}"),
+            }
+            .into());
+        }
+        let text = resp.text().await.unwrap_or_default();
+        if text.trim().is_empty() {
+            Ok(Value::Null)
+        } else {
+            Ok(serde_json::from_str::<Value>(&text).unwrap_or(Value::String(text)))
+        }
     }
 
     async fn execute_http(
+        client: &SsrfSafeClient,
         method: &str,
         url: &str,
         headers: Option<HeaderMap>,
-        body: Option<Value>,
+        body: PreparedPubSubBody,
     ) -> Outcome<Value> {
         let safe_url = Self::redact_url(url);
+
         match method {
-            "POST" => {
-                let b = body.unwrap_or_else(|| json!({}));
-                http_client()
-                    .post_json(url, headers, &b)
+            "POST" => match body {
+                PreparedPubSubBody::Raw(raw) => {
+                    Self::send_custom_request(
+                        client,
+                        Method::POST,
+                        method,
+                        url,
+                        &safe_url,
+                        headers,
+                        HttpBody::Raw(raw),
+                    )
+                    .await
+                }
+                PreparedPubSubBody::Json(b) => {
+                    client.post_json(url, headers, &b).await.map_err(|e| {
+                        DataplaneError::PubSubRequestFailed {
+                            method: "POST".to_string(),
+                            url: safe_url,
+                            reason: e.reason().to_string(),
+                        }
+                        .into()
+                    })
+                }
+                PreparedPubSubBody::None => client
+                    .post_json(url, headers, &json!({}))
                     .await
                     .map_err(|e| {
                         DataplaneError::PubSubRequestFailed {
                             method: "POST".to_string(),
                             url: safe_url,
-                            reason: e.to_string(),
+                            reason: e.reason().to_string(),
+                        }
+                        .into()
+                    }),
+            },
+            "PUT" => match body {
+                PreparedPubSubBody::Raw(raw) => {
+                    Self::send_custom_request(
+                        client,
+                        Method::PUT,
+                        method,
+                        url,
+                        &safe_url,
+                        headers,
+                        HttpBody::Raw(raw),
+                    )
+                    .await
+                }
+                PreparedPubSubBody::Json(b) => {
+                    client.put_json(url, headers, &b).await.map_err(|e| {
+                        DataplaneError::PubSubRequestFailed {
+                            method: "PUT".to_string(),
+                            url: safe_url,
+                            reason: e.reason().to_string(),
                         }
                         .into()
                     })
-            }
-            "PUT" => {
-                let b = body.unwrap_or_else(|| json!({}));
-                http_client()
-                    .put_json(url, headers, &b)
+                }
+                PreparedPubSubBody::None => client
+                    .put_json(url, headers, &json!({}))
                     .await
                     .map_err(|e| {
                         DataplaneError::PubSubRequestFailed {
                             method: "PUT".to_string(),
                             url: safe_url,
-                            reason: e.to_string(),
+                            reason: e.reason().to_string(),
                         }
                         .into()
-                    })
-            }
-            "DELETE" => {
-                http_client()
-                    .delete_ok(url, headers)
-                    .await
-                    .map_err(|e| DataplaneError::PubSubRequestFailed {
-                        method: "DELETE".to_string(),
-                        url: safe_url,
-                        reason: e.to_string(),
+                    }),
+            },
+            "DELETE" => match body {
+                PreparedPubSubBody::None => {
+                    client.delete_ok(url, headers).await.map_err(|e| {
+                        DataplaneError::PubSubRequestFailed {
+                            method: "DELETE".to_string(),
+                            url: safe_url,
+                            reason: e.reason().to_string(),
+                        }
                     })?;
-                Ok(Value::Null)
-            }
-            "GET" => http_client().get_json(url, headers).await.map_err(|e| {
+                    Ok(Value::Null)
+                }
+                PreparedPubSubBody::Json(b) => {
+                    Self::send_custom_request(
+                        client,
+                        Method::DELETE,
+                        method,
+                        url,
+                        &safe_url,
+                        headers,
+                        HttpBody::Json(b),
+                    )
+                    .await
+                }
+                PreparedPubSubBody::Raw(raw) => {
+                    Self::send_custom_request(
+                        client,
+                        Method::DELETE,
+                        method,
+                        url,
+                        &safe_url,
+                        headers,
+                        HttpBody::Raw(raw),
+                    )
+                    .await
+                }
+            },
+            "GET" => client.get_json(url, headers).await.map_err(|e| {
                 DataplaneError::PubSubRequestFailed {
                     method: "GET".to_string(),
                     url: safe_url,
-                    reason: e.to_string(),
+                    reason: e.reason().to_string(),
                 }
                 .into()
             }),
@@ -313,7 +427,8 @@ impl DriverPubSubTrait for HttpPubSubscriber {
 
         let (method, url, headers, body) =
             Self::prepare_request("subscribe", http_spec, &resolved_rt, "POST")?;
-        let response = Self::execute_http(&method, &url, headers, body).await?;
+        let client = Self::build_client(context);
+        let response = Self::execute_http(&client, &method, &url, headers, body).await?;
 
         let mut ctx = context.clone();
         let mut runtime = ctx.runtime().cloned().unwrap_or_default();
@@ -373,7 +488,8 @@ impl DriverPubSubTrait for HttpPubSubscriber {
 
         let (method, url, headers, body) =
             Self::prepare_request("unsubscribe", resolved_http, &resolved_rt, "DELETE")?;
-        let response = Self::execute_http(&method, &url, headers, body).await?;
+        let client = Self::build_client(context);
+        let response = Self::execute_http(&client, &method, &url, headers, body).await?;
 
         let mut ctx = context.clone();
         let mut runtime = ctx.runtime().cloned().unwrap_or_default();

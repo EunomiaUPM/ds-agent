@@ -26,16 +26,16 @@ use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::dsp_common::paths;
 use common::dsp_common::{DspActor, DspCaller};
-use ymir_oauth::Owner;
-use ymir_core::types::oauth::UserInfo;
 use common::rdf::{RdfMessage, RdfProtocolTrait};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use url::Url;
 use urn::Urn;
 use ymir_config::traits::HostsConfigTrait;
 use ymir_config::types::HostType;
-use ymir_data::entities::shared::participant::Model as Mates;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::oauth::UserInfo;
+use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_oauth::Owner;
 
 use crate::entities::ids::TransferProcessId;
 use crate::entities::protocol::{TransferDirection, TransferRole};
@@ -160,7 +160,8 @@ impl TransferRpcLoader {
             "callbackAddress": callback,
             "dataAddress": sink,
         }));
-        let outgoing = Self::request_message(&message, members, body.auto_start == Some(true)).await?;
+        let outgoing =
+            Self::request_message(&message, members, body.auto_start == Some(true)).await?;
         Ok(TransferRpcDomain {
             process: None,
             process_id,
@@ -202,11 +203,8 @@ impl TransferRpcLoader {
         typed: TransferRpcTyped,
     ) -> Outcome<TransferRpcDomain> {
         let id = typed.process_id().unwrap_or_default().to_string();
-        let process = self
-            .persistence
-            .process_by_id(&id)
-            .await?
-            .ok_or_else(|| {
+        let process =
+            self.persistence.process_by_id(&id).await?.ok_or_else(|| {
                 Errors::missing_resource(id.clone(), "transfer process not found")
             })?;
         let correlation = process.correlation().clone();

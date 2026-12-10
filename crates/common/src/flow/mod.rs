@@ -53,8 +53,9 @@ pub use checkpoint::{
 };
 pub use error::FlowError;
 pub use idempotency::{
-    ClaimOutcome, IdempotencyGuard, IdempotencyKey, IdempotencyStoreTrait, IdempotentFactsTrait,
-    IdempotentOutputTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore,
+    ClaimOutcome, IdempotencyGuard, IdempotencyKey, IdempotencyRecord, IdempotencyStoreTrait,
+    IdempotentFactsTrait, IdempotentOutputTrait, InMemoryIdempotencyStore,
+    PostgresIdempotencyStore,
 };
 pub use ownership::{OwnedProcess, OwnedProcessTrait, Ownership};
 pub use policy::PolicyStageTrait;

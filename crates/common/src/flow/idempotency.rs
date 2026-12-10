@@ -181,16 +181,20 @@ impl IdempotencyStoreTrait for InMemoryIdempotencyStore {
 }
 
 /// Durable Postgres idempotency store over `dsp_idempotency_records` with 24 h TTL cleanup.
+/// A claim without an answer only holds its key for a short lease, so a crash does not block retries.
 pub struct PostgresIdempotencyStore {
     db: Executor,
     agent: String,
     ttl: Duration,
+    claim_lease: Duration,
     last_purge_epoch: AtomicI64,
 }
 
 impl PostgresIdempotencyStore {
     /// Default retention window (24 hours) and minimum interval between opportunistic TTL sweeps.
     pub const DEFAULT_TTL: Duration = Duration::from_secs(24 * 60 * 60);
+    /// How long an unanswered claim blocks retries before another caller may take it over.
+    pub const DEFAULT_CLAIM_LEASE: Duration = Duration::from_secs(60);
     const PURGE_INTERVAL_SECS: i64 = 300;
 
     /// Creates a store scoped to `agent` (e.g. `"transfer"` or `"negotiation"`).
@@ -199,6 +203,7 @@ impl PostgresIdempotencyStore {
             db: db.into(),
             agent: agent.into(),
             ttl: Self::DEFAULT_TTL,
+            claim_lease: Self::DEFAULT_CLAIM_LEASE,
             last_purge_epoch: AtomicI64::new(0),
         }
     }
@@ -206,6 +211,12 @@ impl PostgresIdempotencyStore {
     /// Overrides the record retention TTL (for deterministic expiry tests).
     pub fn with_ttl(mut self, ttl: Duration) -> Self {
         self.ttl = ttl;
+        self
+    }
+
+    /// Overrides the lease of unanswered claims (for deterministic takeover tests).
+    pub fn with_claim_lease(mut self, lease: Duration) -> Self {
+        self.claim_lease = lease;
         self
     }
 
@@ -267,6 +278,11 @@ impl PostgresIdempotencyStore {
         })
     }
 
+    fn claim_lease_chrono(&self) -> chrono::Duration {
+        chrono::Duration::from_std(self.claim_lease)
+            .unwrap_or_else(|_| chrono::Duration::seconds(60))
+    }
+
     fn ttl_chrono(&self) -> chrono::Duration {
         chrono::Duration::from_std(self.ttl).unwrap_or_else(|_| chrono::Duration::hours(24))
     }
@@ -300,7 +316,12 @@ impl IdempotencyStoreTrait for PostgresIdempotencyStore {
     }
 
     async fn put_idempotency_record(&self, record: IdempotencyRecord) -> Outcome<()> {
-        let expires_at = (Utc::now() + self.ttl_chrono()).fixed_offset();
+        // Unanswered claims get the short lease; an answer keeps the key for the full TTL.
+        let window = match record.response {
+            Some(_) => self.ttl_chrono(),
+            None => self.claim_lease_chrono(),
+        };
+        let expires_at = (Utc::now() + window).fixed_offset();
         let stmt = Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
             "INSERT INTO dsp_idempotency_records ( \
@@ -357,7 +378,8 @@ impl IdempotencyStoreTrait for PostgresIdempotencyStore {
         let now_utc = Utc::now();
         self.maybe_purge_expired(now_utc.timestamp()).await;
         let now = now_utc.fixed_offset();
-        let expires_at = (now_utc + self.ttl_chrono()).fixed_offset();
+        // The full TTL starts when the answer is stored (`put_idempotency_record`).
+        let expires_at = (now_utc + self.claim_lease_chrono()).fixed_offset();
         let version_i64 = process_version.map(|v| v as i64);
 
         for _ in 0..2 {

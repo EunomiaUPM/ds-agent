@@ -20,5 +20,6 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod idempotency_lease;
 mod redis_and_vault_contracts;
 mod sql_contracts;

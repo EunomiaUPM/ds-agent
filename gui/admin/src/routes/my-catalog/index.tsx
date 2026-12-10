@@ -47,6 +47,8 @@ import {
   type DeleteTarget,
 } from "shared/src/components/catalog/DeleteResourceDialog";
 
+const GRID_PAGE = 12;
+
 export const Route = createFileRoute("/my-catalog/")({
   component: RouteComponent,
 });
@@ -70,6 +72,7 @@ function RouteComponent() {
   const [activeTab, setActiveTab] = useState<CatalogTab>("datasets");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [searchQuery, setSearchQuery] = useState("");
+  const [gridPage, setGridPage] = useState(1);
   const [editing, setEditing] = useState<EditorTarget | null>(null);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
 
@@ -113,6 +116,10 @@ function RouteComponent() {
         (d.id && d.id.toLowerCase().includes(q)),
     );
   }, [datasets, searchQuery]);
+  // The grid shows a page of cards; a catalog with hundreds of datasets stays readable.
+  const gridPages = Math.max(1, Math.ceil(filteredDatasets.length / GRID_PAGE));
+  const shownPage = Math.min(gridPage, gridPages);
+  const gridDatasets = filteredDatasets.slice((shownPage - 1) * GRID_PAGE, shownPage * GRID_PAGE);
 
   if (isCatalogLoading || !catalog) {
     return (
@@ -333,8 +340,14 @@ function RouteComponent() {
                 <Input
                   placeholder="Search datasets..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onClear={() => setSearchQuery("")}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setGridPage(1);
+                  }}
+                  onClear={() => {
+                    setSearchQuery("");
+                    setGridPage(1);
+                  }}
                   className="h-8 w-full text-xs sm:w-72"
                 />
                 <div className="flex shrink-0 items-center rounded-md border border-line p-0.5">
@@ -362,24 +375,56 @@ function RouteComponent() {
                   No dataset matches "{searchQuery}".
                 </p>
               ) : viewMode === "grid" ? (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-                  {filteredDatasets.map((dataset) => (
-                    <DatasetItem
-                      key={dataset.id}
-                      title={dataset.title ?? ""}
-                      description={dataset.description ?? ""}
-                      date={dataset.issued ?? ""}
-                      prevRoute={catalog.id ?? ""}
-                      datasetId={dataset.id ?? ""}
-                      ownDataset={true}
-                      dataset={dataset}
-                      onEdit={() => setEditing({ kind: "dataset", id: dataset.id })}
-                      onDelete={() =>
-                        setDeleting({ kind: "dataset", id: dataset.id, title: dataset.title })
-                      }
-                    />
-                  ))}
-                </div>
+                <>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                    {gridDatasets.map((dataset) => (
+                      <DatasetItem
+                        key={dataset.id}
+                        title={dataset.title ?? ""}
+                        description={dataset.description ?? ""}
+                        date={dataset.issued ?? ""}
+                        prevRoute={catalog.id ?? ""}
+                        datasetId={dataset.id ?? ""}
+                        ownDataset={true}
+                        dataset={dataset}
+                        onEdit={() => setEditing({ kind: "dataset", id: dataset.id })}
+                        onDelete={() =>
+                          setDeleting({ kind: "dataset", id: dataset.id, title: dataset.title })
+                        }
+                      />
+                    ))}
+                  </div>
+                  {gridPages > 1 && (
+                    <div className="flex items-center justify-between px-1 text-2xs text-muted-foreground">
+                      <span>
+                        {(shownPage - 1) * GRID_PAGE + 1}–
+                        {Math.min(shownPage * GRID_PAGE, filteredDatasets.length)} of{" "}
+                        {filteredDatasets.length} datasets
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={shownPage === 1}
+                          onClick={() => setGridPage(shownPage - 1)}
+                        >
+                          Previous
+                        </Button>
+                        <span>
+                          Page {shownPage} of {gridPages}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={shownPage === gridPages}
+                          onClick={() => setGridPage(shownPage + 1)}
+                        >
+                          Next
+                        </Button>
+                      </span>
+                    </div>
+                  )}
+                </>
               ) : (
                 <DataTable
                   columns={datasetColumns}

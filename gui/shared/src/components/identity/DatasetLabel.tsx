@@ -45,8 +45,11 @@ export function DatasetLabel({
 
   if (!title && compact) return <Identifier value={id} className={className} />;
   return (
-    <span className={cn("inline-flex min-w-0 flex-col", className)}>
-      <span className={cn("truncate", title ? "font-medium" : "text-muted-foreground")}>
+    <span className={cn("flex min-w-0 max-w-full flex-col", className)}>
+      <span
+        className={cn("truncate", title ? "font-medium" : "text-muted-foreground")}
+        title={title}
+      >
         {title ?? "Not in the local catalog"}
       </span>
       {!compact && <Identifier value={id} />}

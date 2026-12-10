@@ -81,9 +81,8 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
               {title || "Untitled Dataset"}
             </Heading>
             <span className="flex flex-shrink-0 items-center gap-1.5">
-              {ownDataset && dataset?.draft !== undefined && (
-                <PublicationBadge draft={dataset.draft} />
-              )}
+              {/* Published is the norm; only a draft is worth a mark on the card. */}
+              {ownDataset && dataset?.draft === true && <PublicationBadge draft />}
               <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-brand-sky transition-colors flex-shrink-0 mt-0.5" />
             </span>
           </div>
@@ -118,18 +117,12 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            variant="outline"
-            className="flex items-center gap-1 text-xs font-mono py-0.5 px-2 bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20"
-          >
+          <Badge variant={policies.length > 0 ? "secondary" : "outline"}>
             <ShieldCheck className="h-3 w-3" />
             {policies.length} {policies.length === 1 ? "Policy" : "Policies"}
           </Badge>
 
-          <Badge
-            variant="outline"
-            className="flex items-center gap-1 text-xs font-mono py-0.5 px-2 bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20"
-          >
+          <Badge variant="outline">
             <Layers className="h-3 w-3" />
             {distributions.length} {distributions.length === 1 ? "Distribution" : "Distributions"}
           </Badge>
@@ -210,7 +203,7 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
               size="icon_sm"
               variant="ghost"
               title="Delete dataset"
-              className="h-7 w-7 text-danger-700 dark:text-danger-300"
+              className="h-7 w-7 hover:text-danger-700 dark:hover:text-danger-300"
               onClick={onDelete}
             >
               <Trash2 />

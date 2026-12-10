@@ -15,25 +15,26 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! One participant: events, catalog and negotiation composed as the monolith does, over its own
-//! database and served on a local port, with a stub validator for the management API.
+//! One participant: the full `MonolithModule` graph (`EventsModule`, `CatalogAgentModule`,
+//! `NegotiationAgentModule`, `TransferAgentModule`, `BffModule`, `KeystoreModule`, `PublicRefsModule`
+//! and `WellKnownModule`) composed over its own Postgres database and served on a local port.
 
+use std::path::PathBuf;
 use std::sync::{Arc, Once};
 
-use catalog_agent::setup::{CatalogAgentModule, CatalogPorts};
-use common::config::services::{ContractsConfig, TransferConfig};
-use common::config::types::min_known_config::MinKnownConfig;
+use common::config::ApplicationConfig;
 use common::facades::AuthPorts;
-use common::well_known::WellKnownRoot;
-use events::setup::EventsModule;
-use negotiation_agent::setup::{NegotiationAgentModule, NegotiationPorts};
+use common::public_refs::PublicRefsModule;
+use common::well_known::WellKnownModule;
+use monolith::setup::MonolithModule;
+use sea_orm::DatabaseConnection;
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
-use transfer_agent::setup::{TransferAgentModule, TransferPorts};
-use ymir_config::types::{CommonConfig, EventNodeIdentity, EventsConfig};
-use ymir_core::client::ClientExt;
-use ymir_core::client::ClientTrait;
+use uuid::Uuid;
+use ymir_config::traits::CommonConfigTrait;
+use ymir_config::types::{EventNodeIdentity, EventsConfig};
+use ymir_core::client::{ClientExt, ClientTrait};
 use ymir_core::types::http::HttpBody;
 use ymir_core::utils::{bearer_headers, http_client};
 use ymir_module_loader::root_context::RootContext;
@@ -46,33 +47,73 @@ use ymir_vault::global::VaultService;
 use super::auth_stub::OwnerValidator;
 use super::database::TestDatabase;
 
-/// A running participant; it stops serving when dropped.
+/// Options customizing an in-process [`Participant`] instance.
+#[derive(Clone)]
+pub struct ParticipantOptions {
+    pub allow_private_egress: bool,
+    pub is_production_gateway: bool,
+}
+
+impl Default for ParticipantOptions {
+    fn default() -> Self {
+        Self {
+            allow_private_egress: true,
+            is_production_gateway: false,
+        }
+    }
+}
+
+/// A running full-monolith participant; stops serving and drops its throwaway DB when dropped.
 pub struct Participant {
     pub did: String,
     /// Unique per run, so participants and runs never share cache keys.
     pub tenant: String,
     pub base_url: String,
     shutdown: CancellationToken,
-    _db: TestDatabase,
+    db: Option<TestDatabase>,
+    vault_dir: PathBuf,
 }
 
 impl Participant {
-    /// Composes and serves a participant of `tenant` on `listener`, seeded like a fresh
-    /// deployment.
+    /// Composes and serves a full monolith participant of `tenant` on `listener`.
     pub async fn start(did: &str, tenant: &str, listener: TcpListener, auth: AuthPorts) -> Self {
+        Self::start_with_options(did, tenant, listener, auth, ParticipantOptions::default()).await
+    }
+
+    /// Composes and serves a participant with custom security/gateway options.
+    pub async fn start_with_options(
+        did: &str,
+        tenant: &str,
+        listener: TcpListener,
+        auth: AuthPorts,
+        opts: ParticipantOptions,
+    ) -> Self {
+        let db = TestDatabase::create().await;
+        Self::start_on_database(did, tenant, listener, auth, opts, db).await
+    }
+
+    /// Composes and serves a participant reusing an existing [`TestDatabase`] (for restart tests).
+    pub async fn start_on_database(
+        did: &str,
+        tenant: &str,
+        listener: TcpListener,
+        auth: AuthPorts,
+        opts: ParticipantOptions,
+        db: TestDatabase,
+    ) -> Self {
         Self::init_tracing();
         let port = listener.local_addr().unwrap().port();
         let base_url = format!("http://127.0.0.1:{port}");
-        let common = Self::common_config(port);
-        let db = TestDatabase::create().await;
+        let config = Self::application_config(port, &opts);
         let events_config = EventsConfig::default();
         let node_identity = Arc::new(EventNodeIdentity::from_config(
             &events_config,
             "participant-test",
         ));
         node_identity.set_participant_id(Some(did.to_string()));
+        let (vault, vault_dir) = Self::isolated_vault();
         let root = RootContext {
-            vault: Arc::new(Self::vault()),
+            vault: Arc::new(vault),
             db: db.connection.clone(),
             validator: Arc::new(OwnerValidator {
                 tenant: tenant.to_string(),
@@ -81,81 +122,23 @@ impl Participant {
             node_identity,
         };
 
-        let events = EventsModule::try_compose(&root).expect("compose events");
-        let sink = events.event_sink();
-        let transfer_guard = std::sync::Arc::new(connector::LateBoundTransferGuard::new());
-        let catalog = CatalogAgentModule::compose(
-            &Self::section(
-                &common,
-                json!({
-                    "cache": Self::cache_config(),
-                    "policy_templates_folder": null,
-                    "datahub": null,
-                    "ssi_auth": Self::known(port),
-                    "contracts": Self::known(port),
-                }),
-            ),
-            &root,
-            sink.clone(),
-            &CatalogPorts::local(auth.clone()).with_transfer_guard(transfer_guard.clone()),
-        )
-        .await
-        .expect("compose catalog");
-        let negotiation = NegotiationAgentModule::compose(
-            &Self::section::<ContractsConfig>(
-                &common,
-                json!({
-                    "ssi_auth": Self::known(port),
-                    "catalog": Self::known(port),
-                    "is_catalog_datahub": false,
-                }),
-            ),
-            &root,
-            sink.clone(),
-            &NegotiationPorts::local(auth.clone(), catalog.catalog_facade()),
-        )
-        .await
-        .expect("compose negotiation");
-        // Transfer brings the dataplane, which needs Redis: only composed when REDIS_URL is set.
-        let transfer = match std::env::var("REDIS_URL") {
-            Ok(_) => {
-                let config = Self::section::<TransferConfig>(
-                    &common,
-                    json!({
-                        "cache": Self::cache_config(),
-                        "contracts": Self::known(port),
-                        "catalog": Self::known(port),
-                        "is_catalog_datahub": false,
-                        "ssi_auth": Self::known(port),
-                        "proxy_allow_private_egress": true,
-                    }),
-                );
-                let ports = TransferPorts::local(
-                    &config,
-                    &root,
-                    sink.clone(),
-                    auth.clone(),
-                    negotiation.negotiation_facade(),
-                    catalog.catalog_facade(),
-                    catalog.local_connector_instances(),
-                )
+        let include_transfer = std::env::var("REDIS_URL").is_ok();
+        let monolith =
+            MonolithModule::compose_with_auth_ports(&config, &root, auth.clone(), include_transfer)
                 .await
-                .expect("compose transfer ports");
-                if let Some(dp) = ports.dataplane_module() {
-                    transfer_guard.bind(dp.active_transfer_guard());
-                }
-                Some(TransferAgentModule::compose(&config, &root, sink, &ports))
-            }
-            Err(_) => None,
-        };
+                .expect("compose monolith module");
+        let public_refs = PublicRefsModule::new(config.common(), monolith.public_resolvers());
+        let well_known = WellKnownModule::new(
+            config.common(),
+            Some(auth.mates.clone()),
+            root.validator.clone(),
+        )
+        .expect("compose well-known module");
+
         let composer = ServiceComposer::new()
-            .register(events)
-            .register(catalog)
-            .register(negotiation);
-        let composer = match transfer {
-            Some(transfer) => composer.register(transfer),
-            None => composer,
-        };
+            .register(monolith)
+            .register(public_refs)
+            .register(well_known);
 
         let (before, after): (Vec<_>, Vec<_>) = composer
             .seeders()
@@ -164,14 +147,7 @@ impl Participant {
         for seeder in before {
             seeder.seed().await.expect("seed before serving");
         }
-        let router = composer.http_router().merge(
-            WellKnownRoot::get_well_known_router(
-                &MinKnownConfig::from(&common),
-                Some(auth.mates.clone()),
-                root.validator.clone(),
-            )
-            .expect("well-known router"),
-        );
+        let router = composer.http_router();
         let shutdown = CancellationToken::new();
         let stop = shutdown.clone();
         tokio::spawn(async move {
@@ -194,11 +170,22 @@ impl Participant {
             tenant: tenant.to_string(),
             base_url,
             shutdown,
-            _db: db,
+            db: Some(db),
+            vault_dir,
         }
     }
 
-    /// Logs to stderr when `RUST_LOG` is set, to see where a participant gets stuck.
+    /// Underlying SeaORM connection to this participant's database.
+    pub fn db(&self) -> &DatabaseConnection {
+        &self.db.as_ref().expect("database present").connection
+    }
+
+    /// Stops serving and extracts the [`TestDatabase`] without dropping it, enabling restart tests.
+    pub fn into_database(mut self) -> TestDatabase {
+        self.shutdown.cancel();
+        self.db.take().expect("database present")
+    }
+
     fn init_tracing() {
         static INIT: Once = Once::new();
         INIT.call_once(|| {
@@ -219,6 +206,14 @@ impl Participant {
             .unwrap_or_else(|e| panic!("GET {path}: {e:?}"))
     }
 
+    /// GET `path` as the owner, returning `(status, json_or_null)`.
+    pub async fn get_raw(&self, path: &str) -> (u16, Value) {
+        let response = http_client()
+            .get(&self.url(path), Some(bearer_headers("owner").unwrap()))
+            .await;
+        Self::unpack_response(response, "GET", path).await
+    }
+
     /// POST `body` to `path` as the owner of the participant's tenant.
     pub async fn post(&self, path: &str, body: Value) -> Value {
         http_client()
@@ -229,6 +224,42 @@ impl Participant {
             )
             .await
             .unwrap_or_else(|e| panic!("POST {path}: {e:?}"))
+    }
+
+    /// POST `body` to `path` as the owner, returning `(status, json_or_null)`.
+    pub async fn post_raw(&self, path: &str, body: &Value) -> (u16, Value) {
+        let response = http_client()
+            .post(
+                &self.url(path),
+                Some(bearer_headers("owner").unwrap()),
+                HttpBody::Json(body.clone()),
+            )
+            .await;
+        Self::unpack_response(response, "POST", path).await
+    }
+
+    /// PUT `body` to `path` as the owner, returning `(status, json_or_null)`.
+    pub async fn put_raw(&self, path: &str, body: &Value) -> (u16, Value) {
+        let response = http_client()
+            .put(
+                &self.url(path),
+                Some(bearer_headers("owner").unwrap()),
+                HttpBody::Json(body.clone()),
+            )
+            .await;
+        Self::unpack_response(response, "PUT", path).await
+    }
+
+    /// DELETE `path` as the owner, returning `(status, json_or_null)`.
+    pub async fn delete_raw(&self, path: &str) -> (u16, Value) {
+        let response = http_client()
+            .delete(
+                &self.url(path),
+                Some(bearer_headers("owner").unwrap()),
+                HttpBody::None,
+            )
+            .await;
+        Self::unpack_response(response, "DELETE", path).await
     }
 
     /// POST `body` to `path` as the owner, with extra `headers`.
@@ -254,25 +285,19 @@ impl Participant {
                 Some(bearer_headers(token).unwrap()),
                 HttpBody::Json(body.clone()),
             )
-            .await
-            .unwrap_or_else(|e| panic!("POST {path}: {e:?}"));
-        let status = response.status().as_u16();
-        let text = response.text().await.unwrap_or_default();
-        (status, serde_json::from_str(&text).unwrap_or(Value::Null))
+            .await;
+        Self::unpack_response(response, "POST", path).await
     }
 
     /// GET `path` as a peer presenting `token`; answers status and body.
     pub async fn get_dsp(&self, path: &str, token: &str) -> (u16, Value) {
         let response = http_client()
             .get(&self.url(path), Some(bearer_headers(token).unwrap()))
-            .await
-            .unwrap_or_else(|e| panic!("GET {path}: {e:?}"));
-        let status = response.status().as_u16();
-        let text = response.text().await.unwrap_or_default();
-        (status, serde_json::from_str(&text).unwrap_or(Value::Null))
+            .await;
+        Self::unpack_response(response, "GET", path).await
     }
 
-    /// GET `path` without credentials, as a peer reads the well-known documents.
+    /// GET `path` without credentials, as a peer reads well-known or `/open/*` documents.
     pub async fn get_unauthenticated(&self, path: &str) -> Value {
         http_client()
             .get_json(&self.url(path), None)
@@ -280,14 +305,43 @@ impl Participant {
             .unwrap_or_else(|e| panic!("GET {path}: {e:?}"))
     }
 
+    /// GET `path` without credentials, returning `(status, json_or_null)`.
+    pub async fn get_unauthenticated_raw(&self, path: &str) -> (u16, Value) {
+        let response = http_client().get(&self.url(path), None).await;
+        Self::unpack_response(response, "GET", path).await
+    }
+
+    async fn unpack_response(
+        result: ymir_core::errors::Outcome<ymir_core::types::http::Response>,
+        method: &str,
+        path: &str,
+    ) -> (u16, Value) {
+        match result {
+            Ok(response) => {
+                let status = response.status().as_u16();
+                let text = response.text().await.unwrap_or_default();
+                (
+                    status,
+                    serde_json::from_str(&text).unwrap_or(Value::String(text)),
+                )
+            }
+            Err(ymir_core::errors::Errors::PetitionError { info, reason, .. }) => (
+                info.status_code.as_u16(),
+                serde_json::from_str(&reason).unwrap_or(Value::String(reason)),
+            ),
+            Err(e) => panic!("{method} {path}: {e:?}"),
+        }
+    }
+
     pub fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base_url)
     }
 
-    fn common_config(port: u16) -> CommonConfig {
-        serde_json::from_value(json!({
+    fn application_config(port: u16, opts: &ParticipantOptions) -> ApplicationConfig {
+        let p_str = port.to_string();
+        let common = json!({
             "hosts": {
-                "http": {"protocol": "http", "url": "127.0.0.1", "port": port.to_string(), "internal_port": port.to_string()},
+                "http": {"protocol": "http", "url": "127.0.0.1", "port": p_str, "internal_port": p_str},
                 "grpc": null,
                 "graphql": null
             },
@@ -295,11 +349,78 @@ impl Participant {
             "api": {"version": "v1", "openapi_path": "/openapi.json"},
             "connection": {"is_local": true, "is_prod": false, "is_vault_real": false, "has_proxy": false},
             "jwt_secret": "integration-tests"
-        }))
-        .expect("valid common config")
+        });
+        let known = Self::known(port);
+        let cache = Self::cache_config();
+        let raw = json!({
+            "monolith": {
+                "common": common,
+                "cache": cache,
+            },
+            "catalog": {
+                "common": common,
+                "cache": cache,
+                "is_datahub": false,
+                "policy_templates_folder": null,
+                "datahub_host": null,
+                "datahub_token": null,
+                "ssi_auth": known,
+                "contracts": known,
+            },
+            "contracts": {
+                "common": common,
+                "ssi_auth": known,
+                "catalog": known,
+                "is_catalog_datahub": false,
+            },
+            "transfer": {
+                "common": common,
+                "cache": cache,
+                "contracts": known,
+                "catalog": known,
+                "ssi_auth": known,
+                "is_catalog_datahub": false,
+                "proxy_accept_invalid_certs": false,
+                "proxy_allow_private_egress": opts.allow_private_egress,
+            },
+            "ssi_auth": {
+                "common_config": common,
+                "wallet_config": {
+                    "wallet": "Fafnir",
+                    "api": {
+                        "http": {"protocol": "http", "url": "127.0.0.1", "port": "7001"},
+                        "grpc": null,
+                        "graphql": null
+                    }
+                },
+                "client_config": {
+                    "class_id": "IntegrationParticipant",
+                    "display": null
+                },
+                "oid4vp_service": "V1_0",
+                "verify_req_config": {
+                    "is_cert_allowed": false,
+                    "auto_approve_cert": false,
+                    "vcs_requested": ["DataSpaceParticipant"]
+                },
+                "did_config": {
+                    "type": "Jwk"
+                },
+                "gaia_config": null
+            },
+            "gateway": {
+                "common": common,
+                "is_production": opts.is_production_gateway,
+                "is_catalog_datahub": false,
+                "transfer": known,
+                "contracts": known,
+                "catalog": known,
+                "ssi_auth": known,
+            }
+        });
+        serde_json::from_value(raw).expect("valid ApplicationConfig")
     }
 
-    /// Cache section: the Redis at `REDIS_URL` (`redis://user:pass@host:port`), or Noop if unset.
     fn cache_config() -> Value {
         let Ok(url) = std::env::var("REDIS_URL") else {
             return json!({"cache_type": "Noop", "url": "", "port": "", "user": "", "password": ""});
@@ -311,11 +432,11 @@ impl Participant {
         json!({"cache_type": "Redis", "url": host, "port": port, "user": user, "password": password})
     }
 
-    /// The participant itself, as the other agents of its process know it.
     fn known(port: u16) -> Value {
+        let p_str = port.to_string();
         json!({
             "hosts": {
-                "http": {"protocol": "http", "url": "127.0.0.1", "port": port.to_string(), "internal_port": port.to_string()},
+                "http": {"protocol": "http", "url": "127.0.0.1", "port": p_str, "internal_port": p_str},
                 "grpc": null,
                 "graphql": null
             },
@@ -323,26 +444,19 @@ impl Participant {
         })
     }
 
-    /// An agent's config section: the common block plus its own fields.
-    fn section<T: serde::de::DeserializeOwned>(common: &CommonConfig, own: Value) -> T {
-        let mut section = own;
-        section["common"] = serde_json::to_value(common).unwrap();
-        serde_json::from_value(section).expect("valid agent config")
-    }
-
-    /// File-backed vault the negotiation flow never reads; built once per process from env.
-    fn vault() -> VaultService {
-        static ENV: Once = Once::new();
-        ENV.call_once(|| {
-            std::env::set_var("VAULT_PATH", std::env::temp_dir());
-            std::env::set_var("VAULT_APP_DB", "db.json");
-        });
-        VaultService::Fake(FakeVaultService::new().expect("fake vault"))
+    fn isolated_vault() -> (VaultService, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("eunomia-participant-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).expect("create temp vault dir");
+        (
+            VaultService::Fake(FakeVaultService::from_paths(&dir, "db")),
+            dir,
+        )
     }
 }
 
 impl Drop for Participant {
     fn drop(&mut self) {
         self.shutdown.cancel();
+        let _ = std::fs::remove_dir_all(&self.vault_dir);
     }
 }

@@ -52,7 +52,7 @@ pub struct MonolithModule {
     api_base: String,
     auth_ports: AuthPorts,
     public_resolvers: Vec<Arc<dyn PublicResolverTrait>>,
-    self_participant: SelfParticipantOnboarder,
+    self_participant: Option<SelfParticipantOnboarder>,
 }
 
 impl MonolithModule {
@@ -61,7 +61,6 @@ impl MonolithModule {
     pub async fn compose(config: &ApplicationConfig, root: &RootContext) -> Outcome<Self> {
         let events = EventsModule::try_compose(root)?;
         let sink = events.event_sink();
-        // Build keystore parameter & secret stores once for AgentLive, Dataplane, and KeystoreModule.
         let (parameters, secrets) = KeystoreModule::build_stores(root, sink.clone());
         let from_file = AgentLive::from_config(config)?;
         AgentLive::install(
@@ -80,7 +79,66 @@ impl MonolithModule {
                 async move { wallet.rebind_identity().await }
             },
         );
-        let self_participant = auth.self_participant_onboarder();
+        let self_participant = Some(auth.self_participant_onboarder());
+        Self::compose_inner(
+            config,
+            root,
+            events,
+            (parameters, secrets),
+            Some(auth),
+            auth_ports,
+            Some(rebind),
+            self_participant,
+            true,
+        )
+        .await
+    }
+
+    /// Composes the full monolith graph with pre-built `AuthPorts` (for in-process integration tests).
+    pub async fn compose_with_auth_ports(
+        config: &ApplicationConfig,
+        root: &RootContext,
+        auth_ports: AuthPorts,
+        include_transfer: bool,
+    ) -> Outcome<Self> {
+        let events = EventsModule::try_compose(root)?;
+        let sink = events.event_sink();
+        let (parameters, secrets) = KeystoreModule::build_stores(root, sink);
+        let from_file = AgentLive::from_config(config)?;
+        AgentLive::install(
+            LiveConfig::saved_or(&*parameters, AgentLive::validate, from_file).await,
+        );
+        Self::compose_inner(
+            config,
+            root,
+            events,
+            (parameters, secrets),
+            None,
+            auth_ports,
+            None,
+            None,
+            include_transfer,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn compose_inner(
+        config: &ApplicationConfig,
+        root: &RootContext,
+        events: EventsModule,
+        stores: (
+            Arc<dyn keystore::ParameterStore<serde_json::Value>>,
+            Arc<dyn keystore::SecretStore>,
+        ),
+        auth_module: Option<AuthModule>,
+        auth_ports: AuthPorts,
+        rebind: Option<KeystoreListener>,
+        self_participant: Option<SelfParticipantOnboarder>,
+        include_transfer: bool,
+    ) -> Outcome<Self> {
+        let sink = events.event_sink();
+        let (parameters, secrets) = stores;
         let transfer_guard = Arc::new(connector::LateBoundTransferGuard::new());
         let catalog_ports =
             CatalogPorts::local(auth_ports.clone()).with_transfer_guard(transfer_guard.clone());
@@ -98,38 +156,50 @@ impl MonolithModule {
         .await?;
         // Agreements first: their URNs are typed, the catalog's may be any.
         let public_resolvers = vec![negotiation.public_resolver(), catalog.public_resolver()];
-        let transfer_ports = TransferPorts::local_with_stores(
-            config.transfer()?,
-            root,
-            sink.clone(),
-            auth_ports.clone(),
-            negotiation.negotiation_facade(),
-            catalog.catalog_facade(),
-            catalog.local_connector_instances(),
-            Some((parameters.clone(), secrets.clone())),
-        )
-        .await?;
-        if let Some(dp) = transfer_ports.dataplane_module() {
-            transfer_guard.bind(dp.active_transfer_guard());
+
+        let catalog_facade = catalog.catalog_facade();
+        let connector_facade = catalog.local_connector_instances();
+        let negotiation_facade = negotiation.negotiation_facade();
+
+        let mut modules = ModuleGroup::new("monolith").register(catalog);
+        if let Some(auth) = auth_module {
+            modules = modules.register(auth);
         }
-        let modules = ModuleGroup::new("monolith")
-            .register(catalog)
-            .register(auth)
-            .register(negotiation)
-            // .register(OAuthModule::compose(config.common(), root, sink.clone()))
-            .register(TransferAgentModule::compose(
+        modules = modules.register(negotiation);
+
+        if include_transfer {
+            let transfer_ports = TransferPorts::local_with_stores(
                 config.transfer()?,
                 root,
                 sink.clone(),
+                auth_ports.clone(),
+                negotiation_facade,
+                catalog_facade,
+                connector_facade,
+                Some((parameters.clone(), secrets.clone())),
+            )
+            .await?;
+            if let Some(dp) = transfer_ports.dataplane_module() {
+                transfer_guard.bind(dp.active_transfer_guard());
+            }
+            modules = modules.register(TransferAgentModule::compose(
+                config.transfer()?,
+                root,
+                sink,
                 &transfer_ports,
-            ))
+            ));
+        }
+
+        let mut keystore_mod =
+            KeystoreModule::compose_with_stores(config, root, parameters, secrets).with_identity();
+        if let Some(listener) = rebind {
+            keystore_mod = keystore_mod.with_listener(listener);
+        }
+
+        let modules = modules
             .register(events)
             .register(BffModule::compose(config.gateway()?, root).without_root())
-            .register(
-                KeystoreModule::compose_with_stores(config, root, parameters, secrets)
-                    .with_identity()
-                    .with_listener(rebind),
-            );
+            .register(keystore_mod);
         let api_base = config.common().get_api_version();
         Ok(Self {
             modules,
@@ -200,7 +270,10 @@ impl ServiceModuleTrait for MonolithModule {
 
     /// The own-wallet onboarding (monolith only) first, then every module's seeders.
     fn seeders(&self) -> Vec<Box<dyn BootSeeder>> {
-        let mut seeders: Vec<Box<dyn BootSeeder>> = vec![Box::new(self.self_participant.clone())];
+        let mut seeders: Vec<Box<dyn BootSeeder>> = Vec::new();
+        if let Some(onboarder) = &self.self_participant {
+            seeders.push(Box::new(onboarder.clone()));
+        }
         seeders.extend(self.modules.seeders());
         seeders
     }

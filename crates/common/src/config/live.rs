@@ -79,9 +79,15 @@ impl AgentLive {
         Ok(())
     }
 
-    /// Installs it for the process (the monolith's compose); a second call keeps the first.
+    /// Installs or refreshes the process-wide live handle (supports simulated restarts in tests).
     pub fn install(value: AgentLive) -> Live<AgentLive> {
-        Live::from_static(LIVE.get_or_init(|| ArcSwap::from_pointee(value)))
+        match LIVE.get() {
+            Some(cell) => {
+                cell.store(Arc::new(value));
+                Live::from_static(cell)
+            }
+            None => Live::from_static(LIVE.get_or_init(|| ArcSwap::from_pointee(value))),
+        }
     }
 
     /// The installed one: `None` in tests and outside the monolith.

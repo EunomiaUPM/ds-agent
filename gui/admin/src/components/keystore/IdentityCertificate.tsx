@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   Badge,
@@ -13,38 +13,7 @@ import {
 } from "@eunomia/ui";
 import { AlertTriangle, FileKey, Upload } from "lucide-react";
 import { customInstance } from "shared/src/data/orval-mutator";
-
-/** What `GET /keystore/identity/certificate` answers. */
-export type CertificateInfo = {
-  subject: string;
-  issuer: string;
-  notBefore: string | null;
-  notAfter: string | null;
-  fingerprint: string;
-  organizationIdentifier: string | null;
-  selfSigned: boolean;
-  isTest: boolean;
-  testKept: boolean;
-};
-
-const URL = "/v1/keystore/identity/certificate";
-
-/** The certificate in use; `null` when it cannot be read (no root, or no keystore). */
-export function useCertificate() {
-  const [info, setInfo] = useState<CertificateInfo | null>(null);
-  const reload = useCallback(async () => {
-    try {
-      const res = await customInstance<{ status: number; data: CertificateInfo }>(URL);
-      setInfo(res.status === 200 ? res.data : null);
-    } catch {
-      setInfo(null);
-    }
-  }, []);
-  useEffect(() => {
-    reload();
-  }, [reload]);
-  return { info, setInfo, reload };
-}
+import { CERTIFICATE_URL as URL, type CertificateInfo, useCertificate } from "./useCertificate";
 
 /** Splits PEM text into its certificate and its private key, whatever the order. */
 function splitPem(text: string): { certificate?: string; privateKey?: string } {

@@ -15,7 +15,6 @@ import { useTableQueryParams } from "@eunomia/ui";
 import { grantBadgeState } from "shared/src/lib/grants";
 
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useGetAllParticipants } from "shared/src/data/orval/participants/participants";
 import { WizardEndDialog } from "@eunomia/ui";
 
 interface SentGrant {
@@ -70,41 +69,46 @@ function AuthorityRequestsPage() {
   } = useQuery({
     queryKey: ["vc-requests-list", apiParams],
     queryFn: () =>
-      customInstance<any>("/vc-request/all", {
-        method: "GET",
-        params: apiParams,
-      }),
+      customInstance<{ status: number; data: SentGrant[] | { items: SentGrant[] } }>(
+        "/vc-request/all",
+        {
+          method: "GET",
+          params: apiParams,
+        },
+      ),
     staleTime: pageCache.staleTime,
     placeholderData: keepPreviousData,
   });
-  const { data: participantsResponse } = useGetAllParticipants();
+  const loaded = response?.status === 200;
+  const requests = loaded ? response.data : [];
+  const requestCount = Array.isArray(requests) ? requests.length : requests.items.length;
 
-  const [showCongrats, setShowCongrats] = useState(false);
-  const requests = response?.status === 200 ? response.data : [];
-  const requestCount = Array.isArray(requests)
-    ? requests.length
-    : Array.isArray((requests as any)?.items)
-      ? (requests as any).items.length
-      : 0;
+  // The flag the sign-up wizard leaves; storage errors mean it is not there.
+  const [justJoined] = useState(() => {
+    try {
+      return sessionStorage.getItem("justJoinedDataspace") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [congratsClosed, setCongratsClosed] = useState(false);
+  const showCongrats = justJoined && loaded && requestCount === 0 && !congratsClosed;
 
   useEffect(() => {
+    if (!showCongrats) return;
     try {
-      const justJoined = sessionStorage.getItem("justJoinedDataspace");
-      if (response?.status === 200 && justJoined === "true" && requestCount === 0) {
-        setShowCongrats(true);
-        sessionStorage.removeItem("justJoinedDataspace");
-      }
-    } catch (e) {
+      sessionStorage.removeItem("justJoinedDataspace");
+    } catch {
       // ignore storage errors
     }
-  }, [participantsResponse, requestCount, response?.status]);
+  }, [showCongrats]);
 
   return (
     <PageLayout>
       <WizardEndDialog
         open={showCongrats}
         sectionTitle="Dataspace Sign Up Tutorial Completed"
-        onClose={() => setShowCongrats(false)}
+        onClose={() => setCongratsClosed(true)}
         title={"Congratulations"}
         content={
           <>
@@ -215,7 +219,6 @@ function AuthorityRequestsPage() {
             sortable: false,
             searchable: false,
             cell: (a) => (
-              // @ts-ignore
               <Link to="/authority/request-details" search={{ requestId: a.id }}>
                 <Button variant="link">
                   Details

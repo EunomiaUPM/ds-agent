@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, Copy, Wand2, XCircle } from "lucide-react";
@@ -175,8 +175,8 @@ function NewConnectorTemplatePage() {
   const [loadedFromBase, setLoadedFromBase] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!base || loadedFromBase) return;
+  // Seeds the form once from the template it starts from, as soon as that arrives.
+  if (base && !loadedFromBase) {
     setName(base.name ?? from ?? "");
     setVersion(bumpVersion(base.version));
     setAuthor(base.author ?? "");
@@ -190,7 +190,7 @@ function NewConnectorTemplatePage() {
     );
     setPresetId(undefined);
     setLoadedFromBase(true);
-  }, [base, from, loadedFromBase]);
+  }
 
   const parsed = useMemo<{ value?: TemplateBody; error?: string }>(() => {
     try {

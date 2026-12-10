@@ -55,7 +55,10 @@ function NegotiationPage() {
     },
   });
 
-  const messages = messagesData?.status === 200 ? messagesData.data.items : [];
+  const messages = useMemo(
+    () => (messagesData?.status === 200 ? messagesData.data.items : []),
+    [messagesData],
+  );
   const offerCount = offersData?.status === 200 ? (offersData.data.total ?? 0) : 0;
   const lastOffer = lastOfferData?.status === 200 ? lastOfferData.data : undefined;
   const agreement = agreementsData?.status === 200 ? agreementsData.data.items?.[0] : undefined;

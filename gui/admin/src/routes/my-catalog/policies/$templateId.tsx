@@ -187,7 +187,7 @@ function TemplatePage() {
             <ParameterTable parameters={shown.parameters} />
           </Panel>
 
-          <TryIt template={shown} />
+          <TryIt key={`${shown.id}@${shown.version}`} template={shown} />
         </div>
 
         <aside className="space-y-4">
@@ -489,18 +489,16 @@ function TryIt({ template }: { template: PolicyTemplateDto }) {
   const [values, setValues] = useState<ParameterValues>(() =>
     PolicyTemplateApi.defaults(template.parameters),
   );
-  const [preview, setPreview] = useState<PolicyPreviewDto | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [lastPreview, setPreview] = useState<PolicyPreviewDto | null>(null);
+  const [lastError, setError] = useState<string | null>(null);
   const missing = PolicyTemplateApi.missing(template.parameters, values);
+  // Nothing is flattened while a parameter is missing.
+  const preview = missing.length > 0 ? null : lastPreview;
+  const error = missing.length > 0 ? null : lastError;
   const hasParameters = Object.keys(template.parameters).length > 0;
 
-  useEffect(() => setValues(PolicyTemplateApi.defaults(template.parameters)), [template]);
   useEffect(() => {
-    if (missing.length > 0) {
-      setPreview(null);
-      setError(null);
-      return;
-    }
+    if (missing.length > 0) return;
     let current = true;
     const timer = setTimeout(() => {
       PolicyTemplateApi.preview({

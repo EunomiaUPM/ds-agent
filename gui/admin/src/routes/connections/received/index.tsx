@@ -63,10 +63,13 @@ function ReceivedConnectionsPage() {
   } = useQuery({
     queryKey: ["gate-received", apiParams],
     queryFn: () =>
-      customInstance<{ status: number; data: any }>("/gate/request/all", {
-        method: "GET",
-        params: apiParams,
-      }),
+      customInstance<{ status: number; data: RecvGrant[] | { items: RecvGrant[] } }>(
+        "/gate/request/all",
+        {
+          method: "GET",
+          params: apiParams,
+        },
+      ),
     staleTime: pageCache.staleTime,
     placeholderData: keepPreviousData,
   });
@@ -146,7 +149,6 @@ function ReceivedConnectionsPage() {
             sortable: false,
             searchable: false,
             cell: (r) => (
-              // @ts-ignore
               <Link to="/connections/received/request-details" search={{ requestId: r.id }}>
                 <Button variant="link">
                   Details

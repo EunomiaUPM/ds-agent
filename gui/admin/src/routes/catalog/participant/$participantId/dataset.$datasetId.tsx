@@ -14,6 +14,7 @@ import { pathIdParams } from "@eunomia/ui";
 import { useEffect, useMemo } from "react";
 import { Skeleton } from "@eunomia/ui";
 import { PolicyWrapperShow } from "shared/src/components/PolicyWrapperShow.tsx";
+import type { OdrlOffer } from "shared/src/data/orval/model";
 
 import {
   CatalogRpc,
@@ -45,7 +46,7 @@ function RouteComponent() {
     const response = CatalogRpc.response(data?.data);
     if (byId) return response;
     return DspViews.datasets(response).find((d) => d["@id"] === datasetId) as DspNode | undefined;
-  }, [data, byId]);
+  }, [data, byId, datasetId]);
 
   const otherParticipant = Array.isArray(participants?.data)
     ? participants.data.find((p) => p.participant_type === "Agent")
@@ -111,7 +112,6 @@ function RouteComponent() {
             items={[
               {
                 label: "Issued",
-                // @ts-ignore
                 value: { type: "custom", content: <FormatDate date={dspIssued(currentDataset)} /> },
               },
 
@@ -166,11 +166,10 @@ function RouteComponent() {
           </Heading>
           <div className="grid grid-cols-2 gap-3">
             {currentDataset?.hasPolicy &&
-              currentDataset.hasPolicy.map((policy: any) => (
+              currentDataset.hasPolicy.map((policy: DspNode) => (
                 <PolicyWrapperShow
                   key={policy["@id"]}
-                  // @ts-ignore
-                  policy={policy}
+                  policy={policy as OdrlOffer}
                   datasetId={currentDataset["@id"]!}
                   catalogId={undefined}
                   datasetName={dspTitle(currentDataset)}
@@ -185,7 +184,7 @@ function RouteComponent() {
           </Heading>
           <div className="grid grid-cols-2 gap-3">
             {currentDataset?.distribution &&
-              currentDataset?.distribution.map((d: any) => (
+              currentDataset?.distribution.map((d: DspNode) => (
                 <DistributionItem
                   key={d["@id"]}
                   title={dspTitle(d) || "Distribution title"}

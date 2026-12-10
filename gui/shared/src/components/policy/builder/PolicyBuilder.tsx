@@ -36,6 +36,7 @@ import { Input } from "@eunomia/ui";
 import { SegmentedControl } from "@eunomia/ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import { ControlPointChips } from "../ControlPointChips";
+import { ControlPointTrack } from "../ControlPointTrack";
 import { TemplateParameterFields } from "../TemplateParameterFields";
 import { leftOperands, odrlActions, operators } from "shared/src/odrl_actions";
 import { formatOperator } from "@eunomia/ui";
@@ -180,13 +181,13 @@ export function PolicyBuilder({ mode, tree, onChange, templates, self }: PolicyB
         onDragEnd={onDragEnd}
         onDragCancel={() => setDragging(null)}
       >
-        <div className="grid min-h-0 grid-cols-1 gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
-          <PolicyBuilder.Palette templates={templates.filter((t) => t.id !== self)} onAdd={drop} />
+        <div className="grid min-h-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <PolicyBuilder.Canvas />
+          <PolicyBuilder.Palette templates={templates.filter((t) => t.id !== self)} onAdd={drop} />
         </div>
         <DragOverlay dropAnimation={null}>
           {dragging && (
-            <div className="rounded-lg border border-brand-sky/50 bg-background px-3 py-2 text-sm shadow-lg">
+            <div className="rounded-md border border-brand-sky bg-surface-1 px-3 py-2 text-xs text-text shadow-lg">
               {dragging.label}
             </div>
           )}
@@ -261,12 +262,12 @@ PolicyBuilder.Palette = function Palette({
   ];
 
   return (
-    <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto">
-      <section className="space-y-2">
-        <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-ink/50">
-          <Puzzle className="h-3.5 w-3.5" /> Blocks
+    <aside className="flex min-h-0 flex-col overflow-y-auto rounded-lg border border-line bg-surface-1 shadow-sm">
+      <section>
+        <span className="flex h-10 items-center gap-2 px-3 text-xs font-semibold text-text">
+          <Puzzle className="h-4 w-4 text-brand-sky" /> Blocks
         </span>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div>
           {blocks.map((b) => (
             <PolicyBuilder.PaletteItem
               key={b.block}
@@ -275,35 +276,40 @@ PolicyBuilder.Palette = function Palette({
               label={b.label}
               onAdd={add}
             >
-              <span className="flex items-center gap-1.5 text-sm font-medium">
-                <b.Icon className="h-3.5 w-3.5 text-ink/50" /> {b.label}
+              <span className="flex items-center gap-1.5 text-xs text-text" title={b.hint}>
+                <b.Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="shrink-0 whitespace-nowrap">{b.label}</span>
+                <span className="truncate text-2xs text-muted-foreground">{b.hint}</span>
               </span>
-              <span className="mt-0.5 block text-[11px] leading-snug text-ink/50">{b.hint}</span>
             </PolicyBuilder.PaletteItem>
           ))}
         </div>
       </section>
 
-      <section className="flex min-h-0 flex-col gap-2">
-        <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-ink/50">
-          <Library className="h-3.5 w-3.5" /> Library
+      <section className="flex min-h-0 flex-col border-t border-line">
+        <span className="flex h-10 items-center gap-2 px-3 text-xs font-semibold text-text">
+          <Library className="h-4 w-4 text-brand-sky" /> Library
         </span>
-        <SegmentedControl
-          value={kind}
-          onChange={setKind}
-          options={PALETTE_KINDS}
-          ariaLabel="Kind of piece"
-        />
-        <Input
-          placeholder="Search…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onClear={() => setSearch("")}
-          className="h-8 text-xs"
-        />
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-2 px-3 pb-3">
+          <SegmentedControl
+            value={kind}
+            onChange={setKind}
+            options={PALETTE_KINDS}
+            ariaLabel="Kind of piece"
+          />
+          <Input
+            placeholder="Search…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch("")}
+            className="h-8 text-xs"
+          />
+        </div>
+        <div>
           {shown.length === 0 && (
-            <p className="py-3 text-center text-xs text-ink/50">Nothing of this kind.</p>
+            <p className="border-t border-line px-3 py-3 text-xs text-muted-foreground">
+              Nothing of this kind.
+            </p>
           )}
           {shown.map((t) => {
             const reference = PolicyTemplateApi.reference(t);
@@ -315,13 +321,13 @@ PolicyBuilder.Palette = function Palette({
                 label={PolicyTemplateApi.title(t)}
                 onAdd={add}
               >
-                <span className="block text-sm font-medium">{PolicyTemplateApi.title(t)}</span>
-                {t.description && (
-                  <span className="mt-0.5 block text-[11px] leading-snug text-ink/55">
-                    {PolicyTemplateApi.text(t.description)}
-                  </span>
-                )}
-                <ControlPointChips points={t.controlPoints} className="mt-1.5" />
+                <span
+                  className="block truncate text-xs text-text"
+                  title={t.description ? PolicyTemplateApi.text(t.description) : undefined}
+                >
+                  {PolicyTemplateApi.title(t)}
+                </span>
+                <ControlPointChips points={t.controlPoints} className="mt-1" />
               </PolicyBuilder.PaletteItem>
             );
           })}
@@ -355,17 +361,18 @@ PolicyBuilder.PaletteItem = function PaletteItem({
       {...attributes}
       {...listeners}
       className={cn(
-        "group relative cursor-grab rounded-lg border border-ink/10 bg-background p-2.5 pr-8 transition-colors hover:border-brand-sky/50 active:cursor-grabbing",
+        "group relative flex min-h-9 cursor-grab items-center gap-2 border-t border-line py-1.5 pl-2 pr-9 transition-colors hover:bg-surface-2 active:cursor-grabbing",
         isDragging && "opacity-40",
       )}
     >
-      {children}
+      <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="min-w-0 flex-1">{children}</span>
       <button
         type="button"
         aria-label={`Add ${label}`}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => onAdd(dragged)}
-        className="absolute right-1.5 top-1.5 rounded p-1 text-ink/40 hover:bg-ink/[0.06] hover:text-ink"
+        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1 text-muted-foreground opacity-0 hover:bg-surface-1 hover:text-text focus:opacity-100 group-hover:opacity-100"
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
@@ -388,76 +395,99 @@ PolicyBuilder.Canvas = function Canvas() {
       </PolicyBuilder.Zone>
     );
   }
+  const pieces = PolicyTreeOps.refs(tree).flatMap((r) =>
+    r.template
+      ? [{ title: PolicyTemplateApi.title(r.template), controlPoints: r.template.controlPoints }]
+      : [],
+  );
   return (
     <div className="space-y-4">
-      {mode !== "rule" && (
-        <PolicyBuilder.Section title="Included policies" hint="Their rules are added as they are">
-          <PolicyBuilder.Zone
-            zone={{ kind: "include" }}
-            empty="Drop whole policies from the library."
+      <div className="overflow-hidden rounded-lg border border-line bg-surface-1 shadow-sm">
+        {mode !== "rule" && (
+          <PolicyBuilder.Lane
+            label="Included"
+            hint="Whole policies, added as they are"
+            Icon={Library}
+            tone="text-foreground-300"
           >
-            {tree.include.map((r) => (
-              <PolicyBuilder.RefCard key={r.id} node={r} />
-            ))}
-          </PolicyBuilder.Zone>
-        </PolicyBuilder.Section>
-      )}
-      {LISTS.map((list) => {
-        const meta = LIST_META[list];
-        return (
-          <PolicyBuilder.Section
-            key={list}
-            title={
-              <span className="flex items-center gap-1.5">
-                <meta.Icon className={cn("h-4 w-4", meta.tone)} /> {meta.label}
-              </span>
-            }
-            hint={
-              list === "permission" ? "Each one is an alternative way to be allowed" : undefined
-            }
-          >
-            <PolicyBuilder.Zone
-              zone={{ kind: "lane", list }}
-              empty={`Drop a Rule block or ${/^[aeiou]/i.test(meta.one) ? "an" : "a"} ${meta.one.toLowerCase()} from the library.`}
-            >
-              {tree[list].map((r) => (
-                <PolicyBuilder.RuleItemCard key={r.id} node={r} list={list} />
+            <PolicyBuilder.Zone zone={{ kind: "include" }} empty="Drop whole policies here.">
+              {tree.include.map((r) => (
+                <PolicyBuilder.RefCard key={r.id} node={r} />
               ))}
             </PolicyBuilder.Zone>
-            {mode === "offer" && (
+          </PolicyBuilder.Lane>
+        )}
+        {LISTS.map((list) => {
+          const meta = LIST_META[list];
+          return (
+            <PolicyBuilder.Lane
+              key={list}
+              label={meta.label}
+              hint={
+                list === "permission" ? "Each one is an alternative way to be allowed" : undefined
+              }
+              Icon={meta.Icon}
+              tone={meta.tone}
+            >
               <PolicyBuilder.Zone
-                zone={{ kind: "joins", list }}
-                compact
-                empty={`Constraint pieces dropped here join every ${meta.one.toLowerCase()}, included ones too.`}
+                zone={{ kind: "lane", list }}
+                empty={`Drop a Rule block or ${/^[aeiou]/i.test(meta.one) ? "an" : "a"} ${meta.one.toLowerCase()} here.`}
               >
-                {tree.joins[list].map((r) => (
-                  <PolicyBuilder.RefCard key={r.id} node={r} />
+                {tree[list].map((r) => (
+                  <PolicyBuilder.RuleItemCard key={r.id} node={r} list={list} />
                 ))}
               </PolicyBuilder.Zone>
-            )}
-          </PolicyBuilder.Section>
-        );
-      })}
+              {mode === "offer" && (
+                <PolicyBuilder.Zone
+                  zone={{ kind: "joins", list }}
+                  compact
+                  empty={`Constraint pieces dropped here join every ${meta.one.toLowerCase()}.`}
+                >
+                  {tree.joins[list].map((r) => (
+                    <PolicyBuilder.RefCard key={r.id} node={r} />
+                  ))}
+                </PolicyBuilder.Zone>
+              )}
+            </PolicyBuilder.Lane>
+          );
+        })}
+      </div>
+      <section className="rounded-lg border border-line bg-surface-1 shadow-sm">
+        <div className="flex h-10 items-center gap-2 border-b border-line px-4">
+          <span className="text-xs font-semibold text-text">Applies at</span>
+          <span className="text-2xs text-muted-foreground">
+            Informative: where each piece is meant to act
+          </span>
+        </div>
+        <ControlPointTrack pieces={pieces} className="px-4 py-4" />
+      </section>
     </div>
   );
 };
 
-PolicyBuilder.Section = function Section({
-  title,
+/** One rule list of the canvas: a coloured label cell beside the zone that holds its rules. */
+PolicyBuilder.Lane = function Lane({
+  label,
   hint,
+  Icon,
+  tone,
   children,
 }: {
-  title: React.ReactNode;
+  label: string;
   hint?: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  tone: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-1.5">
-      <div className="flex items-baseline gap-2">
-        <span className="text-sm font-medium">{title}</span>
-        {hint && <span className="text-xs text-ink/45">{hint}</span>}
+    <section className="grid grid-cols-1 border-b border-line last:border-b-0 md:grid-cols-[11rem_minmax(0,1fr)]">
+      <div className="flex flex-col gap-0.5 border-line px-4 py-3 md:border-r">
+        <span className={cn("flex items-center gap-1.5 text-xs font-semibold", tone)}>
+          <Icon className="h-4 w-4" /> {label}
+        </span>
+        {hint && <span className="text-2xs text-muted-foreground">{hint}</span>}
       </div>
-      {children}
+      <div className="min-w-0 space-y-2 p-2">{children}</div>
     </section>
   );
 };
@@ -494,8 +524,8 @@ PolicyBuilder.Zone = function Zone({
     <div
       ref={setNodeRef}
       className={cn(
-        "space-y-2 rounded-lg border border-dashed p-2 transition-colors",
-        compact ? "border-ink/10" : "border-ink/15",
+        "space-y-2 rounded-md border border-dashed p-1.5 transition-colors",
+        count === 0 || active ? "border-line-strong" : "border-transparent",
         active && fits && "border-brand-sky/50 bg-brand-sky/[0.04]",
         isOver && fits && "border-success-500 bg-success-500/[0.06]",
         isOver && probe && !fits && "border-danger-500/60 bg-danger-500/[0.05]",
@@ -503,7 +533,7 @@ PolicyBuilder.Zone = function Zone({
     >
       {children}
       {count === 0 && (
-        <p className={cn("text-center text-xs text-ink/45", compact ? "py-1.5" : "py-4")}>
+        <p className={cn("px-2 text-xs text-muted-foreground", compact ? "py-1" : "py-2")}>
           {empty}
         </p>
       )}
@@ -521,7 +551,7 @@ PolicyBuilder.useCardDrag = (node: RuleNode | ConstraintNode, label: string) => 
     <button
       type="button"
       aria-label={`Move ${label}`}
-      className="cursor-grab rounded p-0.5 text-ink/35 hover:text-ink/70 active:cursor-grabbing"
+      className="cursor-grab rounded p-0.5 text-muted-foreground hover:text-foreground-300 active:cursor-grabbing"
       {...attributes}
       {...listeners}
     >
@@ -573,7 +603,7 @@ PolicyBuilder.RuleCard = function RuleCard({ node, list }: { node: RuleNode; lis
     <div
       ref={drag.ref}
       style={drag.style}
-      className={cn("rounded-lg border border-ink/10 bg-background p-2.5", drag.className)}
+      className={cn("border border-line bg-surface-2 p-2.5", drag.className)}
     >
       <div className="flex items-center gap-2">
         {drag.handle}
@@ -629,11 +659,11 @@ PolicyBuilder.LogicalCard = function LogicalCard({ node }: { node: LogicalNode }
     <div
       ref={drag.ref}
       style={drag.style}
-      className={cn("rounded-lg border border-ink/10 bg-ink/[0.02] p-2", drag.className)}
+      className={cn("rounded-lg border border-line bg-surface-2 p-2", drag.className)}
     >
       <div className="flex items-center gap-2">
         {drag.handle}
-        <GitMerge className="h-4 w-4 text-ink/50" />
+        <GitMerge className="h-4 w-4 text-muted-foreground" />
         <Select
           value={node.op}
           onValueChange={(op) =>
@@ -696,7 +726,7 @@ PolicyBuilder.AtomicCard = function AtomicCard({ node }: { node: AtomicNode }) {
       ref={drag.ref}
       style={drag.style}
       className={cn(
-        "flex flex-wrap items-center gap-1.5 rounded-lg border border-ink/10 bg-background p-1.5 sm:flex-nowrap",
+        "flex flex-wrap items-center gap-1.5 border border-line bg-surface-2 p-1.5 sm:flex-nowrap",
         drag.className,
       )}
     >
@@ -750,8 +780,8 @@ PolicyBuilder.AtomicCard = function AtomicCard({ node }: { node: AtomicNode }) {
             })
           }
           className={cn(
-            "flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium",
-            asked ? "bg-brand-sky/15 text-brand-sky" : "text-ink/45 hover:bg-ink/[0.05]",
+            "flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-2xs font-medium",
+            asked ? "bg-brand-sky/15 text-brand-sky" : "text-muted-foreground hover:bg-surface-2",
           )}
         >
           <Link2 className="h-3 w-3" /> {asked ? "asked" : "ask"}
@@ -789,7 +819,7 @@ PolicyBuilder.RefCard = function RefCard({ node }: { node: RefNode }) {
         <Badge variant="outline" size="xs">
           {PolicyTreeOps.kind(t)}
         </Badge>
-        <span className="hidden truncate font-mono text-[11px] text-ink/40 sm:inline">
+        <span className="hidden truncate font-mono text-2xs text-muted-foreground sm:inline">
           {node.reference}
         </span>
         <span className="ml-auto">
@@ -806,7 +836,7 @@ PolicyBuilder.RefCard = function RefCard({ node }: { node: RefNode }) {
               <div key={name} className="flex flex-col gap-1">
                 <span className="flex items-center gap-1.5 text-xs font-medium">
                   {PolicyTemplateApi.text(def.ui?.label) ?? name.slice(1)}
-                  <span className="font-mono text-[10px] text-ink/40">{def.dataType}</span>
+                  <span className="font-mono text-2xs text-muted-foreground">{def.dataType}</span>
                   {authoring && (
                     <button
                       type="button"
@@ -818,10 +848,10 @@ PolicyBuilder.RefCard = function RefCard({ node }: { node: RefNode }) {
                         change({ exposed });
                       }}
                       className={cn(
-                        "ml-auto flex items-center gap-1 rounded px-1.5 py-px text-[10px]",
+                        "ml-auto flex items-center gap-1 rounded px-1.5 py-px text-2xs",
                         asked
                           ? "bg-brand-sky/15 text-brand-sky"
-                          : "text-ink/45 hover:bg-ink/[0.05]",
+                          : "text-muted-foreground hover:bg-surface-2",
                       )}
                     >
                       <Link2 className="h-3 w-3" /> {asked ? "asked" : "ask"}

@@ -46,6 +46,7 @@ import {
   type TemplateBody,
   validateParameterDefaultValue,
 } from "./connectorTemplateModel";
+import { ConnectorDataPath } from "./ConnectorDataPath";
 
 const PARAM_TYPES: { value: ParamType; label: string }[] = [
   { value: "STRING", label: "Text" },
@@ -91,11 +92,11 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-ink/10">
-      <header className="flex items-center justify-between gap-3 border-b border-ink/[0.07] px-3 py-2">
+    <section className="rounded-lg border border-line">
+      <header className="flex items-center justify-between gap-3 border-b border-line px-3 py-2">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-ink/90">{title}</h2>
-          {hint && <p className="text-xs text-ink/55">{hint}</p>}
+          <h2 className="text-sm font-semibold text-text">{title}</h2>
+          {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
         {action}
       </header>
@@ -120,11 +121,11 @@ function Field({
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", className)}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-ink/80">{label}</span>
+        <span className="text-xs font-medium text-foreground-300">{label}</span>
         {action}
       </div>
       {children}
-      {hint && <span className="text-xs text-ink/50">{hint}</span>}
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     </div>
   );
 }
@@ -239,7 +240,7 @@ function KeyValueRows({
                 [s]: s === "__EXTRA__" ? defaultExtraValue : "",
               })
             }
-            className="rounded border border-ink/10 bg-ink/[0.02] px-1.5 py-0.5 font-mono text-[11px] text-ink/60 transition-colors hover:border-ink/25 hover:text-ink"
+            className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-foreground-300 transition-colors hover:border-line-strong hover:text-text"
             title={s === "__EXTRA__" ? "Add dynamic MAP<STRING,STRING> merge slot" : `Add ${s}`}
           >
             + {s}
@@ -405,7 +406,7 @@ function HttpStep({
                       "rounded border px-1.5 py-0.5 font-mono text-xs transition-colors",
                       on
                         ? "border-brand-sky/40 bg-brand-sky/10 text-brand-sky"
-                        : "border-ink/10 text-ink/50 hover:text-ink",
+                        : "border-line text-muted-foreground hover:text-text",
                     )}
                   >
                     {m}
@@ -435,13 +436,13 @@ function HttpStep({
           label="Body"
           action={
             <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[11px] text-ink/45">Insert:</span>
+              <span className="text-2xs text-muted-foreground">Insert:</span>
               {bodyTokens.map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => insertBodyToken(t)}
-                  className="rounded border border-ink/10 px-1.5 py-0.5 font-mono text-[11px] text-brand-sky hover:border-brand-sky/40"
+                  className="rounded border border-line px-1.5 py-0.5 font-mono text-2xs text-brand-sky hover:border-brand-sky/40"
                 >
                   {t}
                 </button>
@@ -556,7 +557,7 @@ function KafkaStep({ spec, onChange }: { spec: StepSpec; onChange: (spec: StepSp
               }))}
             />
           ) : (
-            <span className="flex h-8 items-center text-xs text-ink/40">Not used</span>
+            <span className="flex h-8 items-center text-xs text-muted-foreground">Not used</span>
           )}
         </Field>
         <Field label="Start reading from">
@@ -619,7 +620,7 @@ function SecretField({
           </button>
           <button
             type="button"
-            className="font-mono text-ink/60 hover:text-ink hover:underline"
+            className="font-mono text-foreground-300 hover:text-text hover:underline"
             onClick={() => onChange({ ...current, content: `{{__${suggestedParam}__}}` })}
           >
             Ask on instantiation
@@ -816,7 +817,7 @@ function ParameterRows({
 
   if (body.parameters.length === 0) {
     return (
-      <p className="text-xs text-ink/55">
+      <p className="text-xs text-muted-foreground">
         Nothing is asked on instantiation yet. Write{" "}
         <code className="font-mono">{"{{__NAME__}}"}</code> in any field above and declare it from
         the checks.
@@ -831,7 +832,7 @@ function ParameterRows({
         const defaultErr = validateParameterDefaultValue(p.paramType, p.defaultValue);
         const token = p.name ? `{{__${p.name}__}}` : null;
         return (
-          <div key={index} className="rounded-md border border-ink/10 p-2">
+          <div key={index} className="rounded-md border border-line p-2">
             <div className="grid grid-cols-1 gap-1.5 md:grid-cols-[11rem_1fr_9rem_auto_auto]">
               <Input
                 aria-label="Placeholder name"
@@ -861,7 +862,7 @@ function ParameterRows({
                 onChange={(paramType) => patch(index, { paramType: paramType as ParamType })}
                 options={PARAM_TYPES}
               />
-              <label className="flex h-8 items-center gap-1.5 text-xs text-ink/70">
+              <label className="flex h-8 items-center gap-1.5 text-xs text-foreground-300">
                 <Checkbox
                   checked={p.required}
                   onCheckedChange={(c) => patch(index, { required: c === true })}
@@ -888,12 +889,12 @@ function ParameterRows({
                   onChange={(e) => patch(index, { defaultValue: e.target.value || undefined })}
                 />
                 {defaultErr && (
-                  <p className="mt-0.5 text-[11px] text-danger-600 dark:text-danger-400">
+                  <p className="mt-0.5 text-2xs text-danger-600 dark:text-danger-400">
                     {defaultErr}
                   </p>
                 )}
                 {p.paramType === "BOOLEAN" && (
-                  <div className="mt-1 flex items-center gap-1 text-[11px]">
+                  <div className="mt-1 flex items-center gap-1 text-2xs">
                     {(["true", "false"] as const).map((boolVal) => (
                       <button
                         key={boolVal}
@@ -907,7 +908,7 @@ function ParameterRows({
                           "rounded border px-1.5 py-0.5 font-mono transition-colors",
                           p.defaultValue === boolVal
                             ? "border-brand-sky/40 bg-brand-sky/10 text-brand-sky"
-                            : "border-ink/10 text-ink/55 hover:text-ink",
+                            : "border-line text-muted-foreground hover:text-text",
                         )}
                       >
                         {boolVal}
@@ -928,10 +929,10 @@ function ParameterRows({
               <span
                 className={
                   usage
-                    ? "text-ink/50"
+                    ? "text-muted-foreground"
                     : p.name
                       ? "text-warn-700 dark:text-warn-400"
-                      : "text-ink/40"
+                      : "text-muted-foreground"
                 }
               >
                 {usage
@@ -947,7 +948,7 @@ function ParameterRows({
                     navigator.clipboard.writeText(token);
                     toast.success(`Copied ${token}`);
                   }}
-                  className="inline-flex items-center gap-1 rounded border border-ink/10 px-1.5 py-0.5 font-mono text-[11px] text-ink/70 hover:border-ink/25 hover:text-ink"
+                  className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 font-mono text-2xs text-foreground-300 hover:border-line-strong hover:text-text"
                   title="Copy placeholder token"
                 >
                   {token}
@@ -981,6 +982,11 @@ export function ConnectorTemplateBuilder({
 
   return (
     <div className="space-y-3">
+      <ConnectorDataPath
+        interaction={value.interaction}
+        authentication={value.authentication}
+        onAuthChange={(authentication) => onChange({ ...value, authentication })}
+      />
       <Section title="How the data flows" hint={MODE_HELP[mode]}>
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           <Field label="Mode">
@@ -1064,7 +1070,7 @@ export function ConnectorTemplateBuilder({
           title="Unsubscribe"
           hint="The request that asks your back-end to stop, made when the transfer ends."
           action={
-            <label className="flex shrink-0 items-center gap-1.5 text-xs text-ink/70">
+            <label className="flex shrink-0 items-center gap-1.5 text-xs text-foreground-300">
               <Checkbox
                 checked={!!interaction.unsubscribe}
                 onCheckedChange={(c) =>
@@ -1087,7 +1093,7 @@ export function ConnectorTemplateBuilder({
               withBody
             />
           ) : (
-            <p className="text-xs text-ink/55">
+            <p className="text-xs text-muted-foreground">
               Not needed: the back-end stops by itself or the subscription expires.
             </p>
           )}

@@ -36,6 +36,7 @@ import type {
   ConnectorTemplateDto,
   InteractionConfig,
 } from "shared/src/data/orval/model";
+import { ConnectorDataPath } from "./ConnectorDataPath";
 
 export interface ConnectorTemplateGroup {
   name: string;
@@ -103,9 +104,7 @@ function maskValue(val: unknown, reveal: boolean, parentKey = ""): unknown {
         content: isRuntimeRef ? rec.content : "••••••••",
       };
     }
-    return Object.fromEntries(
-      Object.entries(rec).map(([k, v]) => [k, maskValue(v, reveal, k)]),
-    );
+    return Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, maskValue(v, reveal, k)]));
   }
   if (typeof val === "string" && SECRET_KEY_RE.test(parentKey) && !val.includes("{{__")) {
     return "••••••••";
@@ -145,11 +144,7 @@ type AnyProtocolSpec = {
 
 function ProtocolStepSection({ title, spec }: { title: string; spec: AnyProtocolSpec }) {
   if (spec.protocol === "KAFKA") {
-    const brokers = Array.isArray(spec.brokers)
-      ? spec.brokers
-      : spec.brokers
-        ? [spec.brokers]
-        : [];
+    const brokers = Array.isArray(spec.brokers) ? spec.brokers : spec.brokers ? [spec.brokers] : [];
     return (
       <PageSection title={title}>
         <FieldGrid
@@ -168,7 +163,9 @@ function ProtocolStepSection({ title, spec }: { title: string; spec: AnyProtocol
               value: spec.groupId ? (
                 <span className="font-mono text-xs">{spec.groupId}</span>
               ) : (
-                <span className="text-xs text-ink/55">ds-&lt;dataplaneId&gt; (per-transfer)</span>
+                <span className="text-xs text-muted-foreground">
+                  ds-&lt;dataplaneId&gt; (per-transfer)
+                </span>
               ),
             },
             {
@@ -182,7 +179,7 @@ function ProtocolStepSection({ title, spec }: { title: string; spec: AnyProtocol
               value: spec.saslMechanism ? (
                 <span className="font-mono text-xs">{spec.saslMechanism}</span>
               ) : (
-                <span className="text-ink/40">—</span>
+                <span className="text-muted-foreground">—</span>
               ),
             },
             {
@@ -195,10 +192,7 @@ function ProtocolStepSection({ title, spec }: { title: string; spec: AnyProtocol
               value: (
                 <span className="flex flex-wrap gap-1.5">
                   {brokers.map((b) => (
-                    <span
-                      key={b}
-                      className="rounded bg-ink/[0.07] px-2 py-0.5 font-mono text-xs"
-                    >
+                    <span key={b} className="rounded bg-surface-2 px-2 py-0.5 font-mono text-xs">
                       {b}
                     </span>
                   ))}
@@ -209,7 +203,9 @@ function ProtocolStepSection({ title, spec }: { title: string; spec: AnyProtocol
         />
         {!!spec.clientProperties && (
           <div className="mt-3">
-            <p className="mb-1.5 text-xs font-medium text-ink/50">Kafka client properties</p>
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+              Kafka client properties
+            </p>
             <JsonTable value={spec.clientProperties} rawToggle={false} />
           </div>
         )}
@@ -237,10 +233,7 @@ function ProtocolStepSection({ title, spec }: { title: string; spec: AnyProtocol
             value: (
               <span className="flex flex-wrap gap-1">
                 {[spec.method ?? []].flat().map((m) => (
-                  <span
-                    key={m}
-                    className="rounded bg-ink/[0.07] px-1.5 py-0.5 font-mono text-xs"
-                  >
+                  <span key={m} className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs">
                     {m}
                   </span>
                 ))}
@@ -262,13 +255,13 @@ function ProtocolStepSection({ title, spec }: { title: string; spec: AnyProtocol
         <div className="mt-3 grid grid-cols-1 gap-4 xl:grid-cols-2">
           {!!spec.headers && (
             <div>
-              <p className="mb-1.5 text-xs font-medium text-ink/50">Request headers</p>
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">Request headers</p>
               <JsonTable value={spec.headers} rawToggle={false} />
             </div>
           )}
           {!!spec.bodyTemplate && (
             <div>
-              <p className="mb-1.5 text-xs font-medium text-ink/50">Body template</p>
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">Body template</p>
               <JsonTable value={spec.bodyTemplate} />
             </div>
           )}
@@ -313,6 +306,7 @@ export function ConnectorSpecView({
 
   return (
     <div className="space-y-5">
+      <ConnectorDataPath interaction={interaction} authentication={authentication} />
       <PageSection title="Interaction & delivery policy">
         <FieldGrid
           columns={3}
@@ -379,7 +373,7 @@ export function ConnectorParametersTable({
 }) {
   if (!parameters || parameters.length === 0) {
     return (
-      <p className="text-xs text-ink/50">
+      <p className="text-xs text-muted-foreground">
         This template declares no instance-time parameters (static or runtime-only placeholders).
       </p>
     );
@@ -403,7 +397,7 @@ export function ConnectorParametersTable({
             <TableCell className="font-mono text-xs">{`{{__${p.name}__}}`}</TableCell>
             <TableCell className="text-xs font-medium">{p.title}</TableCell>
             <TableCell>
-              <Badge variant="outline" className="font-mono text-[11px]">
+              <Badge variant="outline" className="font-mono text-2xs">
                 {p.paramType}
               </Badge>
             </TableCell>
@@ -411,17 +405,17 @@ export function ConnectorParametersTable({
               {p.required ? (
                 <Badge variant="info">Required</Badge>
               ) : (
-                <span className="text-xs text-ink/45">Optional</span>
+                <span className="text-xs text-muted-foreground">Optional</span>
               )}
             </TableCell>
             <TableCell className="font-mono text-xs">
               {p.defaultValue != null ? (
                 p.defaultValue
               ) : (
-                <span className="text-ink/35">—</span>
+                <span className="text-muted-foreground">—</span>
               )}
             </TableCell>
-            <TableCell className="text-xs text-ink/65">{p.description || "—"}</TableCell>
+            <TableCell className="text-xs text-foreground-300">{p.description || "—"}</TableCell>
           </TableRow>
         ))}
       </TableBody>

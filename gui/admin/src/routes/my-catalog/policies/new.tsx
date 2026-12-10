@@ -152,7 +152,7 @@ function ParameterSchemaList({
         };
 
         return (
-          <div key={name} className="space-y-2 rounded-md border border-ink/10 p-2.5">
+          <div key={name} className="space-y-2 rounded-md border border-line p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <code className="rounded bg-brand-sky/10 px-1.5 py-0.5 font-mono text-xs text-brand-sky">
                 {name}
@@ -178,7 +178,7 @@ function ParameterSchemaList({
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <label className="flex flex-col gap-0.5">
-                <span className="text-[11px] font-medium text-ink/65">Label</span>
+                <span className="text-2xs font-medium text-foreground-300">Label</span>
                 <Input
                   className="h-7 text-xs"
                   placeholder={name.replace(/^\$/, "")}
@@ -187,7 +187,7 @@ function ParameterSchemaList({
                 />
               </label>
               <label className="flex flex-col gap-0.5">
-                <span className="text-[11px] font-medium text-ink/65">Help text</span>
+                <span className="text-2xs font-medium text-foreground-300">Help text</span>
                 <Input
                   className="h-7 text-xs"
                   placeholder="Optional hint"
@@ -198,13 +198,13 @@ function ParameterSchemaList({
             </div>
 
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-medium text-ink/65">Default value (optional)</span>
+              <div className="flex items-center justify-between text-2xs">
+                <span className="font-medium text-foreground-300">Default value (optional)</span>
                 {def.defaultValue !== undefined && (
                   <button
                     type="button"
                     onClick={() => onChangeDef(name, { ...def, defaultValue: undefined })}
-                    className="text-ink/50 hover:text-ink hover:underline"
+                    className="text-muted-foreground hover:text-text hover:underline"
                   >
                     Clear
                   </button>
@@ -224,7 +224,7 @@ function ParameterSchemaList({
 
             {hasChoices && (
               <div className="space-y-1">
-                <span className="block text-[11px] font-medium text-ink/65">
+                <span className="block text-2xs font-medium text-foreground-300">
                   {def.dataType === "selection"
                     ? "Allowed options (Enter after each)"
                     : "Suggested values (optional)"}
@@ -240,7 +240,7 @@ function ParameterSchemaList({
             {isNumber && (
               <div className="grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-0.5">
-                  <span className="text-[11px] font-medium text-ink/65">Min</span>
+                  <span className="text-2xs font-medium text-foreground-300">Min</span>
                   <Input
                     type="number"
                     className="h-7 text-xs"
@@ -254,7 +254,7 @@ function ParameterSchemaList({
                   />
                 </label>
                 <label className="flex flex-col gap-0.5">
-                  <span className="text-[11px] font-medium text-ink/65">Max</span>
+                  <span className="text-2xs font-medium text-foreground-300">Max</span>
                   <Input
                     type="number"
                     className="h-7 text-xs"
@@ -272,7 +272,7 @@ function ParameterSchemaList({
 
             {isText && (
               <label className="flex flex-col gap-0.5">
-                <span className="text-[11px] font-medium text-ink/65">
+                <span className="text-2xs font-medium text-foreground-300">
                   Regex constraint (optional)
                 </span>
                 <Input
@@ -513,9 +513,9 @@ function NewTemplatePage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-1 gap-3 rounded-lg border border-ink/10 p-3 md:grid-cols-6">
+      <div className="mb-4 grid grid-cols-1 gap-3 rounded-lg border border-line p-3 md:grid-cols-6">
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="text-xs font-medium text-ink/80">Id</span>
+          <span className="text-xs font-medium text-foreground-300">Id</span>
           <Input
             className="h-8 font-mono text-xs"
             value={id}
@@ -528,7 +528,7 @@ function NewTemplatePage() {
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-ink/80">Version</span>
+          <span className="text-xs font-medium text-foreground-300">Version</span>
           <Input
             className="h-8 font-mono text-xs"
             value={version}
@@ -540,7 +540,7 @@ function NewTemplatePage() {
           />
         </label>
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="text-xs font-medium text-ink/80">Title</span>
+          <span className="text-xs font-medium text-foreground-300">Title</span>
           <Input
             className="h-8 text-xs"
             value={title}
@@ -549,7 +549,7 @@ function NewTemplatePage() {
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-ink/80">Visibility</span>
+          <span className="text-xs font-medium text-foreground-300">Visibility</span>
           <Select value={visibility} onValueChange={(v) => setVisibility(v as Visibility)}>
             <SelectTrigger className="h-8 text-xs">
               <SelectValue />
@@ -561,7 +561,7 @@ function NewTemplatePage() {
           </Select>
         </label>
         <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="text-xs font-medium text-ink/80">Description</span>
+          <span className="text-xs font-medium text-foreground-300">Description</span>
           <Input
             className="h-8 text-xs"
             value={description}
@@ -570,12 +570,13 @@ function NewTemplatePage() {
           />
         </label>
         <div className="flex flex-col gap-1 md:col-span-2">
-          <span className="text-xs font-medium text-ink/80">Kind</span>
+          <span className="text-xs font-medium text-foreground-300">Kind</span>
           <SegmentedControl value={kind} onChange={setKind} options={KINDS} ariaLabel="Kind" />
         </div>
         <div className="flex flex-col gap-1 md:col-span-2">
-          <span className="text-xs font-medium text-ink/80">
-            Meant to apply at <span className="font-normal text-ink/50">(informative)</span>
+          <span className="text-xs font-medium text-foreground-300">
+            Meant to apply at{" "}
+            <span className="font-normal text-muted-foreground">(informative)</span>
           </span>
           <div className="flex flex-wrap gap-1.5 pt-1">
             {CONTROL_POINTS.map((p) => {
@@ -590,10 +591,10 @@ function NewTemplatePage() {
                     setPoints((ps) => (on ? ps.filter((x) => x !== p.value) : [...ps, p.value]))
                   }
                   className={cn(
-                    "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+                    "rounded-sm border px-2.5 py-0.5 text-xs transition-colors",
                     on
                       ? "border-brand-sky/40 bg-brand-sky/15 text-brand-sky"
-                      : "border-ink/15 text-ink/60 hover:border-ink/30",
+                      : "border-line text-foreground-300 hover:border-line-strong",
                   )}
                 >
                   {p.label}
@@ -615,9 +616,9 @@ function NewTemplatePage() {
           />
         </div>
 
-        <aside className="min-w-0 space-y-3 2xl:sticky 2xl:top-20 2xl:max-h-[calc(100dvh-6rem)] 2xl:self-start 2xl:overflow-y-auto">
-          <section className="rounded-lg border border-ink/10">
-            <header className="flex items-center gap-2 border-b border-ink/[0.07] px-3 py-2 text-sm font-semibold">
+        <aside className="min-w-0 space-y-3 bg-surface-0 2xl:sticky 2xl:top-20 2xl:max-h-[calc(100dvh-6rem)] 2xl:self-start 2xl:overflow-y-auto">
+          <section className="rounded-lg border border-line">
+            <header className="flex items-center gap-2 border-b border-line px-3 py-2 text-sm font-semibold">
               {issues.length === 0 ? (
                 <>
                   <CheckCircle2 className="h-4 w-4 text-success-600" /> Ready to save
@@ -630,7 +631,7 @@ function NewTemplatePage() {
               )}
             </header>
             {(issues.length > 0 || serverError) && (
-              <ul className="divide-y divide-ink/[0.06]">
+              <ul className="divide-y divide-line">
                 {serverError && (
                   <li className="flex items-start gap-2 bg-danger-500/[0.06] px-3 py-2 text-xs text-danger-700 dark:text-danger-300">
                     <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -640,7 +641,9 @@ function NewTemplatePage() {
                 {issues.map((issue) => (
                   <li key={issue.id} className="flex items-start gap-2 px-3 py-1.5 text-xs">
                     <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger-600" />
-                    <span className="min-w-0 flex-1 break-words text-ink/80">{issue.message}</span>
+                    <span className="min-w-0 flex-1 break-words text-foreground-300">
+                      {issue.message}
+                    </span>
                     {issue.fix && (
                       <Button
                         type="button"
@@ -667,9 +670,10 @@ function NewTemplatePage() {
 
             <TabsContent value="preview" className="space-y-3 pt-3">
               {paramCount > 0 && (
-                <section className="rounded-lg border border-ink/10 p-3">
-                  <p className="mb-2 text-xs font-medium text-ink/75">
-                    Test values <span className="font-normal text-ink/50">(preview only)</span>
+                <section className="rounded-lg border border-line p-3">
+                  <p className="mb-2 text-xs font-medium text-foreground-300">
+                    Test values{" "}
+                    <span className="font-normal text-muted-foreground">(preview only)</span>
                   </p>
                   <TemplateParameterFields
                     parameters={parameters}
@@ -686,7 +690,7 @@ function NewTemplatePage() {
               )}
 
               {!preview && !treeProblems[0] && !previewError && (
-                <p className="rounded-lg border border-dashed border-ink/15 px-3 py-4 text-center text-xs text-ink/55">
+                <p className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-xs text-muted-foreground">
                   {missing.length > 0
                     ? `Fill test values for ${missing.join(", ")} to preview flattened ODRL.`
                     : metaSyntaxInvalid
@@ -696,7 +700,7 @@ function NewTemplatePage() {
               )}
 
               {preview && (
-                <div className="space-y-2 rounded-lg border border-ink/10 p-3">
+                <div className="space-y-2 rounded-lg border border-line p-3">
                   {kind === "policy" ? (
                     <OdrlRulesView policy={preview.odrl} />
                   ) : (
@@ -709,7 +713,7 @@ function NewTemplatePage() {
 
             <TabsContent value="parameters" className="pt-3">
               {paramCount === 0 ? (
-                <p className="rounded-lg border border-dashed border-ink/15 px-3 py-5 text-center text-xs text-ink/55">
+                <p className="rounded-lg border border-dashed border-line px-3 py-5 text-center text-xs text-muted-foreground">
                   No template parameters yet. Click <span className="font-medium">ask</span> on any
                   condition value or exposed piece parameter to declare one.
                 </p>

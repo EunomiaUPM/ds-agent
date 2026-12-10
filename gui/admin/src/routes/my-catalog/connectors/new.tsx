@@ -81,8 +81,8 @@ function Checks({
 }) {
   const errors = issues.filter((i) => i.level === "error").length;
   return (
-    <section className="rounded-lg border border-ink/10">
-      <header className="flex items-center gap-2 border-b border-ink/[0.07] px-3 py-2 text-sm font-semibold">
+    <section className="rounded-lg border border-line">
+      <header className="flex items-center gap-2 border-b border-line px-3 py-2 text-sm font-semibold">
         {errors === 0 ? (
           <>
             <CheckCircle2 className="h-4 w-4 text-success-600" /> Ready to save
@@ -95,7 +95,7 @@ function Checks({
         )}
       </header>
       {(issues.length > 0 || serverError) && (
-        <ul className="divide-y divide-ink/[0.06]">
+        <ul className="divide-y divide-line">
           {serverError && (
             <li className="flex items-start gap-2 bg-danger-500/[0.06] px-3 py-2 text-xs text-danger-700 dark:text-danger-300">
               <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -109,7 +109,9 @@ function Checks({
               ) : (
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn-600" />
               )}
-              <span className="min-w-0 flex-1 break-words text-ink/80">{issue.message}</span>
+              <span className="min-w-0 flex-1 break-words text-foreground-300">
+                {issue.message}
+              </span>
               {issue.fix && (
                 <Button
                   type="button"
@@ -133,8 +135,8 @@ function PlaceholderRow({ token, note }: { token: string; note: string }) {
   return (
     <li className="flex items-start justify-between gap-2 px-3 py-1.5 text-xs">
       <div className="min-w-0 flex-1">
-        <code className="block break-all font-mono text-ink/85">{token}</code>
-        <span className="block text-[11px] text-ink/50">{note}</span>
+        <code className="block break-all font-mono text-text">{token}</code>
+        <span className="block text-2xs text-muted-foreground">{note}</span>
       </div>
       <Button
         type="button"
@@ -323,11 +325,11 @@ function NewConnectorTemplatePage() {
                     "rounded-lg border px-3 py-2 text-left transition-colors",
                     presetId === p.id
                       ? "border-brand-sky/50 bg-brand-sky/[0.06]"
-                      : "border-ink/10 hover:border-ink/25",
+                      : "border-line hover:border-line-strong",
                   )}
                 >
-                  <span className="block text-sm font-medium text-ink/90">{p.label}</span>
-                  <span className="block font-mono text-xs text-ink/50">
+                  <span className="block text-sm font-medium text-text">{p.label}</span>
+                  <span className="block font-mono text-xs text-muted-foreground">
                     {p.mode} · {p.protocol}
                   </span>
                 </button>
@@ -335,9 +337,9 @@ function NewConnectorTemplatePage() {
             </div>
           )}
 
-          <section className="grid grid-cols-1 gap-3 rounded-lg border border-ink/10 p-3 md:grid-cols-6">
+          <section className="grid grid-cols-1 gap-3 rounded-lg border border-line p-3 md:grid-cols-6">
             <label className="flex flex-col gap-1 md:col-span-3">
-              <span className="text-xs font-medium text-ink/80">Name</span>
+              <span className="text-xs font-medium text-foreground-300">Name</span>
               <Input
                 className="h-8 font-mono text-xs"
                 value={name}
@@ -347,7 +349,7 @@ function NewConnectorTemplatePage() {
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-ink/80">Version</span>
+              <span className="text-xs font-medium text-foreground-300">Version</span>
               <Input
                 className="h-8 font-mono text-xs"
                 value={version}
@@ -356,7 +358,7 @@ function NewConnectorTemplatePage() {
               />
             </label>
             <label className="flex flex-col gap-1 md:col-span-2">
-              <span className="text-xs font-medium text-ink/80">Author</span>
+              <span className="text-xs font-medium text-foreground-300">Author</span>
               <Input
                 className="h-8 text-xs"
                 value={author}
@@ -365,7 +367,7 @@ function NewConnectorTemplatePage() {
               />
             </label>
             <label className="flex flex-col gap-1 md:col-span-6">
-              <span className="text-xs font-medium text-ink/80">Description</span>
+              <span className="text-xs font-medium text-foreground-300">Description</span>
               <Input
                 className="h-8 text-xs"
                 value={description}
@@ -378,13 +380,13 @@ function NewConnectorTemplatePage() {
           {parsed.value ? (
             <ConnectorTemplateBuilder value={parsed.value} onChange={setBody} />
           ) : (
-            <p className="rounded-lg border border-dashed border-danger-500/40 px-3 py-6 text-center text-sm text-ink/60">
+            <p className="rounded-lg border border-dashed border-danger-500/40 px-3 py-6 text-center text-sm text-foreground-300">
               The JSON is not valid, so the form cannot show it. Fix it in the JSON tab.
             </p>
           )}
         </div>
 
-        <aside className="min-w-0 space-y-3 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:self-start xl:overflow-y-auto">
+        <aside className="min-w-0 space-y-3 bg-surface-0 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:self-start xl:overflow-y-auto">
           <Checks
             issues={issues}
             serverError={serverError}
@@ -398,11 +400,11 @@ function NewConnectorTemplatePage() {
               <TabsTrigger value="json">JSON</TabsTrigger>
             </TabsList>
             <TabsContent value="placeholders" className="pt-3">
-              <p className="mb-2 text-xs text-ink/55">
+              <p className="mb-2 text-xs text-muted-foreground">
                 Paste a placeholder into any field. User parameters are filled on instantiation;
                 built-ins are resolved by the agent.
               </p>
-              <ul className="divide-y divide-ink/[0.06] rounded-lg border border-ink/10">
+              <ul className="divide-y divide-line rounded-lg border border-line">
                 {(parsed.value?.parameters ?? [])
                   .filter((p) => p.name)
                   .map((p) => (
@@ -418,30 +420,34 @@ function NewConnectorTemplatePage() {
               </ul>
             </TabsContent>
             <TabsContent value="form" className="pt-3">
-              <p className="mb-2 text-xs text-ink/55">
+              <p className="mb-2 text-xs text-muted-foreground">
                 Preview of what distribution publishers will be asked when instantiating this
                 template.
               </p>
               {(parsed.value?.parameters ?? []).length === 0 ? (
-                <p className="rounded-lg border border-dashed border-ink/15 px-3 py-5 text-center text-xs text-ink/50">
+                <p className="rounded-lg border border-dashed border-line px-3 py-5 text-center text-xs text-muted-foreground">
                   No instantiation inputs — bindings will use the template values directly.
                 </p>
               ) : (
-                <div className="space-y-2 rounded-lg border border-ink/10 p-3">
+                <div className="space-y-2 rounded-lg border border-line p-3">
                   {(parsed.value?.parameters ?? []).map((p, idx) => (
                     <div
                       key={`${p.name}-${idx}`}
-                      className="space-y-1 border-b border-ink/[0.06] pb-2 last:border-b-0 last:pb-0"
+                      className="space-y-1 border-b border-line pb-2 last:border-b-0 last:pb-0"
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-ink/90">
+                        <span className="font-medium text-text">
                           {p.title || p.name || `Parameter ${idx + 1}`}
                           {p.required && <span className="ml-1 text-danger-600">*</span>}
                         </span>
-                        <code className="font-mono text-[11px] text-ink/50">{p.paramType}</code>
+                        <code className="font-mono text-2xs text-muted-foreground">
+                          {p.paramType}
+                        </code>
                       </div>
-                      {p.description && <p className="text-[11px] text-ink/55">{p.description}</p>}
-                      <div className="rounded border border-ink/10 bg-ink/[0.02] px-2 py-1 font-mono text-[11px] text-ink/55">
+                      {p.description && (
+                        <p className="text-2xs text-muted-foreground">{p.description}</p>
+                      )}
+                      <div className="rounded border border-line bg-surface-2 px-2 py-1 font-mono text-2xs text-muted-foreground">
                         {p.defaultValue !== undefined
                           ? `Default: ${p.defaultValue}`
                           : p.name
@@ -455,7 +461,9 @@ function NewConnectorTemplatePage() {
             </TabsContent>
             <TabsContent value="json" className="pt-3">
               <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-xs text-ink/55">The same template, editable as JSON.</span>
+                <span className="text-xs text-muted-foreground">
+                  The same template, editable as JSON.
+                </span>
                 <Button
                   type="button"
                   size="xs"

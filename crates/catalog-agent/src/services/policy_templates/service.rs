@@ -210,6 +210,19 @@ impl PolicyTemplateServiceTrait for PolicyTemplateService {
                 dependents.join(", ")
             )));
         }
+        // Offers the user cannot see still depend on the version, so every owner counts.
+        let offers = self
+            .ctx
+            .repos
+            .odrl_offer_repo()
+            .using_template(&OwnerScope::All, template_id, version_id)
+            .await?;
+        if !offers.is_empty() {
+            return Err(CatalogErrors::conflict(format!(
+                "{template_id}@{version_id} is used by {} offer(s); delete those first",
+                offers.len()
+            )));
+        }
         repo.delete_version(&OwnerScope::acting(user), template_id, version_id)
             .await?;
         crate::setup::CatalogEvents::policy_template_deleted(

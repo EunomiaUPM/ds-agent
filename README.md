@@ -203,7 +203,7 @@ stack with an OpenTelemetry collector, Jaeger (`:16686`), Prometheus (`:9090`) a
 ## Conformance
 
 `scripts/tck/run-tck.sh` seeds the agents and runs the Eclipse DSP TCK (`1.0.0-RC6`) against them,
-using the fixtures in `tck/` and `static/dsp_tck`.
+writing runtime properties and mapping fixtures to `tck/` (see `tck/README.md`).
 
 ## Tests
 

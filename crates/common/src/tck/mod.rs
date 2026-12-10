@@ -19,7 +19,7 @@
 //!
 //! The DSP TCK drives one side of a process and expects the connector to drive the other: after
 //! a request the provider must start, suspend or terminate as the test says. Which test a
-//! process belongs to comes from the resource `scripts/populate_tck.sh` seeded for it (an
+//! process belongs to comes from the resource `scripts/tck/populate_tck.sh` seeded for it (an
 //! agreement, an offer), written to the file named by `DSP_TCK_MAPPING`.
 //!
 //! Each agent brings three things: its script table ([`TckScriptTrait`]), a guard that turns

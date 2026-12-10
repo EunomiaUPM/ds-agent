@@ -17,7 +17,7 @@
 
 import React, { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Plug, Plus, Sparkles } from "lucide-react";
+import { Plug, Plus } from "lucide-react";
 import {
   Badge,
   Button,
@@ -209,7 +209,7 @@ function ConnectorTemplatesPage() {
                       })
                     }
                   >
-                    <Sparkles className="h-3 w-3" /> Instantiate
+                    Instantiate
                   </Button>
                 </span>
               ),

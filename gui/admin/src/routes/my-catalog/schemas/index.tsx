@@ -47,7 +47,7 @@ function SchemasPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onClear={() => setSearch("")}
-          className="h-8 w-72 text-xs"
+          containerClassName="w-72 max-w-full"
         />
       </div>
 

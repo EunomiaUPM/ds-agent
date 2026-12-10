@@ -78,9 +78,7 @@ test.describe("UI audit screenshots", () => {
         await page.screenshot({ path: join(dir, `${shot.name}.png`), fullPage: true });
         if (!shot.detail) continue;
 
-        const href = await firstMatchingLink(page, shot.detail);
-        if (!href) continue;
-        await page.goto(href);
+        if (!(await openFirstDetail(page, shot.detail))) continue;
         await settle(page);
         await page.screenshot({ path: join(dir, `${shot.name}-detail.png`), fullPage: true });
       }
@@ -92,6 +90,23 @@ test.describe("UI audit screenshots", () => {
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
   await page.waitForTimeout(600);
+}
+
+/** Opens the first detail under a list: a matching link, else a click on the first table row. */
+async function openFirstDetail(page: Page, pattern: RegExp): Promise<boolean> {
+  const href = await firstMatchingLink(page, pattern);
+  if (href) {
+    await page.goto(href);
+    return true;
+  }
+  const row = page.locator("table tbody tr").first();
+  if (!(await row.isVisible().catch(() => false))) return false;
+  const before = page.url();
+  await row.click();
+  await page
+    .waitForURL((url) => url.toString() !== before, { timeout: 5_000 })
+    .catch(() => undefined);
+  return page.url() !== before && pattern.test(new URL(page.url()).pathname);
 }
 
 /** The first link on the page whose path matches, as an absolute URL. */

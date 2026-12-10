@@ -1244,8 +1244,8 @@ const StepTrail = ({ step }: { step: 1 | 2 | 3 | 4 }) => {
             </div>
             <span
               className={cn(
-                "text-xs uppercase tracking-widest",
-                current ? "text-primary font-bold" : "text-muted-foreground",
+                "text-xs",
+                current ? "font-semibold text-text" : "text-muted-foreground",
               )}
             >
               {it.label}

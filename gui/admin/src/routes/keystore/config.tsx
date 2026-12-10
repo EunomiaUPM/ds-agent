@@ -760,12 +760,12 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6 w-full">
       {/* Card 1: Services */}
-      <div className="p-4 rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-xs flex flex-col justify-between">
+      <div className="p-4 rounded-lg border border-line bg-surface-1 shadow-sm flex flex-col justify-between">
         <div className="flex items-center justify-between">
           <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
             Active Modules
           </span>
-          <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500 border border-blue-500/20">
+          <div className="text-muted-foreground">
             <Boxes className="h-4 w-4" />
           </div>
         </div>
@@ -781,12 +781,12 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
       </div>
 
       {/* Card 2: Core Host */}
-      <div className="p-4 rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-xs flex flex-col justify-between">
+      <div className="p-4 rounded-lg border border-line bg-surface-1 shadow-sm flex flex-col justify-between">
         <div className="flex items-center justify-between">
           <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
             Primary Host
           </span>
-          <div className="p-2 rounded-lg bg-purple-500/10 text-purple-500 border border-purple-500/20">
+          <div className="text-muted-foreground">
             <Server className="h-4 w-4" />
           </div>
         </div>
@@ -802,12 +802,12 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
       </div>
 
       {/* Card 3: Storage & Cache */}
-      <div className="p-4 rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-xs flex flex-col justify-between">
+      <div className="p-4 rounded-lg border border-line bg-surface-1 shadow-sm flex flex-col justify-between">
         <div className="flex items-center justify-between">
           <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
             Datastore & Cache
           </span>
-          <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500 border border-amber-500/20">
+          <div className="text-muted-foreground">
             <Database className="h-4 w-4" />
           </div>
         </div>
@@ -820,22 +820,19 @@ function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
       </div>
 
       {/* Card 4: Security & Mode */}
-      <div className="p-4 rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-xs flex flex-col justify-between">
+      <div className="p-4 rounded-lg border border-line bg-surface-1 shadow-sm flex flex-col justify-between">
         <div className="flex items-center justify-between">
           <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
             Identity & Environment
           </span>
-          <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+          <div className="text-muted-foreground">
             <ShieldCheck className="h-4 w-4" />
           </div>
         </div>
         <div className="mt-3">
           <div className="flex items-center gap-2">
-            <Badge
-              variant={isProd ? "success" : "secondary"}
-              className="font-medium text-xs uppercase tracking-wide"
-            >
-              {isProd ? "Production" : isLocal ? "Local Dev" : "Staging"}
+            <Badge variant={isProd ? "success" : "outline"}>
+              {isProd ? "Production" : isLocal ? "Local dev" : "Staging"}
             </Badge>
             <span className="text-xs font-mono text-muted-foreground">{didType}</span>
           </div>

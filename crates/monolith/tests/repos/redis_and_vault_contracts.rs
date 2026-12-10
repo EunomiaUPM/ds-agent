@@ -157,7 +157,10 @@ async fn keystore_secret_lifecycle_deletes_from_backing_store_and_vault_kv2() {
         .get_raw("/api/v1/keystore/secrets/connectors/api_token")
         .await;
     assert_eq!(r_status, 200);
-    assert_eq!(read_back["value"], "top-secret-value-99");
+    assert_eq!(
+        read_back["value"], "*****",
+        "secret values are masked on read"
+    );
 
     let (d_status, _) = p
         .delete_raw("/api/v1/keystore/secrets/connectors/api_token")

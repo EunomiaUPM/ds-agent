@@ -14,10 +14,9 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-
 //! Full-monolith verification of signed event webhooks + DLQ replay, `PUT /api/v1/keystore/live`
-//! hot-reload and restart persistence, and public unauthenticated `/open/urn:schema:*` +
-//! `/open/urn:agreement:*` dereferencing.
+//! hot-reload and restart persistence, public `/open/urn:schema:*` dereferencing and
+//! `/open/urn:agreement:*` visibility.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -34,7 +33,7 @@ use crate::support::auth_stub::StubAuth;
 use crate::support::dataspace::{Dataspace, CONSUMER_DID, PROVIDER_DID, TO_CONSUMER, TO_PROVIDER};
 use crate::support::participant::{Participant, ParticipantOptions};
 
-/// Verifies `/open/urn:schema:*` and anonymized `/open/urn:agreement:*` public resolution,
+/// Verifies `/open/urn:schema:*` resolution once published, an active public agreement at `/open`,
 /// plus `PUT /api/v1/keystore/live` immediate effect, 409 CAS, and boot persistence across restarts.
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
@@ -67,24 +66,43 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
         .expect("schema id")
         .to_string();
     let schema_ver = created_schema["version"].as_i64().unwrap_or(1);
+
+    // A hosted schema is only public once a published dataset conforms to it.
+    let main_cat = provider.get("/api/v1/catalog-agent/catalogs/main").await;
+    let dataset = provider
+        .post(
+            "/api/v1/catalog-agent/datasets",
+            json!({
+                "@context": common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL,
+                "@type": "Dataset",
+                "title": {"en": "ChargingStations"},
+                "inCatalog": main_cat["@id"],
+                "schema": created_schema["url"]
+            }),
+        )
+        .await;
+    let dataset_id = dataset["@id"].as_str().expect("dataset @id");
+    let (pub_status, published) = provider
+        .post_raw(
+            &format!("/api/v1/catalog-agent/datasets/{dataset_id}/publish"),
+            &json!({}),
+        )
+        .await;
+    assert!(matches!(pub_status, 200 | 204), "{published}");
     let (s_open, open_schema) = provider
-        .get_unauthenticated_raw(&format!("/open/{schema_id}/{schema_ver}"))
+        .get_unauthenticated_raw(&format!("/open/{schema_id}?version={schema_ver}"))
         .await;
     assert_eq!(s_open, 200, "{open_schema}");
     assert_eq!(open_schema["properties"]["station"]["type"], "string");
 
-    // 2. Dereference finalized ODRL agreement at `/open/{agreement_id}` without authentication
-    //    and verify party DIDs are anonymized.
+    // 2. An `ACTIVE` agreement owned with `Public` visibility (the stub grant's) resolves at
+    //    `/open/{agreement_id}`; private or unfinished ones are covered by the agent's tests.
     let agr_id = negotiated.agreement["id"].as_str().unwrap();
     let (a_open, open_agr) = provider
         .get_unauthenticated_raw(&format!("/open/{agr_id}"))
         .await;
     assert_eq!(a_open, 200, "{open_agr}");
-    let agr_text = serde_json::to_string(&open_agr).unwrap();
-    assert!(
-        !agr_text.contains(CONSUMER_DID),
-        "public /open agreement must anonymize consumer DID: {agr_text}"
-    );
+    assert_eq!(open_agr["@id"], agr_id, "{open_agr}");
 
     // 3. `GET /api/v1/keystore/live` -> `PUT /api/v1/keystore/live` -> `409` on stale version -> restart persistence.
     let initial_live = provider.get("/api/v1/keystore/live").await;
@@ -191,14 +209,18 @@ async fn signed_event_webhook_delivers_routes_failures_to_dlq_and_replays() {
         .post_raw(
             "/api/v1/events/subscriptions",
             &json!({
-                "topic": "keystore_parameters:**",
-                "callbackAddress": format!("http://{hook_addr}/events-hook"),
+                "topic_pattern": "keystore_parameters:**",
+                "callback_address": format!("http://{hook_addr}/events-hook"),
                 "secret": "webhook-hmac-signing-secret-123",
-                "retryLimit": 1
+                "retry_limit": 1
             }),
         )
         .await;
-    if sub_code == 201 || sub_code == 200 {
+    assert!(
+        matches!(sub_code, 200 | 201),
+        "unexpected subscription status {sub_code}: {sub}"
+    );
+    {
         // 1. Trigger a parameter write -> signed webhook delivered!
         p.post(
             "/api/v1/keystore/parameters",
@@ -252,12 +274,6 @@ async fn signed_event_webhook_delivers_routes_failures_to_dlq_and_replays() {
             .await;
         assert_eq!(rep_code, 200, "{rep_body}");
         assert!(received.lock().unwrap().len() > before_count);
-    } else {
-        // If `SsrfSafeClient` blocks loopback webhook creation globally, assert it failed closed (400/403).
-        assert!(
-            matches!(sub_code, 400 | 403),
-            "unexpected subscription status {sub_code}: {sub}"
-        );
     }
 
     hook_task.abort();

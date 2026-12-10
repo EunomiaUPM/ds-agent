@@ -69,7 +69,7 @@ async fn catalog_gin_filters_if_match_412_fk_409_and_atomic_import_rollback() {
 
     // 2. Stale `If-Match` ETag on PUT returns `412 Precondition Failed`.
     let mut headers = bearer_headers("owner").unwrap();
-    headers.insert("If-Match", "\"stale-etag-000\"".parse().unwrap());
+    headers.insert("If-Match", "\"999\"".parse().unwrap());
     let put_res = http_client()
         .put(
             &p.url(&format!("/api/v1/catalog-agent/datasets/{ds_id}")),
@@ -90,30 +90,33 @@ async fn catalog_gin_filters_if_match_412_fk_409_and_atomic_import_rollback() {
     };
     assert_eq!(status, 412, "stale If-Match must return 412");
 
-    // 3. Policy template referenced by a composed offer cannot be deleted (409 Conflict).
+    // 3. A policy template another template references cannot be deleted (409 Conflict).
     p.post(
         "/api/v1/catalog-agent/policy-templates",
         json!({
-            "id": "fk-guard-tpl",
+            "id": "fk-guard-constraint",
             "version": "1.0",
-            "kind": "policy",
-            "controlPoints": ["negotiation"],
-            "content": {"permission": [{"action": "use"}]},
+            "kind": "constraint",
+            "controlPoints": ["validity"],
+            "content": {"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "P7D"},
             "parameters": {}
         }),
     )
     .await;
     p.post(
-        "/api/v1/catalog-agent/odrl-policies/compose",
+        "/api/v1/catalog-agent/policy-templates",
         json!({
-            "entityId": ds_id,
-            "entityType": "Dataset",
-            "parts": [{"@ref": "fk-guard-tpl@1.0"}]
+            "id": "fk-guard-policy",
+            "version": "1.0",
+            "kind": "policy",
+            "controlPoints": ["negotiation"],
+            "content": {"permission": [{"action": "use", "constraint": [{"@ref": "fk-guard-constraint@1.0"}]}]},
+            "parameters": {}
         }),
     )
     .await;
     let (del_tpl_status, _) = p
-        .delete_raw("/api/v1/catalog-agent/policy-templates/fk-guard-tpl/1.0")
+        .delete_raw("/api/v1/catalog-agent/policy-templates/fk-guard-constraint/1.0")
         .await;
     assert_eq!(
         del_tpl_status, 409,
@@ -200,13 +203,13 @@ async fn negotiation_composite_cursor_tie_break_and_persisted_idempotency_across
         .db()
         .execute(Statement::from_string(
             sea_orm::DatabaseBackend::Postgres,
-            "UPDATE negotiation_process SET created_at = '2026-06-01T12:00:00Z'::timestamptz"
+            "UPDATE negotiation_agent_process SET created_at = '2026-06-01T12:00:00Z'::timestamptz"
                 .to_string(),
         ))
         .await
         .expect("pin identical timestamps");
 
-    // Page through with limit=2 via `X-Next-Cursor` and assert all 6 distinct IDs are visited once.
+    // Page through with limit=2 via `nextCursor` and assert all 6 distinct IDs are visited once.
     let mut seen = HashSet::new();
     let mut cursor: Option<String> = None;
     loop {
@@ -221,13 +224,11 @@ async fn negotiation_composite_cursor_tie_break_and_persisted_idempotency_across
             .get(&provider.url(&path), Some(bearer_headers("owner").unwrap()))
             .await
             .unwrap();
-        let next = resp
-            .headers()
-            .get("x-next-cursor")
-            .and_then(|v| v.to_str().ok())
+        let body: Value = resp.json().await.unwrap();
+        let next = body["nextCursor"]
+            .as_str()
             .filter(|s| !s.is_empty())
             .map(str::to_string);
-        let body: Value = resp.json().await.unwrap();
         let items = body["items"].as_array().expect("items");
         for item in items {
             let id = item["id"].as_str().unwrap().to_string();
@@ -468,6 +469,8 @@ async fn connector_fk_409_and_active_transfer_guard_blocks_deletion() {
                 }
             }),
         )
+        .await;
+    p.activate_agreement(agr["id"].as_str().expect("agreement id"))
         .await;
 
     let (tp_status, tp_ack) = p

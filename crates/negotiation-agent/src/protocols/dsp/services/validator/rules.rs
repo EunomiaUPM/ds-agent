@@ -153,16 +153,16 @@ impl NegotiationRules {
             }
         }
 
-        if let (Some(expected), Some(actual)) = (expected_target, agreement.target.as_deref()) {
-            if actual != expected {
-                violations.extend(violation(
-                    "agreement.target",
-                    codes::NOT_ALLOWED,
-                    format!(
-                        "agreement target {actual} does not match negotiated offer target {expected}"
-                    ),
-                ));
-            }
+        if let (Some(expected), Some(actual)) = (expected_target, agreement.target.as_deref())
+            && actual != expected
+        {
+            violations.extend(violation(
+                "agreement.target",
+                codes::NOT_ALLOWED,
+                format!(
+                    "agreement target {actual} does not match negotiated offer target {expected}"
+                ),
+            ));
         }
 
         if let (Some(offer_doc), Some(agr_doc)) = (last_offer_content, agreement_content) {

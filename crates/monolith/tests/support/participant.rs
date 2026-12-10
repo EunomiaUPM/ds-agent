@@ -262,6 +262,13 @@ impl Participant {
         Self::unpack_response(response, "DELETE", path).await
     }
 
+    /// Marks a seeded agreement `ACTIVE`, as a finalized negotiation would.
+    pub async fn activate_agreement(&self, agreement_id: &str) {
+        let path = format!("/api/v1/negotiation-agent/agreements/{agreement_id}");
+        let (status, body) = self.put_raw(&path, &json!({"state": "ACTIVE"})).await;
+        assert_eq!(status, 200, "activate agreement {agreement_id}: {body}");
+    }
+
     /// POST `body` to `path` as the owner, with extra `headers`.
     pub async fn post_with(&self, path: &str, body: Value, headers: &[(&str, &str)]) -> Value {
         let mut map = bearer_headers("owner").unwrap();

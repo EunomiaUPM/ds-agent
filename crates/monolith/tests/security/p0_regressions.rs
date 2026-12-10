@@ -218,6 +218,9 @@ async fn seed_agreement_and_open_transfer(
             }),
         )
         .await;
+    provider
+        .activate_agreement(agr["id"].as_str().expect("agreement id"))
+        .await;
 
     let consumer_pid = format!("urn:uuid:{}", Uuid::new_v4());
     let (status, ack) = provider
@@ -249,16 +252,19 @@ async fn p0_1_cross_peer_transfer_pid_hijacking_is_blocked_with_403() {
     let (consumer_pid, provider_pid) =
         seed_agreement_and_open_transfer(&provider, &consumer, json!({"type": "NO_AUTH"})).await;
 
-    // Rogue peer GETs the victim's transfer process -> 403 Forbidden.
+    // Rogue peer GETs the victim's transfer process: rejected, like a missing one (DSP 10.1.2.3).
     let (get_status, _) = provider
         .get_dsp(
             &format!("/dsp/current/transfers/{provider_pid}"),
             ROGUE_TOKEN,
         )
         .await;
-    assert_eq!(get_status, 403);
+    assert!(
+        matches!(get_status, 403 | 404),
+        "rogue GET got {get_status}"
+    );
 
-    // Rogue peer attempts TransferTerminationMessage on victim's `providerPid` -> 403 Forbidden.
+    // Rogue peer attempts TransferTerminationMessage on victim's `providerPid`: rejected.
     let (term_status, _) = provider
         .post_dsp(
             &format!("/dsp/current/transfers/{provider_pid}/termination"),
@@ -273,7 +279,10 @@ async fn p0_1_cross_peer_transfer_pid_hijacking_is_blocked_with_403() {
             }),
         )
         .await;
-    assert_eq!(term_status, 403);
+    assert!(
+        matches!(term_status, 403 | 404),
+        "rogue termination got {term_status}"
+    );
 
     // Legitimate consumer still sees its transfer intact in `REQUESTED`.
     let (ok_status, state_doc) = provider

@@ -3,7 +3,7 @@
 [![Dataspace Protocol](https://img.shields.io/badge/Dataspace_Protocol-2025--1-0B6E99?style=flat-square)](https://eclipse-dataspace-protocol-base.github.io/DataspaceProtocol/2025-1/)
 [![DSP TCK](https://img.shields.io/badge/DSP_TCK-1.0.0--RC6-0B6E99?style=flat-square)](https://github.com/eclipse-dataspacetck/dsp-tck)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE.md)
-[![Tests](https://img.shields.io/github/actions/workflow/status/EunomiaUPM/rainbow/test.yaml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests)](https://github.com/EunomiaUPM/rainbow/actions/workflows/test.yaml)
+[![CI](https://img.shields.io/github/actions/workflow/status/EunomiaUPM/ds-agent/ci.yaml?branch=dev-future&style=flat-square&logo=githubactions&logoColor=white&label=ci)](https://github.com/EunomiaUPM/ds-agent/actions/workflows/ci.yaml)
 [![Docker image](https://img.shields.io/docker/v/rmenendez8/eunomia?sort=semver&style=flat-square&logo=docker&logoColor=white&label=image)](https://hub.docker.com/r/rmenendez8/eunomia)
 [![Containers](https://img.shields.io/github/actions/workflow/status/EunomiaUPM/rainbow/build-containers.yaml?branch=dev&style=flat-square&logo=githubactions&logoColor=white&label=containers)](https://github.com/EunomiaUPM/rainbow/actions/workflows/build-containers.yaml)
 [![Docs](https://img.shields.io/github/actions/workflow/status/EunomiaUPM/rainbow/deploy-docs.yaml?branch=main&style=flat-square&logo=githubpages&logoColor=white&label=docs)](https://github.com/EunomiaUPM/rainbow/actions/workflows/deploy-docs.yaml)

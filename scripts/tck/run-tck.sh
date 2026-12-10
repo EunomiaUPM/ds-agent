@@ -215,8 +215,13 @@ start_stacks() {
     log "Starting standalone Docker stack (Provider + Consumer + Fafnir + Mock Backend) in TCK mode"
     local override
     override="$(write_standalone_override)"
+    # A prebuilt AGENT_IMAGE (as in CI) is used as is; otherwise the image is built here.
+    local build_flag="--build"
+    if [[ -n "$AGENT_IMAGE" ]] && docker image inspect "$AGENT_IMAGE" >/dev/null 2>&1; then
+      build_flag="--no-build"
+    fi
     EUNOMIA_IMAGE="${AGENT_IMAGE:-eunomia-local:tck}" \
-      docker compose -f "$EXAMPLES_COMPOSE" -f "$override" up -d --build --wait
+      docker compose -f "$EXAMPLES_COMPOSE" -f "$override" up -d "$build_flag" --wait
     ok "Standalone TCK stack started"
     return
   fi

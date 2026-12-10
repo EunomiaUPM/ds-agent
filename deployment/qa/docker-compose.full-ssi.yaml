@@ -85,7 +85,8 @@ services:
       retries: 15
 
   heimdall-authority:
-    image: ${HEIMDALL_IMAGE:-quay.io/eunomia_upm/heimdall:latest}
+    # Heimdall v1.5.1 (main 36a4f4d); bump on purpose, never follow :latest.
+    image: ${HEIMDALL_IMAGE:-quay.io/eunomia_upm/heimdall:main-36a4f4d}
     container_name: qa-heimdall
     ports:
       - "1500:1500"

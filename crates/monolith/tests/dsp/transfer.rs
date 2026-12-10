@@ -206,7 +206,10 @@ async fn state_of(participant: &Participant, token: &str, pid: &str) -> Value {
 }
 
 /// `participant`'s own id of the transfer whose provider pid is `provider_pid`.
-async fn process_id_by_provider_pid(participant: &Participant, provider_pid: &str) -> Value {
+pub(crate) async fn process_id_by_provider_pid(
+    participant: &Participant,
+    provider_pid: &str,
+) -> Value {
     let processes = participant
         .get("/api/v1/transfer-agent-ref/transfer-processes")
         .await;
@@ -375,7 +378,7 @@ async fn consumer_and_provider_drive_a_transfer_over_rpc() {
 }
 
 /// Polls a participant's transfer process over DSP until it reaches `expected` (or times out).
-async fn wait_for_dsp_state(
+pub(crate) async fn wait_for_dsp_state(
     participant: &Participant,
     token: &str,
     pid: &str,
@@ -398,7 +401,7 @@ async fn wait_for_dsp_state(
 
 /// Issues a single `GET` (no client-side retries) against a dataplane proxy URL, returning
 /// `(http_status, body_text)` across `2xx`, `4xx`, and `5xx` responses.
-async fn proxy_get(url: &str, token: Option<&str>) -> (u16, String) {
+pub(crate) async fn proxy_get(url: &str, token: Option<&str>) -> (u16, String) {
     let client = ClientService::builder().build();
     let headers = token.map(|t| bearer_headers(t).unwrap());
     match client.get(url, headers).await {
@@ -416,7 +419,7 @@ async fn proxy_get(url: &str, token: Option<&str>) -> (u16, String) {
 }
 
 /// Extracts `(proxy_url, optional_ingress_token)` from a participant's local dataplane transfer.
-async fn local_proxy_endpoint(
+pub(crate) async fn local_proxy_endpoint(
     participant: &Participant,
     process_id: &str,
 ) -> (String, Option<String>) {

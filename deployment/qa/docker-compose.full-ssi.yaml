@@ -1,0 +1,347 @@
+# Full-SSI End-to-End QA Topology:
+#   - Keycloak 26.1 with pre-imported `eunomia` realm (`strict=true` multi-role `/admin`, `/admin/orgA`, `/admin/orgB`)
+#   - Heimdall Authority (:1500) + Authority Fafnir Wallet + Postgres
+#   - Provider & Consumer Monoliths (:1200 / :1100) + Fafnir v0.5.0 + Real HashiCorp Vault 1.21 mTLS + Postgres 16 + Redis 7
+#   - Redpanda v24.2.8 (Kafka PUSH relay)
+#   - Mock Services (:18080 — OAuth2 TTL=3s server, HTTP data/webhook backend, and Gaia-X Notary/Compliance)
+name: eunomia-qa-full-ssi
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1
+    container_name: qa-keycloak
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "18090:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-qa-password
+    volumes:
+      - ./keycloak/eunomia-realm.json:/opt/keycloak/data/import/eunomia-realm.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/eunomia/.well-known/openid-configuration HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 25
+
+  mock-services:
+    image: python:3.12-alpine
+    container_name: qa-mock-services
+    command: ["python3", "/srv/server.py"]
+    volumes:
+      - ./mock-services/server.py:/srv/server.py:ro
+    ports:
+      - "18080:8080"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 5s
+      timeout: 2s
+      retries: 15
+
+  redpanda:
+    image: redpandadata/redpanda:v24.2.8
+    container_name: qa-redpanda
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=512M
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://127.0.0.1:19092
+    ports:
+      - "19092:19092"
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  authority-db:
+    image: postgres:16-alpine
+    container_name: qa-authority-db
+    environment:
+      POSTGRES_USER: authority
+      POSTGRES_PASSWORD: authority_qa_password
+      POSTGRES_DB: authority
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authority -d authority"]
+      interval: 5s
+      retries: 15
+
+  authority-fafnir:
+    image: rmenendez8/fafnir:v0.5.0
+    platform: linux/amd64
+    container_name: qa-authority-fafnir
+    depends_on:
+      authority-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://authority:authority_qa_password@authority-db:5432/authority
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:7001/readiness"]
+      interval: 5s
+      timeout: 2s
+      retries: 15
+
+  heimdall-authority:
+    image: ${HEIMDALL_IMAGE:-quay.io/eunomia_upm/heimdall:latest}
+    container_name: qa-heimdall
+    ports:
+      - "1500:1500"
+    depends_on:
+      authority-db:
+        condition: service_healthy
+      authority-fafnir:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:1500/.well-known/openid-credential-issuer"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  provider-vault:
+    image: hashicorp/vault:1.21
+    container_name: qa-provider-vault
+    cap_add: ["IPC_LOCK"]
+    volumes:
+      - ../../static/vault/provider:/vault
+    environment:
+      VAULT_CACERT: /vault/config/vault-ca.pem
+      VAULT_LOCAL_CONFIG: >
+        {
+          "storage": { "file": { "path": "/vault/data" } },
+          "listener": [{
+            "tcp": {
+              "address": "0.0.0.0:8200",
+              "tls_cert_file": "/vault/config/vault-cert.pem",
+              "tls_key_file": "/vault/config/vault-key.pem",
+              "tls_client_ca_file": "/vault/config/vault-ca.pem"
+            }
+          }],
+          "api_addr": "https://provider-vault:8200"
+        }
+    command: server
+    healthcheck:
+      test: ["CMD-SHELL", "vault status -address=https://127.0.0.1:8200 -tls-skip-verify || [ $$? -eq 2 ]"]
+      interval: 5s
+      retries: 15
+
+  provider-db:
+    image: postgres:16-alpine
+    container_name: qa-provider-db
+    env_file:
+      - ../../static/environment/envs/provider.db.env.example
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mini_provider"]
+      interval: 5s
+      retries: 15
+
+  provider-redis:
+    image: redis:7-alpine
+    container_name: qa-provider-redis
+    command: ["redis-server", "--requirepass", "qa_provider_redis"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "qa_provider_redis", "ping"]
+      interval: 5s
+      retries: 15
+
+  provider-fafnir-setup:
+    image: rmenendez8/fafnir:v0.5.0
+    platform: linux/amd64
+    container_name: qa-provider-fafnir-setup
+    depends_on:
+      provider-db:
+        condition: service_healthy
+    volumes:
+      - ../../static/environment/fafnir/provider-wallet.yaml:/app/static/fafnir/config.yaml:ro
+      - ../../static/vault/provider/secrets/db.json.example:/app/vault/secrets/db.json.example:ro
+    env_file:
+      - ../../static/environment/fafnir/env.example
+    command: ["setup", "--env-file", "/app/static/fafnir/config.yaml"]
+
+  provider-fafnir-wallet:
+    image: rmenendez8/fafnir:v0.5.0
+    platform: linux/amd64
+    container_name: qa-provider-fafnir-wallet
+    depends_on:
+      provider-fafnir-setup:
+        condition: service_completed_successfully
+    volumes:
+      - ../../static/environment/fafnir/provider-wallet.yaml:/app/static/fafnir/config.yaml:ro
+      - ../../static/vault/provider/secrets/db.json.example:/app/vault/secrets/db.json.example:ro
+    env_file:
+      - ../../static/environment/fafnir/env.example
+    command: ["start", "--env-file", "/app/static/fafnir/config.yaml"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:7001/readiness"]
+      interval: 5s
+      retries: 15
+
+  provider-setup:
+    image: ${EUNOMIA_IMAGE:-eunomia-qa:local}
+    build:
+      context: ../..
+      dockerfile: deployment/Dockerfile
+    container_name: qa-provider-setup
+    command: ["setup", "-e", "/app/qa-config/provider.qa.yaml"]
+    depends_on:
+      provider-db:
+        condition: service_healthy
+      provider-redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    volumes:
+      - ../../static:/app/static:ro
+      - ../../static/vault/provider:/app/vault
+      - ./config:/app/qa-config:ro
+    env_file:
+      - ../../static/environment/envs/core.provider.env.example
+    environment:
+      REDIS_PASSWORD: qa_provider_redis
+      OIDC_ISSUER_URL: http://keycloak:8080/realms/eunomia
+      EUNOMIA_PUBLIC_PROTOCOL: http
+      EUNOMIA_PUBLIC_HOST: provider
+      EUNOMIA_PUBLIC_PORT: "1200"
+    restart: "no"
+
+  provider:
+    image: ${EUNOMIA_IMAGE:-eunomia-qa:local}
+    container_name: qa-provider
+    command: ["start", "-e", "/app/qa-config/provider.qa.yaml"]
+    ports:
+      - "1200:1200"
+    depends_on:
+      provider-setup:
+        condition: service_completed_successfully
+      provider-fafnir-wallet:
+        condition: service_healthy
+      mock-services:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    volumes:
+      - ../../static:/app/static:ro
+      - ../../static/vault/provider:/app/vault
+      - ./config:/app/qa-config:ro
+    env_file:
+      - ../../static/environment/envs/core.provider.env.example
+    environment:
+      REDIS_PASSWORD: qa_provider_redis
+      OIDC_ISSUER_URL: http://keycloak:8080/realms/eunomia
+      EUNOMIA_PUBLIC_PROTOCOL: http
+      EUNOMIA_PUBLIC_HOST: provider
+      EUNOMIA_PUBLIC_PORT: "1200"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:1200/.well-known/dspace-version"]
+      interval: 5s
+      retries: 20
+
+  consumer-db:
+    image: postgres:16-alpine
+    container_name: qa-consumer-db
+    env_file:
+      - ../../static/environment/envs/consumer.db.env.example
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mini_consumer"]
+      interval: 5s
+      retries: 15
+
+  consumer-redis:
+    image: redis:7-alpine
+    container_name: qa-consumer-redis
+    command: ["redis-server", "--requirepass", "qa_consumer_redis"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "qa_consumer_redis", "ping"]
+      interval: 5s
+      retries: 15
+
+  consumer-fafnir-setup:
+    image: rmenendez8/fafnir:v0.5.0
+    platform: linux/amd64
+    container_name: qa-consumer-fafnir-setup
+    depends_on:
+      consumer-db:
+        condition: service_healthy
+    volumes:
+      - ../../static/environment/fafnir/consumer-wallet.yaml:/app/static/fafnir/config.yaml:ro
+      - ../../static/vault/consumer/secrets/db.json.example:/app/vault/secrets/db.json.example:ro
+    env_file:
+      - ../../static/environment/fafnir/env.example
+    command: ["setup", "--env-file", "/app/static/fafnir/config.yaml"]
+
+  consumer-fafnir-wallet:
+    image: rmenendez8/fafnir:v0.5.0
+    platform: linux/amd64
+    container_name: qa-consumer-fafnir-wallet
+    depends_on:
+      consumer-fafnir-setup:
+        condition: service_completed_successfully
+    volumes:
+      - ../../static/environment/fafnir/consumer-wallet.yaml:/app/static/fafnir/config.yaml:ro
+      - ../../static/vault/consumer/secrets/db.json.example:/app/vault/secrets/db.json.example:ro
+    env_file:
+      - ../../static/environment/fafnir/env.example
+    command: ["start", "--env-file", "/app/static/fafnir/config.yaml"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:7001/readiness"]
+      interval: 5s
+      retries: 15
+
+  consumer-setup:
+    image: ${EUNOMIA_IMAGE:-eunomia-qa:local}
+    container_name: qa-consumer-setup
+    command: ["setup", "-e", "/app/qa-config/consumer.qa.yaml"]
+    depends_on:
+      consumer-db:
+        condition: service_healthy
+      consumer-redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      provider-setup:
+        condition: service_completed_successfully
+    volumes:
+      - ../../static:/app/static:ro
+      - ../../static/vault/consumer:/app/vault
+      - ./config:/app/qa-config:ro
+    env_file:
+      - ../../static/environment/envs/core.consumer.env.example
+    environment:
+      REDIS_PASSWORD: qa_consumer_redis
+      OIDC_ISSUER_URL: http://keycloak:8080/realms/eunomia
+      EUNOMIA_PUBLIC_PROTOCOL: http
+      EUNOMIA_PUBLIC_HOST: consumer
+      EUNOMIA_PUBLIC_PORT: "1100"
+    restart: "no"
+
+  consumer:
+    image: ${EUNOMIA_IMAGE:-eunomia-qa:local}
+    container_name: qa-consumer
+    command: ["start", "-e", "/app/qa-config/consumer.qa.yaml"]
+    ports:
+      - "1100:1100"
+    depends_on:
+      consumer-setup:
+        condition: service_completed_successfully
+      consumer-fafnir-wallet:
+        condition: service_healthy
+      mock-services:
+        condition: service_healthy
+    volumes:
+      - ../../static:/app/static:ro
+      - ../../static/vault/consumer:/app/vault
+      - ./config:/app/qa-config:ro
+    env_file:
+      - ../../static/environment/envs/core.consumer.env.example
+    environment:
+      REDIS_PASSWORD: qa_consumer_redis
+      OIDC_ISSUER_URL: http://keycloak:8080/realms/eunomia
+      EUNOMIA_PUBLIC_PROTOCOL: http
+      EUNOMIA_PUBLIC_HOST: consumer
+      EUNOMIA_PUBLIC_PORT: "1100"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:1100/.well-known/dspace-version"]
+      interval: 5s
+      retries: 20

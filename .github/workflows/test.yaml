@@ -83,7 +83,7 @@ jobs:
           npm --prefix admin run build
 
   integration-dsp:
-    name: Monolith DSP & Redis Integration Tests
+    name: Monolith Repo Contracts, Security & DSP Integration (Postgres, Redis, Vault, Redpanda)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -108,11 +108,39 @@ jobs:
           --health-interval=5s
           --health-timeout=3s
           --health-retries=15
+      vault:
+        image: hashicorp/vault:1.21
+        env:
+          VAULT_DEV_ROOT_TOKEN_ID: ci-root-token
+          VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+        ports:
+          - 8200:8200
+        options: >-
+          --health-cmd="vault status -address=http://127.0.0.1:8200"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=15
     env:
       DATABASE_URL: postgres://mini_provider:mini_provider@127.0.0.1:5432/mini_provider
       REDIS_URL: redis://127.0.0.1:6379
+      VAULT_ADDR: http://127.0.0.1:8200
+      VAULT_TOKEN: ci-root-token
+      VAULT_MOUNT: secret
+      KAFKA_BROKERS: 127.0.0.1:19092
     steps:
       - uses: actions/checkout@v4
+
+      - name: Start Redpanda broker for Kafka PUSH relay tests
+        run: |
+          docker run -d --name ci-redpanda -p 19092:19092 \
+            redpandadata/redpanda:v24.2.8 \
+            redpanda start --mode=dev-container --smp=1 --memory=512M \
+            --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092 \
+            --advertise-kafka-addr=internal://127.0.0.1:9092,external://127.0.0.1:19092
+          for i in $(seq 1 20); do
+            docker exec ci-redpanda rpk cluster health && break
+            sleep 1
+          done
 
       - name: Install system dependencies
         run: |
@@ -128,8 +156,8 @@ jobs:
       - name: Ensure embedded frontend placeholder directory exists
         run: mkdir -p crates/bff/src/static/admin/dist
 
-      - name: Run monolith DSP and cache integration tests
-        run: cargo test -p monolith --test dsp --test cache --locked -- --ignored
+      - name: Run monolith repo contracts, security, cache and DSP integration suites
+        run: cargo test -p monolith --test repos --test security --test dsp --test cache --locked -- --ignored
 
   examples-e2e:
     name: Reproducible Examples Stack E2E (Pull, Finite, Push, Kafka)

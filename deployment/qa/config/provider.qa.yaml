@@ -1,0 +1,130 @@
+http_host: &http_host
+  protocol: '${EUNOMIA_PUBLIC_PROTOCOL:-http}'
+  url: '${EUNOMIA_PUBLIC_HOST:-provider}'
+  port: '${EUNOMIA_PUBLIC_PORT:-1200}'
+  internal_port: '1200'
+
+hosts_default: &hosts_default
+  http: *http_host
+  grpc: null
+  graphql: null
+
+api_version: &api_version 'v1'
+
+min_known_config: &min_known_config
+  hosts: *hosts_default
+  api_version: *api_version
+
+inner_known_config: &inner_known_config
+  hosts:
+    http:
+      protocol: 'http'
+      url: 'provider'
+      port: '1200'
+      internal_port: null
+    grpc: null
+    graphql: null
+  api_version: *api_version
+
+cache_config: &cache_config
+  cache_type: Redis
+  url: 'provider-redis'
+  port: '6379'
+  user: 'default'
+  password: '${REDIS_PASSWORD:?REDIS_PASSWORD must be set}'
+
+common_config: &common_config
+  hosts: *hosts_default
+  db:
+    db_type: Postgres
+    url: 'provider-db'
+    port: '5432'
+  api:
+    version: *api_version
+    openapi_path: '/app/static/specs/openapi/merged_openapi.json'
+  connection:
+    is_local: false
+    is_prod: false
+    is_vault_real: false
+    has_proxy: false
+  oauth:
+    provider: keycloak
+    strict: true
+    issuer: '${OIDC_ISSUER_URL:?OIDC_ISSUER_URL must be set}'
+
+monolith:
+  common: *common_config
+  cache: *cache_config
+
+catalog:
+  common: *common_config
+  cache: *cache_config
+  is_datahub: false
+  policy_templates_folder: '/app/static/policy_templates'
+  datahub_host: null
+  datahub_token: null
+  ssi_auth: *min_known_config
+  contracts: *min_known_config
+
+ssi_auth:
+  common_config: *common_config
+  wallet_config:
+    wallet: Fafnir
+    api:
+      http:
+        protocol: 'http'
+        url: 'provider-fafnir-wallet'
+        port: '7001'
+      grpc: null
+      graphql: null
+  client_config:
+    class_id: 'Provider'
+    display: null
+  oid4vp_service: V1_0
+  verify_req_config:
+    is_cert_allowed: false
+    auto_approve_cert: false
+    vcs_requested: [DataSpaceParticipant]
+  did_config:
+    type: Jwk
+  gaia_config:
+    legal_person:
+      name: 'EunomiaQAProvider'
+      description: 'QA Provider node'
+      legal_address:
+        country_code: 'ES'
+        country_name: 'Spain'
+        locality: 'Madrid'
+        postal_code: '28040'
+        street_address: 'Av. Complutense 30'
+      headquarters_address:
+        country_code: 'ES'
+        country_name: 'Spain'
+        locality: 'Madrid'
+        postal_code: '28040'
+        street_address: 'Av. Complutense 30'
+
+contracts:
+  common: *common_config
+  ssi_auth: *min_known_config
+  catalog: *min_known_config
+  is_catalog_datahub: false
+
+transfer:
+  common: *common_config
+  cache: *cache_config
+  contracts: *min_known_config
+  catalog: *min_known_config
+  ssi_auth: *min_known_config
+  is_catalog_datahub: false
+  proxy_accept_invalid_certs: false
+  proxy_allow_private_egress: true
+
+gateway:
+  common: *common_config
+  is_production: false
+  transfer: *inner_known_config
+  contracts: *inner_known_config
+  catalog: *inner_known_config
+  ssi_auth: *inner_known_config
+  is_catalog_datahub: false

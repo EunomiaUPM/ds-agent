@@ -1,0 +1,52 @@
+name: Full-SSI End-to-End QA Pipeline (Heimdall, Fafnir, Keycloak, Vault, Kafka)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * *"
+  pull_request:
+    branches: [main, dev, dev-future]
+    paths:
+      - "crates/auth/**"
+      - "crates/keystore/**"
+      - "crates/monolith/**"
+      - "deployment/qa/**"
+      - ".github/workflows/e2e-full-ssi.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-full-ssi:
+    name: Full-SSI Dataspace E2E (6 Scenarios)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start Full-SSI QA Docker stack
+        run: |
+          docker compose -f deployment/qa/docker-compose.full-ssi.yaml up -d --build --wait
+
+      - name: Execute 6 Full-SSI verification scenarios
+        run: |
+          bash deployment/qa/run-full-ssi-e2e.sh
+
+      - name: Collect QA container logs on failure
+        if: failure()
+        run: |
+          mkdir -p artifacts/full-ssi
+          docker compose -f deployment/qa/docker-compose.full-ssi.yaml logs --no-color > artifacts/full-ssi/compose.log
+
+      - name: Upload Full-SSI QA evidence logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-ssi-e2e-logs
+          path: artifacts/full-ssi/
+          if-no-files-found: ignore
+
+      - name: Tear down Full-SSI QA stack
+        if: always()
+        run: |
+          docker compose -f deployment/qa/docker-compose.full-ssi.yaml down -v

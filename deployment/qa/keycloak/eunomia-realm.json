@@ -1,0 +1,73 @@
+{
+  "realm": "eunomia",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "eunomia-cli",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "eunomia-qa-cli-secret",
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": true,
+      "redirectUris": ["*"],
+      "webOrigins": ["*"],
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "eunomia-role-claim",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "eunomia_role",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "role",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "root-admin",
+      "enabled": true,
+      "email": "root@eunomia.qa",
+      "emailVerified": true,
+      "attributes": {
+        "eunomia_role": ["/admin"]
+      },
+      "credentials": [
+        { "type": "password", "value": "root-qa-pass", "temporary": false }
+      ]
+    },
+    {
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@org-a.qa",
+      "emailVerified": true,
+      "attributes": {
+        "eunomia_role": ["/admin/orgA"]
+      },
+      "credentials": [
+        { "type": "password", "value": "alice-qa-pass", "temporary": false }
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "email": "bob@org-b.qa",
+      "emailVerified": true,
+      "attributes": {
+        "eunomia_role": ["/admin/orgB"]
+      },
+      "credentials": [
+        { "type": "password", "value": "bob-qa-pass", "temporary": false }
+      ]
+    }
+  ]
+}

@@ -70,3 +70,4 @@ static/environment/envs/**
 !/LICENSE.md
 !/CONTRIBUTING.md
 /docs/internal/
+__pycache__/

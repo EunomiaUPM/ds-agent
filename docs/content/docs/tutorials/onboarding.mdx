@@ -1,0 +1,244 @@
+---
+title: "Flow 1: Identity, Wallet & Onboarding"
+description: "Link the Fafnir SSI wallet, publish DIDs, obtain Verifiable Credentials from Heimdall or Gaia-X, manage participants, and authenticate peers over GNAP + OID4VP."
+---
+
+<LevelBadge
+  level="Level 3 · Flow 1 of 7"
+  audience="Dataspace Operators & Security Engineers"
+  time="10 min hands-on"
+/>
+
+Before two DS-Agent nodes can browse protected datasets, negotiate contracts, or transfer data, each node establishes its **Self-Sovereign Identity (SSI)** and completes mutual **GNAP + OID4VP** onboarding.
+
+---
+
+## Step 1: Link the Fafnir Wallet & Inspect Your DID
+
+Each DS-Agent pairs with a dedicated **Fafnir** wallet container. Linking initializes the agent's primary cryptographic keypair and publishes its Decentralized Identifier (`did:jwk` or `did:web`) at `/.well-known/did.json`.
+
+### Via `curl`
+
+```bash
+# 1. Check whether the wallet is already linked
+curl -s "$PROVIDER_URL/api/v1/wallet/is-linked" | jq
+
+# 2. Link the Fafnir wallet on both Provider and Consumer
+curl -s -X POST "$PROVIDER_URL/api/v1/wallet/link" \
+  -H "Content-Type: application/json" -d '{}' | jq
+
+curl -s -X POST "$CONSUMER_URL/api/v1/wallet/link" \
+  -H "Content-Type: application/json" -d '{}' | jq
+
+# 3. Inspect wallet metadata and associated DIDs
+curl -s "$PROVIDER_URL/api/v1/wallet/info" | jq
+
+# 4. Resolve each participant's public DID Document
+export PROVIDER_DID=$(curl -s "$PROVIDER_URL/.well-known/did.json" | jq -r '.id')
+export CONSUMER_DID=$(curl -s "$CONSUMER_URL/.well-known/did.json" | jq -r '.id')
+echo "Provider DID: $PROVIDER_DID"
+echo "Consumer DID: $CONSUMER_DID"
+```
+
+### In the Admin Console (`/admin/wallet/info` & `/admin/wallet/did`)
+
+Navigate to **Agent → Wallet** in the left sidebar. The **Info** tab displays the linked wallet identifier (`fafnir-local`), permission level, and primary DID alias (`base`), while the **DID** tab lets you inspect or create additional DIDs and keys.
+
+<ConsoleScreenshot
+  src="/screenshots/02-wallet-info.png"
+  title="Wallet General Information & Primary DID"
+  route="http://localhost:1200/admin/wallet/info"
+  caption="The Wallet → Info tab displays the linked Fafnir wallet and the primary did:jwk / did:web identifier."
+/>
+
+<ConsoleScreenshot
+  src="/screenshots/02b-wallet-did.png"
+  title="Decentralized Identifiers (DID) Management"
+  route="http://localhost:1200/admin/wallet/did"
+  caption="The Wallet → DID tab lists every DID controlled by this participant and lets operators mint new DIDs or rotate verification keys."
+/>
+
+---
+
+## Step 2: Obtain Verifiable Credentials (Heimdall OID4VCI or Gaia-X)
+
+Peers verify each other's Verifiable Credentials during onboarding. Choose **Option A** when running with a **[Heimdall](https://github.com/EunomiaUPM/heimdall)** Trust Authority (`:1500`), or **Option B** when running a standalone two-node environment (`examples/` or `mini` with `gaia_config`).
+
+<Tabs items={["Option A: Request VC from Heimdall (:1500)", "Option B: Self-Attest Gaia-X LegalPerson VC"]}>
+  <Tab value="Option A: Request VC from Heimdall (:1500)">
+    ### Requesting `DataSpaceParticipant` over OID4VCI
+
+    ```bash
+    # 1. Link Heimdall's wallet (first run) and fetch its Authority DID
+    curl -s -X POST "$AUTHORITY_URL/api/v1/wallet/link" -H "Content-Type: application/json" -d '{}' >/dev/null
+    export AUTH_DID=$(curl -s "$AUTHORITY_URL/.well-known/did.json" | jq -r '.id')
+
+    # 2. Request a DataSpaceParticipant credential from Heimdall (auto-completes OID4VCI)
+    for AGENT_URL in "$PROVIDER_URL" "$CONSUMER_URL"; do
+      curl -s -X POST "$AGENT_URL/api/v1/vc-request/beg" \
+        -H "Content-Type: application/json" \
+        -d "$(jq -n \
+          --arg url "http://host.docker.internal:1500/api/v1/gate/access" \
+          --arg id "$AUTH_DID" \
+          --arg vc "DataSpaceParticipant_jwt_vc_json" \
+          '{
+            "url": $url,
+            "id": $id,
+            "nick": "heimdall-authority",
+            "vc_type": $vc,
+            "method": "cert",
+            "auto": true
+          }')" | jq
+    done
+
+    # 3. Verify that the request status reached "Finalized" and list stored VCs
+    curl -s "$PROVIDER_URL/api/v1/vc-request/all" | jq '.items[] | {id, participant_id, status, vc_type_config}'
+    curl -s "$PROVIDER_URL/api/v1/wallet/vcs" | jq
+    ```
+
+    <ConsoleScreenshot
+      src="/screenshots/03-authority-vc.png"
+      title="VC Requests to Heimdall Authority"
+      route="http://localhost:1200/admin/authority"
+      caption="Dataspace → VC Requests (/admin/authority) lets you click 'Request credential' to initiate an OID4VCI issuance flow against Heimdall and inspect request status."
+    />
+  </Tab>
+
+  <Tab value="Option B: Self-Attest Gaia-X LegalPerson VC">
+    ### Zero-Authority Gaia-X Compliance Wizard & Self-Attestation
+
+    When `ssi_auth.gaia_config.legal_person` is configured in the agent's YAML file (enabled by default in `core.*.mini.yaml` and `examples/config/*.yaml`), each agent can self-issue a signed Gaia-X `LegalPerson` credential directly into its Fafnir wallet:
+
+    ```bash
+    # Self-issue Gaia-X LegalPerson VCs into Provider and Consumer wallets
+    curl -s -X POST "$PROVIDER_URL/api/v1/gaia/generate" \
+      -H "Content-Type: application/json" -d '{}' | jq
+
+    curl -s -X POST "$CONSUMER_URL/api/v1/gaia/generate" \
+      -H "Content-Type: application/json" -d '{}' | jq
+
+    # Inspect stored credentials in the wallet
+    curl -s "$PROVIDER_URL/api/v1/wallet/vcs" | jq
+    ```
+
+    <ConsoleScreenshot
+      src="/screenshots/02c-wallet-credentials.png"
+      title="Gaia-X Compliance & Verifiable Credentials Tab"
+      route="http://localhost:1200/admin/wallet/credentials"
+      caption="Agent → Wallet → Credentials (/admin/wallet/credentials) includes a guided 4-step Gaia-X compliance workflow alongside all credentials currently held in Fafnir."
+    />
+  </Tab>
+</Tabs>
+
+---
+
+## Step 3: Inspect & Register Dataspace Participants (`mates`)
+
+DS-Agent maintains a local participant directory (`/api/v1/mates`) tracking both its own identity (`myself`) and known peer `Agent` and `Authority` nodes.
+
+### Via `curl`
+
+```bash
+# 1. Inspect this agent's own participant record
+curl -s "$PROVIDER_URL/api/v1/mates/myself" | jq
+
+# 2. Register a known Authority or Peer Agent record explicitly
+curl -s -X POST "$PROVIDER_URL/api/v1/mates" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "participant_id": "did:web:heimdall.eunomia.dit.upm.es",
+    "participant_nick": "heimdall-upm",
+    "participant_type": "Authority",
+    "base_url": "https://heimdall.eunomia.dit.upm.es",
+    "visibility": "Public",
+    "token": null,
+    "extra_fields": {
+      "authority_name": "Heimdall Trust Authority (UPM)",
+      "trust_framework": "GAIA-X"
+    }
+  }' | jq
+
+# 3. List all known participants
+curl -s "$PROVIDER_URL/api/v1/mates/all" | jq
+```
+
+### In the Admin Console (`/admin/participants`)
+
+<ConsoleScreenshot
+  src="/screenshots/04-participants.png"
+  title="Dataspace Participants Directory"
+  route="http://localhost:1200/admin/participants"
+  caption="Dataspace → Participants (/admin/participants) highlights this agent's own DID and base URL at the top and lists every discovered or onboarded Agent and Authority below."
+/>
+
+---
+
+## Step 4: Mutual Peer Authentication (`GNAP + OID4VP`)
+
+Now establish bidirectional trust between **Consumer (`:1100`)** and **Provider (`:1200`)**. With `"auto": true`, the calling agent automatically resolves the peer's **OID4VP** presentation challenge using its Fafnir wallet and stores the resulting **GNAP** peer access token.
+
+<Callout type="info" title="Host vs. Docker Gate URLs">
+  Use `http://127.0.0.1:1200/api/v1/gate/access` when both agents run natively on your host (`dev`), `http://host.docker.internal:1200/api/v1/gate/access` in `mini`, or `http://provider:1200/api/v1/gate/access` inside the `examples` Docker network.
+</Callout>
+
+### Via `curl`
+
+```bash
+# 1. Consumer connects to Provider's GNAP gate
+curl -s -X POST "$CONSUMER_URL/api/v1/peer-connection/connect" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n \
+    --arg id "$PROVIDER_DID" \
+    '{
+      "id": $id,
+      "nick": "provider",
+      "url": "http://127.0.0.1:1200/api/v1/gate/access",
+      "actions": ["talk"],
+      "visibility": "Public",
+      "auto": true
+    }')" | jq
+
+# 2. Provider connects to Consumer's GNAP gate (so DSP callbacks are authenticated)
+curl -s -X POST "$PROVIDER_URL/api/v1/peer-connection/connect" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n \
+    --arg id "$CONSUMER_DID" \
+    '{
+      "id": $id,
+      "nick": "consumer",
+      "url": "http://127.0.0.1:1100/api/v1/gate/access",
+      "actions": ["talk"],
+      "visibility": "Public",
+      "auto": true
+    }')" | jq
+
+# 3. Verify that the connection reached "Approved" and inspect the issued GNAP token
+export C2P_TOKEN=$(curl -s "$CONSUMER_URL/api/v1/peer-connection/request/all" \
+  | jq -r --arg did "$PROVIDER_DID" '.items[] | select(.participant_id == $did and .status == "Approved") | .final_token' | head -n 1)
+
+# 4. Ask Provider's gate to verify Consumer's token
+curl -s -X POST "$PROVIDER_URL/api/v1/gate/token/verify" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg t "$C2P_TOKEN" '{"token": $t}')" | jq
+```
+
+### In the Admin Console (`/admin/connections`)
+
+<ConsoleScreenshot
+  src="/screenshots/05-connections.png"
+  title="Peer Connections (Outgoing & Incoming GNAP/OID4VP Grants)"
+  route="http://localhost:1200/admin/connections"
+  caption="Dataspace → Connections (/admin/connections) tracks Sent and Received GNAP connection requests, auto/manual presentation mode, visibility scope, and approval status."
+/>
+
+---
+
+## Next Flow
+
+<Cards>
+  <Card
+    title="Flow 2: Keystore — Parameters, Vault Secrets & Live Config"
+    href="/docs/tutorials/keystore"
+    description="Provision upstream API keys, webhook bearer secrets, and versioned configuration parameters in HashiCorp Vault."
+  />
+</Cards>

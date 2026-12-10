@@ -1,0 +1,135 @@
+---
+title: "Requirements & Prerequisites"
+description: "Hardware, software, port allocation, and infrastructure dependencies across evaluation, development, Jupyter, and production profiles."
+---
+
+<LevelBadge
+  level="Level 1 · Prerequisites & Planning"
+  audience="Developers, DevOps & Lab Operators"
+  time="6 min read"
+/>
+
+Eunomia DS-Agent supports four operational profiles—from a **zero-toolchain Docker evaluation** to **compiling Rust from source**, **running interactive Jupyter notebooks**, or **operating a TRL 6 hardened production node**. You only need to install the prerequisites for the profile you plan to run.
+
+---
+
+## Requirements by Execution Profile
+
+<Tabs items={["1. Docker Evaluation (Mini / Examples)", "2. Source Development (Rust + GUI)", "3. Jupyter Tutorials", "4. Production Topology"]}>
+  <Tab value="1. Docker Evaluation (Mini / Examples)">
+    ### Fastest path — no Rust or Node.js required
+
+    Ideal for evaluating the Admin Console, running the 15-minute `examples/` playground, or testing API flows with `curl`.
+
+    | Requirement | Minimum Version | Purpose |
+    | :--- | :--- | :--- |
+    | **Docker Engine** | `>= 24.0` | Runs `ds-agent`, PostgreSQL, Redis, Fafnir Wallet, and optional mock backends. |
+    | **Docker Compose** | `v2.20+` (`docker compose`) | Orchestrates multi-container stacks (`examples/`, `deployment/docker-compose.mini.*.yaml`). |
+    | **`curl` & `jq`** | Standard OS packages | Required by onboarding, seeding, and end-to-end demo scripts. |
+    | **`task`** *(optional)* | [Taskfile v3](https://taskfile.dev) | Convenient task runner (`task examples:up`, `task deployment:mini:provider`). All tasks also have direct `bash` / `docker compose` equivalents. |
+    | **System Resources** | **2 vCPU · 4 GB RAM · 5 GB disk** | Runs both Provider (`:1200`) and Consumer (`:1100`) stacks concurrently (~200 MB RAM per participant at rest; extra headroom for initial image pulls/builds). |
+
+    ```bash
+    # Verify your evaluation prerequisites
+    docker --version && docker compose version
+    curl --version | head -n 1 && jq --version
+    ```
+  </Tab>
+
+  <Tab value="2. Source Development (Rust + GUI)">
+    ### Full workspace compilation & live reload
+
+    Required when modifying Rust crates (`crates/*`) or the embedded React Admin Console (`gui/*`).
+
+    | Requirement | Minimum Version | Purpose |
+    | :--- | :--- | :--- |
+    | **Rust Toolchain** | Stable (`1.85+` via `rustup`) | Compiles the 10-crate workspace and `monolith` binary (`cargo test --workspace`, `cargo run`). |
+    | **Protobuf Compiler** | `protoc >= 3.20` (`protobuf-compiler`) | Compiles gRPC definitions during `cargo build` (`tonic-build`). |
+    | **`cargo-watch`** | `>= 8.5` | Hot-reloads the Rust binary in `scripts/run/run-provider-dev.sh` and `run-consumer-dev.sh`. |
+    | **CMake / C toolchain** | Xcode CLT (macOS) or `build-essential` + `cmake` (Linux) | Required by `rdkafka-sys` (`librdkafka`) for the supervised Kafka dataplane relay. |
+    | **Node.js & npm** | `Node.js >= 20 LTS` | Only required when running Vite dev mode or rebuilding the Admin Console (`gui/`) or Fumadocs (`docs/`). Note: `ymir` and `@eunomia/ui` are fetched automatically from pinned GitHub revisions/releases. |
+    | **Docker & Compose** | `>= 24.0` / `v2` | Runs local dev backing services (Postgres, Redis, Fafnir Wallet). |
+    | **Task** | `v3+` | Runs `task deployment:dev:provider`, `task test:integration`, etc. |
+
+    <Callout type="info" title="Installing protoc & cargo-watch">
+      - **macOS (Homebrew):** `brew install protobuf cmake go-task && cargo install cargo-watch`
+      - **Ubuntu / Debian:** `sudo apt-get install -y protobuf-compiler cmake build-essential pkg-config libssl-dev && cargo install cargo-watch`
+    </Callout>
+  </Tab>
+
+  <Tab value="3. Jupyter Tutorials">
+    ### Interactive Python notebooks (`static/tutorial/`)
+
+    Required to execute the 10 interactive notebooks covering SSI onboarding, DCAT-AP SHACL import/export, JSON Schema inference, DSP negotiations, and Pull/Push transfers.
+
+    | Requirement | Minimum Version | Purpose |
+    | :--- | :--- | :--- |
+    | **Python** | `3.10+` (`3.11` or `3.12` recommended) | Executes JupyterLab and local Python webhook/mock HTTP listeners inside notebooks. |
+    | **`venv` & `pip`** | Bundled with Python 3 | Creates the isolated virtual environment (`static/tutorial/venv`) and installs `static/tutorial/requirements.txt` (`jupyterlab`, `requests`, `httpx`, `flask`, `jsonschema`). |
+    | **Running Agents** | Provider (`:1200`) *(+ Consumer `:1100` & Heimdall `:1500` for multi-peer notebooks)* | `catalog_import_export.ipynb` and `catalog_schemas.ipynb` only need a single Provider; end-to-end DSP notebooks use Provider + Consumer + Authority. |
+  </Tab>
+
+  <Tab value="4. Production Topology">
+    ### Hardened multi-organization deployment (`deployment/prod/`)
+
+    For production participants joining a live dataspace:
+
+    | Component | Production Requirement |
+    | :--- | :--- |
+    | **Container Image** | Pinned immutable image tag/digest (`quay.io/eunomia_upm/ds-agent:<version>` or `ghcr.io/eunomiaupm/ds-agent:<version>`). |
+    | **PostgreSQL** | `PostgreSQL 16` with persistent storage and automated backups (internal network only). |
+    | **Redis** | `Redis 7` with `--requirepass`, AOF persistence (`appendonly yes`), and internal network isolation (powers catalog cache & distributed Kafka relay leases). |
+    | **HashiCorp Vault** | `Vault 1.21+` configured with **mandatory mTLS** (`tls_require_and_verify_client_cert: true`) and persistent storage (`is_vault_real: true`). |
+    | **Fafnir SSI Wallet** | `rmenendez8/fafnir:v0.5.0` connected to dedicated Postgres schema and Vault mTLS. |
+    | **Identity Provider (OIDC)** | **Keycloak `26.1+`** (with `strict: true` JWT issuer verification and/or `oauth2-proxy v7.8+`) protecting `/admin` and `/api/v1` while leaving `/dsp`, `/.well-known`, `/dataplane/proxy`, and `/open` accessible to protocol peers. |
+    | **TLS Edge Reverse Proxy** | **Caddy `2.9+`** (`--profile tls`) or Kubernetes Ingress terminating **TLS 1.3** on a public DNS hostname (`EUNOMIA_PUBLIC_HOST`) with streaming enabled (`flush_interval -1`) for SSE event feeds. |
+  </Tab>
+</Tabs>
+
+---
+
+## Default Port Allocation Reference
+
+When running a full multi-actor dataspace locally on a single machine, Eunomia assigns deterministic host ports so **Provider**, **Consumer**, **Heimdall Authority**, and **Observability** never collide:
+
+| Stack / Actor | Service | Default Host Port | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Provider** | `provider` (HTTP + Console + DSP) | `1200` | Admin UI (`/admin/`), Management API (`/api/v1`), DSP (`/dsp/current`), Dataplane (`/dataplane/proxy`), Well-Known (`/.well-known/*`). |
+| | `provider` (gRPC, dev mode) | `1201` | Optional gRPC plane when enabled in `hosts.grpc`. |
+| | `provider-db` (PostgreSQL 16) | `1400` | Provider relational store & transactional event outbox. |
+| | `provider-redis` (Redis 7) | `6379` | Catalog projection cache & distributed Kafka relay leases. |
+| | `provider-fafnir-wallet` | `7002` *(dev)* / `7001` *(internal)* | Provider SSI key, DID, OID4VCI, and OID4VP wallet API. |
+| **Consumer** | `consumer` (HTTP + Console + DSP) | `1100` | Consumer Admin UI (`/admin/`), Management API, DSP callback endpoint, and Consumer `HttpDataProxy`. |
+| | `consumer` (gRPC, dev mode) | `1101` | Optional Consumer gRPC plane. |
+| | `consumer-db` (PostgreSQL 16) | `1300` | Consumer relational store & outbox. |
+| | `consumer-redis` (Redis 7) | `6380` | Consumer Redis cache. |
+| | `consumer-fafnir-wallet` | `7003` *(dev)* / `7001` *(internal)* | Consumer SSI wallet API. |
+| **Trust Authority** | **Heimdall** (`authority`) | `1500` | Dataspace Trust Anchor & OID4VCI Verifiable Credential issuer. |
+| **Examples Stack** | `mock-backend` | `18080` | Mock ArcGIS GeoJSON API, ECOSTARS ESG webhook emitter, and Consumer push sink. |
+| | `examples-redpanda` (`--profile kafka`) | `19092` (`9092` internal) | Kafka-compatible broker for `Kafka → HTTP PUSH` relay demos. |
+| **Observability** | `otel-collector` | `4317` (gRPC) · `4318` (HTTP) · `8889` (Prom) | OpenTelemetry OTLP ingestion & Prometheus metric exposure. |
+| | `jaeger` | `16686` | Distributed trace explorer across Consumer ↔ Provider ↔ Heimdall. |
+| | `prometheus` | `9090` | Time-series metrics scraper and PromQL UI. |
+| | `loki` | `3100` | Structured log aggregation backend. |
+| | `grafana` | `3000` | Unified observability UI preloaded with the `agents.json` dashboard. |
+
+<Callout type="warn" title="Linux Docker Host Resolution">
+  All included `docker-compose.*.yaml` manifests configure `extra_hosts: ["host.docker.internal:host-gateway"]` automatically. If you craft a custom compose file on Linux where containerized wallets or agents talk back to host ports, include that `extra_hosts` mapping so `host.docker.internal` resolves cleanly.
+</Callout>
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card
+    title="Eunomia & Heimdall Ecosystem"
+    href="/docs/ecosystem"
+    description="Understand how Heimdall, Fafnir, Ymir, and DS-Agent fit together across eunomia.dit.upm.es."
+  />
+  <Card
+    title="Booting the System"
+    href="/docs/deployment"
+    description="Start DS-Agent using the 15-minute playground, published Mini stacks, local Rust source, or Production mTLS."
+  />
+</Cards>

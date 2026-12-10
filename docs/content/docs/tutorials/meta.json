@@ -1,0 +1,14 @@
+{
+  "title": "Usage Tutorials (cURL & UI)",
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "onboarding",
+    "keystore",
+    "schemas-and-dcat",
+    "publishing",
+    "negotiation",
+    "transfers",
+    "events"
+  ]
+}

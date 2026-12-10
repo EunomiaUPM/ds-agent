@@ -1,0 +1,217 @@
+---
+title: "Flow 6: Data Transfers (Pull, Push & Kafka)"
+description: "Execute governed HTTP PULL (infinite & finite), HTTP PUSH webhook, and supervised Kafka → HTTP PUSH data transfers under a finalized ODRL agreement."
+---
+
+<LevelBadge
+  level="Level 3 · Flow 6 of 7"
+  audience="Data Engineers, Backend Integrators & Security Auditors"
+  time="14 min hands-on"
+/>
+
+With a `FINALIZED` `AGREEMENT_ID` in hand (Flow 5), data delivery runs over the **DSP 2025-1 Transfer Process Protocol** paired with DS-Agent's **governed data plane** (`crates/dataplane` + `crates/connector`).
+
+<FlowDiagram variant="dataplane-modes" />
+
+<ConsoleScreenshot
+  src="/screenshots/13-transfers.png"
+  title="Transfer Processes & Embedded Dataplane Monitor"
+  route="http://localhost:1200/admin/transfer-process"
+  caption="Contracts → Transfers (/admin/transfer-process) tracks active, suspended, completed, and terminated transfers, exposing per-transfer proxy endpoints, capability tokens, state transitions, and dataplane execution logs."
+/>
+
+---
+
+## Mode A: `HTTP PULL` (`INFINITE` Stream & `FINITE` Snapshot)
+
+In `http+pull`, the Consumer never sees the Provider's back-end URL or Vault API key. Instead, when the transfer transitions to `STARTED`, the Consumer receives a **local `HttpDataProxy` endpoint** (`/dataplane/proxy/{consumerDpId}`) gated by a per-transfer **capability Bearer token** (`ingressConfig.HttpListener.token`).
+
+### Step-by-Step `curl` Walkthrough
+
+```bash
+# 1. Consumer requests an http+pull transfer referencing AGREEMENT_ID
+export REQ_RESP=$(curl -s -X POST "$CONSUMER_URL/dsp/current/transfers/rpc/setup-request" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n \
+    --arg ctx "$EUNOMIA_CTX" \
+    --arg peer "$PROVIDER_DID" \
+    --arg ag "$AGREEMENT_ID" \
+    '{
+      "@context": $ctx,
+      "@type": "RpcTransferRequestMessage",
+      "associatedAgentPeer": $peer,
+      "agreementId": $ag,
+      "format": "http+pull",
+      "providerAddress": "http://127.0.0.1:1200/dsp/current"
+    }')")
+
+export CONSUMER_TP_ID=$(echo "$REQ_RESP" | jq -r '.transferAgentModel.id')
+export PROVIDER_PID=$(echo "$REQ_RESP" | jq -r '.transferAgentModel.correlation.providerPid')
+export PROVIDER_TP_ID=$(curl -s "$PROVIDER_URL/api/v1/transfer-agent-ref/transfer-processes" \
+  | jq -r --arg ppid "$PROVIDER_PID" '.items[] | select(.correlation.providerPid == $ppid) | .id')
+
+# 2. Provider starts the transfer (REQUESTED -> STARTED) and provisions both dataplanes
+curl -s -X POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-start" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$PROVIDER_TP_ID" \
+    '{"@context": $ctx, "@type": "RpcTransferStartMessage", "@id": $id}')" | jq '.transferAgentModel.state'
+
+# 3. Extract the Consumer's local Dataplane Proxy ID and per-transfer capability token
+export CONSUMER_DP_JSON=$(curl -s "$CONSUMER_URL/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/$CONSUMER_TP_ID")
+export CONSUMER_DP_ID=$(echo "$CONSUMER_DP_JSON" | jq -r '.id')
+export CONSUMER_TOKEN=$(echo "$CONSUMER_DP_JSON" | jq -r '.ingressConfig.HttpListener.token')
+
+# 4. Pull live data through the Consumer's local proxy (Provider injects Vault API key server-side!)
+curl -s -H "Authorization: Bearer $CONSUMER_TOKEN" \
+  "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID?where=1%3D1&f=geojson" | jq
+
+# 5. Suspend the transfer (STARTED -> SUSPENDED): proxy immediately rejects pulls with 403 Forbidden
+curl -s -X POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-suspension" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$PROVIDER_TP_ID" \
+    '{"@context": $ctx, "@type": "RpcTransferSuspensionMessage", "@id": $id}')" >/dev/null
+
+curl -s -o /dev/null -w "HTTP while SUSPENDED: %{http_code}\n" \
+  -H "Authorization: Bearer $CONSUMER_TOKEN" \
+  "$CONSUMER_URL/dataplane/proxy/$CONSUMER_DP_ID"
+
+# 6. Resume (SUSPENDED -> STARTED) or Terminate (STARTED -> TERMINATED)
+curl -s -X POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-start" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$PROVIDER_TP_ID" \
+    '{"@context": $ctx, "@type": "RpcTransferStartMessage", "@id": $id}')" >/dev/null
+
+curl -s -X POST "$CONSUMER_URL/dsp/current/transfers/rpc/setup-termination" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$CONSUMER_TP_ID" \
+    '{"@context": $ctx, "@type": "RpcTransferTerminationMessage", "@id": $id}')" | jq '.transferAgentModel.state'
+```
+
+<Callout type="info" title="Built-in Security & Governance Invariants">
+  - **Active-Transfer Delete Guard (`409 Conflict`):** Attempting `DELETE /api/v1/connector/instances/{id}` while any transfer bound to that connector is `STARTED` is rejected with `409 Conflict`.
+  - **Capability Token Gate (`401 Unauthorized`):** Calling either Provider or Consumer `/dataplane/proxy/{id}` without its per-transfer capability token fails closed with `401 Unauthorized`.
+  - **Single-Shot `FINITE` Auto-Completion:** Setting `"lifetime": "FINITE"` on a `PULL` `ConnectorTemplate` causes `DataplaneSignal::Completed` at stream EOF to automatically dispatch `TransferCompletionMessage` over DSP 2025-1, moving both peers to `COMPLETED` (`task examples:pull-finite`).
+</Callout>
+
+---
+
+## Mode B: `HTTP PUSH` Webhook Lifecycle (& BFF Auto-Start)
+
+In `http+push`, the Consumer supplies a destination sink `dataAddress` in its transfer request. When the transfer starts:
+
+1. Provider invokes the connector's `subscribe` HTTP template, passing `{{__RUNTIME_INGRESS__}}` (which embeds a 256-bit `?ingress_token=...` capability).
+2. Whenever the upstream system posts an event to Provider's ingress URL, Provider verifies `?ingress_token`, **strips** the query token and all upstream credentials, and forwards the payload through Consumer's dataplane proxy to Consumer's `dataAddress`.
+3. When the transfer suspends, completes, or terminates, Provider automatically calls the `unsubscribe` template (extracting `{{__RUNTIME_JSON_{.subscription.id}__}}` from the subscribe response).
+
+### Via `curl`
+
+<Tabs items={["Standard DSP Push (setup-request + setup-start)", "BFF Auto-Start Push (Single Call)"]}>
+  <Tab value="Standard DSP Push (setup-request + setup-start)">
+    ```bash
+    # 1. Consumer requests an http+push transfer with its destination HTTP sink
+    export PUSH_REQ=$(curl -s -X POST "$CONSUMER_URL/dsp/current/transfers/rpc/setup-request" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n \
+        --arg ctx "$EUNOMIA_CTX" \
+        --arg peer "$PROVIDER_DID" \
+        --arg ag "$PUSH_AGREEMENT_ID" \
+        '{
+          "@context": $ctx,
+          "@type": "RpcTransferRequestMessage",
+          "associatedAgentPeer": $peer,
+          "agreementId": $ag,
+          "format": "http+push",
+          "dataAddress": {
+            "endpointType": "HTTP",
+            "endpoint": "http://mock-backend:8080/consumer-sink/events"
+          },
+          "providerAddress": "http://provider:1200/dsp/current"
+        }')")
+
+    export CONSUMER_PUSH_TP=$(echo "$PUSH_REQ" | jq -r '.transferAgentModel.id')
+    export PROVIDER_PUSH_PID=$(echo "$PUSH_REQ" | jq -r '.transferAgentModel.correlation.providerPid')
+    export PROVIDER_PUSH_TP=$(curl -s "$PROVIDER_URL/api/v1/transfer-agent-ref/transfer-processes" \
+      | jq -r --arg ppid "$PROVIDER_PUSH_PID" '.items[] | select(.correlation.providerPid == $ppid) | .id')
+
+    # 2. Provider starts the transfer -> automatically executes upstream webhook POST subscribe
+    curl -s -X POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-start" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$PROVIDER_PUSH_TP" \
+        '{"@context": $ctx, "@type": "RpcTransferStartMessage", "@id": $id}')" | jq '.transferAgentModel.state'
+
+    # 3. Terminate -> automatically invokes DELETE /esg/webhooks/{{__RUNTIME_JSON_{.subscription.id}__}}
+    curl -s -X POST "$CONSUMER_URL/dsp/current/transfers/rpc/setup-termination" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$CONSUMER_PUSH_TP" \
+        '{"@context": $ctx, "@type": "RpcTransferTerminationMessage", "@id": $id}')" | jq '.transferAgentModel.state'
+    ```
+  </Tab>
+
+  <Tab value="BFF Auto-Start Push (Single Call)">
+    Calling `/dsp/current/transfers/bff-rpc/setup-request` sets `eunomia:autoStart` (`"autoStart": true`), allowing the Provider's background `AutoStartWorker` (`transfer-auto-start`) to automatically transition `REQUESTED → STARTED` and subscribe to the upstream backend without a separate `setup-start` call:
+
+    ```bash
+    curl -s -X POST "$CONSUMER_URL/dsp/current/transfers/bff-rpc/setup-request" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n \
+        --arg ctx "$EUNOMIA_CTX" \
+        --arg peer "$PROVIDER_DID" \
+        --arg ag "$PUSH_AGREEMENT_ID" \
+        '{
+          "@context": $ctx,
+          "@type": "RpcTransferRequestMessage",
+          "associatedAgentPeer": $peer,
+          "agreementId": $ag,
+          "format": "http+push",
+          "autoStart": true,
+          "dataAddress": {
+            "endpointType": "HTTP",
+            "endpoint": "http://127.0.0.1:1112/events"
+          },
+          "providerAddress": "http://127.0.0.1:1200/dsp/current"
+        }')" | jq
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Mode C: `Kafka → HTTP PUSH` Supervised Relay
+
+When a `Distribution` (`format: "http+push"`) is bound to a `ConnectorTemplate` with `subscribe.protocol: "KAFKA"` (such as `kafka-telemetry-push` from Flow 4):
+
+1. Starting the DSP transfer spawns a supervised **`KafkaRelayWorker`** coordinated under a **15-second Redis distributed lease** (preventing duplicate consumers across replicas).
+2. Each Kafka record is delivered in partition order as an HTTP `POST` to the Consumer's `DataAddress` sink with five metadata headers:
+   - `X-Kafka-Topic`
+   - `X-Kafka-Partition`
+   - `X-Kafka-Offset`
+   - `X-Kafka-Timestamp`
+   - `X-Kafka-Key`
+3. Direct HTTP ingress calls to `/dataplane/proxy/{providerDpId}` fail closed with **`403 Forbidden`** (`NoOp` ingress guard).
+4. **Suspending** the transfer halts consumption cleanly while events queue safely in Kafka; **resuming** continues from the exact committed offset with **zero duplicate replay**.
+
+Run the complete automated Kafka relay scenario at any time with:
+
+```bash
+task examples:up
+task examples:kafka
+```
+
+### Inspecting Dataplane Execution Logs & Events
+
+```bash
+curl -s "$PROVIDER_URL/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/$PROVIDER_TP_ID" | jq
+curl -s "$PROVIDER_URL/api/v1/transfer-agent/transfer-messages/process/$PROVIDER_TP_ID" | jq
+```
+
+---
+
+## Next Flow
+
+<Cards>
+  <Card
+    title="Flow 7: Live Event Stream, Webhooks & Dead Letter Queue"
+    href="/docs/tutorials/events"
+    description="Follow every catalog, negotiation, and transfer mutation over live SSE or subscribe HMAC-SHA256 webhooks with DLQ replay."
+  />
+</Cards>

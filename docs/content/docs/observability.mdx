@@ -1,0 +1,166 @@
+---
+title: "Running with Observability"
+description: "Deploy the turnkey OpenTelemetry Collector, Jaeger, Prometheus, Loki, and Grafana observability stack for DS-Agent and Heimdall."
+---
+
+<LevelBadge
+  level="Level 2 · Telemetry, Tracing & Monitoring"
+  audience="SREs, Operators & Protocol Developers"
+  time="8 min read"
+/>
+
+Because a dataspace transaction spans **multiple autonomous processes** (Consumer DS-Agent ↔ Provider DS-Agent ↔ Heimdall Trust Authority ↔ Upstream HTTP/Kafka back ends), log files on a single machine only tell half the story.
+
+Eunomia DS-Agent features native **OpenTelemetry (OTLP)** instrumentation (`ymir_boot` + `tracing-opentelemetry`). Setting a single environment variable (`OTEL_EXPORTER_OTLP_ENDPOINT`) activates distributed trace and metric export across every HTTP handler, DSP state transition, dataplane proxy hop, and transactional outbox event.
+
+---
+
+## Architecture of the Turnkey Observability Stack
+
+The repository ships a shared, ready-to-run observability backend in `deployment/dev/docker-compose.observability.yaml` designed to monitor **Provider**, **Consumer**, and **[Heimdall](https://github.com/EunomiaUPM/heimdall)** simultaneously:
+
+<FlowDiagram variant="observability" />
+
+| Container | Image | Host Port(s) | Role |
+| :--- | :--- | :--- | :--- |
+| **`otel-collector`** | `otel/opentelemetry-collector-contrib:0.136.0` | `4317` (OTLP gRPC)<br/>`4318` (OTLP HTTP)<br/>`8889` (Prom scrape) | Receives OTLP traces, metrics, and logs from every agent and fans them out to Jaeger, Prometheus, and Loki (`deployment/dev/otel-collector.yaml`). |
+| **`jaeger`** | `jaegertracing/jaeger:2.10.0` | `16686` | Distributed trace search and waterfall visualization across cross-agent DSP negotiations and dataplane transfers. |
+| **`prometheus`** | `prom/prometheus:v3.6.0` | `9090` | Scrapes `otel-collector:8889` (`deployment/dev/prometheus.yaml`) for request latencies, transfer counters, and runtime metrics. |
+| **`loki`** | `grafana/loki:3.4.2` | `3100` | Indexes structured agent logs forwarded via OTLP/collector. |
+| **`grafana`** | `grafana/grafana:12.2.0` | `3000` | Pre-provisioned with Prometheus, Jaeger, and Loki datasources plus the default **`agents.json`** home dashboard (anonymous Admin enabled for zero-friction local dev). |
+| **`observability-kafka`** *(optional)* | `apache/kafka:3.9.0` | `9092` | Optional KRaft-mode Kafka event backbone enabled only when `--profile kafka` is passed. |
+
+---
+
+## Step-by-Step: Launching DS-Agent with Observability
+
+<Steps>
+  <Step>
+    ### Start the Observability Compose Stack
+
+    From the repository root:
+
+    ```bash
+    docker compose -f deployment/dev/docker-compose.observability.yaml up -d
+    ```
+
+    *(Optional)* If you also want the standalone Apache Kafka broker on `localhost:9092`:
+
+    ```bash
+    docker compose -f deployment/dev/docker-compose.observability.yaml --profile kafka up -d
+    ```
+  </Step>
+
+  <Step>
+    ### Connect DS-Agent Nodes to the OTLP Collector
+
+    Choose the tab matching how you run your agents:
+
+    <Tabs items={["Local Rust Dev (Host)", "Docker Mini / Examples", "Production (deployment/prod)"]}>
+      <Tab value="Local Rust Dev (Host)">
+        `scripts/run/run-provider-dev.sh` and `run-consumer-dev.sh` automatically detect `OTEL_EXPORTER_OTLP_ENDPOINT` and attach `OTEL_RESOURCE_ATTRIBUTES=participant=provider` (or `participant=consumer`):
+
+        ```bash
+        # Terminal 1 — Provider with OTLP enabled (:1200)
+        OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 \
+          OTEL_SERVICE_NAME=ds-agent-provider \
+          task deployment:dev:provider
+
+        # Terminal 2 — Consumer with OTLP enabled (:1100)
+        OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 \
+          OTEL_SERVICE_NAME=ds-agent-consumer \
+          task deployment:dev:consumer
+        ```
+      </Tab>
+
+      <Tab value="Docker Mini / Examples">
+        When `provider` and `consumer` run inside Docker containers while `otel-collector` exposes `:4317` on the host, point `OTEL_EXPORTER_OTLP_ENDPOINT` to `http://host.docker.internal:4317` (already mapped via `extra_hosts` in the compose files):
+
+        ```bash
+        # Add to static/environment/envs/core.provider.env.example (or pass via environment):
+        OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4317
+        OTEL_SERVICE_NAME=ds-agent-provider
+        OTEL_RESOURCE_ATTRIBUTES=participant=provider
+        ```
+
+        Then restart the mini stack:
+
+        ```bash
+        ./scripts/run/run-mini.sh all
+        ```
+      </Tab>
+
+      <Tab value="Production (deployment/prod)">
+        In `static/environment/envs/prod.provider.env`, point to your organization's internal OpenTelemetry Collector over the Docker/Kubernetes network:
+
+        ```dotenv
+        OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+        OTEL_SERVICE_NAME=eunomia-provider
+        OTEL_RESOURCE_ATTRIBUTES=participant=provider,environment=production
+        RUST_LOG=info
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ### Generate Traffic & Open the Dashboards
+
+    Trigger a few catalog queries or run `task env:populate` so spans and metrics flow through the pipeline, then open:
+
+    - **Grafana Unified Dashboard:** `http://localhost:3000` *(loads `/var/lib/grafana/dashboards/agents.json` automatically without login in local dev)*
+    - **Jaeger Distributed Tracing UI:** `http://localhost:16686`
+    - **Prometheus Metrics Explorer:** `http://localhost:9090`
+
+    Quick CLI health check of every telemetry endpoint:
+
+    ```bash
+    curl -sSf http://localhost:16686/ >/dev/null && echo "Jaeger UI: OK"
+    curl -sSf http://localhost:9090/-/healthy && echo ""
+    curl -sSf http://localhost:3100/ready && echo ""
+    curl -sSf http://localhost:3000/api/health | jq
+    ```
+  </Step>
+</Steps>
+
+---
+
+## End-to-End Trace & Event Bus Correlation
+
+One of DS-Agent's strongest operational features is **cross-signal correlation** between **OpenTelemetry traces** and **domain events**:
+
+1. **W3C `traceparent` Across DSP Calls:** Outbound DSP HTTP requests (catalog queries, contract offers/agreements, transfer start/completion messages) propagate W3C Trace Context headers so a Consumer-initiated negotiation appears in **Jaeger (`:16686`)** as a continuous multi-service waterfall across `ds-agent-consumer` and `ds-agent-provider`.
+2. **Trace Context Inside `EventEnvelope`:** Every event emitted on `/api/v1/events` (and delivered over SSE or HMAC webhooks) records the publishing span's W3C `traceparent` inside `correlation.trace_context`:
+
+```bash
+# Grab the OpenTelemetry traceparent from the latest domain event:
+curl -s "http://localhost:1200/api/v1/events?limit=1" \
+  | jq '.items[0] | {id, topic, trace_context: .correlation.trace_context, flow_refs: .correlation.flow_refs}'
+```
+
+Paste the middle trace ID (`00-<trace-id>-<span-id>-01`) directly into **Jaeger** or **Grafana Explore** to jump straight from a webhook audit payload to the exact SQL queries and HTTP spans that produced it.
+
+---
+
+## Stopping the Observability Stack
+
+```bash
+docker compose -f deployment/dev/docker-compose.observability.yaml --profile kafka down
+```
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card
+    title="Contributor & Dev Environment"
+    href="/docs/dev-environment"
+    description="Learn how to run unit, integration, onboarding, GUI Playwright, and Eclipse DSP TCK conformance suites."
+  />
+  <Card
+    title="Level 3: All Usage Tutorials"
+    href="/docs/tutorials"
+    description="Walk through every DS-Agent flow step by step with cURL commands and Admin Console screenshots."
+  />
+</Cards>

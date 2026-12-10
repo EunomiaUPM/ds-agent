@@ -1,0 +1,98 @@
+---
+title: "Eunomia Ecosystem & Heimdall"
+description: "How DS-Agent integrates with the Eunomia Dataspace Framework (eunomia.dit.upm.es), the Heimdall Trust Authority, Fafnir Wallet, and Ymir."
+---
+
+<LevelBadge
+  level="Level 1 · Ecosystem & Trust Architecture"
+  audience="Dataspace Architects, Consortium Leads & Integrators"
+  time="7 min read"
+/>
+
+**DS-Agent** does not exist in isolation—it is the participant connector of **[Eunomia](https://eunomia.dit.upm.es/)**, an open-source, lightweight cloud-and-edge framework built at the **Universidad Politécnica de Madrid (GING · DIT-UPM)** for constructing and operating standards-compliant sovereign dataspaces.
+
+<Callout type="info" title="Official Eunomia Project Hub">
+  Explore the overarching vision, research publications, architecture roadmap, and sibling components at **[https://eunomia.dit.upm.es/](https://eunomia.dit.upm.es/)**.
+</Callout>
+
+---
+
+## Core Pieces of the Eunomia Framework
+
+A real-world dataspace separates **who vouches for participants** (the Trust Anchor) from **who owns and exchanges data** (the Participant Connectors). Eunomia provides modular, interoperable components for every role:
+
+<FlowDiagram variant="dataspace" />
+
+| Component | Role in the Dataspace | Repository / Link | Status |
+| :--- | :--- | :--- | :--- |
+| **[Eunomia Hub](https://eunomia.dit.upm.es/)** | Project portal, architectural specifications, standards alignment (DSP, ODRL, Gaia-X, IDSA, DSSC), and ecosystem documentation. | [eunomia.dit.upm.es](https://eunomia.dit.upm.es/) | Live |
+| **[Heimdall](https://github.com/EunomiaUPM/heimdall)** | **Dataspace Trust Authority.** Acts as the cryptographic trust anchor and **OID4VCI Verifiable Credential (VC) issuer**, issuing `DataSpaceParticipant` and Gaia-X-aligned credentials to vetted organizations. | [github.com/EunomiaUPM/heimdall](https://github.com/EunomiaUPM/heimdall) | Live |
+| **[DS-Agent](https://github.com/EunomiaUPM/ds-agent)** *(this project)* | **Participant Connector.** Deployed by each organization to publish DCAT 3 catalogs, negotiate ODRL contracts over DSP 2025-1, enforce governance policies, and relay data across HTTP and Kafka back ends. | [github.com/EunomiaUPM/ds-agent](https://github.com/EunomiaUPM/ds-agent) | Live |
+| **Fafnir Wallet** | **Self-Sovereign Identity Wallet.** Local Vault-backed cryptographic wallet paired 1-to-1 with each DS-Agent and Heimdall node to manage keys, `did:jwk` / `did:web` documents, OID4VCI issuance, and OID4VP presentations. | `rmenendez8/fafnir:v0.5.0` | Live |
+| **[Ymir](https://github.com/EunomiaUPM/ymir)** | **Shared Rust & UI Foundation.** Workspace of `ymir-*` crates (`boot`, `config`, `vault`, `keystore`, `crypto`, `vc`, `oid4vc`, `gnap`, `gaiax`, `trust`, `issuer`, `verifier`, `wallet-client`, `events`, `oauth`) plus `@eunomia/ui`. | [github.com/EunomiaUPM/ymir](https://github.com/EunomiaUPM/ymir) | Live |
+| **[eunomia-deployment](https://github.com/EunomiaUPM/eunomia-deployment)** | **Full-Dataspace Reference Topologies.** Turnkey multi-node deployments spinning up **Heimdall + Provider DS-Agent + Consumer DS-Agent** (optionally behind **Keycloak** OIDC). | [github.com/EunomiaUPM/eunomia-deployment](https://github.com/EunomiaUPM/eunomia-deployment) | Live |
+| **Federated Catalog & Orchestrator** | Ecosystem-wide dataset discovery index across participants and cohesive operational lifecycle management across dataspace services. | [eunomia.dit.upm.es](https://eunomia.dit.upm.es/) | Roadmap |
+
+---
+
+## Deep Dive: How Heimdall & DS-Agent Work Together
+
+In a centralized platform, an API gateway checks a central user table. In Eunomia, **Heimdall** decouples **membership governance** from **bilateral data exchange**:
+
+### 1. Credential Issuance (`DS-Agent ↔ Heimdall` via OID4VCI)
+
+When a new organization deploys **DS-Agent**, it starts with a fresh cryptographic identity (`did:jwk` or `did:web`) in its local **Fafnir** wallet, but holds no membership credentials yet.
+
+1. The DS-Agent operator requests a `DataSpaceParticipant` Verifiable Credential from **Heimdall** (listening on `:1500` in local setups) either from the Admin Console (**Dataspace → VC Requests**, `/admin/authority`) or via `POST /api/v1/vc-request/beg`.
+2. Heimdall authenticates the onboarding request (for instance, verifying an organizational X.509 certificate or administrator approval) and issues a signed Verifiable Credential over **OpenID for Verifiable Credential Issuance (OID4VCI)** directly into the participant's Fafnir wallet.
+3. Once issued, Heimdall is **never in the hot path** of data transfers or bilateral contract negotiations—preserving privacy, autonomy, and horizontal scalability.
+
+<ConsoleScreenshot
+  src="/screenshots/03-authority-vc.png"
+  title="Requesting Verifiable Credentials from Heimdall Authority"
+  route="http://localhost:1200/admin/authority"
+  caption="The VC Requests section (/admin/authority) in DS-Agent tracks OID4VCI credential issuance workflows against Heimdall or other Gaia-X trust anchors."
+/>
+
+### 2. Bilateral Peer Authentication (`Consumer DS-Agent ↔ Provider DS-Agent` via GNAP + OID4VP)
+
+Once both Consumer and Provider hold credentials issued by a trusted **Heimdall** authority:
+
+1. Consumer initiates a peer connection toward Provider's gate (`POST /api/v1/gate/access`) via **GNAP (Grant Negotiation and Authorization Protocol)**.
+2. Provider challenges Consumer with an **OID4VP (OpenID for Verifiable Presentations)** Presentation Definition asking for the credential types listed in `ssi_auth.verify_req_config.vcs_requested` (e.g., `[DataSpaceParticipant]`).
+3. Consumer's Fafnir wallet constructs a signed Verifiable Presentation; Provider cryptographically verifies Heimdall's issuer signature and grants a scoped peer token.
+4. Both sides repeat the handshake in reverse (`task env:onboard:mini` / `task env:onboard:dev`) so asynchronous DSP callbacks are mutually authenticated.
+
+---
+
+## Choosing a Trust Mode: Heimdall vs. Standalone Gaia-X
+
+DS-Agent supports two onboarding modes depending on whether you are running a full multi-organization dataspace or a self-contained developer sandbox:
+
+| Feature | Mode A: Heimdall Authority (`OID4VCI`) | Mode B: Self-Attested Gaia-X (`LegalPerson`) |
+| :--- | :--- | :--- |
+| **When to use** | Consortium dataspaces, staging, production, and multi-actor SSI testing (`eunomia-deployment`, `auto-onboarding-dev.sh`). | Fast 15-minute local demos (`examples/`), CI pipelines, and connector integration tests without an external authority stack. |
+| **Required nodes** | **Heimdall (`:1500`)** + Provider (`:1200`) + Consumer (`:1100`). | Only Provider (`:1200`) + Consumer (`:1100`). |
+| **How VCs are obtained** | `POST /api/v1/vc-request/beg` toward Heimdall's `/api/v1/gate/access`. | `POST /api/v1/gaia/generate` using `ssi_auth.gaia_config.legal_person` in the YAML config. |
+| **Peer Handshake** | Real **GNAP + OID4VP** presentation verification. | Real **GNAP + OID4VP** presentation verification. |
+
+<Callout type="tip" title="Spinning up Heimdall + Provider + Consumer together">
+  To launch a complete three-node dataspace (**Heimdall Authority** + **Provider DS-Agent** + **Consumer DS-Agent**, optionally fronted by **Keycloak**), check out the **[eunomia-deployment](https://github.com/EunomiaUPM/eunomia-deployment)** repository alongside **[Heimdall](https://github.com/EunomiaUPM/heimdall)**.
+</Callout>
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card
+    title="Booting DS-Agent"
+    href="/docs/deployment"
+    description="Launch DS-Agent via the self-contained playground, Mini Docker stacks, Rust source, or Production mTLS."
+  />
+  <Card
+    title="Flow 1: SSI Onboarding Tutorial"
+    href="/docs/tutorials/onboarding"
+    description="Run wallet linking, Heimdall OID4VCI & Gaia-X credential issuance, and GNAP peer authentication with cURL and UI screenshots."
+  />
+</Cards>

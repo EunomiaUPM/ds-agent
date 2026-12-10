@@ -1,0 +1,102 @@
+---
+title: "Interactive Jupyter Tutorials"
+description: "Launch and run the 10 interactive Python JupyterLab notebooks in static/tutorial/ covering every Management API, DSP RPC, and Dataplane workflow."
+---
+
+<LevelBadge
+  level="Level 4 · Interactive Python & JupyterLab"
+  audience="Developers, Researchers & Workshop Participants"
+  time="10 Executable Notebooks"
+/>
+
+In addition to `curl` scripts and the embedded Admin Console, DS-Agent ships **10 interactive Python Jupyter notebooks** in `static/tutorial/`. Together they let you step cell-by-cell through **SSI onboarding**, **DCAT-AP 3.0.1 SHACL validation**, **JSON Schema inference**, **ODRL policy composition**, **Vault secret injection**, **DSP 2025-1 contract negotiations**, and **live HTTP Pull & Push dataplane transfers** (even spinning up lightweight Python mock backends and push sinks automatically inside the notebook kernel!).
+
+---
+
+## Prerequisites
+
+1. **Python `3.10+`** (`python3 --version`) with `venv` and `pip`.
+2. **Running DS-Agent Node(s):**
+   - **Single-Provider Notebooks** (`catalog_import_export.ipynb` and `catalog_schemas.ipynb`) only need a **Provider** listening on `http://127.0.0.1:1200` (e.g. `task deployment:mini:provider` or `task deployment:dev:provider`)—no Consumer or Authority required!
+   - **Full Multi-Peer Notebooks** (`setup_auth.ipynb`, `contract_negotiation.ipynb`, `pull_flow.ipynb`, `push_flow.ipynb`, etc.) expect **Heimdall Authority (`:1500`)**, **Consumer (`:1100`)**, and **Provider (`:1200`)** running and reachable.
+
+---
+
+## Launching JupyterLab
+
+<Tabs items={["One-Command Launcher (run.sh)", "Manual venv + JupyterLab Setup", "VS Code / Cursor Jupyter Extension"]}>
+  <Tab value="One-Command Launcher (run.sh)">
+    `static/tutorial/run.sh` automatically creates `static/tutorial/venv` if missing, installs `requirements.txt`, and opens **JupyterLab** in your browser:
+
+    ```bash
+    ./static/tutorial/run.sh
+    ```
+  </Tab>
+
+  <Tab value="Manual venv + JupyterLab Setup">
+    ```bash
+    cd static/tutorial
+
+    # 1. Create and activate an isolated Python virtual environment
+    python3 -m venv venv
+    source venv/bin/activate
+
+    # 2. Install JupyterLab 4.2, requests, httpx, Flask, jsonschema, pandas, PyYAML...
+    pip install -r requirements.txt
+
+    # 3. Launch JupyterLab (opens http://localhost:8888/lab)
+    jupyter lab
+    ```
+  </Tab>
+
+  <Tab value="VS Code / Cursor Jupyter Extension">
+    1. Run `cd static/tutorial && python3 -m venv venv && ./venv/bin/pip install -r requirements.txt` once.
+    2. Open any `static/tutorial/*.ipynb` file in your IDE and select `./static/tutorial/venv/bin/python` as the notebook kernel.
+  </Tab>
+</Tabs>
+
+<Callout type="tip" title="Automatic Prerequisite Chaining via %run">
+  High-level notebooks (such as `pull_flow.ipynb`, `push_flow.ipynb`, and `bff_push_flow.ipynb`) automatically execute their prerequisite setup and negotiation notebooks via IPython `%run` directives—so you can open `pull_flow.ipynb` directly and run cells top-to-bottom!
+</Callout>
+
+---
+
+## Notebook Dependency & Execution Map
+
+<FlowDiagram variant="jupyter-chain" />
+
+---
+
+## Complete Catalog of All 10 Notebooks
+
+### Group 1: Identity, Catalog, Schemas, DCAT-AP & Connectors
+
+| Notebook | Nodes Needed | What It Demonstrates Step-by-Step |
+| :--- | :--- | :--- |
+| **`setup_auth.ipynb`** | Authority (`:1500`)<br/>Consumer (`:1100`)<br/>Provider (`:1200`) | Verifies `/health`, boots lightweight local Python HTTP demo servers (`:8081` PULL backend, `:8082` PUSH subscription backend, `:1112` Consumer PUSH sink) if unbound, links Fafnir wallets (`/api/v1/wallet/*`), inspects `/.well-known/did.json` & `/.well-known/vp.json`, requests Verifiable Credentials from Authority, and establishes peer tokens. |
+| **`setup_catalog_policies.ipynb`** | Provider + Consumer | Populates the Provider DCAT 3 catalog (`/api/v1/catalog-agent/*`) with a Dataset and both `http+pull` and `http+push` Distributions; runs the **Catalog Doctor** (`?deep=true`); instantiates & composes **ODRL offers** from templates (`/odrl-policies/compose`); widens Consumer GNAP peer grants; queries the DSP Catalog via RPC; and binds `NO_AUTH` Pull & Push `ConnectorTemplate`s and `ConnectorInstance`s. |
+| **`setup_catalog_policies_oauth.ipynb`** | Provider + Consumer | Extends `setup_catalog_policies.ipynb` with **Vault secret provisioning** in `keystore` (`POST/GET/PUT /api/v1/keystore/secrets` at `/ecostars/api_key`) and binds a `BEARER_TOKEN` `PULL` connector template injecting the Vault secret server-side through the dataplane proxy. |
+| **`catalog_import_export.ipynb`** | **Provider only (`:1200`)** | *Zero onboarding needed.* Exports catalog projections across `dsp`, `dcat3`, and `dcat-ap` profiles in **JSON-LD, Turtle, N-Triples, and RDF/XML**; validates and imports **DCAT-AP 3.0.1** documents against **SEMIC's official SHACL shapes** (`dryRun`, `mode=upsert\|create`, inspecting `422` SHACL violation reports and stable URN minting). |
+| **`catalog_schemas.ipynb`** | **Provider only (`:1200`)** | *Zero onboarding needed.* Infers a JSON Schema from sample documents (`/schemas/infer`), validates payloads (`/schemas/validate`), hosts immutable **v1** and **v2** schemas, dereferences open schema URLs without a token (`/open/schemas/{id}/{version}`), verifies `409 Conflict` deletion guards and `If-Match` dataset updates, and imports EDACCIT DCAT-AP fixtures from `static/tutorial/data/dcat-ap/`. |
+
+### Group 2: DSP 2025-1 Contract Negotiation
+
+| Notebook | Nodes Needed | What It Demonstrates Step-by-Step |
+| :--- | :--- | :--- |
+| **`contract_negotiation.ipynb`** | Provider + Consumer | Full canonical **manual step-by-step** DSP 2025-1 Contract Negotiation over `/dsp/current/negotiations/rpc/*`: `setup-request` → `setup-offer` → counter `setup-request` → `setup-acceptance` → `setup-agreement` → `setup-verification` → `setup-finalization` (plus `setup-termination`), inspecting `NegotiationProcessView`, message trails, offers, and stored ODRL agreements on both peers. |
+| **`bff_contract_negotiation.ipynb`** | Provider + Consumer | **Automated single-call** Contract Negotiation flows (`POST /dsp/current/negotiations/rpc/request` from Consumer and `POST /dsp/current/negotiations/rpc/offer` from Provider) executing the entire DSP state machine end-to-end in one call. |
+
+### Group 3: Transfer Process & Governed Dataplane Proxy
+
+| Notebook | Nodes Needed | What It Demonstrates Step-by-Step |
+| :--- | :--- | :--- |
+| **`pull_flow.ipynb`** | Provider + Consumer | Complete `http+pull` lifecycle (`setup-request` → `setup-start` → `setup-suspension` → restart → `setup-termination`). Pulls live data through the Consumer's `HttpDataProxy` (`GET /dataplane/proxy/{consumerDpId}` with `ingressConfig.HttpListener.token`), verifying `401 Unauthorized` without token, `200 OK` when `STARTED`, and `403 Forbidden` when `SUSPENDED`, plus dataplane `/info`, `/logs`, and `/events`. |
+| **`push_flow.ipynb`** | Provider + Consumer | Complete `http+push` webhook lifecycle (`setup-request` with Consumer sink `127.0.0.1:1112` → `setup-start` triggering backend subscription → live event emission via `POST /dataplane/proxy/{providerDpId}?ingress_token=...` → `setup-suspension` triggering unsubscribe → restart → `setup-completion`), verifying `401` spoof rejection and `403` suspended gating. |
+| **`bff_push_flow.ipynb`** | Provider + Consumer | Chains `bff_contract_negotiation.ipynb` into the **BFF Auto-Start** push route (`POST /dsp/current/transfers/bff-rpc/setup-request` with `"autoStart": true` / `eunomia:autoStart`), demonstrating how Provider's `AutoStartWorker` transitions `REQUESTED → STARTED` and subscribes to the upstream emitter automatically. |
+
+---
+
+## Recommended Reading Order
+
+1. **First 10 minutes (single Provider only):** Run `catalog_schemas.ipynb` and `catalog_import_export.ipynb` against `http://localhost:1200` to explore JSON Schema hosting, DCAT-AP 3.0.1 SHACL validation, and multi-format RDF export.
+2. **Full Dataspace Protocol deep dive:** With Authority (`:1500`), Consumer (`:1100`), and Provider (`:1200`) up (and onboarded via `./scripts/onboarding/auto-onboarding-mini.sh`), run `pull_flow.ipynb` followed by `push_flow.ipynb` and `bff_push_flow.ipynb`.

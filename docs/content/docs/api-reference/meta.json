@@ -1,0 +1,14 @@
+{
+  "title": "OpenAPI Reference",
+  "defaultOpen": false,
+  "pages": [
+    "auth",
+    "catalog",
+    "connector",
+    "negotiations",
+    "transfers",
+    "keystore",
+    "events",
+    "well-known"
+  ]
+}

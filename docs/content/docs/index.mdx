@@ -1,209 +1,127 @@
 ---
-title: "Eunomia DS-Agent 🌈🌈 Dataspace Protocol Agent"
-description: "Eunomia DS-Agent is a Dataspace Agent implementation"
+title: "What is Eunomia DS-Agent?"
+description: "Executive overview, protocol fundamentals, and 10-crate hexagonal Rust architecture of Eunomia DS-Agent."
 ---
 
+<LevelBadge
+  level="Level 1 · Executive & Architectural Overview"
+  audience="Decision Makers, Solution Architects & Developers"
+  time="8 min read"
+/>
 
-## What is Eunomia DS-Agent
+**Share data on your own terms.** **Eunomia DS-Agent** is an open-source, Rust-native **Dataspace Protocol (DSP 2025-1)** participant connector developed by the **GING** research group (*Next Generation Internet Group*) at the *Departamento de Ingeniería de Sistemas Telemáticos (DIT)*, **Universidad Politécnica de Madrid (UPM)**.
 
-Eunomia DS-Agent is a **Dataspace Agent** implementation.
+With DS-Agent, an organization joins a decentralized dataspace, publishes what data or streams it offers, negotiates legally and cryptographically correlated **ODRL** usage agreements, and delivers data to trusted counterparties—**without surrendering custody of its back-end systems or relying on a central platform account**.
 
-This implementation has been made by the **GING** (Next Generation Internet Group) research group, part of the DIT (Department of Telematics Engineering) at the Universidad Politécnica de Madrid.
-
-### Key Concepts
-
-Eunomia DS-Agent is designed with a **multi-protocol orientation** and a **dynamic stack architecture**, enabling flexible integration across different dataspace ecosystems. It provides a complete end-to-end solution covering:
-
-- 🔐 **SSI Authentication** — Self-Sovereign Identity based authentication using verifiable credentials and decentralized identifiers
-- 📚 **Catalog Management** — DCAT3-compatible catalog system for dataset and data service discovery
-- 🔗 **Datahub Proxy** — Integration layer for external data hubs and repositories
-- 📝 **Contract Negotiation** — Full implementation of the Dataspace Protocol's contract negotiation flow
-- 🚀 **Data Transfer** — Control plane and data plane for secure, policy-compliant data transfers
-
-### What are Dataspaces?
-
-Dataspaces are services that allow the sharing of data, or the subscription to data services between entities in an interoperable way and with a decentralized identity. Data spaces need different building blocks for their development, ranging from self-sovereign identity systems, through transfer negotiation protocols, contracts, catalogs, through policy enforcement systems. All this in order to generate the digital trust and security necessary for data sharing and to generate value and a real data economy.
-
-For more information, we recommend reading the [Technical Convergence of Dataspaces](https://data-spaces-business-alliance.eu/wp-content/uploads/dlm_uploads/Data-Spaces-Business-Alliance-Technical-Convergence-V2.pdf).
-
-### Feature Highlights
-
-- **Rust Native** — Written in Rust from scratch, asynchronously based on Tokio runtime
-- **HTTP APIs** — Built with Axum, SeaORM, and PostgreSQL
-- **gRPC Support** — Protocol buffer definitions for inter-service communication
-- **OpenAPI Integration** — Automatic API documentation with Utoipa-axum
-- **Elegant Error Handling** — Using thiserror and anyhow for robust error management
-- **Low Footprint** — Blazingly fast with minimal memory consumption
+<ConsoleScreenshot
+  src="/screenshots/01-overview.png"
+  title="Eunomia DS-Agent — Embedded Admin Console Overview"
+  route="http://localhost:1200/admin/"
+  caption="The embedded React Admin Console served directly by the DS-Agent binary on /admin/, showing live contract, transfer, and domain event counters alongside core protocol capabilities."
+/>
 
 ---
 
-## Crate Organization
+## Understanding DS-Agent at Three Levels
 
-Eunomia DS-Agent is organized as a Rust workspace with multiple specialized crates:
+<Tabs items={["Executive Summary", "Dataspace Operator", "Systems & Rust Architect"]}>
+  <Tab value="Executive Summary">
+    ### Why organizations deploy DS-Agent
 
-### Core Crates
+    Traditional data exchanges force participants to upload datasets to a central broker or expose raw API credentials to partners. In a **sovereign dataspace**, every company or public institution keeps its data on its own infrastructure and runs a **Dataspace Connector (DS-Agent)**:
 
-| Crate | Description |
-|-------|-------------|
-| **core** | Main binary that orchestrates and runs the entire agent |
-| **common** | Shared library with common functionality, types, and utilities |
-| **db** | Database layer with SeaORM entities, migrations, and repositories |
-| **events** | Event system for inter-module communication |
+    - **One agent, both roles:** The exact same DS-Agent deployment acts as a **Provider** (publishing datasets, defining usage policies, and guarding back-end APIs) and as a **Consumer** (discovering partner catalogs, signing contracts, and pulling or receiving data streams).
+    - **Decentralized trust, not shared passwords:** Participants verify each other using **Verifiable Credentials (VCs)** issued by a dataspace Trust Authority such as **[Heimdall](https://github.com/EunomiaUPM/heimdall)** (or Gaia-X trust anchors), rather than a centralized login database.
+    - **Zero vendor lock-in:** Strict adherence to open European and W3C standards—**Dataspace Protocol 2025-1** (verified against Eclipse **DSP TCK `1.0.0-RC6`**), **W3C DCAT 3 / DCAT-AP 3.0.1**, **W3C ODRL 2.2**, **GNAP**, **OID4VCI / OID4VP**, and **Gaia-X**.
+    - **Edge & Cloud footprint:** Written in asynchronous Rust (`tokio` + `axum`), an entire participant node (agent, SSI wallet, PostgreSQL, and Redis) idles at **~200 MB of RAM**.
+  </Tab>
 
-### Protocol Crates
+  <Tab value="Dataspace Operator">
+    ### What you operate day-to-day
 
-| Crate | Description |
-|-------|-------------|
-| **catalog** | DCAT3-compatible catalog system implementing the Catalog Protocol |
-| **contracts** | Contract negotiation protocol implementation (ODRL policies) |
-| **transfer** | Transfer Process Protocol implementation for control plane |
-| **transfer-agent** | Agent layer for transfer orchestration with gRPC support |
-| **dataplane** | Data plane implementations (HTTP, NGSI-LD, future: DeltaSharing, Arrow Flight) |
+    As a platform or data operator, DS-Agent gives you both a full **REST + JSON-LD Management API (`/api/v1/...`)** and an **embedded Admin Console (`/admin/`)**:
 
-### Gateway & Integration Crates
+    1. **Identity & Onboarding:** Link the participant's **Fafnir** SSI wallet, publish `/.well-known/did.json`, obtain Verifiable Credentials from **Heimdall** over OID4VCI (or self-attest Gaia-X `LegalPerson` VCs), and establish mutual **GNAP + OID4VP** peer grants.
+    2. **Catalog & Schema Governance:** Author or import **DCAT-AP 3.0.1** catalogs (validated with official SEMIC SHACL shapes), infer and host immutable versioned **JSON Schemas**, and check publication readiness with the **Catalog Doctor**.
+    3. **Secrets & Connector Blueprints:** Store upstream API keys and bearer tokens as write-only entries in **HashiCorp Vault** via `keystore`, then bind DCAT distributions to declarative **HTTP Pull**, **HTTP Push webhook**, or **Apache Kafka** connector templates.
+    4. **Contracts, Transfers & Audit Events:** Monitor DSP negotiations, active agreements, capability-gated proxy transfers (`/dataplane/proxy/{id}`), OpenTelemetry traces, and HMAC-signed domain webhooks with Dead Letter Queue replay.
+  </Tab>
 
-| Crate | Description |
-|-------|-------------|
-| **auth** | SSI-based authentication layer with wallet and credential management |
-| **authority** | Authority services for trust and credential verification |
-| **fe-gateway** | Frontend gateway for UI integration |
-| **business-gateway** | Business logic gateway for external integrations |
-| **datahub-catalog** | Proxy layer for external datahub catalog synchronization |
+  <Tab value="Systems & Rust Architect">
+    ### Hexagonal single-binary composition
 
----
+    DS-Agent is organized as a **10-crate Rust workspace** built on top of **[`ymir`](https://github.com/EunomiaUPM/ymir)** (the shared Eunomia Rust & `@eunomia/ui` foundation).
 
-## Getting Started
-
-### Requirements
-
-- **Docker** and **docker-compose** (or Docker Desktop)
-- Permissions to execute scripts (`chmod +x`)
-
-### External Dependencies
-
-This project depends on [walt.id](https://walt.id) for the SSI authentication layer. You must download and deploy the walt.id identity services:
-
-```bash
-# Clone the walt.id identity repository
-git clone https://github.com/walt-id/waltid-identity.git && cd waltid-identity
-
-# Deploy all services with docker compose
-cd docker-compose && docker compose up
-```
-
-### Quick Start
-
-1. **Grant execution permissions** to the scripts (if needed):
-   ```bash
-   chmod +x scripts/bash/*.sh
-   ```
-
-2. **Prepare the environment** (executes initial configurations):
-   ```bash
-   ./scripts/bash/auto-setup.sh
-   ```
-
-3. **Start the services**:
-   ```bash
-   ./scripts/bash/auto-start.sh
-   ```
-
-4. **Run automatic onboarding** to authenticate actors:
-   ```bash
-   ./scripts/bash/auto-onboarding.sh
-   ```
-
-5. **Stop the services** when done:
-   ```bash
-   ./scripts/bash/auto-stop.sh
-   ```
-
-### Docker (Standalone)
-
-You can also run Eunomia DS-Agent directly with Docker:
-
-```bash
-# Pull the image
-docker pull eunomiaupm/ds-agent
-
-# Start a provider instance
-docker run eunomiaupm/ds-agent:latest provider start
-
-# View available options
-docker run eunomiaupm/ds-agent:latest provider -h
-```
-
-### Docker Compose
-
-For more automated deployments, see `/deployment/docker-compose.testing.yaml` for a complete example with databases and migrations.
+    - Every domain crate (`catalog-agent`, `negotiation-agent`, `transfer-agent`, `dataplane`, `connector`, `auth`, `keystore`, `bff`) follows strict **Clean / Hexagonal Architecture (Ports & Adapters)** with isolated `entities/`, `services/`, `data/` (`SeaORM` + in-memory adapters), `http/` (`Axum`), and `setup/` (`ServiceModuleTrait`).
+    - The certified **`monolith`** binary composes all modules in-process over zero-overhead trait ports (`Arc<dyn PortTrait>`), sharing one `Bootstrapper` (`ymir_boot`), one supervised `WorkerSet` for background pollers/relays, one transactional event outbox, and optional OTLP telemetry export.
+  </Tab>
+</Tabs>
 
 ---
 
-## Testing the Complete Flow
+## How a Dataspace Exchange Works
 
-A Jupyter notebook is available to test the complete dataspace workflow interactively.
+Every interaction between two organizations follows four deterministic phases: **Onboard → Discover → Agree → Transfer**.
 
-### Setup
+<FlowDiagram variant="dataspace" />
 
-```bash
-# Create and activate virtual environment
-python -m venv .venv
-source ./.venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-### Workflow Overview
-
-The notebook covers the following flow:
-
-1. **Wallet Setup** — Initialize SSI wallets for participants
-2. **Participant Onboarding** — Register provider and consumer identities
-3. **Catalog Management** — Create catalogs, datasets, data-services, and distributions
-4. **Policy Definition** — Define access policies for datasets
-5. **Contract Negotiation** — Complete negotiation flow:
-   - Request - Offer - Request - Offer - Acceptance - Agreement - Verification - Finalization
-6. **Transfer Negotiation** — Data transfer flow:
-   - Request - Start - Data access via dataplane
-   - Suspension/Resumption - Completion
-
-### API Endpoints Overview
-
-| Category | Endpoints |
-|----------|-----------|
-| **Mates** | `/api/v1/mates/myself`, `/api/v1/mates/all` |
-| **Catalogs** | `/api/v1/catalogs`, `/api/v1/catalogs/{id}/datasets`, `/api/v1/catalogs/{id}/data-services` |
-| **Policies** | `/api/v1/datasets/{id}/policies` |
-| **Negotiations** | `/api/v1/negotiations/rpc/setup-*` (request, offer, acceptance, agreement, verification, finalization) |
-| **Transfers** | `/api/v1/transfers/rpc/setup-*` (request, start, suspension, completion) |
-| **Dataplane** | `/api/v1/dataplane/{transfer_id}` |
+1. **Onboard (Decentralized Identity):** Each participant links its local **Fafnir** wallet and obtains Verifiable Credentials from **[Heimdall](https://github.com/EunomiaUPM/heimdall)** (`:1500`) over **OID4VCI** (or self-attests a Gaia-X `LegalPerson` VC in standalone environments). When Consumer (`:1100`) connects to Provider (`:1200`), they exchange Verifiable Presentations over **GNAP + OID4VP** and mint scoped access tokens.
+2. **Discover (Catalog Protocol — `DSP 2025-1`):** The Consumer queries the Provider's DSP catalog endpoint. Datasets are described in **W3C DCAT 3** (with automatic **DCAT-AP 3.0.1** RDF projections in JSON-LD, Turtle, N-Triples, and RDF/XML), linked to hosted **JSON Schemas** (`dct:conformsTo`), and annotated with **W3C ODRL** offers.
+3. **Agree (Contract Negotiation Protocol — `DSP 2025-1`):** Consumer and Provider advance through the canonical DSP negotiation state machine (`REQUESTED → OFFERED → ACCEPTED → AGREED → VERIFIED → FINALIZED`) until both persist an immutable **ODRL Agreement**.
+4. **Transfer (Transfer Process & Governed Data Plane):** Under a finalized agreement, data moves either via **HTTP PULL** (`INFINITE` stream or single-shot `FINITE` snapshot), **HTTP PUSH** (upstream webhook lifecycle), or **Kafka → HTTP PUSH** (supervised consumer relay under Redis distributed leases). Back-end secrets remain isolated inside the Provider's Vault-backed keystore and are injected server-side by `HttpDataProxy`.
 
 ---
 
-## Architecture
+## Inside an Agent: Workspace Architecture
 
+<FlowDiagram variant="monolith" />
 
-- **Client** — Any client (machine or human) connecting to a consumer to access the dataspace via the high-level Consumer API
-- **Consumer ↔ Provider** — Communication via the low-level API, an improved implementation of the Dataspace Protocol
-- **Final System** — The backend environment where the provider's data is exposed
-
----
-
-## Development and Contribution
-
-1. Create a branch for your change:
-   ```bash
-   git checkout -b feature/my-change
-   ```
-
-2. Make clear and descriptive commits
-
-3. Open a pull request against `main`
+| Layer | Workspace Crates | Responsibility |
+| :--- | :--- | :--- |
+| **DSP Control Plane** | `crates/catalog-agent`<br/>`crates/negotiation-agent`<br/>`crates/transfer-agent` | Implements Dataspace Protocol 2025-1 Catalog, Contract Negotiation, and Transfer Process state machines, JSON-LD / RDF serialization, SEMIC DCAT-AP 3.0.1 SHACL validation, JSON Schema hosting, and ODRL template composition. |
+| **SSI & Peer Trust** | `crates/auth` | Manages Fafnir wallet linking, `did:jwk` and `did:web` resolution (`/.well-known/did.json`), OID4VCI credential requests to Heimdall, Gaia-X compliance/self-attestation, participant directory (`mates`), and GNAP + OID4VP peer gates. |
+| **Governed Data Plane** | `crates/connector`<br/>`crates/dataplane` | Declarative `ConnectorTemplate` & `ConnectorInstance` DSL (`HTTP` and `KAFKA`, `PULL` and `PUSH`, `NO_AUTH`, `API_KEY`, `BEARER_TOKEN`, `BASIC`, `OAUTH2`), capability-gated `HttpDataProxy`, and supervised `KafkaRelayWorker`. |
+| **Platform & Secrets** | `crates/keystore`<br/>`ymir-events`<br/>`ymir-oauth` | Optimistically versioned parameters, write-only secrets backed by HashiCorp Vault (mTLS in production), runtime live config, X.509 certificate management, transactional outbox SSE/webhook event bus with DLQ, and Keycloak OIDC multi-tenancy. |
+| **Gateway & Console** | `crates/bff`<br/>`gui/admin` & `gui/shared` | Backend-for-Frontend reverse proxy and embedded React Admin Console (`/admin/`) built with TanStack Router and `@eunomia/ui`. |
+| **Foundation & Distribution** | `crates/common`<br/>`crates/monolith` | Shared configuration loader (`${VAR}` expansion), anti-SSRF HTTP client, RDF/JSON-LD engine, `/.well-known/dspace-version`, DSP TCK harness, and single-binary `monolith` composition (`quay.io/eunomia_upm/ds-agent`). |
 
 ---
 
-## License
+## Standards & Conformance Matrix
 
-See [LICENSE.md](./LICENSE.md) for details.
+| Domain | Standard / Specification | Implementation Details in DS-Agent |
+| :--- | :--- | :--- |
+| **Dataspace Control Plane** | [Dataspace Protocol 2025-1](https://eclipse-dataspace-protocol-base.github.io/DataspaceProtocol/2025-1/) | Full Provider & Consumer endpoints under `/dsp/current/...` and `/.well-known/dspace-version`, verified against Eclipse **DSP TCK `1.0.0-RC6`** (`scripts/tck/run-tck.sh`). |
+| **Metadata & Schemas** | W3C DCAT 3 · SEMIC DCAT-AP 3.0.1 · JSON Schema | Native JSON-LD storage with multi-syntax RDF export/import, SHACL conformance reports, Catalog Doctor diagnostics, and open immutable schema hosting. |
+| **Usage Control** | W3C ODRL 2.2 | Parameterized policy, rule, and constraint templates (`static/policy_templates`) composed into enforceable offers and agreements. |
+| **Decentralized Identity** | DID Core · OID4VCI · OID4VP 1.0 · GNAP | `did:jwk` and `did:web` identifiers, Verifiable Credentials & Presentations, and capability-scoped GNAP access grants. |
+| **Trust Frameworks** | Gaia-X · IDSA · DSSC | Self-attested and authority-issued Gaia-X `LegalPerson` credentials, notary/compliance integration, and **Heimdall** trust anchor support. |
+| **Human Auth & Multi-Tenancy** | OpenID Connect (OIDC) / OAuth 2.0 | Hierarchical role scoping (`/admin`, `/admin/<org>`, ...) backed by **Keycloak** (`strict` JWT validation or `oauth2-proxy`; `static` root profile for local evaluation). |
+| **Observability** | OpenTelemetry (OTLP) · W3C Trace Context | OTLP gRPC/HTTP traces & metrics correlated with `EventEnvelope.correlation.trace_context` across Jaeger, Prometheus, Loki, and Grafana. |
 
+---
+
+## Choose Your Next Step
+
+<Cards>
+  <Card
+    title="System Requirements"
+    href="/docs/requirements"
+    description="Check software, hardware, and port requirements for Mini Docker, Rust source builds, Jupyter tutorials, and Production mTLS."
+  />
+  <Card
+    title="Eunomia & Heimdall Ecosystem"
+    href="/docs/ecosystem"
+    description="Learn how DS-Agent fits into eunomia.dit.upm.es alongside the Heimdall Trust Authority, Fafnir Wallet, and Ymir."
+  />
+  <Card
+    title="Deploy & YAML Configuration"
+    href="/docs/deployment"
+    description="Boot the system in minutes and master every section of the monolith YAML configuration and external dependencies."
+  />
+  <Card
+    title="Flow-by-Flow Tutorials (cURL + UI)"
+    href="/docs/tutorials"
+    description="Execute every dataspace workflow step by step with verified cURL commands and Admin Console screenshots."
+  />
+</Cards>

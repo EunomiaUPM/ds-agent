@@ -1,0 +1,269 @@
+---
+title: "YAML Configuration & Dependencies"
+description: "Complete reference for DS-Agent's YAML configuration structure, environment interpolation, Vault secrets, and backing infrastructure dependencies."
+---
+
+<LevelBadge
+  level="Level 2 · Configuration & Infrastructure Deep Dive"
+  audience="Platform Engineers, Operators & Integrators"
+  time="12 min read"
+/>
+
+Every DS-Agent execution (`monolith setup -e <file.yaml>` and `monolith start -e <file.yaml>`) is driven by a single declarative **YAML configuration file** deserialized into `ApplicationConfig` (`crates/common/src/config/config.rs`), paired with secret material stored in **Vault**.
+
+<ConsoleScreenshot
+  src="/screenshots/14c-keystore-config.png"
+  title="Effective Runtime Configuration in the Admin Console"
+  route="http://localhost:1200/admin/keystore/config"
+  caption="The Keystore → Config tab (/admin/keystore/config) renders the active configuration across all 6 composed monolith modules in both visual card mode and raw JSON-LD."
+/>
+
+---
+
+## 1. Required Infrastructure Dependencies
+
+Before parsing individual YAML keys, it helps to understand **why** each external service exists and how DS-Agent uses it:
+
+| Dependency | Required? | Role in DS-Agent | How Credentials Are Supplied |
+| :--- | :--- | :--- | :--- |
+| **PostgreSQL `16`** | **Yes** | Primary relational database for catalogs, datasets, schemas, ODRL policies, negotiations, agreements, transfer states, keystore metadata, and the transactional `ymir-events` outbox. | Host/port in YAML (`common_config.db`); username, password, and DB name read from **Vault** (`VAULT_APP_DB` / `db.json`). |
+| **Redis `7`** | **Recommended** *(Noop fallback in unit tests)* | Caches RDF/DSP catalog projections for low-latency peer queries and coordinates **15-second distributed leases** for supervised `KafkaRelayWorker` instances. | Configured under `cache_config` (`url`, `port`, `user`, `password` via `${REDIS_PASSWORD}`). |
+| **Fafnir Wallet `v0.5.0`** | **Yes** *(for SSI / OID4VC)* | Manages cryptographic keys, `did:jwk` / `did:web` documents, OID4VCI credential storage, and OID4VP presentation signing. | Endpoint in `ssi_auth.wallet_config`; API credentials read from **Vault** (`VAULT_APP_WALLET` / `wallet.json`). |
+| **HashiCorp Vault `1.21`** *(or Local File Vault)* | **Yes** | Stores DB credentials, wallet tokens, node X.509 private/public keys & certificates, and all write-only `/api/v1/keystore/secrets` referenced by connectors (`{{__RUNTIME_SECRET_{...}__}}`). | Controlled by `connection.is_vault_real` (`false` = local `VAULT_PATH` JSON files for dev/mini; `true` = real HashiCorp Vault with mTLS in `prod`). |
+| **Keycloak `26.1+`** | **Prod** *(optional in dev)* | External OpenID Connect (OIDC) provider issuing user & service-account JWTs carrying hierarchical role claims (`/admin`, `/admin/<org>`). | Configured under `common_config.oauth` (`provider: keycloak`, `strict: true`, `issuer`). Omit for `static` local mode. |
+| **Heimdall Authority** | **Consortium** *(optional with Gaia-X)* | Dataspace Trust Anchor issuing Verifiable Credentials over OID4VCI (`:1500` in local setups). | Referenced dynamically at onboarding time (`POST /api/v1/vc-request/beg`). |
+
+---
+
+## 2. Built-in Environment Variable Interpolation
+
+`ApplicationConfig::load` expands uppercase environment placeholders **before** parsing YAML (ignoring `#` comment lines). Three standard shell-style forms are supported:
+
+| Syntax | Behavior | Example from `prod/core.provider.yaml` |
+| :--- | :--- | :--- |
+| `${VAR}` | Replaces with `std::env::var("VAR")`. **Fails startup** with a clear parse error if unset or empty. | `${REDIS_PASSWORD}` |
+| `${VAR:-default}` | Uses `VAR` when non-empty; otherwise falls back to `default`. | `protocol: '${EUNOMIA_PUBLIC_PROTOCOL:-https}'` |
+| `${VAR:?reason}` | **Fails startup** with `missing required env var VAR: reason` when unset or empty. | `url: '${EUNOMIA_PUBLIC_HOST:?EUNOMIA_PUBLIC_HOST must be set}'` |
+
+---
+
+## 3. Reference Configuration Files in the Repository
+
+All shipped YAML templates live under `static/environment/config/` and `examples/config/`:
+
+| File Path | Target Environment | Key Characteristics |
+| :--- | :--- | :--- |
+| `static/environment/config/dev/dev.provider.yaml`<br/>`static/environment/config/dev/dev.consumer.yaml` | Local Rust `cargo run` (`dev`) | `127.0.0.1` hosts (`:1200` / `:1100`), gRPC enabled (`:1201` / `:1101`), `is_local: true`, `is_vault_real: false`, relative paths from `crates/monolith`. |
+| `static/environment/config/core.provider.mini.yaml`<br/>`static/environment/config/core.consumer.mini.yaml` | Published Docker `mini` stacks | `host.docker.internal` public URL, container-internal `inner_known_config` (`http://provider:1200`), pre-filled `gaia_config.legal_person`. |
+| `examples/config/provider.yaml`<br/>`examples/config/consumer.yaml` | 15-min `examples/` Docker stack | Docker bridge hostnames (`http://provider:1200`, `http://consumer:1100`), `gaia_config` active, `proxy_allow_private_egress: true`. |
+| `static/environment/config/prod/core.provider.yaml`<br/>`static/environment/config/prod/core.consumer.yaml` | Hardened Production (`deployment/prod/`) | Mandatory `${EUNOMIA_PUBLIC_HOST:?...}`, `is_prod: true`, `is_vault_real: true`, `has_proxy: true`, `oauth.provider: keycloak` (`strict: true`), `proxy_allow_private_egress: false`. |
+
+---
+
+## 4. Complete YAML Anatomy & Section Reference
+
+Because the `monolith` binary composes every domain module in a single process, `ApplicationConfig::validate_monolith()` verifies that **all six sections** are present: `monolith`, `catalog`, `ssi_auth`, `contracts`, `transfer`, and `gateway`. YAML anchors (`&common_config`, `&cache_config`, `&min_known_config`, `&inner_known_config`) keep shared settings DRY across sections.
+
+### Annotated Production-Ready Template
+
+```yaml
+# =============================================================================
+# 1. REUSABLE YAML ANCHORS
+# =============================================================================
+http_host: &http_host
+  protocol: '${EUNOMIA_PUBLIC_PROTOCOL:-https}'
+  url: '${EUNOMIA_PUBLIC_HOST:?EUNOMIA_PUBLIC_HOST must be set}'
+  port: '${EUNOMIA_PUBLIC_PORT:-443}'   # Publicly advertised port (DID, DSP callbacks)
+  internal_port: '1200'                 # Local socket port Axum binds inside the container
+
+hosts_default: &hosts_default
+  http: *http_host
+  grpc: null                            # Optional: { protocol: "grpc", url: "127.0.0.1", port: "1201", internal_port: null }
+  graphql: null
+
+api_version: &api_version 'v1'
+
+# Public base URL advertised to external dataspace peers
+min_known_config: &min_known_config
+  hosts: *hosts_default
+  api_version: *api_version
+
+# Container-internal base URL used by the BFF gateway so Admin UI calls stay in-container
+inner_known_config: &inner_known_config
+  hosts:
+    http:
+      protocol: 'http'
+      url: 'provider'
+      port: '1200'
+      internal_port: null
+    grpc: null
+    graphql: null
+  api_version: *api_version
+
+cache_config: &cache_config
+  cache_type: Redis
+  url: 'provider-redis'
+  port: '6379'
+  user: 'default'
+  password: '${REDIS_PASSWORD:?REDIS_PASSWORD must be set}'
+
+common_config: &common_config
+  hosts: *hosts_default
+  db:
+    db_type: Postgres
+    url: 'provider-db'
+    port: '5432'
+  api:
+    version: *api_version
+    openapi_path: '/app/static/specs/openapi/merged_openapi.json'
+  connection:
+    is_local: false          # true only when running outside Docker on 127.0.0.1
+    is_prod: true            # Enables production security guards
+    is_vault_real: true      # true = HashiCorp Vault over HTTP/mTLS; false = local JSON file vault
+    has_proxy: true          # true when behind Caddy / Ingress terminating TLS
+  oauth:
+    provider: keycloak       # Omit `oauth` (or set `provider: static`) ONLY in local evaluation
+    strict: true             # Enforces cryptographic JWT signature & issuer validation
+    issuer: '${OIDC_ISSUER_URL:?OIDC_ISSUER_URL must be set}'
+
+# =============================================================================
+# 2. MODULE SECTIONS (All 6 required by monolith)
+# =============================================================================
+monolith:
+  common: *common_config
+  cache: *cache_config
+
+catalog:
+  common: *common_config
+  cache: *cache_config
+  is_datahub: false
+  policy_templates_folder: '/app/static/policy_templates'
+  datahub_host: null
+  datahub_token: null
+  ssi_auth: *min_known_config
+  contracts: *min_known_config
+
+ssi_auth:
+  common_config: *common_config
+  wallet_config:
+    wallet: Fafnir
+    api:
+      http:
+        protocol: 'http'
+        url: 'provider-fafnir-wallet'
+        port: '7001'
+      grpc: null
+      graphql: null
+  client_config:
+    class_id: '${EUNOMIA_CLASS_ID:-Provider}'
+    display: null
+  oid4vp_service: V1_0
+  verify_req_config:
+    is_cert_allowed: false
+    auto_approve_cert: false
+    vcs_requested: [DataSpaceParticipant]
+  did_config:
+    type: Jwk
+    # For did:web on a public domain, switch to:
+    # type: Web
+    # domain: 'provider.dataspace.example.org'
+    # path: null
+    # port: null
+  gaia_config: null          # Or configure `legal_person` for Gaia-X self-attestation
+
+contracts:
+  common: *common_config
+  ssi_auth: *min_known_config
+  catalog: *min_known_config
+  is_catalog_datahub: false
+
+transfer:
+  common: *common_config
+  cache: *cache_config
+  contracts: *min_known_config
+  catalog: *min_known_config
+  ssi_auth: *min_known_config
+  is_catalog_datahub: false
+  proxy_accept_invalid_certs: false
+  proxy_allow_private_egress: false  # Keep false in prod (anti-SSRF blocks RFC1918/loopback targets)
+  proxy_max_retries: 3
+
+gateway:
+  common: *common_config
+  is_production: true
+  transfer: *inner_known_config
+  contracts: *inner_known_config
+  catalog: *inner_known_config
+  ssi_auth: *inner_known_config
+  is_catalog_datahub: false
+```
+
+---
+
+## 5. Key Section Reference Tables
+
+<Accordions>
+  <Accordion title="common_config (Hosts, DB, Connection Flags & OAuth)">
+    - **`hosts.http.port` vs `internal_port`**: When `has_proxy: true`, `port` is the external port peers dial (e.g. `443`), while `internal_port` (`1200`) is the container port Axum binds. When `internal_port: null`, Axum binds `port` directly.
+    - **`connection.is_vault_real`**:
+      - `false`: Reads bootstrap secrets (`db.json`, `wallet.json`, `private_key.json`, `public_key.json`, `cert.json`) from `VAULT_PATH` on disk.
+      - `true`: Connects to HashiCorp Vault (`VAULT_ADDR`, `VAULT_TOKEN` / client mTLS certs).
+    - **`oauth`**:
+      - `static` *(or omitted)*: Local evaluation mode—no bearer token required on `/api/v1` or `/admin/`; requests execute as the root `/admin` user.
+      - `keycloak` (`strict: true`, `issuer: "https://..."`): Validates OIDC JWTs against the Keycloak realm's JWKS and enforces hierarchical role tenancy (`/admin`, `/admin/<tenant>`).
+  </Accordion>
+
+  <Accordion title="ssi_auth (Fafnir Wallet, DID Method, OID4VP & Gaia-X)">
+    - **`did_config`**:
+      - `type: Jwk`: Zero-DNS setup encoding the public JWK directly in `did:jwk:...` (still served at `/.well-known/did.json`).
+      - `type: Web`: Resolves `did:web:<domain>` via HTTPS `/.well-known/did.json` on your public domain.
+    - **`verify_req_config.vcs_requested`**: Array of Verifiable Credential types (e.g., `[DataSpaceParticipant]`) that incoming GNAP peers must present via OID4VP `V1_0` to obtain an access token.
+    - **`gaia_config`**: Optional `legal_person` block (`name`, `description`, `legal_address`, `headquarters_address`) enabling `POST /api/v1/gaia/generate` for Gaia-X `LegalPerson` credentials.
+  </Accordion>
+
+  <Accordion title="catalog (Policy Templates & RDF Caching)">
+    - **`policy_templates_folder`**: Filesystem path (`/app/static/policy_templates` in Docker, `./../../static/policy_templates` in local dev) seeded at boot into the ODRL Policy Library (`use`, `spatial`, `research-30-days`, `purpose`, `participant-allowlist`, `no-redistribution`, `members-only`, `max-transfers`, `expires-at`, `expires-after`).
+    - **`cache`**: Redis configuration accelerating repeated DSP & DCAT-AP catalog profile serializations.
+  </Accordion>
+
+  <Accordion title="transfer (Anti-SSRF & Dataplane Proxy Hardening)">
+    - **`proxy_allow_private_egress`** *(default `false`)*: DS-Agent's anti-SSRF HTTP client (`crates/common/src/ssrf`) resolves DNS and blocks private/loopback/link-local IPs (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`) so untrusted `DataAddress` push sinks cannot probe internal networks. Set to `true` **only** in local Docker/localhost test environments where mock backends reside on private bridge IPs.
+    - **`proxy_accept_invalid_certs`** *(default `false`)*: Rejects self-signed/expired upstream TLS certificates unless explicitly enabled for local test targets.
+    - **`proxy_max_retries`** *(default `3`)*: Transient delivery retry budget for dataplane proxy and relay operations.
+  </Accordion>
+
+  <Accordion title="gateway (BFF Routing & inner_known_config)">
+    - **`inner_known_config`**: In Docker or Kubernetes, the embedded Admin Console talks to the BFF gateway, which forwards API requests to internal modules. Pointing `gateway` targets at `http://provider:1200` (`inner_known_config`) keeps traffic inside the container instead of hair-pinning out through the public DNS/TLS ingress and back.
+  </Accordion>
+</Accordions>
+
+---
+
+## 6. Inspecting Config & Updating Live Settings at Runtime
+
+Once DS-Agent is running, you can inspect the resolved `ApplicationConfig` and adjust hot-reloadable operational settings without restarting the binary:
+
+```bash
+# Inspect effective monolith configuration (JSON-LD ApplicationConfig)
+curl -s http://localhost:1200/api/v1/keystore/config | jq
+
+# Inspect current hot-reloadable live overrides (version is null until edited)
+curl -s http://localhost:1200/api/v1/keystore/live | jq
+```
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card
+    title="Booting with Observability"
+    href="/docs/observability"
+    description="Launch OpenTelemetry Collector, Jaeger, Prometheus, Loki, and Grafana alongside your DS-Agent nodes."
+  />
+  <Card
+    title="Flow 2: Keystore Tutorial"
+    href="/docs/tutorials/keystore"
+    description="Manage runtime parameters, write-only Vault secrets, live config, and X.509 certificates via cURL and UI."
+  />
+</Cards>

@@ -1,0 +1,168 @@
+---
+title: "Flow 3: Data Schemas & DCAT-AP"
+description: "Infer and host immutable versioned JSON Schemas, validate DCAT-AP 3.0.1 catalogs against SEMIC SHACL shapes, and export RDF projections."
+---
+
+<LevelBadge
+  level="Level 3 · Flow 3 of 7"
+  audience="Data Stewards, Ontologists & Catalog Publishers"
+  time="10 min hands-on"
+/>
+
+A catalog is far more useful when consumers know **the exact payload structure** a dataset delivers and can ingest metadata in standard European **DCAT-AP 3.0.1** RDF formats. DS-Agent builds both capabilities directly into `catalog-agent`—and neither requires an external SSI authority to test.
+
+---
+
+## Step 1: Infer, Validate & Host Versioned JSON Schemas
+
+Instead of writing verbose JSON Schema Draft documents by hand, feed two or more representative JSON records to `/schemas/infer`. Fields present in every sample become `required`; fields missing in some samples automatically become optional.
+
+### Via `curl`
+
+```bash
+# 1. Infer a JSON Schema from two sample station readings (`note` is optional)
+export INFERRED_SCHEMA=$(curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/schemas/infer" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "samples": [
+      {
+        "station": "MAD-01",
+        "timestamp": "2026-10-29T10:00:00Z",
+        "tempC": 18.4,
+        "pm25": 11.2,
+        "coords": { "lat": 40.4168, "lon": -3.7038 },
+        "note": "clear"
+      },
+      {
+        "station": "BCN-02",
+        "timestamp": "2026-10-29T10:00:00Z",
+        "tempC": 20.1,
+        "pm25": 9.8,
+        "coords": { "lat": 41.3874, "lon": 2.1686 }
+      }
+    ]
+  }')
+echo "$INFERRED_SCHEMA" | jq
+
+# 2. Validate candidate payloads against the inferred schema before hosting
+curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/schemas/validate" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --argjson s "$INFERRED_SCHEMA" '{
+    "schema": $s,
+    "samples": [{"station": "MAD-01", "timestamp": "2026-10-29T10:00:00Z", "tempC": 18.4, "pm25": 11.2, "coords": {"lat": 40.4, "lon": -3.7}}]
+  }')" | jq
+
+# 3. Host the schema on DS-Agent as immutable version 1
+export CREATED_SCHEMA=$(curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/schemas" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --argjson s "$INFERRED_SCHEMA" '{
+    "title": "Weather & Air Quality Station Reading",
+    "description": "Telemetry schema for urban climate and PM2.5 stations",
+    "visibility": "Public",
+    "schema": $s
+  }')")
+export SCHEMA_ID=$(echo "$CREATED_SCHEMA" | jq -r '.id')
+echo "Hosted v1 URL: $(echo "$CREATED_SCHEMA" | jq -r '.url')"
+
+# 4. Publish immutable version 2 adding unit documentation (v1 stays intact!)
+export SCHEMA_V2=$(curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/schemas/$SCHEMA_ID/versions" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --argjson s "$INFERRED_SCHEMA" '{
+    "schema": ($s | .properties.tempC.description = "Ambient temperature in degrees Celsius")
+  }')")
+export SCHEMA_V2_URL=$(echo "$SCHEMA_V2" | jq -r '.url')
+echo "Hosted v2 URL: $SCHEMA_V2_URL"
+
+# 5. Dereference the open schema URL without any authentication token (once attached to a public dataset)
+curl -s "$SCHEMA_V2_URL" | jq '{"$id", title, required}'
+```
+
+### In the Admin Console (`/admin/my-catalog/schemas`)
+
+<ConsoleScreenshot
+  src="/screenshots/07-schemas.png"
+  title="Hosted Data Schemas Library"
+  route="http://localhost:1200/admin/my-catalog/schemas"
+  caption="Publishing → Data Schemas (/admin/my-catalog/schemas) lists every hosted JSON Schema, its visibility badge, and its latest immutable version."
+/>
+
+<ConsoleScreenshot
+  src="/screenshots/07b-schema-detail.png"
+  title="Schema Version History, SHA-256 Digest & Dataset Usage"
+  route="http://localhost:1200/admin/my-catalog/schemas/..."
+  caption="Clicking a schema displays all immutable versions (v1, v2), its public open URL, SHA-256 content hash, referencing datasets ('Used by'), and an interactive JSON Schema editor."
+/>
+
+<Callout type="tip" title="Referential Integrity Guard (HTTP 409)">
+  DS-Agent prevents deleting a schema version while any dataset or distribution references it (`409 Conflict`). Move the dataset to the newer version with `If-Match` first, then delete the superseded version if desired.
+</Callout>
+
+---
+
+## Step 2: Validate & Import DCAT-AP 3.0.1 Catalogs with SHACL
+
+Already have an open-data portal or CKAN/DCAT-AP feed? DS-Agent embeds **SEMIC's official DCAT-AP 3.0.1 SHACL shapes** and parses **JSON-LD**, **Turtle (`.ttl`)**, **N-Triples (`.nt`)**, and **RDF/XML (`.rdf`)**.
+
+### Via `curl`
+
+```bash
+# 1. Dry-run SHACL validation + import preview (`dryRun=true` makes zero DB changes)
+curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/catalogs/import?dryRun=true&mode=upsert&profile=dcat-ap" \
+  -H "Content-Type: text/turtle" \
+  --data-binary @- <<'EOF' | jq
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+
+<https://data.upm.es/catalog/mobility>
+    a dcat:Catalog ;
+    dct:title "UPM Smart Mobility Catalog"@en ;
+    dct:description "Open urban mobility datasets"@en ;
+    dct:publisher [ a foaf:Agent ; foaf:name "Universidad Politécnica de Madrid" ] ;
+    dcat:dataset <https://data.upm.es/dataset/corridors> .
+
+<https://data.upm.es/dataset/corridors>
+    a dcat:Dataset ;
+    dct:title "Madrid Bus Corridor Speeds"@en ;
+    dct:description "15-minute aggregated corridor speeds"@en .
+EOF
+
+# 2. Execute the live import by switching dryRun=false
+```
+
+### In the Admin Console (`/admin/my-catalog/import`)
+
+<ConsoleScreenshot
+  src="/screenshots/06b-my-catalog-import.png"
+  title="DCAT-AP 3.0.1 & DCAT 3 Importer with Granular SHACL Checks"
+  route="http://localhost:1200/admin/my-catalog/import"
+  caption="My Catalog → Import DCAT (/admin/my-catalog/import) lets you drag-and-drop JSON-LD, Turtle, RDF/XML, or N-Triples files, toggle SHACL shape groups (Base, Recommendations, Deprecated URIs, Ranges, Code lists), validate dry-runs, and upsert resources."
+/>
+
+---
+
+## Step 3: Export Multi-Profile RDF Catalog Projections
+
+Every local catalog can be projected on the fly into three standards profiles (`dsp`, `dcat3`, or `dcat-ap`) and downloaded in any RDF serialization format:
+
+```bash
+export MAIN_CAT_ID=$(curl -s "$PROVIDER_URL/api/v1/catalog-agent/catalogs/main" | jq -r '.["@id"]')
+
+# 1. Preview DCAT-AP 3.0.1 JSON-LD projection (with X-Total-Count / X-Shown-Count headers)
+curl -s "$PROVIDER_URL/api/v1/catalog-agent/catalogs/$MAIN_CAT_ID/profiles/dcat-ap?limit=10" | jq
+
+# 2. Download the catalog as W3C Turtle (text/turtle)
+curl -s "$PROVIDER_URL/api/v1/catalog-agent/catalogs/$MAIN_CAT_ID/profiles/dcat3?format=turtle&download=true"
+```
+
+---
+
+## Next Flow
+
+<Cards>
+  <Card
+    title="Flow 4: Catalog Publishing, ODRL Policies & Connectors"
+    href="/docs/tutorials/publishing"
+    description="Publish datasets and distributions, compose ODRL offers from the policy library, bind HTTP/Kafka connector instances, and run the Catalog Doctor."
+  />
+</Cards>

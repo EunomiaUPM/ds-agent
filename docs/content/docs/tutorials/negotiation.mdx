@@ -1,0 +1,219 @@
+---
+title: "Flow 5: Discovery & Contract Negotiation"
+description: "Discover peer catalogs over DSP 2025-1 and drive ODRL Contract Negotiations to FINALIZED via step-by-step or single-call RPC."
+---
+
+<LevelBadge
+  level="Level 3 · Flow 5 of 7"
+  audience="Data Consumers, Providers & Protocol Integrators"
+  time="10 min hands-on"
+/>
+
+Once the Provider has published a dataset with an ODRL offer and a bound connector (Flow 4) and both peers are onboarded (Flow 1), the Consumer discovers the dataset over the **DSP 2025-1 Catalog Protocol** and negotiates a binding **ODRL Agreement** over the **DSP 2025-1 Contract Negotiation Protocol**.
+
+---
+
+## Step 1: Discover the Provider's DSP Catalog from the Consumer
+
+The Consumer asks its own catalog RPC adapter (`/dsp/current/catalog/rpc/setup-catalog-request`) to query the Provider's DSP Catalog using the GNAP token established during onboarding.
+
+### Via `curl`
+
+```bash
+# 1. Fetch the Provider's full DSP Catalog (bypassing Redis cache with noCache: true)
+export CATALOG_RESP=$(curl -s -X POST "$CONSUMER_URL/dsp/current/catalog/rpc/setup-catalog-request" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n \
+    --arg ctx "$EUNOMIA_CTX" \
+    --arg peer "$PROVIDER_DID" \
+    '{
+      "@context": $ctx,
+      "@type": "RpcCatalogRequestMessage",
+      "associatedAgentPeer": $peer,
+      "noCache": true
+    }')")
+
+# 2. Extract our target Dataset, its first ODRL Offer ID, and the Provider's DSP endpoint
+export DATASET_JSON=$(echo "$CATALOG_RESP" | jq -c --arg ds "$DATASET_ID" '.response.dataset[] | select(.["@id"] == $ds)')
+export POLICY_ID=$(echo "$DATASET_JSON" | jq -r '.hasPolicy[0]["@id"]')
+export PROVIDER_DSP=$(echo "$CATALOG_RESP" | jq -r '.response.service[0].endpointURL')
+
+echo "Discovered Dataset: $DATASET_ID"
+echo "ODRL Offer ID:      $POLICY_ID"
+echo "Provider DSP URL:   $PROVIDER_DSP"
+
+# 3. (Optional) Query a single Dataset's DSP metadata directly
+curl -s -X POST "$CONSUMER_URL/dsp/current/catalog/rpc/setup-dataset-request" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n \
+    --arg ctx "$EUNOMIA_CTX" \
+    --arg peer "$PROVIDER_DID" \
+    --arg ds "$DATASET_ID" \
+    '{
+      "@context": $ctx,
+      "@type": "RpcDatasetRequestMessage",
+      "associatedAgentPeer": $peer,
+      "dataset": $ds
+    }')" | jq
+```
+
+### In the Admin Console (`/admin/catalog`)
+
+<ConsoleScreenshot
+  src="/screenshots/10-catalog-browser.png"
+  title="Catalog Browser — Federated & Peer Dataspace Discovery"
+  route="http://localhost:1200/admin/catalog"
+  caption="Dataspace → Catalog Browser (/admin/catalog) lets operators browse datasets across every connected dataspace peer and launch contract negotiations in one click."
+/>
+
+---
+
+## Step 2: Drive DSP 2025-1 Contract Negotiation to `FINALIZED`
+
+<FlowDiagram variant="dsp-negotiation" />
+
+DS-Agent supports **two ways** to execute a DSP Contract Negotiation:
+
+- **Canonical Step-by-Step Control (`setup-*` RPC endpoints):** Gives external orchestrators, human approval workflows, and counter-offer loops explicit control over every DSP state transition.
+- **Automated Single-Call BFF Flow (`/dsp/current/negotiations/rpc/request`):** Drives the full state machine automatically when auto-approval policies apply.
+
+<Tabs items={["Canonical Step-by-Step DSP Flow", "Single-Call Automated Flow"]}>
+  <Tab value="Canonical Step-by-Step DSP Flow">
+    ```bash
+    export OFFER_OBJ=$(jq -n --arg pid "$POLICY_ID" --arg target "$DATASET_ID" \
+      '{"@id": $pid, "target": $target, "@type": "Offer", "permission": [{"action": "use"}]}')
+
+    # 1. Consumer -> Provider: ContractRequestMessage (INITIAL -> REQUESTED)
+    export INIT_RESP=$(curl -s -X POST "$CONSUMER_URL/dsp/current/negotiations/rpc/setup-request-init" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n \
+        --arg ctx "$EUNOMIA_CTX" \
+        --arg peer "$PROVIDER_DID" \
+        --arg pdsp "$PROVIDER_DSP" \
+        --arg cb "http://127.0.0.1:1100/dsp/current" \
+        --argjson offer "$OFFER_OBJ" \
+        '{
+          "@context": $ctx,
+          "@type": "RpcNegotiationRequestInitMessage",
+          "associatedAgentPeer": $peer,
+          "providerAddress": $pdsp,
+          "callbackAddress": $cb,
+          "offer": $offer
+        }')")
+
+    export CONSUMER_CN_ID=$(echo "$INIT_RESP" | jq -r '.negotiationAgentModel.id')
+    export CONSUMER_PID=$(echo "$INIT_RESP" | jq -r '.negotiationAgentModel.correlation.identifiers.consumerPid')
+
+    # Locate the correlated Provider negotiation process ID
+    export PROVIDER_CN_ID=$(curl -s "$PROVIDER_URL/api/v1/negotiation-agent/negotiation-processes" \
+      | jq -r --arg cpid "$CONSUMER_PID" '.items[] | select(.correlation.identifiers.consumerPid == $cpid) | .id')
+
+    # 2. Provider -> Consumer: ContractOfferMessage (REQUESTED -> OFFERED)
+    curl -s -X POST "$PROVIDER_URL/dsp/current/negotiations/rpc/setup-offer" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$PROVIDER_CN_ID" --argjson offer "$OFFER_OBJ" \
+        '{"@context": $ctx, "@type": "RpcNegotiationOfferMessage", "@id": $id, "offer": $offer}')" | jq '.negotiationAgentModel.state'
+
+    # 3. Consumer -> Provider: ContractNegotiationEventMessage ACCEPTED (OFFERED -> ACCEPTED)
+    curl -s -X POST "$CONSUMER_URL/dsp/current/negotiations/rpc/setup-acceptance" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$CONSUMER_CN_ID" \
+        '{"@context": $ctx, "@type": "RpcNegotiationAcceptanceMessage", "@id": $id}')" | jq '.negotiationAgentModel.state'
+
+    # 4. Provider -> Consumer: ContractAgreementMessage (ACCEPTED -> AGREED)
+    curl -s -X POST "$PROVIDER_URL/dsp/current/negotiations/rpc/setup-agreement" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$PROVIDER_CN_ID" \
+        '{"@context": $ctx, "@type": "RpcNegotiationAgreementMessage", "@id": $id}')" | jq '.negotiationAgentModel.state'
+
+    # 5. Consumer -> Provider: ContractAgreementVerificationMessage (AGREED -> VERIFIED)
+    curl -s -X POST "$CONSUMER_URL/dsp/current/negotiations/rpc/setup-verification" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$CONSUMER_CN_ID" \
+        '{"@context": $ctx, "@type": "RpcNegotiationVerificationMessage", "@id": $id}')" | jq '.negotiationAgentModel.state'
+
+    # 6. Provider -> Consumer: ContractNegotiationEventMessage FINALIZED (VERIFIED -> FINALIZED)
+    curl -s -X POST "$PROVIDER_URL/dsp/current/negotiations/rpc/setup-finalization" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n --arg ctx "$EUNOMIA_CTX" --arg id "$PROVIDER_CN_ID" \
+        '{"@context": $ctx, "@type": "RpcNegotiationFinalizationMessage", "@id": $id}')" | jq '.negotiationAgentModel.state'
+    ```
+  </Tab>
+
+  <Tab value="Single-Call Automated Flow">
+    ```bash
+    # Initiates negotiation and automatically progresses through agreement & finalization
+    curl -s -X POST "$CONSUMER_URL/dsp/current/negotiations/rpc/request" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n \
+        --arg ctx "$EUNOMIA_CTX" \
+        --arg peer "$PROVIDER_DID" \
+        --arg pdsp "$PROVIDER_DSP" \
+        --arg cb "http://127.0.0.1:1100/dsp/current" \
+        --arg pid "$POLICY_ID" \
+        --arg target "$DATASET_ID" \
+        '{
+          "@context": $ctx,
+          "@type": "RpcNegotiationRequestInitMessage",
+          "associatedAgentPeer": $peer,
+          "providerAddress": $pdsp,
+          "callbackAddress": $cb,
+          "offer": {
+            "@id": $pid,
+            "target": $target,
+            "@type": "Offer",
+            "permission": [{"action": "use"}]
+          }
+        }')" | jq
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Step 3: Inspect Message History & Extract the Signed `agreementId`
+
+Once `FINALIZED`, both Consumer and Provider hold an identical ODRL `Agreement` record whose `id` unlocks data transfers in Flow 6.
+
+### Via `curl`
+
+```bash
+# 1. Inspect the full DSP message audit trail for this negotiation
+curl -s "$PROVIDER_URL/api/v1/negotiation-agent/negotiation-messages/process/$PROVIDER_CN_ID" | jq
+
+# 2. Extract the finalized ODRL Agreement ID
+export AGREEMENT_ID=$(curl -s "$PROVIDER_URL/api/v1/negotiation-agent/agreements/process/$PROVIDER_CN_ID" \
+  | jq -r '.items[0].id')
+echo "Finalized Agreement ID: $AGREEMENT_ID"
+
+# 3. Inspect the full Agreement content
+curl -s "$PROVIDER_URL/api/v1/negotiation-agent/agreements/$AGREEMENT_ID" | jq
+```
+
+### In the Admin Console (`/admin/contract-negotiation` & `/admin/agreements`)
+
+<ConsoleScreenshot
+  src="/screenshots/11-negotiations.png"
+  title="Contract Negotiations — Business & Standard DSP Views"
+  route="http://localhost:1200/admin/contract-negotiation"
+  caption="Contracts → Negotiations (/admin/contract-negotiation) lets operators toggle between Business and Standard DSP protocol modes, filter by state or role (Consumer / Provider), and advance or terminate pending offers."
+/>
+
+<ConsoleScreenshot
+  src="/screenshots/12-agreements.png"
+  title="Finalized ODRL Contract Agreements"
+  route="http://localhost:1200/admin/agreements"
+  caption="Contracts → Agreements (/admin/agreements) lists every finalized ODRL contract agreement, its counterparty DID, target dataset, and a one-click button to request a transfer process."
+/>
+
+---
+
+## Next Flow
+
+<Cards>
+  <Card
+    title="Flow 6: Data Transfers — HTTP PULL, HTTP PUSH & Kafka Relay"
+    href="/docs/tutorials/transfers"
+    description="Use your finalized Agreement ID to execute capability-gated HTTP Pulls, HTTP Push webhooks, and supervised Kafka relays."
+  />
+</Cards>

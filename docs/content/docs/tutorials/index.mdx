@@ -1,0 +1,87 @@
+---
+title: "End-to-End Usage Tutorials"
+description: "Complete flow-by-flow handbook for Eunomia DS-Agent with copy-pasteable cURL commands and live Admin Console screenshots."
+---
+
+<LevelBadge
+  level="Level 3 · Practical Flow-by-Flow Handbook"
+  audience="Developers, Data Engineers & Operators"
+  time="Overview + 7 Complete Flows"
+/>
+
+Welcome to the hands-on usage guide for **Eunomia DS-Agent**. Every operational capability of the agent can be driven both **programmatically via REST / JSON-LD (`curl`)** and **visually through the embedded Admin Console (`http://localhost:1200/admin/`)**.
+
+Each tutorial in this section walks through one complete workflow end-to-end, pairing **verified `curl` commands** with **real screenshots captured from `http://localhost:1200/admin/`**.
+
+<ConsoleScreenshot
+  src="/screenshots/01-overview.png"
+  title="Admin Console Overview — Navigation & Activity Dashboard"
+  route="http://localhost:1200/admin/"
+  caption="The Admin Console sidebar groups every workflow into four operational areas: Dataspace (peer discovery & SSI), Contracts (negotiations, agreements & transfers), Publishing (local catalog, schemas, policies & connectors), and Agent (wallet, keystore & events)."
+/>
+
+---
+
+## Environment Variables & Conventions Used Across All Flows
+
+Before running the `curl` snippets in the following chapters, export your local participant URLs and JSON-LD `@context` constants in your shell:
+
+```bash
+export PROVIDER_URL="http://localhost:1200"
+export CONSUMER_URL="http://localhost:1100"
+export AUTHORITY_URL="http://localhost:1500"   # Heimdall Trust Authority (when running 3-node SSI)
+
+# Standard Eunomia & W3C JSON-LD contexts
+export EUNOMIA_CTX="https://w3id.org/eunomia/v1/context.jsonld"
+export CATALOG_CTX="https://w3id.org/eunomia/v1/catalog-context.jsonld"
+export CONNECTOR_CTX="https://w3id.org/eunomia/v1/connector-context.jsonld"
+export KEYSTORE_CTX="https://w3id.org/eunomia/v1/keystore-context.jsonld"
+export ODRL_CTX="http://www.w3.org/ns/odrl.jsonld"
+```
+
+### Authentication Header (`static` vs. Keycloak OIDC)
+
+<Tabs items={["Local Static Profile (mini / dev / examples)", "Keycloak OIDC Profile (prod)"]}>
+  <Tab value="Local Static Profile (mini / dev / examples)">
+    In local evaluation stacks (`static` identity mode), **no `Authorization` header is needed** on Management API (`/api/v1/...`) or RPC (`/dsp/current/.../rpc/...`) calls—requests execute automatically as the root `system` user (`/admin`).
+  </Tab>
+
+  <Tab value="Keycloak OIDC Profile (prod)">
+    When running behind **Keycloak** (`oauth.provider: keycloak`), acquire a service-account or user OIDC token and pass `-H "Authorization: Bearer $EUNOMIA_TOKEN"` on Management and RPC calls:
+
+    ```bash
+    export EUNOMIA_TOKEN=$(curl -s -X POST \
+      "$KEYCLOAK_URL/realms/provider/protocol/openid-connect/token" \
+      -d "grant_type=client_credentials" \
+      -d "client_id=cli" \
+      -d "client_secret=$CLI_SECRET" | jq -r '.access_token')
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## All 7 Flows at a Glance
+
+| Flow | Tutorial | Key Endpoints & UI Route |
+| :--- | :--- | :--- |
+| **Flow 1** | **[Identity, Wallet & Peer Onboarding](/docs/tutorials/onboarding)** | `/api/v1/wallet/*`, `/.well-known/did.json`, `/api/v1/gaia/generate`, `/api/v1/vc-request/*`, `/api/v1/mates/*`, `/api/v1/peer-connection/*` · UI: `/admin/wallet`, `/admin/authority`, `/admin/participants`, `/admin/connections` |
+| **Flow 2** | **[Keystore: Parameters, Secrets & Live Config](/docs/tutorials/keystore)** | `/api/v1/keystore/parameters`, `/api/v1/keystore/secrets`, `/api/v1/keystore/config`, `/api/v1/keystore/live`, `/api/v1/keystore/identity/certificate` · UI: `/admin/keystore/*` |
+| **Flow 3** | **[Data Schemas & DCAT-AP Import/Export](/docs/tutorials/schemas-and-dcat)** | `/api/v1/catalog-agent/schemas/*`, `/open/schemas/*`, `/catalogs/import`, `/catalogs/{id}/profiles/{dsp\|dcat3\|dcat-ap}` · UI: `/admin/my-catalog/schemas`, `/admin/my-catalog/import` |
+| **Flow 4** | **[Catalog Publishing, ODRL Policies & Connectors](/docs/tutorials/publishing)** | `/api/v1/catalog-agent/datasets`, `/distributions`, `/policy-templates/*`, `/odrl-policies/*`, `/api/v1/connector/templates`, `/instances` · UI: `/admin/my-catalog`, `/policies`, `/connectors` |
+| **Flow 5** | **[Peer Discovery & Contract Negotiation](/docs/tutorials/negotiation)** | `/dsp/current/catalog/rpc/*`, `/dsp/current/negotiations/rpc/*`, `/api/v1/negotiation-agent/*` · UI: `/admin/catalog`, `/admin/contract-negotiation`, `/admin/agreements` |
+| **Flow 6** | **[Transfers: HTTP PULL, HTTP PUSH & Kafka Relay](/docs/tutorials/transfers)** | `/dsp/current/transfers/rpc/*`, `/bff-rpc/setup-request`, `/dataplane/proxy/{id}`, `/api/v1/transfer-agent/*` · UI: `/admin/transfer-process` |
+| **Flow 7** | **[Live Event Stream, Webhooks & DLQ](/docs/tutorials/events)** | `/api/v1/events`, `/api/v1/events/stream`, `/api/v1/events/subscriptions`, `/api/v1/events/dlq/*` · UI: `/admin/events/*` |
+
+<Cards>
+  <Card
+    title="Start with Flow 1: Identity & Onboarding"
+    href="/docs/tutorials/onboarding"
+    description="Link Fafnir wallets, obtain Verifiable Credentials from Heimdall or Gaia-X, and establish mutual GNAP + OID4VP peer connections."
+  />
+  <Card
+    title="Prefer Interactive Python?"
+    href="/docs/jupyter-tutorials"
+    description="Run all of these workflows interactively inside the 10 JupyterLab notebooks in static/tutorial/."
+  />
+</Cards>

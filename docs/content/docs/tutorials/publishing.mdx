@@ -1,0 +1,320 @@
+---
+title: "Flow 4: Catalog, ODRL & Connectors"
+description: "Publish DCAT 3 datasets and distributions, compose ODRL offers from templates, register HTTP & Kafka connector blueprints, and verify readiness with the Catalog Doctor."
+---
+
+<LevelBadge
+  level="Level 3 · Flow 4 of 7"
+  audience="Data Providers & Connector Engineers"
+  time="12 min hands-on"
+/>
+
+For a dataset to become discoverable, negotiable, and transferable over the Dataspace Protocol, a Provider wires together **three pieces**:
+
+1. **DCAT 3 Metadata:** A `Dataset` inside the Provider's `Catalog` with at least one `Distribution` (`format: "http+pull"` or `format: "http+push"`) pointing to a `DataService`.
+2. **ODRL Offer:** At least one W3C ODRL `Offer` attached to the dataset defining permitted actions, duties, and constraints.
+3. **Bound Connector Instance:** A `ConnectorInstance` linking the `Distribution` to the Provider's private HTTP API, webhook emitter, or Kafka topic.
+
+---
+
+## Step 1: Create a DCAT 3 Dataset & Distribution
+
+At boot, DS-Agent seeds a default main `Catalog` and `DataService`. Fetch their `@id`s and publish your dataset and distribution in JSON-LD (`https://w3id.org/eunomia/v1/catalog-context.jsonld`).
+
+### Via `curl`
+
+```bash
+# 1. Retrieve the Provider's main Catalog and DataService IDs
+export MAIN_CATALOG_ID=$(curl -s "$PROVIDER_URL/api/v1/catalog-agent/catalogs/main" | jq -r '.["@id"]')
+export MAIN_SERVICE_ID=$(curl -s "$PROVIDER_URL/api/v1/catalog-agent/data-services/main" | jq -r '.["@id"]')
+
+# 2. Create a DCAT 3 Dataset (optionally linking the hosted JSON Schema URL from Flow 3)
+export DATASET_ID=$(curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/datasets" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n \
+    --arg ctx "$CATALOG_CTX" \
+    --arg cat "$MAIN_CATALOG_ID" \
+    --arg schema "${SCHEMA_V2_URL:-https://geojson.org/schema/FeatureCollection.json}" \
+    '{
+      "@context": $ctx,
+      "@type": "Dataset",
+      "title": { "en": "EDACCIT Transport & Climate Stations" },
+      "description": { "en": "Real-time weather, PM2.5 air quality, and urban corridor telemetry" },
+      "keyword": ["arcgis", "weather", "air-quality", "mobility"],
+      "schema": $schema,
+      "inCatalog": $cat
+    }')" | jq -r '.["@id"]')
+echo "Dataset ID: $DATASET_ID"
+
+# 3. Attach an http+pull Distribution (use "http+push" for webhook/Kafka push distributions)
+export DISTRIBUTION_ID=$(curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/distributions" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n \
+    --arg ctx "$CATALOG_CTX" \
+    --arg svc "$MAIN_SERVICE_ID" \
+    --arg ds "$DATASET_ID" \
+    '{
+      "@context": $ctx,
+      "@type": "Distribution",
+      "title": { "en": "ArcGIS GeoJSON Pull Feed" },
+      "accessService": [$svc],
+      "ofDataset": $ds,
+      "format": "http+pull"
+    }')" | jq -r '.["@id"]')
+echo "Distribution ID: $DISTRIBUTION_ID"
+```
+
+### In the Admin Console (`/admin/my-catalog`)
+
+<ConsoleScreenshot
+  src="/screenshots/06-my-catalog.png"
+  title="My Catalog — Published DCAT 3 Datasets"
+  route="http://localhost:1200/admin/my-catalog"
+  caption="Publishing → My Catalog (/admin/my-catalog) shows your published datasets, keywords, policy counts, distribution badges, and DSP endpoint URL."
+/>
+
+<ConsoleScreenshot
+  src="/screenshots/06c-dataset-detail.png"
+  title="Dataset Detail — Policies, Distributions, Schema & Conformance"
+  route="http://localhost:1200/admin/catalog/.../dataset/..."
+  caption="Clicking any dataset opens its full detail view with tabs for Details, Access policies, Distributions, Conformance (Catalog Doctor), and raw JSON-LD Metadata."
+/>
+
+---
+
+## Step 2: Compose & Attach W3C ODRL Access Policies
+
+DS-Agent seeds a rich **Policy Library** from `static/policy_templates` (`use`, `spatial`, `research-30-days`, `purpose`, `participant-allowlist`, `no-redistribution`, `members-only`, `max-transfers`, `expires-at`, `expires-after`). You can attach a raw ODRL `Offer`, instantiate a single template, or **compose** multiple templates into one offer.
+
+### Via `curl`
+
+```bash
+# 1. Browse seeded policy templates
+curl -s "$PROVIDER_URL/api/v1/catalog-agent/policy-templates" | jq
+
+# 2. Attach an ODRL Offer granting `use` permission to the dataset
+curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n \
+    --arg ctx "$ODRL_CTX" \
+    --arg ds "$DATASET_ID" \
+    '{
+      "odrlOffer": {
+        "@context": $ctx,
+        "@type": "Offer",
+        "permission": [
+          {
+            "action": "use",
+            "constraint": []
+          }
+        ]
+      },
+      "entityId": $ds,
+      "entityType": "Dataset",
+      "description": "Operational & research mobility use"
+    }')" | jq
+
+# 3. List all ODRL offers attached to the dataset
+curl -s "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies/entity/$DATASET_ID" | jq
+```
+
+### In the Admin Console (`/admin/my-catalog/policies`)
+
+<ConsoleScreenshot
+  src="/screenshots/08-policies.png"
+  title="ODRL Policy Library & Composable Rule/Constraint Templates"
+  route="http://localhost:1200/admin/my-catalog/policies"
+  caption="Publishing → Policy Library (/admin/my-catalog/policies) displays reusable ODRL policies, rules, and constraints along with the control points where each rule is enforced (Negotiation, Transfer, Dataplane, Validity, Duties)."
+/>
+
+---
+
+## Step 3: Register Connector Templates & Bind Connector Instances
+
+A **`ConnectorTemplate`** is a reusable blueprint declaring **how** DS-Agent talks to an upstream back end (`HTTP` or `KAFKA`, `PULL` or `PUSH`, authentication strategy, and typed parameters). A **`ConnectorInstance`** binds a concrete template version + parameter values to a specific `Distribution`.
+
+### Runtime Placeholders Supported by the Connector Engine
+
+| Placeholder | Resolved At | Behavior |
+| :--- | :--- | :--- |
+| `{{__PARAM_NAME__}}` | Instance binding | Substitutes a typed parameter (`STRING`, `VEC<STRING>`, `MAP<STRING,STRING>`, etc.) from `ConnectorInstance.parameters`. |
+| `{{__RUNTIME_SECRET_{/path/key}__}}` | Transfer runtime | Reads a write-only secret from Vault (`keystore`) inside the Provider proxy—**never exposed to the Consumer**. |
+| `{{__RUNTIME_INGRESS__}}` | `PUSH` start | Expands to `/dataplane/proxy/{providerDpId}?ingress_token=<256-bit-token>` for authenticating upstream webhook callbacks. |
+| `{{__RUNTIME_JSON_{.json.path}__}}` | `PUSH` unsubscribe | Extracts a field (such as `.subscription.id`) from the upstream `subscribe` JSON response so `unsubscribe` can `DELETE` it automatically on transfer termination. |
+
+### Via `curl` (All 3 Connector Patterns)
+
+<Tabs items={["1. HTTP PULL (API Key)", "2. HTTP PUSH (Webhook Lifecycle)", "3. KAFKA PUSH (Supervised Relay)"]}>
+  <Tab value="1. HTTP PULL (API Key)">
+    ```bash
+    # Register an HTTP PULL template injecting /edaccit/arcgis-token in the query string
+    curl -s -X POST "$PROVIDER_URL/api/v1/connector/templates" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "@context": "https://w3id.org/eunomia/v1/connector-context.jsonld",
+        "@type": "ConnectorTemplate",
+        "name": "edaccit-arcgis-pull",
+        "version": "1.0.0",
+        "description": "ArcGIS FeatureServer REST connector with query-parameter API key from keystore",
+        "authentication": {
+          "type": "API_KEY",
+          "key": "token",
+          "location": "QUERY",
+          "value": {
+            "type": "PLAIN",
+            "content": "{{__RUNTIME_SECRET_{/edaccit/arcgis-token}__}}"
+          }
+        },
+        "interaction": {
+          "mode": "PULL",
+          "lifetime": "INFINITE",
+          "dataAccess": {
+            "protocol": "HTTP",
+            "urlTemplate": "{{__ARCGIS_LAYER_URL__}}",
+            "method": ["GET"],
+            "headers": {},
+            "bodyTemplate": ""
+          }
+        },
+        "parameters": [
+          {
+            "paramType": "STRING",
+            "name": "ARCGIS_LAYER_URL",
+            "title": "ArcGIS FeatureServer Query Endpoint",
+            "required": true
+          }
+        ]
+      }' | jq
+
+    # Bind a ConnectorInstance to our http+pull Distribution
+    export INSTANCE_ID=$(curl -s -X POST "$PROVIDER_URL/api/v1/connector/instances" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -n \
+        --arg dist "$DISTRIBUTION_ID" \
+        '{
+          "@context": "https://w3id.org/eunomia/v1/connector-context.jsonld",
+          "@type": "ConnectorInstance",
+          "templateName": "edaccit-arcgis-pull",
+          "templateVersion": "1.0.0",
+          "distributionId": $dist,
+          "parameters": {
+            "ARCGIS_LAYER_URL": "http://mock-backend:8080/arcgis/rest/services/edaccit/FeatureServer/0/query"
+          }
+        }')" | jq -r '.id')
+    echo "Bound ConnectorInstance: $INSTANCE_ID"
+    ```
+  </Tab>
+
+  <Tab value="2. HTTP PUSH (Webhook Lifecycle)">
+    ```bash
+    # Register an HTTP PUSH template with automatic subscribe & JSON-extracted unsubscribe
+    curl -s -X POST "$PROVIDER_URL/api/v1/connector/templates" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "@context": "https://w3id.org/eunomia/v1/connector-context.jsonld",
+        "@type": "ConnectorTemplate",
+        "name": "ecostars-webhook-push",
+        "version": "1.0.0",
+        "description": "Event-driven ESG webhook subscription with automatic JSON-path unsubscription",
+        "authentication": {
+          "type": "BEARER_TOKEN",
+          "token": {
+            "type": "PLAIN",
+            "content": "{{__RUNTIME_SECRET_{/ecostars/webhook-token}__}}"
+          }
+        },
+        "interaction": {
+          "mode": "PUSH",
+          "subscribe": {
+            "protocol": "HTTP",
+            "urlTemplate": "{{__WEBHOOK_BASE_URL__}}",
+            "method": ["POST"],
+            "headers": { "Content-Type": "application/json" },
+            "bodyTemplate": "{\"callbackUrl\":\"http://provider:1200{{__RUNTIME_INGRESS__}}\",\"topic\":\"{{__ESG_TOPIC__}}\"}"
+          },
+          "unsubscribe": {
+            "protocol": "HTTP",
+            "urlTemplate": "{{__WEBHOOK_BASE_URL__}}/{{__RUNTIME_JSON_{.subscription.id}__}}",
+            "method": ["DELETE"],
+            "headers": {},
+            "bodyTemplate": ""
+          }
+        },
+        "parameters": [
+          { "paramType": "STRING", "name": "WEBHOOK_BASE_URL", "title": "Upstream Webhook Endpoint", "required": true },
+          { "paramType": "STRING", "name": "ESG_TOPIC", "title": "Subscribed ESG Topic", "required": true }
+        ]
+      }' | jq
+    ```
+  </Tab>
+
+  <Tab value="3. KAFKA PUSH (Supervised Relay)">
+    ```bash
+    # Register a KAFKA PUSH template spawning a supervised KafkaRelayWorker on transfer start
+    curl -s -X POST "$PROVIDER_URL/api/v1/connector/templates" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "@context": "https://w3id.org/eunomia/v1/connector-context.jsonld",
+        "@type": "ConnectorTemplate",
+        "name": "kafka-telemetry-push",
+        "version": "1.0.0",
+        "description": "Supervised Kafka consumer relay delivering topic records to the consumer DataAddress sink",
+        "authentication": { "type": "NO_AUTH" },
+        "interaction": {
+          "mode": "PUSH",
+          "lifetime": "INFINITE",
+          "maxRetries": 3,
+          "subscribe": {
+            "protocol": "KAFKA",
+            "brokers": "{{__KAFKA_BROKERS__}}",
+            "topic": "{{__KAFKA_TOPIC__}}",
+            "securityProtocol": "PLAINTEXT",
+            "autoOffsetReset": "EARLIEST"
+          }
+        },
+        "parameters": [
+          { "paramType": "VEC<STRING>", "name": "KAFKA_BROKERS", "title": "Kafka Bootstrap Brokers", "required": true },
+          { "paramType": "STRING", "name": "KAFKA_TOPIC", "title": "Source Kafka Topic", "required": true }
+        ]
+      }' | jq
+    ```
+  </Tab>
+</Tabs>
+
+### In the Admin Console (`/admin/my-catalog/connectors`)
+
+<ConsoleScreenshot
+  src="/screenshots/09-connectors.png"
+  title="Connector Templates Registry (HTTP Pull, HTTP Push & Kafka Push)"
+  route="http://localhost:1200/admin/my-catalog/connectors"
+  caption="Publishing → Connector Templates (/admin/my-catalog/connectors) filters registered blueprints by interaction mode (PULL / PUSH) and transport protocol (HTTP / KAFKA)."
+/>
+
+<ConsoleScreenshot
+  src="/screenshots/09b-connector-detail.png"
+  title="Connector Template Specification & Vault Runtime Secret Bindings"
+  route="http://localhost:1200/admin/my-catalog/connectors/edaccit-arcgis-pull"
+  caption="Inspecting a connector template reveals its interaction lifetime, retry budget, parameterized endpoint, authentication strategy, and Vault {{__RUNTIME_SECRET__}} bindings."
+/>
+
+---
+
+## Step 4: Verify Publication Readiness with the Catalog Doctor
+
+Before telling partners to discover your dataset, ask the **Catalog Doctor** (`?deep=true`) to verify DSP readiness (bound connector instance, valid ODRL offer, reachable data service) alongside DCAT 3 and DCAT-AP 3.0.1 conformance:
+
+```bash
+curl -s "$PROVIDER_URL/api/v1/catalog-agent/datasets/$DATASET_ID/doctor?deep=true" | jq
+```
+
+---
+
+## Next Flow
+
+<Cards>
+  <Card
+    title="Flow 5: Peer Catalog Discovery & Contract Negotiation"
+    href="/docs/tutorials/negotiation"
+    description="Query the Provider's live DSP catalog from the Consumer and drive an ODRL Contract Negotiation to FINALIZED."
+  />
+</Cards>

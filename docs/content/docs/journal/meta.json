@@ -1,0 +1,5 @@
+{
+  "title": "Architecture Journal (ADRs)",
+  "defaultOpen": false,
+  "pages": ["journal", "..."]
+}

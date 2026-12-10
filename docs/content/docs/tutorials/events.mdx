@@ -1,0 +1,111 @@
+---
+title: "Flow 7: Live Events, Webhooks & DLQ"
+description: "Consume DS-Agent's transactional outbox event bus over REST, real-time Server-Sent Events (SSE), and HMAC-signed webhooks with Dead Letter Queue replay."
+---
+
+<LevelBadge
+  level="Level 3 · Flow 7 of 7"
+  audience="Backend Integrators, Auditors & SREs"
+  time="8 min hands-on"
+/>
+
+Every state mutation across DS-Agent—creating a dataset, updating a policy, receiving a contract offer, starting or suspending a transfer, rotating a secret—emits a v2.0 **`EventEnvelope`** through `ymir-events`'s **transactional outbox**.
+
+Each envelope includes:
+- Topic (`policies:created`, `datasets:updated`, `negotiations:finalized`, `transfers:started`, ...)
+- Category (`AuditLifecycle`, `UsageControl`, `Attestation`, `DataAccess`, `ResourceChange`, `Security`, `Diagnostic`)
+- Actor & Subject entity references
+- SHA-256 `integrity.payload_digest` & canonicalization metadata
+- W3C OpenTelemetry `correlation.trace_context` (`traceparent`) and `flow_refs`
+
+---
+
+## Step 1: Query Domain Events & Manage Unread State
+
+### Via `curl`
+
+```bash
+# 1. List recent domain events (newest first)
+curl -s "$PROVIDER_URL/api/v1/events?limit=10" | jq
+
+# 2. Check unread event count (drives the notification badge in the Admin Console top bar)
+curl -s "$PROVIDER_URL/api/v1/events/unread-count" | jq
+
+# 3. Mark a single event read, or mark all visible events read
+curl -s -X POST "$PROVIDER_URL/api/v1/events/read-all" | jq
+```
+
+### In the Admin Console (`/admin/events/feed`)
+
+<ConsoleScreenshot
+  src="/screenshots/15-events-feed.png"
+  title="Events Feed — Multi-Area Transactional Outbox Stream"
+  route="http://localhost:1200/admin/events/feed"
+  caption="Agent → Events → Feed (/admin/events/feed) streams live domain events in real time with filters by Area (Catalog, Policy, Connector, Negotiation, Transfer, Keystore), Read/Unread state, and Time period."
+/>
+
+---
+
+## Step 2: Stream Real-Time Events Over Server-Sent Events (SSE)
+
+External services or CLI monitors can subscribe to `/api/v1/events/stream` with an optional wildcard `topic_pattern` (e.g. `transfers:*`, `negotiations:*`, or `*`). The stream sends one JSON `EventEnvelope` per `data:` frame and a keep-alive heartbeat every 15 seconds:
+
+```bash
+# Open a live SSE stream filtered to transfer lifecycle events:
+curl -N "$PROVIDER_URL/api/v1/events/stream?topic_pattern=transfers:*"
+```
+
+---
+
+## Step 3: Subscribe HMAC-Signed Webhooks & Replay Dead Letters
+
+For durable server-to-server integration (ERP triggers, audit lakes, Slack/PagerDuty bridges, billing engines), register a **Webhook Subscription**. When `secret` is provided, DS-Agent signs every outbound HTTP `POST` payload with **HMAC-SHA256** and retries transient failures up to `retry_limit` with exponential backoff before moving exhausted deliveries into the **Dead Letter Queue (DLQ)**.
+
+### Via `curl`
+
+```bash
+# 1. Register an HMAC-signed webhook subscription for all transfer events
+export SUB_ID=$(curl -s -X POST "$PROVIDER_URL/api/v1/events/subscriptions" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "topic_pattern": "transfers:*",
+    "callback_address": "https://ops.acme-mobility.example.eu/webhooks/dsp-transfers",
+    "secret": "whsec_eunomia_prod_signing_secret",
+    "retry_limit": 5,
+    "visibility": "Private"
+  }' | jq -r '.id')
+echo "Created Webhook Subscription: $SUB_ID"
+
+# 2. List all configured webhook subscriptions
+curl -s "$PROVIDER_URL/api/v1/events/subscriptions" | jq
+
+# 3. Inspect Dead Letter Queue (failed deliveries after retry_limit attempts)
+curl -s "$PROVIDER_URL/api/v1/events/dlq" | jq
+
+# 4. Replay a single DLQ entry once the downstream webhook receiver is healthy again (or replay all)
+# curl -s -X POST "$PROVIDER_URL/api/v1/events/dlq/$DLQ_ID/replay" | jq
+curl -s -X POST "$PROVIDER_URL/api/v1/events/dlq/replay-all" | jq
+```
+
+### In the Admin Console (`/admin/events/subscriptions`)
+
+<ConsoleScreenshot
+  src="/screenshots/15b-events-webhooks.png"
+  title="HMAC-Signed Webhook Subscriptions & Retry Policies"
+  route="http://localhost:1200/admin/events/subscriptions"
+  caption="Agent → Events → Webhook subscriptions (/admin/events/subscriptions) displays active topic patterns, callback URLs, HMAC signature badges, delivery envelope format, and configured retry limits alongside the Dead letters tab."
+/>
+
+---
+
+## Next Level: Interactive JupyterLab Notebooks
+
+You have completed all 7 operational flows! Want to run and modify these exact workflows inside interactive Python cells?
+
+<Cards>
+  <Card
+    title="Level 4: Launch Interactive JupyterLab Tutorials"
+    href="/docs/jupyter-tutorials"
+    description="Start the 10 executable Jupyter notebooks in static/tutorial/ covering SSI, DCAT-AP SHACL, JSON Schemas, negotiations, and Pull/Push proxies."
+  />
+</Cards>

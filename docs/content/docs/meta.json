@@ -1,0 +1,22 @@
+{
+  "title": "DS-Agent Documentation",
+  "pages": [
+    "---Level 1 · Concepts & Ecosystem---",
+    "index",
+    "requirements",
+    "ecosystem",
+    "---Level 2 · Deploy, Config & Ops---",
+    "deployment",
+    "configuration",
+    "observability",
+    "dev-environment",
+    "---Level 3 · Usage Tutorials (cURL & UI)---",
+    "tutorials",
+    "---Level 4 · Interactive Notebooks---",
+    "jupyter-tutorials",
+    "---API Reference & Engineering---",
+    "api-reference",
+    "journal",
+    "legacy"
+  ]
+}

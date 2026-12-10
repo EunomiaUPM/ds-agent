@@ -1,206 +1,131 @@
 ---
-title: "Development environment"
-description: "Eunomia DS-Agent environment for developers and testers"
+title: "Contributor & Testing Workflow"
+description: "Workspace layout, hexagonal conventions, unit/integration testing, OpenAPI generation, and Eclipse DSP TCK conformance verification."
 ---
 
+<LevelBadge
+  level="Level 2 · Engineering & Conformance"
+  audience="Rust & React Contributors"
+  time="7 min read"
+/>
 
-## Eunomia DS-Agent Protocol: Local Development Deployment Guide
-
-This document outlines the architecture, prerequisites, and steps required to deploy the Eunomia DS-Agent Protocol development environment. The setup utilizes Docker Compose for infrastructure persistence (Databases, Vault, Redis) and local Rust execution for the application logic.
-
-## 1. Architecture Overview
-
-The environment is isolated into three distinct logical stacks to simulate a real-world decentralized network.
-
-### A. Provider Stack
-
-* **Database:** PostgreSQL (Port `1400`).
-* **Cache:** Redis (Port `6379`).
-* **Secrets Manager:** HashiCorp Vault (Port `8201`).
-* **Auto-Configuration:** Automates key generation and Vault unsealing.
-
-### B. Consumer Stack
-
-* **Database:** PostgreSQL (Port `1300`).
-* **Cache:** Redis (Port `6380`).
-* **Secrets Manager:** HashiCorp Vault (Port `8202`).
-
-### C. Infrastructure & Authority
-
-* **Identity Management:** Keycloak (Port `2000`).
-* **Authority Service:** Eunomia DS-Agent Authority node (Port `1500`).
-* **SSI Layer:** Walt.id Identity Suite (External Dependency).
+This guide covers the day-to-day engineering workflow when contributing to DS-Agent's Rust crates (`crates/*`), the embedded React Admin Console (`gui/*`), OpenAPI specifications (`static/specs/openapi/*`), or the Eclipse DSP TCK runner (`tck/`).
 
 ---
 
-## 2. Directory Structure
+## Repository Layout
 
-Ensure the project files are organized as follows:
-
-```text
-project-root/
-├── waltid-identity/       # External SSI Dependency
-├── docker-compose.yml     # Eunomia DS-Agent Infrastructure
-├── monolith/      # Rust Source Code
-├── scripts/
-│   └── bash/
-│       └── dev.sh         # Application runner script
-└── static/                # Persistent Data
-    ├── environment/config/
-    └── vault/
-
-```
-
----
-
-## 3. External Dependencies (Walt.id)
-
-The entire authentication layer is based on the Self-Sovereign Identity (SSI) paradigm provided by **walt.id**. This stack must be deployed before starting the Eunomia DS-Agent services.
-
-### Step 1: Clone and Configure
-
-Clone the identity repository and navigate to the docker directory:
-
-```bash
-git clone https://github.com/walt-id/waltid-identity.git
-cd waltid-identity/docker-compose
-
-```
-
-### Step 2: Linux Configuration (Required for Linux Users)
-
-If you are running on Linux, you must ensure containers can resolve the host network.
-
-1. Open the `.env` file in the current directory.
-2. Change the `SERVICE_HOST` variable to point to the Docker host alias.
-
-**Original:**
-
-```dotenv
-SERVICE_HOST=localhost
-
-```
-
-**Updated:**
-
-```dotenv
-SERVICE_HOST=host.docker.internal
-
-```
-
-### Step 3: Deploy SSI Stack
-
-Deploy the wallet services:
-
-```bash
-docker compose up -d
-
-```
+<Files>
+  <Folder name="crates" defaultOpen>
+    <File name="monolith" />
+    <File name="common" />
+    <File name="auth" />
+    <File name="catalog-agent" />
+    <File name="negotiation-agent" />
+    <File name="transfer-agent" />
+    <File name="dataplane" />
+    <File name="connector" />
+    <File name="keystore" />
+    <File name="bff" />
+  </Folder>
+  <Folder name="gui">
+    <File name="admin" />
+    <File name="shared" />
+    <File name="e2e" />
+  </Folder>
+  <Folder name="deployment">
+    <File name="Dockerfile" />
+    <File name="docker-compose.mini.provider.yaml" />
+    <File name="docker-compose.mini.consumer.yaml" />
+    <File name="dev" />
+    <File name="prod" />
+  </Folder>
+  <Folder name="examples" />
+  <Folder name="scripts" />
+  <Folder name="static">
+    <File name="environment" />
+    <File name="policy_templates" />
+    <File name="specs" />
+    <File name="tutorial" />
+    <File name="vault" />
+  </Folder>
+  <Folder name="tck" />
+  <Folder name="docs" />
+</Files>
 
 ---
 
-## 4. Eunomia DS-Agent Infrastructure Deployment
+## Running the Test Suites
 
-Once the walt.id stack is running, proceed with the main Eunomia DS-Agent infrastructure.
+DS-Agent separates fast, zero-infrastructure crate unit tests from database-backed multi-agent integration tests and UI end-to-end tests:
 
-### Step 1: Start Infrastructure
+### 1. Workspace Unit & Layer Tests (Zero Infrastructure Required)
 
-Run the following command from the root directory where the Eunomia DS-Agent `docker-compose.yml` is located:
+Every crate keeps its layer tests under `crates/<crate>/tests/` (`entities/`, `services/`, `protocols/`, `adapters/`) using `mockall` and in-memory factories—no PostgreSQL, Redis, or Vault container is required:
 
 ```bash
-docker compose up -d
-
+cargo test --workspace
 ```
 
-**Initialization Process:**
+### 2. Multi-Agent Integration Tests (`crates/monolith/tests/`)
 
-1. **Secret Generation:** Generates RSA keys and certificates in `../static/vault/<role>/secrets`.
-2. **Vault Initialization:** Initializes Vault, unseals it, and generates the `vault.env` file.
-3. **Path Injection:** Automatically populates `VAULT_PATH` with the host machine's absolute path.
-
-### Step 2: Verify Initialization
-
-Verify that the environment files have been generated correctly:
+Integration tests compose Provider and Consumer participants in-process against real PostgreSQL and Redis instances, isolating each test in its own `test_<uuid>` database:
 
 ```bash
-cat ../static/vault/provider/data/vault.env
-
+# Automatically starts provider-db (:1400) & provider-redis (:6379) and runs repos, security, dsp, and cache suites:
+task test:integration
 ```
 
-Ensure `VAULT_ADDR` points to `http://127.0.0.1:8201` and `VAULT_PATH` contains the valid absolute path.
+### 3. Live SSI Onboarding Suite
 
----
-
-## 5. Running the Application
-
-We use a helper script (`dev.sh`) to inject the environment variables generated by Docker into the Rust process. You can run this manually or use `cargo watch` for hot-reloading.
-
-### Option A: Manual Execution (One-off)
-
-Use this for single runs or debugging.
+When Heimdall (`:1500`), Consumer (`:1100`), and Provider (`:1200`) are running locally:
 
 ```bash
-# Syntax: ./scripts/bash/dev.sh <role> <command>
-
-# Provider
-./scripts/bash/dev.sh provider setup
-./scripts/bash/dev.sh provider start
-
-# Consumer
-./scripts/bash/dev.sh consumer setup
-./scripts/bash/dev.sh consumer start
-
+task test:onboarding
 ```
 
-### Option B: Continuous Development (Cargo Watch)
+### 4. Eclipse DSP TCK (`1.0.0-RC6`) Conformance
 
-Use this workflow to automatically recompile and restart the application whenever you save a file.
-*Prerequisite:* `cargo install cargo-watch`
-
-**1. Developing Provider Setup**
+DS-Agent validates protocol conformance against the official Eclipse Dataspace Protocol Technology Compatibility Kit:
 
 ```bash
-cargo watch -s "./scripts/bash/dev.sh provider setup"
+# Start dev agents in TCK mode (mounts TCK scenario triggers & tck/tck_mapping.json):
+task deployment:dev:provider:tck
+task deployment:dev:consumer:tck
 
-```
-
-**2. Developing Provider Start (Server)**
-
-```bash
-cargo watch -s "./scripts/bash/dev.sh provider start"
-
-```
-
-**3. Developing Consumer Setup**
-
-```bash
-cargo watch -s "./scripts/bash/dev.sh consumer setup"
-
-```
-
-**4. Developing Consumer Start (Server)**
-
-```bash
-cargo watch -s "./scripts/bash/dev.sh consumer start"
-
+# Seed TCK fixtures and execute the Eclipse DSP TCK 1.0.0-RC6 suite:
+./scripts/tck/run-tck.sh --agents=local
 ```
 
 ---
 
-## 6. Configuration Reference
+## Working on the Embedded Admin Console (`gui/`)
 
-### Docker Services & Ports
+The Admin Console is a React + TypeScript + Vite workspace (`gui/admin` and `gui/shared`) styled with `@eunomia/ui`.
 
-| Service | Component | Port (Host) | Credentials |
-| --- | --- | --- | --- |
-| **Provider** | PostgreSQL | `1400` | `ds_provider` |
-|  | Vault | `8201` | Token in `vault.env` |
-| **Consumer** | PostgreSQL | `1300` | `ds_consumer` |
-|  | Vault | `8202` | Token in `vault.env` |
-| **Infra** | Keycloak | `2000` | `admin` / `admin` |
-|  | Authority | `1500` | Internal Config |
-| **Walt.id** | Core API | *(Varies)* | See walt.id docs |
+```bash
+cd gui
+npm install
 
-### Environment Variables
+# Run unit tests (policy composer, schema builder, connector templates, event topics):
+npm test
 
-The `docker-compose.yml` automatically injects the **`VAULT_HOST_PATH`** variable using `${PWD}`. This ensures the Rust application on the host can locate certificates generated inside Docker without manual path configuration.
+# Start Vite dev server pointing at the local Provider gateway (:1200):
+VITE_GATEWAY_PORT=1200 npm run dev -w admin
+```
+
+To embed a production frontend bundle directly into `crates/bff/src/static/admin/dist` prior to compiling a standalone `monolith` binary:
+
+```bash
+./scripts/tools/build-admin-gui.sh
+```
+
+---
+
+## Rebuilding Merged OpenAPI Specifications
+
+OpenAPI 3.1 YAML definitions live under `static/specs/openapi/*/*.yaml`. After editing an endpoint specification, regenerate the per-module `.json` files and `merged_openapi.json`:
+
+```bash
+task openapi
+```

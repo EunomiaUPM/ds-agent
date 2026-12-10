@@ -1,0 +1,233 @@
+---
+title: "Booting & Deploying DS-Agent"
+description: "Step-by-step instructions to launch Eunomia DS-Agent across the 15-minute playground, published Mini containers, Rust source builds, and hardened Production mTLS."
+---
+
+<LevelBadge
+  level="Level 2 · System Startup & Topologies"
+  audience="Operators, Developers & DevOps Engineers"
+  time="10 min read"
+/>
+
+Eunomia DS-Agent ships as a single-binary executable (`monolith`) packaged into the official container image (`quay.io/eunomia_upm/ds-agent` and `ghcr.io/eunomiaupm/ds-agent`). Every deployment—from local development to Kubernetes/Docker production—follows the exact same **two-phase lifecycle**:
+
+1. **`monolith setup -e <config.yaml>`** *(idempotent one-shot init job)*: Seeds missing bootstrap secrets into Vault and runs all SQL migrations on PostgreSQL (`SeaORM`).
+2. **`monolith start -e <config.yaml>`** *(runtime daemon)*: Runs boot seeders (such as the default ODRL policy library and main DCAT catalog), mounts the HTTP/gRPC routers and embedded Admin Console (`/admin/`), and supervises all background workers (`WorkerSet`) with graceful `SIGINT`/`SIGTERM` shutdown.
+
+---
+
+## Choose a Deployment Mode
+
+| Mode | Best For | Auth / Identity Profile | Startup Command |
+| :--- | :--- | :--- | :--- |
+| **1. Self-Contained Playground (`examples/`)** | Testing `HTTP PULL`, `HTTP PUSH`, and `Kafka PUSH` end-to-end in under 15 minutes with zero external services. | `static` UI user + self-attested **Gaia-X `LegalPerson`** VCs over real GNAP/OID4VP. | `task examples:up` |
+| **2. Published Mini Stacks (`deployment/docker-compose.mini.*.yaml`)** | Running pre-built Provider (`:1200`) and Consumer (`:1100`) containers locally or pairing with **Heimdall** (`:1500`). | `static` UI user + **Fafnir** wallet (Gaia-X or **Heimdall** OID4VCI). | `./scripts/run/run-mini.sh all` |
+| **3. From Source (`dev`)** | Developing Rust crates or the React Admin Console with `cargo watch` and Vite hot-reload. | `static` UI user + Dockerized Postgres, Redis & Fafnir wallet. | `task deployment:dev:provider` |
+| **4. Production (`deployment/prod/`)** | Real multi-organization dataspaces with persistent storage, TLS 1.3, Vault mTLS, and OIDC multi-tenancy. | **Keycloak OIDC** (`strict` JWT / `oauth2-proxy`) + **Vault mTLS** + **Heimdall** VCs. | `docker compose -f deployment/prod/docker-compose.provider.yaml ...` |
+
+---
+
+## Option 1: 15-Minute Self-Contained Playground (`examples/`)
+
+If you want to witness a full Dataspace Protocol exchange immediately without setting up an external SSI authority, use `examples/docker-compose.yaml`. It starts a **Provider (`:1200`)**, a **Consumer (`:1100`)**, each participant's Postgres, Redis, and Fafnir Wallet, plus a **Mock Backend & Sink (`:18080`)**.
+
+<Steps>
+  <Step>
+    ### Start the stack and onboard both peers
+
+    ```bash
+    # Using Task:
+    task examples:up
+
+    # Or directly with Docker Compose + bash:
+    docker compose -f examples/docker-compose.yaml up -d --build --wait
+    ./examples/scripts/onboard.sh
+    ```
+
+    `onboard.sh` links both Fafnir wallets (`POST /api/v1/wallet/link`), self-issues Gaia-X `LegalPerson` credentials (`POST /api/v1/gaia/generate`), and performs mutual **GNAP + OID4VP** peer authentication (`Consumer ↔ Provider`).
+  </Step>
+
+  <Step>
+    ### Open the Admin Consoles
+
+    - **Provider Console:** `http://localhost:1200/admin/`
+    - **Consumer Console:** `http://localhost:1100/admin/`
+  </Step>
+
+  <Step>
+    ### Run reproducible end-to-end DSP transfers
+
+    ```bash
+    task examples:pull          # EDACCIT-style HTTP PULL (API_KEY in QUERY from keystore)
+    task examples:pull-finite   # Single-shot FINITE HTTP PULL (auto-completes over DSP at EOF)
+    task examples:push          # ECOSTARS-style HTTP PUSH webhook lifecycle + auto-unsubscribe
+    task examples:kafka         # Starts Redpanda (:19092) & runs Kafka -> HTTP PUSH relay
+    ```
+  </Step>
+
+  <Step>
+    ### Tear down when finished
+
+    ```bash
+    task examples:down
+    ```
+  </Step>
+</Steps>
+
+---
+
+## Option 2: Published Container Mini Stacks (`mini`)
+
+The `mini` compose manifests pull the published `quay.io/eunomia_upm/ds-agent` image (overridable via `$EUNOMIA_IMAGE`) and boot a clean Provider (`:1200`) and/or Consumer (`:1100`).
+
+```bash
+# Start both Provider (:1200) and Consumer (:1100) in the background and wait for readiness:
+./scripts/run/run-mini.sh all
+
+# Or start them individually via Task:
+task deployment:mini:provider   # http://localhost:1200/admin/
+task deployment:mini:consumer   # http://localhost:1100/admin/
+```
+
+Verify that each agent responds on the standard DSP Well-Known discovery endpoint:
+
+```bash
+curl -s http://localhost:1200/.well-known/dspace-version | jq
+```
+
+### Onboarding with Heimdall Authority (`:1500`)
+
+When a **[Heimdall](https://github.com/EunomiaUPM/heimdall)** Trust Authority node is running on `:1500` (for example via **[eunomia-deployment](https://github.com/EunomiaUPM/eunomia-deployment)**), run the automated OID4VCI + GNAP/OID4VP onboarding sequence:
+
+```bash
+task env:onboard:mini
+```
+
+To stop the `mini` containers:
+
+```bash
+./scripts/run/run-mini.sh all --down
+```
+
+---
+
+## Option 3: Running from Rust Source (`dev`)
+
+For active development or debugging, the `dev` scripts run **PostgreSQL**, **Redis**, and **Fafnir Wallet** in Docker while running the **Vite React Console** and **`monolith` Rust binary** natively on your host with `cargo watch`.
+
+<Tabs items={["Automated Dev Runner", "Manual Two-Step Cargo CLI"]}>
+  <Tab value="Automated Dev Runner">
+    ```bash
+    # Terminal 1 — Start Provider infra + Vite console + cargo-watch (:1200)
+    task deployment:dev:provider
+
+    # Terminal 2 — Start Consumer infra + Vite console + cargo-watch (:1100)
+    task deployment:dev:consumer
+
+    # Terminal 3 — (Optional) Onboard peers if Heimdall (:1500) is running
+    task env:onboard:dev
+    ```
+  </Tab>
+
+  <Tab value="Manual Two-Step Cargo CLI">
+    Relative paths inside `static/environment/config/dev/dev.*.yaml` resolve from `crates/monolith`, so execute `cargo run` from that directory (or use `task env:dev:provider:setup` / `task env:dev:provider:start`):
+
+    ```bash
+    # 1. Start backing Docker infrastructure (Postgres :1400, Redis :6379, Fafnir :7002)
+    docker compose -f deployment/dev/docker-compose.mini.dev.provider.yaml up -d --wait
+
+    # 2. Export local file-vault fixture pointers
+    cd crates/monolith
+    export VAULT_PATH="./../../static/vault/provider/secrets"
+    export VAULT_APP_DB="db.json.example"
+    export VAULT_APP_WALLET="wallet.json.example"
+    export VAULT_APP_PRIV_KEY="private_key.json.example"
+    export VAULT_APP_PUB_PKEY="public_key.json.example"
+    export VAULT_APP_CERT="cert.json.example"
+
+    # 3. Seed missing Vault entries & run SQL migrations
+    cargo run -- setup -e ../../static/environment/config/dev/dev.provider.yaml
+
+    # 4. Run boot seeders and start HTTP (:1200) + gRPC (:1201) + background workers
+    cargo run -- start -e ../../static/environment/config/dev/dev.provider.yaml
+    ```
+  </Tab>
+</Tabs>
+
+<Callout type="warn" title="How setup handles Vault secrets (--overwrite-secrets)">
+  By default, `setup` writes **only missing** Vault secrets (reading `<name>.json` or falling back to `<name>.json.example`, stored without the `.example` suffix). Runtime-rotated X.509 certificates and updated secrets are preserved across restarts. Passing `setup --overwrite-secrets` forcibly overwrites all bootstrap secrets and discards runtime changes.
+</Callout>
+
+### Seeding Sample Datasets, Schemas, Contracts & Participants
+
+Once a local Provider is listening on `http://localhost:1200`, you can populate realistic catalogs, hosted JSON Schemas, connector templates, known participants, negotiations, agreements, and transfers in one command:
+
+```bash
+task env:populate:mates        # Seeds 4 dataspace Agents + 3 Trust Authorities
+task env:populate              # Seeds Catalog, Datasets, Schemas (v1 & v2), Contracts & Transfers
+```
+
+---
+
+## Option 4: Certified Production Deployment (`deployment/prod/`)
+
+<Callout type="warn" title="Never use static identity in production">
+  The `mini` and `dev` profiles default to `static` user authentication (no login prompt; every request acts as the root `/admin` user) and `is_vault_real: false`. Production deployments **must** use `deployment/prod/`, which enforces **HashiCorp Vault mTLS**, **Keycloak OIDC (`strict: true`)**, **anti-SSRF private egress blocking**, and internal-only database/cache networks.
+</Callout>
+
+Each organization in `deployment/prod/` runs an isolated stack consisting of:
+
+- **`provider-setup` + `provider`** (`monolith` sharing the exact `${EUNOMIA_IMAGE}` tag/digest)
+- **`provider-db`** (`postgres:16-alpine` on an internal Docker network with persistent volume)
+- **`provider-redis`** (`redis:7-alpine` with `${REDIS_PASSWORD}` authentication and AOF persistence)
+- **`provider-vault`** (`hashicorp/vault:1.21` requiring client certificate verification: `tls_require_and_verify_client_cert: true`)
+- **`fafnir-setup` + `fafnir-wallet`** (`rmenendez8/fafnir:v0.5.0` connected to Vault over mTLS)
+- **Optional TLS Edge (`--profile tls`)**: `caddy:2.9-alpine` (`deployment/prod/Caddyfile`) terminating HTTPS/TLS 1.3 and streaming SSE frames (`flush_interval -1`)
+- **Reference OIDC Overlay (`deployment/prod/docker-compose.keycloak.yaml`)**: **Keycloak `26.1`** + **`oauth2-proxy v7.8.1`** gating `/admin` while keeping `/dsp`, `/.well-known`, `/dataplane/proxy`, `/open`, and GNAP/OID4VC endpoints reachable with protocol tokens.
+
+<Steps>
+  <Step>
+    ### Configure your production environment file
+
+    ```bash
+    cp static/environment/envs/prod.provider.env.example static/environment/envs/prod.provider.env
+    ```
+
+    Set `EUNOMIA_PUBLIC_HOST` (e.g. `provider.dataspace.example.org`), `REDIS_PASSWORD`, `OIDC_ISSUER_URL` (e.g. `https://idp.example.org/realms/provider`), and Vault mTLS credentials.
+  </Step>
+
+  <Step>
+    ### Provision Vault mTLS certificates & bootstrap secrets
+
+    Place your Vault server/client TLS certificates under `static/vault/provider/config/` and initial bootstrap JSON files (`db.json`, `wallet.json`, `private_key.json`, `public_key.json`, `cert.json`) under `static/vault/provider/secrets/`.
+  </Step>
+
+  <Step>
+    ### Launch the production stack
+
+    ```bash
+    ENV_FILE=../../static/environment/envs/prod.provider.env \
+      docker compose --env-file static/environment/envs/prod.provider.env \
+      -f deployment/prod/docker-compose.provider.yaml --profile tls up -d
+    ```
+
+    Upgrading to a newer `EUNOMIA_IMAGE` is completely idempotent: `provider-setup` applies new SQL migrations without overwriting runtime-rotated X.509 certificates (`/api/v1/keystore/identity/certificate`), Vault secrets, or live settings (`/api/v1/keystore/live`).
+  </Step>
+</Steps>
+
+---
+
+## Next Steps
+
+<Cards>
+  <Card
+    title="YAML Configuration & Dependencies"
+    href="/docs/configuration"
+    description="Understand every section, anchor, environment placeholder, and infrastructure dependency in the monolith YAML config."
+  />
+  <Card
+    title="Observability Stack (OTLP)"
+    href="/docs/observability"
+    description="Connect your running agents to Jaeger, Prometheus, Loki, and Grafana."
+  />
+</Cards>

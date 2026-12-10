@@ -1,0 +1,115 @@
+---
+title: Peer Connection
+full: true
+_openapi:
+  toc:
+    - depth: 2
+      title: Start onboarding with a peer
+      url: '#start-onboarding-with-a-peer'
+    - depth: 2
+      title: List onboarding requests sent
+      url: '#list-onboarding-requests-sent'
+    - depth: 2
+      title: Get an onboarding request
+      url: '#get-an-onboarding-request'
+    - depth: 2
+      title: Disconnect from a peer
+      url: '#disconnect-from-a-peer'
+    - depth: 2
+      title: Onboarding request with its interaction and verification
+      url: '#onboarding-request-with-its-interaction-and-verification'
+    - depth: 2
+      title: >-
+        Resolve the pending presentation request of an onboarding, without
+        answering it
+      url: >-
+        #resolve-the-pending-presentation-request-of-an-onboarding-without-answering-it
+    - depth: 2
+      title: Present to the pending request, unless who asks for it is not the peer
+      url: '#present-to-the-pending-request-unless-who-asks-for-it-is-not-the-peer'
+    - depth: 2
+      title: Refuse the pending presentation request of an onboarding
+      url: '#refuse-the-pending-presentation-request-of-an-onboarding'
+    - depth: 2
+      title: Answer the presentation request of an onboarding
+      url: '#answer-the-presentation-request-of-an-onboarding'
+    - depth: 2
+      title: GNAP interaction finish from the peer (query)
+      url: '#gnap-interaction-finish-from-the-peer-query'
+    - depth: 2
+      title: GNAP interaction finish from the peer (body)
+      url: '#gnap-interaction-finish-from-the-peer-body'
+    - depth: 2
+      title: Caller's token towards a peer
+      url: '#callers-token-towards-a-peer'
+    - depth: 2
+      title: Rotate the token towards a peer
+      url: '#rotate-the-token-towards-a-peer'
+    - depth: 2
+      title: Token the caller already holds towards a peer
+      url: '#token-the-caller-already-holds-towards-a-peer'
+  structuredData:
+    headings:
+      - content: Start onboarding with a peer
+        id: start-onboarding-with-a-peer
+      - content: List onboarding requests sent
+        id: list-onboarding-requests-sent
+      - content: Get an onboarding request
+        id: get-an-onboarding-request
+      - content: Disconnect from a peer
+        id: disconnect-from-a-peer
+      - content: Onboarding request with its interaction and verification
+        id: onboarding-request-with-its-interaction-and-verification
+      - content: >-
+          Resolve the pending presentation request of an onboarding, without
+          answering it
+        id: >-
+          resolve-the-pending-presentation-request-of-an-onboarding-without-answering-it
+      - content: Present to the pending request, unless who asks for it is not the peer
+        id: present-to-the-pending-request-unless-who-asks-for-it-is-not-the-peer
+      - content: Refuse the pending presentation request of an onboarding
+        id: refuse-the-pending-presentation-request-of-an-onboarding
+      - content: Answer the presentation request of an onboarding
+        id: answer-the-presentation-request-of-an-onboarding
+      - content: GNAP interaction finish from the peer (query)
+        id: gnap-interaction-finish-from-the-peer-query
+      - content: GNAP interaction finish from the peer (body)
+        id: gnap-interaction-finish-from-the-peer-body
+      - content: Caller's token towards a peer
+        id: callers-token-towards-a-peer
+      - content: Rotate the token towards a peer
+        id: rotate-the-token-towards-a-peer
+      - content: Token the caller already holds towards a peer
+        id: token-the-caller-already-holds-towards-a-peer
+    contents:
+      - content: >-
+          Sends a GNAP access request; with `auto` the OID4VP step runs
+          unattended.
+        heading: start-onboarding-with-a-peer
+      - content: Ends the sent grant and asks the peer to revoke its tokens.
+        heading: disconnect-from-a-peer
+      - content: >-
+          With a `choice`, the credentials chosen; without it, the wallet's own.
+          A choice that does not answer the request is refused to the verifier,
+          with the reason.
+        heading: present-to-the-pending-request-unless-who-asks-for-it-is-not-the-peer
+      - content: >-
+          `id` is the peer participant id (DID) in base64url without padding.
+          Used by the grants facade.
+        heading: callers-token-towards-a-peer
+      - content: >-
+          Asks the peer for a new access token with the managing token. `id` is
+          the peer participant id (DID) in base64url without padding.
+        heading: rotate-the-token-towards-a-peer
+      - content: >-
+          The caller's token, if its grant already covers `need`; `null`
+          otherwise. Never asks the peer for anything. `id` is the peer
+          participant id (DID) in base64url without padding.
+        heading: token-the-caller-already-holds-towards-a-peer
+---
+
+{/* This file was generated by Fumadocs. Do not edit this file directly. Any changes should be made by running the generation command again. */}
+
+Onboarding requests this agent sends to peers
+
+<APIPage document={"./../static/specs/openapi/auth/auth_agent.json"} webhooks={[]} operations={[{"path":"/api/v1/peer-connection/connect","method":"post"},{"path":"/api/v1/peer-connection/request/all","method":"get"},{"path":"/api/v1/peer-connection/request/{id}","method":"get"},{"path":"/api/v1/peer-connection/request/{id}","method":"delete"},{"path":"/api/v1/peer-connection/request/{id}/details","method":"get"},{"path":"/api/v1/peer-connection/oid4vp/{id}/resolve","method":"post"},{"path":"/api/v1/peer-connection/oid4vp/{id}/present","method":"post"},{"path":"/api/v1/peer-connection/oid4vp/{id}/refuse","method":"post"},{"path":"/api/v1/peer-connection/oid4vp/{id}","method":"post"},{"path":"/api/v1/peer-connection/callback/{id}","method":"get"},{"path":"/api/v1/peer-connection/callback/{id}","method":"post"},{"path":"/api/v1/peer-connection/token/{id}","method":"get"},{"path":"/api/v1/peer-connection/token/{id}/refresh","method":"post"},{"path":"/api/v1/peer-connection/token/{id}/held","method":"post"}]} showTitle={true} />

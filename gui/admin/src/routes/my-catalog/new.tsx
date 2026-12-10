@@ -1,34 +1,27 @@
-import React, { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
-  ArrowRight,
   Check,
   CheckCircle2,
-  Database,
-  Layers,
-  ShieldCheck,
-  Plus,
-  Trash2,
+  Circle,
   Code2,
+  Database,
+  Eye,
+  Layers,
   Loader2,
-  Sparkles,
+  Plug,
+  Scale,
 } from "lucide-react";
 
-import { PageLayout } from "@eunomia/ui";
-import { PageHeader } from "@eunomia/ui";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@eunomia/ui";
-import { Button } from "@eunomia/ui";
-import { Input } from "@eunomia/ui";
-import { Badge } from "@eunomia/ui";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@eunomia/ui";
+import { Badge, Button, cn, PageHeader, PageLayout, SegmentedControl } from "@eunomia/ui";
 
 import {
   useCreateDatasetOffering,
   useGetMainCatalogs,
 } from "shared/src/data/orval/catalogs/catalogs";
 import { useGetDataServicesByCatalogId } from "shared/src/data/orval/data-services/data-services";
+import { useGetAllPolicyTemplates } from "shared/src/data/orval/policy-templates/policy-templates";
 import { CatalogViews, type CatalogDoc } from "shared/src/data/catalog";
 import {
   DcatForms,
@@ -37,40 +30,47 @@ import {
   type DistributionForm,
   type FormProblems,
 } from "shared/src/data/dcat";
+import { PolicyTemplateApi, type ParameterValues } from "shared/src/data/policyTemplateApi";
 import { DatasetFields, DistributionFields } from "shared/src/components/catalog/DcatFields";
-import { SegmentedControl } from "@eunomia/ui";
+import { InstantiateConnectorDialog } from "shared/src/components/connector/InstantiateConnectorDialog";
 import type {
   DatasetDocument,
   DistributionDocument,
   NewDatasetOfferingDto,
   OdrlAtomicConstraintOperator,
+  PaginatedPolicyTemplateDto,
 } from "shared/src/data/orval/model";
 
+import {
+  PublishCreated,
+  PublishDatasetSummary,
+  PublishLayer,
+  PublishLibraryTerms,
+  PublishNext,
+  PublishPreview,
+  PublishQuickTerms,
+  ODRL,
+  type ConstraintRow,
+  type CreatedOffering,
+  type LayerId,
+  type QuickPreset,
+  type TermsMode,
+} from "../../components/publish/PublishLayers";
+
 export const Route = createFileRoute("/my-catalog/new")({
-  component: NewDatasetOfferingPage,
+  component: PublishPage,
 });
 
-type WizardStep = 1 | 2 | 3 | 4;
+/** Publishes a dataset offering in four layers that fold into summaries as they are done. */
+function PublishPage() {
+  const [open, setOpen] = useState<LayerId>(1);
+  const [done, setDone] = useState<Set<LayerId>>(new Set());
 
-interface ConstraintRow {
-  id: string;
-  leftOperand: string;
-  operator: string;
-  rightOperand: string;
-}
-
-function NewDatasetOfferingPage() {
-  // 1. Wizard navigation state
-  const [currentStep, setCurrentStep] = useState<WizardStep>(1);
-
-  // 2. Fetch main catalog for context and data services
   const { data: mainCatalogData } = useGetMainCatalogs();
   const catalogId =
     mainCatalogData?.status === 200
       ? CatalogViews.catalog(mainCatalogData.data as CatalogDoc).id
       : "";
-
-  // 3. Fetch data services under main catalog
   const { data: dataServicesData } = useGetDataServicesByCatalogId(catalogId, {
     query: { enabled: !!catalogId },
   });
@@ -79,32 +79,40 @@ function NewDatasetOfferingPage() {
       ? CatalogViews.list(dataServicesData.data, CatalogViews.dataService)
       : [];
 
-  // 4. Form State - Steps 1 and 2: dataset and distribution metadata
   const [datasetForm, setDatasetForm] = useState<DatasetForm>(DcatForms.emptyDataset);
   const [distributionForm, setDistributionForm] = useState<DistributionForm>(
     DcatForms.emptyDistribution,
   );
   const [datasetProblems, setDatasetProblems] = useState<FormProblems>({});
   const [distributionProblems, setDistributionProblems] = useState<FormProblems>({});
-  const datasetTitle = datasetForm.title;
 
-  // 6. Form State - Step 3: ODRL Policy
-  const [enablePolicy, setEnablePolicy] = useState(true);
-  const [policyPreset, setPolicyPreset] = useState<
-    "permissive" | "non-commercial" | "read-only" | "custom"
-  >("permissive");
-  const [policyDescription, setPolicyDescription] = useState("Permissive Data Usage Policy");
-  const [policyAction, setPolicyAction] = useState("http://www.w3.org/ns/odrl/2/use");
-  const [policyProfile, setPolicyProfile] = useState("http://www.w3.org/ns/odrl/2/");
+  const [termsMode, setTermsMode] = useState<TermsMode>("library");
+  const [templateRef, setTemplateRef] = useState("");
+  const [templateValues, setTemplateValues] = useState<ParameterValues>({});
+  const [quickPreset, setQuickPreset] = useState<QuickPreset>("permissive");
+  const [policyDescription, setPolicyDescription] = useState("Use of the dataset");
+  const [policyAction, setPolicyAction] = useState(`${ODRL}use`);
   const [constraints, setConstraints] = useState<ConstraintRow[]>([]);
 
-  // 7. Result state upon success
-  const [createdResult, setCreatedResult] = useState<any | null>(null);
-  // A draft is created but kept out of DSP and DCAT until it is published.
   const [asDraft, setAsDraft] = useState(false);
+  const [created, setCreated] = useState<CreatedOffering | null>(null);
+  const [binding, setBinding] = useState(false);
 
-  // Keeps the distribution title following the dataset's until the user changes it
-  const handleDatasetChange = (next: DatasetForm) => {
+  const { data: libraryData } = useGetAllPolicyTemplates({ limit: 100 });
+  const policies = useMemo(() => {
+    const items =
+      libraryData?.status === 200 ? (libraryData.data as PaginatedPolicyTemplateDto).items : [];
+    return PolicyTemplateApi.group(items)
+      .map((g) => g.latest)
+      .filter((t) => (t.kind ?? "policy") === "policy");
+  }, [libraryData]);
+  const template = policies.find((t) => PolicyTemplateApi.reference(t) === templateRef);
+  const missingValues = template
+    ? PolicyTemplateApi.missing(template.parameters, templateValues)
+    : [];
+
+  // Keeps the distribution title following the dataset's until the user changes it.
+  const changeDataset = (next: DatasetForm) => {
     const following =
       !distributionForm.title || distributionForm.title === `${datasetForm.title} Distribution`;
     setDatasetForm(next);
@@ -116,68 +124,57 @@ function NewDatasetOfferingPage() {
     }
   };
 
-  // Moves on only when the step's fields are valid
-  const goToStep = (step: WizardStep) => {
-    if (step > 1) {
-      const problems = DcatForms.datasetProblems(datasetForm);
-      setDatasetProblems(problems);
-      if (Object.keys(problems).length > 0) return setCurrentStep(1);
-    }
-    if (step > 2) {
-      const problems = DcatForms.distributionProblems(distributionForm);
-      setDistributionProblems(problems);
-      if (Object.keys(problems).length > 0) return setCurrentStep(2);
-    }
-    setCurrentStep(step);
+  const pickTemplate = (reference: string) => {
+    setTemplateRef(reference);
+    const t = policies.find((x) => PolicyTemplateApi.reference(x) === reference);
+    setTemplateValues(t ? PolicyTemplateApi.defaults(t.parameters) : {});
   };
 
-  // Handle Policy Preset changes
-  const applyPolicyPreset = (preset: "permissive" | "non-commercial" | "read-only" | "custom") => {
-    setPolicyPreset(preset);
+  const applyQuick = (preset: QuickPreset) => {
+    setQuickPreset(preset);
     if (preset === "permissive") {
-      setPolicyAction("http://www.w3.org/ns/odrl/2/use");
-      setPolicyDescription("Full unrestricted use of the dataset");
+      setPolicyAction(`${ODRL}use`);
+      setPolicyDescription("Use of the dataset");
       setConstraints([]);
     } else if (preset === "non-commercial") {
-      setPolicyAction("http://www.w3.org/ns/odrl/2/use");
-      setPolicyDescription("Non-commercial research use only");
+      setPolicyAction(`${ODRL}use`);
+      setPolicyDescription("Use for research only");
       setConstraints([
         {
           id: "c1",
-          leftOperand: "http://www.w3.org/ns/odrl/2/purpose",
-          operator: "http://www.w3.org/ns/odrl/2/eq",
-          rightOperand: "ResearchAndDevelopment",
+          leftOperand: `${ODRL}purpose`,
+          operator: `${ODRL}eq`,
+          rightOperand: "research",
         },
       ]);
     } else if (preset === "read-only") {
-      setPolicyAction("http://www.w3.org/ns/odrl/2/read");
-      setPolicyDescription("Read and query permissions without redistribution");
+      setPolicyAction(`${ODRL}read`);
+      setPolicyDescription("Read without redistribution");
       setConstraints([]);
     }
   };
 
-  const addConstraint = () => {
-    setConstraints((prev) => [
-      ...prev,
-      {
-        id: Math.random().toString(36).substring(2, 9),
-        leftOperand: "http://www.w3.org/ns/odrl/2/spatial",
-        operator: "http://www.w3.org/ns/odrl/2/eq",
-        rightOperand: "https://publications.europa.eu/resource/authority/country/ESP",
-      },
-    ]);
+  /** Validates a layer, marks it done and opens the next one. */
+  const finish = (layer: LayerId) => {
+    if (layer === 1) {
+      const problems = DcatForms.datasetProblems(datasetForm);
+      setDatasetProblems(problems);
+      if (Object.keys(problems).length > 0) return;
+    }
+    if (layer === 2) {
+      const problems = DcatForms.distributionProblems(distributionForm);
+      setDistributionProblems(problems);
+      if (Object.keys(problems).length > 0) return;
+    }
+    if (layer === 3 && termsMode === "library") {
+      if (!template)
+        return toast.error("Pick a policy from the library, or choose another option.");
+      if (missingValues.length > 0) return toast.error(`Fill in ${missingValues.join(", ")}.`);
+    }
+    setDone((d) => new Set(d).add(layer));
+    setOpen(Math.min(layer + 1, 4) as LayerId);
   };
 
-  const removeConstraint = (id: string) => {
-    setConstraints((prev) => prev.filter((c) => c.id !== id));
-  };
-
-  const updateConstraint = (id: string, field: keyof ConstraintRow, val: string) => {
-    setConstraints((prev) => prev.map((c) => (c.id === id ? { ...c, [field]: val } : c)));
-  };
-
-  // Build the complete offering payload for review and submit
-  // Both resources are catalog documents; the main catalog and data service fill in the rest.
   const payload: NewDatasetOfferingDto = useMemo(() => {
     const offering: NewDatasetOfferingDto = {
       dataset: DcatForms.datasetDocument(datasetForm, {
@@ -186,12 +183,11 @@ function NewDatasetOfferingPage() {
       }) as DatasetDocument,
       distribution: DcatForms.distributionDocument(distributionForm) as DistributionDocument,
     };
-
-    if (enablePolicy) {
+    if (termsMode === "quick") {
       offering.policy = {
         description: policyDescription.trim() || undefined,
         action: policyAction.trim() || undefined,
-        profile: policyProfile.trim() || undefined,
+        profile: ODRL,
         constraints:
           constraints.length > 0
             ? constraints.map((c) => ({
@@ -202,724 +198,301 @@ function NewDatasetOfferingPage() {
             : undefined,
       };
     }
-
     return offering;
   }, [
     datasetForm,
     asDraft,
     catalogId,
     distributionForm,
-    enablePolicy,
+    termsMode,
     policyDescription,
     policyAction,
-    policyProfile,
     constraints,
   ]);
 
-  // Mutation
-  const createOfferingMutation = useCreateDatasetOffering({
-    mutation: {
-      onSuccess: (res) => {
-        if (res.status === 201) {
-          toast.success("Dataset offering published successfully!");
-          setCreatedResult(res.data);
-        } else {
-          toast.error(`Publication failed: ${(res.data as any)?.error || "Unexpected status"}`);
-        }
-      },
-      onError: (err: any) => {
-        toast.error(`Error publishing dataset offering: ${err.message || String(err)}`);
-      },
-    },
-  });
-
-  const handleSubmit = async () => {
+  const createOffering = useCreateDatasetOffering();
+  const publish = async () => {
     const problems = DcatForms.datasetProblems(datasetForm);
     if (Object.keys(problems).length > 0) {
       setDatasetProblems(problems);
-      toast.error("The dataset metadata needs a look before publishing");
-      setCurrentStep(1);
-      return;
+      setOpen(1);
+      return toast.error("The dataset needs a look before publishing.");
     }
-
-    createOfferingMutation.mutate({ data: payload });
+    try {
+      const res = await createOffering.mutateAsync({ data: payload });
+      if (res.status !== 201) {
+        return toast.error("The offering was not created.");
+      }
+      const result = res.data as CreatedOffering;
+      const datasetId = result.dataset?.["@id"];
+      // A library policy becomes the dataset's offer once the dataset exists.
+      if (termsMode === "library" && template && datasetId) {
+        try {
+          await PolicyTemplateApi.compose({
+            entityId: datasetId,
+            entityType: "Dataset",
+            parts: [
+              {
+                "@ref": PolicyTemplateApi.reference(template),
+                with: PolicyTemplateApi.given(templateValues),
+              },
+            ],
+            description: PolicyTemplateApi.title(template),
+          });
+        } catch (e) {
+          toast.error(`Dataset published, but the policy could not be attached: ${String(e)}`);
+        }
+      }
+      toast.success(asDraft ? "Draft saved" : "Dataset published");
+      setCreated(result);
+    } catch (e) {
+      toast.error(`Could not publish: ${e instanceof Error ? e.message : String(e)}`);
+    }
   };
 
-  const stepsConfig = [
-    { num: 1, label: "Dataset Info", icon: Database },
-    { num: 2, label: "Distribution", icon: Layers },
-    { num: 3, label: "Governance Policy", icon: ShieldCheck },
-    { num: 4, label: "Review & Publish", icon: CheckCircle2 },
+  const reset = () => {
+    setCreated(null);
+    setDatasetForm(DcatForms.emptyDataset());
+    setDistributionForm(DcatForms.emptyDistribution());
+    setDone(new Set());
+    setOpen(1);
+  };
+
+  const termsSummary =
+    termsMode === "none"
+      ? "No policy"
+      : termsMode === "library"
+        ? template
+          ? PolicyTemplateApi.title(template)
+          : "Not chosen"
+        : policyDescription || "Custom ODRL";
+  const checks: { label: string; ok: boolean }[] = [
+    { label: "Dataset described", ok: done.has(1) },
+    { label: "Delivery set", ok: done.has(2) },
+    {
+      label: termsMode === "none" ? "Published without a policy" : "Terms chosen",
+      ok: done.has(3),
+    },
   ];
+
+  if (created) {
+    return (
+      <PageLayout>
+        <PageHeader eyebrow="My catalog" title={asDraft ? "Draft saved" : "Dataset published"} />
+        <PublishCreated
+          created={created}
+          title={datasetForm.title}
+          onBind={() => setBinding(true)}
+          onAnother={reset}
+        />
+        <InstantiateConnectorDialog
+          open={binding}
+          onOpenChange={setBinding}
+          distributionId={created.distribution?.["@id"]}
+          distributionTitle={distributionForm.title}
+        />
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout>
       <PageHeader
-        title="Publish Dataset Offering"
-        description="Register a dataset, its distribution and an ODRL policy into the main catalog."
+        eyebrow={
+          <Link to="/my-catalog" className="hover:underline">
+            My catalog
+          </Link>
+        }
+        title="Publish dataset"
+        description="Four layers, in order. Each one folds into a summary once it is done."
+        actions={
+          <Link to="/my-catalog">
+            <Button variant="outline">Cancel</Button>
+          </Link>
+        }
       />
 
-      <div className="container mx-auto px-4 py-6 max-w-5xl space-y-6">
-        {/* Step Indicator Progress Bar */}
-        <div className="bg-surface-2 border border-line rounded-xl p-4 shadow-sm backdrop-blur-sm">
-          <div className="flex items-center justify-between">
-            {stepsConfig.map((s, idx) => {
-              const Icon = s.icon;
-              const isPassed = currentStep > s.num;
-              const isCurrent = currentStep === s.num;
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <ol className="relative space-y-4">
+          <span className="absolute bottom-6 left-[15px] top-6 w-px bg-line-strong" aria-hidden />
 
-              return (
-                <React.Fragment key={s.num}>
-                  <button
-                    type="button"
-                    onClick={() => !createdResult && goToStep(s.num as WizardStep)}
-                    disabled={!!createdResult}
-                    className="flex flex-col sm:flex-row items-center gap-2 group text-left transition-all disabled:opacity-50"
-                  >
-                    <div
-                      className={`flex h-9 w-9 items-center justify-center rounded-xl text-xs font-semibold transition-all shadow-sm ${
-                        isCurrent
-                          ? "bg-primary text-white ring-2 ring-brand-sky/40 scale-105"
-                          : isPassed
-                            ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
-                            : "bg-background-700/60 text-muted-foreground border border-line group-hover:border-line-strong"
-                      }`}
-                    >
-                      {isPassed ? (
-                        <Check className="h-4 w-4 stroke-[2.5]" />
-                      ) : (
-                        <Icon className="h-4 w-4" />
-                      )}
-                    </div>
-                    <div className="hidden sm:block">
-                      <p
-                        className={`text-xs font-medium leading-none ${
-                          isCurrent ? "text-foreground font-semibold" : "text-muted-foreground"
-                        }`}
-                      >
-                        Step {s.num}
-                      </p>
-                      <p className="text-xs text-foreground-300 mt-1">{s.label}</p>
-                    </div>
-                  </button>
+          <PublishLayer
+            n={1}
+            title="Dataset"
+            hint="What you publish"
+            Icon={Database}
+            open={open === 1}
+            done={done.has(1)}
+            onEdit={() => setOpen(1)}
+            summary={<PublishDatasetSummary form={datasetForm} />}
+          >
+            <DatasetFields
+              value={datasetForm}
+              onChange={changeDataset}
+              problems={datasetProblems}
+            />
+            <PublishNext onClick={() => finish(1)} label="Continue to delivery" />
+          </PublishLayer>
 
-                  {idx < stepsConfig.length - 1 && (
-                    <div
-                      className={`flex-1 h-[2px] mx-2 sm:mx-4 transition-all ${
-                        currentStep > s.num ? "bg-emerald-500/40" : "bg-surface-2"
-                      }`}
-                    />
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Success Screen if already created */}
-        {createdResult ? (
-          <Card className="border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/10 backdrop-blur-md">
-            <CardHeader className="text-center pb-4">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 mb-2">
-                <Sparkles className="h-7 w-7" />
-              </div>
-              <CardTitle className="text-xl text-emerald-700 dark:text-emerald-400 font-bold">
-                Dataset Offering Successfully Published!
-              </CardTitle>
-              <CardDescription className="text-sm text-muted-foreground max-w-lg mx-auto">
-                The dataset, its distribution and ODRL policy have been registered in the main
-                catalog.
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent className="space-y-4 max-w-2xl mx-auto">
-              <div className="rounded-xl border border-line bg-surface-2 p-4 space-y-3">
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-line">
-                  <span className="text-muted-foreground">Dataset Identifier:</span>
-                  <span className="font-mono text-emerald-700 dark:text-emerald-400 font-medium">
-                    {createdResult.dataset?.["@id"] || "Created"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-line">
-                  <span className="text-muted-foreground">Distribution Identifier:</span>
-                  <span className="font-mono text-foreground font-medium">
-                    {createdResult.distribution?.["@id"] || "Created"}
-                  </span>
-                </div>
-                {createdResult.policy && (
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">ODRL Governance Policy:</span>
-                    <span className="font-mono text-foreground font-medium">
-                      {createdResult.policy?.id || "Enforced"}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-center gap-3 pt-4">
-                <Link to="/my-catalog">
-                  <Button variant="default" className="gap-2">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Go to Myself&apos;s Catalog
-                  </Button>
-                </Link>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setCreatedResult(null);
-                    setDatasetForm(DcatForms.emptyDataset());
-                    setDistributionForm(DcatForms.emptyDistribution());
-                    setCurrentStep(1);
-                  }}
-                >
-                  Publish Another Offering
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          /* Wizard Forms */
-          <div className="space-y-6">
-            {/* STEP 1: DATASET INFO */}
-            {currentStep === 1 && (
-              <Card className="border-line bg-surface-2">
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle className="text-lg flex items-center gap-2">
-                        <Database className="h-5 w-5 text-primary" />
-                        Dataset Identity &amp; Metadata
-                      </CardTitle>
-                      <CardDescription className="text-xs mt-1">
-                        Define high-level DCAT metadata for the dataset offering in the catalog.
-                      </CardDescription>
-                    </div>
-                    {catalogId && (
-                      <Badge variant="outline" className="text-xs font-mono">
-                        Target: {catalogId.length > 24 ? `${catalogId.slice(0, 24)}...` : catalogId}
-                      </Badge>
+          <PublishLayer
+            n={2}
+            title="Delivery"
+            hint="How consumers get the data"
+            Icon={Layers}
+            open={open === 2}
+            done={done.has(2)}
+            onEdit={() => setOpen(2)}
+            summary={
+              <span className="flex flex-wrap items-center gap-2 text-xs text-text">
+                {distributionForm.title}
+                {distributionForm.format && <Badge variant="info">{distributionForm.format}</Badge>}
+                {distributionForm.mediaType && (
+                  <Badge variant="outline">
+                    {DcatVocabularies.label(
+                      DcatVocabularies.mediaTypes,
+                      distributionForm.mediaType,
                     )}
-                  </div>
-                </CardHeader>
+                  </Badge>
+                )}
+              </span>
+            }
+          >
+            <DistributionFields
+              value={distributionForm}
+              onChange={setDistributionForm}
+              problems={distributionProblems}
+              dataServices={dataServices}
+              inheritedSchema={datasetForm.schema}
+            />
+            <p className="flex items-center gap-2 text-2xs text-muted-foreground">
+              <Plug className="h-3.5 w-3.5" /> You bind a connector to the distribution once it is
+              published.
+            </p>
+            <PublishNext onClick={() => finish(2)} label="Continue to terms" />
+          </PublishLayer>
 
-                <CardContent>
-                  <DatasetFields
-                    value={datasetForm}
-                    onChange={handleDatasetChange}
-                    problems={datasetProblems}
-                  />
-                </CardContent>
-
-                <CardFooter className="flex justify-between border-t border-line pt-4">
-                  <Link to="/my-catalog">
-                    <Button variant="ghost" size="sm" className="text-xs">
-                      Cancel
-                    </Button>
-                  </Link>
-                  <Button
-                    size="sm"
-                    variant="default"
-                    disabled={!datasetTitle.trim()}
-                    onClick={() => goToStep(2)}
-                    className="gap-2 text-xs"
-                  >
-                    Next: Distribution Profile
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </CardFooter>
-              </Card>
+          <PublishLayer
+            n={3}
+            title="Terms"
+            hint="Under which conditions"
+            Icon={Scale}
+            open={open === 3}
+            done={done.has(3)}
+            onEdit={() => setOpen(3)}
+            summary={<span className="text-xs text-text">{termsSummary}</span>}
+          >
+            <SegmentedControl<TermsMode>
+              ariaLabel="Terms"
+              value={termsMode}
+              onChange={setTermsMode}
+              options={[
+                { value: "library", label: "From the library", hint: "A policy of your library" },
+                { value: "quick", label: "Quick", hint: "An action and a few conditions" },
+                { value: "none", label: "No policy", hint: "Attach one later" },
+              ]}
+            />
+            {termsMode === "library" && (
+              <PublishLibraryTerms
+                policies={policies}
+                selected={templateRef}
+                onSelect={pickTemplate}
+                template={template}
+                values={templateValues}
+                onValues={setTemplateValues}
+              />
             )}
-
-            {/* STEP 2: DISTRIBUTION */}
-            {currentStep === 2 && (
-              <Card className="border-line bg-surface-2">
-                <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <Layers className="h-5 w-5 text-primary" />
-                    Distribution &amp; Data Service
-                  </CardTitle>
-                  <CardDescription className="text-xs mt-1">
-                    Configure the technical representation, serialization format, and data service
-                    binding.
-                  </CardDescription>
-                </CardHeader>
-
-                <CardContent>
-                  <DistributionFields
-                    value={distributionForm}
-                    onChange={setDistributionForm}
-                    problems={distributionProblems}
-                    dataServices={dataServices}
-                    inheritedSchema={datasetForm.schema}
-                  />
-                </CardContent>
-
-                <CardFooter className="flex justify-between border-t border-line pt-4">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setCurrentStep(1)}
-                    className="gap-2 text-xs"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    Back
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="default"
-                    disabled={!distributionForm.title.trim()}
-                    onClick={() => goToStep(3)}
-                    className="gap-2 text-xs"
-                  >
-                    Next: Governance Policy
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </CardFooter>
-              </Card>
+            {termsMode === "quick" && (
+              <PublishQuickTerms
+                preset={quickPreset}
+                onPreset={applyQuick}
+                description={policyDescription}
+                onDescription={setPolicyDescription}
+                action={policyAction}
+                onAction={setPolicyAction}
+                constraints={constraints}
+                onConstraints={setConstraints}
+              />
             )}
+            {termsMode === "none" && (
+              <p className="text-xs text-muted-foreground">
+                Peers will see the dataset but cannot negotiate it until you attach a policy.
+              </p>
+            )}
+            <PublishNext onClick={() => finish(3)} label="Continue to review" />
+          </PublishLayer>
 
-            {/* STEP 3: GOVERNANCE POLICY */}
-            {currentStep === 3 && (
-              <Card className="border-line bg-surface-2">
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle className="text-lg flex items-center gap-2">
-                        <ShieldCheck className="h-5 w-5 text-primary" />
-                        ODRL Governance &amp; Access Policy
-                      </CardTitle>
-                      <CardDescription className="text-xs mt-1">
-                        Define usage permissions, legal profiles, and contract constraints for
-                        dataspace consumers.
-                      </CardDescription>
-                    </div>
-                    <Button
-                      variant={enablePolicy ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setEnablePolicy(!enablePolicy)}
-                      className="text-xs h-7"
-                    >
-                      {enablePolicy ? "Enforced" : "Disabled"}
-                    </Button>
-                  </div>
-                </CardHeader>
+          <PublishLayer
+            n={4}
+            title="Review and publish"
+            hint="What peers will see"
+            Icon={Eye}
+            open={open === 4}
+            done={false}
+            onEdit={() => setOpen(4)}
+            summary={null}
+          >
+            <SegmentedControl<"published" | "draft">
+              value={asDraft ? "draft" : "published"}
+              onChange={(v) => setAsDraft(v === "draft")}
+              ariaLabel="Publication"
+              options={[
+                { value: "published", label: "Publish now", hint: "Peers see it in DSP and DCAT" },
+                { value: "draft", label: "Save as draft", hint: "Only here until you publish it" },
+              ]}
+            />
+            <details className="rounded-md border border-line bg-surface-2 px-3 py-2 text-xs">
+              <summary className="flex cursor-pointer items-center gap-2 text-foreground-300 hover:text-text">
+                <Code2 className="h-3.5 w-3.5" /> Offering payload
+              </summary>
+              <pre className="mt-2 overflow-x-auto font-mono text-2xs text-foreground-300">
+                {JSON.stringify(payload, null, 2)}
+              </pre>
+            </details>
+            <div className="flex items-center gap-3">
+              <Button onClick={publish} disabled={createOffering.isPending}>
+                {createOffering.isPending ? <Loader2 className="animate-spin" /> : <Check />}
+                {asDraft ? "Save draft" : "Publish"}
+              </Button>
+              {!checks.every((c) => c.ok) && (
+                <span className="text-2xs text-muted-foreground">
+                  Some layers are not confirmed yet; the dataset is checked again on publish.
+                </span>
+              )}
+            </div>
+          </PublishLayer>
+        </ol>
 
-                <CardContent className="space-y-4">
-                  {!enablePolicy ? (
-                    <div className="rounded-xl border border-dashed border-line p-6 text-center text-muted-foreground text-xs">
-                      Policy enforcement is disabled for this dataset offering.
-                    </div>
-                  ) : (
-                    <>
-                      {/* Presets Grid */}
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold text-foreground">
-                          Quick Presets
-                        </label>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                          {[
-                            { id: "permissive", title: "Permissive Use", desc: "Full odrl:use" },
-                            {
-                              id: "non-commercial",
-                              title: "Non-Commercial",
-                              desc: "Research only",
-                            },
-                            { id: "read-only", title: "Read Only", desc: "odrl:read action" },
-                            { id: "custom", title: "Custom", desc: "Manual rules" },
-                          ].map((p) => (
-                            <button
-                              key={p.id}
-                              type="button"
-                              onClick={() => applyPolicyPreset(p.id as any)}
-                              className={`p-3 rounded-xl border text-left transition-all ${
-                                policyPreset === p.id
-                                  ? "border-primary bg-primary/10 ring-1 ring-primary"
-                                  : "border-line bg-surface-2 hover:border-line-strong"
-                              }`}
-                            >
-                              <p className="text-xs font-semibold text-foreground">{p.title}</p>
-                              <p className="text-xs text-muted-foreground mt-0.5">{p.desc}</p>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-foreground">
-                            Permission Action URI
-                          </label>
-                          <Input
-                            value={policyAction}
-                            onChange={(e) => setPolicyAction(e.target.value)}
-                            placeholder="http://www.w3.org/ns/odrl/2/use"
-                            className="text-xs font-mono"
-                          />
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-foreground">
-                            ODRL Profile Specification
-                          </label>
-                          <Input
-                            value={policyProfile}
-                            onChange={(e) => setPolicyProfile(e.target.value)}
-                            placeholder="http://www.w3.org/ns/odrl/2/"
-                            className="text-xs font-mono"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-foreground">
-                          Policy Description
-                        </label>
-                        <Input
-                          value={policyDescription}
-                          onChange={(e) => setPolicyDescription(e.target.value)}
-                          placeholder="e.g. Standard Open Data Commons License"
-                          className="text-sm"
-                        />
-                      </div>
-
-                      {/* Dynamic Constraints List */}
-                      <div className="space-y-2 pt-2 border-t border-line">
-                        <div className="flex items-center justify-between">
-                          <label className="text-xs font-semibold text-foreground">
-                            Access Constraints ({constraints.length})
-                          </label>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={addConstraint}
-                            className="h-7 text-xs gap-1"
-                          >
-                            <Plus className="h-3 w-3" />
-                            Add Constraint
-                          </Button>
-                        </div>
-
-                        {constraints.length === 0 ? (
-                          <div className="rounded-lg border border-line bg-surface-2 p-3 text-center text-xs text-muted-foreground">
-                            No constraint rules defined. Action is unconditionally allowed.
-                          </div>
-                        ) : (
-                          <div className="space-y-2">
-                            {constraints.map((c) => (
-                              <div
-                                key={c.id}
-                                className="flex items-center gap-2 p-2.5 rounded-lg border border-line bg-surface-2"
-                              >
-                                <Input
-                                  value={c.leftOperand}
-                                  onChange={(e) =>
-                                    updateConstraint(c.id, "leftOperand", e.target.value)
-                                  }
-                                  placeholder="Left operand (e.g. odrl:spatial)"
-                                  className="h-8 text-xs font-mono flex-1"
-                                />
-                                <Select
-                                  value={c.operator}
-                                  onValueChange={(v) => updateConstraint(c.id, "operator", v)}
-                                >
-                                  <SelectTrigger className="h-8 text-xs font-mono w-32">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="http://www.w3.org/ns/odrl/2/eq">
-                                      odrl:eq
-                                    </SelectItem>
-                                    <SelectItem value="http://www.w3.org/ns/odrl/2/neq">
-                                      odrl:neq
-                                    </SelectItem>
-                                    <SelectItem value="http://www.w3.org/ns/odrl/2/lt">
-                                      odrl:lt
-                                    </SelectItem>
-                                    <SelectItem value="http://www.w3.org/ns/odrl/2/lteq">
-                                      odrl:lteq
-                                    </SelectItem>
-                                    <SelectItem value="http://www.w3.org/ns/odrl/2/gt">
-                                      odrl:gt
-                                    </SelectItem>
-                                    <SelectItem value="http://www.w3.org/ns/odrl/2/gteq">
-                                      odrl:gteq
-                                    </SelectItem>
-                                  </SelectContent>
-                                </Select>
-                                <Input
-                                  value={c.rightOperand}
-                                  onChange={(e) =>
-                                    updateConstraint(c.id, "rightOperand", e.target.value)
-                                  }
-                                  placeholder="Right operand (e.g. Research)"
-                                  className="h-8 text-xs font-mono flex-1"
-                                />
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => removeConstraint(c.id)}
-                                  className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-700 dark:hover:text-rose-400"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </>
+        <aside className="space-y-4 xl:sticky xl:top-28 xl:self-start">
+          <PublishPreview
+            form={datasetForm}
+            distribution={distributionForm}
+            terms={termsMode === "none" ? undefined : termsSummary}
+            draft={asDraft}
+          />
+          <section className="rounded-lg border border-line bg-surface-1 shadow-sm">
+            <h2 className="flex h-10 items-center border-b border-line px-4 text-xs font-semibold text-text">
+              Before publishing
+            </h2>
+            <ul className="space-y-1 px-4 py-3">
+              {checks.map((c) => (
+                <li
+                  key={c.label}
+                  className={cn(
+                    "flex h-7 items-center gap-2 text-xs",
+                    c.ok ? "text-text" : "text-muted-foreground",
                   )}
-                </CardContent>
-
-                <CardFooter className="flex justify-between border-t border-line pt-4">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setCurrentStep(2)}
-                    className="gap-2 text-xs"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    Back
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="default"
-                    onClick={() => goToStep(4)}
-                    className="gap-2 text-xs"
-                  >
-                    Review &amp; Publish
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </CardFooter>
-              </Card>
-            )}
-
-            {/* STEP 4: REVIEW & PUBLISH */}
-            {currentStep === 4 && (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Summary Card 1: Dataset */}
-                  <Card className="border-line bg-surface-2">
-                    <CardHeader className="pb-3">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                          <Database className="h-4 w-4 text-brand-sky" />
-                          Dataset Metadata
-                        </CardTitle>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setCurrentStep(1)}
-                          className="text-xs h-6 px-2"
-                        >
-                          Edit
-                        </Button>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-2 text-xs">
-                      <div>
-                        <span className="text-muted-foreground">Title:</span>{" "}
-                        <span className="font-semibold text-foreground">{datasetTitle}</span>
-                      </div>
-                      {datasetForm.description && (
-                        <div className="text-muted-foreground text-xs line-clamp-2">
-                          {datasetForm.description}
-                        </div>
-                      )}
-                      {(datasetForm.themes.length > 0 || datasetForm.keywords.length > 0) && (
-                        <div className="flex flex-wrap gap-1">
-                          {datasetForm.themes.map((t) => (
-                            <Badge key={t} variant="outline" className="text-xs">
-                              {DcatVocabularies.label(DcatVocabularies.themes, t)}
-                            </Badge>
-                          ))}
-                          {datasetForm.keywords.map((k) => (
-                            <Badge key={k} variant="code" className="text-xs">
-                              {k}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-                      {datasetForm.license && (
-                        <div>
-                          <span className="text-muted-foreground">License:</span>{" "}
-                          {DcatVocabularies.label(DcatVocabularies.licenses, datasetForm.license)}
-                        </div>
-                      )}
-                      {(datasetForm.temporalStart || datasetForm.temporalEnd) && (
-                        <div>
-                          <span className="text-muted-foreground">Period:</span>{" "}
-                          {datasetForm.temporalStart || "…"} → {datasetForm.temporalEnd || "…"}
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-
-                  {/* Summary Card 2: Distribution */}
-                  <Card className="border-line bg-surface-2">
-                    <CardHeader className="pb-3">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                          <Layers className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-                          Distribution Details
-                        </CardTitle>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setCurrentStep(2)}
-                          className="text-xs h-6 px-2"
-                        >
-                          Edit
-                        </Button>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-2 text-xs">
-                      <div>
-                        <span className="text-muted-foreground">Title:</span>{" "}
-                        <span className="font-semibold text-foreground">
-                          {distributionForm.title}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground">Format:</span>
-                        <Badge variant="code" className="text-xs">
-                          {distributionForm.format}
-                        </Badge>
-                        {distributionForm.mediaType && (
-                          <Badge variant="outline" className="text-xs">
-                            {DcatVocabularies.label(
-                              DcatVocabularies.mediaTypes,
-                              distributionForm.mediaType,
-                            )}
-                          </Badge>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Summary Card 3: Policy */}
-                  <Card className="border-line bg-surface-2">
-                    <CardHeader className="pb-3">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                          <ShieldCheck className="h-4 w-4 text-purple-700 dark:text-purple-400" />
-                          ODRL Governance
-                        </CardTitle>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setCurrentStep(3)}
-                          className="text-xs h-6 px-2"
-                        >
-                          Edit
-                        </Button>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-2 text-xs">
-                      {enablePolicy ? (
-                        <>
-                          <div className="text-foreground">{policyDescription}</div>
-                          <div className="text-xs font-mono text-muted-foreground break-all">
-                            Action: {policyAction}
-                          </div>
-                          <div className="flex items-center gap-2 pt-1">
-                            <span className="text-muted-foreground text-xs">Constraints:</span>
-                            <Badge variant="code" className="text-xs">
-                              {constraints.length} rule{constraints.length === 1 ? "" : "s"}
-                            </Badge>
-                          </div>
-                        </>
-                      ) : (
-                        <span className="text-muted-foreground text-xs ">
-                          Policy enforcement disabled
-                        </span>
-                      )}
-                    </CardContent>
-                  </Card>
-                </div>
-
-                {/* Atomic Action Card */}
-                <Card className="border-primary/30 bg-primary/5">
-                  <CardContent className="p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div className="space-y-1 text-center sm:text-left">
-                      <h4 className="text-sm font-bold text-foreground">
-                        Ready to Register in Main Catalog
-                      </h4>
-                      <p className="text-xs text-muted-foreground">
-                        This atomic operation creates all 4 resources and emits a{" "}
-                        <code className="text-brand-sky">catalog.dataset.created</code> event.
-                      </p>
-                      <div className="pt-2">
-                        <SegmentedControl<"published" | "draft">
-                          value={asDraft ? "draft" : "published"}
-                          onChange={(v) => setAsDraft(v === "draft")}
-                          ariaLabel="Publication"
-                          options={[
-                            {
-                              value: "published",
-                              label: "Publish now",
-                              hint: "Peers and crawlers see it in DSP, DCAT 3 and DCAT-AP",
-                            },
-                            {
-                              value: "draft",
-                              label: "Save as draft",
-                              hint: "Only here and in the management API until you publish it",
-                            },
-                          ]}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 w-full sm:w-auto">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setCurrentStep(3)}
-                        disabled={createOfferingMutation.isPending}
-                        className="text-xs"
-                      >
-                        <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-                        Back
-                      </Button>
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={handleSubmit}
-                        disabled={createOfferingMutation.isPending}
-                        className="gap-2 text-xs shadow-lg flex-1 sm:flex-none"
-                      >
-                        {createOfferingMutation.isPending ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            Publishing Offering...
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="h-4 w-4" />
-                            Publish to Main Catalog
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Inspect JSON Payload */}
-                <details className="rounded-xl border border-line bg-surface-2 p-4 text-xs">
-                  <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground flex items-center gap-2">
-                    <Code2 className="h-4 w-4" />
-                    Inspect Generated Offering Payload (JSON)
-                  </summary>
-                  <pre className="mt-3 p-3 rounded-lg bg-brand-black/90 font-mono text-xs text-brand-sky overflow-x-auto border border-line">
-                    {JSON.stringify(payload, null, 2)}
-                  </pre>
-                </details>
-              </div>
-            )}
-          </div>
-        )}
+                >
+                  {c.ok ? (
+                    <CheckCircle2 className="h-4 w-4 text-success-600 dark:text-success-400" />
+                  ) : (
+                    <Circle className="h-4 w-4" />
+                  )}
+                  {c.label}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
       </div>
     </PageLayout>
   );

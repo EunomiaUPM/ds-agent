@@ -22,5 +22,7 @@ mod support;
 
 mod auth_middleware;
 mod discovery;
+mod live_ws;
 mod module;
 mod proxy;
+mod session_and_cors;

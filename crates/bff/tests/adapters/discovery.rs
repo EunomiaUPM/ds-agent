@@ -29,9 +29,9 @@ use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use crate::support::fixtures::{gateway_config, serve};
 use crate::support::mocks::StubTokenValidator;
 
-/// Authenticated discovery calls targeting loopback, private, or cloud metadata hosts return 403.
+/// Authenticated discovery calls targeting loopback, private, IPv6, NAT64, or metadata hosts return 403.
 #[tokio::test]
-async fn discovery_routes_block_private_loopback_and_metadata_ssrf() {
+async fn discovery_routes_block_private_loopback_ipv6_and_metadata_ssrf() {
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
     let app_ctx = Arc::new(AppContext::new(gateway_config(8080), Some(validator)));
     let (_, router) = BffModule::new(app_ctx).http().expect("http routes");
@@ -45,6 +45,8 @@ async fn discovery_routes_block_private_loopback_and_metadata_ssrf() {
         "http%3A%2F%2F127.0.0.1%3A8200",
         "http%3A%2F%2F169.254.169.254",
         "http%3A%2F%2Flocalhost%3A1200",
+        "http%3A%2F%2F%5B%3A%3A1%5D%3A8080",
+        "http%3A%2F%2F%5B64%3Aff9b%3A%3A7f00%3A1%5D",
     ] {
         let did_resp = http_client()
             .get(
@@ -63,5 +65,64 @@ async fn discovery_routes_block_private_loopback_and_metadata_ssrf() {
             .await
             .unwrap();
         assert_eq!(cat_resp.status(), StatusCode::FORBIDDEN, "{target}");
+    }
+}
+
+/// Discovery routes reject unsupported schemes or malformed target URLs with `400` or `403`.
+#[tokio::test]
+async fn discovery_routes_reject_malformed_or_non_http_urls() {
+    let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
+    let app_ctx = Arc::new(AppContext::new(gateway_config(8080), Some(validator)));
+    let (_, router) = BffModule::new(app_ctx).http().expect("http routes");
+    let port = serve(router).await;
+    let base = format!("http://127.0.0.1:{port}");
+
+    let mut headers = HeaderMap::new();
+    headers.insert("Authorization", "Bearer valid-jwt-token".parse().unwrap());
+
+    let bad = http_client()
+        .get(
+            &format!("{base}/admin/api/did-json/not-a-valid-url"),
+            Some(headers.clone()),
+        )
+        .await
+        .unwrap();
+    assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+
+    let ftp = http_client()
+        .get(
+            &format!("{base}/admin/api/federated-catalog/ftp%3A%2F%2Fexample.com"),
+            Some(headers),
+        )
+        .await
+        .unwrap();
+    assert!(
+        matches!(
+            ftp.status(),
+            StatusCode::BAD_REQUEST | StatusCode::FORBIDDEN
+        ),
+        "unexpected status {}",
+        ftp.status()
+    );
+}
+
+/// Discovery endpoints require an authenticated session (`401 Unauthorized` without Bearer).
+#[tokio::test]
+async fn discovery_routes_require_authentication() {
+    let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
+    let app_ctx = Arc::new(AppContext::new(gateway_config(8080), Some(validator)));
+    let (_, router) = BffModule::new(app_ctx).http().expect("http routes");
+    let port = serve(router).await;
+    let base = format!("http://127.0.0.1:{port}");
+
+    for route in [
+        "did-json/https%3A%2F%2Fpeer.example.org",
+        "federated-catalog/https%3A%2F%2Fpeer.example.org",
+    ] {
+        let resp = http_client()
+            .get(&format!("{base}/admin/api/{route}"), None)
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "{route}");
     }
 }

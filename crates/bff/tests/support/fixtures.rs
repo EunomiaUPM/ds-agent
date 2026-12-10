@@ -24,6 +24,15 @@ use tokio::net::TcpListener;
 
 /// Gateway config whose four upstream agents all point at `127.0.0.1:upstream_port`.
 pub fn gateway_config(upstream_port: u16) -> GatewayConfig {
+    gateway_config_with(upstream_port, false, "v1")
+}
+
+/// Customizable gateway config for testing production CORS and custom API versions.
+pub fn gateway_config_with(
+    upstream_port: u16,
+    is_production: bool,
+    api_version: &str,
+) -> GatewayConfig {
     let p_str = upstream_port.to_string();
     let upstream = || {
         json!({
@@ -32,7 +41,7 @@ pub fn gateway_config(upstream_port: u16) -> GatewayConfig {
                 "grpc": null,
                 "graphql": null
             },
-            "api_version": "v1"
+            "api_version": api_version
         })
     };
     let raw = json!({
@@ -43,10 +52,10 @@ pub fn gateway_config(upstream_port: u16) -> GatewayConfig {
                 "graphql": null
             },
             "db": { "db_type": "Postgres", "url": "localhost", "port": "5432" },
-            "api": { "version": "v1", "openapi_path": "/openapi.json" },
-            "connection": { "is_local": true, "is_prod": false, "is_vault_real": false, "has_proxy": false }
+            "api": { "version": api_version, "openapi_path": "/openapi.json" },
+            "connection": { "is_local": !is_production, "is_prod": is_production, "is_vault_real": false, "has_proxy": false }
         },
-        "is_production": false,
+        "is_production": is_production,
         "is_catalog_datahub": false,
         "catalog": upstream(),
         "contracts": upstream(),

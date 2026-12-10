@@ -19,11 +19,15 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::extract::{Path, Request, State};
+use axum::http::{HeaderValue, Method};
 use axum::middleware::from_fn_with_state;
 use axum::response::Response;
 use axum::routing::{any, get};
 use axum::Router;
-use tower_http::cors::{Any, CorsLayer};
+use common::config::services::traits::GatewayConfigTrait;
+use tower_http::cors::{AllowOrigin, Any, CorsLayer};
+use ymir_config::traits::{CommonConfigTrait, HostsConfigTrait};
+use ymir_config::types::HostType;
 use ymir_oauth::OauthHttpMiddleware;
 
 use crate::gateway::discovery::DiscoveryHandlers;
@@ -60,18 +64,44 @@ impl GatewayHttpRouter {
 
     /// The API answers under both `/admin/api` and `/api`; any other path serves the SPA.
     pub fn router(self) -> Router {
-        // Exposed headers too: the dev console reads ETag, Eunomia-* and paging across origins.
-        let cors = CorsLayer::new()
-            .allow_methods(Any)
-            .allow_origin(Any)
-            .allow_headers(Any)
-            .expose_headers(Any);
+        let cors = self.cors_layer();
         let api = self.api_router();
         Router::new()
             .nest(routes::CONSOLE_API, api.clone())
             .nest(routes::API, api)
             .fallback(FrontendHandlers::static_asset)
             .layer(cors)
+    }
+
+    /// Restricts `Access-Control-Allow-Origin` to the configured gateway origin in production.
+    fn cors_layer(&self) -> CorsLayer {
+        let methods = [
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+            Method::HEAD,
+            Method::OPTIONS,
+        ];
+        let base = CorsLayer::new()
+            .allow_methods(methods)
+            .allow_headers(Any)
+            .expose_headers(Any);
+        if self.ctx.config.is_production() {
+            let host = self.ctx.config.common().get_host(HostType::Http);
+            let origin_str = url::Url::parse(&host)
+                .ok()
+                .map(|u| u.origin().ascii_serialization())
+                .filter(|o| o != "null")
+                .unwrap_or_else(|| host.trim_end_matches('/').to_string());
+            match HeaderValue::from_str(&origin_str) {
+                Ok(origin) => base.allow_origin(AllowOrigin::list([origin])),
+                Err(_) => base.allow_origin(AllowOrigin::list(std::iter::empty())),
+            }
+        } else {
+            base.allow_origin(Any)
+        }
     }
 
     fn api_router(&self) -> Router {

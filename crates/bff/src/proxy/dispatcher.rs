@@ -26,6 +26,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use common::config::services::traits::GatewayConfigTrait;
 use common::config::services::GatewayConfig;
+use common::config::types::min_known_config::MinKnownConfig;
 use common::config::types::traits::MinKnownConfigTrait;
 use common::routes::auth;
 use futures_util::TryStreamExt;
@@ -120,118 +121,76 @@ impl HttpProxyDispatcher {
 
     fn resolve_upstream(&self, prefix: &str) -> Option<(String, String)> {
         match prefix {
-            "catalogs" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/catalogs".to_string(),
+            "catalogs" | "datasets" | "data-services" | "distributions" | "dataset-series"
+            | "agents" | "catalog-records" | "odrl-policies" | "policy-templates" | "datahub"
+            | "peer-catalogs" | "dataset-offerings" => Some(Self::upstream_for(
+                self.config.catalog(),
+                &format!("catalog-agent/{prefix}"),
             )),
-            "datasets" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/datasets".to_string(),
+            "connector" => Some(Self::upstream_for(self.config.catalog(), "connector")),
+            "negotiations" => Some(Self::upstream_for(
+                self.config.contracts(),
+                "negotiation-agent",
             )),
-            "data-services" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/data-services".to_string(),
+            "transfers" => Some(Self::upstream_for(self.config.transfer(), "transfer-agent")),
+            "dataplane" => Some(Self::upstream_for(self.config.transfer(), "dataplane")),
+            "mates" => Some(Self::upstream_for(
+                self.config.ssi_auth(),
+                auth::mates::PREFIX,
             )),
-            "distributions" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/distributions".to_string(),
+            "wallet" => Some(Self::upstream_for(
+                self.config.ssi_auth(),
+                auth::wallet::PREFIX,
             )),
-            "dataset-series" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/dataset-series".to_string(),
+            "vc-request" => Some(Self::upstream_for(
+                self.config.ssi_auth(),
+                auth::vc_request::PREFIX,
             )),
-            "agents" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/agents".to_string(),
+            "peer-connection" | "onboard" => Some(Self::upstream_for(
+                self.config.ssi_auth(),
+                auth::peer_connection::PREFIX,
             )),
-            "catalog-records" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/catalog-records".to_string(),
+            "gate" => Some(Self::upstream_for(
+                self.config.ssi_auth(),
+                auth::gate::PREFIX,
             )),
-            "odrl-policies" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/odrl-policies".to_string(),
+            "gaia" => Some(Self::upstream_for(
+                self.config.ssi_auth(),
+                auth::gaia::PREFIX,
             )),
-            "policy-templates" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/policy-templates".to_string(),
-            )),
-            "connector" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/connector".to_string(),
-            )),
-            "datahub" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/datahub".to_string(),
-            )),
-            "peer-catalogs" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/peer-catalogs".to_string(),
-            )),
-            "negotiations" => Some((
-                self.config.contracts().get_host(HostType::Http),
-                "api/v1/negotiation-agent".to_string(),
-            )),
-            "transfers" => Some((
-                self.config.transfer().get_host(HostType::Http),
-                "api/v1/transfer-agent".to_string(),
-            )),
-            "dataplane" => Some((
-                self.config.transfer().get_host(HostType::Http),
-                "api/v1/dataplane".to_string(),
-            )),
-            "mates" => Some(self.ssi_auth_upstream(auth::mates::PREFIX)),
-            "wallet" => Some(self.ssi_auth_upstream(auth::wallet::PREFIX)),
-            "vc-request" => Some(self.ssi_auth_upstream(auth::vc_request::PREFIX)),
-            "peer-connection" | "onboard" => {
-                Some(self.ssi_auth_upstream(auth::peer_connection::PREFIX))
-            }
-            "gate" => Some(self.ssi_auth_upstream(auth::gate::PREFIX)),
-            "gaia" => Some(self.ssi_auth_upstream(auth::gaia::PREFIX)),
-            "dataset-offerings" => Some((
-                self.config.catalog().get_host(HostType::Http),
-                "api/v1/catalog-agent/dataset-offerings".to_string(),
-            )),
+            "keystore" => Some(Self::upstream_for(self.config.ssi_auth(), "keystore")),
+            // EventsModule always mounts at fixed `/api/v1/events`.
             "events" => Some((
-                // The gateway only runs inside the monolith, where every agent shares one internal
-                // address: the auth agent's reaches it directly, not the public name through the
-                // proxy.
                 self.config.ssi_auth().get_host(HostType::Http),
                 "api/v1/events".to_string(),
             )),
             "oauth" | "auth" => Some((
-                // The gateway only runs inside the monolith, where every agent shares one internal
-                // address: the auth agent's reaches it directly, not the public name through the
-                // proxy.
                 self.config.ssi_auth().get_host(HostType::Http),
                 "oauth".to_string(),
             )),
             "well-known" => Some((
-                // The gateway only runs inside the monolith, where every agent shares one internal
-                // address: the auth agent's reaches it directly, not the public name through the
-                // proxy.
                 self.config.ssi_auth().get_host(HostType::Http),
                 ".well-known".to_string(),
             )),
-            "v1" => Some((
-                // The gateway only runs inside the monolith, where every agent shares one internal
-                // address: the auth agent's reaches it directly, not the public name through the
-                // proxy.
-                self.config.ssi_auth().get_host(HostType::Http),
-                "api/v1".to_string(),
-            )),
+            "v1" => Some(Self::upstream_for(self.config.ssi_auth(), "")),
+            ver if ver == self.config.ssi_auth().api_version => {
+                Some(Self::upstream_for(self.config.ssi_auth(), ""))
+            }
             _ => None,
         }
     }
 
-    /// Host and path of the SSI auth agent's capability mounted at `prefix`, under the agent's
-    /// API version.
-    fn ssi_auth_upstream(&self, prefix: &str) -> (String, String) {
-        let ssi_auth = self.config.ssi_auth();
-        (
-            ssi_auth.get_host(HostType::Http),
-            format!("{}{}", ssi_auth.get_api_version(), prefix),
-        )
+    /// Builds `(host, "{api_version}/{suffix}")` using the target service's configured API version.
+    fn upstream_for(target: &MinKnownConfig, suffix: &str) -> (String, String) {
+        let api = target.get_api_version();
+        let api = api.trim_matches('/');
+        let suffix = suffix.trim_matches('/');
+        let path = if suffix.is_empty() {
+            api.to_string()
+        } else {
+            format!("{api}/{suffix}")
+        };
+        (target.get_host(HostType::Http), path)
     }
 
     async fn execute(

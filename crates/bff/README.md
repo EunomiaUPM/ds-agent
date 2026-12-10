@@ -16,9 +16,11 @@ src/
 ├── lib.rs           Re-exports GatewayHttpRouter, HttpProxyDispatcher, BffModule, GatewayBoot
 ├── main.rs          AgentCli::<GatewayBoot>
 ├── gateway/
-│   ├── router.rs        GatewayHttpRouter: API routes, proxy routes, SPA fallback
+│   ├── router.rs        GatewayHttpRouter: API routes, proxy routes, SPA fallback, CORS policy
 │   ├── frontend.rs      Embedded SPA and its runtime config
-│   └── discovery.rs     DID document and federated catalog of a remote connector
+│   ├── session.rs       Session introspection (`GET /admin/api/me`)
+│   ├── live.rs          WebSocket-to-SSE live event bridge (`GET /admin/api/live`)
+│   └── discovery.rs     DID document and federated catalog of a remote connector (SSRF-guarded)
 ├── proxy/
 │   └── dispatcher.rs    HttpProxyDispatcher: path prefix to agent, streaming forward
 ├── setup/           BffModule, AppContext, GatewayBoot
@@ -37,25 +39,27 @@ under `/admin` serves the SPA, falling back to `index.html` for client-side rout
 | Path under `/admin/api` | Effect |
 |---|---|
 | `GET /fe-config` | `{ "gateway_base": <http host> }`, the SPA's runtime config |
-| `GET /did-json/{url}` | The remote connector's `{url}/api/v1/wallet/did.json`; bearer required |
-| `GET /federated-catalog/{url}` | The remote connector's `{url}/.well-known/federated-catalog`; bearer required |
+| `GET /me` | Authenticated caller's `userId`, `username`, `email`, `role` and `root` flag |
+| `GET /live` | WebSocket live event bridge relayed from `/api/v1/events/stream` (forwards proxy user header, `Authorization: Bearer`, or `?token=`; byte-reassembles UTF-8 across SSE chunks up to 1 MiB per frame) |
+| `GET /did-json/{url}` | The remote connector's `{url}/api/v1/wallet/did.json`; bearer required and SSRF-guarded |
+| `GET /federated-catalog/{url}` | The remote connector's `{url}/.well-known/federated-catalog`; bearer required and SSRF-guarded |
 | `ANY /dsp/current/{catalogs\|negotiations\|transfers}/{*path}` | The owning agent's DSP endpoints |
 | `ANY /well-known/rpc/{*path}` | `{own host}/rpc/.well-known/{path}` |
 | `ANY /{prefix}[/{*path}]` | The agent API in the table below |
 
-| Prefix | Agent | Upstream path |
+| Prefix | Agent | Upstream path (`{api}` = configured `api/{version}`) |
 |---|---|---|
-| `catalogs`, `datasets`, `data-services`, `distributions`, `odrl-policies`, `peer-catalogs`, `dataset-offerings`, `datahub` | Catalog | `api/v1/catalog-agent/{prefix}` |
-| `connector` | Catalog | `api/v1/connector` |
-| `negotiations` | Negotiation | `api/v1/negotiation-agent` |
-| `transfers` | Transfer | `api/v1/transfer-agent` |
-| `dataplane` | Transfer | `api/v1/dataplane` |
-| `mates`, `wallet`, `vc-request`, `gate`, `gaia` | Auth | `api/v1/{prefix}` |
-| `peer-connection`, `onboard` | Auth | `api/v1/peer-connection` |
+| `catalogs`, `datasets`, `data-services`, `distributions`, `dataset-series`, `agents`, `catalog-records`, `odrl-policies`, `policy-templates`, `peer-catalogs`, `dataset-offerings`, `datahub` | Catalog | `{api}/catalog-agent/{prefix}` |
+| `connector` | Catalog | `{api}/connector` |
+| `negotiations` | Negotiation | `{api}/negotiation-agent` |
+| `transfers` | Transfer | `{api}/transfer-agent` |
+| `dataplane` | Transfer | `{api}/dataplane` |
+| `mates`, `wallet`, `vc-request`, `gate`, `gaia`, `keystore` | Auth / Host | `{api}/{prefix}` |
+| `peer-connection`, `onboard` | Auth | `{api}/peer-connection` |
 | `events` | Own host | `api/v1/events` |
 | `oauth`, `auth` | Own host | `oauth` |
 | `well-known` | Own host | `.well-known` |
-| `v1` | Own host | `api/v1` |
+| `v1` (or configured `{version}`) | Own host | `{api}` |
 
 An unknown prefix answers 404. Agent hosts come from the `catalog`, `contracts`, `transfer` and
 `ssi_auth` sections of the config.
@@ -72,7 +76,10 @@ An unknown prefix answers 404. Agent hosts come from the `catalog`, `contracts`,
 - Requests time out after 30 s, except `Accept: text/event-stream`, which stays open.
 - An unreachable upstream answers 502.
 
-CORS allows any origin, method and header.
+CORS allows standard HTTP methods (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`) and
+headers; `Access-Control-Allow-Origin` is `*` when `gateway.is_production` is `false` (for local
+Vite dev workflows) and restricted to the configured gateway HTTP origin when `is_production` is
+`true`.
 
 ## Setup
 
@@ -98,7 +105,9 @@ The embedded app is whatever sits in `src/static/admin/dist` at build time. Afte
 cargo test -p bff
 ```
 
-`tests/adapters` runs the HTTP plane on local sockets. It checks the auth middleware with a stub
-validator: no token is a 401, and both a bearer header and a PAT in the query string pass. It
-checks that a gateway path reaches a local upstream standing in for the catalog agent with a
-correlation id, and the module's name, mount point and frontend config. No database is needed.
+`tests/adapters` runs 24 integration tests across the HTTP/WebSocket plane on local sockets:
+authentication middleware, `/me` session profiles, development vs production CORS policies, the
+`/live` WebSocket-to-SSE bridge (Bearer forwarding, `?token=` translation, multi-byte UTF-8 chunk
+reassembly, keep-alive filtering and the 1 MiB frame cap), anti-SSRF discovery guards, SPA fallback,
+all 25+ proxy prefixes with custom `api_version`, correlation/hop-by-hop headers, and 404/502 paths.
+No database is needed.

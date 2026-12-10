@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { CatalogRpc, asArray, type DspNode } from "../../data/catalog";
 import { formatUrn } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";

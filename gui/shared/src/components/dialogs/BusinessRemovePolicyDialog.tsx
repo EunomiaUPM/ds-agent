@@ -12,9 +12,6 @@
  * />
  */
 
-import React, { useContext } from "react";
-import { GlobalInfoContext, GlobalInfoContextType } from "shared/src/context/GlobalInfoContext";
-//import { useDeleteBusinessNewPolicyInDataset } from "shared/src/data/business-mutations";
 import { BaseProcessDialog } from "./base";
 import { urnInfoItem } from "./base/infoItemMappers";
 import { InfoItemProps } from "@eunomia/ui";
@@ -55,8 +52,6 @@ export const BusinessRemovePolicyDialog = ({
   catalogId,
   datasetId,
 }: BusinessRemovePolicyDialogProps) => {
-  //const { mutateAsync: deleteAsync } = useDeleteBusinessNewPolicyInDataset();
-  const { api_gateway } = useContext<GlobalInfoContextType | null>(GlobalInfoContext)!;
 
   // ---------------------------------------------------------------------------
   // Info Items

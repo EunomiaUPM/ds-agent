@@ -1,4 +1,3 @@
-import React from "react";
 import { CatalogViews, type CatalogDoc } from "../../data/catalog";
 import { cn, Skeleton } from "@eunomia/ui";
 import { useGetDatasetById } from "shared/src/data/orval/datasets/datasets";

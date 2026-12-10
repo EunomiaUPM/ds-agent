@@ -1,4 +1,3 @@
-import React from "react";
 import { cn } from "@eunomia/ui";
 import { formatEventFieldValue, parseTransferEventData } from "./utils/dataplaneState";
 

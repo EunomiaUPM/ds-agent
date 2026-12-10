@@ -1,4 +1,3 @@
-import React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@eunomia/ui";

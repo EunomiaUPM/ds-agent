@@ -1,4 +1,3 @@
-import React from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageLayout } from "@eunomia/ui";

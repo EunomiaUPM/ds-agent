@@ -1,7 +1,7 @@
 // Editor of a schema's fields as a tree: each row names a field, its type and whether it is
 // required; details (description, format, null) fold under it, nested fields indent below.
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { cn } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";

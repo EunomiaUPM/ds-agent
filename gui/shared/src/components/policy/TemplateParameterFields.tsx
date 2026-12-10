@@ -1,4 +1,3 @@
-import React from "react";
 import { Input } from "@eunomia/ui";
 import { Checkbox } from "@eunomia/ui";
 import { TagInput } from "@eunomia/ui";

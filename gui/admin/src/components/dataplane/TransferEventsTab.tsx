@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { AlertTriangle, BarChart3, Bug, Info, RefreshCw, Search, XCircle } from "lucide-react";
 import {

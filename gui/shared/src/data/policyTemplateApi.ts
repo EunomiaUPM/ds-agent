@@ -26,8 +26,6 @@ import type {
 } from "./orval/model";
 import { CatalogResources, answered } from "./catalogResources";
 
-type Answer = { status: number; data: unknown };
-
 /** The versions of one template, newest first. */
 export interface TemplateGroup {
   id: string;

@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import { useMemo } from "react";
 import dayjs from "dayjs";
 import { AlertTriangle, Check, Pause, X } from "lucide-react";
 import { cn } from "@eunomia/ui";

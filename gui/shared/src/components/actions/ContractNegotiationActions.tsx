@@ -1,11 +1,9 @@
-import { Button, ButtonSizes } from "@eunomia/ui";
-import React, { useContext } from "react";
+import { Button } from "@eunomia/ui";
 import { cva } from "class-variance-authority";
 import { ContractNegotiationOfferDialog } from "../dialogs/ContractNegotiationOfferDialog";
 import { ContractNegotiationAgreementDialog } from "../dialogs/ContractNegotiationAgreementDialog";
 import { ContractNegotiationTerminationDialog } from "../dialogs/ContractNegotiationTerminationDialog";
 import { ContractNegotiationFinalizationDialog } from "../dialogs/ContractNegotiationFinalizationDialog";
-import { GlobalInfoContext, GlobalInfoContextType } from "shared/src/context/GlobalInfoContext";
 import { ContractNegotiationRequestDialog } from "../dialogs/ContractNegotiationRequestDialog";
 import { ContractNegotiationAcceptanceDialog } from "../dialogs/ContractNegotiationAcceptanceDialog";
 import { ContractNegotiationVerificationDialog } from "../dialogs/ContractNegotiationVerificationDialog";

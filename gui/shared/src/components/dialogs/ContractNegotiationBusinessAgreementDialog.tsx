@@ -1,4 +1,3 @@
-import React from "react";
 import { BaseProcessDialog, mapCNProcessToInfoItemsForProvider } from "./base";
 import { NegotiationProcessDto } from "../../data/orval/model";
 import { useBffRpcSetupAgreement } from "../../data/orval/negotiation-rp-c/negotiation-rp-c";

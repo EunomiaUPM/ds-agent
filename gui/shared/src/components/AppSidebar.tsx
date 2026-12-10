@@ -20,7 +20,6 @@ import {
   KeyRound,
   Radio,
 } from "lucide-react";
-import React from "react";
 import { AppShellSidebar, type NavGroup } from "@eunomia/ui";
 import { DevMode } from "./DevMode";
 

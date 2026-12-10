@@ -1,7 +1,7 @@
 // Builds a JSON Schema: inferred from sample documents, edited as a tree of fields or as JSON,
 // tested against the samples, and saved as a new schema or the next version of one.
 
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, FlaskConical, Sparkles, XCircle } from "lucide-react";
 import { Button } from "@eunomia/ui";

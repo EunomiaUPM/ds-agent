@@ -19,7 +19,7 @@
  * // Access current policy state via `policy` variable
  */
 
-import React, { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Heading } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { InfoList } from "@eunomia/ui";

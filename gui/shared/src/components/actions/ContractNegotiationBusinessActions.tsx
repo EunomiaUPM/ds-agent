@@ -1,5 +1,4 @@
 import { Button } from "@eunomia/ui";
-import React from "react";
 import { cva } from "class-variance-authority";
 import { ContractNegotiationBusinessAgreementDialog } from "../dialogs/ContractNegotiationBusinessAgreementDialog";
 import { ContractNegotiationBusinessAcceptanceDialog } from "../dialogs/ContractNegotiationBusinessAcceptanceDialog";

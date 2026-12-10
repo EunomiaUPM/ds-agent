@@ -1,4 +1,4 @@
-import React, { FC } from "react";
+import { FC } from "react";
 import { ProcessActionDialog } from "./ProcessActionDialog";
 import { AgreementDto } from "../../data/orval/model";
 import { TransferProcessRequestDialog } from "../dialogs/TransferProcessRequestDialog";

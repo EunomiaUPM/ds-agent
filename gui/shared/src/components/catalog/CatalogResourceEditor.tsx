@@ -1,7 +1,7 @@
 // Side panel that edits a dataset, distribution or data service of the local catalog, or
 // creates one under a parent. Saves name the version they started from.
 
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";

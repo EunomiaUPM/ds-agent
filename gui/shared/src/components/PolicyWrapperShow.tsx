@@ -21,11 +21,7 @@
  * />
  */
 
-import React from "react";
-import { formatUrn } from "@eunomia/ui";
-import { InfoList } from "@eunomia/ui";
 import { Heading } from "@eunomia/ui";
-import { Badge } from "@eunomia/ui";
 import PolicyComponent from "shared/src/components/PolicyComponent";
 import { Trash, Shield } from "lucide-react";
 import { Button } from "@eunomia/ui";
@@ -93,7 +89,7 @@ export const PolicyWrapperShow = ({
   policy,
   datasetId,
   catalogId,
-  datasetName,
+  datasetName: _datasetName,
   showRequestAccess = false,
   showOfferAccess = false,
   participant,
@@ -110,10 +106,7 @@ export const PolicyWrapperShow = ({
     routerState.location.pathname.includes("datahub-catalog") &&
     routerState.location.pathname.includes("dataset");
 
-  // @ts-ignore
-  const policyId = "id" in policy ? policy.id : policy["@id"];
   const odrlOffer = "odrlOffer" in policy ? policy.odrlOffer : (policy as OdrlOffer);
-  const entityType = "entityType" in policy ? policy.entityType : (policy as any).entityType; // Fallback for flexibility
   const entity =
     ("entity" in policy ? policy.entity : (policy as any).entity || (policy as any).target) ??
     datasetId;

@@ -1,4 +1,4 @@
-import React, { FC } from "react";
+import { FC } from "react";
 import { PolicyVariants } from "shared/src/components/ui/policy";
 import { OdrlPermission, OdrlProhibition, OdrlObligation } from "shared/src/data/orval/model";
 import { formatOperator } from "@eunomia/ui";

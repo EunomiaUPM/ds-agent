@@ -71,3 +71,5 @@ static/environment/envs/**
 !/CONTRIBUTING.md
 /docs/internal/
 __pycache__/
+gui/playwright-report/
+gui/test-results/

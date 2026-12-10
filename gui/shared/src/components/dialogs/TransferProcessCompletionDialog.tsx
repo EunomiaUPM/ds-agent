@@ -5,8 +5,6 @@
  * Available to both provider and consumer roles.
  */
 
-import React, { useContext } from "react";
-import { GlobalInfoContext, GlobalInfoContextType } from "../../context/GlobalInfoContext";
 import { BaseProcessDialog, mapTransferProcessToInfoItems } from "./base";
 import { TransferProcessDto } from "../../data/orval/model";
 import { useSetupTransferCompletion } from "../../data/orval/transfer-rp-c/transfer-rp-c";

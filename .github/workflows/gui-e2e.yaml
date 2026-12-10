@@ -1,0 +1,81 @@
+name: Web Console Playwright E2E (6 Golden Journeys)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *"
+  pull_request:
+    branches: [main, dev, dev-future]
+    paths:
+      - "gui/**"
+      - "crates/bff/**"
+      - "crates/monolith/**"
+      - "deployment/Dockerfile"
+      - "deployment/qa/**"
+      - ".github/workflows/gui-e2e.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  playwright-e2e:
+    name: Admin Console Playwright E2E (6 Golden Journeys)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: gui/package-lock.json
+
+      - name: Install GUI dependencies and Playwright Chromium
+        working-directory: gui
+        run: |
+          npm ci
+          npm test
+          npm install --no-save @playwright/test@1.51.1
+          npx playwright install --with-deps chromium
+
+      - name: Start Full-SSI Docker stack with embedded Admin Console
+        run: |
+          docker compose -f deployment/qa/docker-compose.full-ssi.yaml up -d --build --wait
+
+      - name: Run 6 Playwright Golden Journeys
+        working-directory: gui
+        env:
+          CI: "true"
+          PROVIDER_BASE_URL: http://127.0.0.1:1200
+          CONSUMER_BASE_URL: http://127.0.0.1:1100
+          PROVIDER_INTERNAL_URL: http://provider:1200
+          CONSUMER_INTERNAL_URL: http://consumer:1100
+          AUTHORITY_URL: http://127.0.0.1:1500
+          KEYCLOAK_URL: http://127.0.0.1:18090
+          MOCK_HOST_URL: http://127.0.0.1:18080
+          MOCK_INTERNAL_URL: http://mock-services:8080
+        run: |
+          npx playwright test
+
+      - name: Collect container logs on failure
+        if: failure()
+        run: |
+          mkdir -p gui/test-results
+          docker compose -f deployment/qa/docker-compose.full-ssi.yaml logs --no-color > gui/test-results/compose.log
+
+      - name: Upload Playwright HTML report and failure traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-report
+          path: |
+            gui/playwright-report/
+            gui/test-results/
+          if-no-files-found: ignore
+
+      - name: Tear down Full-SSI Docker stack
+        if: always()
+        run: |
+          docker compose -f deployment/qa/docker-compose.full-ssi.yaml down -v

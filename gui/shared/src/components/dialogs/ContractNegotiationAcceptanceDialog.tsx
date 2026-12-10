@@ -5,8 +5,6 @@
  * Consumer-side action to accept offered terms.
  */
 
-import React, { useContext } from "react";
-import { GlobalInfoContext, GlobalInfoContextType } from "../../context/GlobalInfoContext";
 import { BaseProcessDialog, mapCNProcessToInfoItemsForConsumer } from "./base";
 import { NegotiationProcessDto } from "../../data/orval/model";
 import { useRpcSetupAcceptance } from "../../data/orval/negotiation-rp-c/negotiation-rp-c";
@@ -25,7 +23,6 @@ export const ContractNegotiationAcceptanceDialog = ({
   process: NegotiationProcessDto;
   onClose?: () => void;
 }) => {
-  const { api_gateway } = useContext<GlobalInfoContextType | null>(GlobalInfoContext)!;
   const { mutateAsync: acceptAsync } = useRpcSetupAcceptance();
   const { refetch } = useGetNegotiationProcesses();
   const { data: lastOfferData } = useGetLastOfferByProcessId(process.id);

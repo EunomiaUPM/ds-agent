@@ -5,16 +5,11 @@
  * Uses the base dialog component for consistent structure.
  */
 
-import { GlobalInfoContext, GlobalInfoContextType } from "../../context/GlobalInfoContext";
 import { BaseProcessDialog, mapCNProcessToFullInfoItems } from "./base";
 import { NegotiationProcessDto } from "../../data/orval/model";
-import {
-  useRpcSetupFinalization,
-  useRpcSetupTermination,
-} from "../../data/orval/negotiation-rp-c/negotiation-rp-c";
+import { useRpcSetupTermination } from "../../data/orval/negotiation-rp-c/negotiation-rp-c";
 import { EUNOMIA_CONTEXT } from "../../data/eunomia";
 import { useRouter } from "@tanstack/react-router";
-import React, { useContext } from "react";
 import { useGetNegotiationProcesses } from "../../data/orval/negotiations/negotiations";
 export const ContractNegotiationTerminationDialog = ({
   process,
@@ -23,8 +18,7 @@ export const ContractNegotiationTerminationDialog = ({
   process: NegotiationProcessDto;
   onClose?: () => void;
 }) => {
-  const { api_gateway } = useContext<GlobalInfoContextType | null>(GlobalInfoContext)!;
-  const { mutateAsync: terminateAsync, reset } = useRpcSetupTermination();
+  const { mutateAsync: terminateAsync } = useRpcSetupTermination();
   const { refetch } = useGetNegotiationProcesses();
   const router = useRouter();
 

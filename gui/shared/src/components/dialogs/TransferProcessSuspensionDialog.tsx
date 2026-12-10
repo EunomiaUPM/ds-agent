@@ -5,8 +5,6 @@
  * Available to both provider and consumer roles.
  */
 
-import React, { useContext } from "react";
-import { GlobalInfoContext, GlobalInfoContextType } from "../../context/GlobalInfoContext";
 import { BaseProcessDialog, mapTransferProcessToInfoItems } from "./base";
 import { TransferProcessDto } from "../../data/orval/model";
 import { useSetupTransferSuspension } from "../../data/orval/transfer-rp-c/transfer-rp-c";
@@ -24,7 +22,6 @@ export const TransferProcessSuspensionDialog = ({
   process: TransferProcessDto;
   onClose?: () => void;
 }) => {
-  const { api_gateway, dsrole } = useContext<GlobalInfoContextType | null>(GlobalInfoContext)!;
   const { mutateAsync: suspendAsync } = useSetupTransferSuspension();
   const { refetch } = useGetTransferProcesses();
   const { refetch: refetchDetail } = useGetTransferProcessById(process.id!);

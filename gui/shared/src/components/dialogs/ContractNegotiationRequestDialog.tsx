@@ -8,17 +8,13 @@
  * <ContractNegotiationRequestDialog process={cnProcess} />
  */
 
-import React, { useContext, useState } from "react";
-import { GlobalInfoContext, GlobalInfoContextType } from "shared/src/context/GlobalInfoContext";
+import { useState } from "react";
 import { PolicyWrapperEdit } from "../PolicyWrapperEdit";
 import { BaseProcessDialog } from "./base";
 import { mapCNProcessToInfoItemsForConsumer } from "./base/infoItemMappers";
 import { Heading } from "@eunomia/ui";
 import { OdrlInfo, NegotiationProcessDto } from "../../data/orval/model";
-import {
-  useRpcSetupRequest,
-  useRpcSetupRequestInit,
-} from "../../data/orval/negotiation-rp-c/negotiation-rp-c";
+import { useRpcSetupRequest } from "../../data/orval/negotiation-rp-c/negotiation-rp-c";
 import { EUNOMIA_CONTEXT } from "../../data/eunomia";
 import {
   useGetNegotiationProcesses,

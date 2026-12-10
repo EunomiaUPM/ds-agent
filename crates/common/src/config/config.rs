@@ -119,12 +119,92 @@ impl ApplicationConfig {
             .ok_or_else(|| Errors::parse(format!("config file lacks the `{name}` section"), None))
     }
 
-    /// Reads and parses the YAML file; a relative path is resolved from the working directory.
+    /// Reads, expands `${VAR}` / `${VAR:-default}` / `${VAR:?error}` placeholders, and parses the YAML file.
     pub fn load(env_file: &str) -> Outcome<Self> {
         debug!("Config file path: {}", env_file);
         let data = read(env_file)?;
-        serde_norway::from_str(&data)
+        Self::from_yaml_str(&data)
+    }
+
+    /// Expands environment placeholders with `std::env::var` and parses the YAML text.
+    pub fn from_yaml_str(raw: &str) -> Outcome<Self> {
+        Self::from_yaml_with_env(raw, |key| std::env::var(key).ok())
+    }
+
+    /// Expands `${VAR}`, `${VAR:-default}`, and `${VAR:?reason}` using `lookup` and parses YAML.
+    pub fn from_yaml_with_env<F>(raw: &str, lookup: F) -> Outcome<Self>
+    where
+        F: Fn(&str) -> Option<String>,
+    {
+        let expanded = Self::expand_env_vars_with(raw, lookup)?;
+        serde_norway::from_str(&expanded)
             .map_err(|e| Errors::parse("Unable to parse config file", Some(Box::new(e))))
+    }
+
+    /// Expands `${UPPER_VAR}`, `${UPPER_VAR:-default}`, and `${UPPER_VAR:?reason}` outside `#` comments.
+    fn expand_env_vars_with<F>(raw: &str, lookup: F) -> Outcome<String>
+    where
+        F: Fn(&str) -> Option<String>,
+    {
+        let mut out = String::with_capacity(raw.len());
+        for (idx, line) in raw.split('\n').enumerate() {
+            if idx > 0 {
+                out.push('\n');
+            }
+            if line.trim_start().starts_with('#') {
+                out.push_str(line);
+                continue;
+            }
+            let bytes = line.as_bytes();
+            let mut i = 0;
+            while i < bytes.len() {
+                if bytes[i] == b'$' && bytes.get(i + 1) == Some(&b'{') {
+                    if let Some(rel_end) = line[i + 2..].find('}') {
+                        let expr = &line[i + 2..i + 2 + rel_end];
+                        let (var, op) = if let Some((v, msg)) = expr.split_once(":?") {
+                            (v, Some((true, msg)))
+                        } else if let Some((v, def)) = expr.split_once(":-") {
+                            (v, Some((false, def)))
+                        } else {
+                            (expr, None)
+                        };
+                        let valid_name = !var.is_empty()
+                            && var
+                                .bytes()
+                                .next()
+                                .is_some_and(|b| b.is_ascii_uppercase() || b == b'_')
+                            && var
+                                .bytes()
+                                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_');
+                        if valid_name {
+                            let val = lookup(var).filter(|v| !v.is_empty());
+                            match (val, op) {
+                                (Some(v), _) => out.push_str(&v),
+                                (None, Some((true, msg))) => {
+                                    return Err(Errors::parse(
+                                        format!("missing required env var `{var}`: {msg}"),
+                                        None,
+                                    ));
+                                }
+                                (None, Some((false, def))) => out.push_str(def),
+                                (None, None) => {
+                                    return Err(Errors::parse(
+                                        format!("missing required env var `{var}`"),
+                                        None,
+                                    ));
+                                }
+                            }
+                            i += 2 + rel_end + 1;
+                            continue;
+                        }
+                    }
+                }
+                let ch = line[i..].chars().next().unwrap();
+                out.push(ch);
+                i += ch.len_utf8();
+            }
+        }
+        Ok(out)
     }
 }
 

@@ -83,3 +83,41 @@ fn cache_password_reaches_the_url_but_not_the_serialized_config() {
 fn noop_cache_has_no_url() {
     assert!(CacheConfig::default().get_full_cache_url().is_err());
 }
+
+/// Mini and sanitized prod configurations validate as full monolith configs when required env vars are supplied.
+#[test]
+fn mini_and_prod_configs_pass_monolith_validation_and_require_prod_secrets() {
+    use crate::config::services::traits::{GatewayConfigTrait, TransferConfigTrait};
+    use ymir_config::traits::ConnectionConfigTrait;
+
+    for mini_path in [
+        "../../static/environment/config/core.provider.mini.yaml",
+        "../../static/environment/config/core.consumer.mini.yaml",
+    ] {
+        let cfg = <ApplicationConfig as ConfigLoader>::load(mini_path).expect(mini_path);
+        assert!(cfg.validate_monolith().is_ok());
+    }
+
+    for prod_path in [
+        "../../static/environment/config/prod/core.provider.yaml",
+        "../../static/environment/config/prod/core.consumer.yaml",
+    ] {
+        let raw = ymir_core::utils::read(prod_path).expect(prod_path);
+        // Fails closed when required production secrets/hosts are absent.
+        let missing = ApplicationConfig::from_yaml_with_env(&raw, |_| None);
+        assert!(missing.is_err(), "{prod_path} must reject missing env vars");
+
+        let cfg = ApplicationConfig::from_yaml_with_env(&raw, |key| match key {
+            "EUNOMIA_PUBLIC_HOST" => Some("agent.dataspace.example.org".to_string()),
+            "REDIS_PASSWORD" => Some("strong-prod-redis-secret".to_string()),
+            "OIDC_ISSUER_URL" => Some("https://idp.dataspace.example.org/realms/main".to_string()),
+            _ => None,
+        })
+        .expect(prod_path);
+        cfg.validate_monolith().expect(prod_path);
+        assert!(cfg.connection().is_prod());
+        assert!(cfg.connection().is_vault_real());
+        assert!(cfg.gateway().unwrap().is_production());
+        assert!(!cfg.transfer().unwrap().proxy_allow_private_egress());
+    }
+}

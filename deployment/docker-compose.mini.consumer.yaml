@@ -3,7 +3,7 @@ name: mini-consumer
 services:
   consumer-db:
     container_name: "consumer-db"
-    image: "postgres"
+    image: "postgres:16-alpine"
     restart: always
     env_file:
       - ./../static/environment/envs/consumer.db.env.example
@@ -15,7 +15,7 @@ services:
       retries: 10
 
   consumer-redis:
-    image: redis:alpine
+    image: redis:7-alpine
     restart: always
     container_name: consumer-redis
     ports:
@@ -24,6 +24,10 @@ services:
       redis-server 
       --requirepass ds_core_consumer_redis
       --user admin on >ds_core_consumer_redis ~* +@all
+    healthcheck:
+      test: [ "CMD", "redis-cli", "-a", "ds_core_consumer_redis", "ping" ]
+      interval: 10s
+      retries: 10
 
   fafnir-setup:
     container_name: "consumer-fafnir-setup"
@@ -76,14 +80,16 @@ services:
   # =========================
   consumer-setup:
     container_name: consumer-setup
-    image: "rmenendez8/eunomia:v1.6.test"
+    image: "${EUNOMIA_IMAGE:-quay.io/eunomia_upm/ds-agent:0.4.0}"
     command: ["setup", "-e", "/app/static/environment/config/core.consumer.mini.yaml"]
     volumes:
       - ./../static/:/app/static
       - ./../static/vault/consumer:/app/vault
     depends_on:
-      - consumer-db
-      - consumer-redis
+      consumer-db:
+        condition: service_healthy
+      consumer-redis:
+        condition: service_healthy
     env_file:
       - ./../static/environment/envs/core.consumer.env.example
     restart: "no"
@@ -95,7 +101,7 @@ services:
   # =========================
   consumer:
     container_name: consumer
-    image: "rmenendez8/eunomia:v1.6.test"
+    image: "${EUNOMIA_IMAGE:-quay.io/eunomia_upm/ds-agent:0.4.0}"
     command: ["start", "-e", "/app/static/environment/config/core.consumer.mini.yaml"]
     ports:
       - "1100:1100"
@@ -106,14 +112,14 @@ services:
       consumer-setup:
         condition: service_completed_successfully
       consumer-db:
-        condition: service_started
+        condition: service_healthy
       consumer-redis:
-        condition: service_started
+        condition: service_healthy
       fafnir-wallet:
         condition: service_healthy
     env_file:
       - ./../static/environment/envs/core.consumer.env.example
     environment:
-      RUST_BACKTRACE: full
+      RUST_BACKTRACE: 1
     extra_hosts:
       - "host.docker.internal:host-gateway"

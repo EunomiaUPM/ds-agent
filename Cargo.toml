@@ -114,8 +114,8 @@ ymir-wallet-client = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "ef
 ymir-keystore = { git = "https://github.com/EunomiaUPM/ymir.git", rev = "ef73be8c75d5dff04db28086012fed9c92331df3" }
 events = { package = "ymir-events", git = "https://github.com/EunomiaUPM/ymir.git", rev = "ef73be8c75d5dff04db28086012fed9c92331df3", features = ["kafka"] }
 
-# Local ymir patch pointing at `../ymir` (`fix/trl6-hardening` @ f294b7205f67b35b00c5cc1e4ecc4d1db8beb50f).
-# Once pushed to GitHub, update `rev` above to `f294b7205f67b35b00c5cc1e4ecc4d1db8beb50f` and remove `[patch]`.
+# Local ymir patch pointing at `../ymir` (`fix/trl6-hardening` @ 1fdd82efe4917ebf43d320be6a4c6f61fe2085ad).
+# Once pushed to GitHub, update `rev` above to `1fdd82efe4917ebf43d320be6a4c6f61fe2085ad` and remove `[patch]`.
 [patch."https://github.com/EunomiaUPM/ymir.git"]
 ymir-core = { path = "../ymir/crates/ymir-core" }
 ymir-crypto = { path = "../ymir/crates/ymir-crypto" }

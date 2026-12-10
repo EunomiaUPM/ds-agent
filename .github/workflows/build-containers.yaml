@@ -2,6 +2,7 @@ name: Build and publish containers
 
 # Publishes the agent image to GitHub Container Registry (always) and to Quay (when its
 # secrets are configured): branch tags for dev and dev-future, semver tags for v* releases.
+# Each architecture builds on a native runner; a final job joins them in one manifest list.
 on:
   push:
     branches: [dev, dev-future]
@@ -17,15 +18,100 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
+    name: build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    env:
+      QUAY_ENABLED: ${{ secrets.QUAY_TOKEN != '' && vars.QUAY_NAMESPACE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Login to Quay
+        if: env.QUAY_ENABLED == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: quay.io
+          username: ${{ secrets.QUAY_USERNAME }}
+          password: ${{ secrets.QUAY_TOKEN }}
+
+      - name: Image names
+        id: images
+        run: |
+          names="$GHCR_IMAGE"
+          if [ "$QUAY_ENABLED" = "true" ]; then names="$names,quay.io/${{ vars.QUAY_NAMESPACE }}/ds-agent"; fi
+          echo "csv=$names" >> "$GITHUB_OUTPUT"
+
+      - name: Extract labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.GHCR_IMAGE }}
+
+      # Pushed by digest only: the tags are put on the multi-arch manifest by the merge job.
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deployment/Dockerfile
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,"name=${{ steps.images.outputs.csv }}",push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=containers-${{ matrix.arch }}
+          cache-to: type=gha,scope=containers-${{ matrix.arch }},mode=max
+
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
     env:
       QUAY_ENABLED: ${{ secrets.QUAY_TOKEN != '' && vars.QUAY_NAMESPACE != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
@@ -68,14 +154,19 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
-      - name: Build and push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deployment/Dockerfile
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      # One manifest list per registry, holding the amd64 and arm64 digests.
+      - name: Create manifest lists and push
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          IMAGES: ${{ steps.images.outputs.list }}
+        run: |
+          for image in $IMAGES; do
+            tags=$(jq -cr --arg img "$image" \
+              '.tags | map(select(startswith($img + ":")) | "-t " + .) | join(" ")' \
+              <<< "$DOCKER_METADATA_OUTPUT_JSON")
+            # shellcheck disable=SC2046,SC2059,SC2086
+            docker buildx imagetools create $tags $(printf "$image@sha256:%s " *)
+          done
+
+      - name: Inspect
+        run: docker buildx imagetools inspect "$GHCR_IMAGE:${{ steps.meta.outputs.version }}"

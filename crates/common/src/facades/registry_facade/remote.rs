@@ -31,6 +31,7 @@ use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;
 use crate::facades::registry_facade::RegistryFacadeTrait;
+use crate::facades::service_auth::ServiceAuth;
 use crate::routes::auth::gate;
 
 /// Registration through the auth agent's API; like the other auth facades, without a user token.
@@ -60,7 +61,7 @@ impl RegistryFacadeTrait for RegistryRemoteFacade {
     async fn sync_datasets(&self, datasets: Vec<RegisteredDataset>) -> Outcome<()> {
         let url = self.url(gate::REGISTRY_DATASETS);
         http_client()
-            .put_json::<_, Value>(&url, None, &datasets)
+            .put_json::<_, Value>(&url, ServiceAuth::headers(), &datasets)
             .await
             .map(|_| ())
     }
@@ -72,7 +73,7 @@ impl RegistryFacadeTrait for RegistryRemoteFacade {
         }
         let url = self.url(gate::REGISTRY_DATASETS);
         http_client()
-            .post_ok(&url, None, HttpBody::json(&datasets)?)
+            .post_ok(&url, ServiceAuth::headers(), HttpBody::json(&datasets)?)
             .await
     }
 
@@ -83,7 +84,7 @@ impl RegistryFacadeTrait for RegistryRemoteFacade {
         }
         let url = self.url(gate::REGISTRY_DATASETS_REMOVE);
         http_client()
-            .post_ok(&url, None, HttpBody::json(&ids)?)
+            .post_ok(&url, ServiceAuth::headers(), HttpBody::json(&ids)?)
             .await
     }
 }

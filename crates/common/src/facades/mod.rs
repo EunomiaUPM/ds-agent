@@ -114,6 +114,7 @@ pub mod grants_facade;
 pub mod mates_facade;
 pub mod ports;
 pub mod registry_facade;
+pub mod service_auth;
 
 pub use ports::AuthPorts;
 

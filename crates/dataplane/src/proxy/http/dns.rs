@@ -17,6 +17,6 @@
 
 //! Re-exports the shared anti-SSRF DNS resolver from `common::ssrf`.
 
-pub use common::ssrf::{
+pub use ymir_http::ssrf::{
     DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver, SystemDnsLookup, DNS_CACHE_TTL,
 };

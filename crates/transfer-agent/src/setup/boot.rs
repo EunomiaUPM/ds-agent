@@ -18,7 +18,9 @@
 use std::sync::Arc;
 
 use common::config::services::TransferConfig;
+use common::config::services::traits::TransferConfigTrait;
 use common::extensions::{ExtensionContext, ExtensionsModule};
+use common::facades::service_auth::ServiceAuth;
 use common::well_known::WellKnownModule;
 use dataplane_remote::configured::ConfiguredDataPlanes;
 use policy_api::setup::FrozenExtensions;
@@ -26,6 +28,7 @@ use policy_engine::PolicyEngine;
 use policy_engine::remote::grpc::GrpcExtensions;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
+use ymir_http::ssrf::SsrfSafeClient;
 use ymir_module_loader::root_context::RootContext;
 use ymir_module_loader::service_composer::ServiceComposer;
 // The built-in OAuth crate is disabled (identity from Keycloak or the static user).
@@ -75,6 +78,10 @@ impl BootstrapServiceTrait for TransferBoot {
     }
 
     async fn compose(config: &TransferConfig, root: &RootContext) -> Outcome<ServiceComposer> {
+        // The deployment's services reach each other's guarded routes as the system user.
+        let root = &root.clone().with_service_token(ServiceAuth::secret())?;
+        // Discovery, schema and JSON-LD context fetches follow the transfer egress policy.
+        SsrfSafeClient::configure_global(config.proxy_allow_private_egress());
         let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
         let (extensions, points) = Self::extensions(config, root).await?;
         let ports =

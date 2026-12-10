@@ -29,6 +29,7 @@ use ymir_core::utils::http_client;
 
 use crate::entities::connector_instance::ConnectorInstanceDto;
 use crate::facades::connector_instance_facade::ConnectorInstanceFacadeTrait;
+use common::facades::service_auth::ServiceAuth;
 
 /// Instances read from the catalog agent's connector API.
 ///
@@ -53,7 +54,7 @@ impl ConnectorInstanceRemoteFacade {
     /// A 404 is an absent instance, as the local service reports it.
     async fn fetch(&self, url: &str) -> Outcome<Option<ConnectorInstanceDto>> {
         match http_client()
-            .get_json::<JsonLd<ConnectorInstanceDto>>(url, None)
+            .get_json::<JsonLd<ConnectorInstanceDto>>(url, ServiceAuth::headers())
             .await
         {
             Ok(instance) => Ok(Some(instance.into_inner())),

@@ -31,7 +31,7 @@ use sophia_jsonld::vocabulary::ArcIri;
 
 use crate::rdf::context_cache::RdfContextCache;
 use crate::rdf::loader::{MetaVal, RdfLoaderError};
-use crate::ssrf::SsrfSafeClient;
+use ymir_http::ssrf::SsrfSafeClient;
 
 /// Resolves context URLs through cache, local copies and the network, in that order.
 #[derive(Clone, Debug)]

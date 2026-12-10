@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use common::facades::service_auth::ServiceAuth;
 use std::sync::Arc;
 
 use common::config::services::traits::GatewayConfigTrait;
@@ -48,6 +49,8 @@ impl BootstrapServiceTrait for GatewayBoot {
     }
 
     async fn compose(config: &GatewayConfig, root: &RootContext) -> Outcome<ServiceComposer> {
+        // The deployment's services reach each other's guarded routes as the system user.
+        let root = &root.clone().with_service_token(ServiceAuth::secret())?;
         // Agreements first, as in the monolith; the gateway holds no URNs of its own.
         let public_refs = PublicRefsModule::new(
             config.common(),

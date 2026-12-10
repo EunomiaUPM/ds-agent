@@ -7615,7 +7615,7 @@ checksum = "cfe53a6657fd280eaa890a3bc59152892ffa3e30101319d168b781ed6529b049"
 [[package]]
 name = "ymir-boot"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "axum",
@@ -7643,7 +7643,7 @@ dependencies = [
 [[package]]
 name = "ymir-config"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "arc-swap",
  "http",
@@ -7662,7 +7662,7 @@ dependencies = [
 [[package]]
 name = "ymir-core"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -7690,7 +7690,7 @@ dependencies = [
 [[package]]
 name = "ymir-crypto"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "base64",
@@ -7714,7 +7714,7 @@ dependencies = [
 [[package]]
 name = "ymir-data"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "base64",
@@ -7741,7 +7741,7 @@ dependencies = [
 [[package]]
 name = "ymir-events"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "axum",
@@ -7780,7 +7780,7 @@ dependencies = [
 [[package]]
 name = "ymir-gaiax"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "serde",
  "serde_json",
@@ -7792,7 +7792,7 @@ dependencies = [
 [[package]]
 name = "ymir-gnap"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "sea-orm",
  "serde",
@@ -7805,17 +7805,23 @@ dependencies = [
 [[package]]
 name = "ymir-http"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
+ "async-trait",
  "axum",
+ "bytes",
  "chrono",
+ "futures-util",
  "http",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
  "prost-types",
+ "reqwest 0.13.4",
  "serde",
  "serde_json",
+ "serde_urlencoded",
+ "thiserror 2.0.18",
  "tokio",
  "tonic",
  "tower",
@@ -7823,6 +7829,7 @@ dependencies = [
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "url",
  "urn",
  "uuid",
  "ymir-core",
@@ -7833,7 +7840,7 @@ dependencies = [
 [[package]]
 name = "ymir-issuer"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -7856,7 +7863,7 @@ dependencies = [
 [[package]]
 name = "ymir-keystore"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "axum",
@@ -7885,7 +7892,7 @@ dependencies = [
 [[package]]
 name = "ymir-module-loader"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "axum",
@@ -7906,7 +7913,7 @@ dependencies = [
 [[package]]
 name = "ymir-oauth"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "axum",
@@ -7916,6 +7923,7 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tokio",
  "tonic",
  "tower",
@@ -7928,7 +7936,7 @@ dependencies = [
 [[package]]
 name = "ymir-oid4vc"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "sea-orm",
  "serde",
@@ -7943,7 +7951,7 @@ dependencies = [
 [[package]]
 name = "ymir-trust"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -7961,7 +7969,7 @@ dependencies = [
 [[package]]
 name = "ymir-vault"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "sea-orm",
@@ -7977,7 +7985,7 @@ dependencies = [
 [[package]]
 name = "ymir-vc"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "base64",
  "chrono",
@@ -7993,7 +8001,7 @@ dependencies = [
 [[package]]
 name = "ymir-verifier"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -8017,7 +8025,7 @@ dependencies = [
 [[package]]
 name = "ymir-wallet-client"
 version = "0.11.0"
-source = "git+https://github.com/EunomiaUPM/ymir.git?rev=16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd#16172bfda3a91eb9ba9fac2de5be4dc0cbbaa1fd"
+source = "git+https://github.com/EunomiaUPM/ymir.git?rev=17a12b6e5637137c37300e213a8d7dc52a0fade2#17a12b6e5637137c37300e213a8d7dc52a0fade2"
 dependencies = [
  "async-trait",
  "axum",

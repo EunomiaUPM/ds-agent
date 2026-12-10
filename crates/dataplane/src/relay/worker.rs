@@ -26,7 +26,6 @@ use axum::body::Bytes;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use common::ssrf::{DnsSafetyError, SsrfSafeClient};
 use connector::TransferLifetime;
 use hyper::Method;
 use serde_json::json;
@@ -35,6 +34,7 @@ use tracing::{debug, error, info, warn};
 use urn::Urn;
 use ymir_core::errors::Errors;
 use ymir_core::types::oauth::UserInfo;
+use ymir_http::ssrf::{DnsSafetyError, SsrfSafeClient};
 use ymir_oauth::Owner;
 
 use crate::data::factory_trait::DataplaneRepoTrait;

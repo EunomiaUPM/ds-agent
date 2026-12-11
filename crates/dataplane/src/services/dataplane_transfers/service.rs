@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use futures_util::future::try_join_all;
 
-use tracing::error;
+use tracing::{error, warn};
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -106,6 +106,14 @@ impl DataplaneTransferService {
             || reason.contains("DATAPLANE_")
     }
 
+    /// Treats a failing cache read as a miss: the database stays the source of truth.
+    fn cache_hit(read: Outcome<Option<DataplaneTransferDto>>) -> Option<DataplaneTransferDto> {
+        read.unwrap_or_else(|e| {
+            warn!(error = %e, "dataplane transfer cache read failed; reading the database");
+            None
+        })
+    }
+
     fn process_cache_key(process_id: &str) -> String {
         format!("process:{process_id}")
     }
@@ -172,7 +180,7 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn get_one(&self, user: &UserInfo, id: &Urn) -> Outcome<DataplaneTransferDto> {
-        if let Some(cached) = self.cache.get_single(id).await? {
+        if let Some(cached) = Self::cache_hit(self.cache.get_single(id).await) {
             if OwnerScope::seeing(user).admits_owner(&cached.inner.owner()) {
                 return Ok(cached);
             }
@@ -196,7 +204,7 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
         process_id: &Urn,
     ) -> Outcome<DataplaneTransferDto> {
         let main_key = Self::process_cache_key(process_id.as_ref());
-        if let Some(cached) = self.cache.get_main(&main_key).await? {
+        if let Some(cached) = Self::cache_hit(self.cache.get_main(&main_key).await) {
             if OwnerScope::seeing(user).admits_owner(&cached.inner.owner()) {
                 return Ok(cached);
             }

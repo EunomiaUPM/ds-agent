@@ -1,0 +1,7 @@
+error: missing `accepts = ..`, like `accepts = Ordered`
+ --> tests/ui/operator_without_accepts.rs:6:1
+  |
+6 | #[operator("odrl:lt")]
+  | ^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `operator` (in Nightly builds, run with -Z macro-backtrace for more info)

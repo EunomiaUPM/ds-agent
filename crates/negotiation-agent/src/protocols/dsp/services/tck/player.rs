@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::dsp_common::persistence::DspPersistenceTrait;
 use common::flow::{FlowError, FlowRunner};
 use common::tck::TckPlayerTrait;
@@ -83,7 +83,7 @@ impl TckPlayerTrait<TckMessage> for NegotiationTckPlayer {
             ..NegotiationRpcBody::default()
         };
         let command = NegotiationRpcTyped::from_body(rpc, &body).await?;
-        let agent = DspCaller::User(UserInfo::system());
+        let agent = Caller::User(UserInfo::system());
         self.runner.run(&agent, command).await?;
         Ok(())
     }

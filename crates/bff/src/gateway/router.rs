@@ -15,12 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use common::access::Access;
 use std::sync::Arc;
 
 use axum::body::Body;
 use axum::extract::{Path, Request, State};
 use axum::http::{HeaderValue, Method};
-use axum::middleware::from_fn_with_state;
 use axum::response::Response;
 use axum::routing::{any, get};
 use axum::Router;
@@ -28,7 +28,6 @@ use common::config::services::traits::GatewayConfigTrait;
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 use ymir_config::traits::{CommonConfigTrait, HostsConfigTrait};
 use ymir_config::types::HostType;
-use ymir_oauth::OauthHttpMiddleware;
 
 use crate::gateway::discovery::DiscoveryHandlers;
 use crate::gateway::frontend::FrontendHandlers;
@@ -129,7 +128,7 @@ impl GatewayHttpRouter {
                 routes::FEDERATED_CATALOG,
                 get(DiscoveryHandlers::federated_catalog),
             )
-            .route_layer(from_fn_with_state(validator, OauthHttpMiddleware::run))
+            .route_layer(Access::management(validator))
     }
 
     async fn proxy(

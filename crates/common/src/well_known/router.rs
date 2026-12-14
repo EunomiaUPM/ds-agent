@@ -17,18 +17,17 @@
 
 //! Routes of the well-known surface and its RPC.
 
+use crate::access::Access;
 use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, Path, State};
-use axum::middleware::from_fn_with_state;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use ymir_core::errors::AppResult;
 use ymir_core::types::oauth::UserInfo;
 use ymir_http::extract::extract_payload;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
-use ymir_oauth::OauthHttpMiddleware;
 
 use crate::dsp_common::well_known_types::{Version, VersionPath, VersionResponse};
 use crate::well_known::dspace_version::dspace_version::WellKnownDSpaceVersionService;
@@ -69,7 +68,7 @@ impl WellKnownRouter {
     }
 
     pub fn router(self) -> Router {
-        let guard = from_fn_with_state(self.validator.clone(), OauthHttpMiddleware::run);
+        let guard = Access::management(self.validator.clone());
         let rpc_routes = Router::new()
             .route(
                 "/rpc/.well-known/dspace-version",
@@ -90,6 +89,7 @@ impl WellKnownRouter {
                 "/.well-known/dspace-version/{version}",
                 get(Self::handle_get_well_known_version_version),
             )
+            .route_layer(Access::public())
             .merge(rpc_routes)
             .with_state(self)
     }

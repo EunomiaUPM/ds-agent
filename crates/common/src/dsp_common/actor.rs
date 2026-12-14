@@ -48,13 +48,17 @@ impl DspActor {
 
     /// A peer may only act on processes where it is the `counterparty`; a user only on processes
     /// it [acts on](OwnershipTrait::acts_on): its own, those below its role, and those a peer
-    /// opened for its very role. A refusal looks like a missing process.
-    pub fn authorize(&self, owner: &Owner, counterparty: &str, pid: &Urn) -> Outcome<()> {
-        let allowed = match self {
+    /// opened for its very role.
+    pub fn may_act_on(&self, owner: &Owner, counterparty: &str) -> bool {
+        match self {
             Self::Peer { participant_id } => counterparty == participant_id,
             Self::User(user) => user.acts_on_owner(owner),
-        };
-        if allowed {
+        }
+    }
+
+    /// [`may_act_on`](Self::may_act_on) as an error; a refusal looks like a missing process.
+    pub fn authorize(&self, owner: &Owner, counterparty: &str, pid: &Urn) -> Outcome<()> {
+        if self.may_act_on(owner, counterparty) {
             Ok(())
         } else {
             Err(Errors::missing_resource(

@@ -22,10 +22,15 @@ use std::collections::HashMap;
 
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
+use common::dsp_common::DspActor;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::facades::grants_facade::VerifiedPeer;
-use common::flow::{IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait};
+use common::flow::{
+    IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
+};
 use common::rdf::RdfProtocolTrait;
+use policy_api::checkpoint::PolicySubjectTrait;
+use policy_api::entities::{AgreementContext, EvalContextBuilder, PeerContext, PolicyTarget};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -234,6 +239,49 @@ pub struct TransferDspDomain {
     pub transfer_direction: TransferDirection,
     pub connector_instance: TransferContextConnectorRole,
     pub is_restart: bool,
+    /// Who sent it, for the ownership rule.
+    pub actor: DspActor,
+}
+
+impl OwnedProcessTrait for TransferDspDomain {
+    fn ownership(&self) -> Option<OwnedProcess<'_>> {
+        match &self.process {
+            TransferContextProcessSlot::Existing(p) => Some(OwnedProcess {
+                actor: &self.actor,
+                owner: p.owner().clone(),
+                counterparty: p
+                    .correlation()
+                    .peer_participant_id
+                    .as_ref()
+                    .map(|id| id.as_str())
+                    .unwrap_or_default(),
+            }),
+            TransferContextProcessSlot::New { .. } => None,
+        }
+    }
+}
+
+impl PolicySubjectTrait for TransferDspDomain {
+    fn target(&self) -> PolicyTarget {
+        PolicyTarget::Agreement(self.agreement.id.to_string())
+    }
+
+    /// The peer that sent it and the agreement it invokes.
+    fn context(&self, cx: &mut EvalContextBuilder) {
+        cx.peer(PeerContext {
+            id: self.typed.peer().participant_id.clone(),
+        });
+        cx.agreement(AgreementContext {
+            id: self.agreement.id.to_string(),
+            assigner: self.agreement.assigner.clone(),
+            assignee: self.agreement.assignee.clone(),
+            signed_at: self
+                .agreement
+                .timestamp
+                .as_deref()
+                .and_then(|t| policy_api::entities::Value::parse_date_time(t).ok()),
+        });
+    }
 }
 
 impl TransferDspDomain {

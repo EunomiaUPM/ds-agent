@@ -18,6 +18,7 @@
 //! Outbound negotiation messages as a flow: users ask over eunomia RPC, the loader builds the
 //! DSP message, the runner sends it and one handler per message records it.
 
+mod checkpoints;
 pub mod handlers;
 pub mod loader;
 pub mod service;

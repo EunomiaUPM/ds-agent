@@ -169,18 +169,8 @@ async fn worker_plays_the_steps_with_retries() {
     );
 }
 
-/// In TCK mode the TCK's id is its token, both on our routes and towards it; off, it is nothing.
+/// TCK mode never holds in production, whatever the environment says.
 #[test]
-fn the_tck_id_is_its_token_only_in_tck_mode() {
-    let peer = TckPeer::verify(true, "TCK_PARTICIPANT").unwrap();
-    assert_eq!(peer.participant_id, TckPeer::PARTICIPANT_ID);
-    assert!(TckPeer::verify(true, "another-token").is_none());
-    assert!(TckPeer::verify(false, "TCK_PARTICIPANT").is_none());
-    assert_eq!(
-        TckPeer::token_for(true, "TCK_PARTICIPANT").as_deref(),
-        Some("TCK_PARTICIPANT")
-    );
-    assert!(TckPeer::token_for(true, "did:web:peer").is_none());
-    assert!(TckPeer::token_for(false, "TCK_PARTICIPANT").is_none());
+fn tck_mode_is_off_in_production() {
     assert!(!TckPeer::enabled_for(true));
 }

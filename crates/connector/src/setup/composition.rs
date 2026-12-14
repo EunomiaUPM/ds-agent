@@ -18,6 +18,7 @@
 //! Connector as a composable module, mounted by the catalog agent under `{api}/connector`.
 
 use axum::Router;
+use common::access::Access;
 use common::config::services::CatalogConfig;
 use sea_orm_migration::MigrationTrait;
 use ymir_config::traits::ApiConfigTrait;
@@ -89,10 +90,7 @@ impl ServiceModuleTrait for ConnectorModule {
                 routes::instances::PREFIX,
                 ConnectorInstanceRouter::new(ctx.instance_svc.clone()).router(),
             )
-            .route_layer(axum::middleware::from_fn_with_state(
-                ctx.oauth_validator.clone(),
-                ymir_oauth::OauthHttpMiddleware::run,
-            ));
+            .route_layer(Access::management(ctx.oauth_validator.clone()));
         Some((self.prefix.clone(), router))
     }
 }

@@ -36,7 +36,7 @@
 //!
 //! Router::new()
 //!     .route("/request", post(Self::handle_catalog_request))
-//!     .layer(middleware::from_fn_with_state(peer_auth, PeerAuth::run))
+//!     .layer(Access::peer(&ports.auth))
 //!     .layer(middleware::from_fn(dsp_namespace_normalizer))
 //!     .with_state(self)
 //!
@@ -97,18 +97,8 @@
 //! actor.authorize(&process.owner(), &process.associated_agent_peer, pid)?;
 //! ```
 //!
-//! [`PeerAuth`] is the axum layer every DSP plane mounts: it verifies the peer's token, looks
-//! its participant up and leaves a [`DspCaller`] in the request; on RPC routes the OAuth user
-//! is the caller. Flow adapters read it back with `DspCaller::from_extensions`.
-//!
-//! ```rust,ignore
-//! use common::dsp_common::{DspCaller, PeerAuth};
-//!
-//! router.layer(middleware::from_fn_with_state(PeerAuth::new(grants, mates), PeerAuth::run));
-//!
-//! let caller = DspCaller::from_extensions(request.extensions())?;
-//! caller.actor().authorize(&process.owner(), counterparty, pid)?;
-//! ```
+//! Who calls comes from the doors of [`crate::access`], as a [`crate::access::Caller`]:
+//! `caller.actor()?.authorize(&process.owner(), counterparty, pid)?`.
 //!
 //! ## 5. Message rules
 //!
@@ -167,7 +157,6 @@
 use serde_json::Value;
 
 pub mod actor;
-pub mod caller;
 pub mod context_field;
 pub mod data_address;
 pub mod error_body;
@@ -180,7 +169,6 @@ pub mod rules;
 pub mod well_known_types;
 
 pub use actor::DspActor;
-pub use caller::{DspCaller, PeerAuth};
 pub use error_body::DspErrorBody;
 pub use rules::DspRules;
 

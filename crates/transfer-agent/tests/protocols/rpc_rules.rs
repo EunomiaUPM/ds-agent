@@ -44,8 +44,8 @@ async fn typed(route: TransferDSPMessageType, body: TransferRpcBody) -> Transfer
 #[tokio::test]
 async fn an_empty_request_reports_every_missing_field() {
     let command = typed(TransferRequestMessage, TransferRpcBody::default()).await;
-    let err = TransferRpcRules::input_rules()
-        .validate(&TransferRequestMessage, &command)
+    let err = TransferRpcRules::request_input()
+        .validate(&command)
         .unwrap_err();
     assert_eq!(err.len(), 4, "{err}");
 }
@@ -55,8 +55,8 @@ async fn an_empty_request_reports_every_missing_field() {
 async fn a_state_change_needs_a_process_id() {
     let without = typed(TransferTerminationMessage, TransferRpcBody::default()).await;
     assert!(
-        TransferRpcRules::input_rules()
-            .validate(&TransferTerminationMessage, &without)
+        TransferRpcRules::continuation_input()
+            .validate(&without)
             .is_err()
     );
     let with = typed(
@@ -68,8 +68,8 @@ async fn a_state_change_needs_a_process_id() {
     )
     .await;
     assert!(
-        TransferRpcRules::input_rules()
-            .validate(&TransferTerminationMessage, &with)
+        TransferRpcRules::continuation_input()
+            .validate(&with)
             .is_ok()
     );
 }
@@ -86,8 +86,8 @@ async fn a_body_for_another_route_is_rejected() {
         }),
     );
     let command = TransferRpcTyped::from_rdf(TransferRpcRdf::from_raw(raw).await.unwrap()).unwrap();
-    let err = TransferRpcRules::input_rules()
-        .validate(&TransferStartMessage, &command)
+    let err = TransferRpcRules::route_matches_body()
+        .validate(&command)
         .unwrap_err();
     assert!(err.to_string().contains("@type"), "{err}");
 }

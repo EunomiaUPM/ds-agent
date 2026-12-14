@@ -18,73 +18,85 @@
 //! Rules of the inbound DSP flow: shape over the input, then the loaded facts.
 
 use common::dsp_common::DspRules;
-use common::validation::{Stage, ValidationRegistry, Validator, Violations};
+use common::extensions::rules;
+use common::validation::{Validator, Violations};
 
 use crate::protocols::dsp::entities::context_dsp::{NegotiationDspDomain, NegotiationDspTyped};
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
 use crate::protocols::dsp::entities::protocol_fields::NegotiationProtocolFields;
 use crate::protocols::dsp::services::validator::rules::NegotiationRules;
 
-/// Registries of the inbound DSP flow, and the message shapes the RPC flow reuses.
+/// Rules of the inbound DSP flow, and the message shapes the RPC flow reuses.
 pub struct NegotiationDspRules;
 
+#[rules]
 impl NegotiationDspRules {
-    /// The messages a peer sends us.
-    pub const INBOUND: [NegotiationMessageType; 7] = [
-        NegotiationMessageType::ContractRequestMessage,
-        NegotiationMessageType::ContractOfferMessage,
-        NegotiationMessageType::EventAccepted,
-        NegotiationMessageType::EventFinalized,
-        NegotiationMessageType::ContractAgreementMessage,
-        NegotiationMessageType::ContractAgreementVerificationMessage,
-        NegotiationMessageType::ContractNegotiationTerminationMessage,
-    ];
-
-    /// Inbound DSP shape rules over the extracted fields, before any lookup.
-    pub fn input_rules() -> ValidationRegistry<NegotiationMessageType, NegotiationDspTyped> {
-        Self::INBOUND.into_iter().fold(
-            ValidationRegistry::new("negotiation.dsp.input")
-                .with_any(Stage::Shape, Self::route_matches_body()),
-            |rules, message| {
-                rules.with(
-                    message,
-                    Stage::Shape,
-                    Self::on_fields(Self::message_shape(message)),
-                )
-            },
+    /// The body's `@type` must be what the route handles; the events route takes both events.
+    #[rule("negotiation.dsp.*", stage = Shape)]
+    pub fn route_matches_body() -> Validator<NegotiationDspTyped> {
+        Validator::new().ensure(
+            "@type",
+            "message type does not match the endpoint",
+            |typed: &NegotiationDspTyped| typed.message.wire_type() == typed.route().wire_type(),
         )
     }
 
-    /// Inbound DSP rules over loaded facts: state machine, role, pids and the offer requested.
-    pub fn fact_rules() -> ValidationRegistry<NegotiationMessageType, NegotiationDspDomain> {
-        let rules = Self::INBOUND.into_iter().fold(
-            ValidationRegistry::new("negotiation.dsp.facts"),
-            |rules, message| {
-                rules.with(
-                    message,
-                    Stage::Domain,
-                    Validator::new()
-                        .rule(Self::transition)
-                        .rule(Self::role)
-                        .rule(Self::correlated)
-                        .rule(Self::path_matches_pid),
-                )
-            },
-        );
-        rules
-            .with(
-                NegotiationMessageType::ContractRequestMessage,
-                Stage::Domain,
-                Validator::new().when(
-                    |f: &NegotiationDspDomain| f.process.existing().is_none(),
-                    Self::offer_published,
-                ),
-            )
-            .with(
-                NegotiationMessageType::ContractAgreementMessage,
-                Stage::Domain,
-                Validator::new().rule(Self::agreement_matches_negotiation),
-            )
+    #[rule("negotiation.dsp.contract_request", stage = Shape)]
+    pub fn request_shape() -> Validator<NegotiationDspTyped> {
+        Self::on_fields(Self::message_shape(
+            NegotiationMessageType::ContractRequestMessage,
+        ))
+    }
+
+    #[rule("negotiation.dsp.contract_offer", stage = Shape)]
+    pub fn offer_shape() -> Validator<NegotiationDspTyped> {
+        Self::on_fields(Self::message_shape(
+            NegotiationMessageType::ContractOfferMessage,
+        ))
+    }
+
+    #[rule("negotiation.dsp.contract_agreement", stage = Shape)]
+    pub fn agreement_shape() -> Validator<NegotiationDspTyped> {
+        Self::on_fields(Self::message_shape(
+            NegotiationMessageType::ContractAgreementMessage,
+        ))
+    }
+
+    /// Events, verification and termination only need both pids.
+    #[rule(
+        "negotiation.dsp.event_accepted",
+        "negotiation.dsp.event_finalized",
+        "negotiation.dsp.contract_agreement_verification",
+        "negotiation.dsp.contract_negotiation_termination",
+        stage = Shape
+    )]
+    pub fn pids_shape() -> Validator<NegotiationDspTyped> {
+        Self::on_fields(Self::pids())
+    }
+
+    /// State machine, role, pids and the route's pid over the loaded process.
+    #[rule("negotiation.dsp.*", stage = Domain)]
+    pub fn process_domain() -> Validator<NegotiationDspDomain> {
+        Validator::new()
+            .rule(Self::transition)
+            .rule(Self::role)
+            .rule(Self::correlated)
+            .rule(Self::path_matches_pid)
+    }
+
+    /// A request opening a negotiation asks for an offer we publish.
+    #[rule("negotiation.dsp.contract_request", stage = Domain)]
+    pub fn offer_published_domain() -> Validator<NegotiationDspDomain> {
+        Validator::new().when(
+            |f: &NegotiationDspDomain| f.process.existing().is_none(),
+            Self::offer_published,
+        )
+    }
+
+    /// The agreement matches the negotiation it closes.
+    #[rule("negotiation.dsp.contract_agreement", stage = Domain)]
+    pub fn agreement_domain() -> Validator<NegotiationDspDomain> {
+        Validator::new().rule(Self::agreement_matches_negotiation)
     }
 
     /// The DSP shape of a message, sent or received; pids are opaque, DSP does not type them.
@@ -153,15 +165,6 @@ impl NegotiationDspRules {
     /// Runs a message-shape validator on the fields extracted from an inbound message.
     fn on_fields(fields: Validator<NegotiationProtocolFields>) -> Validator<NegotiationDspTyped> {
         Validator::new().rule(move |typed: &NegotiationDspTyped| fields.validate(&typed.fields))
-    }
-
-    /// The body's `@type` must be what the route handles; the events route takes both events.
-    fn route_matches_body() -> Validator<NegotiationDspTyped> {
-        Validator::new().ensure(
-            "@type",
-            "message type does not match the endpoint",
-            |typed: &NegotiationDspTyped| typed.message.wire_type() == typed.route().wire_type(),
-        )
     }
 
     fn transition(facts: &NegotiationDspDomain) -> Result<(), Violations> {

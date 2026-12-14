@@ -31,6 +31,9 @@ pub const DSP_ODRL_PROFILE_URL: &str = "https://w3id.org/dspace/2025/1/odrl-prof
 const DSP_ODRL_PROFILE_DOC: &str =
     include_str!("../../../assets/dspace-2025-1-odrl-profile.jsonld");
 
+// ODRL policies travel in the W3C context as often as in DSP's.
+const ODRL_CONTEXT_DOC: &str = include_str!("../../../assets/odrl-context.jsonld");
+
 /// DSP engine shared by the process, so contexts are parsed once and remote ones fetched once.
 static DSP_ENGINE: LazyLock<RdfEngine> = LazyLock::new(DspProfile::engine);
 
@@ -42,6 +45,7 @@ impl RdfProfile for DspProfile {
     fn configure_loader(loader: &mut RdfContextLoader) {
         let _ = loader.register_asset(DSP_CONTEXT_URL, DSP_CONTEXT_DOC);
         let _ = loader.register_asset(DSP_ODRL_PROFILE_URL, DSP_ODRL_PROFILE_DOC);
+        let _ = loader.register_asset(crate::dsp_common::odrl::ODRL_CONTEXT_URL, ODRL_CONTEXT_DOC);
         let _ = loader.preload_dir("crates/common/assets");
     }
 }

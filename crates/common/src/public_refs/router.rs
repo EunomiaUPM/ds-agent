@@ -17,6 +17,7 @@
 
 //! The route of the public references, asking each resolver in turn.
 
+use crate::access::Access;
 use std::str::FromStr;
 use std::sync::Arc;
 
@@ -56,6 +57,7 @@ impl PublicRefsRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(routes::public_refs::BY_URN, get(Self::handle_urn))
+            .route_layer(Access::public())
             .with_state(self)
     }
 

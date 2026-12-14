@@ -23,29 +23,41 @@
 //! validating or validate against facts it did not load:
 //!
 //! ```text
-//! adapter.extract → Input ─input rules─▶ load → Facts ─guards─▶ ─fact rules─▶
+//! adapter.extract → Input ─input rules─▶ load → Facts ─guards─▶ ─fact rules─▶ ─policy─▶
 //!   send (optional) ─reply rules─▶ begin unit of work → apply → commit → guards → adapter.respond
 //! ```
 //!
+//! Rules come from the frozen checkpoints (`checkpoint!` and `#[rule]`, see [`checkpoint`]):
+//!
 //! ```rust,ignore
-//! let runner = FlowRunner::builder(flow, uow, Arc::new(MyRules::input()), Arc::new(MyRules::facts()))
+//! let runner = FlowRunner::from_checkpoints(flow, uow, &checkpoints)?
 //!     .guard(Arc::new(IdempotencyGuard::new(store)))
+//!     .policy(stage)
 //!     .build();
 //! let response = runner.serve(&adapter, MessageType::Request, request).await;
 //! ```
 
 mod adapter;
+pub mod checkpoint;
 mod error;
 pub mod idempotency;
+mod ownership;
+mod policy;
 mod runner;
 mod uow;
 
 pub use adapter::FlowAdapterTrait;
+pub use checkpoint::{
+    BuiltRule, Checkpoint, CheckpointDecl, CheckpointExtensions, CheckpointRule, RuleDecl, RuleOn,
+    CHECKPOINTS, RULES,
+};
 pub use error::FlowError;
 pub use idempotency::{
     ClaimOutcome, IdempotencyGuard, IdempotencyKey, IdempotencyStoreTrait, IdempotentFactsTrait,
     IdempotentOutputTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore,
 };
+pub use ownership::{OwnedProcess, OwnedProcessTrait, Ownership};
+pub use policy::PolicyStageTrait;
 pub use runner::{FlowRunner, FlowRunnerBuilder};
 pub use uow::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, SeaOrmUnitOfWorkFactory, UnitOfWork,

@@ -21,7 +21,7 @@
 use axum::Json;
 use axum::extract::Request;
 use axum::response::{IntoResponse, Response};
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::flow::{FlowAdapterTrait, FlowError};
 use http::StatusCode;
 
@@ -49,14 +49,14 @@ impl FlowAdapterTrait<TransferDspFlow> for TransferDspAdapter {
     type Response = Response;
     type ErrorContext = TransferErrorPids;
 
-    /// The peer `PeerAuth` resolved, then raw request, JSON, RDF expansion, and the typed
+    /// The peer `Access::peer` resolved, then raw request, JSON, RDF expansion, and the typed
     /// fields with the idempotency key.
     async fn extract(
         &self,
         key: &TransferDSPMessageType,
         raw: Request,
-    ) -> Result<(DspCaller, TransferDspTyped), FlowError> {
-        let caller = DspCaller::from_extensions(raw.extensions())?;
+    ) -> Result<(Caller, TransferDspTyped), FlowError> {
+        let caller = Caller::from_extensions(raw.extensions())?;
         let raw = TransferDspRaw::from_request(caller.peer()?.clone(), raw).await?;
         let parsed = TransferDspParsed::from_raw(raw, &ProtocolId::Dsp2025_1, key)?;
         let rdf = TransferDspRdf::from_parsed(parsed).await?;

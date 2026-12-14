@@ -19,6 +19,8 @@
 //! (RDF) and read (typed), then everything resolved to send it (domain), and what it produced.
 
 use axum::extract::Request;
+use common::dsp_common::DspActor;
+use common::flow::{OwnedProcess, OwnedProcessTrait};
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -159,6 +161,19 @@ pub struct NegotiationRpcDomain {
     pub outgoing: RdfMessage<DspNegotiation>,
     /// The target of the offer that opened the process; the TCK names its tests by it.
     pub opening_target: Option<String>,
+    /// Who sends it, for the ownership rule.
+    pub actor: DspActor,
+}
+
+impl OwnedProcessTrait for NegotiationRpcDomain {
+    fn ownership(&self) -> Option<OwnedProcess<'_>> {
+        let process = self.process.as_ref()?;
+        Some(OwnedProcess {
+            actor: &self.actor,
+            owner: process.owner(),
+            counterparty: process.peer_id(),
+        })
+    }
 }
 
 impl NegotiationRpcDomain {

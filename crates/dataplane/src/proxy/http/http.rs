@@ -32,18 +32,21 @@ use crate::entities::dataplane_transfers::{
 };
 use crate::proxy::audit::ProxyAuditSender;
 use crate::proxy::http::dns::{DnsSafetyError, SsrfSafeDnsResolver};
+use crate::proxy::http::ingress::IngressAuthPolicy;
 use crate::proxy::tracker::{DeliveryTracker, ReserveOutcome};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::setup::DataplaneEvents;
 use crate::signals::{DataplaneSignal, DataplaneSignalSender};
 use axum::body::{to_bytes, Body, Bytes};
-use axum::extract::{FromRef, Path, Request, State};
-use axum::http::header::{AUTHORIZATION, CONTENT_LENGTH, TRANSFER_ENCODING};
+use axum::extract::{FromRef, FromRequestParts, Path, RawPathParams, Request, State};
+use axum::http::header::{CONTENT_LENGTH, TRANSFER_ENCODING};
+use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use axum::{Json, Router};
 use chrono::{DateTime, FixedOffset};
+use common::access::{Access, Caller, DoorFailure, EntryKind, TransferTokenVerifierTrait};
 use common::routes::dataplane as routes;
 use connector::{KeystoreLookup, TransferLifetime};
 use events::schemas::dataspace::PolicyDecisionOutcome;
@@ -90,8 +93,6 @@ const MAX_PROXY_REDIRECTS: usize = 10;
 const ROUTE_CACHE_TTL: Duration = Duration::from_secs(60);
 /// Hard cap for in-memory proxy route/bulkhead caches.
 const MAX_CACHE_ENTRIES: usize = 1024;
-/// Query parameter carrying per-transfer ingress tokens on webhook callbacks.
-const INGRESS_TOKEN_QUERY_PARAM: &str = "ingress_token";
 
 /// Hop-by-hop headers (RFC 7230 §6.1) that must not be relayed end-to-end.
 const HOP_BY_HOP_HEADERS: [&str; 8] = [
@@ -107,13 +108,7 @@ const HOP_BY_HOP_HEADERS: [&str; 8] = [
 
 /// Early-exit conditions while proxying, each mapped to an HTTP status.
 enum ProxyError {
-    BadDataplaneId,
-    DataplaneNotFound,
-    DataplaneLookupFailed,
-    NotStarted(TransferState),
-    ForbiddenIngress,
-    MissingIngressAuth,
-    InvalidIngressAuth,
+    NoTransferDoor,
     InvalidEgressConfig,
     UnsupportedEgress,
     InvalidTargetUrl,
@@ -126,31 +121,9 @@ enum ProxyError {
 impl IntoResponse for ProxyError {
     fn into_response(self) -> Response {
         let (status, message) = match self {
-            ProxyError::BadDataplaneId => {
-                (StatusCode::BAD_REQUEST, "data_plane_id not urn".to_string())
-            }
-            ProxyError::DataplaneNotFound => {
-                (StatusCode::NOT_FOUND, "dataplane id not found".to_string())
-            }
-            ProxyError::DataplaneLookupFailed => (
+            ProxyError::NoTransferDoor => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "error fetching dataplane".to_string(),
-            ),
-            ProxyError::NotStarted(state) => (
-                StatusCode::FORBIDDEN,
-                format!("Transfer is not STARTED (current: {state:?})"),
-            ),
-            ProxyError::ForbiddenIngress => (
-                StatusCode::FORBIDDEN,
-                "dataplane transfer does not expose an HTTP ingress".to_string(),
-            ),
-            ProxyError::MissingIngressAuth => (
-                StatusCode::UNAUTHORIZED,
-                "missing ingress authorization".to_string(),
-            ),
-            ProxyError::InvalidIngressAuth => (
-                StatusCode::FORBIDDEN,
-                "invalid ingress authorization".to_string(),
             ),
             ProxyError::InvalidEgressConfig => (
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -339,12 +312,6 @@ impl ProxyHttpClient {
             },
         })
     }
-}
-
-#[derive(Clone)]
-enum IngressAuthPolicy {
-    RequireToken { scheme: String, token: String },
-    Forbidden,
 }
 
 struct CompiledRoute {
@@ -780,6 +747,7 @@ impl HttpDataProxy {
         Router::new()
             .route(routes::proxy::BY_DATAPLANE, any(Self::forward_request_base))
             .route(routes::proxy::PATH, any(Self::forward_request_wildcard))
+            .route_layer(Access::transfer_token(Arc::new(self.clone())))
             .with_state(self)
     }
 
@@ -824,54 +792,19 @@ impl HttpDataProxy {
     ) -> Result<Response, ProxyError> {
         debug!("* proxy /data/{data_plane_id} (path: {path:?})");
 
-        let urn = Self::parse_dataplane_id(data_plane_id)?;
-        let dataplane = self.load_started_dataplane(&urn).await?;
+        // The transfer door loaded it: the token in the request is this transfer's.
+        let extensions = req.extensions();
+        let (Some(Caller::Transfer { transfer_id: urn }), Some(dataplane)) = (
+            extensions.get::<Caller>().cloned(),
+            extensions.get::<DataplaneTransferDto>().cloned(),
+        ) else {
+            error!("data proxy route mounted without its transfer door");
+            return Err(ProxyError::NoTransferDoor);
+        };
         let route = self.caches.get_or_compile_route(&dataplane);
-
-        // Capture the query string before the body consumes the request.
         let req_method = req.method().clone();
         let raw_query = req.uri().query().map(str::to_owned);
-        if let Err(err) =
-            Self::verify_ingress_auth(&route.ingress_auth, req.headers(), raw_query.as_deref())
-        {
-            let status_code = match err {
-                ProxyError::MissingIngressAuth => 401,
-                _ => 403,
-            };
-            DataplaneEvents::http_data_access(
-                self.events.as_ref(),
-                &dataplane,
-                req_method.as_str(),
-                path,
-                Some(status_code),
-                None,
-                false,
-                Some("ingress capability rejected".to_string()),
-            )
-            .await;
-            DataplaneEvents::policy_decision(
-                self.events.as_ref(),
-                &dataplane,
-                PolicyDecisionOutcome::Deny,
-                "ingress_access",
-                Some("ingress_capability"),
-                &[],
-                Some("ingress capability rejected".to_string()),
-            )
-            .await;
-            self.record_rejection_event(
-                &dataplane,
-                data_plane_id,
-                path,
-                &req_method,
-                status_code,
-                None,
-                "ingress capability rejected",
-            )
-            .await;
-            return Err(err);
-        }
-        let clean_query = Self::strip_ingress_token_query(raw_query.as_deref());
+        let clean_query = IngressAuthPolicy::strip_token(raw_query.as_deref());
 
         let policy = route.delivery_policy;
         let is_provider_finite = dataplane.inner.role == TransferRole::Provider
@@ -1096,93 +1029,66 @@ impl HttpDataProxy {
     }
 
     /// Parses the `{data_plane_id}` path segment into a transfer URN.
-    fn parse_dataplane_id(raw: &str) -> Result<Urn, ProxyError> {
-        get_urn_from_string(raw).map_err(|_| ProxyError::BadDataplaneId)
+    fn parse_dataplane_id(raw: &str) -> Result<Urn, DoorFailure> {
+        get_urn_from_string(raw).map_err(|_| DoorFailure::Unknown("data_plane_id not urn".into()))
     }
 
     /// Loads the transfer and enforces that it is `Started` — the proxy only
     /// relays traffic for active transfers.
-    async fn load_started_dataplane(&self, urn: &Urn) -> Result<DataplaneTransferDto, ProxyError> {
+    async fn load_started_dataplane(&self, urn: &Urn) -> Result<DataplaneTransferDto, DoorFailure> {
         let dataplane = self
             .dataplane_service
             .get_one(&UserInfo::system(), urn)
             .await
             .map_err(|e| match e {
-                Errors::MissingResourceError { .. } => ProxyError::DataplaneNotFound,
-                _ => ProxyError::DataplaneLookupFailed,
+                Errors::MissingResourceError { .. } => {
+                    DoorFailure::Unknown("dataplane id not found".into())
+                }
+                _ => DoorFailure::Unavailable("error fetching dataplane".into()),
             })?;
 
         if dataplane.inner.state != TransferState::Started {
-            return Err(ProxyError::NotStarted(dataplane.inner.state.clone()));
+            return Err(DoorFailure::Scope(format!(
+                "Transfer is not STARTED (current: {:?})",
+                dataplane.inner.state
+            )));
         }
         Ok(dataplane)
     }
 
-    /// Enforces fail-closed per-transfer ingress authentication. Transfers with `NoOp` ingress
-    /// (such as Kafka relays), malformed ingress configs, or missing tokens are rejected with 403.
-    fn verify_ingress_auth(
-        ingress_auth: &IngressAuthPolicy,
-        headers: &HeaderMap,
-        raw_query: Option<&str>,
-    ) -> Result<(), ProxyError> {
-        let IngressAuthPolicy::RequireToken {
-            scheme: expected_scheme,
-            token: expected,
-        } = ingress_auth
-        else {
-            return Err(ProxyError::ForbiddenIngress);
-        };
-
-        if let Some(raw_header) = headers.get(AUTHORIZATION) {
-            let header_str = raw_header
-                .to_str()
-                .map_err(|_| ProxyError::InvalidIngressAuth)?
-                .trim();
-            let Some((scheme, rest)) = header_str.split_once(' ') else {
-                return Err(ProxyError::InvalidIngressAuth);
-            };
-            if !scheme.eq_ignore_ascii_case(expected_scheme) {
-                return Err(ProxyError::InvalidIngressAuth);
-            }
-            let candidate = rest.trim();
-            if Self::constant_time_eq(candidate.as_bytes(), expected.as_bytes()) {
-                return Ok(());
-            }
-            return Err(ProxyError::InvalidIngressAuth);
-        }
-
-        if let Some(qs) = raw_query {
-            for (k, v) in url::form_urlencoded::parse(qs.as_bytes()) {
-                if k == INGRESS_TOKEN_QUERY_PARAM {
-                    if Self::constant_time_eq(v.as_bytes(), expected.as_bytes()) {
-                        return Ok(());
-                    }
-                    return Err(ProxyError::InvalidIngressAuth);
-                }
-            }
-        }
-
-        Err(ProxyError::MissingIngressAuth)
-    }
-
-    /// Strips `ingress_token` from the query string so internal proxy tokens are
-    /// never leaked to upstream services.
-    fn strip_ingress_token_query(raw_query: Option<&str>) -> Option<String> {
-        let qs = raw_query?;
-        if !qs.contains(INGRESS_TOKEN_QUERY_PARAM) {
-            return Some(qs.to_string());
-        }
-        let filtered: Vec<(String, String)> = url::form_urlencoded::parse(qs.as_bytes())
-            .filter(|(k, _)| k != INGRESS_TOKEN_QUERY_PARAM)
-            .map(|(k, v)| (k.into_owned(), v.into_owned()))
-            .collect();
-        if filtered.is_empty() {
-            None
-        } else {
-            let mut serializer = url::form_urlencoded::Serializer::new(String::new());
-            serializer.extend_pairs(filtered);
-            Some(serializer.finish())
-        }
+    /// Records a token the ingress turned away, as data access, policy decision and transfer event.
+    async fn record_ingress_rejection(
+        &self,
+        dataplane: &DataplaneTransferDto,
+        data_plane_id: &str,
+        path: Option<&str>,
+        method: &Method,
+        status: u16,
+    ) {
+        let reason = "ingress capability rejected";
+        DataplaneEvents::http_data_access(
+            self.events.as_ref(),
+            dataplane,
+            method.as_str(),
+            path,
+            Some(status),
+            None,
+            false,
+            Some(reason.to_string()),
+        )
+        .await;
+        DataplaneEvents::policy_decision(
+            self.events.as_ref(),
+            dataplane,
+            PolicyDecisionOutcome::Deny,
+            "ingress_access",
+            Some("ingress_capability"),
+            &[],
+            Some(reason.to_string()),
+        )
+        .await;
+        self.record_rejection_event(dataplane, data_plane_id, path, method, status, None, reason)
+            .await;
     }
 
     /// Extracts method, owned headers, and streaming/size-bounded body without cloning headers.
@@ -2113,15 +2019,40 @@ impl HttpDataProxy {
         };
         Self::redact_parsed(&mut parsed)
     }
+}
 
-    fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-        if a.len() != b.len() {
-            return false;
+#[async_trait::async_trait]
+impl TransferTokenVerifierTrait for HttpDataProxy {
+    /// The started transfer the path names, if the request carries its token; leaves it loaded.
+    async fn verify(&self, parts: &mut Parts) -> Result<Urn, DoorFailure> {
+        let params = RawPathParams::from_request_parts(parts, &())
+            .await
+            .map_err(|e| DoorFailure::Unknown(e.to_string()))?;
+        let data_plane_id = params
+            .iter()
+            .find(|(key, _)| *key == "data_plane_id")
+            .map(|(_, value)| value.to_string())
+            .ok_or_else(|| DoorFailure::Unknown("no data_plane_id in the path".into()))?;
+        let path = params
+            .iter()
+            .find(|(key, _)| *key == "path")
+            .map(|(_, value)| value.to_string());
+        let urn = Self::parse_dataplane_id(&data_plane_id)?;
+        let dataplane = self.load_started_dataplane(&urn).await?;
+        let route = self.caches.get_or_compile_route(&dataplane);
+        if let Err(failure) = route.ingress_auth.check(&parts.headers, parts.uri.query()) {
+            let status = failure.status(EntryKind::DataPlane).as_u16();
+            self.record_ingress_rejection(
+                &dataplane,
+                &data_plane_id,
+                path.as_deref(),
+                &parts.method,
+                status,
+            )
+            .await;
+            return Err(failure);
         }
-        let mut diff = 0u8;
-        for (&x, &y) in a.iter().zip(b.iter()) {
-            diff |= x ^ y;
-        }
-        diff == 0
+        parts.extensions.insert(dataplane);
+        Ok(urn)
     }
 }

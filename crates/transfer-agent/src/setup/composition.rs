@@ -19,9 +19,11 @@ use axum::Router;
 use common::config::services::TransferConfig;
 use dataplane::setup::DataplaneModule;
 use events::EventSinkTrait;
+use policy_api::setup::FrozenExtensions;
 use sea_orm_migration::MigrationTrait;
 use std::sync::Arc;
 use tonic::service::RoutesBuilder;
+use ymir_core::errors::Outcome;
 use ymir_module_loader::module_group::ModuleGroup;
 use ymir_module_loader::root_context::RootContext;
 use ymir_module_loader::service_module::ServiceModuleTrait;
@@ -38,21 +40,22 @@ pub struct TransferAgentModule {
 }
 
 impl TransferAgentModule {
-    /// Builds the agent on the shared root context and the given ports.
+    /// Builds the agent on the shared root context, the given ports and the frozen extensions.
     pub fn compose(
         config: &TransferConfig,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: &TransferPorts,
-    ) -> Self {
+        extensions: &FrozenExtensions,
+    ) -> Outcome<Self> {
         let ctx = AppContext::build(config, root, events, ports.clone());
         let mut modules = ModuleGroup::new(SERVICE_NAME)
-            .register(DspModule::new(ctx.clone()))
+            .register(DspModule::new(ctx.clone(), extensions)?)
             .register(TransferAdminModule::new(ctx));
         if let Some(dataplane) = ports.dataplane_module() {
             modules = modules.register(dataplane);
         }
-        Self { modules }
+        Ok(Self { modules })
     }
 
     /// Transfer then its dataplane.

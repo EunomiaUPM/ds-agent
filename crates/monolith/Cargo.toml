@@ -23,6 +23,8 @@ connector = { version = "0.4.0", path = "../connector", default-features = false
 bff = { version = "0.4.0", path = "../bff", default-features = false }
 negotiation_agent = { version = "0.4.0", path = "../negotiation-agent", default-features = false }
 keystore = { version = "0.4.0", path = "../keystore", default-features = false }
+policy-api = { version = "0.4.0", path = "../policy-api" }
+policy-engine = { version = "0.4.0", path = "../policy-engine" }
 
 
 tokio = { workspace = true }

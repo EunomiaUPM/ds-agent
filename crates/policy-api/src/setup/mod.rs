@@ -1,0 +1,66 @@
+/*
+ * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! What the boot freezes for the agents: the checkpoints, the policy tables, the decision point
+//! and the catalogue. Done once per process; in the monolith every agent shares it.
+
+use std::sync::Arc;
+
+use common::extensions::{Catalogue, ExtensionContext, ExtensionsConfig, Freezer};
+use common::flow::CheckpointExtensions;
+use ymir_core::errors::Outcome;
+
+use crate::compiled::{CompiledCache, PolicyCompiler};
+use crate::extensions::PolicyExtensions;
+use crate::services::decision::PolicyDecisionPointTrait;
+
+/// Agreements compiled at once by one process.
+const COMPILED_CACHE_CAPACITY: usize = 1024;
+
+/// The frozen registry and what is built on it.
+#[derive(Clone)]
+pub struct FrozenExtensions {
+    pub checkpoints: Arc<CheckpointExtensions>,
+    pub policy: Arc<PolicyExtensions>,
+    pub pdp: Arc<dyn PolicyDecisionPointTrait>,
+    pub compiler: Arc<PolicyCompiler>,
+    pub compiled: Arc<CompiledCache>,
+    pub catalogue: Arc<Catalogue>,
+}
+
+impl FrozenExtensions {
+    /// Freezes every point; any error finding stops the boot with all of them. `engine` builds
+    /// the decision point on the frozen tables: the composition root picks it.
+    pub fn freeze(
+        cx: ExtensionContext,
+        config: ExtensionsConfig,
+        engine: impl FnOnce(Arc<PolicyExtensions>) -> Arc<dyn PolicyDecisionPointTrait>,
+    ) -> Outcome<Self> {
+        let mut freezer = Freezer::new(cx, config);
+        let checkpoints = CheckpointExtensions::freeze(&mut freezer);
+        let policy = Arc::new(PolicyExtensions::freeze(&mut freezer));
+        let catalogue = freezer.finish().map_err(Freezer::into_boot_error)?;
+        Ok(Self {
+            checkpoints: Arc::new(checkpoints),
+            pdp: engine(policy.clone()),
+            compiler: Arc::new(PolicyCompiler::new(policy.clone())),
+            compiled: Arc::new(CompiledCache::new(COMPILED_CACHE_CAPACITY)),
+            policy,
+            catalogue: Arc::new(catalogue),
+        })
+    }
+}

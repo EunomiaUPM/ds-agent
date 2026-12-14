@@ -21,8 +21,10 @@
 use axum::extract::Request;
 use std::str::FromStr;
 
+use common::dsp_common::DspActor;
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
+use common::flow::{OwnedProcess, OwnedProcessTrait};
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -172,6 +174,18 @@ pub struct TransferRpcDomain {
     pub target_url: String,
     pub outgoing: RdfMessage<DspTransfer>,
     pub is_restart: bool,
+    /// Who sends it, for the ownership rule.
+    pub actor: DspActor,
+}
+
+impl OwnedProcessTrait for TransferRpcDomain {
+    fn ownership(&self) -> Option<OwnedProcess<'_>> {
+        self.process.as_ref().map(|p| OwnedProcess {
+            actor: &self.actor,
+            owner: p.owner().clone(),
+            counterparty: &self.peer_id,
+        })
+    }
 }
 
 impl TransferRpcDomain {

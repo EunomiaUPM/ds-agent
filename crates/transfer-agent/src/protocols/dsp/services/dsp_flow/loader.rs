@@ -18,7 +18,7 @@
 //! The inbound flow's load step: the process, agreement, connector, role and direction a
 //! typed message refers to.
 
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::dsp_common::persistence::DspPersistenceTrait;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -54,10 +54,11 @@ impl TransferDspLoader {
     #[tracing::instrument(level = "info", skip_all, err)]
     pub async fn load(
         &self,
-        caller: &DspCaller,
+        caller: &Caller,
         typed: TransferDspTyped,
     ) -> Outcome<TransferDspDomain> {
-        let process = self.process_slot(caller, &typed).await?;
+        let actor = caller.actor()?;
+        let process = self.process_slot(&typed).await?;
         let role = match &process {
             TransferContextProcessSlot::Existing(p) => p.role(),
             // Only a request opens a process, and only a provider receives one.
@@ -96,15 +97,12 @@ impl TransferDspLoader {
             transfer_direction,
             connector_instance,
             is_restart,
+            actor,
         })
     }
 
-    /// The existing process by either pid, checked against the peer; a request may open one.
-    async fn process_slot(
-        &self,
-        caller: &DspCaller,
-        typed: &TransferDspTyped,
-    ) -> Outcome<TransferContextProcessSlot> {
+    /// The existing process by either pid; a request may open one.
+    async fn process_slot(&self, typed: &TransferDspTyped) -> Outcome<TransferContextProcessSlot> {
         for pid in [
             typed.fields.provider_pid.as_deref(),
             typed.fields.consumer_pid.as_deref(),
@@ -113,15 +111,6 @@ impl TransferDspLoader {
         .flatten()
         {
             if let Some(found) = self.persistence.hydrate_process(pid).await? {
-                let counterparty = found
-                    .correlation()
-                    .peer_participant_id
-                    .as_ref()
-                    .map(|p| p.as_str())
-                    .unwrap_or_default();
-                caller
-                    .actor()
-                    .authorize(found.owner(), counterparty, found.id().as_urn())?;
                 return Ok(TransferContextProcessSlot::Existing(Box::new(found)));
             }
         }

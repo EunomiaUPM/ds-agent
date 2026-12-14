@@ -18,6 +18,7 @@
 //! Inbound DSP transfer messages as a flow: the runner validates, the loader resolves the
 //! facts and one handler per message applies it.
 
+mod checkpoints;
 pub mod handlers;
 pub mod loader;
 pub mod service;

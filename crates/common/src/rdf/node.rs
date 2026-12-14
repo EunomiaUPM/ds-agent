@@ -193,6 +193,16 @@ impl<'d, 'a> RdfNode<'d, 'a> {
             .iter()
     }
 
+    /// Every predicate of the node with its values; keywords such as `@id` are left out.
+    pub fn statements(&self) -> impl Iterator<Item = (&'a str, &'a Value)> {
+        self.value
+            .as_object()
+            .into_iter()
+            .flat_map(|m| m.iter())
+            .filter(|(k, _)| !k.starts_with('@'))
+            .map(|(k, v)| (k.as_str(), v))
+    }
+
     /// Returns the number of values associated with a predicate.
     pub fn count(&self, predicate: &str) -> usize {
         self.values(predicate).count()

@@ -53,7 +53,7 @@
 //! ## 2. Authenticating a peer on a DSP endpoint
 //!
 //! ```rust,ignore
-//! // What `crate::dsp_common::PeerAuth`, the layer of every DSP plane, does:
+//! // What `crate::access::Access::peer`, the door of every DSP plane, does:
 //! match state.grants.verify_token(token).await {
 //!     Ok(peer) => {
 //!         request.extensions_mut().insert(peer);

@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
+use common::access::Caller;
 use common::db::ScopedContextTrait;
-use common::dsp_common::DspCaller;
 use common::flow::{FlowCx, FlowTrait};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
@@ -57,7 +57,7 @@ impl NegotiationDspFlow {
 #[async_trait::async_trait]
 impl FlowTrait for NegotiationDspFlow {
     type Key = NegotiationMessageType;
-    type Caller = DspCaller;
+    type Caller = Caller;
     type Input = NegotiationDspTyped;
     type Facts = NegotiationDspDomain;
     type Output = NegotiationDspOutcome;
@@ -74,7 +74,7 @@ impl FlowTrait for NegotiationDspFlow {
 
     async fn load(
         &self,
-        cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, Caller>,
         typed: NegotiationDspTyped,
     ) -> Outcome<NegotiationDspDomain> {
         self.loader.load(cx.caller, typed).await
@@ -82,7 +82,7 @@ impl FlowTrait for NegotiationDspFlow {
 
     async fn apply(
         &self,
-        cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, Caller>,
         domain: NegotiationDspDomain,
         _reply: Option<Value>,
     ) -> Outcome<NegotiationDspOutcome> {

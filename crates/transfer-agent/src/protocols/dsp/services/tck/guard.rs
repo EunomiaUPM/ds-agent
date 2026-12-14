@@ -17,7 +17,7 @@
 
 //! The guard that tells the TCK queue what just committed, so a scenario can carry on.
 
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 
 use common::flow::FlowGuardTrait;
 use common::tck::TckQueue;
@@ -48,7 +48,7 @@ impl TckGuard {
 impl FlowGuardTrait<TransferDspFlow> for TckGuard {
     async fn after_commit(
         &self,
-        _caller: &DspCaller,
+        _caller: &Caller,
         key: &TransferDSPMessageType,
         out: &TransferDspOutcome,
     ) -> Outcome<()> {
@@ -78,7 +78,7 @@ impl FlowGuardTrait<TransferDspFlow> for TckGuard {
 impl FlowGuardTrait<TransferRpcFlow> for TckGuard {
     async fn after_commit(
         &self,
-        _caller: &DspCaller,
+        _caller: &Caller,
         key: &TransferDSPMessageType,
         out: &TransferRpcOutcome,
     ) -> Outcome<()> {

@@ -19,6 +19,7 @@
 
 use std::sync::Arc;
 
+use crate::access::TckGrants;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::facades::grants_facade::remote::GrantsRemoteFacade;
 use crate::facades::grants_facade::GrantsFacadeTrait;
@@ -26,6 +27,7 @@ use crate::facades::mates_facade::remote::MatesRemoteFacade;
 use crate::facades::mates_facade::MatesFacadeTrait;
 use crate::facades::registry_facade::remote::RegistryRemoteFacade;
 use crate::facades::registry_facade::RegistryFacadeTrait;
+use crate::tck::TckPeer;
 
 /// Auth agent ports an agent depends on, local or remote.
 #[derive(Clone)]
@@ -46,5 +48,11 @@ impl AuthPorts {
             grants: Arc::new(GrantsRemoteFacade::new(auth.clone())),
             registry: Arc::new(RegistryRemoteFacade::new(auth)),
         }
+    }
+
+    /// The same ports, with grants that also know the TCK when TCK mode is on (never in prod).
+    pub fn with_tck(mut self, is_prod: bool) -> Self {
+        self.grants = TckGrants::wrap(self.grants, TckPeer::enabled_for(is_prod));
+        self
     }
 }

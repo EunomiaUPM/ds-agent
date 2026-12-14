@@ -24,7 +24,7 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::flow::{FlowError, FlowRunner};
 use dataplane::{DataplaneSignal, DataplaneSignalReceiver};
 use serde_json::json;
@@ -222,7 +222,7 @@ impl DataplaneSignalWorker {
         };
         let command = TransferRpcTyped::from_body(&message, &body).await?;
         runner
-            .run(&DspCaller::User(UserInfo::system()), command)
+            .run(&Caller::User(UserInfo::system()), command)
             .await?;
         Ok(())
     }

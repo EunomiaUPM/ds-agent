@@ -22,9 +22,12 @@ use std::collections::HashMap;
 
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
+use common::dsp_common::DspActor;
 use common::facades::catalog::CatalogOffer;
 use common::facades::grants_facade::VerifiedPeer;
-use common::flow::{IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait};
+use common::flow::{
+    IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
+};
 use common::rdf::RdfProtocolTrait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -229,6 +232,19 @@ pub struct NegotiationDspDomain {
     pub opening_target: Option<String>,
     /// Most recent offer recorded in the negotiation, used to validate inbound agreements.
     pub last_offer: Option<OfferModel>,
+    /// Who sent it, for the ownership rule.
+    pub actor: DspActor,
+}
+
+impl OwnedProcessTrait for NegotiationDspDomain {
+    fn ownership(&self) -> Option<OwnedProcess<'_>> {
+        let process = self.process.existing()?;
+        Some(OwnedProcess {
+            actor: &self.actor,
+            owner: process.owner(),
+            counterparty: process.peer_id(),
+        })
+    }
 }
 
 impl NegotiationDspDomain {

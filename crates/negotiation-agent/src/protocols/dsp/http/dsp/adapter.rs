@@ -21,7 +21,7 @@
 use axum::Json;
 use axum::extract::Request;
 use axum::response::{IntoResponse, Response};
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::flow::{FlowAdapterTrait, FlowError};
 use http::StatusCode;
 
@@ -49,14 +49,14 @@ impl FlowAdapterTrait<NegotiationDspFlow> for NegotiationDspAdapter {
     type Response = Response;
     type ErrorContext = NegotiationErrorPids;
 
-    /// The peer `PeerAuth` resolved, then raw request, JSON, RDF expansion, and the typed
+    /// The peer `Access::peer` resolved, then raw request, JSON, RDF expansion, and the typed
     /// fields with the idempotency key.
     async fn extract(
         &self,
         key: &NegotiationMessageType,
         raw: Request,
-    ) -> Result<(DspCaller, NegotiationDspTyped), FlowError> {
-        let caller = DspCaller::from_extensions(raw.extensions())?;
+    ) -> Result<(Caller, NegotiationDspTyped), FlowError> {
+        let caller = Caller::from_extensions(raw.extensions())?;
         let raw = NegotiationDspRaw::from_request(caller.peer()?.clone(), raw).await?;
         let parsed = NegotiationDspParsed::from_raw(raw, *key)?;
         let rdf = NegotiationDspRdf::from_parsed(parsed).await?;

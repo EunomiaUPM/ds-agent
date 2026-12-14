@@ -18,6 +18,8 @@
 //! The DSP negotiation routes end to end through the flow runner: real adapter, rules, loader,
 //! handlers and persistence over an in-memory store, with the catalog and auth mocked.
 
+use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use common::flow::CheckpointExtensions;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -255,7 +257,10 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
         .grants(grants)
         .mates(mates)
         .build();
-    let (ctx, _) = DspContext::build(app);
+    let mut freezer = Freezer::new(ExtensionContext::bare(), ExtensionsConfig::default());
+    let checkpoints = CheckpointExtensions::freeze(&mut freezer);
+    freezer.finish().expect("negotiation checkpoints freeze");
+    let (ctx, _) = DspContext::build(app, &checkpoints).unwrap();
     DspRouter::new(ctx).router()
 }
 

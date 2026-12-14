@@ -22,10 +22,11 @@ use std::str::FromStr;
 use std::sync::Arc;
 use ymir_config::traits::CommonConfigTrait;
 
+use common::access::Caller;
+use common::dsp_common::DspActor;
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::dsp_common::paths;
-use common::dsp_common::{DspActor, DspCaller};
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde_json::{Map, Value, json};
 use url::Url;
@@ -64,7 +65,7 @@ impl TransferRpcLoader {
     /// Resolves the domain stage of a typed RPC body.
     pub async fn load(
         &self,
-        caller: &DspCaller,
+        caller: &Caller,
         typed: TransferRpcTyped,
     ) -> Outcome<TransferRpcDomain> {
         let user = caller.user()?;
@@ -174,6 +175,7 @@ impl TransferRpcLoader {
             target_url,
             outgoing,
             is_restart: false,
+            actor: DspActor::user(caller),
             typed,
         })
     }
@@ -213,7 +215,6 @@ impl TransferRpcLoader {
             .as_ref()
             .map(|p| p.to_string())
             .unwrap_or_default();
-        DspActor::user(caller).authorize(process.owner(), &peer_id, process.id().as_urn())?;
 
         let role = process.role();
         let (consumer_pid, provider_pid) = (
@@ -298,6 +299,7 @@ impl TransferRpcLoader {
             outgoing,
             is_restart,
             process: Some(process),
+            actor: DspActor::user(caller),
             typed,
         })
     }

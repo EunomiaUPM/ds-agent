@@ -18,6 +18,7 @@
 //! Outbound DSP transfer messages, sent by a local user or by the agent itself, as a flow: the
 //! loader builds the message, the runner checks it, this sends it and a handler applies it.
 
+mod checkpoints;
 pub mod handlers;
 pub mod loader;
 pub mod service;

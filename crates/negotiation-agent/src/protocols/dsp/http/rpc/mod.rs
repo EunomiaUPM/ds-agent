@@ -28,7 +28,8 @@ use axum::extract::{Request, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use common::dsp_common::{DspCaller, paths};
+use common::access::Caller;
+use common::dsp_common::paths;
 use http::header::HOST;
 use http::{HeaderMap, StatusCode};
 use serde::Deserialize;
@@ -169,7 +170,7 @@ impl NegotiationRpcRouter {
         let mut request = Request::new(Body::from(body.to_string()));
         request
             .extensions_mut()
-            .insert(DspCaller::User(UserInfo::system()));
+            .insert(Caller::User(UserInfo::system()));
         s.dispatch(NegotiationRpcMessage::RequestInit, request)
             .await
     }

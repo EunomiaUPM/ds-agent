@@ -17,5 +17,6 @@
 
 //! The flow runner and idempotent flows, split by behaviour.
 
+mod checkpoint;
 mod idempotency;
 mod runner;

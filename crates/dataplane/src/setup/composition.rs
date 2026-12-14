@@ -18,6 +18,7 @@
 //! Dataplane as a composable module, registered by the transfer agent: control API under
 //! `{api}/transfer-agent/dataplane` and the data proxy.
 
+use common::access::Access;
 use std::sync::Arc;
 
 use axum::Router;
@@ -110,10 +111,7 @@ impl DataplaneModule {
                 routes::transfer_events::PREFIX,
                 events_router.events_sub_router(),
             )
-            .route_layer(axum::middleware::from_fn_with_state(
-                ctx.oauth_validator.clone(),
-                ymir_oauth::OauthHttpMiddleware::run,
-            ))
+            .route_layer(Access::management(ctx.oauth_validator.clone()))
     }
 
     /// Data proxy with keystore-backed lookup and security policy from config.

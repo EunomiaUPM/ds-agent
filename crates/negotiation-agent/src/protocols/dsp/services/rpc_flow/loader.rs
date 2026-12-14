@@ -21,8 +21,9 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
+use common::access::Caller;
+use common::dsp_common::DspActor;
 use common::dsp_common::paths;
-use common::dsp_common::{DspActor, DspCaller};
 use common::rdf::RdfMessage;
 use serde_json::{Map, Value, json};
 use urn::Urn;
@@ -64,7 +65,7 @@ impl NegotiationRpcLoader {
     #[tracing::instrument(level = "info", skip_all, err)]
     pub async fn load(
         &self,
-        caller: &DspCaller,
+        caller: &Caller,
         typed: NegotiationRpcTyped,
     ) -> Outcome<NegotiationRpcDomain> {
         let user = caller.user()?;
@@ -128,11 +129,12 @@ impl NegotiationRpcLoader {
                 .and_then(|o| o.target.clone()),
             outgoing,
             typed,
+            actor: DspActor::user(user),
         })
     }
 
-    /// Any other message moves the process `@id` names, if the caller acts on it, addressed to
-    /// the peer's pid.
+    /// Any other message moves the process `@id` names, addressed to the peer's pid; whether
+    /// the caller may is the ownership rule's.
     async fn load_continuation(
         &self,
         user: &UserInfo,
@@ -144,7 +146,6 @@ impl NegotiationRpcLoader {
             .process_by_id(&id)
             .await?
             .ok_or_else(|| Errors::missing_resource(id.clone(), "negotiation not found"))?;
-        DspActor::user(user).authorize(&process.owner(), process.peer_id(), &process.id()?)?;
 
         let body = &typed.body;
         let mut members = json!({
@@ -195,6 +196,7 @@ impl NegotiationRpcLoader {
             target_url,
             process: Some(process),
             typed,
+            actor: DspActor::user(user),
         })
     }
 

@@ -1,0 +1,5 @@
+error: #[rules] found no #[rule] function
+ --> tests/ui/rules_without_rule.rs:6:6
+  |
+6 | impl Rules {
+  |      ^^^^^

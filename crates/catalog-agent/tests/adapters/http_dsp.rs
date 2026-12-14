@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The DSP catalog routes behind PeerAuth, over a mocked provider service, grants and mates.
+//! The DSP catalog routes behind the peer doors (Access::catalog), over a mocked provider service, grants and mates.
 
 use std::sync::Arc;
 

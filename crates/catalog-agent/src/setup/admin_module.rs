@@ -17,6 +17,7 @@
 
 //! Management plane of the catalog agent: the `{api}/catalog-agent` HTTP API and its gRPC mirror.
 
+use common::access::Access;
 use std::sync::Arc;
 
 use axum::Router;
@@ -113,10 +114,7 @@ impl ServiceModuleTrait for CatalogAdminModule {
                 routes::schemas::PREFIX,
                 SchemaRouter::new(ctx.clone()).router(),
             )
-            .route_layer(axum::middleware::from_fn_with_state(
-                ctx.oauth_validator.clone(),
-                ymir_oauth::OauthHttpMiddleware::run,
-            ))
+            .route_layer(Access::management(ctx.oauth_validator.clone()))
             // Merged after the auth layer: schema URLs are dereferenced by anyone.
             .nest(
                 routes::public::PREFIX,

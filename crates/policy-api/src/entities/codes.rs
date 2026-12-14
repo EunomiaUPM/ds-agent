@@ -1,0 +1,67 @@
+/*
+ * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! Violation codes of policies, 2000 to 2099; the number never changes, the name is what the API
+//! and the GUI show.
+
+use common::validation::ViolationCode;
+
+/// The codes and their names.
+pub struct PolicyCodes;
+
+impl PolicyCodes {
+    /// The decision was Deny.
+    pub const POLICY_DENIED: ViolationCode = ViolationCode(2000);
+    /// The policies of the target could not be loaded or compiled.
+    pub const POLICY_UNAVAILABLE: ViolationCode = ViolationCode(2001);
+    /// Outside the admitted ODRL subset (duty, refinement, xone...).
+    pub const POLICY_UNSUPPORTED: ViolationCode = ViolationCode(2010);
+    /// Not an ODRL policy we can read: no type, a constraint without operator...
+    pub const POLICY_MALFORMED: ViolationCode = ViolationCode(2011);
+    /// A term with no piece in this release.
+    pub const POLICY_TERM_NOT_COVERED: ViolationCode = ViolationCode(2012);
+    /// The operator does not accept the kind of its left operand.
+    pub const POLICY_OPERATOR_NOT_FOR_TYPE: ViolationCode = ViolationCode(2013);
+    /// The right operand cannot be read as the kind of the left one.
+    pub const POLICY_BAD_RIGHT_OPERAND: ViolationCode = ViolationCode(2014);
+    /// No phase that decides the rule's action knows the left operand.
+    pub const POLICY_OPERAND_NOT_PLACEABLE: ViolationCode = ViolationCode(2015);
+
+    const NAMES: [(ViolationCode, &'static str); 8] = [
+        (Self::POLICY_DENIED, "POLICY_DENIED"),
+        (Self::POLICY_UNAVAILABLE, "POLICY_UNAVAILABLE"),
+        (Self::POLICY_UNSUPPORTED, "POLICY_UNSUPPORTED"),
+        (Self::POLICY_MALFORMED, "POLICY_MALFORMED"),
+        (Self::POLICY_TERM_NOT_COVERED, "POLICY_TERM_NOT_COVERED"),
+        (
+            Self::POLICY_OPERATOR_NOT_FOR_TYPE,
+            "POLICY_OPERATOR_NOT_FOR_TYPE",
+        ),
+        (Self::POLICY_BAD_RIGHT_OPERAND, "POLICY_BAD_RIGHT_OPERAND"),
+        (
+            Self::POLICY_OPERAND_NOT_PLACEABLE,
+            "POLICY_OPERAND_NOT_PLACEABLE",
+        ),
+    ];
+
+    pub fn name(code: ViolationCode) -> Option<&'static str> {
+        Self::NAMES
+            .iter()
+            .find(|(c, _)| *c == code)
+            .map(|(_, n)| *n)
+    }
+}

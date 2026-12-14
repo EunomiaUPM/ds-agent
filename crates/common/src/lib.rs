@@ -22,15 +22,22 @@
 //! Each module explains how to use it in its own docs.
 //!
 //! - Config and start-up: [`config`], [`info_banner`].
+//! - Doors of a request: [`access`].
 //! - Agents and DSP: [`facades`], [`well_known`], [`public_refs`], [`routes`], [`dsp_common`],
 //!   [`tck`].
 //! - Linked data and validation: [`rdf`], [`eunomia`], [`validation`], [`flow`].
 //! - HTTP and tests: [`middleware`], [`test_utils`].
+//! - Extension registry: [`extensions`].
 
+// The tags name this crate as `::common`, also from inside it.
+extern crate self as common;
+
+pub mod access;
 pub mod config;
 pub mod db;
 pub mod dsp_common;
 pub mod eunomia;
+pub mod extensions;
 pub mod facades;
 pub mod flow;
 pub mod info_banner;

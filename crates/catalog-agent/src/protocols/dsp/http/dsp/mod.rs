@@ -25,16 +25,14 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{middleware, Extension, Json, Router};
-use common::dsp_common::PeerAuth;
+use axum::{Extension, Json, Router};
+use common::access::Access;
 use common::facades::grants_facade::VerifiedPeer;
 use common::flow::FlowError;
 use common::rdf::RdfMessage;
 use common::routes::catalog as routes;
-use common::tck::TckPeer;
 use serde_json::Value;
 use urn::Urn;
-use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 use ymir_core::errors::Errors;
 
 use crate::protocols::dsp::entities::catalog_error::CatalogErrorDto;
@@ -52,17 +50,13 @@ impl DspRouter {
         Self { ctx }
     }
 
-    /// Every route behind `PeerAuth`; an unknown peer gets the 401 of the catalog.
+    /// Every route behind the peer doors; an unknown peer gets the 401 of the catalog.
     pub fn router(self) -> Router {
-        let auth = &self.ctx.app.ports.auth;
-        let is_prod = self.ctx.app.config.common().is_prod();
-        let peer_auth = PeerAuth::new(auth.grants.clone(), auth.mates.clone())
-            .tck_mode(TckPeer::enabled_for(is_prod))
-            .rejecting_with(StatusCode::UNAUTHORIZED);
+        let access = Access::catalog(&self.ctx.app.ports.auth);
         Router::new()
             .route(routes::dsp::REQUEST, post(Self::handle_catalog_request))
             .route(routes::dsp::DATASET, get(Self::handle_dataset_request))
-            .layer(middleware::from_fn_with_state(peer_auth, PeerAuth::run))
+            .layer(access)
             .with_state(self)
     }
 

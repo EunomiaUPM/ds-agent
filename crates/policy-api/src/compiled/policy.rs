@@ -1,0 +1,82 @@
+/*
+ * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! The compiled policy (the IR an engine evaluates). Its fields are private to this crate, so
+//! a policy that was not compiled cannot reach an engine.
+
+use crate::entities::Value;
+use crate::odrl::{ConflictStrategy, PolicyKind};
+
+#[derive(Debug, Clone)]
+pub struct CompiledPolicy {
+    pub(crate) id: String,
+    pub(crate) kind: PolicyKind,
+    pub(crate) conflict: ConflictStrategy,
+    pub(crate) permissions: Vec<CompiledRule>,
+    pub(crate) prohibitions: Vec<CompiledRule>,
+}
+
+/// A rule over an action key, holding when its constraint does.
+#[derive(Debug, Clone)]
+pub struct CompiledRule {
+    pub(crate) action: String,
+    pub(crate) constraint: CompiledConstraint,
+}
+
+/// Keys of the frozen tables and right operands already read.
+#[derive(Debug, Clone)]
+pub enum CompiledConstraint {
+    Atomic {
+        left_operand: String,
+        operator: String,
+        right_operand: Value,
+    },
+    And(Vec<CompiledConstraint>),
+    Or(Vec<CompiledConstraint>),
+}
+
+impl CompiledPolicy {
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn kind(&self) -> PolicyKind {
+        self.kind
+    }
+
+    pub fn conflict(&self) -> ConflictStrategy {
+        self.conflict
+    }
+
+    pub fn permissions(&self) -> &[CompiledRule] {
+        &self.permissions
+    }
+
+    pub fn prohibitions(&self) -> &[CompiledRule] {
+        &self.prohibitions
+    }
+}
+
+impl CompiledRule {
+    pub fn action(&self) -> &str {
+        &self.action
+    }
+
+    pub fn constraint(&self) -> &CompiledConstraint {
+        &self.constraint
+    }
+}

@@ -33,6 +33,7 @@ use connector::{
 use dataplane::setup::{DataplaneModule, DataplanePorts, SharedKeystoreStores};
 use dataplane::{DEFAULT_SIGNAL_CHANNEL_CAPACITY, DataplaneSignalReceiver, DataplaneSignalSender};
 use urn::Urn;
+use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_module_loader::root_context::RootContext;
 
@@ -66,7 +67,7 @@ impl TransferPorts {
         let ports = DataplanePorts::remote(config, root).with_signals(signal_tx);
         let module = DataplaneModule::compose(config, root, events, &ports).await?;
         Ok(Self {
-            auth: AuthPorts::remote(config.ssi_auth()),
+            auth: AuthPorts::remote(config.ssi_auth()).with_tck(config.common().is_prod()),
             negotiation: Arc::new(NegotiationRemoteFacade::new(config.contracts())),
             catalog: Arc::new(CatalogRemoteFacade::new(config.catalog())),
             connectors: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),

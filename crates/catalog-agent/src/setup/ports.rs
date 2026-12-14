@@ -23,6 +23,7 @@ use common::config::services::traits::CatalogConfigTrait;
 use common::config::services::CatalogConfig;
 use common::facades::AuthPorts;
 use connector::ActiveTransferGuard;
+use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 use ymir_module_loader::root_context::RootContext;
 
 /// Ports the catalog agent consumes: auth and an optional active-transfer guard for connectors.
@@ -36,7 +37,7 @@ impl CatalogPorts {
     /// Microservices: the auth agent is reached through its API.
     pub fn remote(config: &CatalogConfig, _root: &RootContext) -> Self {
         Self {
-            auth: AuthPorts::remote(config.ssi_auth()),
+            auth: AuthPorts::remote(config.ssi_auth()).with_tck(config.common().is_prod()),
             transfer_guard: None,
         }
     }

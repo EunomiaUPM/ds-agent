@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use common::access::Access;
 use std::sync::Arc;
 
 use crate::core::AuthCore;
@@ -25,7 +26,6 @@ use crate::http::{GaiaSelfAttesterRouter, ParticipantRouter, VcRequesterRouter};
 use crate::services::HasConfig;
 use axum::extract::Request;
 use axum::http::StatusCode;
-use axum::middleware::from_fn_with_state;
 use axum::response::IntoResponse;
 use axum::Router;
 use common::routes::auth::{docs, gaia, gate, mates, peer_connection, vc_request, wallet};
@@ -38,7 +38,6 @@ use ymir_config::traits::CommonConfigTrait;
 use ymir_http::routes::verifier;
 use ymir_http::OpenapiRouter;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
-use ymir_oauth::OauthHttpMiddleware;
 use ymir_wallet_client::WalletRouter;
 
 /// Every auth route, plus the OpenAPI document; panics on a bad OpenAPI path.
@@ -92,7 +91,7 @@ impl AuthRouter {
             .allow_credentials(false);
 
         // User routes need an OAuth token; protocol routes are authenticated by GNAP/OID4VP.
-        let guard = from_fn_with_state(self.validator.clone(), OauthHttpMiddleware::run);
+        let guard = Access::management(self.validator.clone());
 
         // ===== WELL-KNOWN ========================================================================
         let well_known = wallet_r.well_known();

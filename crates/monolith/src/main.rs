@@ -20,6 +20,9 @@ use monolith::{SERVICE_BIG_NAME, SERVICE_NAME};
 use ymir_boot::cli::AgentCli;
 use ymir_core::errors::Outcome;
 
+// Extension packages enabled by `ext_*` features (see build.rs).
+include!(concat!(env!("OUT_DIR"), "/extensions.rs"));
+
 #[tokio::main]
 async fn main() -> Outcome<()> {
     AgentCli::<CoreBoot>::run(SERVICE_NAME, SERVICE_BIG_NAME).await

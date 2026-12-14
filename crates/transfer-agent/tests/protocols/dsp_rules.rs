@@ -17,6 +17,9 @@
 
 //! TransferRules and the registries of the inbound DSP flow.
 
+use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use common::flow::CheckpointExtensions;
+use common::validation::Stage;
 use common::validation::{Rule, codes};
 use transfer_agent::entities::protocol::TransferRole::{Consumer, Provider, Relay};
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType::{
@@ -139,21 +142,30 @@ fn transfer_rules_pids_and_uri_correlation() {
     );
 }
 
-/// Every registry has a validator for each DSP transfer message.
+/// Every transfer checkpoint freezes, each with its shape and domain rules and ownership.
 #[test]
-fn registries_are_populated_for_dsp_lifecycle() {
-    let dsp_reg = TransferDspRules::fact_rules();
-    let edge_reg = TransferDspRules::input_rules();
-
-    for msg in [
-        TransferRequestMessage,
-        TransferStartMessage,
-        TransferCompletionMessage,
-        TransferSuspensionMessage,
-        TransferTerminationMessage,
-    ] {
-        assert!(dsp_reg.has_key(&msg));
-        assert!(edge_reg.has_key(&msg));
+fn every_transfer_checkpoint_has_its_rules() {
+    let mut freezer = Freezer::new(ExtensionContext::bare(), ExtensionsConfig::default());
+    let frozen = CheckpointExtensions::freeze(&mut freezer);
+    freezer
+        .finish()
+        .expect("transfer checkpoints freeze without findings");
+    for side in ["dsp", "rpc"] {
+        for message in [
+            "request",
+            "start",
+            "completion",
+            "suspension",
+            "termination",
+        ] {
+            let name = format!("transfer.{side}.transfer_{message}");
+            let stages: Vec<Stage> = frozen.rules_of(&name).map(|(r, _)| r.stage).collect();
+            assert!(stages.contains(&Stage::Shape), "{name} has no shape rule");
+            assert!(
+                stages.contains(&Stage::Integrity),
+                "{name} has no ownership rule"
+            );
+        }
     }
 }
 

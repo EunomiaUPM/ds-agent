@@ -18,6 +18,9 @@ connector = { version = "0.4.0", path = "../connector", default-features = false
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 events = { workspace = true }
 dataplane = { version = "0.4.0", path = "../dataplane", default-features = false }
+policy-api = { version = "0.4.0", path = "../policy-api" }
+# Only the composition root (setup/boot.rs) names the engine.
+policy-engine = { version = "0.4.0", path = "../policy-engine" }
 
 
 serde = { workspace = true }

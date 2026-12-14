@@ -18,6 +18,7 @@
 //! Negotiation agent as a composable module: management API and DSP negotiations over one
 //! `AppContext`.
 
+use common::flow::CheckpointExtensions;
 use std::sync::Arc;
 
 use crate::SERVICE_NAME;
@@ -45,16 +46,17 @@ pub struct NegotiationAgentModule {
 }
 
 impl NegotiationAgentModule {
-    /// Builds the agent on the shared root context and the given ports.
+    /// Builds the agent on the shared root context, the given ports and the frozen checkpoints.
     pub async fn compose(
         config: &ContractsConfig,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: &NegotiationPorts,
+        checkpoints: &CheckpointExtensions,
     ) -> Outcome<Self> {
         let ctx = AppContext::build(config, root, events, ports.clone());
         let modules = ModuleGroup::new(SERVICE_NAME)
-            .register(DspModule::new(ctx.clone()))
+            .register(DspModule::new(ctx.clone(), checkpoints)?)
             .register(NegotiationAdminModule::new(ctx.clone()));
         Ok(Self { ctx, modules })
     }

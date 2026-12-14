@@ -18,6 +18,7 @@
 //! Management plane of the negotiation agent: the `{api}/negotiation-agent` HTTP API and its
 //! gRPC mirror.
 
+use common::access::Access;
 use std::sync::Arc;
 
 use axum::Router;
@@ -85,10 +86,7 @@ impl ServiceModuleTrait for NegotiationAdminModule {
                 routes::agreements::PREFIX,
                 NegotiationAgentAgreementsRouter::new(ctx.clone()).router(),
             )
-            .route_layer(axum::middleware::from_fn_with_state(
-                ctx.oauth_validator.clone(),
-                ymir_oauth::OauthHttpMiddleware::run,
-            ));
+            .route_layer(Access::management(ctx.oauth_validator.clone()));
         Some((self.base_path(), router))
     }
 

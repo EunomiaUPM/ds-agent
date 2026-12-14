@@ -18,7 +18,10 @@
 //! The DSP plane as a module: the DSP routes peers call, the RPC and BFF routes users call, and
 //! the TCK trigger in TCK mode.
 
+use common::access::Access;
+use common::flow::CheckpointExtensions;
 use std::sync::{Arc, Mutex};
+use ymir_core::errors::Outcome;
 
 use axum::Router;
 use common::dsp_common::paths;
@@ -41,12 +44,12 @@ pub struct DspModule {
 }
 
 impl DspModule {
-    pub fn new(app: Arc<AppContext>) -> Self {
-        let (ctx, tck_worker) = DspContext::build(app);
-        Self {
+    pub fn new(app: Arc<AppContext>, checkpoints: &CheckpointExtensions) -> Outcome<Self> {
+        let (ctx, tck_worker) = DspContext::build(app, checkpoints)?;
+        Ok(Self {
             ctx,
             tck_worker: Mutex::new(tck_worker),
-        }
+        })
     }
 }
 
@@ -61,10 +64,7 @@ impl ServiceModuleTrait for DspModule {
         let users = NegotiationRpcRouter::new(self.ctx.clone())
             .router()
             .merge(NegotiationBffRouter::new(self.ctx.clone()).router())
-            .route_layer(axum::middleware::from_fn_with_state(
-                self.ctx.app.oauth_validator.clone(),
-                ymir_oauth::OauthHttpMiddleware::run,
-            ));
+            .route_layer(Access::management(self.ctx.app.oauth_validator.clone()));
         let mut routes = users.merge(dsp);
         // The TCK trigger is a test hook without user auth: only served in TCK mode.
         if self.ctx.tck_mode() {

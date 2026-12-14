@@ -1,0 +1,225 @@
+/*
+ * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! `OdrlPolicy` to `CompiledPolicy`: what can be stored is decided here, so evaluation has no
+//! surprises. Every problem is reported at once, each with its `POLICY_*` code.
+
+use std::sync::Arc;
+
+use common::validation::{Violation, Violations};
+
+use crate::compiled::policy::{CompiledConstraint, CompiledPolicy, CompiledRule};
+use crate::entities::codes::PolicyCodes;
+use crate::entities::{PolicyPhase, Value, ValueKinds};
+use crate::extensions::PolicyExtensions;
+use crate::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, RightOperand, Vocab};
+
+/// Compiles against the frozen tables.
+pub struct PolicyCompiler {
+    extensions: Arc<PolicyExtensions>,
+}
+
+impl PolicyCompiler {
+    pub fn new(extensions: Arc<PolicyExtensions>) -> Self {
+        Self { extensions }
+    }
+
+    /// The compiled policy, or every violation found.
+    pub fn compile(&self, policy: &OdrlPolicy) -> Result<CompiledPolicy, Violations> {
+        let mut found = Violations::new();
+        for term in &policy.unsupported {
+            found.push(Self::unsupported("policy", term));
+        }
+        let permissions = self.rules(&policy.permissions, "permission", &mut found);
+        let prohibitions = self.rules(&policy.prohibitions, "prohibition", &mut found);
+        if !found.is_empty() {
+            return Err(found);
+        }
+        let compiled = CompiledPolicy {
+            id: policy.id.clone().unwrap_or_default(),
+            kind: policy.kind,
+            conflict: policy.conflict.unwrap_or(ConflictStrategy::Invalid),
+            permissions,
+            prohibitions,
+        };
+        self.warn_conflicts(&compiled);
+        Ok(compiled)
+    }
+
+    fn rules(&self, rules: &[OdrlRule], what: &str, found: &mut Violations) -> Vec<CompiledRule> {
+        let mut compiled = Vec::new();
+        for (i, rule) in rules.iter().enumerate() {
+            let path = format!("{what}[{i}]");
+            for term in &rule.unsupported {
+                found.push(Self::unsupported(&path, term));
+            }
+            let action = Vocab::key(&rule.action);
+            if self.extensions.actions.get(&action).is_none() {
+                found.push(Violation::new(
+                    format!("{path}.action"),
+                    PolicyCodes::POLICY_TERM_NOT_COVERED,
+                    format!("this release cannot evaluate the action {action}"),
+                ));
+                continue;
+            }
+            let constraints: Vec<CompiledConstraint> = rule
+                .constraints
+                .iter()
+                .enumerate()
+                .filter_map(|(j, c)| {
+                    self.constraint(c, &action, &format!("{path}.constraint[{j}]"), found)
+                })
+                .collect();
+            compiled.push(CompiledRule {
+                action,
+                constraint: CompiledConstraint::And(constraints),
+            });
+        }
+        compiled
+    }
+
+    fn constraint(
+        &self,
+        constraint: &OdrlConstraint,
+        action: &str,
+        path: &str,
+        found: &mut Violations,
+    ) -> Option<CompiledConstraint> {
+        let (left_iri, operator_iri, right, unsupported) = match constraint {
+            OdrlConstraint::And(items) | OdrlConstraint::Or(items) => {
+                let compiled: Vec<CompiledConstraint> = items
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, c)| self.constraint(c, action, &format!("{path}[{i}]"), found))
+                    .collect();
+                return Some(match constraint {
+                    OdrlConstraint::And(_) => CompiledConstraint::And(compiled),
+                    _ => CompiledConstraint::Or(compiled),
+                });
+            }
+            OdrlConstraint::Atomic {
+                left_operand,
+                operator,
+                right_operand,
+                unsupported,
+            } => (left_operand, operator, right_operand, unsupported),
+        };
+        for term in unsupported {
+            found.push(Self::unsupported(path, term));
+        }
+        let left_key = Vocab::key(left_iri);
+        let operator_key = Vocab::key(operator_iri);
+        let Some(left) = self.extensions.left_operands.get(&left_key) else {
+            found.push(Self::not_covered(path, "left operand", &left_key));
+            return None;
+        };
+        let Some(operator) = self.extensions.operators.get(&operator_key) else {
+            found.push(Self::not_covered(path, "operator", &operator_key));
+            return None;
+        };
+        let kind = left.kind();
+        if !operator.accepts().contains(kind) {
+            found.push(Violation::new(
+                path.to_string(),
+                PolicyCodes::POLICY_OPERATOR_NOT_FOR_TYPE,
+                format!("{operator_key} is not for {kind:?}"),
+            ));
+            return None;
+        }
+        if !self.placeable(action, left.needs()) {
+            found.push(Violation::new(
+                path.to_string(),
+                PolicyCodes::POLICY_OPERAND_NOT_PLACEABLE,
+                format!("{left_key} is not known where {action} is decided"),
+            ));
+            return None;
+        }
+        let right_operand = match Self::read_right(kind, right) {
+            Ok(value) => value,
+            Err(reason) => {
+                found.push(Violation::new(
+                    path.to_string(),
+                    PolicyCodes::POLICY_BAD_RIGHT_OPERAND,
+                    format!("{reason} (a {kind:?} for {left_key})"),
+                ));
+                return None;
+            }
+        };
+        Some(CompiledConstraint::Atomic {
+            left_operand: left_key,
+            operator: operator_key,
+            right_operand,
+        })
+    }
+
+    /// Some phase that decides an action this rule covers knows every part the operand needs.
+    fn placeable(&self, action: &str, needs: &[crate::entities::ContextPart]) -> bool {
+        PolicyPhase::ALL.into_iter().any(|phase| {
+            self.extensions.includes(action, phase.action())
+                && needs.iter().all(|n| phase.provides().contains(n))
+        })
+    }
+
+    /// A literal or IRI read as `kind`; a list item by item, for `isAnyOf` and `isNoneOf`.
+    fn read_right(kind: crate::entities::ValueKind, right: &RightOperand) -> Result<Value, String> {
+        match right {
+            RightOperand::Literal { value, .. } => Value::parse(kind, value),
+            RightOperand::Iri(iri) if ValueKinds::CONCEPT.contains(kind) => {
+                Ok(Value::Concept(iri.clone()))
+            }
+            RightOperand::Iri(iri) => Err(format!("{iri} is an IRI")),
+            RightOperand::List(items) => items
+                .iter()
+                .map(|item| Self::read_right(kind, item))
+                .collect::<Result<_, _>>()
+                .map(Value::List),
+        }
+    }
+
+    /// A permission and a prohibition over the same action may clash; the strategy decides.
+    fn warn_conflicts(&self, policy: &CompiledPolicy) {
+        let clash = policy.permissions.iter().any(|p| {
+            policy.prohibitions.iter().any(|q| {
+                self.extensions.includes(&p.action, &q.action)
+                    || self.extensions.includes(&q.action, &p.action)
+            })
+        });
+        if clash {
+            tracing::warn!(
+                policy = policy.id,
+                conflict = ?policy.conflict,
+                "a permission and a prohibition share an action; the conflict strategy decides"
+            );
+        }
+    }
+
+    fn unsupported(path: &str, term: &str) -> Violation {
+        Violation::new(
+            path.to_string(),
+            PolicyCodes::POLICY_UNSUPPORTED,
+            format!("{} is outside the admitted ODRL subset", Vocab::key(term)),
+        )
+    }
+
+    fn not_covered(path: &str, what: &str, key: &str) -> Violation {
+        Violation::new(
+            path.to_string(),
+            PolicyCodes::POLICY_TERM_NOT_COVERED,
+            format!("this release cannot evaluate the {what} {key}"),
+        )
+    }
+}

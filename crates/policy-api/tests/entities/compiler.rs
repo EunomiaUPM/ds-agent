@@ -150,3 +150,18 @@ fn codes_have_names() {
     );
     assert_eq!(PolicyCodes::POLICY_DENIED.0, 2000);
 }
+
+/// A `count lt 10` permission is reserved against 10; without one nothing is counted.
+#[test]
+fn usage_limit_comes_from_count_bounds() {
+    let counted = agreement().permit(
+        "odrl:use",
+        vec![OdrlConstraint::atomic("odrl:count", "odrl:lt", 10)],
+    );
+    let compiled = TestPieces::compiler().compile(&counted).unwrap();
+    assert_eq!(compiled.usage_limit(), Some(10));
+    let bare = TestPieces::compiler()
+        .compile(&agreement().permit("odrl:use", vec![]))
+        .unwrap();
+    assert_eq!(bare.usage_limit(), None);
+}

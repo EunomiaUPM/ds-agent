@@ -126,6 +126,7 @@ impl DataplaneModule {
             .with_tracker(ctx.tracker.clone())
             .with_events(ctx.events.clone())
             .with_audit_sender(ctx.audit_tx.clone())
+            .with_gate(ctx.gate.clone())
             .router()
     }
 }

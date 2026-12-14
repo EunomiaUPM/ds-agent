@@ -17,6 +17,7 @@
 
 //! Dataplane services with mocked repositories.
 
+mod data_access_gate;
 mod l1_cache;
 mod local_facade;
 mod transfer_events;

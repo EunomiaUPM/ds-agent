@@ -178,6 +178,7 @@ impl MonolithModule {
                 config.transfer()?,
                 root,
                 sink.clone(),
+                &extensions,
                 &dataplanes,
                 auth_ports.clone(),
                 negotiation_facade,

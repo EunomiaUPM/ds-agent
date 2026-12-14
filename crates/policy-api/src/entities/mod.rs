@@ -26,7 +26,10 @@ pub mod target;
 pub mod truth;
 pub mod value;
 
-pub use context::{AgreementContext, ContextPart, EvalContext, EvalContextBuilder, PeerContext};
+pub use context::{
+    AgreementContext, ContextPart, EvalContext, EvalContextBuilder, PeerContext, RequestContext,
+    UsageContext,
+};
 pub use decision::{Decision, Effect, Reason};
 pub use phase::PolicyPhase;
 pub use target::PolicyTarget;

@@ -45,6 +45,7 @@ impl Fixture {
                 assigner: "did:web:p".into(),
                 assignee: "did:web:c".into(),
                 signed_at: Some(Self::at(signed)),
+                active: true,
             });
         }
         let request = DecisionRequest {

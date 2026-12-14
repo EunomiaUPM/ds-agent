@@ -34,4 +34,14 @@ pub use views::StoredAgreement;
 pub trait NegotiationFacadeTrait: Send + Sync {
     /// The agreement as ODRL, with the parties and target the negotiation recorded.
     async fn get_agreement(&self, agreement_id: &Urn) -> Outcome<OdrlAgreement>;
+
+    /// Ends the agreement because its uses ran out; it permits nothing more.
+    async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()>;
+}
+
+/// The states an agreement takes once it ends, as the negotiation agent stores them.
+pub struct AgreementStates;
+
+impl AgreementStates {
+    pub const FULFILLED: &'static str = "FULFILLED";
 }

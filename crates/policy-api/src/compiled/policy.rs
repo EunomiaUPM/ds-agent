@@ -19,6 +19,7 @@
 //! a policy that was not compiled cannot reach an engine.
 
 use crate::entities::Value;
+use crate::odrl::vocab::Vocab;
 use crate::odrl::{ConflictStrategy, PolicyKind};
 
 #[derive(Debug, Clone)]
@@ -68,6 +69,38 @@ impl CompiledPolicy {
 
     pub fn prohibitions(&self) -> &[CompiledRule] {
         &self.prohibitions
+    }
+
+    /// The most uses its permissions allow (`count lt 10` is 10), to reserve against; none if
+    /// no permission counts.
+    pub fn usage_limit(&self) -> Option<u64> {
+        let mut limits = Vec::new();
+        for rule in &self.permissions {
+            rule.constraint.count_limits(&mut limits);
+        }
+        limits.into_iter().min()
+    }
+}
+
+impl CompiledConstraint {
+    /// Every `odrl:count` upper bound in this constraint.
+    fn count_limits(&self, out: &mut Vec<u64>) {
+        match self {
+            Self::Atomic {
+                left_operand,
+                operator,
+                right_operand: Value::Number(n),
+            } if left_operand == Vocab::COUNT && *n >= 0.0 => {
+                let n = n.floor() as u64;
+                match operator.as_str() {
+                    "odrl:lt" => out.push(n),
+                    "odrl:lteq" | "odrl:eq" => out.push(n + 1),
+                    _ => {}
+                }
+            }
+            Self::Atomic { .. } => {}
+            Self::And(items) | Self::Or(items) => items.iter().for_each(|c| c.count_limits(out)),
+        }
     }
 }
 

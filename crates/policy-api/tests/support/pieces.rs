@@ -46,6 +46,19 @@ impl LeftOperandTrait for Elapsed {
     }
 }
 
+/// Uses so far, as the dataplane counts them.
+#[derive(Default)]
+pub struct Count;
+
+#[left_operand("odrl:count", needs = [Usage])]
+impl LeftOperandTrait for Count {
+    type Value = u64;
+
+    async fn value(&self, cx: &EvalContext) -> Outcome<u64> {
+        Ok(cx.usage()?.count)
+    }
+}
+
 /// Measured only where the offer is known, which no `use` phase after negotiation has.
 #[derive(Default)]
 pub struct OfferOnly;

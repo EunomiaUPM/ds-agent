@@ -20,11 +20,12 @@
 use std::sync::Arc;
 
 use common::dsp_common::odrl::OdrlAgreement;
-use common::facades::negotiation::{NegotiationFacadeTrait, StoredAgreement};
+use common::facades::negotiation::{AgreementStates, NegotiationFacadeTrait, StoredAgreement};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 
+use crate::entities::agreement::EditAgreementDto;
 use crate::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence;
 use crate::services::agreement::AgreementServiceTrait;
 
@@ -62,5 +63,16 @@ impl NegotiationFacadeTrait for NegotiationLocalFacade {
             agreement_content: stored.agreement_content,
         }
         .into_odrl(agreement_id)
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "negotiation"))]
+    async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()> {
+        let edit = EditAgreementDto {
+            state: Some(AgreementStates::FULFILLED.to_string()),
+        };
+        self.agreements
+            .edit(&UserInfo::system(), agreement_id, &edit)
+            .await?;
+        Ok(())
     }
 }

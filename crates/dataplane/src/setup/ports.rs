@@ -25,6 +25,9 @@ use connector::{ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
 use keystore::{ParameterStore, SecretStore};
 use ymir_module_loader::root_context::RootContext;
 
+use policy_api::services::decision::PolicyDecisionPointTrait;
+
+use crate::proxy::gate::TransferAgreementsTrait;
 use crate::signals::DataplaneSignalSender;
 
 pub type SharedKeystoreStores = (
@@ -38,6 +41,11 @@ pub struct DataplanePorts {
     pub connector: Arc<dyn ConnectorInstanceFacadeTrait>,
     pub signals: DataplaneSignalSender,
     pub keystore_stores: Option<SharedKeystoreStores>,
+    /// The agreements of transfers and the decision point; without them nothing is gated.
+    pub access: Option<(
+        Arc<dyn TransferAgreementsTrait>,
+        Arc<dyn PolicyDecisionPointTrait>,
+    )>,
 }
 
 impl DataplanePorts {
@@ -47,6 +55,7 @@ impl DataplanePorts {
             connector: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),
             signals: DataplaneSignalSender::noop(),
             keystore_stores: None,
+            access: None,
         }
     }
 
@@ -56,12 +65,23 @@ impl DataplanePorts {
             connector,
             signals: DataplaneSignalSender::noop(),
             keystore_stores: None,
+            access: None,
         }
     }
 
     /// Attaches a control-plane signal sender (`Completed` / `Failed`).
     pub fn with_signals(mut self, signals: DataplaneSignalSender) -> Self {
         self.signals = signals;
+        self
+    }
+
+    /// Gates data access with the agreements of transfers and a decision point.
+    pub fn with_access(
+        mut self,
+        agreements: Arc<dyn TransferAgreementsTrait>,
+        pdp: Arc<dyn PolicyDecisionPointTrait>,
+    ) -> Self {
+        self.access = Some((agreements, pdp));
         self
     }
 

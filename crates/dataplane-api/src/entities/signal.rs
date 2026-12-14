@@ -31,6 +31,11 @@ pub enum DataplaneSignal {
         code: String,
         reason: String,
     },
+    /// The agreement's uses ran out at this transfer: the agreement is fulfilled.
+    UsesExhausted {
+        transfer_process_id: Urn,
+        agreement_id: String,
+    },
 }
 
 impl DataplaneSignal {
@@ -40,6 +45,10 @@ impl DataplaneSignal {
                 transfer_process_id,
             }
             | Self::Failed {
+                transfer_process_id,
+                ..
+            }
+            | Self::UsesExhausted {
                 transfer_process_id,
                 ..
             } => transfer_process_id,

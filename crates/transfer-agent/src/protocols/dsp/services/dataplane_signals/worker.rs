@@ -30,7 +30,8 @@ use dataplane::{DataplaneSignal, DataplaneSignalReceiver};
 use serde_json::json;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
-use ymir_core::errors::Outcome;
+use urn::Urn;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 use ymir_module_loader::workers::BackgroundWorker;
 
@@ -100,6 +101,20 @@ impl DataplaneSignalWorker {
         signal: DataplaneSignal,
         retry_delays_ms: &[u64],
     ) {
+        Self::settle_transfer(app.clone(), runner, &signal, retry_delays_ms).await;
+        // After the completion: its flow still needs the agreement to hold.
+        if let DataplaneSignal::UsesExhausted { agreement_id, .. } = &signal {
+            Self::fulfill_agreement(&app, agreement_id).await;
+        }
+    }
+
+    /// Completes or terminates the transfer over DSP, locally when the peer stays unreachable.
+    async fn settle_transfer(
+        app: Arc<AppContext>,
+        runner: Arc<FlowRunner<TransferRpcFlow>>,
+        signal: &DataplaneSignal,
+        retry_delays_ms: &[u64],
+    ) {
         let persistence = TransferDspPersistence::new(app.clone());
         let pid_str = signal.transfer_process_id().to_string();
 
@@ -128,8 +143,10 @@ impl DataplaneSignalWorker {
                     return;
                 }
                 Ok(Some(state))
-                    if matches!(signal, DataplaneSignal::Completed { .. })
-                        && state != TransferDSPState::STARTED =>
+                    if matches!(
+                        signal,
+                        DataplaneSignal::Completed { .. } | DataplaneSignal::UsesExhausted { .. }
+                    ) && state != TransferDSPState::STARTED =>
                 {
                     tracing::warn!(
                         process_id = %pid_str,
@@ -148,7 +165,7 @@ impl DataplaneSignalWorker {
                 }
             }
 
-            match Self::dispatch_outbound(&runner, &signal).await {
+            match Self::dispatch_outbound(&runner, signal).await {
                 Ok(()) => {
                     tracing::info!(
                         process_id = %pid_str,
@@ -173,11 +190,22 @@ impl DataplaneSignalWorker {
         // the dataplane so neither STARTED state nor ingress/subscriptions/secrets leak.
         match signal {
             DataplaneSignal::Failed { code, reason, .. } => {
-                Self::force_local_termination(&app, &persistence, &pid_str, &code, &reason).await;
+                Self::force_local_termination(&app, &persistence, &pid_str, code, reason).await;
             }
-            DataplaneSignal::Completed { .. } => {
+            DataplaneSignal::Completed { .. } | DataplaneSignal::UsesExhausted { .. } => {
                 Self::force_local_completion(&app, &persistence, &pid_str).await;
             }
+        }
+    }
+
+    /// The agreement's uses ran out: it is fulfilled, whatever happens to the transfer.
+    async fn fulfill_agreement(app: &AppContext, agreement_id: &str) {
+        let result = match Urn::from_str(agreement_id) {
+            Ok(id) => app.ports.negotiation.fulfill_agreement(&id).await,
+            Err(_) => Err(Errors::parse(format!("{agreement_id} is not a URN"))),
+        };
+        if let Err(err) = result {
+            tracing::warn!(agreement = %agreement_id, error = %err, "agreement not fulfilled");
         }
     }
 
@@ -199,6 +227,10 @@ impl DataplaneSignalWorker {
         let (message, body) = match signal {
             DataplaneSignal::Completed {
                 transfer_process_id,
+            }
+            | DataplaneSignal::UsesExhausted {
+                transfer_process_id,
+                ..
             } => (
                 TransferDSPMessageType::TransferCompletionMessage,
                 TransferRpcBody {

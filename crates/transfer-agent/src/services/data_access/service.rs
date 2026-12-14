@@ -1,0 +1,89 @@
+/*
+ * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! The agreement of a transfer for the dataplane's gate: the process names it, the negotiation
+//! facade hands it over only while it holds, and the policy store compiles it once.
+
+use std::sync::Arc;
+
+use common::dsp_common::odrl::OdrlAgreement;
+use common::facades::negotiation::NegotiationFacadeTrait;
+use dataplane::proxy::{GatedAgreement, TransferAgreementsTrait};
+use policy_api::entities::{AgreementContext, PolicyTarget, Value};
+use policy_api::services::store::PolicyStoreTrait;
+use urn::Urn;
+use ymir_core::errors::{Errors, NotFoundExt, Outcome};
+use ymir_oauth::OwnerScope;
+
+use crate::data::repo::transfer_process::TransferProcessRepoTrait;
+
+pub struct DataAccessAgreements {
+    processes: Arc<dyn TransferProcessRepoTrait>,
+    negotiation: Arc<dyn NegotiationFacadeTrait>,
+    store: Arc<dyn PolicyStoreTrait>,
+}
+
+impl DataAccessAgreements {
+    pub fn new(
+        processes: Arc<dyn TransferProcessRepoTrait>,
+        negotiation: Arc<dyn NegotiationFacadeTrait>,
+        store: Arc<dyn PolicyStoreTrait>,
+    ) -> Self {
+        Self {
+            processes,
+            negotiation,
+            store,
+        }
+    }
+
+    /// What a policy reads of an agreement the facade handed over, so one that holds.
+    pub fn context_of(agreement: &OdrlAgreement) -> AgreementContext {
+        AgreementContext {
+            id: agreement.id.to_string(),
+            assigner: agreement.assigner.clone(),
+            assignee: agreement.assignee.clone(),
+            signed_at: agreement
+                .timestamp
+                .as_deref()
+                .and_then(|t| Value::parse_date_time(t).ok()),
+            active: true,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl TransferAgreementsTrait for DataAccessAgreements {
+    async fn agreement_of(&self, transfer_process_id: &Urn) -> Outcome<GatedAgreement> {
+        let process = self
+            .processes
+            .get_transfer_process_by_id(&OwnerScope::All, transfer_process_id)
+            .await?
+            .or_not_found(transfer_process_id, "transfer process")?;
+        let agreement_id = process.correlation().agreement_id.clone().ok_or_else(|| {
+            Errors::crazy(format!("transfer {transfer_process_id} has no agreement"))
+        })?;
+        let agreement = self.negotiation.get_agreement(&agreement_id).await?;
+        let policies = self
+            .store
+            .policies(&PolicyTarget::Agreement(agreement_id.to_string()))
+            .await?;
+        Ok(GatedAgreement {
+            agreement: Self::context_of(&agreement),
+            policies,
+        })
+    }
+}

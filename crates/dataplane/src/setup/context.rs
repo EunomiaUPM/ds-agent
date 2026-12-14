@@ -36,7 +36,9 @@ use crate::engine::dataplane_drivers::authentication::OAuthTokenRefresher;
 use crate::engine::dataplane_drivers::keystore_lookup::KeystoreClientImpl;
 use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactory;
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
-use crate::proxy::{DeliveryTracker, ProxyAuditSender, ProxyAuditWorker};
+use crate::proxy::{
+    DataAccessGate, DeliveryTracker, ProxyAuditSender, ProxyAuditWorker, UsageCounter,
+};
 use crate::relay::{KafkaLeaseManager, KafkaRelaySupervisor, RdkafkaConsumerFactory};
 use crate::services::dataplane_transfer_logs::service::DataplaneTransferLogsService;
 use crate::services::dataplane_transfers::service::DataplaneTransferService;
@@ -61,6 +63,8 @@ pub struct AppContext {
     pub kafka_supervisor: Arc<KafkaRelaySupervisor>,
     pub events: Arc<dyn EventSinkTrait>,
     pub audit_tx: ProxyAuditSender,
+    /// The PEP of data access; none when composed without policies.
+    pub gate: Option<Arc<DataAccessGate>>,
     audit_worker: Arc<Mutex<Option<ProxyAuditWorker>>>,
 }
 
@@ -83,6 +87,11 @@ impl AppContext {
         let redis_conn = Self::redis_connection(config).await?;
         let tracker = Arc::new(DeliveryTracker::with_redis(redis_conn.clone()));
         let kafka_lease = Arc::new(KafkaLeaseManager::with_redis(redis_conn.clone()));
+        let usage = Arc::new(UsageCounter::with_redis(redis_conn.clone()));
+        let gate = ports
+            .access
+            .clone()
+            .map(|(agreements, pdp)| Arc::new(DataAccessGate::new(agreements, pdp, usage)));
         let cache = Arc::new(L1DataplaneTransferCache::new(
             DataplaneTransferCacheForRedis::new(redis_conn),
         ));
@@ -152,6 +161,7 @@ impl AppContext {
             kafka_supervisor,
             events,
             audit_tx,
+            gate,
             audit_worker: Arc::new(Mutex::new(Some(audit_worker))),
         })
     }

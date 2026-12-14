@@ -46,6 +46,20 @@ pub struct AgreementContext {
     pub assigner: String,
     pub assignee: String,
     pub signed_at: Option<DateTime<Utc>>,
+    /// Whether it still holds; an ended agreement permits nothing.
+    pub active: bool,
+}
+
+/// The data request in course at the dataplane.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RequestContext {
+    pub method: String,
+}
+
+/// The uses of the agreement so far, before this one.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct UsageContext {
+    pub count: u64,
 }
 
 /// The facts of one evaluation.
@@ -55,6 +69,8 @@ pub struct EvalContext {
     peer: Option<PeerContext>,
     grant: Option<serde_json::Value>,
     agreement: Option<AgreementContext>,
+    request: Option<RequestContext>,
+    usage: Option<UsageContext>,
 }
 
 impl EvalContext {
@@ -64,7 +80,9 @@ impl EvalContext {
             ContextPart::Peer => self.peer.is_some(),
             ContextPart::Grant => self.grant.is_some(),
             ContextPart::Agreement => self.agreement.is_some(),
-            ContextPart::Offer | ContextPart::Request | ContextPart::Usage => false,
+            ContextPart::Request => self.request.is_some(),
+            ContextPart::Usage => self.usage.is_some(),
+            ContextPart::Offer => false,
         }
     }
 
@@ -86,6 +104,16 @@ impl EvalContext {
             .ok_or_else(|| Self::missing("agreement"))
     }
 
+    pub fn request(&self) -> Outcome<&RequestContext> {
+        self.request
+            .as_ref()
+            .ok_or_else(|| Self::missing("request"))
+    }
+
+    pub fn usage(&self) -> Outcome<&UsageContext> {
+        self.usage.as_ref().ok_or_else(|| Self::missing("usage"))
+    }
+
     fn missing(part: &str) -> Errors {
         Errors::crazy(format!("the context of this checkpoint has no {part}"))
     }
@@ -104,6 +132,8 @@ impl EvalContextBuilder {
                 peer: None,
                 grant: None,
                 agreement: None,
+                request: None,
+                usage: None,
             },
         }
     }
@@ -120,6 +150,16 @@ impl EvalContextBuilder {
 
     pub fn agreement(&mut self, agreement: AgreementContext) -> &mut Self {
         self.cx.agreement = Some(agreement);
+        self
+    }
+
+    pub fn request(&mut self, request: RequestContext) -> &mut Self {
+        self.cx.request = Some(request);
+        self
+    }
+
+    pub fn usage(&mut self, usage: UsageContext) -> &mut Self {
+        self.cx.usage = Some(usage);
         self
     }
 

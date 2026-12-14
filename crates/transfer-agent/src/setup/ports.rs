@@ -33,12 +33,19 @@ use connector::{
 use dataplane::setup::{DataplaneModule, DataplanePorts, SharedKeystoreStores};
 use dataplane::{DEFAULT_SIGNAL_CHANNEL_CAPACITY, DataplaneSignalReceiver, DataplaneSignalSender};
 use dataplane_api::extensions::DataPlanes;
+use policy_api::setup::FrozenExtensions;
 use urn::Urn;
 use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_module_loader::root_context::RootContext;
 
+use crate::data::factory::DataFactory;
+use crate::data::sea_orm::factory::SeaOrmDataFactory;
 use crate::protocols::dsp::facades::dataplane_facade::{DataPlaneFacadeTrait, DataPlaneRouter};
+use crate::services::data_access::DataAccessAgreements;
+use crate::services::policy_store::AgreementPolicyStore;
+use dataplane::proxy::TransferAgreementsTrait;
+use policy_api::services::decision::PolicyDecisionPointTrait;
 
 /// Ports the transfer agent consumes: auth, the negotiation and catalog contracts, the
 /// connector instances the catalog hosts, and its own dataplane.
@@ -62,14 +69,20 @@ impl TransferPorts {
         config: &TransferConfig,
         root: &RootContext,
         events: Arc<dyn events::EventSinkTrait>,
+        extensions: &FrozenExtensions,
         dataplanes: &DataPlanes,
     ) -> Outcome<Self> {
+        let negotiation: Arc<dyn NegotiationFacadeTrait> =
+            Arc::new(NegotiationRemoteFacade::new(config.contracts()));
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
-        let ports = DataplanePorts::remote(config, root).with_signals(signal_tx);
+        let (agreements, pdp) = Self::access(root, &negotiation, extensions);
+        let ports = DataplanePorts::remote(config, root)
+            .with_signals(signal_tx)
+            .with_access(agreements, pdp);
         let module = DataplaneModule::compose(config, root, events, &ports).await?;
         Ok(Self {
             auth: AuthPorts::remote(config.ssi_auth()).with_tck(config.common().is_prod()),
-            negotiation: Arc::new(NegotiationRemoteFacade::new(config.contracts())),
+            negotiation,
             catalog: Arc::new(CatalogRemoteFacade::new(config.catalog())),
             connectors: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),
             dataplane: Self::router(dataplanes, &module)?,
@@ -85,6 +98,7 @@ impl TransferPorts {
         config: &TransferConfig,
         root: &RootContext,
         events: Arc<dyn events::EventSinkTrait>,
+        extensions: &FrozenExtensions,
         dataplanes: &DataPlanes,
         auth: AuthPorts,
         negotiation: Arc<dyn NegotiationFacadeTrait>,
@@ -94,7 +108,10 @@ impl TransferPorts {
     ) -> Outcome<Self> {
         // The dataplane always runs inside transfer; only its connector lookups follow the mode.
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
-        let mut ports = DataplanePorts::local(connectors.clone()).with_signals(signal_tx);
+        let (agreements, pdp) = Self::access(root, &negotiation, extensions);
+        let mut ports = DataplanePorts::local(connectors.clone())
+            .with_signals(signal_tx)
+            .with_access(agreements, pdp);
         if let Some(stores) = keystore_stores {
             ports = ports.with_keystore_stores(stores);
         }
@@ -108,6 +125,26 @@ impl TransferPorts {
             dataplane_module: Some(module),
             dataplane_signals: Arc::new(Mutex::new(Some(signal_rx))),
         })
+    }
+
+    /// What the dataplane's gate decides with: the agreements of transfers, read from the
+    /// process table, and the frozen decision point.
+    fn access(
+        root: &RootContext,
+        negotiation: &Arc<dyn NegotiationFacadeTrait>,
+        extensions: &FrozenExtensions,
+    ) -> (
+        Arc<dyn TransferAgreementsTrait>,
+        Arc<dyn PolicyDecisionPointTrait>,
+    ) {
+        let store = Arc::new(AgreementPolicyStore::new(
+            negotiation.clone(),
+            extensions.compiler.clone(),
+            extensions.compiled.clone(),
+        ));
+        let processes = SeaOrmDataFactory::new(root.db.clone()).transfer_process_repo();
+        let agreements = DataAccessAgreements::new(processes, negotiation.clone(), store);
+        (Arc::new(agreements), extensions.pdp.clone())
     }
 
     /// The data planes, built once the module has made the native one's manager.

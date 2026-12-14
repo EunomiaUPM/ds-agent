@@ -30,6 +30,9 @@ impl Vocab {
     pub const DISCOVER: &'static str = "eunomia:discover";
     pub const DATE_TIME: &'static str = "odrl:dateTime";
     pub const SINCE_AGREEMENT: &'static str = "eunomia:sinceAgreement";
+    pub const COUNT: &'static str = "odrl:count";
+    pub const HTTP_METHOD: &'static str = "eunomia:httpMethod";
+    pub const AGREEMENT_ACTIVE: &'static str = "eunomia:agreementActive";
 
     /// `odrl:lt` for ODRL and `eunomia:x` for eunomia; any other IRI stays whole.
     pub fn key(iri: &str) -> String {

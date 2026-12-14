@@ -31,6 +31,7 @@ use crate::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
 use crate::proxy::audit::ProxyAuditSender;
+use crate::proxy::gate::{Admission, DataAccessGate, UseReservation};
 use crate::proxy::http::dns::{DnsSafetyError, SsrfSafeDnsResolver};
 use crate::proxy::http::ingress::IngressAuthPolicy;
 use crate::proxy::tracker::{DeliveryTracker, ReserveOutcome};
@@ -53,6 +54,7 @@ use events::schemas::dataspace::PolicyDecisionOutcome;
 use events::{EventSinkTrait, NoopEventSink};
 use futures_util::{Stream, StreamExt};
 use hyper::Method;
+use policy_api::entities::RequestContext;
 use reqwest::redirect::Policy as RedirectPolicy;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -116,6 +118,8 @@ enum ProxyError {
     TargetResolutionFailed,
     BodyTooLarge,
     TransferCompleted,
+    PolicyDenied(String),
+    UsesExhausted,
 }
 
 impl IntoResponse for ProxyError {
@@ -146,6 +150,13 @@ impl IntoResponse for ProxyError {
             ProxyError::TransferCompleted => (
                 StatusCode::GONE,
                 "finite transfer already completed".to_string(),
+            ),
+            ProxyError::PolicyDenied(reason) => {
+                (StatusCode::FORBIDDEN, format!("POLICY_DENIED: {reason}"))
+            }
+            ProxyError::UsesExhausted => (
+                StatusCode::GONE,
+                "the agreement has no uses left".to_string(),
             ),
         };
         (status, message).into_response()
@@ -642,6 +653,7 @@ pub struct HttpDataProxy {
     events: Arc<dyn EventSinkTrait>,
     audit_tx: Option<ProxyAuditSender>,
     caches: Arc<ProxyCaches>,
+    gate: Option<Arc<DataAccessGate>>,
 }
 
 impl FromRef<HttpDataProxy> for Arc<dyn DataplaneTransferServiceTrait> {
@@ -673,6 +685,7 @@ impl HttpDataProxy {
             events: Arc::new(NoopEventSink),
             audit_tx: None,
             caches: Arc::new(ProxyCaches::default()),
+            gate: None,
         }
     }
 
@@ -738,6 +751,12 @@ impl HttpDataProxy {
     }
 
     /// Routes DB transfer audit logs through a non-blocking background batch worker.
+    /// Decides every provider-side request against the transfer's agreement.
+    pub fn with_gate(mut self, gate: Option<Arc<DataAccessGate>>) -> Self {
+        self.gate = gate;
+        self
+    }
+
     pub fn with_audit_sender(mut self, audit_tx: ProxyAuditSender) -> Self {
         self.audit_tx = Some(audit_tx);
         self
@@ -781,10 +800,95 @@ impl HttpDataProxy {
         }
     }
 
+    /// Decides the request against the agreement first; a use reserved for it is given back
+    /// when the data was not served (an error or a 5xx from the origin).
+    async fn proxy(
+        &self,
+        data_plane_id: &str,
+        path: Option<&str>,
+        req: Request,
+    ) -> Result<Response, ProxyError> {
+        // The request body is not Sync: take what the gate needs before awaiting.
+        let dataplane = req.extensions().get::<DataplaneTransferDto>().cloned();
+        let method = req.method().clone();
+        let reservation = self.admit(data_plane_id, path, dataplane, method).await?;
+        let result = self.serve(data_plane_id, path, req).await;
+        if let (Some(reservation), Some(gate)) = (reservation, &self.gate) {
+            let served = matches!(&result, Ok(r) if !r.status().is_server_error());
+            if !served {
+                gate.refund(reservation).await;
+            }
+        }
+        result
+    }
+
+    /// The `dataplane.http.pull` and `dataplane.push.delivery` checkpoints: only the provider
+    /// serves under an agreement.
+    async fn admit(
+        &self,
+        data_plane_id: &str,
+        path: Option<&str>,
+        dataplane: Option<DataplaneTransferDto>,
+        method: Method,
+    ) -> Result<Option<UseReservation>, ProxyError> {
+        let (Some(gate), Some(dataplane)) = (&self.gate, dataplane) else {
+            return Ok(None);
+        };
+        if dataplane.inner.role != TransferRole::Provider {
+            return Ok(None);
+        }
+        let tp = get_urn_from_string(&dataplane.inner.transfer_process_id)
+            .map_err(|_| ProxyError::NoTransferDoor)?;
+        let request = RequestContext {
+            method: method.to_string(),
+        };
+        let checkpoint = match dataplane.inner.interaction_mode {
+            InteractionMode::Pull => DataAccessGate::HTTP_PULL,
+            InteractionMode::Push => DataAccessGate::PUSH_DELIVERY,
+        };
+        match gate
+            .admit(checkpoint, &tp, Some(request))
+            .await
+        {
+            Admission::Admitted(reservation) => Ok(reservation),
+            Admission::Denied(reason) => {
+                self.record_rejection_event(
+                    &dataplane,
+                    data_plane_id,
+                    path,
+                    &method,
+                    403,
+                    None,
+                    &reason,
+                )
+                .await;
+                Err(ProxyError::PolicyDenied(reason))
+            }
+            Admission::Exhausted { agreement_id } => {
+                gate.forget(&tp);
+                self.signals.emit(DataplaneSignal::UsesExhausted {
+                    transfer_process_id: tp,
+                    agreement_id,
+                });
+                self.record_rejection_event(
+                    &dataplane,
+                    data_plane_id,
+                    path,
+                    &method,
+                    410,
+                    None,
+                    "the agreement has no uses left",
+                )
+                .await;
+                Err(ProxyError::UsesExhausted)
+            }
+        }
+    }
+
     /// The proxy pipeline, top to bottom: validate transfer state, enforce per-transfer
     /// ingress auth, reserve `FINITE` single-shot quota when applicable, build and validate
     /// target URL (anti-SSRF), resolve credentials, then forward and log.
-    async fn proxy(
+    async fn serve(
         &self,
         data_plane_id: &str,
         path: Option<&str>,

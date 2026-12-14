@@ -30,7 +30,7 @@ use common::flow::{
 };
 use common::rdf::RdfProtocolTrait;
 use policy_api::checkpoint::PolicySubjectTrait;
-use policy_api::entities::{AgreementContext, EvalContextBuilder, PeerContext, PolicyTarget};
+use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -50,6 +50,7 @@ use crate::protocols::dsp::entities::protocol_fields::TransferProtocolFields;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
+use crate::services::data_access::DataAccessAgreements;
 
 /// The request as it arrived: who sent it, where, and the body bytes.
 #[derive(Debug)]
@@ -271,16 +272,7 @@ impl PolicySubjectTrait for TransferDspDomain {
         cx.peer(PeerContext {
             id: self.typed.peer().participant_id.clone(),
         });
-        cx.agreement(AgreementContext {
-            id: self.agreement.id.to_string(),
-            assigner: self.agreement.assigner.clone(),
-            assignee: self.agreement.assignee.clone(),
-            signed_at: self
-                .agreement
-                .timestamp
-                .as_deref()
-                .and_then(|t| policy_api::entities::Value::parse_date_time(t).ok()),
-        });
+        cx.agreement(DataAccessAgreements::context_of(&self.agreement));
     }
 }
 

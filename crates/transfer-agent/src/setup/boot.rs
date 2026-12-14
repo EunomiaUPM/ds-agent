@@ -73,7 +73,14 @@ impl BootstrapServiceTrait for TransferBoot {
     async fn compose(config: &TransferConfig, root: &RootContext) -> Outcome<ServiceComposer> {
         let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
         let (extensions, dataplanes) = Self::extensions(config, root)?;
-        let ports = TransferPorts::remote(config, root, pipeline.sink.clone(), &dataplanes).await?;
+        let ports = TransferPorts::remote(
+            config,
+            root,
+            pipeline.sink.clone(),
+            &extensions,
+            &dataplanes,
+        )
+        .await?;
         Ok(ServiceComposer::new()
             // .register(OAuthModule::compose(config.common(), root, None))
             .register(TransferAgentModule::compose(

@@ -27,7 +27,7 @@ use ymir_core::utils::http_client;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;
 use crate::dsp_common::odrl::OdrlAgreement;
-use crate::facades::negotiation::{NegotiationFacadeTrait, StoredAgreement};
+use crate::facades::negotiation::{AgreementStates, NegotiationFacadeTrait, StoredAgreement};
 
 /// Reads agreements from the negotiation agent's API.
 pub struct NegotiationRemoteFacade {
@@ -57,5 +57,13 @@ impl NegotiationFacadeTrait for NegotiationRemoteFacade {
         let url = format!("{}/{agreement_id}", self.agreements_url);
         let stored: StoredAgreement = http_client().get_json(&url, None).await?;
         stored.into_odrl(agreement_id)
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "negotiation"))]
+    async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()> {
+        let url = format!("{}/{agreement_id}", self.agreements_url);
+        let body = serde_json::json!({ "state": AgreementStates::FULFILLED });
+        let _: serde_json::Value = http_client().put_json(&url, None, &body).await?;
+        Ok(())
     }
 }

@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+pub mod data_access;
 pub mod policy_store;
 pub mod transfer_message;
 pub mod transfer_process;

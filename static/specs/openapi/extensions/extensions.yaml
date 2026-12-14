@@ -1,0 +1,164 @@
+openapi: 3.1.0
+info:
+  title: Eunomia DS Extensions API
+  description: |
+    The extension registry a process froze at boot (`common::extensions`). A monolith serves it
+    once under `/api/v1/admin`; a standalone agent under its own prefix.
+  version: 1.0.0
+  license:
+    name: GPL-3.0-or-later
+    url: https://www.gnu.org/licenses/gpl-3.0.html
+servers:
+- url: http://127.0.0.1:1200
+  description: Provider agent (dev)
+- url: http://127.0.0.1:1100
+  description: Consumer agent (dev)
+security:
+- bearerAuth: []
+tags:
+- name: Extensions
+  description: Extension points and the pieces registered in them
+paths:
+  /api/v1/admin/extensions:
+    get:
+      tags:
+      - Extensions
+      operationId: getExtensions
+      summary: List the registered extensions
+      description: |
+        What the process froze at boot: every checkpoint, rule, operator, left operand and action,
+        with its origin (core or package), plus the packages and the boot findings. Read-only.
+      responses:
+        '200':
+          description: The frozen extension catalogue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionsCatalogue'
+        '401':
+          description: Missing or invalid bearer token
+  /api/v1/transfer-agent/admin/extensions:
+    get:
+      tags:
+      - Extensions
+      operationId: getTransferAgentExtensions
+      summary: List the registered extensions (standalone transfer agent)
+      description: |
+        What the process froze at boot: every checkpoint, rule, operator, left operand and action,
+        with its origin (core or package), plus the packages and the boot findings. Read-only.
+      responses:
+        '200':
+          description: The frozen extension catalogue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionsCatalogue'
+        '401':
+          description: Missing or invalid bearer token
+  /api/v1/negotiation-agent/admin/extensions:
+    get:
+      tags:
+      - Extensions
+      operationId: getNegotiationAgentExtensions
+      summary: List the registered extensions (standalone negotiation agent)
+      description: |
+        What the process froze at boot: every checkpoint, rule, operator, left operand and action,
+        with its origin (core or package), plus the packages and the boot findings. Read-only.
+      responses:
+        '200':
+          description: The frozen extension catalogue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionsCatalogue'
+        '401':
+          description: Missing or invalid bearer token
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: OAuth access token (JWT) or personal access token issued by `/oauth`.
+  schemas:
+    ExtensionsCatalogue:
+      type: object
+      required:
+      - packages
+      - entries
+      - findings
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionPackage'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionEntry'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionFinding'
+    ExtensionPackage:
+      type: object
+      required:
+      - name
+      - version
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+    ExtensionEntry:
+      type: object
+      required:
+      - point
+      - key
+      - origin
+      - modality
+      - description
+      properties:
+        point:
+          type: string
+          description: Extension point, such as `checkpoint`, `checkpoint.rule` or `policy.operator`.
+        key:
+          type: string
+        origin:
+          type: string
+          description: '`core` or `name@version` of the package.'
+        modality:
+          type: string
+          enum:
+          - native
+          - grpc
+          - dps
+        replaces:
+          type: string
+          description: Origin of the entry this one replaces.
+        description:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+          description: What the point says of the piece (accepted kinds, needs, stage...).
+    ExtensionFinding:
+      type: object
+      required:
+      - code
+      - severity
+      - entry
+      - message
+      properties:
+        code:
+          type: string
+          description: Stable code, such as `EXT_DUPLICATE_KEY`.
+        severity:
+          type: string
+          enum:
+          - error
+          - notice
+        entry:
+          type: string
+          description: The entry it is about, as `point[key]`.
+        message:
+          type: string

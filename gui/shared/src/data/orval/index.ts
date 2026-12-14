@@ -15,6 +15,7 @@ export * from './discovery/discovery';
 export * from './distributions/distributions';
 export * from './doctor/doctor';
 export * from './events/events';
+export * from './extensions/extensions';
 export * from './gaia/gaia';
 export * from './gate-keeper/gate-keeper';
 export * from './gateway/gateway';

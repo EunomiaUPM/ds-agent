@@ -121,6 +121,8 @@ tags:
   description: Diagnostic events of dataplane processes
 - name: Dataplane Proxy
   description: HTTP data proxy for pull transfers
+- name: Extensions
+  description: Extension points and the pieces registered in them
 paths:
   /.well-known/dspace-version:
     get:
@@ -10278,6 +10280,66 @@ paths:
             text/plain:
               schema:
                 type: string
+  /api/v1/admin/extensions:
+    get:
+      tags:
+      - Extensions
+      operationId: getExtensions
+      summary: List the registered extensions
+      description: |
+        What the process froze at boot: every checkpoint, rule, operator, left operand and action,
+        with its origin (core or package), plus the packages and the boot findings. Read-only.
+      responses:
+        '200':
+          description: The frozen extension catalogue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionsCatalogue'
+        '401':
+          description: Missing or invalid bearer token
+      security:
+      - bearerAuth: []
+  /api/v1/transfer-agent/admin/extensions:
+    get:
+      tags:
+      - Extensions
+      operationId: getTransferAgentExtensions
+      summary: List the registered extensions (standalone transfer agent)
+      description: |
+        What the process froze at boot: every checkpoint, rule, operator, left operand and action,
+        with its origin (core or package), plus the packages and the boot findings. Read-only.
+      responses:
+        '200':
+          description: The frozen extension catalogue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionsCatalogue'
+        '401':
+          description: Missing or invalid bearer token
+      security:
+      - bearerAuth: []
+  /api/v1/negotiation-agent/admin/extensions:
+    get:
+      tags:
+      - Extensions
+      operationId: getNegotiationAgentExtensions
+      summary: List the registered extensions (standalone negotiation agent)
+      description: |
+        What the process froze at boot: every checkpoint, rule, operator, left operand and action,
+        with its origin (core or package), plus the packages and the boot findings. Read-only.
+      responses:
+        '200':
+          description: The frozen extension catalogue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionsCatalogue'
+        '401':
+          description: Missing or invalid bearer token
+      security:
+      - bearerAuth: []
 components:
   headers:
     Content-Disposition:
@@ -13088,6 +13150,88 @@ components:
           type: string
         visibility:
           $ref: '#/components/schemas/Visibility'
+    ExtensionEntry:
+      type: object
+      required:
+      - point
+      - key
+      - origin
+      - modality
+      - description
+      properties:
+        point:
+          type: string
+          description: Extension point, such as `checkpoint`, `checkpoint.rule` or `policy.operator`.
+        key:
+          type: string
+        origin:
+          type: string
+          description: '`core` or `name@version` of the package.'
+        modality:
+          type: string
+          enum:
+          - native
+          - grpc
+          - dps
+        replaces:
+          type: string
+          description: Origin of the entry this one replaces.
+        description:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+          description: What the point says of the piece (accepted kinds, needs, stage...).
+    ExtensionFinding:
+      type: object
+      required:
+      - code
+      - severity
+      - entry
+      - message
+      properties:
+        code:
+          type: string
+          description: Stable code, such as `EXT_DUPLICATE_KEY`.
+        severity:
+          type: string
+          enum:
+          - error
+          - notice
+        entry:
+          type: string
+          description: The entry it is about, as `point[key]`.
+        message:
+          type: string
+    ExtensionPackage:
+      type: object
+      required:
+      - name
+      - version
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+    ExtensionsCatalogue:
+      type: object
+      required:
+      - packages
+      - entries
+      - findings
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionPackage'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionEntry'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionFinding'
     Finding:
       type: object
       required:

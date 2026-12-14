@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   KeyRound,
   Radio,
+  Puzzle,
 } from "lucide-react";
 import { AppShellSidebar, type NavGroup } from "@eunomia/ui";
 import { DevMode } from "./DevMode";
@@ -66,6 +67,7 @@ const NAV_GROUPS: NavGroup[] = [
         icon: KeyRound,
       },
       { title: "Events", url: "/events/feed", section: "/events", icon: Radio },
+      { title: "Extensions", url: "/extensions", icon: Puzzle },
     ],
   },
 ];

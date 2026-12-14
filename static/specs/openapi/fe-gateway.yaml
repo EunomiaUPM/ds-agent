@@ -22,6 +22,8 @@ servers:
 security:
 - bearerAuth: []
 tags:
+- name: Extensions
+  description: Extension registry, read-only (→ core agent)
 - name: Agents
   description: 'Agent CRUD: publishers, creators (→ catalog-agent)'
 - name: CatalogRecords
@@ -8859,6 +8861,24 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
       security: []
+  /v1/admin/extensions:
+    get:
+      tags:
+      - Extensions
+      operationId: getExtensions
+      summary: List the registered extensions
+      description: |
+        What the process froze at boot: every checkpoint, rule, operator, left operand and action,
+        with its origin (core or package), plus the packages and the boot findings. Read-only.
+      responses:
+        '200':
+          description: The frozen extension catalogue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionsCatalogue'
+        '401':
+          description: Missing or invalid bearer token
 components:
   securitySchemes:
     bearerAuth:
@@ -15992,4 +16012,86 @@ components:
       - participant_id
       properties:
         participant_id:
+          type: string
+    ExtensionsCatalogue:
+      type: object
+      required:
+      - packages
+      - entries
+      - findings
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionPackage'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionEntry'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionFinding'
+    ExtensionPackage:
+      type: object
+      required:
+      - name
+      - version
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+    ExtensionEntry:
+      type: object
+      required:
+      - point
+      - key
+      - origin
+      - modality
+      - description
+      properties:
+        point:
+          type: string
+          description: Extension point, such as `checkpoint`, `checkpoint.rule` or `policy.operator`.
+        key:
+          type: string
+        origin:
+          type: string
+          description: '`core` or `name@version` of the package.'
+        modality:
+          type: string
+          enum:
+          - native
+          - grpc
+          - dps
+        replaces:
+          type: string
+          description: Origin of the entry this one replaces.
+        description:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+          description: What the point says of the piece (accepted kinds, needs, stage...).
+    ExtensionFinding:
+      type: object
+      required:
+      - code
+      - severity
+      - entry
+      - message
+      properties:
+        code:
+          type: string
+          description: Stable code, such as `EXT_DUPLICATE_KEY`.
+        severity:
+          type: string
+          enum:
+          - error
+          - notice
+        entry:
+          type: string
+          description: The entry it is about, as `point[key]`.
+        message:
           type: string

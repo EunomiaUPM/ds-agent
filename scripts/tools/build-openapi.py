@@ -26,6 +26,7 @@ SOURCES = [
     "transfer/transfer_agent.yaml",
     "transfer/transfer_dsp.yaml",
     "transfer/dataplane.yaml",
+    "extensions/extensions.yaml",
 ]
 METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 MERGED_INFO = {

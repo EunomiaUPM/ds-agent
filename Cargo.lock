@@ -3952,6 +3952,7 @@ dependencies = [
  "extensions-macros",
  "linkme",
  "mockall",
+ "policy-api",
  "serde",
  "serde_json",
  "tokio",

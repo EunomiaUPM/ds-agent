@@ -93,12 +93,10 @@
 //!
 //! let actor = DspActor::peer(mate);        // protocol endpoint, after SSI auth
 //! let actor = DspActor::user(&scope);      // RPC endpoint, after OAuth
-//!
-//! actor.authorize(&process.owner(), &process.associated_agent_peer, pid)?;
 //! ```
 //!
-//! Who calls comes from the doors of [`crate::access`], as a [`crate::access::Caller`]:
-//! `caller.actor()?.authorize(&process.owner(), counterparty, pid)?`.
+//! Who calls comes from the doors of [`crate::access`], as a [`crate::access::Caller`]. Flows
+//! never authorize in their loaders: `checkpoint!(.., owned)` adds the one ownership rule.
 //!
 //! ## 5. Message rules
 //!

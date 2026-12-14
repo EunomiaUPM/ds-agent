@@ -106,19 +106,22 @@
 //! MACHINE.check(current.as_ref(), &message, "state")?;
 //! ```
 //!
-//! ## 6. One registry per flow, rules from several origins: `ValidationRegistry`
+//! ## 6. One registry per flow, filled from the checkpoints: `ValidationRegistry`
 //!
-//! A [`ValidationRegistry`] maps a key to its rules: core, profiles and plugins add them to a key at a [`Stage`] (`Shape`, `Integrity`, `Domain`, `Profile`). Stages are
-//! barriers for everyone: all rules of a stage run and accumulate, and the next stage runs
-//! only if it passed. A key with no core rule fails closed, and each violation records the
-//! origin of the rule that produced it. [`SchemaRule`] turns a JSON Schema into a rule.
+//! A [`ValidationRegistry`] maps a key to its rules at each [`Stage`] (`Shape`, `Integrity`,
+//! `Domain`, `Profile`). Nobody builds one by hand: rules are tagged with `#[rule]` on their
+//! checkpoint, and `FlowRunner::from_checkpoints` fills the registries once, at boot.
+//! Stages are barriers for everyone: all rules of a stage run and accumulate, and the next
+//! stage runs only if it passed. A key with no core rule fails closed, and each violation
+//! records the origin of the rule that produced it. [`SchemaRule`] turns a JSON Schema into a
+//! rule.
 //!
 //! ```rust,ignore
-//! let rules = ValidationRegistry::new("negotiation.dsp.input")
-//!     .with_any(Stage::Shape, Validator::new().rule(context_is_dsp))
-//!     .with(ContractRequestMessage, Stage::Shape, Validator::new().json(|i| &i.raw, schema));
-//! rules.register(ContractRequestMessage, Stage::Profile, assigner_is_did(), Origin::profile("catena-x"));
-//! rules.validate(&key, &input).map_err(Violations::into_errors)?;
+//! #[rules]
+//! impl NegotiationDspRules {
+//!     #[rule("negotiation.dsp.contract_request", stage = Shape)]
+//!     pub fn request_shape() -> Validator<NegotiationDspTyped> { .. }
+//! }
 //! ```
 
 pub mod registry;

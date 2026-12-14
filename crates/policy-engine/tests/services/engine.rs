@@ -7,7 +7,7 @@ use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use policy_api::compiled::{CompiledPolicy, PolicyCompiler};
 use policy_api::entities::{AgreementContext, EvalContextBuilder, PolicyPhase};
 use policy_api::extensions::PolicyExtensions;
-use policy_api::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy};
+use policy_api::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, Vocab};
 use policy_api::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
 use policy_engine::PolicyEngine;
 
@@ -163,7 +163,7 @@ async fn missing_agreement_is_pending_where_allowed() {
     let policy = fx.compile(agreement().permit(
         "odrl:use",
         vec![OdrlConstraint::atomic(
-            "eunomia:sinceAgreement",
+            Vocab::SINCE_AGREEMENT,
             "odrl:lt",
             "P90D",
         )],
@@ -177,7 +177,7 @@ async fn missing_agreement_is_pending_where_allowed() {
         )
         .await;
     assert!(d.is_permit());
-    assert_eq!(d.pending, vec!["eunomia:sinceAgreement".to_string()]);
+    assert_eq!(d.pending, vec![Vocab::SINCE_AGREEMENT.to_string()]);
 }
 
 /// `sinceAgreement` measures from the signature.
@@ -187,7 +187,7 @@ async fn since_agreement_measures_from_signature() {
     let policy = fx.compile(agreement().permit(
         "odrl:use",
         vec![OdrlConstraint::atomic(
-            "eunomia:sinceAgreement",
+            Vocab::SINCE_AGREEMENT,
             "odrl:lt",
             "P90D",
         )],

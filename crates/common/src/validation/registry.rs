@@ -24,7 +24,7 @@ use crate::validation::stage::Stage;
 use crate::validation::validator::Validator;
 use crate::validation::violation::{codes, violation, Violations};
 use std::sync::Arc;
-use ymir_core::registry::{MultiRegistry, Origin, RegistrationId, RegistryKey};
+use ymir_core::registry::{MultiRegistry, Origin, RegistryKey};
 
 /// A validator and the stage it belongs to.
 pub struct StagedValidator<S> {
@@ -32,7 +32,8 @@ pub struct StagedValidator<S> {
     pub validator: Validator<S>,
 }
 
-/// Validators by key from every origin; a key without any core rule is rejected.
+/// Validators by key, filled once at boot from the frozen checkpoints; a key without any
+/// core rule is rejected.
 pub struct ValidationRegistry<K, S> {
     rules: MultiRegistry<K, StagedValidator<S>>,
 }
@@ -49,57 +50,21 @@ impl<K: RegistryKey, S: 'static> ValidationRegistry<K, S> {
         self.rules.point()
     }
 
-    /// Boot-time builder: adds a core rule for `key`.
-    pub fn with(self, key: K, stage: Stage, validator: Validator<S>) -> Self {
+    /// Test shorthand: adds a core rule for `key`.
+    #[cfg(test)]
+    pub(crate) fn with(self, key: K, stage: Stage, validator: Validator<S>) -> Self {
         self.register(key, stage, validator, Origin::Core);
         self
     }
 
-    /// Boot-time builder: adds a core rule that applies to every key.
-    pub fn with_any(self, stage: Stage, validator: Validator<S>) -> Self {
-        self.register_any(stage, validator, Origin::Core);
-        self
-    }
-
-    /// Adds a rule for `key` at runtime, from a profile or a plugin.
-    pub fn register(
-        &self,
-        key: K,
-        stage: Stage,
-        validator: Validator<S>,
-        origin: Origin,
-    ) -> RegistrationId {
+    /// Adds a rule for `key` at boot; its violations carry `origin`.
+    pub fn register(&self, key: K, stage: Stage, validator: Validator<S>, origin: Origin) {
         self.rules.register(
             key,
             Arc::new(StagedValidator { stage, validator }),
             origin,
             0,
-        )
-    }
-
-    /// Adds a rule for every key at runtime.
-    pub fn register_any(
-        &self,
-        stage: Stage,
-        validator: Validator<S>,
-        origin: Origin,
-    ) -> RegistrationId {
-        self.rules
-            .register_any(Arc::new(StagedValidator { stage, validator }), origin, 0)
-    }
-
-    /// Whether `key` has a core rule, the condition for it to validate at all.
-    pub fn has_key(&self, key: &K) -> bool {
-        self.rules
-            .snapshot()
-            .for_key(key)
-            .iter()
-            .any(|e| e.origin == Origin::Core)
-    }
-
-    /// Drops every rule `origin` registered; core rules stay.
-    pub fn unregister_origin(&self, origin: &Origin) -> usize {
-        self.rules.unregister_origin(origin)
+        );
     }
 
     /// Runs the stages in order over one snapshot; fails closed when `key` has no core rule.

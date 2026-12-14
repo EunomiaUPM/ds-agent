@@ -20,6 +20,8 @@
 //! `Set`, `Offer` and `Agreement`; `permission` and `prohibition`; `constraint`, `and` and `or`.
 //! Anything else of ODRL is kept as a name in `unsupported`, and compiling rejects it.
 
+/// Tests and generators only (decision A3); production policies arrive as JSON-LD.
+#[cfg(feature = "builder")]
 pub mod builder;
 pub mod model;
 pub mod read;

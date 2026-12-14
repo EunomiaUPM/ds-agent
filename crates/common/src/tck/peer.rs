@@ -27,7 +27,7 @@ impl TckPeer {
     pub const PARTICIPANT_ID: &'static str = "TCK_PARTICIPANT";
 
     /// TCK mode is on when `DSP_TCK_MAPPING` is set.
-    pub fn enabled() -> bool {
+    fn enabled() -> bool {
         std::env::var_os(TCK_MAPPING_ENV).is_some()
     }
 

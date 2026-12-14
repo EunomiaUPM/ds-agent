@@ -115,7 +115,7 @@ impl OperatorTrait for Gteq {
 #[derive(Default)]
 pub struct IsAnyOf;
 
-#[operator("odrl:isAnyOf", accepts = [Number, Text, Concept])]
+#[operator("odrl:isAnyOf", accepts = Listable)]
 impl OperatorTrait for IsAnyOf {
     fn compare(&self, left: &Value, right: &Value) -> Truth {
         Truth::from(Order::member(left, right))
@@ -125,7 +125,7 @@ impl OperatorTrait for IsAnyOf {
 #[derive(Default)]
 pub struct IsNoneOf;
 
-#[operator("odrl:isNoneOf", accepts = [Number, Text, Concept])]
+#[operator("odrl:isNoneOf", accepts = Listable)]
 impl OperatorTrait for IsNoneOf {
     fn compare(&self, left: &Value, right: &Value) -> Truth {
         Truth::from(Order::member(left, right).map(|m| !m))

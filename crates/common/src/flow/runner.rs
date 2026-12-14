@@ -50,7 +50,7 @@ pub struct FlowRunnerBuilder<F: FlowTrait> {
 
 impl<F: FlowTrait> FlowRunnerBuilder<F> {
     /// Rules for the peer's answer to `send`.
-    pub fn reply_rules(mut self, rules: Arc<ValidationRegistry<F::Key, Value>>) -> Self {
+    pub(crate) fn reply_rules(mut self, rules: Arc<ValidationRegistry<F::Key, Value>>) -> Self {
         self.runner.reply_rules = Some(rules);
         self
     }
@@ -73,7 +73,8 @@ impl<F: FlowTrait> FlowRunnerBuilder<F> {
 }
 
 impl<F: FlowTrait> FlowRunner<F> {
-    pub fn builder(
+    /// Wiring by hand, for `from_checkpoints` and the runner's own tests.
+    pub(crate) fn builder(
         flow: Arc<F>,
         uow: Arc<dyn UnitOfWorkFactoryTrait>,
         input_rules: Arc<ValidationRegistry<F::Key, F::Input>>,
@@ -194,14 +195,6 @@ impl<F: FlowTrait> FlowRunner<F> {
             "checkpoint {checkpoint} does not fit {}: {what}",
             type_name::<F>()
         ))
-    }
-
-    pub fn input_rules(&self) -> &Arc<ValidationRegistry<F::Key, F::Input>> {
-        &self.input_rules
-    }
-
-    pub fn fact_rules(&self) -> &Arc<ValidationRegistry<F::Key, F::Facts>> {
-        &self.fact_rules
     }
 
     /// Extract with `adapter`, run, and answer with the output or the error.

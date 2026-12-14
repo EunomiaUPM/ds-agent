@@ -19,7 +19,11 @@ serde_json = { workspace = true }
 tracing = { workspace = true }
 ymir-core = { workspace = true }
 
+[features]
+builder = []
+
 [dev-dependencies]
+policy-api = { path = ".", features = ["builder"] }
 tokio = { workspace = true }
 
 [[test]]

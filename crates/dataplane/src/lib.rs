@@ -22,7 +22,7 @@
 //! with credentials looked up in the keystore. It serves a control API under
 //! `{api}/transfer-agent/dataplane` and the data proxy on the path advertised in each data address.
 //!
-//! Modules: [`entities`], [`services`], [`data`], [`cache`], [`http`], [`engine`],
+//! Modules: [`entities`], [`services`], [`data`], [`cache`], [`http`], [`engine`], [`facade`],
 //! [`proxy`] (the HTTP data proxy), [`setup`].
 
 pub mod cache;
@@ -30,6 +30,7 @@ pub mod data;
 pub mod engine;
 pub mod entities;
 pub mod errors;
+pub mod facade;
 pub mod http;
 pub mod proxy;
 pub mod relay;

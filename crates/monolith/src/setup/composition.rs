@@ -40,6 +40,7 @@ use ymir_module_loader::workers::BackgroundWorker;
 // The built-in OAuth crate is disabled (identity from Keycloak or the static user).
 // use oauth::setup::OAuthModule;
 use common::extensions::{ExtensionContext, ExtensionsConfig, ExtensionsModule};
+use dataplane_api::extensions::DataPlanes;
 use policy_api::setup::FrozenExtensions;
 use policy_engine::PolicyEngine;
 use sea_orm_migration::MigrationTrait;
@@ -142,7 +143,7 @@ impl MonolithModule {
     ) -> Outcome<Self> {
         let sink = events.event_sink();
         let (parameters, secrets) = stores;
-        let extensions = Self::extensions(config, root)?;
+        let (extensions, dataplanes) = Self::extensions(config, root)?;
         let transfer_guard = Arc::new(connector::LateBoundTransferGuard::new());
         let catalog_ports =
             CatalogPorts::local(auth_ports.clone()).with_transfer_guard(transfer_guard.clone());
@@ -173,10 +174,11 @@ impl MonolithModule {
         modules = modules.register(negotiation);
 
         if include_transfer {
-            let transfer_ports = TransferPorts::local_with_stores(
+            let transfer_ports = TransferPorts::local(
                 config.transfer()?,
                 root,
                 sink.clone(),
+                &dataplanes,
                 auth_ports.clone(),
                 negotiation_facade,
                 catalog_facade,
@@ -222,13 +224,17 @@ impl MonolithModule {
     }
 
     /// Freezes the extension points once for every agent of the process, with our engine.
-    fn extensions(config: &ApplicationConfig, root: &RootContext) -> Outcome<FrozenExtensions> {
+    fn extensions(
+        config: &ApplicationConfig,
+        root: &RootContext,
+    ) -> Outcome<(FrozenExtensions, DataPlanes)> {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
-        FrozenExtensions::freeze(
+        FrozenExtensions::freeze_with(
             ExtensionContext::new(Arc::new(root.clone()), sections),
             ExtensionsConfig::default(),
             |tables| Arc::new(PolicyEngine::new(tables)),
+            DataPlanes::freeze,
         )
     }
 

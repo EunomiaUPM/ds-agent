@@ -1281,6 +1281,7 @@ dependencies = [
  "chrono",
  "common",
  "connector",
+ "dataplane-api",
  "futures-util",
  "http-body-util",
  "hyper",
@@ -1311,6 +1312,24 @@ dependencies = [
  "ymir-events",
  "ymir-http",
  "ymir-module-loader",
+ "ymir-oauth",
+]
+
+[[package]]
+name = "dataplane-api"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "common",
+ "connector",
+ "extensions-macros",
+ "linkme",
+ "mockall",
+ "serde",
+ "serde_json",
+ "tokio",
+ "urn",
+ "ymir-core",
  "ymir-oauth",
 ]
 
@@ -3200,6 +3219,7 @@ dependencies = [
  "common",
  "connector",
  "dataplane",
+ "dataplane-api",
  "futures-util",
  "keystore",
  "negotiation_agent",
@@ -6786,6 +6806,7 @@ dependencies = [
  "compact_str",
  "connector",
  "dataplane",
+ "dataplane-api",
  "hex",
  "http",
  "mockall",

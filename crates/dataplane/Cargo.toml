@@ -12,6 +12,7 @@ path = "src/lib.rs"
 common = { version = "0.4.0", path = "../common", default-features = true }
 connector = { version = "0.4.0", path = "../connector", default-features = true }
 keystore = { version = "0.4.0", path = "../keystore", default-features = true }
+dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 
 serde = { workspace = true }

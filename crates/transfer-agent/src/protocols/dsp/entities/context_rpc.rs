@@ -218,8 +218,7 @@ impl TransferRpcDomain {
         is_restart: bool,
         data_address: Option<DataAddress>,
     ) -> DataplaneHookContext {
-        let reason = DataplaneHookContext::format_message_reason(
-            &typed.message,
+        let reason = typed.message.dataplane_reason(
             "local RPC",
             typed.body.code.as_deref(),
             typed.body.reason.as_deref().unwrap_or(&[]),

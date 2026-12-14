@@ -183,3 +183,11 @@ fn findings_name_their_entry() {
     let findings = f.finish().unwrap_err();
     assert_eq!(findings[0].entry, "policy.operator[k]");
 }
+
+/// A service handed to the extensions comes back by its type; a missing one is an error.
+#[test]
+fn services_come_back_by_type() {
+    let cx = ExtensionContext::bare().with_service(Arc::new(String::from("manager")));
+    assert_eq!(cx.service::<String>().unwrap().as_str(), "manager");
+    assert!(cx.service::<u32>().is_err());
+}

@@ -15,60 +15,23 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::protocols::dsp::entities::data_address::DataAddressDto;
-use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
-use crate::protocols::dsp::facades::dataplane_facade::strategy::DataPlaneStrategy;
-use dataplane::{
-    DataplaneAddress, DataplaneCommand, DataplaneCommandResponse, DataplaneInitCommandDirection,
+use dataplane_api::entities::TransferContextConnectorRole;
+use dataplane_api::hooks::DataplaneHookContext;
+
+use crate::facade::strategy::{DataPlaneStrategy, HookContextExt};
+use crate::{
+    DataplaneCommand, DataplaneCommandResponse, DataplaneInitCommandDirection,
     DataplaneInitCommandTypes, DataplaneManager,
 };
+use dataplane_api::entities::DataAddressDto;
 use ymir_core::errors::{Errors, Outcome};
 
-pub(super) struct ConsumerPushStrategy;
+pub(super) struct ProviderPullStrategy;
 
 #[async_trait::async_trait]
-impl DataPlaneStrategy for ConsumerPushStrategy {
+impl DataPlaneStrategy for ProviderPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_request_pre(
-        &self,
-        ctx: &DataplaneHookContext,
-        mgr: &DataplaneManager,
-    ) -> Outcome<Option<DataAddressDto>> {
-        let transfer_id = ctx.process_id.clone();
-        let data_address: DataplaneAddress = ctx
-            .dataplane_address()
-            .ok_or_else(|| Errors::crazy("Data address instance should be defined"))?;
-        let res = mgr
-            .execute_command(DataplaneCommand::SetInit(
-                DataplaneInitCommandTypes::AsConsumer {
-                    transfer_process_id: transfer_id.clone(),
-                    owner: ctx.owner(),
-                    direction: DataplaneInitCommandDirection::Push {
-                        data_address: Some(data_address),
-                    },
-                },
-            ))
-            .await?;
-
-        if let DataplaneCommandResponse::OkWithAddress(address) = res {
-            Ok(Some(address.into()))
-        } else {
-            Err(Errors::crazy("Dataplane should retrieve Dataplane ad"))
-        }
-    }
-
-    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
-    async fn on_request_post(
-        &self,
-        _ctx: &DataplaneHookContext,
-        _mgr: &DataplaneManager,
-    ) -> Outcome<()> {
-        // noop
-        Ok(())
-    }
-
-    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
-    async fn on_start_pre(
         &self,
         _ctx: &DataplaneHookContext,
         _mgr: &DataplaneManager,
@@ -78,12 +41,57 @@ impl DataPlaneStrategy for ConsumerPushStrategy {
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
+    async fn on_request_post(
+        &self,
+        ctx: &DataplaneHookContext,
+        mgr: &DataplaneManager,
+    ) -> Outcome<()> {
+        let id = ctx.process_id.clone();
+        let TransferContextConnectorRole::ProviderHavingConnector(connector_instance) =
+            &ctx.connector_instance
+        else {
+            return Err(Errors::crazy("Connector instance should be defined"));
+        };
+        let cmd = DataplaneCommand::SetInit(DataplaneInitCommandTypes::AsProvider {
+            transfer_process_id: id,
+            owner: ctx.owner(),
+            connector_instance: connector_instance.as_ref().clone(),
+            direction: DataplaneInitCommandDirection::Pull { data_address: None },
+        });
+        let _res = mgr.execute_command(cmd).await?;
+        // _res comes with dataaddress also, but not used in implementation
+        Ok(())
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
+    async fn on_start_pre(
+        &self,
+        ctx: &DataplaneHookContext,
+        mgr: &DataplaneManager,
+    ) -> Outcome<Option<DataAddressDto>> {
+        // First start and restart alike hand the consumer the process's pull endpoint.
+        let res = mgr
+            .execute_command(DataplaneCommand::GetAssociated(ctx.continuation()))
+            .await?;
+        if let DataplaneCommandResponse::OkWithAddress(address) = res {
+            Ok(Some(address.into()))
+        } else {
+            Err(Errors::crazy("Data address instance should be defined"))
+        }
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_start_post(
         &self,
         ctx: &DataplaneHookContext,
         mgr: &DataplaneManager,
     ) -> Outcome<Option<DataAddressDto>> {
-        mgr.execute_command(DataplaneCommand::SetSubscribing(ctx.continuation()))
+        if !ctx.is_restart && ctx.resolved_data_address.is_none() {
+            return Err(Errors::crazy(
+                "Dataplane_address required for provider pull start_post",
+            ));
+        }
+        mgr.execute_command(DataplaneCommand::SetStarted(ctx.continuation()))
             .await?;
         Ok(None)
     }
@@ -94,7 +102,6 @@ impl DataPlaneStrategy for ConsumerPushStrategy {
         _ctx: &DataplaneHookContext,
         _mgr: &DataplaneManager,
     ) -> Outcome<()> {
-        // noop
         Ok(())
     }
 
@@ -104,7 +111,7 @@ impl DataPlaneStrategy for ConsumerPushStrategy {
         ctx: &DataplaneHookContext,
         mgr: &DataplaneManager,
     ) -> Outcome<()> {
-        mgr.execute_command(DataplaneCommand::SetUnsubscribing(ctx.continuation()))
+        mgr.execute_command(DataplaneCommand::SetStopped(ctx.continuation()))
             .await?;
         Ok(())
     }
@@ -124,6 +131,8 @@ impl DataPlaneStrategy for ConsumerPushStrategy {
         ctx: &DataplaneHookContext,
         mgr: &DataplaneManager,
     ) -> Outcome<()> {
+        mgr.execute_command(DataplaneCommand::SetStopped(ctx.stopping_continuation()))
+            .await?;
         mgr.execute_command(DataplaneCommand::SetTerminating(ctx.continuation()))
             .await?;
         Ok(())
@@ -144,6 +153,8 @@ impl DataPlaneStrategy for ConsumerPushStrategy {
         ctx: &DataplaneHookContext,
         mgr: &DataplaneManager,
     ) -> Outcome<()> {
+        mgr.execute_command(DataplaneCommand::SetStopped(ctx.stopping_continuation()))
+            .await?;
         mgr.execute_command(DataplaneCommand::SetTerminating(ctx.continuation()))
             .await?;
         Ok(())

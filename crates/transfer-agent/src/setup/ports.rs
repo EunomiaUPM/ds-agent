@@ -32,13 +32,13 @@ use connector::{
 };
 use dataplane::setup::{DataplaneModule, DataplanePorts, SharedKeystoreStores};
 use dataplane::{DEFAULT_SIGNAL_CHANNEL_CAPACITY, DataplaneSignalReceiver, DataplaneSignalSender};
+use dataplane_api::extensions::DataPlanes;
 use urn::Urn;
 use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_module_loader::root_context::RootContext;
 
-use crate::protocols::dsp::facades::dataplane_facade::DataPlaneFacadeTrait;
-use crate::protocols::dsp::facades::dataplane_facade::local::DataPlaneLocalFacade;
+use crate::protocols::dsp::facades::dataplane_facade::{DataPlaneFacadeTrait, DataPlaneRouter};
 
 /// Ports the transfer agent consumes: auth, the negotiation and catalog contracts, the
 /// connector instances the catalog hosts, and its own dataplane.
@@ -62,6 +62,7 @@ impl TransferPorts {
         config: &TransferConfig,
         root: &RootContext,
         events: Arc<dyn events::EventSinkTrait>,
+        dataplanes: &DataPlanes,
     ) -> Outcome<Self> {
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
         let ports = DataplanePorts::remote(config, root).with_signals(signal_tx);
@@ -71,41 +72,20 @@ impl TransferPorts {
             negotiation: Arc::new(NegotiationRemoteFacade::new(config.contracts())),
             catalog: Arc::new(CatalogRemoteFacade::new(config.catalog())),
             connectors: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),
-            dataplane: Arc::new(DataPlaneLocalFacade::new(module.local_manager())),
+            dataplane: Self::router(dataplanes, &module)?,
             dataplane_module: Some(module),
             dataplane_signals: Arc::new(Mutex::new(Some(signal_rx))),
         })
     }
 
-    /// Monolith: the owning agents' published contracts, served in-process.
+    /// Monolith: the owning agents' published contracts served in-process, reusing pre-built
+    /// `(ParameterStore, SecretStore)` instances.
+    #[allow(clippy::too_many_arguments)]
     pub async fn local(
         config: &TransferConfig,
         root: &RootContext,
         events: Arc<dyn events::EventSinkTrait>,
-        auth: AuthPorts,
-        negotiation: Arc<dyn NegotiationFacadeTrait>,
-        catalog: Arc<dyn CatalogFacadeTrait>,
-        connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
-    ) -> Outcome<Self> {
-        Self::local_with_stores(
-            config,
-            root,
-            events,
-            auth,
-            negotiation,
-            catalog,
-            connectors,
-            None,
-        )
-        .await
-    }
-
-    /// Monolith composition reusing pre-built `(ParameterStore, SecretStore)` instances.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn local_with_stores(
-        config: &TransferConfig,
-        root: &RootContext,
-        events: Arc<dyn events::EventSinkTrait>,
+        dataplanes: &DataPlanes,
         auth: AuthPorts,
         negotiation: Arc<dyn NegotiationFacadeTrait>,
         catalog: Arc<dyn CatalogFacadeTrait>,
@@ -124,10 +104,19 @@ impl TransferPorts {
             negotiation,
             catalog,
             connectors,
-            dataplane: Arc::new(DataPlaneLocalFacade::new(module.local_manager())),
+            dataplane: Self::router(dataplanes, &module)?,
             dataplane_module: Some(module),
             dataplane_signals: Arc::new(Mutex::new(Some(signal_rx))),
         })
+    }
+
+    /// The data planes, built once the module has made the native one's manager.
+    fn router(
+        dataplanes: &DataPlanes,
+        module: &DataplaneModule,
+    ) -> Outcome<Arc<dyn DataPlaneFacadeTrait>> {
+        let planes = dataplanes.build(module.local_manager())?;
+        Ok(Arc::new(DataPlaneRouter::new(planes)))
     }
 
     /// Ports over the given facades and no dataplane module, for tests.

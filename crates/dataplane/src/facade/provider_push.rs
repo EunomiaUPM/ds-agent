@@ -15,17 +15,17 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::protocols::dsp::entities::context_common::TransferContextConnectorRole;
-use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
+use dataplane_api::entities::TransferContextConnectorRole;
+use dataplane_api::hooks::DataplaneHookContext;
 
-use crate::protocols::dsp::entities::data_address::DataAddressDto;
-use crate::protocols::dsp::facades::dataplane_facade::strategy::DataPlaneStrategy;
-use connector::entities::interaction::InteractionConfig;
-use connector::entities::resource::ProtocolSpec;
-use dataplane::{
+use crate::facade::strategy::{DataPlaneStrategy, HookContextExt};
+use crate::{
     DataplaneAddress, DataplaneCommand, DataplaneCommandResponse, DataplaneInitCommandDirection,
     DataplaneInitCommandTypes, DataplaneManager,
 };
+use connector::entities::interaction::InteractionConfig;
+use connector::entities::resource::ProtocolSpec;
+use dataplane_api::entities::DataAddressDto;
 use ymir_core::errors::{Errors, Outcome};
 
 pub(super) struct ProviderPushStrategy;

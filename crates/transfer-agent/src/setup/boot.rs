@@ -20,6 +20,7 @@ use std::sync::Arc;
 use common::config::services::TransferConfig;
 use common::extensions::{ExtensionContext, ExtensionsConfig, ExtensionsModule};
 use common::well_known::WellKnownModule;
+use dataplane_api::extensions::DataPlanes;
 use policy_api::setup::FrozenExtensions;
 use policy_engine::PolicyEngine;
 use ymir_boot::BootstrapServiceTrait;
@@ -38,13 +39,17 @@ pub struct TransferBoot;
 
 impl TransferBoot {
     /// Freezes the extension points once, with our engine as the decision point.
-    fn extensions(config: &TransferConfig, root: &RootContext) -> Outcome<FrozenExtensions> {
+    fn extensions(
+        config: &TransferConfig,
+        root: &RootContext,
+    ) -> Outcome<(FrozenExtensions, DataPlanes)> {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
-        FrozenExtensions::freeze(
+        FrozenExtensions::freeze_with(
             ExtensionContext::new(Arc::new(root.clone()), sections),
             ExtensionsConfig::default(),
             |tables| Arc::new(PolicyEngine::new(tables)),
+            DataPlanes::freeze,
         )
     }
 }
@@ -67,8 +72,8 @@ impl BootstrapServiceTrait for TransferBoot {
 
     async fn compose(config: &TransferConfig, root: &RootContext) -> Outcome<ServiceComposer> {
         let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
-        let ports = TransferPorts::remote(config, root, pipeline.sink.clone()).await?;
-        let extensions = Self::extensions(config, root)?;
+        let (extensions, dataplanes) = Self::extensions(config, root)?;
+        let ports = TransferPorts::remote(config, root, pipeline.sink.clone(), &dataplanes).await?;
         Ok(ServiceComposer::new()
             // .register(OAuthModule::compose(config.common(), root, None))
             .register(TransferAgentModule::compose(

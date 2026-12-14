@@ -50,17 +50,30 @@ impl FrozenExtensions {
         config: ExtensionsConfig,
         engine: impl FnOnce(Arc<PolicyExtensions>) -> Arc<dyn PolicyDecisionPointTrait>,
     ) -> Outcome<Self> {
+        Ok(Self::freeze_with(cx, config, engine, |_| ())?.0)
+    }
+
+    /// Like `freeze`, plus the points of the agent that boots (`transfer.dataplane`), frozen
+    /// by `more` into the same catalogue.
+    pub fn freeze_with<T>(
+        cx: ExtensionContext,
+        config: ExtensionsConfig,
+        engine: impl FnOnce(Arc<PolicyExtensions>) -> Arc<dyn PolicyDecisionPointTrait>,
+        more: impl FnOnce(&mut Freezer) -> T,
+    ) -> Outcome<(Self, T)> {
         let mut freezer = Freezer::new(cx, config);
         let checkpoints = CheckpointExtensions::freeze(&mut freezer);
         let policy = Arc::new(PolicyExtensions::freeze(&mut freezer));
+        let more = more(&mut freezer);
         let catalogue = freezer.finish().map_err(Freezer::into_boot_error)?;
-        Ok(Self {
+        let frozen = Self {
             checkpoints: Arc::new(checkpoints),
             pdp: engine(policy.clone()),
             compiler: Arc::new(PolicyCompiler::new(policy.clone())),
             compiled: Arc::new(CompiledCache::new(COMPILED_CACHE_CAPACITY)),
             policy,
             catalogue: Arc::new(catalogue),
-        })
+        };
+        Ok((frozen, more))
     }
 }

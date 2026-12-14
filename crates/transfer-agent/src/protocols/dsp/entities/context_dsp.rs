@@ -295,8 +295,7 @@ impl TransferDspDomain {
 
     /// What the dataplane hooks need from this message and the process it refers to.
     pub fn dataplane_hooks(&self) -> Outcome<DataplaneHookContext> {
-        let reason = DataplaneHookContext::format_message_reason(
-            &self.typed.message,
+        let reason = self.typed.message.dataplane_reason(
             "DSP peer",
             self.typed.fields.code.as_deref(),
             &self.typed.fields.reason,

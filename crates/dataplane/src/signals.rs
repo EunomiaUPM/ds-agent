@@ -17,44 +17,15 @@
 
 //! Asynchronous, non-blocking signals emitted by the dataplane toward the hosting control plane.
 //!
-//! Keeping these types in `dataplane` avoids any cyclic crate dependency (`transfer-agent`
-//! already depends on `dataplane`). When no control-plane worker is attached (e.g. isolated unit
-//! tests), [`DataplaneSignalSender::noop`] drops signals silently at zero cost.
+//! The signal itself is in `dataplane-api`, shared by every data plane. When no control-plane
+//! worker is attached (e.g. isolated unit tests), [`DataplaneSignalSender::noop`] drops signals.
 
+pub use dataplane_api::entities::DataplaneSignal;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::{TryRecvError, TrySendError};
-use urn::Urn;
 
 /// Default capacity of the bounded signal channel between `dataplane` and `transfer-agent`.
 pub const DEFAULT_SIGNAL_CHANNEL_CAPACITY: usize = 1024;
-
-/// Lifecycle event observed on the data path or in an asynchronous driver hook.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum DataplaneSignal {
-    /// A `FINITE` transfer fulfilled its single-shot delivery and should move to `COMPLETED`.
-    Completed { transfer_process_id: Urn },
-    /// An active transfer suffered a permanent failure or exhausted `maxRetries` and should
-    /// move to `TERMINATED`.
-    Failed {
-        transfer_process_id: Urn,
-        code: String,
-        reason: String,
-    },
-}
-
-impl DataplaneSignal {
-    pub fn transfer_process_id(&self) -> &Urn {
-        match self {
-            Self::Completed {
-                transfer_process_id,
-            }
-            | Self::Failed {
-                transfer_process_id,
-                ..
-            } => transfer_process_id,
-        }
-    }
-}
 
 /// Cloneable, non-blocking handle held by `HttpDataProxy` and `DataplaneManager`.
 #[derive(Clone, Debug, Default)]

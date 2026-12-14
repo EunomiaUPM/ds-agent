@@ -18,5 +18,6 @@
 //! What each tag generates, one file per tag.
 
 pub(crate) mod checkpoint;
+pub(crate) mod dataplane;
 pub(crate) mod piece;
 pub(crate) mod rule;

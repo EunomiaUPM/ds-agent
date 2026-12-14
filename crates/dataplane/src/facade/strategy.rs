@@ -15,18 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::entities::protocol::{TransferDirection, TransferRole};
-use crate::protocols::dsp::entities::data_address::DataAddressDto;
-use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
-use crate::protocols::dsp::facades::dataplane_facade::{
+use crate::facade::{
     consumer_pull::ConsumerPullStrategy, consumer_push::ConsumerPushStrategy,
     provider_pull::ProviderPullStrategy, provider_push::ProviderPushStrategy,
 };
-use dataplane::DataplaneManager;
+use crate::DataplaneManager;
+use crate::{DataplaneAddress, DataplaneContinuation};
+use dataplane_api::entities::DataAddressDto;
+use dataplane_api::entities::{TransferDirection, TransferRole};
+use dataplane_api::hooks::DataplaneHookContext;
 use ymir_core::errors::Outcome;
 
 #[async_trait::async_trait]
-pub(super) trait DataPlaneStrategy: Send + Sync {
+pub(crate) trait DataPlaneStrategy: Send + Sync {
     async fn on_request_pre(
         &self,
         ctx: &DataplaneHookContext,
@@ -93,9 +94,18 @@ static CONSUMER_PUSH: ConsumerPushStrategy = ConsumerPushStrategy;
 static PROVIDER_PULL: ProviderPullStrategy = ProviderPullStrategy;
 static PROVIDER_PUSH: ProviderPushStrategy = ProviderPushStrategy;
 
-impl DataplaneHookContext {
+/// What the native data plane reads off a hook context: its strategy, continuations, address.
+pub(crate) trait HookContextExt {
+    fn strategy(&self) -> &'static dyn DataPlaneStrategy;
+    fn request_strategy(&self) -> &'static dyn DataPlaneStrategy;
+    fn continuation(&self) -> DataplaneContinuation;
+    fn stopping_continuation(&self) -> DataplaneContinuation;
+    fn dataplane_address(&self) -> Option<DataplaneAddress>;
+}
+
+impl HookContextExt for DataplaneHookContext {
     /// The strategy for an existing process, by our role and the transfer direction.
-    pub(super) fn strategy(&self) -> &'static dyn DataPlaneStrategy {
+    fn strategy(&self) -> &'static dyn DataPlaneStrategy {
         match (self.role, self.transfer_direction) {
             (TransferRole::Consumer, TransferDirection::Pull) => &CONSUMER_PULL,
             (TransferRole::Consumer, TransferDirection::Push) => &CONSUMER_PUSH,
@@ -106,11 +116,32 @@ impl DataplaneHookContext {
     }
 
     /// The strategy for the consumer's own request: push when it carries a data address.
-    pub(super) fn request_strategy(&self) -> &'static dyn DataPlaneStrategy {
+    fn request_strategy(&self) -> &'static dyn DataPlaneStrategy {
         if self.data_address.is_some() {
             &CONSUMER_PUSH
         } else {
             &CONSUMER_PULL
         }
+    }
+
+    /// Continuation carrying this hook's diagnostic reason.
+    fn continuation(&self) -> DataplaneContinuation {
+        DataplaneContinuation::with_reason(self.process_id.clone(), self.reason.clone())
+    }
+
+    /// Continuation for an intermediate stop immediately before completion or termination.
+    fn stopping_continuation(&self) -> DataplaneContinuation {
+        let reason = self
+            .reason
+            .as_ref()
+            .map(|r| format!("Stopping before final transition; {r}"));
+        DataplaneContinuation::with_reason(self.process_id.clone(), reason)
+    }
+
+    /// The message's data address as the dataplane takes it; the endpoint is required there.
+    fn dataplane_address(&self) -> Option<DataplaneAddress> {
+        self.data_address
+            .clone()
+            .map(|address| DataplaneAddress::from(DataAddressDto::from(address)))
     }
 }

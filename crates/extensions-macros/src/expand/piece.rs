@@ -264,7 +264,7 @@ impl Piece {
     }
 
     /// Takes `fn <name>` out of the impl, if it is there.
-    fn take_fn(item: &mut ItemImpl, name: &str) -> Option<ImplItemFn> {
+    pub(crate) fn take_fn(item: &mut ItemImpl, name: &str) -> Option<ImplItemFn> {
         let at = item
             .items
             .iter()

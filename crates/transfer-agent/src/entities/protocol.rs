@@ -28,48 +28,8 @@ use urn::Urn;
 // Such as direction, role, protocolId, loose protocolState, loose protocolMessageType
 // And Protocol correlation which is a identifiers DSP-loosely-related correlation for convenience
 
-/// Who moves the data: the provider pushes or the consumer pulls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum TransferDirection {
-    Push,
-    Pull,
-}
-
-/// Side this agent plays in a process.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum TransferRole {
-    #[serde(alias = "Provider")]
-    Provider,
-    #[serde(alias = "Consumer")]
-    Consumer,
-    #[serde(alias = "Relay")]
-    Relay,
-}
-
-impl Display for TransferRole {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            TransferRole::Provider => f.write_str("provider"),
-            TransferRole::Consumer => f.write_str("consumer"),
-            TransferRole::Relay => f.write_str("relay"),
-        }
-    }
-}
-
-impl FromStr for TransferRole {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "provider" => Ok(TransferRole::Provider),
-            "consumer" => Ok(TransferRole::Consumer),
-            "relay" => Ok(TransferRole::Relay),
-            other => Err(format!("unknown role: {other}")),
-        }
-    }
-}
+/// Sides and direction are part of the dataplane contract.
+pub use dataplane_api::entities::{TransferDirection, TransferRole};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProtocolId {

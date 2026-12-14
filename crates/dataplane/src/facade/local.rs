@@ -15,17 +15,18 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! In-process dataplane facade implementation delegating transfer hooks to `DataplaneManager`.
+//! The native data plane: the hooks drive the in-process `DataplaneManager`.
 
-use crate::protocols::dsp::entities::data_address::DataAddressDto;
-use crate::protocols::dsp::facades::dataplane_facade::{
-    DataPlaneFacadeTrait, DataplaneHookContext,
-};
-use dataplane::DataplaneManager;
+use crate::facade::strategy::HookContextExt;
+use crate::DataplaneManager;
+use common::extensions::ExtensionContext;
+use dataplane_api::dataplane;
+use dataplane_api::entities::DataAddressDto;
+use dataplane_api::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
 use std::sync::Arc;
 use ymir_core::errors::Outcome;
 
-/// Drives the dataplane manager in-process; the dataplane always runs inside transfer.
+/// Eunomia's own data plane, run in-process by the transfer agent.
 pub struct DataPlaneLocalFacade {
     dataplane_manager: Arc<DataplaneManager>,
 }
@@ -36,8 +37,17 @@ impl DataPlaneLocalFacade {
     }
 }
 
-#[async_trait::async_trait]
+#[dataplane(
+    "eunomia-native",
+    profiles = [HTTP_PULL, HTTP_PUSH, KAFKA_PUSH],
+    enforces_data_access
+)]
 impl DataPlaneFacadeTrait for DataPlaneLocalFacade {
+    /// Takes the manager the composition hands over.
+    fn build(cx: &ExtensionContext) -> Outcome<Self> {
+        Ok(Self::new(cx.service::<DataplaneManager>()?))
+    }
+
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_transfer_request_pre(
         &self,

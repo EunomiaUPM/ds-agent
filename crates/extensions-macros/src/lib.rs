@@ -26,6 +26,7 @@ use syn::{parse_macro_input, ItemFn, ItemImpl};
 
 use crate::decl::Args;
 use crate::expand::checkpoint::Checkpoint;
+use crate::expand::dataplane::DataPlaneTag;
 use crate::expand::piece::{Piece, PieceKind};
 
 use crate::expand::rule::{RuleTag, RulesImpl};
@@ -46,6 +47,13 @@ pub fn left_operand(args: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn action(args: TokenStream, item: TokenStream) -> TokenStream {
     Piece::run(PieceKind::Action, args.into(), item.into()).into()
+}
+
+/// `#[dataplane("eunomia-native", profiles = [HTTP_PULL], enforces_data_access)]` on
+/// `impl DataPlaneFacadeTrait for ..`; a data plane with state writes `fn build(cx)` in its impl.
+#[proc_macro_attribute]
+pub fn dataplane(args: TokenStream, item: TokenStream) -> TokenStream {
+    DataPlaneTag::run(args.into(), item.into()).into()
 }
 
 /// On an impl whose functions carry `#[rule(..)]`.

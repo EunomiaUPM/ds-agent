@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! In-process dataplane facade lifecycle hooks, tested against `DataplaneManager` with mocked
+//! The native data plane's lifecycle hooks, tested against `DataplaneManager` with mocked
 //! dataplane repositories and no-op drivers.
 
 use common::test_utils::config_fixtures::transfer_config_fixture;
@@ -25,27 +25,25 @@ use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PushLifecycle, TemplateVecString,
 };
-use dataplane::DataplaneManager;
 use dataplane::data::sea_orm::orm::dataplane_transfers;
-use dataplane::engine::dataplane_drivers::DataplaneDriver;
 use dataplane::engine::dataplane_drivers::authentication::no_op::NoOpAuthenticator;
 use dataplane::engine::dataplane_drivers::configuration::no_op::NoOpProxyConfigurator;
 use dataplane::engine::dataplane_drivers::pubsub::no_op::NoOpPubSubscriber;
+use dataplane::engine::dataplane_drivers::DataplaneDriver;
 use dataplane::engine::dataplane_manager::dataplane_driver_factory::MockDataplaneDriverFactoryTrait;
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole as DpRole, TransferState,
 };
+use dataplane::facade::DataPlaneLocalFacade;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
+use dataplane::DataplaneManager;
+use dataplane_api::entities::{
+    DataAddressDto, TransferContextConnectorRole, TransferDirection, TransferRole,
+};
+use dataplane_api::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
 use serde_json::json;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
-use transfer_agent::entities::protocol::{TransferDirection, TransferRole};
-use transfer_agent::protocols::dsp::entities::context_common::TransferContextConnectorRole;
-use transfer_agent::protocols::dsp::entities::data_address::DataAddressDto;
-use transfer_agent::protocols::dsp::facades::dataplane_facade::local::DataPlaneLocalFacade;
-use transfer_agent::protocols::dsp::facades::dataplane_facade::{
-    DataPlaneFacadeTrait, DataplaneHookContext,
-};
 use urn::Urn;
 
 fn make_facade_with_state(
@@ -513,4 +511,34 @@ async fn provider_push_on_request_post_accepts_address_for_http_connector() {
         history.lock().unwrap().last().cloned(),
         Some(TransferState::Ready)
     );
+}
+
+/// The native data plane is in `transfer.dataplane` and is built with the manager handed over.
+#[test]
+fn the_native_plane_registers_and_builds_with_the_manager() {
+    use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+    use dataplane_api::entities::TransferProfile;
+    use dataplane_api::extensions::DataPlanes;
+
+    let mut freezer = Freezer::new(ExtensionContext::bare(), ExtensionsConfig::default());
+    let planes = DataPlanes::freeze(&mut freezer);
+    let catalogue = freezer.finish().expect("one data plane freezes");
+    assert!(catalogue
+        .entries
+        .iter()
+        .any(|e| e.point == DataPlanes::POINT && e.key == "eunomia-native"));
+    assert!(
+        planes.build(Arc::new(())).is_err(),
+        "no manager, no native plane"
+    );
+
+    let manager = DataplaneManager::new(
+        Arc::new(MockDataplaneTransferServiceTrait::new()),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
+        transfer_config_fixture(),
+    );
+    let built = planes.build(Arc::new(manager)).unwrap();
+    assert_eq!(built.len(), 1);
+    assert!(built[0].spec.enforces_data_access);
+    assert!(built[0].spec.profiles.contains(&TransferProfile::HTTP_PULL));
 }

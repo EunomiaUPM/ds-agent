@@ -17,8 +17,6 @@
 
 //! What both transfer flows say about the process and connector a message refers to.
 
-use connector::ConnectorInstanceDto;
-
 use crate::entities::transfer_process::TransferProcess;
 
 /// Process property where the direction fixed by the request is kept.
@@ -31,10 +29,5 @@ pub enum TransferContextProcessSlot {
     New { consumer_pid: String },
 }
 
-/// The connector backing this transfer: a provider resolves one from the
-/// agreement; a consumer has none.
-#[derive(Debug, Clone)]
-pub enum TransferContextConnectorRole {
-    ConsumerNotHavingConnector,
-    ProviderHavingConnector(Box<ConnectorInstanceDto>),
-}
+/// The connector backing this transfer is part of the dataplane contract.
+pub use dataplane_api::entities::TransferContextConnectorRole;

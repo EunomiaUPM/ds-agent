@@ -51,6 +51,9 @@ pub enum FindingCode {
     /// A declaration is not valid on its own (an unknown phase, a bad value).
     #[serde(rename = "EXT_BAD_DECLARATION")]
     BadDeclaration,
+    /// Two data planes serve one profile and no label tells them apart.
+    #[serde(rename = "EXT_DATAPLANE_AMBIGUOUS")]
+    DataplaneAmbiguous,
 }
 
 impl FindingCode {
@@ -65,6 +68,7 @@ impl FindingCode {
             Self::RuleSubject => "EXT_RULE_SUBJECT",
             Self::UnknownCheckpoint => "EXT_UNKNOWN_CHECKPOINT",
             Self::BadDeclaration => "EXT_BAD_DECLARATION",
+            Self::DataplaneAmbiguous => "EXT_DATAPLANE_AMBIGUOUS",
         }
     }
 }

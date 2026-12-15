@@ -14,7 +14,7 @@ decode, shape rules, load, fact rules, (send), apply, commit.
 
 ```
 src/
-├── lib.rs           Constants: SERVICE_NAME (`transfer-agent-ref`), EVENT_PREFIX
+├── lib.rs           Constants: SERVICE_NAME (`transfer-agent`), EVENT_PREFIX
 ├── main.rs          AgentCli::<TransferBoot>
 ├── entities/        Transfer processes and their identifiers, messages and envelopes, filters
 ├── services/        Transfer process and transfer message use cases
@@ -116,7 +116,7 @@ and groups three modules:
 | Module | Mounts |
 |---|---|
 | `DspModule` | `/dsp/current/transfers` |
-| `TransferAdminModule` | `{api}/transfer-agent-ref` and `{api}/transfer-agent`, plus the gRPC services |
+| `TransferAdminModule` | `{api}/transfer-agent`, plus the gRPC services |
 | The dataplane's `DataplaneModule` | `{api}/transfer-agent/dataplane` and `/dataplane/proxy` |
 
 `migrations()` lists the transfer tables, then the dataplane's. The dataplane needs Redis at the
@@ -135,7 +135,7 @@ Its config section is `transfer`: `common`, `cache`, `contracts`, `catalog`, `ss
 
 ## HTTP API
 
-Under `{api}/transfer-agent-ref` (also `{api}/transfer-agent`), bearer required. Reads are
+Under `{api}/transfer-agent`, bearer required. Reads are
 limited to what the caller's owner scope sees; lists are paged with `limit` and `cursor`.
 
 | Resource | Routes |

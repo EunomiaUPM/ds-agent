@@ -141,7 +141,7 @@ REQ_RESP=$(api_json POST "$CONSUMER_URL/dsp/current/transfers/rpc/setup-request"
     }')")
 CONSUMER_TP_ID=$(printf '%s' "$REQ_RESP" | jq -r '.transferAgentModel.id')
 PROVIDER_PID=$(printf '%s' "$REQ_RESP" | jq -r '.transferAgentModel.correlation.providerPid')
-PROVIDER_TP_ID=$(api_json GET "$PROVIDER_URL/api/v1/transfer-agent-ref/transfer-processes" \
+PROVIDER_TP_ID=$(api_json GET "$PROVIDER_URL/api/v1/transfer-agent/transfer-processes" \
     | jq -r --arg ppid "$PROVIDER_PID" '.items[] | select(.correlation.providerPid == $ppid) | .id')
 
 api_json POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-start" "$(jq -n \

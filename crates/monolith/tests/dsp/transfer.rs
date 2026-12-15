@@ -211,7 +211,7 @@ pub(crate) async fn process_id_by_provider_pid(
     provider_pid: &str,
 ) -> Value {
     let processes = participant
-        .get("/api/v1/transfer-agent-ref/transfer-processes")
+        .get("/api/v1/transfer-agent/transfer-processes")
         .await;
     processes["items"]
         .as_array()
@@ -906,7 +906,7 @@ async fn dataplane_egress_failure_terminates_both_participants() {
     // Verify stateMetadata.code on both sides records DATAPLANE_MAX_RETRIES_EXCEEDED.
     let provider_proc = provider
         .get(&format!(
-            "/api/v1/transfer-agent-ref/transfer-processes/{}",
+            "/api/v1/transfer-agent/transfer-processes/{}",
             provider_id.as_str().unwrap()
         ))
         .await;
@@ -916,7 +916,7 @@ async fn dataplane_egress_failure_terminates_both_participants() {
     );
     let consumer_proc = consumer
         .get(&format!(
-            "/api/v1/transfer-agent-ref/transfer-processes/{consumer_id}"
+            "/api/v1/transfer-agent/transfer-processes/{consumer_id}"
         ))
         .await;
     assert_eq!(

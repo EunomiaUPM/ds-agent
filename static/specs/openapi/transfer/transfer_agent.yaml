@@ -3,8 +3,7 @@ info:
   title: Eunomia DS Transfer Agent API
   description: |
     Management API of the transfer agent (`crates/transfer-agent`): the persisted record of
-    transfer processes and their messages. The same routes are also mounted under
-    `/api/v1/transfer-agent-ref`. Listings send the total in `X-Total-Count`.
+    transfer processes and their messages. Listings send the total in `X-Total-Count`.
   version: 1.0.0
   license:
     name: GPL-3.0-or-later

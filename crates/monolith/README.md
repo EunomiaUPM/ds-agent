@@ -54,7 +54,7 @@ in-process adapter:
 | `/dsp/current/{catalog,negotiations,transfers}` | Catalog, negotiation and transfer DSP 2025-1 endpoints |
 | `{api}/catalog-agent`, `{api}/connector` | Catalog management and connectors |
 | `{api}/negotiation-agent` | Negotiation management |
-| `{api}/transfer-agent`, `{api}/transfer-agent-ref`, `{api}/dataplane` | Transfer and dataplane management |
+| `{api}/transfer-agent`, `{api}/dataplane` | Transfer and dataplane management |
 | `/dataplane/proxy` | Data plane HTTP proxy |
 | `{api}/mates`, `{api}/wallet`, `{api}/gate`, `{api}/vc-request`, `{api}/peer-connection`, `{api}/verifier`, `{api}/gaia` | SSI auth (GNAP, OID4VP, OID4VCI, Gaia-X) |
 | `/api/v1/events` | Event bus, SSE stream, webhook subscriptions and DLQ |

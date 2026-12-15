@@ -20,6 +20,7 @@ use common::access::Access;
 use std::sync::Arc;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
+pub mod dataflows;
 pub mod transfer_message_router;
 pub mod transfer_process_router;
 

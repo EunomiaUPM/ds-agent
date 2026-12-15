@@ -30,8 +30,10 @@ use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::SERVICE_NAME;
 use crate::protocols::dsp::setup::DspModule;
+use crate::services::dataflows::DataflowService;
 use crate::setup::admin_module::TransferAdminModule;
 use crate::setup::context::AppContext;
+use crate::setup::dataflows_module::DataflowsModule;
 use crate::setup::ports::TransferPorts;
 
 /// Transfer agent as a module, with the dataplane it registers.
@@ -51,7 +53,10 @@ impl TransferAgentModule {
         let ctx = AppContext::build(config, root, events, ports.clone());
         let mut modules = ModuleGroup::new(SERVICE_NAME)
             .register(DspModule::new(ctx.clone(), extensions)?)
-            .register(TransferAdminModule::new(ctx));
+            .register(TransferAdminModule::new(ctx.clone()));
+        if let Some(dataflows) = DataflowService::open(ctx) {
+            modules = modules.register(DataflowsModule::new(dataflows));
+        }
         if let Some(dataplane) = ports.dataplane_module() {
             modules = modules.register(dataplane);
         }

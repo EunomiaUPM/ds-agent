@@ -19,6 +19,8 @@
 
 use std::fmt::{Display, Formatter};
 
+use crate::entities::TransferDirection;
+
 /// A kind of transfer, such as `http-pull`; a data plane declares the ones it serves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct TransferProfile(&'static str);
@@ -37,6 +39,14 @@ impl TransferProfile {
         [Self::HTTP_PULL, Self::HTTP_PUSH, Self::KAFKA_PUSH]
             .into_iter()
             .find(|p| p.0 == key)
+    }
+
+    /// Who moves the data in it.
+    pub fn direction(&self) -> TransferDirection {
+        match *self {
+            Self::HTTP_PULL => TransferDirection::Pull,
+            _ => TransferDirection::Push,
+        }
     }
 
     /// The Data Plane Signaling IRI of the profile.

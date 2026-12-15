@@ -85,15 +85,19 @@ impl CatalogRemoteFacade {
 }
 
 impl CatalogRemoteFacade {
-    /// The resource document at `path`, expanded: its one node.
-    async fn node(&self, path: &str, what: &str) -> Outcome<Value> {
+    /// The nodes of the document at `path`, expanded.
+    async fn nodes(&self, path: &str, what: &str) -> Outcome<Vec<Value>> {
         let document: Value = self.get(path, what).await?;
         let expansion = EunomiaProfile::shared().expand(&document).await?;
-        expansion
-            .expanded
-            .as_array()
-            .and_then(|nodes| nodes.first())
-            .cloned()
+        Ok(expansion.expanded.as_array().cloned().unwrap_or_default())
+    }
+
+    /// The resource document at `path`, expanded: its one node.
+    async fn node(&self, path: &str, what: &str) -> Outcome<Value> {
+        self.nodes(path, what)
+            .await?
+            .into_iter()
+            .next()
             .ok_or_else(|| {
                 Errors::missing_resource(path, format!("{what} not found in the catalog"))
             })
@@ -162,6 +166,13 @@ impl CatalogFacadeTrait for CatalogRemoteFacade {
     ) -> Outcome<CatalogDistribution> {
         let path = format!("distributions/dataset/{dataset_id}/format/{format}");
         Ok(Self::distribution(&self.node(&path, "Distribution").await?))
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]
+    async fn get_distributions(&self, dataset_id: &Urn) -> Outcome<Vec<CatalogDistribution>> {
+        let path = format!("distributions/dataset/{dataset_id}");
+        let nodes = self.nodes(&path, "Distributions").await?;
+        Ok(nodes.iter().map(Self::distribution).collect())
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]

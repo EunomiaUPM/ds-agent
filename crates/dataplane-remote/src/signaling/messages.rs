@@ -20,7 +20,7 @@
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 
-use dataplane_api::entities::{DataAddressDto, DataplaneSignal};
+use dataplane_api::entities::{DataAddressDto, DataplaneSignal, TransferRole};
 use serde::{Deserialize, Serialize};
 use urn::Urn;
 
@@ -35,6 +35,9 @@ pub struct DataFlowMessage {
     pub counter_party_id: Option<String>,
     pub profile: Option<String>,
     pub callback_address: Option<String>,
+    /// Ours: DPS only prepares the consumer, and we prepare the provider too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<TransferRole>,
     pub data_address: Option<DataAddressDto>,
     #[serde(default)]
     pub labels: Vec<String>,
@@ -58,6 +61,24 @@ pub struct DataFlowTransition {
     pub reason: Option<String>,
 }
 
+impl DataFlowTransition {
+    /// The body of a transition, which may come empty.
+    pub fn from_body(body: &[u8]) -> Result<Self, serde_json::Error> {
+        if body.is_empty() {
+            return Ok(Self::default());
+        }
+        serde_json::from_slice(body)
+    }
+}
+
+/// Where a flow is, as `GET /dataflows/:id/status` answers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DataFlowStatus {
+    pub data_flow_id: String,
+    pub state: String,
+}
+
 /// The calls that open a flow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FlowOpening {
@@ -71,6 +92,18 @@ impl Display for FlowOpening {
             Self::Prepare => "prepare",
             Self::Start => "start",
         })
+    }
+}
+
+impl FromStr for FlowOpening {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "prepare" => Ok(Self::Prepare),
+            "start" => Ok(Self::Start),
+            _ => Err(()),
+        }
     }
 }
 
@@ -93,6 +126,21 @@ impl Display for FlowMove {
             Self::Completed => "completed",
             Self::Terminate => "terminate",
         })
+    }
+}
+
+impl FromStr for FlowMove {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "started" => Ok(Self::Started),
+            "suspend" => Ok(Self::Suspend),
+            "resume" => Ok(Self::Resume),
+            "completed" => Ok(Self::Completed),
+            "terminate" => Ok(Self::Terminate),
+            _ => Err(()),
+        }
     }
 }
 
@@ -119,7 +167,38 @@ impl FromStr for FlowNotice {
     }
 }
 
+impl Display for FlowNotice {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Prepared => "prepared",
+            Self::Started => "started",
+            Self::Completed => "completed",
+            Self::Errored => "errored",
+        })
+    }
+}
+
 impl FlowNotice {
+    /// The notice a signal of our own data plane is to another control plane.
+    pub fn of(signal: &DataplaneSignal) -> (Self, DataFlowTransition) {
+        let (notice, data_address, reason) = match signal {
+            DataplaneSignal::Prepared { address, .. } => (Self::Prepared, address.clone(), None),
+            DataplaneSignal::Started { address, .. } => (Self::Started, address.clone(), None),
+            DataplaneSignal::Completed { .. } | DataplaneSignal::UsesExhausted { .. } => {
+                (Self::Completed, None, None)
+            }
+            DataplaneSignal::Failed { code, reason, .. } => {
+                (Self::Errored, None, Some(format!("{code}: {reason}")))
+            }
+        };
+        let body = DataFlowTransition {
+            message_id: Some(uuid::Uuid::new_v4().to_string()),
+            data_address,
+            reason,
+        };
+        (notice, body)
+    }
+
     /// The signal the control plane understands; an errored flow fails the transfer.
     pub fn signal(self, transfer_process_id: Urn, body: DataFlowTransition) -> DataplaneSignal {
         match self {

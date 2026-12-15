@@ -76,7 +76,7 @@ fn config(endpoint: &str, profiles: &[&str]) -> DataPlaneConfig {
         profiles: profiles.iter().map(|p| p.to_string()).collect(),
         labels: vec!["edc".into()],
         enforces_data_access: false,
-        callback: Some("http://us/dsp/current/transfers".into()),
+        callback: Some("http://us/dsp/current".into()),
     }
 }
 
@@ -119,7 +119,7 @@ async fn consumer_prepares_and_provider_starts() {
         body["profile"],
         "https://w3id.org/dspace-sig/profile/http-pull"
     );
-    assert_eq!(body["callbackAddress"], "http://us/dsp/current/transfers");
+    assert_eq!(body["callbackAddress"], "http://us/dsp/current");
 }
 
 /// A restart resumes the flow; suspension and termination go out before the state changes.

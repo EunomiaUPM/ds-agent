@@ -59,6 +59,7 @@ impl SignalingDataPlane {
             counter_party_id: ctx.counter_party_id.clone(),
             profile: ctx.profile.map(|p| p.iri()),
             callback_address: self.callback.clone(),
+            role: Some(ctx.role),
             data_address: ctx.data_address.clone().map(DataAddressDto::from),
             labels: self.labels.clone(),
         };

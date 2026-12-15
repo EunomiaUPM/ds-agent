@@ -44,6 +44,7 @@ message DataFlow {
   optional string callback_address = 6;
   optional DataAddress data_address = 7;
   repeated string labels = 8;
+  optional string role = 9;        // "provider" or "consumer", the side it serves
 }
 
 message DataFlowReply {

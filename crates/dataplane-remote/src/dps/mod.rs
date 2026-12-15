@@ -15,7 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Data Plane Signaling over HTTP: `/dataflows/*`, with the HTTP client of ymir.
+//! Data Plane Signaling over HTTP, with the client of ymir: `/dataflows/*` on a data plane, and
+//! the callbacks of the control plane when we are the data plane.
+
+mod control_plane;
+
+pub use control_plane::{ControlPlaneTrait, DpsControlPlane, MockControlPlaneTrait};
 
 use common::extensions::{DataPlaneConfig, Modality};
 use ymir_core::client::ClientExt;

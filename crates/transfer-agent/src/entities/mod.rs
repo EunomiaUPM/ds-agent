@@ -18,6 +18,7 @@
 //! Protocol-neutral process fields.
 
 pub mod commands;
+pub mod dataflow;
 pub mod filters;
 pub mod ids;
 pub mod message_envelope;

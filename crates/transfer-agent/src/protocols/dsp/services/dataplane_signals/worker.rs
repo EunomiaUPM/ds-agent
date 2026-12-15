@@ -47,6 +47,7 @@ use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
 use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
+use crate::services::dataflows::{DataflowService, DataflowServiceTrait};
 use crate::setup::context::AppContext;
 
 /// Releases a `transfer_process_id` from the in-flight deduplication set when dropped.
@@ -101,6 +102,15 @@ impl DataplaneSignalWorker {
         signal: DataplaneSignal,
         retry_delays_ms: &[u64],
     ) {
+        if let Some(dataflows) = DataflowService::open(app.clone()) {
+            match dataflows.notify(&signal).await {
+                Ok(false) => {}
+                Ok(true) => return,
+                Err(error) => {
+                    tracing::warn!(%error, "signal not checked against other control planes' flows");
+                }
+            }
+        }
         if let DataplaneSignal::Prepared { .. } | DataplaneSignal::Started { .. } = &signal {
             // Only asynchronous data planes send these; what they unblock comes with them (DP2).
             tracing::info!(process_id = %signal.transfer_process_id(), ?signal, "data plane ready");

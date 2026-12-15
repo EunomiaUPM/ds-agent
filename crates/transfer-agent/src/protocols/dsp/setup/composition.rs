@@ -68,7 +68,8 @@ impl ServiceModuleTrait for DspModule {
         let mut routes = rpc.merge(dsp);
         if let Some(signals) = self.ctx.app.ports.dataflow_callbacks() {
             tracing::warn!("data plane callbacks served without caller authentication (D8)");
-            routes = routes.merge(DataflowCallbackRouter::new(signals).router());
+            routes =
+                routes.merge(DataflowCallbackRouter::new(self.ctx.app.clone(), signals).router());
         }
         // The TCK trigger is a test hook without user auth: only served in TCK mode.
         if self.ctx.tck_mode() {

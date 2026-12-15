@@ -26,6 +26,10 @@ pub struct ExtensionsConfig {
     pub grpc: Vec<GrpcExtensionConfig>,
     #[serde(default)]
     pub dataplanes: Vec<DataPlaneConfig>,
+    /// Serves `/dataflows/*`, so another control plane drives our native data plane. Its callers
+    /// are not authenticated yet (D8): only inside the internal network.
+    #[serde(default)]
+    pub serve_dataflows: bool,
 }
 
 /// A data plane outside the process, in `transfer.dataplane` next to the native one.
@@ -43,7 +47,7 @@ pub struct DataPlaneConfig {
     /// Whether it enforces the `DataAccess` phase itself; a remote one is not trusted to.
     #[serde(default)]
     pub enforces_data_access: bool,
-    /// Base URL where it reaches our `/transfers/:id/dataflow/*` callbacks.
+    /// Base URL where it reaches our `/transfers/:id/*` callbacks, without `/transfers`.
     #[serde(default)]
     pub callback: Option<String>,
 }

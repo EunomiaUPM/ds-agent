@@ -70,6 +70,7 @@ impl From<DataFlowMessage> for DataFlow {
             callback_address: message.callback_address,
             data_address: message.data_address.map(DataAddress::from),
             labels: message.labels,
+            role: message.role.map(|r| r.to_string()),
         }
     }
 }

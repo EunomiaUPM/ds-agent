@@ -79,6 +79,11 @@ impl DataplaneModule {
         self.ctx.manager.clone()
     }
 
+    /// The dataplane's processes, for the agent that hosts it.
+    pub fn transfers(&self) -> Arc<dyn crate::DataplaneTransferServiceTrait> {
+        self.ctx.transfer_svc.clone()
+    }
+
     /// The PEP of data access; none when composed without policies.
     pub fn gate(&self) -> Option<Arc<crate::proxy::DataAccessGate>> {
         self.ctx.gate.clone()

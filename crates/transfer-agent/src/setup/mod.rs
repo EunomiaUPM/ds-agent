@@ -21,6 +21,7 @@ mod admin_module;
 mod boot;
 mod composition;
 pub mod context;
+mod dataflows_module;
 pub mod events;
 mod points;
 mod ports;

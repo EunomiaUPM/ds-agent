@@ -42,6 +42,7 @@ use transfer_agent::data::repo::transfer_process_identifier::{
 use transfer_agent::protocols::dsp::facades::dataplane_facade::{
     DataPlaneFacadeTrait, MockDataPlaneFacadeTrait,
 };
+use transfer_agent::services::dataflows::ExternalFlows;
 use transfer_agent::services::transfer_message::TransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::service::TransferMessageService;
 use transfer_agent::services::transfer_process::TransferProcessServiceTrait;
@@ -86,6 +87,7 @@ pub struct TestContext {
     dataplane: Arc<dyn DataPlaneFacadeTrait>,
     dataplane_signals: Option<dataplane::DataplaneSignalReceiver>,
     unenforced: Vec<dataplane_api::entities::TransferProfile>,
+    dataflows: Option<(Arc<dyn DataPlaneFacadeTrait>, Arc<ExternalFlows>)>,
     processes: Option<Arc<dyn TransferProcessServiceTrait>>,
     messages: Option<Arc<dyn TransferMessageServiceTrait>>,
 }
@@ -106,6 +108,7 @@ impl TestContext {
             dataplane: Arc::new(MockDataPlaneFacadeTrait::new()),
             dataplane_signals: None,
             unenforced: Vec::new(),
+            dataflows: None,
             processes: None,
             messages: None,
         }
@@ -167,6 +170,16 @@ impl TestContext {
         self
     }
 
+    /// Serves the flows of other control planes over `native`.
+    pub fn dataflows(
+        mut self,
+        native: impl DataPlaneFacadeTrait + 'static,
+        flows: Arc<ExternalFlows>,
+    ) -> Self {
+        self.dataflows = Some((Arc::new(native), flows));
+        self
+    }
+
     pub fn processes(mut self, service: impl TransferProcessServiceTrait + 'static) -> Self {
         self.processes = Some(Arc::new(service));
         self
@@ -190,6 +203,9 @@ impl TestContext {
             self.dataplane,
         )
         .with_unenforced(self.unenforced);
+        if let Some((native, flows)) = self.dataflows {
+            ports = ports.with_dataflows(native, flows);
+        }
         if let Some(rx) = self.dataplane_signals {
             ports = ports.with_dataplane_signals(rx);
         }

@@ -29,11 +29,15 @@ use ymir_core::errors::{Errors, NotFoundExt, Outcome};
 use ymir_oauth::OwnerScope;
 
 use crate::data::repo::transfer_process::TransferProcessRepoTrait;
+use crate::entities::dataflow::ExternalFlow;
+use crate::services::dataflows::ExternalFlows;
 
 pub struct DataAccessAgreements {
     processes: Arc<dyn TransferProcessRepoTrait>,
     agreements: Arc<dyn AgreementFacadeTrait>,
     store: Arc<dyn PolicyStoreTrait>,
+    /// Set when other control planes drive our data plane: their agreements are theirs.
+    flows: Option<Arc<ExternalFlows>>,
 }
 
 impl DataAccessAgreements {
@@ -41,12 +45,25 @@ impl DataAccessAgreements {
         processes: Arc<dyn TransferProcessRepoTrait>,
         agreements: Arc<dyn AgreementFacadeTrait>,
         store: Arc<dyn PolicyStoreTrait>,
+        flows: Option<Arc<ExternalFlows>>,
     ) -> Self {
         Self {
             processes,
             agreements,
             store,
+            flows,
         }
+    }
+
+    /// The agreement of a flow another control plane opened, if `id` is one.
+    async fn external(&self, id: &Urn) -> Outcome<Option<GatedAgreement>> {
+        let Some(flows) = &self.flows else {
+            return Ok(None);
+        };
+        let Some(flow) = flows.stored(id).await?.as_ref().and_then(ExternalFlow::of) else {
+            return Ok(None);
+        };
+        Ok(Some(flows.agreement(&flow).await?.1))
     }
 
     /// What a policy reads of an agreement the facade handed over, so one that holds.
@@ -74,8 +91,13 @@ impl TransferAgreementsTrait for DataAccessAgreements {
         let process = self
             .processes
             .get_transfer_process_by_id(&OwnerScope::All, transfer_process_id)
-            .await?
-            .or_not_found(transfer_process_id, "transfer process")?;
+            .await?;
+        let Some(process) = process else {
+            return self
+                .external(transfer_process_id)
+                .await?
+                .or_not_found(transfer_process_id, "transfer process");
+        };
         let agreement_id = process.correlation().agreement_id.clone().ok_or_else(|| {
             Errors::crazy(format!("transfer {transfer_process_id} has no agreement"))
         })?;

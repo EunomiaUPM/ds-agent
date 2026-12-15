@@ -27,6 +27,8 @@ use dataplane_api::extensions::{DataPlaneSpec, DataPlanes};
 pub struct TransferPoints {
     pub dataplanes: DataPlanes,
     pub bindings: Arc<Bindings>,
+    /// Whether another control plane may drive the native data plane.
+    pub serve_dataflows: bool,
 }
 
 impl TransferPoints {
@@ -38,6 +40,7 @@ impl TransferPoints {
         Self {
             dataplanes: DataPlanes::freeze_with(freezer, configured),
             bindings: Arc::new(Bindings::freeze(freezer)),
+            serve_dataflows: freezer.config().serve_dataflows,
         }
     }
 }

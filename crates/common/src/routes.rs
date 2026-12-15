@@ -213,6 +213,12 @@ pub mod catalog {
         pub const BY_ID_AND_VERSION: &str = "/{id}/versions/{version}";
     }
 
+    /// The governance policy of a resource: who may discover it.
+    pub mod governance {
+        pub const PREFIX: &str = "/governance";
+        pub const BY_RESOURCE: &str = "/{id}";
+    }
+
     /// Read-only routes of each profile (open), relative to `{api}/catalog-agent`.
     pub mod public {
         pub const PREFIX: &str = "/open";

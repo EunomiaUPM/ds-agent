@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Rules of the transfer flows: the pure rules, and the registries of the inbound DSP flow and
-//! the outbound RPC flow.
+//! Rules of the transfer flows: the pure rules, and the tagged rules of the inbound DSP flow
+//! and the outbound RPC flow.
 
 pub mod dsp;
 pub mod rpc;

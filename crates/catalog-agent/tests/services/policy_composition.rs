@@ -42,7 +42,7 @@ fn templates() -> MockPolicyTemplateRepoTrait {
                 "expires-after" => Some(piece(
                     "expires-after",
                     "constraint",
-                    json!({"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "$duration"}),
+                    json!({"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "$duration"}),
                     json!({"$duration": {"dataType": "duration", "defaultValue": "P30D"}}),
                     json!(["validity"]),
                 )),
@@ -70,7 +70,7 @@ async fn composed_offer_keeps_plain_odrl_and_its_parts() {
             .map(|id| {
                 let mut o = offer(9, &urn(ResourceKind::Dataset, 3));
                 o.id = id.clone();
-                o.odrl_offer = json!({"obligation": [{"action": "delete"}]});
+                o.odrl_offer = json!({"prohibition": [{"action": "read"}]});
                 o
             })
             .collect())
@@ -109,9 +109,9 @@ async fn composed_offer_keeps_plain_odrl_and_its_parts() {
         stored.odrl_offer,
         json!({
             "permission": [{"action": "use", "constraint": [
-                {"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "P30D"}
+                {"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "P30D"}
             ]}],
-            "obligation": [{"action": "delete"}]
+            "prohibition": [{"action": "read"}]
         })
     );
     let view = OdrlPolicyView::assemble(stored);
@@ -143,12 +143,12 @@ async fn instantiation_is_a_one_part_composition() {
     let mut repo = MockPolicyTemplateRepoTrait::new();
     repo.expect_get_by_keys().returning(|_, _| {
         Ok(vec![piece(
-            "research",
+            "lab-only",
             "policy",
             json!({"permission": [{"action": "use", "constraint": [
-                {"leftOperand": "odrl:purpose", "operator": "eq", "rightOperand": "$purpose"}
+                {"leftOperand": "eunomia:participant", "operator": "eq", "rightOperand": "$peer"}
             ]}]}),
-            json!({"$purpose": {"dataType": "string"}}),
+            json!({"$peer": {"dataType": "string"}}),
             json!([]),
         )])
     });
@@ -160,9 +160,9 @@ async fn instantiation_is_a_one_part_composition() {
         .offer_repo(offers)
         .build();
     let request: NewPolicyInstantiationDto = serde_json::from_value(json!({
-        "id": "research",
+        "id": "lab-only",
         "version": "1",
-        "parameters": {"$purpose": "science"},
+        "parameters": {"$peer": "did:web:lab"},
         "entityId": urn(ResourceKind::Dataset, 3).to_string(),
         "entityType": "Dataset",
         "description": null
@@ -174,13 +174,13 @@ async fn instantiation_is_a_one_part_composition() {
         .instantiate(&TestUsers::alone("ana"), &request)
         .await
         .unwrap();
-    assert_eq!(stored.source_template_id.as_deref(), Some("research"));
+    assert_eq!(stored.source_template_id.as_deref(), Some("lab-only"));
     assert_eq!(
         stored.instantiation_parameters,
-        Some(json!({"$purpose": "science"}))
+        Some(json!({"$peer": "did:web:lab"}))
     );
     assert_eq!(
         stored.odrl_offer["permission"][0]["constraint"][0]["rightOperand"],
-        json!("science")
+        json!("did:web:lab")
     );
 }

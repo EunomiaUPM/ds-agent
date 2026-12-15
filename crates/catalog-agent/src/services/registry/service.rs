@@ -15,18 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The registry sync over the closures and the auth ports.
+//! The registry sync over the closures and the auth ports, and the delivery of the outbox.
 
+use std::collections::HashMap;
+use std::str::FromStr;
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use common::config::services::traits::CatalogConfigTrait;
 use common::config::types::traits::MinKnownConfigTrait;
+use urn::Urn;
 use ymir_config::types::HostType;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
 use ymir_oauth::OwnerScope;
+use ymir_vc::VcType;
 
+use crate::entities::auth_projection::AuthProjection;
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::ResourceKind;
 use crate::services::registry::RegistryServiceTrait;
@@ -53,6 +58,7 @@ impl RegistryService {
     fn to_registered(
         resource: &CatalogResource,
         location: &str,
+        requirements: &[String],
         now: DateTime<Utc>,
     ) -> Option<RegisteredDataset> {
         if resource.kind() != ResourceKind::Dataset || resource.is_draft() {
@@ -63,12 +69,70 @@ impl RegistryService {
             id: resource.id().to_string(),
             catalog_id: resource.catalog_id()?.to_string(),
             location: location.to_string(),
-            requirements: Vec::new(),
+            requirements: requirements
+                .iter()
+                .map(|r| VcType::from_str(r).unwrap_or_else(|never| match never {}))
+                .collect(),
             owner_user_id: owner.user_id.clone(),
             owner_role: owner.role.clone(),
             owner_visibility: owner.visibility.clone(),
             updated_at: now,
         })
+    }
+
+    /// The requirements last projected for each dataset of \`resources\`.
+    async fn requirements(
+        &self,
+        resources: &[&CatalogResource],
+    ) -> Outcome<HashMap<String, Vec<String>>> {
+        let ids: Vec<String> = resources.iter().map(|r| r.id().to_string()).collect();
+        self.ctx.repos.auth_outbox_repo().requirements(&ids).await
+    }
+
+    /// Rows for the publishable datasets of \`resources\`, with their projected requirements.
+    async fn rows(&self, resources: &[&CatalogResource]) -> Outcome<Vec<RegisteredDataset>> {
+        let location = self.location();
+        let requirements = self.requirements(resources).await?;
+        let now = Utc::now();
+        Ok(resources
+            .iter()
+            .filter_map(|r| {
+                let wanted = requirements.get(&r.id().to_string()).map(Vec::as_slice);
+                Self::to_registered(r, &location, wanted.unwrap_or_default(), now)
+            })
+            .collect())
+    }
+
+    /// When to retry after \`attempts\` failures: 30 s doubling, at most an hour.
+    fn backoff(attempts: i32) -> TimeDelta {
+        let seconds = 30_i64.saturating_mul(1 << attempts.clamp(0, 7));
+        TimeDelta::seconds(seconds.min(3600))
+    }
+
+    /// Delivers one projection: the dataset's row with these requirements, if still published.
+    async fn send(&self, projection: &AuthProjection) -> Outcome<()> {
+        let id = Urn::from_str(&projection.resource_id)
+            .map_err(|e| Errors::parse(format!("outbox resource id: {e}")))?;
+        let resource = self
+            .ctx
+            .repos
+            .resource_repo()
+            .get_by_id(&OwnerScope::All, &id)
+            .await?;
+        let row = resource.as_ref().and_then(|r| {
+            Self::to_registered(r, &self.location(), &projection.requirements, Utc::now())
+        });
+        match row {
+            Some(row) => {
+                self.ctx
+                    .ports
+                    .auth
+                    .registry
+                    .upsert_datasets(vec![row])
+                    .await
+            }
+            None => Ok(()),
+        }
     }
 
     async fn log_if_err(result: Outcome<()>, context: &str) {
@@ -82,14 +146,9 @@ impl RegistryService {
 impl RegistryServiceTrait for RegistryService {
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn sync(&self) -> Outcome<()> {
-        let location = self.location();
         let (_, set) = self.ctx.closures().main_catalog(&OwnerScope::All).await?;
-        let now = Utc::now();
-        let datasets = set
-            .published()
-            .iter()
-            .filter_map(|resource| Self::to_registered(resource, &location, now))
-            .collect();
+        let published = set.published();
+        let datasets = self.rows(&published.iter().collect::<Vec<_>>()).await?;
         self.ctx.ports.auth.registry.sync_datasets(datasets).await
     }
 
@@ -114,19 +173,16 @@ impl RegistryServiceTrait for RegistryService {
             .await;
             return;
         }
-        let location = self.location();
-        if let Some(row) = Self::to_registered(resource, &location, Utc::now()) {
-            Self::log_if_err(
-                self.ctx
-                    .ports
-                    .auth
-                    .registry
-                    .upsert_datasets(vec![row])
-                    .await,
-                "dataset not registered with auth",
-            )
-            .await;
-        }
+        let rows = match self.rows(&[resource]).await {
+            Ok(rows) if !rows.is_empty() => rows,
+            Ok(_) => return,
+            Err(e) => return Self::log_if_err(Err(e), "dataset not registered with auth").await,
+        };
+        Self::log_if_err(
+            self.ctx.ports.auth.registry.upsert_datasets(rows).await,
+            "dataset not registered with auth",
+        )
+        .await;
     }
 
     async fn sync_deleted(&self, resource: &CatalogResource) {
@@ -149,20 +205,22 @@ impl RegistryServiceTrait for RegistryService {
     }
 
     async fn sync_imported(&self, resources: &[CatalogResource]) {
-        let location = self.location();
-        let now = Utc::now();
-        let mut upsert = Vec::new();
-        let mut remove = Vec::new();
-        for resource in resources
+        let datasets: Vec<&CatalogResource> = resources
             .iter()
             .filter(|resource| resource.kind() == ResourceKind::Dataset)
-        {
-            if resource.is_draft() {
-                remove.push(resource.id().to_string());
-            } else if let Some(row) = Self::to_registered(resource, &location, now) {
-                upsert.push(row);
+            .collect();
+        let remove: Vec<String> = datasets
+            .iter()
+            .filter(|r| r.is_draft())
+            .map(|r| r.id().to_string())
+            .collect();
+        let upsert = match self.rows(&datasets).await {
+            Ok(rows) => rows,
+            Err(e) => {
+                Self::log_if_err(Err(e), "imported datasets not registered with auth").await;
+                Vec::new()
             }
-        }
+        };
         if !upsert.is_empty() {
             Self::log_if_err(
                 self.ctx.ports.auth.registry.upsert_datasets(upsert).await,
@@ -182,5 +240,48 @@ impl RegistryServiceTrait for RegistryService {
             )
             .await;
         }
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err)]
+    async fn project(&self, resource: &CatalogResource) -> Outcome<()> {
+        let datasets = if resource.kind() == ResourceKind::Dataset {
+            vec![resource.clone()]
+        } else {
+            let (_, set) = self.ctx.closures().main_catalog(&OwnerScope::All).await?;
+            set.published()
+                .iter()
+                .filter(|r| r.kind() == ResourceKind::Dataset)
+                .cloned()
+                .collect()
+        };
+        let outbox = self.ctx.repos.auth_outbox_repo();
+        for dataset in &datasets {
+            let chain = self.ctx.governance().chain(dataset).await?;
+            let requirements = AuthProjection::requirements_of(&chain);
+            outbox.enqueue(dataset.id().as_str(), &requirements).await?;
+        }
+        Ok(())
+    }
+
+    async fn deliver(&self, limit: u64) -> Outcome<usize> {
+        let outbox = self.ctx.repos.auth_outbox_repo();
+        let due = outbox.due(Utc::now(), limit).await?;
+        for projection in &due {
+            match self.send(projection).await {
+                Ok(()) => {
+                    outbox
+                        .delivered(&projection.resource_id, projection.version)
+                        .await?
+                }
+                Err(e) => {
+                    tracing::warn!(resource = %projection.resource_id, error = %e, "projection not delivered to auth");
+                    let next = Utc::now() + Self::backoff(projection.attempts);
+                    outbox
+                        .failed(&projection.resource_id, projection.version, next)
+                        .await?;
+                }
+            }
+        }
+        Ok(due.len())
     }
 }

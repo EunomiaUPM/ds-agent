@@ -17,7 +17,7 @@
 
 //! The guard that tells the TCK queue what just committed, so a scenario can carry on.
 
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::flow::FlowGuardTrait;
 use common::tck::TckQueue;
 use ymir_core::errors::Outcome;
@@ -69,7 +69,7 @@ impl TckGuard {
 impl FlowGuardTrait<NegotiationDspFlow> for TckGuard {
     async fn after_commit(
         &self,
-        _caller: &DspCaller,
+        _caller: &Caller,
         key: &NegotiationMessageType,
         out: &NegotiationDspOutcome,
     ) -> Outcome<()> {
@@ -90,7 +90,7 @@ impl FlowGuardTrait<NegotiationDspFlow> for TckGuard {
 impl FlowGuardTrait<NegotiationRpcFlow> for TckGuard {
     async fn after_commit(
         &self,
-        _caller: &DspCaller,
+        _caller: &Caller,
         key: &NegotiationRpcMessage,
         out: &NegotiationRpcOutcome,
     ) -> Outcome<()> {

@@ -17,13 +17,13 @@
 
 //! Mappers between proto and domain types for the agreement RPCs.
 
-use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
-use crate::entities::filters::AgreementFilter;
 use crate::grpc::api::negotiation_agent::{
     Agreement as ProtoAgreement, AgreementListResponse, AgreementResponse, CreateAgreementRequest,
     GetBatchAgreementsRequest, ListAgreementsRequest, PutAgreementRequest,
 };
-use crate::services::agreement::views::AgreementView;
+use agreement_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
+use agreement_agent::entities::filters::AgreementFilter;
+use agreement_agent::services::agreement::views::AgreementView;
 use serde_json::Value as Json;
 use tonic::Status;
 use ymir_data::batch_requests::BatchRequests;
@@ -86,9 +86,18 @@ impl TryFrom<CreateAgreementRequest> for NewAgreementDto {
     }
 }
 
-impl From<PutAgreementRequest> for EditAgreementDto {
-    fn from(req: PutAgreementRequest) -> Self {
-        Self { state: req.state }
+impl TryFrom<PutAgreementRequest> for EditAgreementDto {
+    type Error = Status;
+
+    fn try_from(req: PutAgreementRequest) -> Result<Self, Status> {
+        let state = req
+            .state
+            .parse()
+            .map_err(|_| Status::invalid_argument(format!("unknown state {}", req.state)))?;
+        Ok(Self {
+            state,
+            reason: req.reason,
+        })
     }
 }
 
@@ -103,9 +112,14 @@ impl From<AgreementView> for ProtoAgreement {
             provider_participant_id: inner.provider_participant_id,
             agreement_content: Some(inner.agreement_content.into_prost_struct()),
             target: inner.target,
-            state: inner.state,
+            state: inner.state.to_string(),
             created_at: inner.created_at.to_rfc3339(),
             updated_at: inner.updated_at.map(|d| d.to_rfc3339()),
+            signed_at: inner.signed_at.map(|d| d.to_rfc3339()),
+            valid_until: inner.valid_until.map(|d| d.to_rfc3339()),
+            ended_at: inner.ended_at.map(|d| d.to_rfc3339()),
+            end_reason: inner.end_reason,
+            version: inner.version,
         }
     }
 }

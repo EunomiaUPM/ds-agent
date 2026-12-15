@@ -19,7 +19,6 @@
 
 use common::dsp_common::DspRules;
 use common::facades::catalog::CatalogOffer;
-use common::tck::TckPeer;
 use common::validation::{Path, Violations, codes, violation};
 use serde_json::Value;
 
@@ -117,6 +116,17 @@ impl NegotiationRules {
         }
     }
 
+    /// Has an IRI scheme (`did:`, `https:`, `urn:`...); a bare name such as a nickname does not.
+    fn is_iri(id: &str) -> bool {
+        id.split_once(':').is_some_and(|(scheme, rest)| {
+            !rest.is_empty()
+                && scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+                && scheme
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+        })
+    }
+
     /// Verifies that an inbound agreement matches the peer, target, and ODRL rules of the last offer.
     pub fn agreement_matches_negotiation(
         peer_id: &str,
@@ -144,7 +154,8 @@ impl NegotiationRules {
                     "agreement assigner and assignee cannot be identical",
                 ));
             }
-            if peer_id != TckPeer::PARTICIPANT_ID && !peer_id.is_empty() && assigner != peer_id {
+            // ODRL parties are IRIs: only a peer known by one can be held to the assigner.
+            if Self::is_iri(peer_id) && assigner != peer_id {
                 violations.extend(violation(
                     "agreement.assigner",
                     codes::NOT_ALLOWED,

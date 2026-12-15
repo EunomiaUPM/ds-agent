@@ -1,0 +1,147 @@
+/*
+ * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! GovernanceService over mocked repositories and the real engine: what compiles is stored,
+//! the chain climbs to the main catalog, and a denying policy hides its resource.
+
+use catalog_agent::data::repo::governance::MockGovernanceRepoTrait;
+use catalog_agent::data::repo::resource::MockResourceRepoTrait;
+use catalog_agent::entities::governance::GovernancePolicy;
+use catalog_agent::entities::resource_kind::ResourceKind;
+use common::test_utils::scopes::TestUsers;
+use serde_json::{json, Value};
+
+use crate::support::builders::{catalog, dataset, id, main_catalog, urn};
+use crate::support::context::TestContext;
+
+/// Only `did:web:lab` may discover.
+fn lab_only() -> Value {
+    json!({"permission": [{"action": "eunomia:discover", "constraint": [
+        {"leftOperand": "eunomia:participant", "operator": "eq", "rightOperand": "did:web:lab"}
+    ]}]})
+}
+
+fn policy(resource: &str, content: Value) -> GovernancePolicy {
+    GovernancePolicy {
+        resource_id: resource.to_string(),
+        content,
+        version: 1,
+        updated_at: chrono::Utc::now(),
+    }
+}
+
+fn seen_dataset() -> MockResourceRepoTrait {
+    let mut resources = MockResourceRepoTrait::new();
+    resources
+        .expect_get_by_id()
+        .returning(|_, _| Ok(Some(dataset(3, 1))));
+    resources
+}
+
+/// A policy that compiles is stored over the resource.
+#[tokio::test]
+async fn a_compiling_policy_is_stored() {
+    let mut repo = MockGovernanceRepoTrait::new();
+    repo.expect_put()
+        .times(1)
+        .returning(|resource, content| Ok(policy(resource, content.clone())));
+    let ctx = TestContext::new()
+        .resource_repo(seen_dataset())
+        .governance_repo(repo)
+        .build();
+
+    let stored = ctx
+        .governance()
+        .put(
+            &TestUsers::alone("ana"),
+            &urn(ResourceKind::Dataset, 3),
+            &lab_only(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(stored.resource_id, id(ResourceKind::Dataset, 3));
+}
+
+/// A policy over a term nothing evaluates is refused unstored.
+#[tokio::test]
+async fn a_policy_that_does_not_compile_is_refused() {
+    let ctx = TestContext::new()
+        .resource_repo(seen_dataset())
+        .governance_repo(MockGovernanceRepoTrait::new())
+        .build();
+    let content = json!({"permission": [{"action": "eunomia:discover", "constraint": [
+        {"leftOperand": "odrl:spatial", "operator": "eq", "rightOperand": "ES"}
+    ]}]});
+
+    let refused = ctx
+        .governance()
+        .put(
+            &TestUsers::alone("ana"),
+            &urn(ResourceKind::Dataset, 3),
+            &content,
+        )
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.info().status_code.as_u16(), 400);
+}
+
+/// A dataset's chain holds its own policy, its catalog's and the main catalog's.
+#[tokio::test]
+async fn the_chain_climbs_to_the_main_catalog() {
+    let mut resources = MockResourceRepoTrait::new();
+    resources
+        .expect_get_by_id()
+        .returning(|_, _| Ok(Some(catalog(1))));
+    resources
+        .expect_get_main()
+        .returning(|_| Ok(Some(main_catalog(0))));
+    let mut repo = MockGovernanceRepoTrait::new();
+    repo.expect_of_resources()
+        .withf(|ids| {
+            ids == [
+                id(ResourceKind::Dataset, 3),
+                id(ResourceKind::Catalog, 1),
+                id(ResourceKind::Catalog, 0),
+            ]
+        })
+        .returning(|_| Ok(Vec::new()));
+    let ctx = TestContext::new()
+        .resource_repo(resources)
+        .governance_repo(repo)
+        .build();
+
+    let chain = ctx.governance().chain(&dataset(3, 1)).await.unwrap();
+
+    assert!(chain.is_empty());
+}
+
+/// A policy hides its resource from every peer it does not let discover it.
+#[tokio::test]
+async fn a_denying_policy_hides_its_resource() {
+    let mut repo = MockGovernanceRepoTrait::new();
+    repo.expect_all()
+        .returning(|| Ok(vec![policy(&id(ResourceKind::Dataset, 3), lab_only())]));
+    let ctx = TestContext::new().governance_repo(repo).build();
+
+    let from_other = ctx.governance().hidden("did:web:other").await.unwrap();
+    let from_lab = ctx.governance().hidden("did:web:lab").await.unwrap();
+
+    assert!(from_other.contains(&id(ResourceKind::Dataset, 3)));
+    assert!(from_lab.is_empty());
+}

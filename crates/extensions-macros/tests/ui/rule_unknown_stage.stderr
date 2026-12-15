@@ -1,0 +1,5 @@
+error: stage is Shape, Integrity, Domain or Profile
+ --> tests/ui/rule_unknown_stage.rs:3:49
+  |
+3 | #[rule("transfer.dsp.transfer_request", stage = Policy)]
+  |                                                 ^^^^^^

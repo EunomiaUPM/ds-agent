@@ -15,21 +15,48 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use std::sync::Arc;
+
 use common::config::services::TransferConfig;
+use common::extensions::{ExtensionContext, ExtensionsModule};
 use common::well_known::WellKnownModule;
+use dataplane_remote::configured::ConfiguredDataPlanes;
+use policy_api::setup::FrozenExtensions;
+use policy_engine::PolicyEngine;
+use policy_engine::remote::grpc::GrpcExtensions;
 use ymir_boot::BootstrapServiceTrait;
-use ymir_config::traits::CommonConfigTrait;
+use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
 use ymir_module_loader::root_context::RootContext;
 use ymir_module_loader::service_composer::ServiceComposer;
 // The built-in OAuth crate is disabled (identity from Keycloak or the static user).
 // use oauth::setup::{AdminSeeder, OAuthModule};
 use sea_orm_migration::MigrationTrait;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
 
-use crate::setup::{TransferAgentModule, TransferPorts};
+use crate::setup::{TransferAgentModule, TransferPoints, TransferPorts};
 
 /// Standalone transfer agent: its own module; identity comes from the root context.
 pub struct TransferBoot;
+
+impl TransferBoot {
+    /// Freezes the extension points once, with our engine as the decision point.
+    async fn extensions(
+        config: &TransferConfig,
+        root: &RootContext,
+    ) -> Outcome<(FrozenExtensions, TransferPoints)> {
+        let sections = serde_json::to_value(config)
+            .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
+        let remote = GrpcExtensions::describe(&config.extensions().grpc).await?;
+        let configured = ConfiguredDataPlanes::declare(&config.extensions().dataplanes).await?;
+        FrozenExtensions::freeze_remote(
+            ExtensionContext::new(Arc::new(root.clone()), sections),
+            config.extensions().clone(),
+            remote,
+            |tables| Arc::new(PolicyEngine::new(tables)),
+            |freezer| TransferPoints::freeze(freezer, configured),
+        )
+    }
+}
 
 #[async_trait::async_trait]
 impl BootstrapServiceTrait for TransferBoot {
@@ -49,7 +76,10 @@ impl BootstrapServiceTrait for TransferBoot {
 
     async fn compose(config: &TransferConfig, root: &RootContext) -> Outcome<ServiceComposer> {
         let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
-        let ports = TransferPorts::remote(config, root, pipeline.sink.clone()).await?;
+        let (extensions, points) = Self::extensions(config, root).await?;
+        let ports =
+            TransferPorts::remote(config, root, pipeline.sink.clone(), &extensions, &points)
+                .await?;
         Ok(ServiceComposer::new()
             // .register(OAuthModule::compose(config.common(), root, None))
             .register(TransferAgentModule::compose(
@@ -57,6 +87,16 @@ impl BootstrapServiceTrait for TransferBoot {
                 root,
                 pipeline.sink,
                 &ports,
+                &extensions,
+            )?)
+            .register(ExtensionsModule::new(
+                extensions.catalogue.clone(),
+                &format!(
+                    "{}/{}",
+                    config.common().get_api_version(),
+                    crate::SERVICE_NAME
+                ),
+                root.validator.clone(),
             ))
             .register(events::StandaloneEventsModule::new(pipeline.workers))
             .register(WellKnownModule::new(

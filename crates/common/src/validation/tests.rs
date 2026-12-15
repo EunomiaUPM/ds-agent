@@ -388,34 +388,13 @@ mod staged_registry {
         assert_eq!(origins, vec![Some(Origin::Core), Some(plugin())]);
     }
 
-    /// A key with only plugin or wildcard rules is rejected: core must register it.
+    /// A key with only package rules is rejected: core must register it.
     #[test]
     fn a_key_without_core_rules_fails_closed() {
-        let reg = ValidationRegistry::new("t").with_any(Stage::Shape, passes());
+        let reg = ValidationRegistry::new("t");
         reg.register("k", Stage::Shape, passes(), plugin());
         let err = reg.validate(&"k", &0).unwrap_err();
         assert_eq!(err.code(), Some(codes::NOT_ALLOWED));
-    }
-
-    /// Wildcard rules apply to every registered key.
-    #[test]
-    fn wildcard_rules_apply_to_every_key() {
-        let reg = ValidationRegistry::new("t")
-            .with_any(Stage::Shape, fails("@context"))
-            .with("a", Stage::Domain, passes())
-            .with("b", Stage::Domain, passes());
-        assert!(reg.validate(&"a", &0).is_err());
-        assert!(reg.validate(&"b", &0).is_err());
-    }
-
-    /// Uninstalling a plugin removes its rules and leaves the core ones.
-    #[test]
-    fn unregistering_an_origin_removes_its_rules() {
-        let reg = ValidationRegistry::new("t").with("k", Stage::Shape, passes());
-        reg.register("k", Stage::Shape, fails("plugin"), plugin());
-        assert!(reg.validate(&"k", &0).is_err());
-        assert_eq!(reg.unregister_origin(&plugin()), 1);
-        assert!(reg.validate(&"k", &0).is_ok());
     }
 
     /// Violations become one structured 400 error with a reason per failure.

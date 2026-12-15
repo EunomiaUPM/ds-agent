@@ -15,9 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Process, message, offer and agreement use cases.
+//! Process, message and offer use cases, and the offer policy store.
 
-pub mod agreement;
 pub mod negotiation_message;
 pub mod negotiation_process;
 pub mod offer;
+pub mod policy_store;

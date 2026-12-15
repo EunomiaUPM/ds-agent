@@ -1,0 +1,5 @@
+error: a rule takes no arguments: it returns the Validator to run
+ --> tests/ui/rule_with_arguments.rs:4:11
+  |
+4 | fn domain(n: u32) -> u32 {
+  |           ^^^^^^

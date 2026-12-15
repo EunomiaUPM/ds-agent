@@ -17,8 +17,8 @@
 
 //! The inbound transfer flow: load with the loader, apply with the message's handler.
 
+use common::access::Caller;
 use common::db::ScopedContextTrait;
-use common::dsp_common::DspCaller;
 use common::flow::{FlowCx, FlowTrait};
 use serde_json::Value;
 use std::sync::Arc;
@@ -55,7 +55,7 @@ impl TransferDspFlow {
 #[async_trait::async_trait]
 impl FlowTrait for TransferDspFlow {
     type Key = TransferDSPMessageType;
-    type Caller = DspCaller;
+    type Caller = Caller;
     type Input = TransferDspTyped;
     type Facts = TransferDspDomain;
     type Output = TransferDspOutcome;
@@ -67,7 +67,7 @@ impl FlowTrait for TransferDspFlow {
 
     async fn load(
         &self,
-        cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, Caller>,
         typed: TransferDspTyped,
     ) -> Outcome<TransferDspDomain> {
         self.loader.load(cx.caller, typed).await
@@ -75,7 +75,7 @@ impl FlowTrait for TransferDspFlow {
 
     async fn apply(
         &self,
-        cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, Caller>,
         domain: TransferDspDomain,
         _reply: Option<Value>,
     ) -> Outcome<TransferDspOutcome> {

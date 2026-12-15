@@ -25,19 +25,18 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{middleware, Extension, Json, Router};
-use common::dsp_common::PeerAuth;
+use axum::{Extension, Json, Router};
+use common::access::Access;
 use common::facades::grants_facade::VerifiedPeer;
 use common::flow::FlowError;
 use common::rdf::RdfMessage;
 use common::routes::catalog as routes;
-use common::tck::TckPeer;
 use serde_json::Value;
 use urn::Urn;
-use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 use ymir_core::errors::Errors;
 
 use crate::protocols::dsp::entities::catalog_error::CatalogErrorDto;
+use crate::protocols::dsp::entities::dsp_flow::CatalogDspInput;
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspCatalog;
 use crate::protocols::dsp::setup::context::DspContext;
@@ -52,17 +51,13 @@ impl DspRouter {
         Self { ctx }
     }
 
-    /// Every route behind `PeerAuth`; an unknown peer gets the 401 of the catalog.
+    /// Every route behind the peer doors; an unknown peer gets the 401 of the catalog.
     pub fn router(self) -> Router {
-        let auth = &self.ctx.app.ports.auth;
-        let is_prod = self.ctx.app.config.common().is_prod();
-        let peer_auth = PeerAuth::new(auth.grants.clone(), auth.mates.clone())
-            .tck_mode(TckPeer::enabled_for(is_prod))
-            .rejecting_with(StatusCode::UNAUTHORIZED);
+        let access = Access::catalog(&self.ctx.app.ports.auth);
         Router::new()
             .route(routes::dsp::REQUEST, post(Self::handle_catalog_request))
             .route(routes::dsp::DATASET, get(Self::handle_dataset_request))
-            .layer(middleware::from_fn_with_state(peer_auth, PeerAuth::run))
+            .layer(access)
             .with_state(self)
     }
 
@@ -89,15 +84,9 @@ impl DspRouter {
             Ok(message) => message,
             Err(e) => return Self::failure(e),
         };
-        match state
-            .ctx
-            .catalog
-            .catalog(&peer.participant_id, &message.fields)
+        state
+            .run(&peer, CatalogDspInput::Catalog(message.fields))
             .await
-        {
-            Ok(catalog) => (StatusCode::OK, Json(catalog)).into_response(),
-            Err(e) => Self::failure(e),
-        }
     }
 
     async fn handle_dataset_request(
@@ -111,9 +100,17 @@ impl DspRouter {
                 vec![format!("{id} is not a dataset id")],
             );
         };
-        match state.ctx.catalog.dataset(&peer.participant_id, &id).await {
-            Ok(dataset) => (StatusCode::OK, Json(dataset)).into_response(),
-            Err(e) => Self::failure(e),
+        state.run(&peer, CatalogDspInput::Dataset(id)).await
+    }
+
+    /// Governance never explains itself to a peer: what it denies does not exist (404).
+    async fn run(&self, peer: &VerifiedPeer, input: CatalogDspInput) -> Response {
+        match self.ctx.flow.run(peer, input).await {
+            Ok(answer) => (StatusCode::OK, Json(answer)).into_response(),
+            Err(FlowError::Denied(_)) => {
+                Self::catalog_error(StatusCode::NOT_FOUND, vec!["dataset not found".into()])
+            }
+            Err(error) => Self::rejected(error),
         }
     }
 
@@ -128,7 +125,10 @@ impl DspRouter {
 
     /// A failure as a `CatalogError`: an unknown dataset is a 404, internals stay hidden.
     fn failure(error: Errors) -> Response {
-        let error = FlowError::from(error);
+        Self::rejected(FlowError::from(error))
+    }
+
+    fn rejected(error: FlowError) -> Response {
         let status =
             StatusCode::from_u16(error.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
         Self::catalog_error(status, error.reasons())

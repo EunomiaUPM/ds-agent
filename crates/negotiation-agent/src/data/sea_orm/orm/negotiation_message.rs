@@ -52,8 +52,6 @@ pub struct Model {
 pub enum Relation {
     #[sea_orm(has_many = "super::offer::Entity")]
     Offers,
-    #[sea_orm(has_many = "super::agreement::Entity")]
-    Agreements,
     #[sea_orm(
         belongs_to = "super::negotiation_process::Entity",
         from = "Column::NegotiationAgentProcessId",
@@ -72,12 +70,6 @@ impl Related<super::negotiation_process::Entity> for Entity {
 impl Related<super::offer::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Offers.def()
-    }
-}
-
-impl Related<super::agreement::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::Agreements.def()
     }
 }
 

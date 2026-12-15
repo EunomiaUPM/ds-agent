@@ -1,0 +1,71 @@
+/*
+ * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! The agreement contract over the API of the process that hosts the agreements.
+
+use async_trait::async_trait;
+use chrono::Utc;
+use urn::Urn;
+use ymir_config::types::HostType;
+use ymir_core::client::ClientExt;
+use ymir_core::errors::Outcome;
+use ymir_core::utils::http_client;
+
+use crate::config::types::min_known_config::MinKnownConfig;
+use crate::config::types::traits::MinKnownConfigTrait;
+use crate::facades::agreement::{
+    AgreementFacadeTrait, AgreementState, HeldAgreement, StoredAgreement,
+};
+
+/// Reads agreements from the management API of the negotiation process, which hosts them.
+pub struct AgreementRemoteFacade {
+    agreements_url: String,
+}
+
+impl AgreementRemoteFacade {
+    /// Path segment of the process that mounts the agreements.
+    const SERVICE: &'static str = "negotiation-agent";
+
+    pub fn new(contracts: &MinKnownConfig) -> Self {
+        Self {
+            agreements_url: format!(
+                "{}{}/{}/agreements",
+                contracts.get_host(HostType::Http),
+                contracts.get_api_version(),
+                Self::SERVICE
+            ),
+        }
+    }
+}
+
+#[async_trait]
+impl AgreementFacadeTrait for AgreementRemoteFacade {
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]
+    async fn get_agreement(&self, agreement_id: &Urn) -> Outcome<HeldAgreement> {
+        let url = format!("{}/{agreement_id}", self.agreements_url);
+        let stored: StoredAgreement = http_client().get_json(&url, None).await?;
+        stored.into_held(agreement_id, Utc::now())
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]
+    async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()> {
+        let url = format!("{}/{agreement_id}", self.agreements_url);
+        let body = serde_json::json!({ "state": AgreementState::Fulfilled });
+        let _: serde_json::Value = http_client().put_json(&url, None, &body).await?;
+        Ok(())
+    }
+}

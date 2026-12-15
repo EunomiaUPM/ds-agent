@@ -17,12 +17,24 @@
 
 //! What both transfer flows say about the process and connector a message refers to.
 
-use connector::ConnectorInstanceDto;
+use dataplane_api::entities::TransferProfile;
 
 use crate::entities::transfer_process::TransferProcess;
 
 /// Process property where the direction fixed by the request is kept.
 pub const DIRECTION_PROPERTY: &str = "transferDirection";
+
+/// Process property where the requested format is kept: it picks the data plane.
+pub const FORMAT_PROPERTY: &str = "format";
+
+/// The profile of a stored process, from the format its request asked for.
+pub struct StoredProfile;
+
+impl StoredProfile {
+    pub fn of(process: &TransferProcess) -> Option<TransferProfile> {
+        TransferProfile::of_format(process.properties().get(FORMAT_PROPERTY)?.as_str()?)
+    }
+}
 
 /// Whether the local process for this transfer already exists or must be minted.
 #[derive(Debug)]
@@ -31,10 +43,5 @@ pub enum TransferContextProcessSlot {
     New { consumer_pid: String },
 }
 
-/// The connector backing this transfer: a provider resolves one from the
-/// agreement; a consumer has none.
-#[derive(Debug, Clone)]
-pub enum TransferContextConnectorRole {
-    ConsumerNotHavingConnector,
-    ProviderHavingConnector(Box<ConnectorInstanceDto>),
-}
+/// The connector backing this transfer is part of the dataplane contract.
+pub use dataplane_api::entities::TransferContextConnectorRole;

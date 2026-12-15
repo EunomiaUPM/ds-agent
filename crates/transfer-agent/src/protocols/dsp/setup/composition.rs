@@ -18,15 +18,21 @@
 //! The DSP plane as a module: the DSP, RPC and BFF routes, the auto-start worker, and the TCK
 //! worker in TCK mode.
 
+use common::access::Access;
 use std::sync::{Arc, Mutex};
 
+use crate::protocols::dsp::grpc::dataflow::DataflowCallbackService;
 use crate::protocols::dsp::http::bff::TransferBffRouter;
+use crate::protocols::dsp::http::dataflow::DataflowCallbackRouter;
 use crate::protocols::dsp::http::dsp::DspRouter;
 use crate::protocols::dsp::http::rpc::TransferRpcRouter;
 use crate::protocols::dsp::setup::context::DspContext;
 use crate::setup::context::AppContext;
 use axum::Router;
 use common::dsp_common::paths;
+use policy_api::setup::FrozenExtensions;
+use tonic::service::RoutesBuilder;
+use ymir_core::errors::Outcome;
 use ymir_module_loader::service_module::ServiceModuleTrait;
 use ymir_module_loader::workers::BackgroundWorker;
 
@@ -38,12 +44,12 @@ pub struct DspModule {
 }
 
 impl DspModule {
-    pub fn new(app: Arc<AppContext>) -> Self {
-        let (ctx, workers) = DspContext::build(app);
-        Self {
+    pub fn new(app: Arc<AppContext>, extensions: &FrozenExtensions) -> Outcome<Self> {
+        let (ctx, workers) = DspContext::build(app, extensions)?;
+        Ok(Self {
             ctx,
             workers: Mutex::new(workers),
-        }
+        })
     }
 }
 
@@ -58,16 +64,25 @@ impl ServiceModuleTrait for DspModule {
         let rpc = TransferRpcRouter::new(self.ctx.clone())
             .router()
             .merge(TransferBffRouter::new(self.ctx.clone()).router())
-            .route_layer(axum::middleware::from_fn_with_state(
-                self.ctx.app.oauth_validator.clone(),
-                ymir_oauth::OauthHttpMiddleware::run,
-            ));
+            .route_layer(Access::management(self.ctx.app.oauth_validator.clone()));
         let mut routes = rpc.merge(dsp);
+        if let Some(signals) = self.ctx.app.ports.dataflow_callbacks() {
+            tracing::warn!("data plane callbacks served without caller authentication (D8)");
+            routes =
+                routes.merge(DataflowCallbackRouter::new(self.ctx.app.clone(), signals).router());
+        }
         // The TCK trigger is a test hook without user auth: only served in TCK mode.
         if self.ctx.tck_mode() {
             routes = routes.merge(TransferRpcRouter::new(self.ctx.clone()).tck_router());
         }
         Some((paths::TRANSFERS.to_string(), routes))
+    }
+
+    /// The callbacks of gRPC data planes, when one outside the process is configured.
+    fn grpc(&self, routes: &mut RoutesBuilder) {
+        if let Some(signals) = self.ctx.app.ports.dataflow_callbacks() {
+            routes.add_service(DataflowCallbackService::server(signals));
+        }
     }
 
     fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {

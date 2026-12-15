@@ -85,6 +85,8 @@ tags:
   description: Dataset, distribution and policy published in one call
 - name: Schemas
   description: JSON Schemas hosted for `conformsTo`, versioned and immutable
+- name: Governance
+  description: Who may discover a resource; never published in DSP
 - name: Peer Catalogs
   description: Catalogs of peers, cached from DSP catalog requests
 - name: Catalog Protocol
@@ -121,6 +123,8 @@ tags:
   description: Diagnostic events of dataplane processes
 - name: Dataplane Proxy
   description: HTTP data proxy for pull transfers
+- name: Extensions
+  description: Extension points and the pieces registered in them
 paths:
   /.well-known/dspace-version:
     get:
@@ -6988,6 +6992,73 @@ paths:
           $ref: '#/components/responses/Unauthorized'
       security:
       - bearerAuth: []
+  /api/v1/catalog-agent/governance/{id}:
+    parameters:
+    - $ref: '#/components/parameters/StringPathId'
+    get:
+      tags:
+      - Governance
+      operationId: getGovernancePolicy
+      summary: The governance policy of a resource
+      description: Who may discover the resource and what hangs from it. Never published in DSP.
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GovernancePolicy'
+          description: Policy
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - Governance
+      operationId: putGovernancePolicy
+      summary: Create or replace the governance policy of a resource
+      description: |
+        The body holds the ODRL rules (`permission`, `prohibition`); they are read as a `Set`
+        over the resource, with action `eunomia:discover`. A policy that does not compile is a
+        400 whose reasons start with its `PolicyCode`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GovernancePolicy'
+          description: Stored
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - Governance
+      operationId: deleteGovernancePolicy
+      summary: Remove the governance policy; the resource is open again
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - bearerAuth: []
   /api/v1/catalog-agent/schemas/{id}/versions:
     parameters:
     - $ref: '#/components/parameters/StringPathId'
@@ -10278,6 +10349,66 @@ paths:
             text/plain:
               schema:
                 type: string
+  /api/v1/admin/extensions:
+    get:
+      tags:
+      - Extensions
+      operationId: getExtensions
+      summary: List the registered extensions
+      description: |
+        What the process froze at boot: every checkpoint, rule, operator, left operand and action,
+        with its origin (core or package), plus the packages and the boot findings. Read-only.
+      responses:
+        '200':
+          description: The frozen extension catalogue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionsCatalogue'
+        '401':
+          description: Missing or invalid bearer token
+      security:
+      - bearerAuth: []
+  /api/v1/transfer-agent/admin/extensions:
+    get:
+      tags:
+      - Extensions
+      operationId: getTransferAgentExtensions
+      summary: List the registered extensions (standalone transfer agent)
+      description: |
+        What the process froze at boot: every checkpoint, rule, operator, left operand and action,
+        with its origin (core or package), plus the packages and the boot findings. Read-only.
+      responses:
+        '200':
+          description: The frozen extension catalogue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionsCatalogue'
+        '401':
+          description: Missing or invalid bearer token
+      security:
+      - bearerAuth: []
+  /api/v1/negotiation-agent/admin/extensions:
+    get:
+      tags:
+      - Extensions
+      operationId: getNegotiationAgentExtensions
+      summary: List the registered extensions (standalone negotiation agent)
+      description: |
+        What the process froze at boot: every checkpoint, rule, operator, left operand and action,
+        with its origin (core or package), plus the packages and the boot findings. Read-only.
+      responses:
+        '200':
+          description: The frozen extension catalogue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtensionsCatalogue'
+        '401':
+          description: Missing or invalid bearer token
+      security:
+      - bearerAuth: []
 components:
   headers:
     Content-Disposition:
@@ -13088,6 +13219,88 @@ components:
           type: string
         visibility:
           $ref: '#/components/schemas/Visibility'
+    ExtensionEntry:
+      type: object
+      required:
+      - point
+      - key
+      - origin
+      - modality
+      - description
+      properties:
+        point:
+          type: string
+          description: Extension point, such as `checkpoint`, `checkpoint.rule` or `policy.operator`.
+        key:
+          type: string
+        origin:
+          type: string
+          description: '`core` or `name@version` of the package.'
+        modality:
+          type: string
+          enum:
+          - native
+          - grpc
+          - dps
+        replaces:
+          type: string
+          description: Origin of the entry this one replaces.
+        description:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+          description: What the point says of the piece (accepted kinds, needs, stage...).
+    ExtensionFinding:
+      type: object
+      required:
+      - code
+      - severity
+      - entry
+      - message
+      properties:
+        code:
+          type: string
+          description: Stable code, such as `EXT_DUPLICATE_KEY`.
+        severity:
+          type: string
+          enum:
+          - error
+          - notice
+        entry:
+          type: string
+          description: The entry it is about, as `point[key]`.
+        message:
+          type: string
+    ExtensionPackage:
+      type: object
+      required:
+      - name
+      - version
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+    ExtensionsCatalogue:
+      type: object
+      required:
+      - packages
+      - entries
+      - findings
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionPackage'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionEntry'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtensionFinding'
     Finding:
       type: object
       required:
@@ -13402,6 +13615,26 @@ components:
             examples:
             - request_denied
             - invalid_interaction
+    GovernancePolicy:
+      type: object
+      required:
+      - resourceId
+      - content
+      - version
+      - updatedAt
+      properties:
+        resourceId:
+          type: string
+        content:
+          type: object
+          additionalProperties: true
+          description: The ODRL rules as written.
+        version:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
     GrantKind:
       type: string
       enum:
@@ -15644,6 +15877,48 @@ components:
       - $ref: '#/components/schemas/DspCatalog'
       minItems: 2
       maxItems: 2
+    PolicyCode:
+      type: string
+      description: |
+        Why a policy was refused when saved or compiled, or why a decision denied. A violation
+        carries the number (2000-2099) and starts its message with this name.
+      enum:
+      - POLICY_DENIED
+      - POLICY_UNAVAILABLE
+      - POLICY_UNSUPPORTED
+      - POLICY_MALFORMED
+      - POLICY_TERM_NOT_COVERED
+      - POLICY_OPERATOR_NOT_FOR_TYPE
+      - POLICY_BAD_RIGHT_OPERAND
+      - POLICY_OPERAND_NOT_PLACEABLE
+      - POLICY_TOO_LARGE
+      - POLICY_CONTRADICTION
+      - POLICY_MULTIPLE_VALIDITY
+      - POLICY_EXCEEDS_CONNECTOR_LIMIT
+      - POLICY_TARGET_NOT_ALLOWED
+      - POLICY_TERM_NOT_IN_VOCABULARY
+      - POLICY_REMOTE_IN_DATA_ACCESS
+      - POLICY_PHASE_UNENFORCED
+      x-enum-descriptions:
+        POLICY_DENIED: The decision was Deny; the reasons say which constraint did not hold.
+        POLICY_UNAVAILABLE: The policies of the target could not be loaded or compiled.
+        POLICY_UNSUPPORTED: Outside the admitted ODRL subset (duty, rightOperandReference, inheritFrom...).
+        POLICY_MALFORMED: Not an ODRL policy that can be read.
+        POLICY_TERM_NOT_COVERED: A term this release cannot evaluate.
+        POLICY_OPERATOR_NOT_FOR_TYPE: The operator does not accept the kind of its left operand.
+        POLICY_BAD_RIGHT_OPERAND: The right operand cannot be read as the left operand's kind.
+        POLICY_OPERAND_NOT_PLACEABLE: No phase that decides the action knows the left operand.
+        POLICY_TOO_LARGE: More rules, constraints or nesting than a policy may have.
+        POLICY_CONTRADICTION: A rule whose constraints no value can meet.
+        POLICY_MULTIPLE_VALIDITY: An offer whose permissions open different validity windows.
+        POLICY_EXCEEDS_CONNECTOR_LIMIT: A duration longer than the connector lets an agreement hold.
+        POLICY_TARGET_NOT_ALLOWED: A policy over something it may not govern, such as an offer on a catalog.
+        POLICY_TERM_NOT_IN_VOCABULARY: A term the vocabulary in force (the Hub's, or the core one) does
+          not admit.
+        POLICY_REMOTE_IN_DATA_ACCESS: A left operand measured by a gRPC service in an offer or agreement,
+          which the dataplane decides without network calls.
+        POLICY_PHASE_UNENFORCED: Decided at each data access, over a data plane that does not enforce
+          it.
     PolicyCompositionPreviewDto:
       type: object
       additionalProperties: false

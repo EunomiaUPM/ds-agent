@@ -30,6 +30,8 @@ pub enum FlowError {
     Conflict(Violations),
     /// The target does not exist or the caller may not see it: 404.
     NotFound(String),
+    /// The policy stage refused: 403 with its reasons.
+    Denied(Violations),
     /// A peer this flow called refused or failed: 502, with what the peer answered.
     Peer { status: u16, answer: String },
     /// Anything else: 500, logged, never detailed to the caller.
@@ -37,9 +39,11 @@ pub enum FlowError {
 }
 
 impl FlowError {
-    /// Rule failures are a rejection, unless one reports a stale version.
+    /// Rule failures are a rejection, unless one reports a stale version or a missing target.
     pub fn from_violations(violations: Violations) -> Self {
-        if violations.iter().any(|v| v.code == codes::STALE) {
+        if let Some(missing) = violations.iter().find(|v| v.code == codes::NOT_FOUND) {
+            Self::NotFound(missing.message.to_string())
+        } else if violations.iter().any(|v| v.code == codes::STALE) {
             Self::Conflict(violations)
         } else {
             Self::Rejected(violations)
@@ -50,6 +54,7 @@ impl FlowError {
     pub fn status(&self) -> u16 {
         match self {
             Self::Rejected(_) => 400,
+            Self::Denied(_) => 403,
             Self::NotFound(_) => 404,
             Self::Conflict(_) => 409,
             Self::Peer { .. } => 502,
@@ -60,7 +65,7 @@ impl FlowError {
     /// Reasons safe to send back; internal failures carry none.
     pub fn reasons(&self) -> Vec<String> {
         match self {
-            Self::Rejected(v) | Self::Conflict(v) => v.to_reasons(),
+            Self::Rejected(v) | Self::Conflict(v) | Self::Denied(v) => v.to_reasons(),
             Self::NotFound(reason) => vec![reason.clone()],
             Self::Peer { status, answer } => vec![format!("peer answered {status}: {answer}")],
             Self::Failed(_) => vec!["internal error".to_string()],
@@ -94,6 +99,7 @@ impl Display for FlowError {
         match self {
             Self::Rejected(v) => write!(f, "rejected: {v}"),
             Self::Conflict(v) => write!(f, "conflict: {v}"),
+            Self::Denied(v) => write!(f, "denied: {v}"),
             Self::NotFound(r) => write!(f, "not found: {r}"),
             Self::Peer { status, answer } => write!(f, "peer answered {status}: {answer}"),
             Self::Failed(e) => write!(f, "failed: {}", e.reason()),

@@ -24,20 +24,21 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::flow::{FlowError, FlowRunner};
 use dataplane::{DataplaneSignal, DataplaneSignalReceiver};
 use serde_json::json;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
-use ymir_core::errors::Outcome;
+use urn::Urn;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 use ymir_module_loader::workers::BackgroundWorker;
 
 use crate::entities::commands::EditTransferProcessCommand;
 use crate::entities::protocol::{ProtocolState, StateMetadata, TransferDirection, TransferRole};
 use crate::protocols::dsp::entities::context_common::{
-    DIRECTION_PROPERTY, TransferContextConnectorRole,
+    DIRECTION_PROPERTY, StoredProfile, TransferContextConnectorRole,
 };
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcBody, TransferRpcTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
@@ -46,6 +47,7 @@ use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
 use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
+use crate::services::dataflows::{DataflowService, DataflowServiceTrait};
 use crate::setup::context::AppContext;
 
 /// Releases a `transfer_process_id` from the in-flight deduplication set when dropped.
@@ -72,7 +74,7 @@ pub struct DataplaneSignalWorker {
 
 impl DataplaneSignalWorker {
     /// Default retry delays after the immediate initial attempt.
-    const DEFAULT_RETRY_DELAYS_MS: [u64; 4] = [150, 300, 600, 1200];
+    pub const DEFAULT_RETRY_DELAYS_MS: [u64; 4] = [150, 300, 600, 1200];
 
     pub fn new(
         signals: DataplaneSignalReceiver,
@@ -98,6 +100,34 @@ impl DataplaneSignalWorker {
         app: Arc<AppContext>,
         runner: Arc<FlowRunner<TransferRpcFlow>>,
         signal: DataplaneSignal,
+        retry_delays_ms: &[u64],
+    ) {
+        if let Some(dataflows) = DataflowService::open(app.clone()) {
+            match dataflows.notify(&signal).await {
+                Ok(false) => {}
+                Ok(true) => return,
+                Err(error) => {
+                    tracing::warn!(%error, "signal not checked against other control planes' flows");
+                }
+            }
+        }
+        if let DataplaneSignal::Prepared { .. } | DataplaneSignal::Started { .. } = &signal {
+            // Only asynchronous data planes send these; what they unblock comes with them (DP2).
+            tracing::info!(process_id = %signal.transfer_process_id(), ?signal, "data plane ready");
+            return;
+        }
+        Self::settle_transfer(app.clone(), runner, &signal, retry_delays_ms).await;
+        // After the completion: its flow still needs the agreement to hold.
+        if let DataplaneSignal::UsesExhausted { agreement_id, .. } = &signal {
+            Self::fulfill_agreement(&app, agreement_id).await;
+        }
+    }
+
+    /// Completes or terminates the transfer over DSP, locally when the peer stays unreachable.
+    async fn settle_transfer(
+        app: Arc<AppContext>,
+        runner: Arc<FlowRunner<TransferRpcFlow>>,
+        signal: &DataplaneSignal,
         retry_delays_ms: &[u64],
     ) {
         let persistence = TransferDspPersistence::new(app.clone());
@@ -128,8 +158,10 @@ impl DataplaneSignalWorker {
                     return;
                 }
                 Ok(Some(state))
-                    if matches!(signal, DataplaneSignal::Completed { .. })
-                        && state != TransferDSPState::STARTED =>
+                    if matches!(
+                        signal,
+                        DataplaneSignal::Completed { .. } | DataplaneSignal::UsesExhausted { .. }
+                    ) && state != TransferDSPState::STARTED =>
                 {
                     tracing::warn!(
                         process_id = %pid_str,
@@ -148,7 +180,7 @@ impl DataplaneSignalWorker {
                 }
             }
 
-            match Self::dispatch_outbound(&runner, &signal).await {
+            match Self::dispatch_outbound(&runner, signal).await {
                 Ok(()) => {
                     tracing::info!(
                         process_id = %pid_str,
@@ -173,11 +205,23 @@ impl DataplaneSignalWorker {
         // the dataplane so neither STARTED state nor ingress/subscriptions/secrets leak.
         match signal {
             DataplaneSignal::Failed { code, reason, .. } => {
-                Self::force_local_termination(&app, &persistence, &pid_str, &code, &reason).await;
+                Self::force_local_termination(&app, &persistence, &pid_str, code, reason).await;
             }
-            DataplaneSignal::Completed { .. } => {
+            DataplaneSignal::Completed { .. } | DataplaneSignal::UsesExhausted { .. } => {
                 Self::force_local_completion(&app, &persistence, &pid_str).await;
             }
+            DataplaneSignal::Prepared { .. } | DataplaneSignal::Started { .. } => {}
+        }
+    }
+
+    /// The agreement's uses ran out: it is fulfilled, whatever happens to the transfer.
+    async fn fulfill_agreement(app: &AppContext, agreement_id: &str) {
+        let result = match Urn::from_str(agreement_id) {
+            Ok(id) => app.ports.agreements.fulfill_agreement(&id).await,
+            Err(_) => Err(Errors::parse(format!("{agreement_id} is not a URN"))),
+        };
+        if let Err(err) = result {
+            tracing::warn!(agreement = %agreement_id, error = %err, "agreement not fulfilled");
         }
     }
 
@@ -199,6 +243,10 @@ impl DataplaneSignalWorker {
         let (message, body) = match signal {
             DataplaneSignal::Completed {
                 transfer_process_id,
+            }
+            | DataplaneSignal::UsesExhausted {
+                transfer_process_id,
+                ..
             } => (
                 TransferDSPMessageType::TransferCompletionMessage,
                 TransferRpcBody {
@@ -219,10 +267,11 @@ impl DataplaneSignalWorker {
                     ..TransferRpcBody::default()
                 },
             ),
+            DataplaneSignal::Prepared { .. } | DataplaneSignal::Started { .. } => return Ok(()),
         };
         let command = TransferRpcTyped::from_body(&message, &body).await?;
         runner
-            .run(&DspCaller::User(UserInfo::system()), command)
+            .run(&Caller::User(UserInfo::system()), command)
             .await?;
         Ok(())
     }
@@ -313,6 +362,17 @@ impl DataplaneSignalWorker {
             resolved_data_address: None,
             data_address: None,
             is_restart: false,
+            profile: StoredProfile::of(&process),
+            agreement_id: process
+                .correlation()
+                .agreement_id
+                .as_ref()
+                .map(Urn::to_string),
+            counter_party_id: process
+                .correlation()
+                .peer_participant_id
+                .as_ref()
+                .map(|p| p.to_string()),
             reason: Some(format!("Forced local termination [code={code}]: {reason}")),
         };
         let _ = app
@@ -414,6 +474,17 @@ impl DataplaneSignalWorker {
             resolved_data_address: None,
             data_address: None,
             is_restart: false,
+            profile: StoredProfile::of(&process),
+            agreement_id: process
+                .correlation()
+                .agreement_id
+                .as_ref()
+                .map(Urn::to_string),
+            counter_party_id: process
+                .correlation()
+                .peer_participant_id
+                .as_ref()
+                .map(|p| p.to_string()),
             reason: Some(reason.to_string()),
         };
         let _ = app.ports.dataplane.on_transfer_completion_pre(&hooks).await;

@@ -20,10 +20,9 @@
 #[path = "../support/mod.rs"]
 mod support;
 
-mod agreements;
 mod dsp_persistence;
 mod negotiation_messages;
 mod negotiation_processes;
 mod offers;
-mod public_refs;
+mod policy_store;
 mod tck_scenarios;

@@ -18,6 +18,7 @@
 //! Dataplane as a composable module, registered by the transfer agent: control API under
 //! `{api}/transfer-agent/dataplane` and the data proxy.
 
+use common::access::Access;
 use std::sync::Arc;
 
 use axum::Router;
@@ -36,7 +37,7 @@ use crate::engine::dataplane_manager::dataplane_proxy::HTTP_LISTENER_PATH;
 use crate::http::dataplane_info::DataPlaneProcessesRouter;
 use crate::http::dataplane_transfer_logs::DataplaneTransferLogsRouter;
 use crate::http::transfer_events::TransferEventsRouter;
-use crate::proxy::HttpDataProxy;
+use crate::proxy::{HttpDataProxy, UsageSnapshotWorker};
 use crate::relay::KafkaRecoveryWorker;
 use crate::setup::context::AppContext;
 use crate::setup::ports::DataplanePorts;
@@ -78,6 +79,16 @@ impl DataplaneModule {
         self.ctx.manager.clone()
     }
 
+    /// The dataplane's processes, for the agent that hosts it.
+    pub fn transfers(&self) -> Arc<dyn crate::DataplaneTransferServiceTrait> {
+        self.ctx.transfer_svc.clone()
+    }
+
+    /// The PEP of data access; none when composed without policies.
+    pub fn gate(&self) -> Option<Arc<crate::proxy::DataAccessGate>> {
+        self.ctx.gate.clone()
+    }
+
     /// Guard consulted by the connector service before deleting a connector instance.
     pub fn active_transfer_guard(&self) -> Arc<dyn connector::ActiveTransferGuard> {
         Arc::new(DataplaneActiveTransferGuard {
@@ -110,10 +121,7 @@ impl DataplaneModule {
                 routes::transfer_events::PREFIX,
                 events_router.events_sub_router(),
             )
-            .route_layer(axum::middleware::from_fn_with_state(
-                ctx.oauth_validator.clone(),
-                ymir_oauth::OauthHttpMiddleware::run,
-            ))
+            .route_layer(Access::management(ctx.oauth_validator.clone()))
     }
 
     /// Data proxy with keystore-backed lookup and security policy from config.
@@ -128,6 +136,7 @@ impl DataplaneModule {
             .with_tracker(ctx.tracker.clone())
             .with_events(ctx.events.clone())
             .with_audit_sender(ctx.audit_tx.clone())
+            .with_gate(ctx.gate.clone())
             .router()
     }
 }
@@ -163,6 +172,9 @@ impl ServiceModuleTrait for DataplaneModule {
             ))];
         if let Some(audit) = self.ctx.take_audit_worker() {
             workers.push(Box::new(audit));
+        }
+        if let Some(gate) = &self.ctx.gate {
+            workers.push(Box::new(UsageSnapshotWorker::new(gate.usage().clone())));
         }
         workers
     }

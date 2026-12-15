@@ -42,6 +42,14 @@ pub(crate) struct Negotiated {
 
 /// Provider publishes a dataset with a distribution and a usage policy on its main catalog.
 pub(crate) async fn publish_offer(provider: &Participant) -> PublishedOffer {
+    publish_offer_with(provider, json!({"action": "use", "constraint": []})).await
+}
+
+/// Like `publish_offer`, with `permission` as the offer's only permission.
+pub(crate) async fn publish_offer_with(
+    provider: &Participant,
+    permission: Value,
+) -> PublishedOffer {
     let catalog = provider.get("/api/v1/catalog-agent/catalogs/main").await;
     let service = provider
         .get("/api/v1/catalog-agent/data-services/main")
@@ -77,7 +85,7 @@ pub(crate) async fn publish_offer(provider: &Participant) -> PublishedOffer {
                 "odrlOffer": {
                     "@context": ODRL_CONTEXT_URL,
                     "@type": "Offer",
-                    "permission": [{"action": "use", "constraint": []}]
+                    "permission": [permission]
                 },
                 "entityId": dataset["@id"],
                 "entityType": "Dataset",
@@ -92,8 +100,8 @@ pub(crate) async fn publish_offer(provider: &Participant) -> PublishedOffer {
     }
 }
 
-fn offer(policy_id: &Value, target: &Value, action: &str) -> Value {
-    json!({"@id": policy_id, "target": target, "@type": "Offer", "permission": [{"action": action}]})
+fn offer(policy_id: &Value, target: &Value, permission: &Value) -> Value {
+    json!({"@id": policy_id, "target": target, "@type": "Offer", "permission": [permission]})
 }
 
 /// What a participant's RPC answers about its own process.
@@ -140,8 +148,13 @@ fn rpc(kind: &str, members: Value) -> Value {
 
 /// Walks the consumer's request to FINALIZED, checking each step's state on the way.
 pub(crate) async fn negotiate_to_finalized(ds: &Dataspace) -> Negotiated {
+    negotiate_to_finalized_with(ds, json!({"action": "use"})).await
+}
+
+/// Like `negotiate_to_finalized`, agreeing on `permission` instead of a bare `use`.
+pub(crate) async fn negotiate_to_finalized_with(ds: &Dataspace, permission: Value) -> Negotiated {
     let (provider, consumer) = (&ds.provider, &ds.consumer);
-    let published = publish_offer(provider).await;
+    let published = publish_offer_with(provider, permission.clone()).await;
 
     let catalog = consumer
         .post(
@@ -172,7 +185,7 @@ pub(crate) async fn negotiate_to_finalized(ds: &Dataspace) -> Negotiated {
                     "associatedAgentPeer": PROVIDER_DID,
                     "providerAddress": provider_dsp,
                     "callbackAddress": callback,
-                    "offer": offer(policy_id, target, "use"),
+                    "offer": offer(policy_id, target, &permission),
                 }),
             ),
         )
@@ -190,7 +203,7 @@ pub(crate) async fn negotiate_to_finalized(ds: &Dataspace) -> Negotiated {
     let with_offer = |kind: &str, id: &Value| {
         rpc(
             kind,
-            json!({"@id": id, "offer": offer(policy_id, target, "use")}),
+            json!({"@id": id, "offer": offer(policy_id, target, &permission)}),
         )
     };
     let with_id = |kind: &str, id: &Value| rpc(kind, json!({"@id": id}));

@@ -17,9 +17,11 @@
 
 //! The provider side over the closures, the DSP adapter and the projection cache.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_oauth::OwnerScope;
@@ -28,7 +30,6 @@ use crate::cache::ProjectionKey;
 use crate::entities::resource_kind::ResourceKind;
 use crate::profiles::dsp::DspProfileAdapter;
 use crate::profiles::ProfileAdapterTrait;
-use crate::protocols::dsp::entities::protocol_fields::CatalogProtocolFields;
 use crate::protocols::dsp::services::dsp_catalog::DspCatalogServiceTrait;
 use crate::setup::context::AppContext;
 
@@ -49,8 +50,16 @@ impl DspCatalogService {
             .ok_or_else(|| Errors::crazy("the DSP profile is not registered"))
     }
 
-    /// Every peer reads the same: what the connector publishes.
-    const READER: &'static str = "published";
+    /// Peers that governance hides the same resources from read the same projection.
+    fn reader(hidden: &HashSet<String>) -> String {
+        if hidden.is_empty() {
+            return "published".into();
+        }
+        let mut ids: Vec<&String> = hidden.iter().collect();
+        ids.sort();
+        let digest = Sha256::digest(serde_json::to_vec(&ids).unwrap_or_default());
+        format!("hidden:{}", &hex::encode(digest)[..16])
+    }
 
     fn not_found(id: &Urn) -> Errors {
         Errors::missing_resource(id.to_string(), "dataset not found")
@@ -59,36 +68,44 @@ impl DspCatalogService {
 
 #[async_trait::async_trait]
 impl DspCatalogServiceTrait for DspCatalogService {
-    #[tracing::instrument(level = "info", skip_all, err, fields(peer = %peer))]
-    async fn catalog(&self, peer: &str, _request: &CatalogProtocolFields) -> Outcome<Value> {
+    #[tracing::instrument(level = "info", skip_all, err)]
+    async fn catalog(&self, hidden: &HashSet<String>) -> Outcome<Value> {
         let adapter = self.adapter()?;
+        let reader = Self::reader(hidden);
         let (generation, cached) = self
             .ctx
             .cache
-            .get_versioned_projection(adapter.key(), "main", Self::READER)
+            .get_versioned_projection(adapter.key(), "main", &reader)
             .await;
         if let Some(cached) = cached {
             return Ok(cached);
         }
-        let key = ProjectionKey::of(adapter.key(), "main", Self::READER, generation);
+        let key = ProjectionKey::of(adapter.key(), "main", &reader, generation);
         let (main, set) = self.ctx.closures().main_catalog(&OwnerScope::All).await?;
-        let catalog = adapter.project(&set.published(), &main)?;
+        if hidden.contains(&main.id().to_string()) {
+            return Err(Errors::missing_resource(
+                main.id().to_string(),
+                "catalog not found",
+            ));
+        }
+        let catalog = adapter.project(&set.published().without(hidden), &main)?;
         self.ctx.cache.put_projection(&key, &catalog).await;
         Ok(catalog)
     }
 
-    #[tracing::instrument(level = "info", skip_all, err, fields(peer = %peer))]
-    async fn dataset(&self, peer: &str, id: &Urn) -> Outcome<Value> {
+    #[tracing::instrument(level = "info", skip_all, err)]
+    async fn dataset(&self, id: &Urn, hidden: &HashSet<String>) -> Outcome<Value> {
         let adapter = self.adapter()?;
+        let reader = Self::reader(hidden);
         let (generation, cached) = self
             .ctx
             .cache
-            .get_versioned_projection(adapter.key(), id.as_ref(), Self::READER)
+            .get_versioned_projection(adapter.key(), id.as_ref(), &reader)
             .await;
         if let Some(cached) = cached {
             return Ok(cached);
         }
-        let key = ProjectionKey::of(adapter.key(), id.as_ref(), Self::READER, generation);
+        let key = ProjectionKey::of(adapter.key(), id.as_ref(), &reader, generation);
         let (root, set) = self
             .ctx
             .closures()
@@ -98,7 +115,7 @@ impl DspCatalogServiceTrait for DspCatalogService {
             .ok_or_else(|| Self::not_found(id))?;
         // A draft dataset or one under a draft catalog is hidden as 404.
         let set = set.shared_from(&root).ok_or_else(|| Self::not_found(id))?;
-        let dataset = adapter.project(&set, &root)?;
+        let dataset = adapter.project(&set.without(hidden), &root)?;
         self.ctx.cache.put_projection(&key, &dataset).await;
         Ok(dataset)
     }

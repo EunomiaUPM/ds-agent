@@ -28,8 +28,8 @@
 //! and retries, one task per scenario.
 //!
 //! In TCK mode the TCK is a peer like any other, but it calls itself `TCK_PARTICIPANT` and
-//! cannot hold a GNAP grant: [`TckPeer`] accepts that id as its token on the DSP routes
-//! (`PeerAuth`) and presents it when calling the TCK (`obtain_peer_token`).
+//! cannot hold a GNAP grant: the composition wraps the grants with
+//! [`crate::access::TckGrants`], which accepts that id as its token and presents it to the TCK.
 //!
 //! ## 1. The script table
 //!

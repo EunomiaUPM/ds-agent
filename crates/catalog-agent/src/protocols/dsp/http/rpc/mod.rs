@@ -17,6 +17,7 @@
 
 //! The catalog RPC (internal: users): eunomia bodies in, `RpcCatalogResult` out.
 
+use common::access::Access;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -28,7 +29,6 @@ use common::rdf::RdfMessage;
 use common::routes::catalog as routes;
 use serde_json::Value;
 use ymir_core::types::oauth::UserInfo;
-use ymir_oauth::OauthHttpMiddleware;
 
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_rpc::EunomiaCatalog;
@@ -56,10 +56,7 @@ impl RpcRouter {
                 routes::rpc::SETUP_DATASET_REQUEST,
                 post(Self::handle_dataset_request),
             )
-            .route_layer(axum::middleware::from_fn_with_state(
-                validator,
-                OauthHttpMiddleware::run,
-            ))
+            .route_layer(Access::management(validator))
             .with_state(self)
     }
 

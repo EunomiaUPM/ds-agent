@@ -21,14 +21,16 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
+use crate::support::extensions::TestExtensions;
 use axum::extract::Request;
 use axum::routing::post;
 use axum::{Json, Router};
 use chrono::Utc;
+use common::dsp_common::DspActor;
 use common::dsp_common::odrl::OdrlAgreement;
+use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use common::facades::grants_facade::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
-use common::facades::negotiation::MockNegotiationFacadeTrait;
 use common::test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::{DataplaneSignal, DataplaneSignalSender};
@@ -77,12 +79,16 @@ fn sample_urn(suffix: u32) -> Urn {
     .unwrap()
 }
 
-fn sample_agreement(id: Urn) -> OdrlAgreement {
-    OdrlAgreement {
-        id,
-        assigner: "did:example:provider".into(),
-        assignee: "did:example:consumer".into(),
-        ..Default::default()
+fn sample_agreement(id: Urn) -> HeldAgreement {
+    HeldAgreement {
+        odrl: OdrlAgreement {
+            id,
+            assigner: "did:example:provider".into(),
+            assignee: "did:example:consumer".into(),
+            ..Default::default()
+        },
+        signed_at: None,
+        valid_until: None,
     }
 }
 
@@ -209,7 +215,7 @@ async fn completed_signal_dispatches_transfer_completion_message_and_completes_p
         .times(1)
         .returning(move |_, _| Ok(dummy_message_view(p_for_msg.clone())));
 
-    let mut negotiation = MockNegotiationFacadeTrait::new();
+    let mut negotiation = MockAgreementFacadeTrait::new();
     let agr = sample_agreement(agreement_urn);
     negotiation
         .expect_get_agreement()
@@ -248,7 +254,7 @@ async fn completed_signal_dispatches_transfer_completion_message_and_completes_p
         .dataplane(dataplane)
         .build();
 
-    let (dsp, _) = DspContext::build(ctx.clone());
+    let (dsp, _) = DspContext::build(ctx.clone(), &TestExtensions::frozen()).unwrap();
     let worker = Box::new(
         DataplaneSignalWorker::new(signal_rx, ctx, dsp.outbound.clone()).with_retry_delays(vec![5]),
     );
@@ -299,7 +305,7 @@ async fn completed_signal_is_ignored_when_process_already_terminal() {
         .returning(move |_, _| Ok(Some(already_completed.clone())));
 
     let ctx = TestContext::new().process_repo(proc_repo).build();
-    let (dsp, _) = DspContext::build(ctx.clone());
+    let (dsp, _) = DspContext::build(ctx.clone(), &TestExtensions::frozen()).unwrap();
 
     DataplaneSignalWorker::process_signal(
         ctx,
@@ -310,6 +316,27 @@ async fn completed_signal_is_ignored_when_process_already_terminal() {
         &[1],
     )
     .await;
+}
+
+/// Prepared and Started from an asynchronous data plane touch neither the process nor the peer.
+#[tokio::test]
+async fn prepared_and_started_leave_the_process_alone() {
+    let ctx = TestContext::new().build();
+    let (dsp, _) = DspContext::build(ctx.clone(), &TestExtensions::frozen()).unwrap();
+
+    for signal in [
+        DataplaneSignal::Prepared {
+            transfer_process_id: sample_urn(3),
+            address: None,
+        },
+        DataplaneSignal::Started {
+            transfer_process_id: sample_urn(3),
+            address: None,
+        },
+    ] {
+        DataplaneSignalWorker::process_signal(ctx.clone(), dsp.outbound.clone(), signal, &[1])
+            .await;
+    }
 }
 
 #[tokio::test]
@@ -329,7 +356,7 @@ async fn failed_signal_forces_local_termination_and_dataplane_cleanup_when_peer_
         .expect_get_transfer_process_by_id()
         .returning(move |_, _| Ok(Some(started_clone.clone())));
 
-    let mut negotiation = MockNegotiationFacadeTrait::new();
+    let mut negotiation = MockAgreementFacadeTrait::new();
     let agr = sample_agreement(agreement_urn.clone());
     negotiation
         .expect_get_agreement()
@@ -386,7 +413,7 @@ async fn failed_signal_forces_local_termination_and_dataplane_cleanup_when_peer_
         .processes(proc_svc)
         .dataplane(dataplane)
         .build();
-    let (dsp, _) = DspContext::build(ctx.clone());
+    let (dsp, _) = DspContext::build(ctx.clone(), &TestExtensions::frozen()).unwrap();
 
     DataplaneSignalWorker::process_signal(
         ctx,
@@ -490,6 +517,10 @@ async fn request_handler_deletes_orphan_process_when_dataplane_init_fails() {
         connector_instance: TransferContextConnectorRole::ConsumerNotHavingConnector,
         transfer_direction: TransferDirection::Pull,
         is_restart: false,
+        access_enforced: true,
+        actor: DspActor::Peer {
+            participant_id: "did:example:consumer".into(),
+        },
     };
 
     let err = RequestHandler::handle(&ctx, &persistence, domain)
@@ -516,7 +547,7 @@ async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_pee
         .expect_get_transfer_process_by_id()
         .returning(move |_, _| Ok(Some(started_clone.clone())));
 
-    let mut negotiation = MockNegotiationFacadeTrait::new();
+    let mut negotiation = MockAgreementFacadeTrait::new();
     let agr = sample_agreement(agreement_urn.clone());
     negotiation
         .expect_get_agreement()
@@ -570,7 +601,7 @@ async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_pee
         .processes(proc_svc)
         .dataplane(dataplane)
         .build();
-    let (dsp, _) = DspContext::build(ctx.clone());
+    let (dsp, _) = DspContext::build(ctx.clone(), &TestExtensions::frozen()).unwrap();
 
     DataplaneSignalWorker::process_signal(
         ctx,
@@ -587,7 +618,7 @@ async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_pee
 /// terminates the initialized dataplane so no orphan ingress or runtime secret leaks.
 #[tokio::test]
 async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
-    use common::dsp_common::DspCaller;
+    use common::access::Caller;
     use transfer_agent::protocols::dsp::entities::context_rpc::{
         TransferRpcBody, TransferRpcTyped,
     };
@@ -596,7 +627,7 @@ async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
     let agreement_urn = sample_urn(99);
     let agr = sample_agreement(agreement_urn.clone());
 
-    let mut negotiation = MockNegotiationFacadeTrait::new();
+    let mut negotiation = MockAgreementFacadeTrait::new();
     negotiation
         .expect_get_agreement()
         .returning(move |_| Ok(agr.clone()));
@@ -640,7 +671,7 @@ async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
         .grants(grants)
         .dataplane(dataplane)
         .build();
-    let (dsp, _) = DspContext::build(ctx);
+    let (dsp, _) = DspContext::build(ctx, &TestExtensions::frozen()).unwrap();
 
     let body = TransferRpcBody {
         associated_agent_peer: Some("did:example:provider".into()),
@@ -659,7 +690,7 @@ async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
         .await
         .unwrap();
 
-    let caller = DspCaller::User(TestUsers::root());
+    let caller = Caller::User(TestUsers::root());
     let err = dsp
         .outbound
         .run(&caller, typed)

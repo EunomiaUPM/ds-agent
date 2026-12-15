@@ -19,19 +19,21 @@
 //! handlers over an in-memory process store, with the agreement, connector and dataplane mocked.
 
 use crate::support::context::TestContext;
+use crate::support::extensions::TestExtensions;
 use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
 use chrono::Utc;
-use common::dsp_common::odrl::OdrlAgreement;
+use common::dsp_common::odrl::{OdrlAgreement, OdrlPermission};
+use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use common::facades::catalog::{CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
-use common::facades::negotiation::MockNegotiationFacadeTrait;
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle, TemplateVecString,
 };
+use dataplane_api::entities::TransferProfile;
 use http::StatusCode;
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -60,7 +62,7 @@ use ymir_core::types::participants::Visibility;
 
 const CONSUMER_PID: &str = "urn:uuid:32541fe6-c580-409e-85a8-8a9a32fbe833";
 
-const REQUEST_BODY: &str = r#"{
+pub(crate) const REQUEST_BODY: &str = r#"{
         "@context": ["https://w3id.org/dspace/2025/1/context.jsonld"],
         "@type": "TransferRequestMessage",
         "consumerPid": "urn:uuid:32541fe6-c580-409e-85a8-8a9a32fbe833",
@@ -77,14 +79,14 @@ fn peer(id: &str) -> VerifiedPeer {
     }
 }
 
-type Store = Arc<Mutex<Vec<TransferProcess>>>;
+pub(crate) type Store = Arc<Mutex<Vec<TransferProcess>>>;
 
 /// Processes the fake repo and service share, so a write is visible to the next read.
-fn store() -> Store {
+pub(crate) fn store() -> Store {
     Arc::new(Mutex::new(Vec::new()))
 }
 
-fn find_by_pid(store: &Store, pid: &str) -> Option<TransferProcess> {
+pub(crate) fn find_by_pid(store: &Store, pid: &str) -> Option<TransferProcess> {
     store
         .lock()
         .unwrap()
@@ -213,7 +215,21 @@ fn connector() -> ConnectorInstanceDto {
 
 /// The agent context on `store`, whose auth facade accepts every token as `as_peer`, or
 /// rejects them all; no peer is a known mate.
-fn context(store: &Store, as_peer: Option<&str>) -> Arc<AppContext> {
+/// `use` without constraints, as the TCK agrees.
+pub(crate) fn bare_use() -> Vec<OdrlPermission> {
+    vec![OdrlPermission {
+        action: "use".into(),
+        constraint: None,
+        duty: None,
+    }]
+}
+
+fn context(
+    store: &Store,
+    as_peer: Option<&str>,
+    permission: Vec<OdrlPermission>,
+    unenforced: &[TransferProfile],
+) -> Arc<AppContext> {
     let mut catalog = MockCatalogFacadeTrait::new();
     catalog.expect_get_dataset().returning(|id| {
         Ok(CatalogDataset {
@@ -237,13 +253,18 @@ fn context(store: &Store, as_peer: Option<&str>) -> Arc<AppContext> {
     connectors
         .expect_get_instance_by_distribution()
         .returning(|_| Ok(Some(connector())));
-    let mut negotiation = MockNegotiationFacadeTrait::new();
-    negotiation.expect_get_agreement().returning(|id| {
-        Ok(OdrlAgreement {
-            id: id.clone(),
-            assigner: "did:example:provider".into(),
-            assignee: "did:example:consumer".into(),
-            ..Default::default()
+    let mut negotiation = MockAgreementFacadeTrait::new();
+    negotiation.expect_get_agreement().returning(move |id| {
+        Ok(HeldAgreement {
+            odrl: OdrlAgreement {
+                id: id.clone(),
+                assigner: "did:example:provider".into(),
+                assignee: "did:example:consumer".into(),
+                permission: Some(permission.clone()),
+                ..Default::default()
+            },
+            signed_at: None,
+            valid_until: None,
         })
     });
     let mut grants = MockGrantsFacadeTrait::new();
@@ -264,6 +285,7 @@ fn context(store: &Store, as_peer: Option<&str>) -> Arc<AppContext> {
         .expect_get_mate_by_id()
         .returning(|_, id| Err(Errors::missing_resource(id, "not a mate")));
     TestContext::new()
+        .unenforced(unenforced)
         .process_repo(repo(store))
         .processes(processes(store))
         .messages(messages())
@@ -277,7 +299,28 @@ fn context(store: &Store, as_peer: Option<&str>) -> Arc<AppContext> {
 }
 
 fn router_as(store: &Store, as_peer: Option<&str>) -> Router {
-    let (ctx, _) = DspContext::build(context(store, as_peer));
+    router_under(store, as_peer, bare_use())
+}
+
+/// The DSP routes of a provider whose agreements grant `permission`.
+pub(crate) fn router_under(
+    store: &Store,
+    as_peer: Option<&str>,
+    permission: Vec<OdrlPermission>,
+) -> Router {
+    router_over(store, as_peer, permission, &[])
+}
+
+/// Like `router_under`, over data planes that leave `unenforced` profiles undecided at access.
+pub(crate) fn router_over(
+    store: &Store,
+    as_peer: Option<&str>,
+    permission: Vec<OdrlPermission>,
+    unenforced: &[TransferProfile],
+) -> Router {
+    let extensions = TestExtensions::frozen();
+    let app = context(store, as_peer, permission, unenforced);
+    let (ctx, _) = DspContext::build(app, &extensions).unwrap();
     DspRouter::new(ctx).router()
 }
 
@@ -285,7 +328,7 @@ fn router(authorized: bool) -> Router {
     router_as(&store(), authorized.then_some("did:example:consumer"))
 }
 
-fn post(uri: &str, body: &str, token: Option<&str>) -> Request {
+pub(crate) fn post(uri: &str, body: &str, token: Option<&str>) -> Request {
     let mut builder = Request::builder()
         .method("POST")
         .uri(uri)
@@ -320,7 +363,7 @@ fn termination(provider_pid: &str) -> String {
     )
 }
 
-async fn body_json(response: Response) -> serde_json::Value {
+pub(crate) async fn body_json(response: Response) -> serde_json::Value {
     let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
         .await
         .unwrap();

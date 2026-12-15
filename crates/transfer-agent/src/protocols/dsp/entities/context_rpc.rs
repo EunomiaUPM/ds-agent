@@ -18,11 +18,15 @@
 //! An outbound transfer message stage by stage: the eunomia RPC body as sent (raw), expanded
 //! (RDF) and read (typed), then everything resolved to send it (domain), and what it produced.
 
+use crate::protocols::dsp::entities::context_common::StoredProfile;
 use axum::extract::Request;
+use dataplane_api::entities::TransferProfile;
 use std::str::FromStr;
 
+use common::dsp_common::DspActor;
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
+use common::flow::{OwnedProcess, OwnedProcessTrait};
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -172,6 +176,18 @@ pub struct TransferRpcDomain {
     pub target_url: String,
     pub outgoing: RdfMessage<DspTransfer>,
     pub is_restart: bool,
+    /// Who sends it, for the ownership rule.
+    pub actor: DspActor,
+}
+
+impl OwnedProcessTrait for TransferRpcDomain {
+    fn ownership(&self) -> Option<OwnedProcess<'_>> {
+        self.process.as_ref().map(|p| OwnedProcess {
+            actor: &self.actor,
+            owner: p.owner().clone(),
+            counterparty: &self.peer_id,
+        })
+    }
 }
 
 impl TransferRpcDomain {
@@ -183,12 +199,27 @@ impl TransferRpcDomain {
 
     /// What the dataplane hooks need; `data_address` is the one this side hands the peer.
     pub fn hooks(&self, data_address: Option<DataAddress>) -> DataplaneHookContext {
+        let profile = match &self.process {
+            Some(process) => StoredProfile::of(process),
+            None => self
+                .typed
+                .body
+                .format
+                .as_deref()
+                .and_then(TransferProfile::of_format),
+        };
+        let facts = HookFacts {
+            role: self.role,
+            transfer_direction: self.transfer_direction,
+            profile,
+            agreement_id: Some(self.agreement.id.to_string()),
+            counter_party_id: Some(self.peer_id.clone()),
+        };
         Self::hook_context(
             &self.typed,
             &self.process_id,
             &self.owner,
-            self.role,
-            self.transfer_direction,
+            facts,
             self.is_restart,
             data_address,
         )
@@ -199,13 +230,11 @@ impl TransferRpcDomain {
         typed: &TransferRpcTyped,
         process_id: &Urn,
         owner: &Owner,
-        role: TransferRole,
-        transfer_direction: TransferDirection,
+        facts: HookFacts,
         is_restart: bool,
         data_address: Option<DataAddress>,
     ) -> DataplaneHookContext {
-        let reason = DataplaneHookContext::format_message_reason(
-            &typed.message,
+        let reason = typed.message.dataplane_reason(
             "local RPC",
             typed.body.code.as_deref(),
             typed.body.reason.as_deref().unwrap_or(&[]),
@@ -214,15 +243,27 @@ impl TransferRpcDomain {
         DataplaneHookContext {
             process_id: process_id.clone(),
             owner: owner.clone(),
-            role,
-            transfer_direction,
+            role: facts.role,
+            transfer_direction: facts.transfer_direction,
             connector_instance: TransferContextConnectorRole::ConsumerNotHavingConnector,
             resolved_data_address: data_address.clone(),
             data_address,
             is_restart,
+            profile: facts.profile,
+            agreement_id: facts.agreement_id,
+            counter_party_id: facts.counter_party_id,
             reason,
         }
     }
+}
+
+/// What the hooks are told about the transfer besides the message.
+pub struct HookFacts {
+    pub role: TransferRole,
+    pub transfer_direction: TransferDirection,
+    pub profile: Option<TransferProfile>,
+    pub agreement_id: Option<String>,
+    pub counter_party_id: Option<String>,
 }
 
 /// What sending produced: what was asked, the peer's answer, the process as it stands, and the

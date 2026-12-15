@@ -35,7 +35,7 @@ use crate::entities::protocol::{
     CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata, TransferRole,
 };
 use crate::entities::transfer_message::Direction;
-use crate::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;
+use crate::protocols::dsp::entities::context_common::{DIRECTION_PROPERTY, FORMAT_PROPERTY};
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcDomain, TransferRpcOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::entities::state_change::TransferMessageRecord;
@@ -121,7 +121,10 @@ impl RequestHandler {
                 (CONSUMER_PID_KEY.to_string(), consumer_pid),
                 (PROVIDER_PID_KEY.to_string(), provider_pid),
             ])),
-            properties: Some(json!({ DIRECTION_PROPERTY: domain.transfer_direction })),
+            properties: Some(json!({
+                DIRECTION_PROPERTY: domain.transfer_direction,
+                FORMAT_PROPERTY: body.format,
+            })),
         })
     }
 }

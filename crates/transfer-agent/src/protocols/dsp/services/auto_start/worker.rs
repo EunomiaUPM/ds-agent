@@ -20,7 +20,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::flow::{FlowError, FlowRunner};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
@@ -74,7 +74,7 @@ impl AutoStartWorker {
         };
         let command = TransferRpcTyped::from_body(&message, &body).await?;
         runner
-            .run(&DspCaller::User(UserInfo::system()), command)
+            .run(&Caller::User(UserInfo::system()), command)
             .await?;
         Ok(())
     }

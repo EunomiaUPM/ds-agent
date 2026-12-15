@@ -18,6 +18,7 @@
 //! The schema API: hosted schemas and their versions, inference, checks; and the public route
 //! where anyone dereferences a version.
 
+use common::access::Access;
 use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
@@ -243,6 +244,7 @@ impl PublicSchemaRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(routes::public::SCHEMA, get(Self::handle_schema))
+            .route_layer(Access::public())
             .with_state(self)
     }
 

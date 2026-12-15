@@ -19,4 +19,5 @@
 #![allow(dead_code)]
 
 pub mod context;
+pub mod extensions;
 pub mod fixtures;

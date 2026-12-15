@@ -17,6 +17,8 @@
 
 //! The outbound RPC registries: what a body needs, and the peer's answer to an opening message.
 
+use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use common::flow::{CheckpointExtensions, RuleOn};
 use negotiation_agent::protocols::dsp::entities::context_rpc::{
     NegotiationRpcBody, NegotiationRpcTyped,
 };
@@ -39,8 +41,8 @@ async fn typed(
 async fn an_empty_request_init_reports_every_missing_member() {
     let message = NegotiationRpcMessage::RequestInit;
     let input = typed(message, message, NegotiationRpcBody::default()).await;
-    let violations = NegotiationRpcRules::input_rules()
-        .validate(&message, &input)
+    let violations = NegotiationRpcRules::request_init_input()
+        .validate(&input)
         .unwrap_err()
         .to_reasons();
     assert_eq!(violations.len(), 3, "{violations:?}");
@@ -60,8 +62,8 @@ async fn a_body_of_another_rpc_is_refused() {
     )
     .await;
     assert!(
-        NegotiationRpcRules::input_rules()
-            .validate(&NegotiationRpcMessage::Termination, &input)
+        NegotiationRpcRules::route_matches_body()
+            .validate(&input)
             .is_err()
     );
 }
@@ -70,38 +72,40 @@ async fn a_body_of_another_rpc_is_refused() {
 #[tokio::test]
 async fn a_state_change_needs_a_process_id() {
     let message = NegotiationRpcMessage::Acceptance;
-    let rules = NegotiationRpcRules::input_rules();
+    let rules = NegotiationRpcRules::continuation_input();
     let without = typed(message, message, NegotiationRpcBody::default()).await;
-    assert!(rules.validate(&message, &without).is_err());
+    assert!(rules.validate(&without).is_err());
     let body = NegotiationRpcBody {
         id: Some("urn:negotiation-process:5c1a7a2e-0000-4000-8000-000000000001".into()),
         ..Default::default()
     };
     let with = typed(message, message, body).await;
-    assert!(rules.validate(&message, &with).is_ok());
+    assert!(rules.validate(&with).is_ok());
 }
 
 /// The answer to an opening request is a ContractNegotiation with the provider's pid.
 #[test]
 fn an_opening_request_needs_the_providers_ack() {
-    let rules = NegotiationRpcRules::reply_rules();
-    let message = NegotiationRpcMessage::RequestInit;
+    let rules = NegotiationRpcRules::request_init_reply();
     let ok = json!({"type": "ContractNegotiation", "fields": {"providerPid": "urn:uuid:p"}});
-    assert!(rules.validate(&message, &ok).is_ok());
+    assert!(rules.validate(&ok).is_ok());
     let no_pid = json!({"type": "ContractNegotiation", "fields": {}});
-    assert!(rules.validate(&message, &no_pid).is_err());
+    assert!(rules.validate(&no_pid).is_err());
     let error =
         json!({"type": "ContractNegotiationError", "fields": {"providerPid": "urn:uuid:p"}});
-    assert!(rules.validate(&message, &error).is_err());
+    assert!(rules.validate(&error).is_err());
 }
 
-/// State changes take whatever 200 body the peer sends.
+/// State changes take whatever 200 body the peer sends: only opening messages check it.
 #[test]
 fn state_changes_take_any_answer() {
-    let rules = NegotiationRpcRules::reply_rules();
-    assert!(
-        rules
-            .validate(&NegotiationRpcMessage::Verification, &json!({"raw": null}))
-            .is_ok()
-    );
+    let mut freezer = Freezer::new(ExtensionContext::bare(), ExtensionsConfig::default());
+    let frozen = CheckpointExtensions::freeze(&mut freezer);
+    freezer
+        .finish()
+        .expect("negotiation checkpoints freeze without findings");
+    let checks_reply = |name: &str| frozen.rules_of(name).any(|(r, _)| r.on == RuleOn::Reply);
+    assert!(checks_reply("negotiation.rpc.request_init"));
+    assert!(checks_reply("negotiation.rpc.offer_init"));
+    assert!(!checks_reply("negotiation.rpc.verification"));
 }

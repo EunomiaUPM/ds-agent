@@ -34,7 +34,6 @@ use ymir_core::types::participants::Visibility;
 use ymir_core::utils::bearer_headers;
 use ymir_gnap::grant_request::access::AccessNeed;
 
-use crate::tck::TckPeer;
 use ymir_oauth::Owner;
 
 pub mod remote;
@@ -121,9 +120,6 @@ pub async fn obtain_peer_token(
     need: &AccessNeed,
     requested: bool,
 ) -> Outcome<Option<String>> {
-    if let Some(token) = TckPeer::token_for(TckPeer::enabled(), participant_id) {
-        return Ok(Some(token));
-    }
     let first = grants
         .peer_token(user, participant_id.to_string(), need.clone(), requested)
         .await?;
@@ -209,14 +205,9 @@ where
     F: FnOnce(Option<HeaderMap>) -> Fut,
     Fut: Future<Output = Outcome<T>>,
 {
-    let token = match TckPeer::token_for(TckPeer::enabled(), participant_id) {
-        Some(token) => Some(token),
-        None => {
-            grants
-                .held_peer_token(user, participant_id.to_string(), need.clone())
-                .await?
-        }
-    };
+    let token = grants
+        .held_peer_token(user, participant_id.to_string(), need.clone())
+        .await?;
     let Some(token) = token else {
         return Err(Errors::forbidden(format!(
             "no access to this at {participant_id}"

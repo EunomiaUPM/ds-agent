@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::dsp_common::persistence::DspPersistenceTrait;
 use common::flow::{FlowError, FlowRunner};
 use common::tck::TckPlayerTrait;
@@ -64,7 +64,7 @@ impl TckPlayerTrait<TckMessage> for TransferTckPlayer {
             ..TransferRpcBody::default()
         };
         let command = TransferRpcTyped::from_body(&message.message_type(), &body).await?;
-        let agent = DspCaller::User(UserInfo::system());
+        let agent = Caller::User(UserInfo::system());
         self.runner.run(&agent, command).await?;
         Ok(())
     }

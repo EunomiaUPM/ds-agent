@@ -17,21 +17,17 @@
 
 //! How the DSP TCK authenticates in TCK mode: its fixed participant id is also its token.
 
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
-
-use crate::facades::grants_facade::VerifiedPeer;
 use crate::tck::TCK_MAPPING_ENV;
 
 /// The TCK as a peer. It always calls itself `TCK_PARTICIPANT` and cannot hold a GNAP grant,
-/// so in TCK mode that id is accepted as its token, both ways.
+/// so in TCK mode [`crate::access::TckGrants`] takes that id as its token, both ways.
 pub struct TckPeer;
 
 impl TckPeer {
     pub const PARTICIPANT_ID: &'static str = "TCK_PARTICIPANT";
 
     /// TCK mode is on when `DSP_TCK_MAPPING` is set.
-    pub fn enabled() -> bool {
+    fn enabled() -> bool {
         std::env::var_os(TCK_MAPPING_ENV).is_some()
     }
 
@@ -47,20 +43,5 @@ impl TckPeer {
             return false;
         }
         Self::enabled()
-    }
-
-    /// The TCK as a verified peer, when TCK mode is on and `token` is its id.
-    pub fn verify(enabled: bool, token: &str) -> Option<VerifiedPeer> {
-        (enabled && token == Self::PARTICIPANT_ID).then(|| VerifiedPeer {
-            participant_id: Self::PARTICIPANT_ID.to_string(),
-            role: RolePath::root(),
-            visibility: Visibility::Public,
-        })
-    }
-
-    /// The token to present to `participant_id`, when TCK mode is on and it is the TCK.
-    pub fn token_for(enabled: bool, participant_id: &str) -> Option<String> {
-        (enabled && participant_id == Self::PARTICIPANT_ID)
-            .then(|| Self::PARTICIPANT_ID.to_string())
     }
 }

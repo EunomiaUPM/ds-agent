@@ -31,7 +31,7 @@ use events::setup::EventsModule;
 use keystore::KeystoreModule;
 use keystore::{KeystoreListener, LiveConfig, IDENTITY_KEY};
 use negotiation_agent::setup::{NegotiationAgentModule, NegotiationPorts};
-use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
+use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait, ConnectionConfigTrait};
 use ymir_module_loader::module_group::ModuleGroup;
 use ymir_module_loader::root_context::RootContext;
 use ymir_module_loader::seeders::BootSeeder;
@@ -39,10 +39,15 @@ use ymir_module_loader::service_module::ServiceModuleTrait;
 use ymir_module_loader::workers::BackgroundWorker;
 // The built-in OAuth crate is disabled (identity from Keycloak or the static user).
 // use oauth::setup::OAuthModule;
+use common::extensions::{ExtensionContext, ExtensionsModule};
+use dataplane_remote::configured::ConfiguredDataPlanes;
+use policy_api::setup::FrozenExtensions;
+use policy_engine::remote::grpc::GrpcExtensions;
+use policy_engine::PolicyEngine;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
-use transfer_agent::setup::{TransferAgentModule, TransferPorts};
-use ymir_core::errors::Outcome;
+use transfer_agent::setup::{TransferAgentModule, TransferPoints, TransferPorts};
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::http::LandingRouter;
 
@@ -67,7 +72,7 @@ impl MonolithModule {
             LiveConfig::saved_or(&*parameters, AgentLive::validate, from_file).await,
         );
         let auth = AuthModule::compose(config.ssi_auth()?, root, sink.clone()).await?;
-        let auth_ports = auth.local_ports();
+        let auth_ports = auth.local_ports().with_tck(config.common().is_prod());
         // When the certificate changes (`{api}/keystore/identity`), the wallet takes the new key.
         let wallet = auth.wallet_handle();
         let rebind = KeystoreListener::new(
@@ -139,12 +144,18 @@ impl MonolithModule {
     ) -> Outcome<Self> {
         let sink = events.event_sink();
         let (parameters, secrets) = stores;
+        let (extensions, points) = Self::extensions(config, root).await?;
         let transfer_guard = Arc::new(connector::LateBoundTransferGuard::new());
         let catalog_ports =
             CatalogPorts::local(auth_ports.clone()).with_transfer_guard(transfer_guard.clone());
-        let catalog =
-            CatalogAgentModule::compose(config.catalog()?, root, sink.clone(), &catalog_ports)
-                .await?;
+        let catalog = CatalogAgentModule::compose(
+            config.catalog()?,
+            root,
+            sink.clone(),
+            &catalog_ports,
+            &extensions,
+        )
+        .await?;
         let negotiation_ports =
             NegotiationPorts::local(auth_ports.clone(), catalog.catalog_facade());
         let negotiation = NegotiationAgentModule::compose(
@@ -152,6 +163,7 @@ impl MonolithModule {
             root,
             sink.clone(),
             &negotiation_ports,
+            &extensions,
         )
         .await?;
         // Agreements first: their URNs are typed, the catalog's may be any.
@@ -159,7 +171,7 @@ impl MonolithModule {
 
         let catalog_facade = catalog.catalog_facade();
         let connector_facade = catalog.local_connector_instances();
-        let negotiation_facade = negotiation.negotiation_facade();
+        let agreement_facade = negotiation.agreement_facade();
 
         let mut modules = ModuleGroup::new("monolith").register(catalog);
         if let Some(auth) = auth_module {
@@ -168,12 +180,14 @@ impl MonolithModule {
         modules = modules.register(negotiation);
 
         if include_transfer {
-            let transfer_ports = TransferPorts::local_with_stores(
+            let transfer_ports = TransferPorts::local(
                 config.transfer()?,
                 root,
                 sink.clone(),
+                &extensions,
+                &points,
                 auth_ports.clone(),
-                negotiation_facade,
+                agreement_facade,
                 catalog_facade,
                 connector_facade,
                 Some((parameters.clone(), secrets.clone())),
@@ -187,7 +201,8 @@ impl MonolithModule {
                 root,
                 sink,
                 &transfer_ports,
-            ));
+                &extensions,
+            )?);
         }
 
         let mut keystore_mod =
@@ -196,11 +211,16 @@ impl MonolithModule {
             keystore_mod = keystore_mod.with_listener(listener);
         }
 
+        let api_base = config.common().get_api_version();
         let modules = modules
+            .register(ExtensionsModule::new(
+                extensions.catalogue.clone(),
+                &api_base,
+                root.validator.clone(),
+            ))
             .register(events)
             .register(BffModule::compose(config.gateway()?, root).without_root())
             .register(keystore_mod);
-        let api_base = config.common().get_api_version();
         Ok(Self {
             modules,
             api_base,
@@ -208,6 +228,25 @@ impl MonolithModule {
             public_resolvers,
             self_participant,
         })
+    }
+
+    /// Freezes the extension points once for every agent of the process, with our engine.
+    async fn extensions(
+        config: &ApplicationConfig,
+        root: &RootContext,
+    ) -> Outcome<(FrozenExtensions, TransferPoints)> {
+        let sections = serde_json::to_value(config)
+            .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
+        let extensions = config.monolith().extensions();
+        let remote = GrpcExtensions::describe(&extensions.grpc).await?;
+        let configured = ConfiguredDataPlanes::declare(&extensions.dataplanes).await?;
+        FrozenExtensions::freeze_remote(
+            ExtensionContext::new(Arc::new(root.clone()), sections),
+            extensions.clone(),
+            remote,
+            |tables| Arc::new(PolicyEngine::new(tables)),
+            |freezer| TransferPoints::freeze(freezer, configured),
+        )
     }
 
     /// Auth ports resolved in-process, reused by the process-wide surfaces.

@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Registering the published datasets with the auth agent (GNAP RS).
+//! Registering the published datasets with the auth agent (GNAP RS), with the credential
+//! requirements their governance projects through the outbox.
 
 pub mod service;
 
@@ -37,4 +38,9 @@ pub trait RegistryServiceTrait: Send + Sync {
     async fn sync_deleted(&self, resource: &CatalogResource);
     /// Syncs datasets written by a catalog import without reloading the entire catalog closure.
     async fn sync_imported(&self, resources: &[CatalogResource]);
+    /// Queues for auth the credential requirements of the datasets \`resource\`'s governance
+    /// reaches: itself if a dataset, every published dataset otherwise.
+    async fn project(&self, resource: &CatalogResource) -> Outcome<()>;
+    /// Sends auth up to \`limit\` due projections; failures are retried later with backoff.
+    async fn deliver(&self, limit: u64) -> Outcome<usize>;
 }

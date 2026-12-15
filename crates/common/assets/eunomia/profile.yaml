@@ -1,0 +1,111 @@
+# The core vocabulary the connector ships: the terms a policy may use when no Vocabulary Hub
+# serves one. Same language as the Hub's profiles (alexandria.profiles/v1).
+dsl: alexandria.profiles/v1
+kind: OdrlProfile
+profile:
+  id: https://w3id.org/eunomia/odrl/profile/eunomia
+  version: 1.0.0
+  title:
+    en: Eunomia core policy profile
+    es: Perfil de políticas core de Eunomia
+  description:
+    en: What ds-agent evaluates out of the box, plus the declarative terms it publishes.
+  publisher: Universidad Politécnica de Madrid
+  license: https://creativecommons.org/licenses/by/4.0/
+  base_url: https://w3id.org/eunomia/odrl/profile/eunomia
+namespaces:
+  eunomia: https://w3id.org/eunomia/v1/
+adopted:
+  actions:
+    - odrl:use
+    - odrl:read
+  left_operands:
+    - term: odrl:dateTime
+      signature:
+        datatype: xsd:dateTime
+        operators: [lt, lteq, gt, gteq, eq]
+    - term: odrl:count
+      signature:
+        datatype: xsd:integer
+        operators: [lt, lteq, gt, gteq, eq]
+    - term: odrl:purpose
+      signature:
+        value_kind: iri
+        operators: [eq, neq, isA, isAnyOf, isNoneOf]
+terms:
+  - id: discover
+    kind: action
+    included_in: odrl:use
+    label: { en: Discover }
+    definition: { en: See the resource in a catalog. }
+  - id: negotiate
+    kind: action
+    included_in: odrl:use
+    label: { en: Negotiate }
+    definition: { en: Ask for an agreement over the resource. }
+  - id: federate
+    kind: action
+    included_in: odrl:use
+    label: { en: Federate }
+    definition: { en: List the resource in a federated catalog. }
+  - id: refederate
+    kind: action
+    included_in: eunomia:federate
+    label: { en: Refederate }
+    definition: { en: Let a federated catalog pass the resource on to another. }
+  - id: sinceAgreement
+    kind: left_operand
+    label: { en: Time since the agreement }
+    definition: { en: Time elapsed since the agreement was signed. }
+    signature:
+      datatype: xsd:duration
+      operators: [lt, lteq]
+  - id: agreementActive
+    kind: left_operand
+    label: { en: Agreement active }
+    definition: { en: Whether the agreement is active and inside its window. }
+    signature:
+      datatype: xsd:boolean
+      operators: [eq]
+  - id: httpMethod
+    kind: left_operand
+    label: { en: HTTP method }
+    definition: { en: Method of the data request through the data plane. }
+    signature:
+      datatype: xsd:string
+      operators: [eq, neq, isAnyOf, isNoneOf]
+  - id: pathPattern
+    kind: left_operand
+    label: { en: Path pattern }
+    definition: { en: Path of the data request through the data plane. }
+    signature:
+      datatype: xsd:string
+      operators: [eq, isAnyOf]
+  - id: participant
+    kind: left_operand
+    label: { en: Participant }
+    definition: { en: The participant asking, by its identifier. }
+    signature:
+      value_kind: iri
+      operators: [eq, neq, isAnyOf, isNoneOf]
+  - id: dataspace
+    kind: left_operand
+    label: { en: Data space }
+    definition: { en: The data space the request comes from. }
+    signature:
+      value_kind: iri
+      operators: [eq, neq, isAnyOf, isNoneOf]
+  - id: credentialType
+    kind: left_operand
+    label: { en: Credential type }
+    definition: { en: A type of verifiable credential the participant must hold; auth checks it when granting. }
+    signature:
+      value_kind: iri
+      operators: [eq, isAnyOf]
+  - id: MilitaryPurpose
+    kind: right_operand
+    label: { en: Military purpose }
+    definition: { en: Any military use. Declarative; no checkpoint can enforce it. }
+rules:
+  actions: closed
+  left_operands: closed

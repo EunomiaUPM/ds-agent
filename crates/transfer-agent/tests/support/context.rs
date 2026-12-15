@@ -20,10 +20,10 @@
 use std::sync::Arc;
 
 use common::facades::AuthPorts;
+use common::facades::agreement::{AgreementFacadeTrait, MockAgreementFacadeTrait};
 use common::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{GrantsFacadeTrait, MockGrantsFacadeTrait};
 use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
-use common::facades::negotiation::{MockNegotiationFacadeTrait, NegotiationFacadeTrait};
 use common::facades::registry_facade::MockRegistryFacadeTrait;
 use common::test_utils::config_fixtures::transfer_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
@@ -42,6 +42,7 @@ use transfer_agent::data::repo::transfer_process_identifier::{
 use transfer_agent::protocols::dsp::facades::dataplane_facade::{
     DataPlaneFacadeTrait, MockDataPlaneFacadeTrait,
 };
+use transfer_agent::services::dataflows::ExternalFlows;
 use transfer_agent::services::transfer_message::TransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::service::TransferMessageService;
 use transfer_agent::services::transfer_process::TransferProcessServiceTrait;
@@ -80,11 +81,13 @@ pub struct TestContext {
     repos: StubRepos,
     grants: Arc<dyn GrantsFacadeTrait>,
     mates: Arc<dyn MatesFacadeTrait>,
-    negotiation: Arc<dyn NegotiationFacadeTrait>,
+    negotiation: Arc<dyn AgreementFacadeTrait>,
     catalog: Arc<dyn CatalogFacadeTrait>,
     connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
     dataplane: Arc<dyn DataPlaneFacadeTrait>,
     dataplane_signals: Option<dataplane::DataplaneSignalReceiver>,
+    unenforced: Vec<dataplane_api::entities::TransferProfile>,
+    dataflows: Option<(Arc<dyn DataPlaneFacadeTrait>, Arc<ExternalFlows>)>,
     processes: Option<Arc<dyn TransferProcessServiceTrait>>,
     messages: Option<Arc<dyn TransferMessageServiceTrait>>,
 }
@@ -99,11 +102,13 @@ impl TestContext {
             },
             grants: Arc::new(MockGrantsFacadeTrait::new()),
             mates: Arc::new(MockMatesFacadeTrait::new()),
-            negotiation: Arc::new(MockNegotiationFacadeTrait::new()),
+            negotiation: Arc::new(MockAgreementFacadeTrait::new()),
             catalog: Arc::new(MockCatalogFacadeTrait::new()),
             connectors: Arc::new(MockConnectorInstanceFacadeTrait::new()),
             dataplane: Arc::new(MockDataPlaneFacadeTrait::new()),
             dataplane_signals: None,
+            unenforced: Vec::new(),
+            dataflows: None,
             processes: None,
             messages: None,
         }
@@ -134,7 +139,7 @@ impl TestContext {
         self
     }
 
-    pub fn negotiation(mut self, negotiation: impl NegotiationFacadeTrait + 'static) -> Self {
+    pub fn negotiation(mut self, negotiation: impl AgreementFacadeTrait + 'static) -> Self {
         self.negotiation = Arc::new(negotiation);
         self
     }
@@ -159,6 +164,22 @@ impl TestContext {
         self
     }
 
+    /// Profiles whose data plane does not decide each data access.
+    pub fn unenforced(mut self, profiles: &[dataplane_api::entities::TransferProfile]) -> Self {
+        self.unenforced = profiles.to_vec();
+        self
+    }
+
+    /// Serves the flows of other control planes over `native`.
+    pub fn dataflows(
+        mut self,
+        native: impl DataPlaneFacadeTrait + 'static,
+        flows: Arc<ExternalFlows>,
+    ) -> Self {
+        self.dataflows = Some((Arc::new(native), flows));
+        self
+    }
+
     pub fn processes(mut self, service: impl TransferProcessServiceTrait + 'static) -> Self {
         self.processes = Some(Arc::new(service));
         self
@@ -180,7 +201,11 @@ impl TestContext {
             self.catalog,
             self.connectors,
             self.dataplane,
-        );
+        )
+        .with_unenforced(self.unenforced);
+        if let Some((native, flows)) = self.dataflows {
+            ports = ports.with_dataflows(native, flows);
+        }
         if let Some(rx) = self.dataplane_signals {
             ports = ports.with_dataplane_signals(rx);
         }

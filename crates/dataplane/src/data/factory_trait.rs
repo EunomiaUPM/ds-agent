@@ -17,6 +17,7 @@
 
 //! Repository factory port.
 
+use crate::data::repo::agreement_uses::AgreementUsesRepoTrait;
 use crate::data::repo::dataplane_field::DataplaneFieldRepoTrait;
 use crate::data::repo::dataplane_transfer::DataplaneTransfersRepo;
 use crate::data::repo::dataplane_transfer_log::DataplaneTransferLogsRepo;
@@ -30,4 +31,5 @@ pub trait DataplaneRepoTrait: Send + Sync + 'static {
     fn get_dataplane_fields_repo(&self) -> Arc<dyn DataplaneFieldRepoTrait>;
     fn get_dataplane_transfer_logs_repo(&self) -> Arc<dyn DataplaneTransferLogsRepo>;
     fn get_transfer_events_repo(&self) -> Arc<dyn TransferEventRepo>;
+    fn get_agreement_uses_repo(&self) -> Arc<dyn AgreementUsesRepoTrait>;
 }

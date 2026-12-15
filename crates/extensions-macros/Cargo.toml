@@ -1,0 +1,16 @@
+[package]
+name = "extensions-macros"
+version = "0.4.0"
+edition = "2021"
+
+[lib]
+proc-macro = true
+path = "src/lib.rs"
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full", "extra-traits"] }
+
+[dev-dependencies]
+trybuild = "1"

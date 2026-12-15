@@ -20,8 +20,8 @@
 
 use std::sync::Arc;
 
+use common::access::Caller;
 use common::db::ScopedContextTrait;
-use common::dsp_common::DspCaller;
 use common::facades::grants_facade::send_with_peer_token;
 use common::flow::{FlowCx, FlowTrait};
 use common::rdf::RdfMessage;
@@ -82,7 +82,7 @@ impl NegotiationRpcFlow {
 #[async_trait::async_trait]
 impl FlowTrait for NegotiationRpcFlow {
     type Key = NegotiationRpcMessage;
-    type Caller = DspCaller;
+    type Caller = Caller;
     type Input = NegotiationRpcTyped;
     type Facts = NegotiationRpcDomain;
     type Output = NegotiationRpcOutcome;
@@ -94,7 +94,7 @@ impl FlowTrait for NegotiationRpcFlow {
 
     async fn load(
         &self,
-        cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, Caller>,
         typed: NegotiationRpcTyped,
     ) -> Outcome<NegotiationRpcDomain> {
         self.loader.load(cx.caller, typed).await
@@ -103,7 +103,7 @@ impl FlowTrait for NegotiationRpcFlow {
     /// Sends the message as built; the answer to an opening message is read back through RDF.
     async fn send(
         &self,
-        cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, Caller>,
         domain: &NegotiationRpcDomain,
     ) -> Outcome<Option<Value>> {
         let (url, body) = (domain.target_url.clone(), domain.outgoing.json.clone());
@@ -133,7 +133,7 @@ impl FlowTrait for NegotiationRpcFlow {
 
     async fn apply(
         &self,
-        cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, Caller>,
         domain: NegotiationRpcDomain,
         reply: Option<Value>,
     ) -> Outcome<NegotiationRpcOutcome> {

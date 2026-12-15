@@ -17,15 +17,20 @@
 
 //! Runs a flow in the fixed order; every controller goes through here.
 
+use std::any::type_name;
 use std::sync::Arc;
 
 use serde_json::Value;
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::registry::Origin as RuleOrigin;
 
+use crate::extensions::Origin;
+use crate::flow::checkpoint::{CheckpointExtensions, CheckpointRule, RuleOn};
 use crate::flow::{
-    FlowAdapterTrait, FlowCx, FlowError, FlowGuardTrait, FlowTrait, GuardVerdict, RollbackFuture,
-    UnitOfWork, UnitOfWorkFactoryTrait,
+    FlowAdapterTrait, FlowCx, FlowError, FlowGuardTrait, FlowTrait, GuardVerdict, PolicyStageTrait,
+    RollbackFuture, UnitOfWork, UnitOfWorkFactoryTrait,
 };
-use crate::validation::ValidationRegistry;
+use crate::validation::{Stage, ValidationRegistry, Validator};
 
 /// A flow with its rules, unit of work factory and guards.
 pub struct FlowRunner<F: FlowTrait> {
@@ -35,6 +40,7 @@ pub struct FlowRunner<F: FlowTrait> {
     reply_rules: Option<Arc<ValidationRegistry<F::Key, Value>>>,
     uow: Arc<dyn UnitOfWorkFactoryTrait>,
     guards: Vec<Arc<dyn FlowGuardTrait<F>>>,
+    policy: Option<Arc<dyn PolicyStageTrait<F>>>,
 }
 
 /// Builder of a [`FlowRunner`]; both rule registries are required so no stage is skipped.
@@ -44,7 +50,7 @@ pub struct FlowRunnerBuilder<F: FlowTrait> {
 
 impl<F: FlowTrait> FlowRunnerBuilder<F> {
     /// Rules for the peer's answer to `send`.
-    pub fn reply_rules(mut self, rules: Arc<ValidationRegistry<F::Key, Value>>) -> Self {
+    pub(crate) fn reply_rules(mut self, rules: Arc<ValidationRegistry<F::Key, Value>>) -> Self {
         self.runner.reply_rules = Some(rules);
         self
     }
@@ -55,13 +61,20 @@ impl<F: FlowTrait> FlowRunnerBuilder<F> {
         self
     }
 
+    /// The last stage of every checkpoint, after the fact rules and before `send`.
+    pub fn policy(mut self, stage: Arc<dyn PolicyStageTrait<F>>) -> Self {
+        self.runner.policy = Some(stage);
+        self
+    }
+
     pub fn build(self) -> FlowRunner<F> {
         self.runner
     }
 }
 
 impl<F: FlowTrait> FlowRunner<F> {
-    pub fn builder(
+    /// Wiring by hand, for `from_checkpoints` and the runner's own tests.
+    pub(crate) fn builder(
         flow: Arc<F>,
         uow: Arc<dyn UnitOfWorkFactoryTrait>,
         input_rules: Arc<ValidationRegistry<F::Key, F::Input>>,
@@ -75,16 +88,113 @@ impl<F: FlowTrait> FlowRunner<F> {
                 reply_rules: None,
                 uow,
                 guards: Vec::new(),
+                policy: None,
             },
         }
     }
 
-    pub fn input_rules(&self) -> &Arc<ValidationRegistry<F::Key, F::Input>> {
-        &self.input_rules
+    /// A runner whose rules are those of the frozen checkpoints of `F`; each checkpoint key
+    /// validates even with no rule, and a key without checkpoint is rejected. Replies are
+    /// checked only if some rule is on them.
+    pub fn from_checkpoints(
+        flow: Arc<F>,
+        uow: Arc<dyn UnitOfWorkFactoryTrait>,
+        frozen: &CheckpointExtensions,
+    ) -> Outcome<FlowRunnerBuilder<F>> {
+        let input = ValidationRegistry::new("checkpoint.input");
+        let facts = ValidationRegistry::new("checkpoint.facts");
+        let reply = ValidationRegistry::new("checkpoint.reply");
+        let mut any_reply = false;
+        let mut found = false;
+        for checkpoint in frozen.of_flow::<F>() {
+            let key = checkpoint
+                .key
+                .downcast_ref::<F::Key>()
+                .cloned()
+                .ok_or_else(|| Self::mismatch(checkpoint.name, "key"))?;
+            input.register(
+                key.clone(),
+                Stage::Shape,
+                Validator::new(),
+                RuleOrigin::Core,
+            );
+            facts.register(
+                key.clone(),
+                Stage::Shape,
+                Validator::new(),
+                RuleOrigin::Core,
+            );
+            reply.register(
+                key.clone(),
+                Stage::Shape,
+                Validator::new(),
+                RuleOrigin::Core,
+            );
+            for (rule, origin) in frozen.rules_of(checkpoint.name) {
+                let origin = Self::rule_origin(origin);
+                match rule.on {
+                    RuleOn::Input => input.register(
+                        key.clone(),
+                        rule.stage,
+                        Self::shared(checkpoint.name, rule)?,
+                        origin,
+                    ),
+                    RuleOn::Facts => facts.register(
+                        key.clone(),
+                        rule.stage,
+                        Self::shared(checkpoint.name, rule)?,
+                        origin,
+                    ),
+                    RuleOn::Reply => {
+                        any_reply = true;
+                        reply.register(
+                            key.clone(),
+                            rule.stage,
+                            Self::shared(checkpoint.name, rule)?,
+                            origin,
+                        )
+                    }
+                };
+            }
+            found = true;
+        }
+        if !found {
+            return Err(Errors::crazy(format!(
+                "no checkpoint declares the flow {}",
+                type_name::<F>()
+            )));
+        }
+        let mut builder = Self::builder(flow, uow, Arc::new(input), Arc::new(facts));
+        if any_reply {
+            builder = builder.reply_rules(Arc::new(reply));
+        }
+        Ok(builder)
     }
 
-    pub fn fact_rules(&self) -> &Arc<ValidationRegistry<F::Key, F::Facts>> {
-        &self.fact_rules
+    /// The frozen validator, shared by every runner built from it.
+    fn shared<S: 'static>(checkpoint: &str, rule: &CheckpointRule) -> Outcome<Validator<S>> {
+        let validator = rule
+            .validator
+            .clone()
+            .downcast::<Validator<S>>()
+            .map_err(|_| Self::mismatch(checkpoint, rule.subject))?;
+        Ok(Validator::new().rule(move |subject: &S| validator.validate(subject)))
+    }
+
+    /// Ds-agent's own rules are core; a package's rules answer with its name.
+    fn rule_origin(origin: &Origin) -> RuleOrigin {
+        match origin {
+            Origin::Core => RuleOrigin::Core,
+            Origin::Package { name, version } => RuleOrigin::profile(format!("{name}@{version}")),
+        }
+    }
+
+    /// Cannot happen after a freeze, which checks every type.
+    fn mismatch(checkpoint: &str, what: &str) -> Errors {
+        Errors::crazy(format!(
+            "checkpoint {checkpoint} does not fit {}: {what}",
+            type_name::<F>()
+        ))
     }
 
     /// Extract with `adapter`, run, and answer with the output or the error.
@@ -148,6 +258,13 @@ impl<F: FlowTrait> FlowRunner<F> {
         if let Err(violations) = self.fact_rules.validate(&key, &facts) {
             Self::run_rollbacks(rollback_hooks).await;
             return Err(FlowError::from_violations(violations));
+        }
+
+        if let Some(stage) = &self.policy {
+            if let Err(violations) = stage.authorize(caller, &key, &facts).await {
+                Self::run_rollbacks(rollback_hooks).await;
+                return Err(FlowError::Denied(violations));
+            }
         }
 
         let reply_from_peer = match self.flow.send(&read_cx, &facts).await {

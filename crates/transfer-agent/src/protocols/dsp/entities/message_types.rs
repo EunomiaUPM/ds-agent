@@ -33,6 +33,53 @@ pub enum TransferDSPMessageType {
     TransferError,
 }
 
+impl TransferDSPMessageType {
+    /// The data plane's log reason for this message, from the DSP or RPC fields.
+    pub fn dataplane_reason(
+        &self,
+        origin: &str,
+        code: Option<&str>,
+        reasons: &[String],
+        is_restart: bool,
+    ) -> Option<String> {
+        let action = match self {
+            TransferDSPMessageType::TransferStartMessage if is_restart => {
+                format!("Transfer resumed ({origin}: TransferStartMessage)")
+            }
+            TransferDSPMessageType::TransferStartMessage => {
+                format!("Transfer started ({origin}: TransferStartMessage)")
+            }
+            TransferDSPMessageType::TransferSuspensionMessage => {
+                format!("Transfer suspended ({origin}: TransferSuspensionMessage)")
+            }
+            TransferDSPMessageType::TransferCompletionMessage => {
+                format!("Transfer completed ({origin}: TransferCompletionMessage)")
+            }
+            TransferDSPMessageType::TransferTerminationMessage => {
+                format!("Transfer terminated ({origin}: TransferTerminationMessage)")
+            }
+            TransferDSPMessageType::TransferRequestMessage => {
+                format!("Transfer requested ({origin}: TransferRequestMessage)")
+            }
+            _ => return None,
+        };
+
+        let clean_reasons: Vec<&str> = reasons
+            .iter()
+            .map(|r| r.trim())
+            .filter(|r| !r.is_empty())
+            .collect();
+        let code = code.map(str::trim).filter(|c| !c.is_empty());
+
+        match (code, clean_reasons.is_empty()) {
+            (Some(c), false) => Some(format!("{action} [code={c}]: {}", clean_reasons.join("; "))),
+            (Some(c), true) => Some(format!("{action} [code={c}]")),
+            (None, false) => Some(format!("{action}: {}", clean_reasons.join("; "))),
+            (None, true) => Some(action),
+        }
+    }
+}
+
 impl Display for TransferDSPMessageType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let str = match self {

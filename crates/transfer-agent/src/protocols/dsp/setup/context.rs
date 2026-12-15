@@ -22,8 +22,12 @@ use std::sync::Arc;
 
 use common::flow::{FlowRunner, IdempotencyGuard};
 use common::tck::{TckMapping, TckQueue, TckWorker};
+use policy_api::checkpoint::PolicyStage;
+use policy_api::setup::FrozenExtensions;
+use ymir_core::errors::Outcome;
 use ymir_module_loader::workers::BackgroundWorker;
 
+use crate::protocols::dsp::services::agreement_ends::AgreementEndsWorker;
 use crate::protocols::dsp::services::auto_start::guard::AutoStartGuard;
 use crate::protocols::dsp::services::auto_start::worker::AutoStartWorker;
 use crate::protocols::dsp::services::dataplane_signals::DataplaneSignalWorker;
@@ -33,8 +37,11 @@ use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
 use crate::protocols::dsp::services::tck::guard::TckGuard;
 use crate::protocols::dsp::services::tck::player::TransferTckPlayer;
 use crate::protocols::dsp::services::tck::service::TransferTckScript;
-use crate::protocols::dsp::services::validator::{TransferDspRules, TransferRpcRules};
+use crate::services::policy_store::AgreementPolicyStore;
 use crate::setup::context::AppContext;
+
+/// The DSP context and the workers its runners need.
+type Built = (Arc<DspContext>, Vec<Box<dyn BackgroundWorker>>);
 
 /// The agent context plus the runners peers and users reach through the DSP routes.
 pub struct DspContext {
@@ -47,19 +54,26 @@ pub struct DspContext {
 }
 
 impl DspContext {
-    /// The runners and their workers: auto-start always, the TCK guard and player in TCK mode.
-    pub fn build(app: Arc<AppContext>) -> (Arc<Self>, Vec<Box<dyn BackgroundWorker>>) {
+    /// The runners on the frozen checkpoints and their workers: auto-start always, the TCK
+    /// guard and player in TCK mode.
+    pub fn build(app: Arc<AppContext>, extensions: &FrozenExtensions) -> Outcome<Built> {
         let (queue, jobs) = TckMapping::from_env()
             .map(TckQueue::<TransferTckScript>::open)
             .unzip();
         let guard = queue.clone().map(TckGuard::new);
         let (auto_start, auto_start_jobs) = AutoStartGuard::open();
-        let outbound = Self::outbound(&app, guard.as_ref());
-        let inbound = Self::inbound(&app, auto_start, guard.as_ref());
+        let outbound = Self::outbound(&app, extensions, guard.as_ref())?;
+        let inbound = Self::inbound(&app, extensions, auto_start, guard.as_ref())?;
         let mut workers: Vec<Box<dyn BackgroundWorker>> = vec![Box::new(AutoStartWorker::new(
             auto_start_jobs,
             outbound.clone(),
         ))];
+        workers.push(Box::new(AgreementEndsWorker::new(
+            app.ports.notices.clone(),
+            app.ports.gate(),
+            app.clone(),
+            outbound.clone(),
+        )));
         if let Some(signal_rx) = app.ports.take_dataplane_signals() {
             workers.push(Box::new(DataplaneSignalWorker::new(
                 signal_rx,
@@ -85,45 +99,59 @@ impl DspContext {
             outbound,
             tck: queue,
         };
-        (Arc::new(ctx), workers)
+        Ok((Arc::new(ctx), workers))
     }
 
     pub fn tck_mode(&self) -> bool {
         self.tck.is_some()
     }
 
-    /// Peers' messages: replayed when repeated, then seen by the auto-start and TCK guards.
+    /// Peers' messages: replayed when repeated, decided by the agreement's policy, then seen by
+    /// the auto-start and TCK guards.
     fn inbound(
         app: &Arc<AppContext>,
+        extensions: &FrozenExtensions,
         auto_start: AutoStartGuard,
         tck: Option<&TckGuard>,
-    ) -> Arc<FlowRunner<TransferDspFlow>> {
-        let mut runner = FlowRunner::builder(
+    ) -> Outcome<Arc<FlowRunner<TransferDspFlow>>> {
+        let store = AgreementPolicyStore::new(
+            app.ports.agreements.clone(),
+            extensions.compiler.clone(),
+            extensions.compiled.clone(),
+        );
+        let stage = PolicyStage::<TransferDspFlow>::new(
+            extensions.pdp.clone(),
+            Arc::new(store),
+            &extensions.checkpoints,
+        )?;
+        let mut runner = FlowRunner::from_checkpoints(
             Arc::new(TransferDspFlow::new(app.clone())),
             app.units.clone(),
-            Arc::new(TransferDspRules::input_rules()),
-            Arc::new(TransferDspRules::fact_rules()),
-        )
+            &extensions.checkpoints,
+        )?
+        .policy(Arc::new(stage))
         .guard(Arc::new(IdempotencyGuard::new(app.idempotency.clone())))
         .guard(Arc::new(auto_start));
         if let Some(guard) = tck {
             runner = runner.guard(Arc::new(guard.clone()));
         }
-        Arc::new(runner.build())
+        Ok(Arc::new(runner.build()))
     }
 
     /// Our own messages, with the peer's answer checked.
-    fn outbound(app: &Arc<AppContext>, tck: Option<&TckGuard>) -> Arc<FlowRunner<TransferRpcFlow>> {
-        let mut runner = FlowRunner::builder(
+    fn outbound(
+        app: &Arc<AppContext>,
+        extensions: &FrozenExtensions,
+        tck: Option<&TckGuard>,
+    ) -> Outcome<Arc<FlowRunner<TransferRpcFlow>>> {
+        let mut runner = FlowRunner::from_checkpoints(
             Arc::new(TransferRpcFlow::new(app.clone())),
             app.units.clone(),
-            Arc::new(TransferRpcRules::input_rules()),
-            Arc::new(TransferRpcRules::fact_rules()),
-        )
-        .reply_rules(Arc::new(TransferRpcRules::reply_rules()));
+            &extensions.checkpoints,
+        )?;
         if let Some(guard) = tck {
             runner = runner.guard(Arc::new(guard.clone()));
         }
-        Arc::new(runner.build())
+        Ok(Arc::new(runner.build()))
     }
 }

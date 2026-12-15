@@ -22,12 +22,10 @@ use std::sync::Arc;
 use common::db::Executor;
 
 use crate::data::factory::DataFactory;
-use crate::data::repo::agreement::AgreementRepoTrait;
 use crate::data::repo::negotiation_message::NegotiationMessageRepoTrait;
 use crate::data::repo::negotiation_process::NegotiationProcessRepoTrait;
 use crate::data::repo::negotiation_process_identifier::NegotiationIdentifierRepoTrait;
 use crate::data::repo::offer::OfferRepoTrait;
-use crate::data::sea_orm::repos::agreement::AgreementRepoForSql;
 use crate::data::sea_orm::repos::negotiation_message::NegotiationMessageRepoForSql;
 use crate::data::sea_orm::repos::negotiation_process::NegotiationProcessRepoForSql;
 use crate::data::sea_orm::repos::negotiation_process_identifier::NegotiationProcessIdentifierRepoForSql;
@@ -59,10 +57,6 @@ impl DataFactory for SeaOrmDataFactory {
 
     fn offer_repo(&self) -> Arc<dyn OfferRepoTrait> {
         Arc::new(OfferRepoForSql::new(self.db.clone()))
-    }
-
-    fn agreement_repo(&self) -> Arc<dyn AgreementRepoTrait> {
-        Arc::new(AgreementRepoForSql::new(self.db.clone()))
     }
 
     fn scoped(&self, exec: &Executor) -> Arc<dyn DataFactory> {

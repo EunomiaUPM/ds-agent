@@ -48,7 +48,7 @@ jupyter lab
 - `setup_catalog_policies.ipynb`:
   - Populates the Provider DCAT catalog via `/api/v1/catalog-agent/...` with JSON-LD documents in the catalog context (`https://w3id.org/eunomia/v1/catalog-context.jsonld`): the main Catalog and DataService (`GET /catalogs/main`, `/data-services/main`), a Dataset (`POST /datasets`, placed with `inCatalog`) and Distributions (`POST /distributions`, placed with `ofDataset`; `GET /distributions/dataset/{id}` answers a `@graph`) for both `PULL` (`http+pull`) and `PUSH` (`http+push`), the DSP transfer format kept in `dct:format`.
   - Asks the doctor whether the dataset conforms to DSP, DCAT 3 and DCAT-AP (`GET /datasets/{id}/doctor?deep=true`) and reads the DCAT-AP catalog projection (`GET /api/v1/catalog-agent/catalogs/{id}/profiles/dcat-ap`).
-  - Instantiates a policy template of the seeded library (`POST /api/v1/catalog-agent/policy-templates/instantiate-odrl-offer`), composes an offer from several templates (`POST /api/v1/catalog-agent/odrl-policies/compose`, parts with `@ref`, `with` and `into`) and attaches ODRL offers to the dataset (`/api/v1/catalog-agent/odrl-policies`, `/api/v1/catalog-agent/odrl-policies/entity/{id}`); each `odrlOffer` is an ODRL `Offer` in W3C's context (`http://www.w3.org/ns/odrl.jsonld`).
+  - Creates a policy template (`POST /api/v1/catalog-agent/policy-templates`) and instantiates it (`/instantiate-odrl-offer`), composes an offer from several templates (`POST /api/v1/catalog-agent/odrl-policies/compose`, parts with `@ref`, `with` and `into`) and attaches ODRL offers to the dataset (`/api/v1/catalog-agent/odrl-policies`, `/api/v1/catalog-agent/odrl-policies/entity/{id}`); each `odrlOffer` is an ODRL `Offer` in W3C's context (`http://www.w3.org/ns/odrl.jsonld`). Offers are compiled when saved: one with terms this release cannot evaluate is refused with `400`.
   - The Consumer fetches the Provider's DSP Catalog, widens its GNAP peer access grant for the dataset (`POST /api/v1/peer-connection/request/{grantId}/access`), and fetches the Dataset through its catalog RPC (`POST /dsp/current/catalog/rpc/setup-catalog-request`, `setup-dataset-request`, eunomia bodies `RpcCatalogRequestMessage` / `RpcDatasetRequestMessage`, answered as an `RpcCatalogResult`).
   - Registers `NO_AUTH` pull and push connector templates (`POST /api/v1/connector/templates`) and their instances on the distributions (`POST /api/v1/connector/instances`, `GET /api/v1/connector/instances/distribution/{id}`), as `ConnectorTemplate` / `ConnectorInstance` in the connector context (`https://w3id.org/eunomia/v1/connector-context.jsonld`).
 - `setup_catalog_policies_oauth.ipynb`:
@@ -85,3 +85,11 @@ jupyter lab
 - `bff_push_flow.ipynb`:
   - End-to-end `PUSH` data transfer flow driven by an agreement obtained from `bff_contract_negotiation.ipynb` and initiated via the **BFF Auto-Start route** (`POST /dsp/current/transfers/bff-rpc/setup-request`, which sets `"autoStart": true` / `eunomia:autoStart`).
   - Demonstrates how the Provider's `AutoStartWorker` (`transfer-auto-start`) automatically sends `TransferStartMessage` and subscribes to the backend (`REQUESTED -> STARTED`) without a manual `setup-start` call, verified through `/api/v1/transfer-agent/...` and `/dataplane/proxy/...`.
+
+### 4. Policies at Work
+- `policies.ipynb`:
+  - Governance of a dataset (`GET/PUT/DELETE /api/v1/catalog-agent/governance/{id}`): a participant it does not permit gets `404`.
+  - An offer for another participant refused when the negotiation opens (`403 POLICY_DENIED`).
+  - An agreement of three uses with `GET` only: a `HEAD` answers `403`, the fourth read `410`, and the agreement ends `FULFILLED`.
+  - Revoking an agreement (`PUT /api/v1/negotiation-agent/agreements/{id}`) ends its transfer, and a short one ends `EXPIRED` by itself.
+  - What the agent can evaluate (`GET /api/v1/admin/extensions`).

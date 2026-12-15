@@ -104,6 +104,8 @@ pub mod codes {
     pub const NOT_ALLOWED: ViolationCode = ViolationCode(4);
     /// The stored record changed since it was read (version or claim mismatch).
     pub const STALE: ViolationCode = ViolationCode(5);
+    /// The target does not exist or the caller may not see it.
+    pub const NOT_FOUND: ViolationCode = ViolationCode(6);
 }
 
 /// One failed check.

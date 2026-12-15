@@ -1,0 +1,72 @@
+// A service that measures policy left operands for ds-agent: asked once at boot what it
+// measures, then during evaluations for values.
+syntax = "proto3";
+
+package eunomia.policy.v1;
+
+service PolicyExtension {
+  // Called once at startup: which left operands this service measures.
+  rpc Describe(DescribeRequest) returns (DescribeReply);
+  // Called during an evaluation, at most once per operand and evaluation.
+  rpc Measure(MeasureRequest) returns (MeasureReply);
+}
+
+enum ValueKind {
+  VALUE_KIND_UNSPECIFIED = 0;
+  NUMBER = 1;
+  DATE_TIME = 2;
+  DURATION = 3;
+  TEXT = 4;
+  BOOL = 5;
+  CONCEPT = 6;
+}
+
+enum ContextPart {
+  CONTEXT_PART_UNSPECIFIED = 0;
+  CLOCK = 1;
+  PEER = 2;
+  GRANT = 3;
+  OFFER = 4;
+  AGREEMENT = 5;
+  REQUEST = 6;
+  USAGE = 7;
+}
+
+message DescribeRequest {}
+
+message LeftOperandInfo {
+  string key = 1;                 // IRI, e.g. "https://iberian-energy.eu/ns#hasPaid"
+  ValueKind kind = 2;
+  repeated ContextPart needs = 3;
+  uint32 cache_ttl_ms = 5;        // 0 = never cache
+  string description = 6;
+}
+
+message DescribeReply {
+  string version = 1;
+  repeated LeftOperandInfo operands = 2;
+}
+
+message MeasureRequest {
+  string key = 1;
+  // JSON object with `now` and only the parts the operand declared in `needs`.
+  string context = 3;
+}
+
+message TypedValue {
+  oneof value {
+    double number = 1;
+    string date_time = 2;         // RFC 3339
+    int64 duration_seconds = 3;
+    string text = 4;
+    bool bool = 5;
+    string concept = 6;           // IRI
+  }
+}
+
+message MeasureReply {
+  oneof result {
+    TypedValue value = 1;
+    string unknown = 2;           // why it cannot be measured
+  }
+}

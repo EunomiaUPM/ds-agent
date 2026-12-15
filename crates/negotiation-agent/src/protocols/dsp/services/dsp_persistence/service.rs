@@ -29,7 +29,6 @@ use ymir_oauth::OwnerScope;
 
 use crate::data::sea_orm::orm::negotiation_process::Model as ProcessModel;
 use crate::data::sea_orm::orm::offer::Model as OfferModel;
-use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
 use crate::entities::negotiation_message::NewNegotiationMessageDto;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
 use crate::entities::offer::NewOfferDto;
@@ -40,6 +39,8 @@ use crate::protocols::dsp::entities::state_change::{
     NegotiationStateChange,
 };
 use crate::setup::context::AppContext;
+use agreement_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
+use common::facades::agreement::AgreementState;
 
 /// Writes negotiation processes and their history through the agent's services.
 #[derive(Clone)]
@@ -50,8 +51,6 @@ pub struct NegotiationDspPersistence {
 impl NegotiationDspPersistence {
     /// Protocol the processes and messages are stored under.
     pub const PROTOCOL: &'static str = "DSP";
-    /// State an agreement takes once the negotiation is finalized.
-    pub const AGREEMENT_ACTIVE: &'static str = "ACTIVE";
 
     pub fn new(ctx: Arc<AppContext>) -> Self {
         Self { ctx }
@@ -245,7 +244,8 @@ impl NegotiationDspPersistence {
                 let agreements = self.ctx.agreements();
                 let stored = agreements.get_by_process(&actor, &process.id()?).await?;
                 let edit = EditAgreementDto {
-                    state: Some(Self::AGREEMENT_ACTIVE.to_string()),
+                    state: AgreementState::Active,
+                    reason: None,
                 };
                 agreements
                     .edit(&actor, &Self::urn(&stored.inner.id)?, &edit)

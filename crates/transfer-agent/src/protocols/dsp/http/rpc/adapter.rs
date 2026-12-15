@@ -21,7 +21,7 @@
 use axum::Json;
 use axum::extract::Request;
 use axum::response::{IntoResponse, Response};
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::flow::{FlowAdapterTrait, FlowError};
 use http::StatusCode;
 
@@ -49,8 +49,8 @@ impl FlowAdapterTrait<TransferRpcFlow> for TransferRpcAdapter {
         &self,
         key: &TransferDSPMessageType,
         raw: Request,
-    ) -> Result<(DspCaller, TransferRpcTyped), FlowError> {
-        let caller = DspCaller::from_extensions(raw.extensions())?;
+    ) -> Result<(Caller, TransferRpcTyped), FlowError> {
+        let caller = Caller::from_extensions(raw.extensions())?;
         caller.user()?;
         let raw = TransferRpcRaw::from_request(key, raw).await?;
         let rdf = TransferRpcRdf::from_raw(raw).await?;

@@ -20,7 +20,7 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::facades::catalog::CatalogOffer;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
@@ -28,6 +28,7 @@ use ymir_core::errors::{Errors, Outcome};
 use crate::protocols::dsp::entities::context_common::NegotiationProcessSlot;
 use crate::protocols::dsp::entities::context_dsp::{NegotiationDspDomain, NegotiationDspTyped};
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
+use crate::protocols::dsp::entities::offer_terms::OfferTerms;
 use crate::protocols::dsp::entities::role::NegotiationRole;
 use crate::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence;
 use crate::setup::context::AppContext;
@@ -50,9 +51,10 @@ impl NegotiationDspLoader {
     #[tracing::instrument(level = "info", skip_all, err)]
     pub async fn load(
         &self,
-        caller: &DspCaller,
+        caller: &Caller,
         typed: NegotiationDspTyped,
     ) -> Outcome<NegotiationDspDomain> {
+        let actor = caller.actor()?;
         let process = self.process_slot(caller, &typed).await?;
         let (role, opening_target, last_offer) = match &process {
             NegotiationProcessSlot::Existing(p) => {
@@ -80,21 +82,32 @@ impl NegotiationDspLoader {
             }
             _ => None,
         };
+        let counteroffer = match (&catalog_offer, typed.offer_content()) {
+            (Some(published), Some(requested)) => {
+                !OfferTerms::same(&published.odrl_offer, requested)
+            }
+            _ => false,
+        };
+        if counteroffer {
+            tracing::info!("the request changes the published offer: left for review");
+        }
         Ok(NegotiationDspDomain {
             typed,
             process,
             role,
             catalog_offer,
+            counteroffer,
             opening_target,
             last_offer,
+            actor,
         })
     }
 
-    /// The existing process by either pid, checked against the caller; an opening message on an
-    /// initial route may start one.
+    /// The existing process by either pid; an opening message on an initial route may start one.
+    /// Whether the caller may act on it is the ownership rule's.
     async fn process_slot(
         &self,
-        caller: &DspCaller,
+        caller: &Caller,
         typed: &NegotiationDspTyped,
     ) -> Outcome<NegotiationProcessSlot> {
         let fields = &typed.fields;
@@ -115,9 +128,6 @@ impl NegotiationDspLoader {
                 }
             };
             if let Some(found) = found {
-                caller
-                    .actor()
-                    .authorize(&found.owner(), found.peer_id(), &found.id()?)?;
                 return Ok(NegotiationProcessSlot::Existing(Box::new(found)));
             }
         }

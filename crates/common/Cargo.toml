@@ -44,6 +44,9 @@ opentelemetry = { workspace = true }
 opentelemetry_sdk = { workspace = true }
 opentelemetry-otlp = { workspace = true }
 tower-http = { workspace = true }
+tower = { workspace = true }
+linkme = { workspace = true }
+extensions-macros = { version = "0.4.0", path = "../extensions-macros" }
 tonic = { workspace = true }
 tonic-reflection = { workspace = true }
 prost-types = { workspace = true }

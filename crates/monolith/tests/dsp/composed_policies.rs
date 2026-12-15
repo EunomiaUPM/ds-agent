@@ -28,8 +28,8 @@ const TEMPLATES: &str = "/api/v1/catalog-agent/policy-templates";
 /// The flat rules every check below expects.
 fn expected_rules() -> Value {
     json!([{"action": "use", "constraint": [
-        {"leftOperand": "ovc:credentialSubjectType", "operator": "eq", "rightOperand": "gx:Member"},
-        {"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "P7D"}
+        {"leftOperand": "eunomia:participant", "operator": "eq", "rightOperand": "did:web:member.example"},
+        {"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "P7D"}
     ]}])
 }
 
@@ -48,7 +48,7 @@ async fn composed_offer_goes_out_as_plain_odrl() {
             json!({
                 "id": "test-expiry", "version": "1.0", "kind": "constraint",
                 "controlPoints": ["validity"],
-                "content": {"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "$d"},
+                "content": {"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "$d"},
                 "parameters": {"$d": {"dataType": "duration", "defaultValue": "P30D"}}
             }),
         )
@@ -60,9 +60,9 @@ async fn composed_offer_goes_out_as_plain_odrl() {
                 "id": "test-members", "version": "1.0", "kind": "policy",
                 "controlPoints": ["negotiation"],
                 "content": {"permission": [{"action": "use", "constraint": [
-                    {"leftOperand": "ovc:credentialSubjectType", "operator": "eq", "rightOperand": "$type"}
+                    {"leftOperand": "eunomia:participant", "operator": "eq", "rightOperand": "$peer"}
                 ]}]},
-                "parameters": {"$type": {"dataType": "iri"}}
+                "parameters": {"$peer": {"dataType": "iri"}}
             }),
         )
         .await;
@@ -75,7 +75,7 @@ async fn composed_offer_goes_out_as_plain_odrl() {
                 "entityType": "Dataset",
                 "description": "Members, one week",
                 "parts": [
-                    {"@ref": "test-members@1.0", "with": {"$type": "gx:Member"}},
+                    {"@ref": "test-members@1.0", "with": {"$peer": "did:web:member.example"}},
                     {"@ref": "test-expiry@1.0", "with": {"$d": "P7D"}, "into": "permission"}
                 ]
             }),

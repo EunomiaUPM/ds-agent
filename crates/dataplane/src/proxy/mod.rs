@@ -18,10 +18,19 @@
 //! Data plane proxy adapters between external callers and configured egress targets.
 
 pub mod audit;
+pub mod gate;
 pub mod http;
+pub mod snapshot;
 pub mod tracker;
+pub mod usage;
 
 pub use audit::{ProxyAuditSender, ProxyAuditWorker};
+pub use gate::{
+    Admission, DataAccessGate, GatedAgreement, MockTransferAgreementsTrait,
+    TransferAgreementsTrait, UseReservation,
+};
 pub use http::dns::{DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver, SystemDnsLookup};
 pub use http::http::HttpDataProxy;
+pub use snapshot::UsageSnapshotWorker;
 pub use tracker::{DeliveryTracker, ReserveOutcome};
+pub use usage::UsageCounter;

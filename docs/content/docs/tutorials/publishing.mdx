@@ -86,6 +86,10 @@ echo "Distribution ID: $DISTRIBUTION_ID"
 
 DS-Agent seeds a rich **Policy Library** from `static/policy_templates` (`use`, `spatial`, `research-30-days`, `purpose`, `participant-allowlist`, `no-redistribution`, `members-only`, `max-transfers`, `expires-at`, `expires-after`). You can attach a raw ODRL `Offer`, instantiate a single template, or **compose** multiple templates into one offer.
 
+<Callout type="info" title="An offer only promises what the agent can check">
+  Offers are compiled when they are saved. One with a term this release cannot evaluate (`purpose`, `spatial`, `elapsedTime`, duties) is refused with `400` and the reason. These evaluate today: action `use` (what a negotiation and a transfer ask for); operands `dateTime`, `count` (uses already made, so `lt 10` allows ten), `eunomia:sinceAgreement`, `eunomia:httpMethod`, `eunomia:agreementActive` and `eunomia:participant` (it decides who may negotiate; transfers under such an agreement are refused for now, so restrict who sees the dataset with governance instead). Templates with other terms stay in the library but cannot be published as they are.
+</Callout>
+
 ### Via `curl`
 
 ```bash
@@ -114,8 +118,38 @@ curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies" \
       "description": "Operational & research mobility use"
     }')" | jq
 
-# 3. List all ODRL offers attached to the dataset
+# 3. Compose an offer from templates: a hundred uses until the end of 2030
+curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies/compose" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg ds "$DATASET_ID" '{
+      "entityId": $ds, "entityType": "Dataset", "description": "A hundred uses until 2030",
+      "parts": [
+        {"@ref": "use@1.0"},
+        {"@ref": "max-transfers@1.0", "with": {"$count": 100}, "into": "permission"},
+        {"@ref": "expires-at@1.0", "with": {"$until": "2030-12-31T23:59:59Z"}, "into": "permission"}
+      ]
+    }')" | jq
+
+# 4. List all ODRL offers attached to the dataset
 curl -s "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies/entity/$DATASET_ID" | jq
+```
+
+### Who may discover the dataset: governance
+
+An offer is published and negotiated. A **governance** policy is internal: it says which participants see the dataset. Anyone else gets `404`, as if it did not exist. Without one the dataset is open.
+
+```bash
+curl -s -X PUT "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg peer "$CONSUMER_DID" '{
+      "permission": [{
+        "action": "eunomia:discover",
+        "constraint": [{"leftOperand": "eunomia:participant", "operator": "eq", "rightOperand": {"@id": $peer}}]
+      }]
+    }')" | jq
+
+# Open it again
+curl -s -X DELETE "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID"
 ```
 
 ### In the Admin Console (`/admin/my-catalog/policies`)

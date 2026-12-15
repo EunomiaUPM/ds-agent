@@ -18,14 +18,17 @@
 //! The outbound flow's load step: the process, peer, agreement and target of a message, and
 //! the DSP message itself, built in JSON-LD and read back through RDF.
 
+use crate::protocols::dsp::entities::context_common::StoredProfile;
+use dataplane_api::entities::TransferProfile;
 use std::str::FromStr;
 use std::sync::Arc;
 use ymir_config::traits::CommonConfigTrait;
 
+use common::access::Caller;
+use common::dsp_common::DspActor;
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::dsp_common::paths;
-use common::dsp_common::{DspActor, DspCaller};
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde_json::{Map, Value, json};
 use url::Url;
@@ -40,7 +43,9 @@ use ymir_oauth::Owner;
 use crate::entities::ids::TransferProcessId;
 use crate::entities::protocol::{TransferDirection, TransferRole};
 use crate::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;
-use crate::protocols::dsp::entities::context_rpc::{TransferRpcDomain, TransferRpcTyped};
+use crate::protocols::dsp::entities::context_rpc::{
+    HookFacts, TransferRpcDomain, TransferRpcTyped,
+};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
@@ -64,7 +69,7 @@ impl TransferRpcLoader {
     /// Resolves the domain stage of a typed RPC body.
     pub async fn load(
         &self,
-        caller: &DspCaller,
+        caller: &Caller,
         typed: TransferRpcTyped,
     ) -> Outcome<TransferRpcDomain> {
         let user = caller.user()?;
@@ -80,7 +85,7 @@ impl TransferRpcLoader {
         format!("{host}{}", paths::DSP_CURRENT)
     }
 
-    /// The agreement a message runs under, from the negotiation agent.
+    /// The agreement a message runs under, while it holds.
     async fn agreement(&self, id: &str) -> Outcome<OdrlAgreement> {
         let id = Urn::from_str(id).map_err(|_| {
             Errors::format(
@@ -88,7 +93,7 @@ impl TransferRpcLoader {
                 format!("agreementId is not a URN: {id}"),
             )
         })?;
-        self.ctx.ports.negotiation.get_agreement(&id).await
+        Ok(self.ctx.ports.agreements.get_agreement(&id).await?.odrl)
     }
 
     /// The peer's participant record, when `user` sees it; an unknown peer is no error here.
@@ -140,8 +145,13 @@ impl TransferRpcLoader {
             &typed,
             &process_id,
             &owner,
-            TransferRole::Consumer,
-            transfer_direction,
+            HookFacts {
+                role: TransferRole::Consumer,
+                transfer_direction,
+                profile: body.format.as_deref().and_then(TransferProfile::of_format),
+                agreement_id: body.agreement_id.clone(),
+                counter_party_id: Some(peer_id.clone()),
+            },
             false,
             sink.clone(),
         );
@@ -174,6 +184,7 @@ impl TransferRpcLoader {
             target_url,
             outgoing,
             is_restart: false,
+            actor: DspActor::user(caller),
             typed,
         })
     }
@@ -213,7 +224,6 @@ impl TransferRpcLoader {
             .as_ref()
             .map(|p| p.to_string())
             .unwrap_or_default();
-        DspActor::user(caller).authorize(process.owner(), &peer_id, process.id().as_urn())?;
 
         let role = process.role();
         let (consumer_pid, provider_pid) = (
@@ -238,10 +248,10 @@ impl TransferRpcLoader {
             .as_ref()
             .ok_or_else(|| Errors::crazy("stored transfer process has no agreement"))?;
         let (agreement, peer_mate) = tokio::join!(
-            self.ctx.ports.negotiation.get_agreement(agreement_id),
+            self.ctx.ports.agreements.get_agreement(agreement_id),
             self.peer_mate(caller, &peer_id),
         );
-        let agreement = agreement?;
+        let agreement = agreement?.odrl;
         let process_id = process.id().as_urn().clone();
         let transfer_direction = process
             .properties()
@@ -261,8 +271,13 @@ impl TransferRpcLoader {
                     &typed,
                     &process_id,
                     &owner,
-                    role,
-                    transfer_direction,
+                    HookFacts {
+                        role,
+                        transfer_direction,
+                        profile: StoredProfile::of(&process),
+                        agreement_id: Some(agreement_id.to_string()),
+                        counter_party_id: Some(peer_id.clone()),
+                    },
                     is_restart,
                     None,
                 );
@@ -298,6 +313,7 @@ impl TransferRpcLoader {
             outgoing,
             is_restart,
             process: Some(process),
+            actor: DspActor::user(caller),
             typed,
         })
     }

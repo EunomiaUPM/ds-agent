@@ -21,6 +21,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use agreement_agent::services::agreement::MockAgreementServiceTrait;
+use agreement_agent::services::agreement::views::AgreementView;
 use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
@@ -35,8 +37,6 @@ use negotiation_agent::data::repo::offer::MockOfferRepoTrait;
 use negotiation_agent::data::sea_orm::orm::negotiation_process::Model as ProcessModel;
 use negotiation_agent::protocols::dsp::http::dsp::DspRouter;
 use negotiation_agent::protocols::dsp::setup::context::DspContext;
-use negotiation_agent::services::agreement::MockAgreementServiceTrait;
-use negotiation_agent::services::agreement::views::AgreementView;
 use negotiation_agent::services::negotiation_message::MockNegotiationMessageServiceTrait;
 use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
 use negotiation_agent::services::negotiation_process::MockNegotiationProcessServiceTrait;
@@ -50,6 +50,7 @@ use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;
 
 use crate::support::context::TestContext;
+use crate::support::extensions::TestExtensions;
 use crate::support::fixtures::{agreement_row, message_row, offer_row, process_row};
 
 const PEER: &str = "did:web:consumer";
@@ -207,7 +208,7 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
                 id: OFFER.into(),
                 entity: DATASET.into(),
                 entity_type: "Dataset".into(),
-                odrl_offer: json!({}),
+                odrl_offer: json!({"permission": [{"action": "use"}]}),
             })
         } else {
             Err(Errors::missing_resource(id.to_string(), "no such offer"))
@@ -255,7 +256,7 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
         .grants(grants)
         .mates(mates)
         .build();
-    let (ctx, _) = DspContext::build(app);
+    let (ctx, _) = DspContext::build(app, &TestExtensions::frozen()).unwrap();
     DspRouter::new(ctx).router()
 }
 

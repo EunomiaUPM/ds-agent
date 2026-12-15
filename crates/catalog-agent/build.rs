@@ -16,10 +16,11 @@
  */
 
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap_or("out".to_string()));
+    ExtensionLinks::write(&out_dir)?;
     let descriptor_path = out_dir.join("catalog_descriptor.bin");
     tonic_prost_build::configure()
         .compile_well_known_types(false)
@@ -27,4 +28,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .compile_protos(&["proto/catalog_service.proto"], &["proto"])?;
 
     Ok(())
+}
+
+/// One `use <crate> as _;` per enabled `ext_*` feature, so the linker keeps each package.
+struct ExtensionLinks;
+
+impl ExtensionLinks {
+    fn write(out_dir: &Path) -> std::io::Result<()> {
+        let mut out = String::new();
+        for (var, _) in env::vars().filter(|(k, _)| k.starts_with("CARGO_FEATURE_EXT_")) {
+            let name = var.trim_start_matches("CARGO_FEATURE_").to_lowercase();
+            out.push_str(&format!("use {name} as _;\n"));
+        }
+        std::fs::write(out_dir.join("extensions.rs"), out)
+    }
 }

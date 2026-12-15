@@ -18,8 +18,8 @@
 //! The outbound transfer flow: load with the loader, send to the peer, apply with the
 //! message's handler.
 
+use common::access::Caller;
 use common::db::ScopedContextTrait;
-use common::dsp_common::DspCaller;
 use common::facades::grants_facade::send_with_peer_token;
 use std::sync::Arc;
 
@@ -81,7 +81,7 @@ impl TransferRpcFlow {
 #[async_trait::async_trait]
 impl FlowTrait for TransferRpcFlow {
     type Key = TransferDSPMessageType;
-    type Caller = DspCaller;
+    type Caller = Caller;
     type Input = TransferRpcTyped;
     type Facts = TransferRpcDomain;
     type Output = TransferRpcOutcome;
@@ -93,7 +93,7 @@ impl FlowTrait for TransferRpcFlow {
 
     async fn load(
         &self,
-        cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, Caller>,
         typed: TransferRpcTyped,
     ) -> Outcome<TransferRpcDomain> {
         self.loader.load(cx.caller, typed).await
@@ -102,7 +102,7 @@ impl FlowTrait for TransferRpcFlow {
     /// Sends the message as built; the answer to a request is read back through RDF.
     async fn send(
         &self,
-        cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, Caller>,
         domain: &TransferRpcDomain,
     ) -> Outcome<Option<Value>> {
         let (url, body) = (domain.target_url.clone(), domain.outgoing.json.clone());
@@ -131,7 +131,7 @@ impl FlowTrait for TransferRpcFlow {
 
     async fn apply(
         &self,
-        cx: &FlowCx<'_, DspCaller>,
+        cx: &FlowCx<'_, Caller>,
         domain: TransferRpcDomain,
         reply: Option<Value>,
     ) -> Outcome<TransferRpcOutcome> {
@@ -161,7 +161,7 @@ impl FlowTrait for TransferRpcFlow {
 
     fn on_rollback(
         &self,
-        _caller: &DspCaller,
+        _caller: &Caller,
         key: &TransferDSPMessageType,
         domain: &TransferRpcDomain,
     ) -> Option<RollbackFuture> {

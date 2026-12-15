@@ -24,12 +24,10 @@ use std::sync::Arc;
 use axum::extract::{Path, Request, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Extension, Json, Router, middleware};
+use axum::{Extension, Json, Router};
+use common::access::{Access, Caller};
 use common::dsp_common::persistence::DspPersistenceTrait;
-use common::dsp_common::{DspCaller, PeerAuth};
-use common::tck::TckPeer;
 use http::StatusCode;
-use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 
 use crate::protocols::dsp::entities::ack::NegotiationAck;
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
@@ -48,12 +46,9 @@ impl DspRouter {
         Self { ctx }
     }
 
-    /// Every route behind `PeerAuth`: an unknown peer gets the 404 of a missing negotiation.
+    /// Every route behind the peer doors: an unknown peer gets the 404 of a missing negotiation.
     pub fn router(self) -> Router {
-        let auth = &self.ctx.app.ports.auth;
-        let is_prod = self.ctx.app.config.common().is_prod();
-        let peer_auth = PeerAuth::new(auth.grants.clone(), auth.mates.clone())
-            .tck_mode(TckPeer::enabled_for(is_prod));
+        let access = Access::peer(&self.ctx.app.ports.auth);
         Router::new()
             .route(routes::dsp::PROCESS, get(Self::handle_get_negotiation))
             .route(routes::dsp::REQUEST, post(Self::handle_request))
@@ -70,7 +65,7 @@ impl DspRouter {
                 routes::dsp::PROCESS_TERMINATION,
                 post(Self::handle_termination),
             )
-            .layer(middleware::from_fn_with_state(peer_auth, PeerAuth::run))
+            .layer(access)
             .with_state(self)
     }
 
@@ -126,7 +121,7 @@ impl DspRouter {
     /// DSP 8.2.1, 8.3.2: the negotiation as the peer knows it; unknown and foreign answer alike.
     async fn handle_get_negotiation(
         State(state): State<Self>,
-        Extension(caller): Extension<DspCaller>,
+        Extension(caller): Extension<Caller>,
         Path(id): Path<String>,
     ) -> Response {
         match state.find_for(&caller, &id).await {
@@ -143,7 +138,7 @@ impl DspRouter {
         }
     }
 
-    async fn find_for(&self, caller: &DspCaller, pid: &str) -> Option<NegotiationAck> {
+    async fn find_for(&self, caller: &Caller, pid: &str) -> Option<NegotiationAck> {
         let process = match caller.peer() {
             Ok(peer) => self
                 .ctx
@@ -155,6 +150,7 @@ impl DspRouter {
         };
         caller
             .actor()
+            .ok()?
             .authorize(&process.owner(), process.peer_id(), &process.id().ok()?)
             .ok()?;
         Some(NegotiationAck::new(

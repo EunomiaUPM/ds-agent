@@ -115,6 +115,16 @@ impl CatalogFacadeTrait for CatalogLocalFacade {
             .map(Self::distribution)
     }
 
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]
+    async fn get_distributions(&self, dataset_id: &Urn) -> Outcome<Vec<CatalogDistribution>> {
+        let found = self
+            .ctx
+            .resources()
+            .children(&UserInfo::system(), ResourceKind::Distribution, dataset_id)
+            .await?;
+        Ok(found.into_iter().map(Self::distribution).collect())
+    }
+
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog", user = %user.id()))]
     async fn get_distribution(
         &self,

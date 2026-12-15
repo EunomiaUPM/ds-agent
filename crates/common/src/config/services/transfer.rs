@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::extensions::ExtensionsConfig;
 use serde::{Deserialize, Serialize};
 use ymir_config::traits::ConnectionConfigTrait;
 use ymir_config::types::ConnectionConfig;
@@ -42,6 +43,9 @@ pub struct TransferConfig {
     proxy_allow_private_egress: bool,
     #[serde(default = "default_proxy_max_retries")]
     proxy_max_retries: u32,
+    /// gRPC services bringing policy left operands (block B9).
+    #[serde(default)]
+    extensions: ExtensionsConfig,
 }
 
 const fn default_proxy_max_retries() -> u32 {
@@ -74,6 +78,12 @@ impl TransferConfigTrait for TransferConfig {
         self.proxy_max_retries
     }
 }
+impl TransferConfig {
+    pub fn extensions(&self) -> &ExtensionsConfig {
+        &self.extensions
+    }
+}
+
 impl ConfigLoader for TransferConfig {
     fn load(env_file: &str) -> Outcome<Self> {
         Self::global_load(env_file)

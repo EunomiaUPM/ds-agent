@@ -15,73 +15,87 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Rules of the inbound DSP flow: shape over the input, then the loaded facts.
+//! Rules of the inbound DSP flow, by checkpoint: shape over the input, then the loaded facts.
 
 use common::dsp_common::DspRules;
-use common::validation::{Rule, Stage, ValidationRegistry, Validator, Violations};
+use common::extensions::rules;
+use common::validation::{Rule, Validator, Violations};
 use std::str::FromStr;
 
 use crate::protocols::dsp::entities::context_common::TransferContextProcessSlot;
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspTyped};
-use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
-use crate::protocols::dsp::entities::message_types::TransferDSPMessageType::{
-    TransferCompletionMessage, TransferRequestMessage, TransferStartMessage,
-    TransferSuspensionMessage, TransferTerminationMessage,
-};
 use crate::protocols::dsp::entities::protocol_fields::TransferProtocolFields;
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
 use crate::protocols::dsp::services::validator::rules::TransferRules;
 
-/// Registries of the inbound DSP flow, and the message shapes the RPC flow reuses.
+/// Rules of the inbound DSP flow, and the message shapes the RPC flow reuses.
 pub struct TransferDspRules;
 
+#[rules]
 impl TransferDspRules {
-    /// Inbound DSP shape rules over the extracted fields, before any lookup.
-    pub fn input_rules() -> ValidationRegistry<TransferDSPMessageType, TransferDspTyped> {
-        let pids = || Self::on_fields(Self::pids_message());
-        ValidationRegistry::new("transfer.dsp.input")
-            .with_any(Stage::Shape, Self::route_matches_body())
-            .with(
-                TransferRequestMessage,
-                Stage::Shape,
-                Self::on_fields(Self::request_message()),
-            )
-            .with(TransferStartMessage, Stage::Shape, pids())
-            .with(TransferCompletionMessage, Stage::Shape, pids())
-            .with(TransferSuspensionMessage, Stage::Shape, pids())
-            .with(TransferTerminationMessage, Stage::Shape, pids())
+    /// The body's `@type` must be the message the route handles.
+    #[rule("transfer.dsp.*", stage = Shape)]
+    pub fn route_matches_body() -> Validator<TransferDspTyped> {
+        Validator::new().ensure(
+            "@type",
+            "message type does not match the endpoint",
+            |typed: &TransferDspTyped| &typed.message == typed.route(),
+        )
     }
 
-    /// Inbound DSP rules over loaded facts: state machine, role, counterparty, semaphore and pids.
-    pub fn fact_rules() -> ValidationRegistry<TransferDSPMessageType, TransferDspDomain> {
-        use TransferDSPMessageType::*;
-        let correlated = || {
-            Validator::new()
-                .rule(Self::transition)
-                .rule(Self::correlated)
-                .rule(Self::role)
-                .rule(Self::path_matches_pid)
-        };
-        ValidationRegistry::new("transfer.dsp.facts")
-            .with(
-                TransferRequestMessage,
-                Stage::Domain,
-                Validator::new()
-                    .rule(Self::transition)
-                    .rule(Self::role)
-                    .rule(Self::counterparty),
-            )
-            .with(
-                TransferStartMessage,
-                Stage::Domain,
-                correlated()
-                    .rule(Self::resume_only)
-                    .rule(Self::semaphore)
-                    .rule(Self::data_address),
-            )
-            .with(TransferCompletionMessage, Stage::Domain, correlated())
-            .with(TransferSuspensionMessage, Stage::Domain, correlated())
-            .with(TransferTerminationMessage, Stage::Domain, correlated())
+    /// A request carries its consumer pid, agreement, format and callback.
+    #[rule("transfer.dsp.transfer_request", stage = Shape)]
+    pub fn request_shape() -> Validator<TransferDspTyped> {
+        Self::on_fields(Self::request_message())
+    }
+
+    /// Any other message carries both pids.
+    #[rule(
+        "transfer.dsp.transfer_start",
+        "transfer.dsp.transfer_completion",
+        "transfer.dsp.transfer_suspension",
+        "transfer.dsp.transfer_termination",
+        stage = Shape
+    )]
+    pub fn pids_shape() -> Validator<TransferDspTyped> {
+        Self::on_fields(Self::pids_message())
+    }
+
+    /// A request: state machine, role and the agreement's counterparty.
+    #[rule("transfer.dsp.transfer_request", stage = Domain)]
+    pub fn request_domain() -> Validator<TransferDspDomain> {
+        Validator::new()
+            .rule(Self::transition)
+            .rule(Self::role)
+            .rule(Self::counterparty)
+    }
+
+    /// A start also resumes only what may be resumed, minds the semaphore and the data address.
+    #[rule("transfer.dsp.transfer_start", stage = Domain)]
+    pub fn start_domain() -> Validator<TransferDspDomain> {
+        Self::correlated_domain()
+            .rule(Self::resume_only)
+            .rule(Self::semaphore)
+            .rule(Self::data_address)
+    }
+
+    /// Completion, suspension and termination: state machine, pids, role and path.
+    #[rule(
+        "transfer.dsp.transfer_completion",
+        "transfer.dsp.transfer_suspension",
+        "transfer.dsp.transfer_termination",
+        stage = Domain
+    )]
+    pub fn continuation_domain() -> Validator<TransferDspDomain> {
+        Self::correlated_domain()
+    }
+
+    fn correlated_domain() -> Validator<TransferDspDomain> {
+        Validator::new()
+            .rule(Self::transition)
+            .rule(Self::correlated)
+            .rule(Self::role)
+            .rule(Self::path_matches_pid)
     }
 
     /// Shape of a request message (DSP 9.2.2), sent or received; pids are opaque.
@@ -115,15 +129,6 @@ impl TransferDspRules {
         Validator::new().rule(move |typed: &TransferDspTyped| fields.check(&typed.fields))
     }
 
-    /// The body's `@type` must be the message the route handles.
-    fn route_matches_body() -> Validator<TransferDspTyped> {
-        Validator::new().ensure(
-            "@type",
-            "message type does not match the endpoint",
-            |typed: &TransferDspTyped| &typed.message == typed.route(),
-        )
-    }
-
     fn transition(facts: &TransferDspDomain) -> Result<(), Violations> {
         TransferRules::state_transition(
             TransferRules::current_state(&facts.process).as_ref(),
@@ -138,7 +143,7 @@ impl TransferDspRules {
 
     fn counterparty(facts: &TransferDspDomain) -> Result<(), Violations> {
         TransferRules::agreement_counterparty(
-            &facts.agreement,
+            &facts.agreement.odrl,
             &facts.role,
             &facts.typed.peer().participant_id,
             "agreementId",

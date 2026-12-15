@@ -16,6 +16,7 @@ import { Route as CatalogRouteRouteImport } from './routes/catalog/route'
 import { Route as ConnectionsRouteRouteImport } from './routes/connections/route'
 import { Route as ContractNegotiationRouteRouteImport } from './routes/contract-negotiation/route'
 import { Route as EventsRouteRouteImport } from './routes/events/route'
+import { Route as ExtensionsRouteImport } from './routes/extensions'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as KeystoreRouteRouteImport } from './routes/keystore/route'
 import { Route as MyCatalogRouteRouteImport } from './routes/my-catalog/route'
@@ -116,6 +117,11 @@ const ContractNegotiationRouteRoute =
 const EventsRouteRoute = EventsRouteRouteImport.update({
   id: '/events',
   path: '/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExtensionsRoute = ExtensionsRouteImport.update({
+  id: '/extensions',
+  path: '/extensions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HomeRoute = HomeRouteImport.update({
@@ -480,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/participants': typeof ParticipantsRouteRouteWithChildren
   '/transfer-process': typeof TransferProcessRouteRouteWithChildren
   '/wallet': typeof WalletRouteRouteWithChildren
+  '/extensions': typeof ExtensionsRoute
   '/home': typeof HomeRoute
   '/catalog/$catalogId': typeof CatalogCatalogIdRouteRouteWithChildren
   '/catalog/participant': typeof CatalogParticipantRouteRouteWithChildren
@@ -543,6 +550,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/extensions': typeof ExtensionsRoute
   '/home': typeof HomeRoute
   '/catalog/participant': typeof CatalogParticipantRouteRouteWithChildren
   '/agreements/$agreementId': typeof AgreementsAgreementIdRoute
@@ -612,6 +620,7 @@ export interface FileRoutesById {
   '/participants': typeof ParticipantsRouteRouteWithChildren
   '/transfer-process': typeof TransferProcessRouteRouteWithChildren
   '/wallet': typeof WalletRouteRouteWithChildren
+  '/extensions': typeof ExtensionsRoute
   '/home': typeof HomeRoute
   '/catalog/$catalogId': typeof CatalogCatalogIdRouteRouteWithChildren
   '/catalog/participant': typeof CatalogParticipantRouteRouteWithChildren
@@ -688,6 +697,7 @@ export interface FileRouteTypes {
     | '/participants'
     | '/transfer-process'
     | '/wallet'
+    | '/extensions'
     | '/home'
     | '/catalog/$catalogId'
     | '/catalog/participant'
@@ -751,6 +761,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/extensions'
     | '/home'
     | '/catalog/participant'
     | '/agreements/$agreementId'
@@ -819,6 +830,7 @@ export interface FileRouteTypes {
     | '/participants'
     | '/transfer-process'
     | '/wallet'
+    | '/extensions'
     | '/home'
     | '/catalog/$catalogId'
     | '/catalog/participant'
@@ -894,6 +906,7 @@ export interface RootRouteChildren {
   ParticipantsRouteRoute: typeof ParticipantsRouteRouteWithChildren
   TransferProcessRouteRoute: typeof TransferProcessRouteRouteWithChildren
   WalletRouteRoute: typeof WalletRouteRouteWithChildren
+  ExtensionsRoute: typeof ExtensionsRoute
   HomeRoute: typeof HomeRoute
 }
 
@@ -946,6 +959,13 @@ declare module '@tanstack/react-router' {
       path: '/events'
       fullPath: '/events'
       preLoaderRoute: typeof EventsRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/extensions': {
+      id: '/extensions'
+      path: '/extensions'
+      fullPath: '/extensions'
+      preLoaderRoute: typeof ExtensionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/home': {
@@ -1737,6 +1757,7 @@ const rootRouteChildren: RootRouteChildren = {
   ParticipantsRouteRoute: ParticipantsRouteRouteWithChildren,
   TransferProcessRouteRoute: TransferProcessRouteRouteWithChildren,
   WalletRouteRoute: WalletRouteRouteWithChildren,
+  ExtensionsRoute: ExtensionsRoute,
   HomeRoute: HomeRoute,
 }
 export const routeTree = rootRouteImport

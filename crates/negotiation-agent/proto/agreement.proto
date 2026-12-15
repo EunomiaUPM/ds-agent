@@ -77,7 +77,8 @@ message CreateAgreementRequest {
 
 message PutAgreementRequest {
   string id = 1;
-  optional string state = 2;
+  string state = 2;
+  optional string reason = 3;
 }
 
 message DeleteAgreementRequest {

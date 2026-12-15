@@ -77,6 +77,10 @@ DS-Agent supports **two ways** to execute a DSP Contract Negotiation:
 - **Canonical Step-by-Step Control (`setup-*` RPC endpoints):** Gives external orchestrators, human approval workflows, and counter-offer loops explicit control over every DSP state transition.
 - **Automated Single-Call BFF Flow (`/dsp/current/negotiations/rpc/request`):** Drives the full state machine automatically when auto-approval policies apply.
 
+<Callout type="info" title="What the Provider decides by itself">
+  A request that carries the offer **as published** is evaluated on arrival: if its policy does not hold for this Consumer the Provider answers `403` with the reasons. A request with **other terms** is a counter-offer, which stays in `REQUESTED` until a person answers.
+</Callout>
+
 <Tabs items={["Canonical Step-by-Step DSP Flow", "Single-Call Automated Flow"]}>
   <Tab value="Canonical Step-by-Step DSP Flow">
     ```bash
@@ -188,6 +192,20 @@ echo "Finalized Agreement ID: $AGREEMENT_ID"
 
 # 3. Inspect the full Agreement content
 curl -s "$PROVIDER_URL/api/v1/negotiation-agent/agreements/$AGREEMENT_ID" | jq
+```
+
+The agreement is what is enforced from here on. It goes from `ACTIVE` to one of three final states, which end its transfers:
+
+| State | When |
+| :--- | :--- |
+| `FULFILLED` | The agreed uses (`count`) are spent; the next data request answers `410`. |
+| `EXPIRED` | `validUntil` passes: the earliest limit of its terms, or `agreements.default_duration`. |
+| `REVOKED` | The Provider revokes it. |
+
+```bash
+curl -s -X PUT "$PROVIDER_URL/api/v1/negotiation-agent/agreements/$AGREEMENT_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"state": "REVOKED", "reason": "Breach of the terms"}' | jq .state
 ```
 
 ### In the Admin Console (`/admin/contract-negotiation` & `/admin/agreements`)

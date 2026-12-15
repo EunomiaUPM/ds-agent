@@ -88,6 +88,14 @@ async fn facade() -> CatalogRemoteFacade {
             get(|| async { Json(distribution()) }),
         )
         .route(
+            &format!("{base}/distributions/dataset/{DATASET}"),
+            get(|| async {
+                let mut one = distribution();
+                let context = one.as_object_mut().unwrap().remove("@context");
+                Json(json!({"@context": context, "@graph": [one]}))
+            }),
+        )
+        .route(
             &format!("{base}/odrl-policies/{OFFER}"),
             get(|| async { Json(offer()) }),
         )
@@ -153,6 +161,16 @@ async fn distribution_carries_dataset_format_and_service() {
     assert_eq!(by_id.dataset_id, DATASET);
     assert_eq!(by_id.dct_format.as_deref(), Some("http+pull"));
     assert_eq!(by_id.dcat_access_service, SERVICE);
+}
+
+/// The distributions of a dataset come as a graph, each read as on its own.
+#[tokio::test]
+async fn distributions_of_a_dataset_are_read_one_by_one() {
+    let remote = facade().await;
+    let all = remote.get_distributions(&urn(DATASET)).await.unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].id, DISTRIBUTION);
+    assert_eq!(all[0].dct_format.as_deref(), Some("http+pull"));
 }
 
 /// An offer keeps its entity and its ODRL rules, without the ODRL context it travels with.

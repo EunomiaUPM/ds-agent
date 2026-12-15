@@ -60,8 +60,6 @@ pub enum Relation {
     Identifiers,
     #[sea_orm(has_many = "super::offer::Entity")]
     Offers,
-    #[sea_orm(has_many = "super::agreement::Entity")]
-    Agreements,
 }
 
 impl Related<super::negotiation_message::Entity> for Entity {
@@ -79,12 +77,6 @@ impl Related<super::negotiation_process_identifier::Entity> for Entity {
 impl Related<super::offer::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::Offers.def()
-    }
-}
-
-impl Related<super::agreement::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::Agreements.def()
     }
 }
 

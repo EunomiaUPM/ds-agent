@@ -93,6 +93,22 @@ pub struct OdrlOffer {
     pub composition: Option<Value>,
 }
 
+impl OdrlOffer {
+    /// The document the compiler reads: the rules as an \`Offer\` with its id and target.
+    pub fn document(&self) -> Value {
+        let mut document = match &self.odrl_offer {
+            Value::Object(members) => members.clone(),
+            _ => serde_json::Map::new(),
+        };
+        document.insert("@id".into(), Value::String(self.id.to_string()));
+        document.insert("@type".into(), Value::String("Offer".into()));
+        document
+            .entry("target")
+            .or_insert_with(|| Value::String(self.entity.to_string()));
+        Value::Object(document)
+    }
+}
+
 impl OwnedTrait for OdrlOffer {
     fn owner(&self) -> Owner {
         self.owner.clone()

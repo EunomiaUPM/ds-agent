@@ -20,5 +20,6 @@
 pub mod dns;
 #[allow(clippy::module_inception)]
 pub mod http;
+pub(crate) mod ingress;
 
 pub use dns::{DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver, SystemDnsLookup};

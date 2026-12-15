@@ -259,8 +259,8 @@ make_agreement() {
       "payload": {}
     }')" | jq -r '.id')
 
-  local agr_uid="urn:agreement:tck-$(new_uuid)"
-  curl_j POST "$url/api/v1/negotiation-agent/agreements" \
+  local agr_uid="urn:agreement:tck-$(new_uuid)" agr_id
+  agr_id=$(curl_j POST "$url/api/v1/negotiation-agent/agreements" \
     "$(jq -n --arg pid "$proc_id" --arg mid "$msg_id" \
           --arg cons "$consumer" --arg prov "$provider" \
           --arg tgt "$ds_id" --arg uid "$agr_uid" '{
@@ -273,7 +273,10 @@ make_agreement() {
         "uid": $uid, "target": $tgt,
         "permission": [{"action": "use", "target": $tgt}]
       }
-    }')" | jq -r '.id'
+    }')" | jq -r '.id')
+  # Transfers only accept ACTIVE agreements, the state a finished negotiation leaves.
+  curl_j PUT "$url/api/v1/negotiation-agent/agreements/$agr_id" '{"state": "ACTIVE"}' >/dev/null
+  echo "$agr_id"
 }
 
 # ── Write mapping ─────────────────────────────────────────────────────────────

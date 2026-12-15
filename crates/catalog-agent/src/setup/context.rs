@@ -22,10 +22,14 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use common::config::services::CatalogConfig;
 use common::db::{
-    AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,
-    SeaOrmUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait,
+    JoinedUnitOfWorkFactory, ScopedContextTrait, SeaOrmUnitOfWorkFactory, UnitOfWork,
+    UnitOfWorkFactoryTrait,
 };
+use common::flow::CheckpointExtensions;
 use events::EventSinkTrait;
+use policy_api::compiled::{CompiledCache, PolicyCompiler};
+use policy_api::services::decision::PolicyDecisionPointTrait;
+use policy_api::setup::FrozenExtensions;
 use ymir_module_loader::root_context::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
@@ -41,6 +45,8 @@ use crate::services::dataset_offerings::service::DatasetOfferingService;
 use crate::services::dataset_offerings::DatasetOfferingServiceTrait;
 use crate::services::doctor::service::DoctorService;
 use crate::services::doctor::DoctorServiceTrait;
+use crate::services::governance::service::GovernanceService;
+use crate::services::governance::GovernanceServiceTrait;
 use crate::services::main_catalog::service::MainCatalogService;
 use crate::services::main_catalog::MainCatalogServiceTrait;
 use crate::services::odrl_policies::service::OdrlPolicyService;
@@ -79,6 +85,27 @@ impl CtxRef {
     }
 }
 
+/// The policy pieces frozen at boot: the catalog compiles offers and governance with them and
+/// decides who discovers what.
+#[derive(Clone)]
+pub struct CatalogPolicy {
+    pub pdp: Arc<dyn PolicyDecisionPointTrait>,
+    pub compiler: Arc<PolicyCompiler>,
+    pub compiled: Arc<CompiledCache>,
+    pub checkpoints: Arc<CheckpointExtensions>,
+}
+
+impl CatalogPolicy {
+    pub fn of(extensions: &FrozenExtensions) -> Self {
+        Self {
+            pdp: extensions.pdp.clone(),
+            compiler: extensions.compiler.clone(),
+            compiled: extensions.compiled.clone(),
+            checkpoints: extensions.checkpoints.clone(),
+        }
+    }
+}
+
 /// The catalog agent's context; every service, router and adapter keeps it whole.
 pub struct AppContext {
     pub config: Arc<CatalogConfig>,
@@ -86,6 +113,7 @@ pub struct AppContext {
     pub events: Arc<dyn EventSinkTrait>,
     pub cache: Arc<dyn CatalogCacheTrait>,
     pub ports: CatalogPorts,
+    pub policy: CatalogPolicy,
     pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
     pub units: Arc<dyn UnitOfWorkFactoryTrait>,
     /// The profile adapters the composition registered.
@@ -106,6 +134,7 @@ pub struct CatalogServices {
     pub peer_catalogs: Arc<dyn PeerCatalogServiceTrait>,
     pub main_catalog: Arc<dyn MainCatalogServiceTrait>,
     pub doctor: Arc<dyn DoctorServiceTrait>,
+    pub governance: Arc<dyn GovernanceServiceTrait>,
     pub projections: Arc<dyn ProjectionServiceTrait>,
     pub imports: Arc<dyn CatalogImportServiceTrait>,
     pub schemas: Arc<dyn SchemaServiceTrait>,
@@ -129,6 +158,7 @@ impl CatalogServices {
             peer_catalogs: Arc::new(PeerCatalogService::new(ctx.clone())),
             main_catalog: Arc::new(MainCatalogService::new(ctx.clone())),
             doctor: Arc::new(DoctorService::new(ctx.clone())),
+            governance: Arc::new(GovernanceService::new(ctx.clone())),
             projections: Arc::new(ProjectionService::new(ctx.clone())),
             imports: Arc::new(CatalogImportService::new(ctx.clone())),
             schemas: Arc::new(SchemaService::new(ctx.clone())),
@@ -183,6 +213,7 @@ impl CatalogServices {
             peer_catalogs: self.peer_catalogs.clone(),
             main_catalog: self.main_catalog.clone(),
             doctor: self.doctor.clone(),
+            governance: self.governance.clone(),
             projections: self.projections.clone(),
             imports: self.imports.clone(),
             registry: self.registry.clone(),
@@ -202,6 +233,7 @@ impl AppContext {
         cache: Arc<dyn CatalogCacheTrait>,
         events: Arc<dyn EventSinkTrait>,
         ports: CatalogPorts,
+        policy: CatalogPolicy,
     ) -> Arc<Self> {
         let ctx = Self::with_units(
             Arc::new(config.clone()),
@@ -209,6 +241,7 @@ impl AppContext {
             cache,
             events,
             ports,
+            policy,
             root.validator.clone(),
             Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())),
         );
@@ -216,33 +249,15 @@ impl AppContext {
         ctx
     }
 
-    /// The context without services (autocommit UoW); `attach` completes it (tests attach mocks).
-    pub fn bare(
-        config: Arc<CatalogConfig>,
-        repos: Arc<dyn DataFactory>,
-        cache: Arc<dyn CatalogCacheTrait>,
-        events: Arc<dyn EventSinkTrait>,
-        ports: CatalogPorts,
-        oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
-    ) -> Arc<Self> {
-        Self::with_units(
-            config,
-            repos,
-            cache,
-            events,
-            ports,
-            oauth_validator,
-            Arc::new(AutocommitUnitOfWorkFactory),
-        )
-    }
-
-    /// Builds a context with an explicit unit-of-work factory.
+    /// Builds a context with an explicit unit-of-work factory; `attach` completes it.
+    #[allow(clippy::too_many_arguments)]
     pub fn with_units(
         config: Arc<CatalogConfig>,
         repos: Arc<dyn DataFactory>,
         cache: Arc<dyn CatalogCacheTrait>,
         events: Arc<dyn EventSinkTrait>,
         ports: CatalogPorts,
+        policy: CatalogPolicy,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
         units: Arc<dyn UnitOfWorkFactoryTrait>,
     ) -> Arc<Self> {
@@ -252,6 +267,7 @@ impl AppContext {
             events,
             cache,
             ports,
+            policy,
             oauth_validator,
             units,
             profiles: ProfileRegistry::default(),
@@ -305,6 +321,10 @@ impl AppContext {
         &self.services().doctor
     }
 
+    pub fn governance(&self) -> &Arc<dyn GovernanceServiceTrait> {
+        &self.services().governance
+    }
+
     pub fn projections(&self) -> &Arc<dyn ProjectionServiceTrait> {
         &self.services().projections
     }
@@ -340,6 +360,7 @@ impl ScopedContextTrait for AppContext {
             events,
             cache: self.cache.clone(),
             ports: self.ports.clone(),
+            policy: self.policy.clone(),
             oauth_validator: self.oauth_validator.clone(),
             units: Arc::new(JoinedUnitOfWorkFactory::new(uow)),
             profiles: self.profiles.clone(),

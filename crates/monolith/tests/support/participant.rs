@@ -52,6 +52,8 @@ use super::database::TestDatabase;
 pub struct ParticipantOptions {
     pub allow_private_egress: bool,
     pub is_production_gateway: bool,
+    /// Opens the native data plane to another control plane.
+    pub serve_dataflows: bool,
 }
 
 impl Default for ParticipantOptions {
@@ -59,6 +61,7 @@ impl Default for ParticipantOptions {
         Self {
             allow_private_egress: true,
             is_production_gateway: false,
+            serve_dataflows: false,
         }
     }
 }
@@ -363,6 +366,7 @@ impl Participant {
             "monolith": {
                 "common": common,
                 "cache": cache,
+                "extensions": {"serve_dataflows": opts.serve_dataflows},
             },
             "catalog": {
                 "common": common,

@@ -1,0 +1,5 @@
+error: only `replaces = core` is allowed
+ --> tests/ui/replaces_only_core.rs:6:53
+  |
+6 | #[operator("odrl:lt", accepts = Ordered, replaces = billing)]
+  |                                                     ^^^^^^^

@@ -94,6 +94,10 @@ contracts:
   ssi_auth: *min_known_config
   catalog: *min_known_config
   is_catalog_datahub: false
+  cache: *cache_config
+  agreements:
+    default_duration: P180D
+    max_duration: P365D
 
 transfer:
   common: *common_config

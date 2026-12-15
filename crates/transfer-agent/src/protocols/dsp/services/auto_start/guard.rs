@@ -17,7 +17,7 @@
 
 //! The guard that queues a provider process to start when its request asked for it.
 
-use common::dsp_common::DspCaller;
+use common::access::Caller;
 use common::flow::FlowGuardTrait;
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use ymir_core::errors::Outcome;
@@ -49,7 +49,7 @@ impl FlowGuardTrait<TransferDspFlow> for AutoStartGuard {
     /// Only a request that opened the process: a replay must not start it twice.
     async fn after_commit(
         &self,
-        _caller: &DspCaller,
+        _caller: &Caller,
         key: &TransferDSPMessageType,
         out: &TransferDspOutcome,
     ) -> Outcome<()> {

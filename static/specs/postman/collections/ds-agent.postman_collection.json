@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "ds-agent",
-    "description": "Every HTTP surface of ds-agent (monolith), rebuilt from the routers in `crates/`.\n\n**Setup**\n1. Pick the `ds-agent local` environment (agents run with `cargo run`) or `ds-agent docker` (`provider` :1200, `consumer` :1100, `authority` :1500; `*Peer` are the addresses the agents use to reach each other; `ds-agent docker` sets them for the Docker stack).\n2. Run **Flows › 1. Discover participants** to fill DIDs and DSP addresses (and **2. Onboard** on a fresh stack).\n3. Reference folders target the provider unless the request says otherwise.\n\n**Auth**\n- User API: with `oauth.provider: static` (local default) no token is needed. With Keycloak, set `userToken`; it goes in `x-eunomia-user-token` (collection auth).\n- DSP endpoints use the peer's GNAP token as `Authorization: Bearer` (`tokenToProvider` / `tokenToConsumer`).\n- Public routes (health, well-known, `/public/...`, public profiles, data proxy) send nothing.\n\n**Conventions**\n- RPC bodies are eunomia JSON-LD (`https://w3id.org/eunomia/v1/context.jsonld`); continuations name the process by `@id`, the caller's own process id, never DSP pids.\n- DIDs in path segments go in base64url: use `providerDidB64` / `consumerDidB64` (computed by the collection script).\n- Catalog writes take `If-Match: {{etag}}` and `Eunomia-Visibility`.",
+    "description": "Every HTTP surface of ds-agent (monolith), rebuilt from the routers in `crates/`.\n\n**Setup**\n1. Pick the `ds-agent local` environment (agents run with `cargo run`) or `ds-agent docker` (`provider` :1200, `consumer` :1100, `authority` :1500; `*Peer` are the addresses the agents use to reach each other; `ds-agent docker` sets them for the Docker stack).\n2. Run **Flows › 1. Discover participants** to fill DIDs and DSP addresses (and **2. Onboard** on a fresh stack).\n3. Reference folders target the provider unless the request says otherwise.\n\n**Auth**\n- User API: with `oauth.provider: static` (local default) no token is needed. With Keycloak, set `userToken`; it goes in `x-eunomia-user-token` (collection auth).\n- DSP endpoints use the peer's GNAP token as `Authorization: Bearer` (`tokenToProvider` / `tokenToConsumer`).\n- Public routes (health, well-known, `/public/...`, public profiles, data proxy) send nothing.\n\n**Conventions**\n- RPC bodies are eunomia JSON-LD (`https://w3id.org/eunomia/v1/context.jsonld`); continuations name the process by `@id`, the caller's own process id, never DSP pids.\n- DIDs in path segments go in base64url: use `providerDidB64` / `consumerDidB64` (computed by the collection script).\n- Catalog writes take `If-Match: {{etag}}` and `Eunomia-Visibility`.\n- ODRL: only terms this release evaluates can be published as an offer (see Catalog › ODRL offers); **Flows › 8. Policies at work** shows them refusing.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -324,6 +324,32 @@
             }
           ],
           "description": "`GET /open/{urn}` at the process root, no token. The URN stays the `@id`; the URL goes in `Link rel=canonical`."
+        },
+        {
+          "name": "Extensions",
+          "item": [
+            {
+              "name": "Registered extensions",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/admin/extensions",
+                "description": "Checkpoints, rules, actions, operators, left operands and dataplanes registered at boot, with the boot findings."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "pm.test(\"lists the policy operands\", () => pm.expect(pm.response.json().entries.some(e => e.point === \"policy.left_operand\")).to.be.true);"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ],
       "description": "Health, well-known documents, API docs and public references. None needs a user token."
@@ -2584,6 +2610,41 @@
               ]
             },
             {
+              "name": "Create (refused)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"odrlOffer\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"purpose\",\n                        \"operator\": \"isA\",\n                        \"rightOperand\": \"research\"\n                    }\n                ]\n            }\n        ]\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Research only\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "`purpose` is in the vocabulary but this release cannot check it, so the offer is not stored."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 400\", () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                      "pm.test(\"names the term\", () => pm.expect(pm.response.text()).to.include(\"odrl:purpose\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
               "name": "Compose",
               "request": {
                 "method": "POST",
@@ -2596,7 +2657,7 @@
                 "url": "{{provider}}/api/v1/catalog-agent/odrl-policies/compose",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Members only, for a week\",\n    \"parts\": [\n        {\n            \"@ref\": \"members-only@1.0\",\n            \"with\": {\n                \"$credential\": \"gx:LegalParticipant\"\n            }\n        },\n        {\n            \"@ref\": \"expires-after@1.0\",\n            \"with\": {\n                \"$duration\": \"P7D\"\n            },\n            \"into\": \"permission\"\n        },\n        {\n            \"@ref\": \"no-redistribution@1.0\"\n        }\n    ]\n}",
+                  "raw": "{\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Ten uses until the end of 2030\",\n    \"parts\": [\n        {\n            \"@ref\": \"use@1.0\"\n        },\n        {\n            \"@ref\": \"max-transfers@1.0\",\n            \"with\": {\n                \"$count\": 10\n            },\n            \"into\": \"permission\"\n        },\n        {\n            \"@ref\": \"expires-at@1.0\",\n            \"with\": {\n                \"$until\": \"2030-12-31T23:59:59Z\"\n            },\n            \"into\": \"permission\"\n        }\n    ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2686,7 +2747,7 @@
               }
             }
           ],
-          "description": "ODRL `Offer`s attached to a resource; `compose` builds one from library templates."
+          "description": "Offers are compiled when saved: terms this release cannot evaluate are refused with `400` and the reason. Evaluable terms: action `use`; operands `dateTime`, `count`, `eunomia:sinceAgreement`, `eunomia:httpMethod`, `eunomia:participant`, `eunomia:agreementActive`."
         },
         {
           "name": "Policy templates",
@@ -2712,7 +2773,7 @@
                 "url": "{{provider}}/api/v1/catalog-agent/policy-templates",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"id\": \"spatial-use-{{$timestamp}}\",\n    \"version\": \"1.0\",\n    \"title\": \"Use within a country\",\n    \"description\": \"Use allowed only in the given country\",\n    \"content\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"spatial\",\n                        \"operator\": \"eq\",\n                        \"rightOperand\": \"$country\"\n                    }\n                ]\n            }\n        ]\n    },\n    \"parameters\": {\n        \"$country\": {\n            \"dataType\": \"string\"\n        }\n    }\n}",
+                  "raw": "{\n    \"id\": \"trial-{{$timestamp}}\",\n    \"version\": \"1.0\",\n    \"kind\": \"policy\",\n    \"title\": \"Trial\",\n    \"description\": \"Use for a period after the agreement, up to a number of requests\",\n    \"content\": {\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"eunomia:sinceAgreement\",\n                        \"operator\": \"lteq\",\n                        \"rightOperand\": \"$period\"\n                    },\n                    {\n                        \"leftOperand\": \"count\",\n                        \"operator\": \"lt\",\n                        \"rightOperand\": \"$requests\"\n                    }\n                ]\n            }\n        ]\n    },\n    \"parameters\": {\n        \"$period\": {\n            \"dataType\": \"duration\",\n            \"defaultValue\": \"P30D\"\n        },\n        \"$requests\": {\n            \"dataType\": \"integer\",\n            \"defaultValue\": 1000\n        }\n    }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2785,7 +2846,7 @@
                 "url": "{{provider}}/api/v1/catalog-agent/policy-templates",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"id\": \"research-in-country-{{$timestamp}}\",\n    \"version\": \"1.0\",\n    \"kind\": \"policy\",\n    \"controlPoints\": [\n        \"negotiation\",\n        \"dataplane\"\n    ],\n    \"title\": \"Research within a country\",\n    \"description\": \"The seeded research policy, only from the given regions.\",\n    \"content\": {\n        \"@include\": [\n            {\n                \"@ref\": \"research-30-days@1.0\",\n                \"with\": {\n                    \"$duration\": \"$duration\"\n                }\n            }\n        ],\n        \"permission\": [\n            {\n                \"action\": \"read\",\n                \"constraint\": [\n                    {\n                        \"@ref\": \"spatial@1.0\",\n                        \"with\": {\n                            \"$regions\": \"$regions\"\n                        }\n                    }\n                ]\n            }\n        ]\n    },\n    \"parameters\": {\n        \"$duration\": {\n            \"dataType\": \"duration\",\n            \"defaultValue\": \"P30D\"\n        },\n        \"$regions\": {\n            \"dataType\": \"list\",\n            \"defaultValue\": [\n                \"ES\"\n            ]\n        }\n    }\n}",
+                  "raw": "{\n    \"id\": \"until-date-{{$timestamp}}\",\n    \"version\": \"1.0\",\n    \"kind\": \"policy\",\n    \"controlPoints\": [\n        \"transfer\",\n        \"dataplane\"\n    ],\n    \"title\": \"Limited uses until a date\",\n    \"description\": \"Two seeded constraints joined in one permission.\",\n    \"content\": {\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"@ref\": \"expires-at@1.0\",\n                        \"with\": {\n                            \"$until\": \"$until\"\n                        }\n                    },\n                    {\n                        \"@ref\": \"max-transfers@1.0\",\n                        \"with\": {\n                            \"$count\": \"$count\"\n                        }\n                    }\n                ]\n            }\n        ]\n    },\n    \"parameters\": {\n        \"$until\": {\n            \"dataType\": \"dateTime\"\n        },\n        \"$count\": {\n            \"dataType\": \"integer\",\n            \"defaultValue\": 10\n        }\n    }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2826,7 +2887,8 @@
                       "language": "json"
                     }
                   }
-                }
+                },
+                "description": "Expands references and parameters. A preview is not compiled: `research-30-days` uses `purpose`, so it previews but cannot be published as an offer."
               }
             },
             {
@@ -2872,7 +2934,7 @@
                 "url": "{{provider}}/api/v1/catalog-agent/policy-templates/instantiate-odrl-offer",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"id\": \"{{templateId}}\",\n    \"version\": \"{{templateVersion}}\",\n    \"parameters\": {\n        \"$country\": \"ES\"\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\"\n}",
+                  "raw": "{\n    \"id\": \"{{templateId}}\",\n    \"version\": \"{{templateVersion}}\",\n    \"parameters\": {\n        \"$period\": \"P7D\",\n        \"$requests\": 100\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2888,6 +2950,84 @@
                 "header": [],
                 "url": "{{provider}}/api/v1/catalog-agent/policy-templates/{{templateId}}/{{templateVersion}}"
               }
+            }
+          ]
+        },
+        {
+          "name": "Governance",
+          "description": "Who may discover a resource. Internal: never published in DSP. Without a policy the resource is open; a participant it does not permit gets `404`.",
+          "item": [
+            {
+              "name": "Put",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/governance/{{datasetId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"permission\": [\n        {\n            \"action\": \"eunomia:discover\",\n            \"constraint\": [\n                {\n                    \"leftOperand\": \"eunomia:participant\",\n                    \"operator\": \"eq\",\n                    \"rightOperand\": {\n                        \"@id\": \"{{consumerDid}}\"\n                    }\n                }\n            ]\n        }\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/governance/{{datasetId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Delete",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/governance/{{datasetId}}",
+                "description": "The resource is open again."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 204\", () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
@@ -4010,7 +4150,7 @@
                     "url": "{{provider}}/dsp/current/negotiations/rpc/setup-offer",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcNegotiationOfferMessage\",\n    \"@id\": \"{{providerNegotiationId}}\",\n    \"offer\": {\n        \"@id\": \"{{policyId}}\",\n        \"@type\": \"Offer\",\n        \"target\": \"{{datasetId}}\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"count\",\n                        \"operator\": \"lteq\",\n                        \"rightOperand\": \"1000\"\n                    }\n                ]\n            }\n        ]\n    }\n}",
+                      "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcNegotiationOfferMessage\",\n    \"@id\": \"{{providerNegotiationId}}\",\n    \"offer\": {\n        \"@id\": \"{{policyId}}\",\n        \"@type\": \"Offer\",\n        \"target\": \"{{datasetId}}\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"count\",\n                        \"operator\": \"lt\",\n                        \"rightOperand\": 1000\n                    }\n                ]\n            }\n        ]\n    }\n}",
                       "options": {
                         "raw": {
                           "language": "json"
@@ -5525,7 +5665,7 @@
                   ]
                 },
                 {
-                  "name": "Update",
+                  "name": "Revoke",
                   "request": {
                     "method": "PUT",
                     "header": [
@@ -5537,13 +5677,14 @@
                     "url": "{{provider}}/api/v1/negotiation-agent/agreements/{{newAgreementId}}",
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n    \"state\": \"ACTIVE\"\n}",
+                      "raw": "{\n    \"state\": \"REVOKED\",\n    \"reason\": \"Breach of the terms\"\n}",
                       "options": {
                         "raw": {
                           "language": "json"
                         }
                       }
-                    }
+                    },
+                    "description": "Ends an agreement in force, and its transfers. An ended agreement never comes back: any later change answers `409`."
                   }
                 },
                 {
@@ -7013,11 +7154,18 @@
                   "request": {
                     "method": "GET",
                     "header": [],
-                    "url": "{{ingressUrl}}",
+                    "url": "{{consumer}}/dataplane/proxy/{{consumerDataplaneId}}",
                     "auth": {
-                      "type": "noauth"
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{consumerIngressToken}}",
+                          "type": "string"
+                        }
+                      ]
                     },
-                    "description": "The ingress URL of a started pull transfer (Processes › Info); `403` while suspended."
+                    "description": "The consumer's proxy of a started pull transfer (Flows › 6 › Consumer dataplane process); `403` while suspended, `410` once the agreed uses are spent."
                   }
                 },
                 {
@@ -8686,7 +8834,7 @@
               ]
             },
             {
-              "name": "Offer from a template",
+              "name": "Offer from the library",
               "request": {
                 "method": "POST",
                 "header": [
@@ -8695,10 +8843,10 @@
                     "value": "application/json"
                   }
                 ],
-                "url": "{{provider}}/api/v1/catalog-agent/policy-templates/instantiate-odrl-offer",
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies/compose",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"id\": \"research-30-days\",\n    \"version\": \"1.0\",\n    \"parameters\": {\n        \"$duration\": \"P30D\"\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Research use for 30 days after the agreement, without redistribution.\"\n}",
+                  "raw": "{\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"A thousand uses until the end of 2030\",\n    \"parts\": [\n        {\n            \"@ref\": \"use@1.0\"\n        },\n        {\n            \"@ref\": \"expires-at@1.0\",\n            \"with\": {\n                \"$until\": \"2030-12-31T23:59:59Z\"\n            },\n            \"into\": \"permission\"\n        },\n        {\n            \"@ref\": \"max-transfers@1.0\",\n            \"with\": {\n                \"$count\": 1000\n            },\n            \"into\": \"permission\"\n        }\n    ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -8712,9 +8860,10 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"answers 200 or 201 or 202\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201, 202]));",
+                      "pm.test(\"answers 201\", () => pm.expect(pm.response.code).to.be.oneOf([201]));",
                       "const body = pm.response.json();",
-                      "if (body.id !== undefined) pm.collectionVariables.set(\"policyId\", body.id);"
+                      "if (body[\"id\"] !== undefined) pm.collectionVariables.set(\"policyId\", body[\"id\"]);",
+                      "pm.collectionVariables.set(\"publishedOffer\", JSON.stringify({\"@id\": body.id, \"@type\": \"Offer\", target: pm.collectionVariables.get(\"datasetId\"), permission: body.odrlOffer.permission}));"
                     ]
                   }
                 }
@@ -8854,6 +9003,62 @@
               ]
             },
             {
+              "name": "Find the grant (consumer)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{consumer}}/api/v1/peer-connection/request/all"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const grant = pm.response.json().items.find(r => r.participant_id === pm.collectionVariables.get(\"providerDid\") && r.status === \"Approved\" && r.kind === \"AccessToken\");",
+                      "pm.test(\"finds the grant\", () => pm.expect(grant, \"not connected to the provider\").to.exist);",
+                      "pm.collectionVariables.set(\"peerRequestId\", grant.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Ask access to the dataset (consumer)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{consumer}}/api/v1/peer-connection/request/{{peerRequestId}}/access",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"dataset\": \"{{datasetId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Reading one dataset over DSP needs it in the grant."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"is granted\", () => pm.expect(pm.response.code).to.be.below(300));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
               "name": "Dataset request",
               "request": {
                 "method": "POST",
@@ -8904,7 +9109,7 @@
                 "url": "{{consumer}}/dsp/current/negotiations/rpc/setup-request-init",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcNegotiationRequestInitMessage\",\n    \"associatedAgentPeer\": \"{{providerDid}}\",\n    \"providerAddress\": \"{{providerDsp}}\",\n    \"callbackAddress\": \"{{consumerDsp}}\",\n    \"offer\": {\n        \"@id\": \"{{policyId}}\",\n        \"@type\": \"Offer\",\n        \"target\": \"{{datasetId}}\",\n        \"permission\": [\n            {\n                \"action\": \"use\"\n            }\n        ]\n    }\n}",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcNegotiationRequestInitMessage\",\n    \"associatedAgentPeer\": \"{{providerDid}}\",\n    \"providerAddress\": \"{{providerDsp}}\",\n    \"callbackAddress\": \"{{consumerDsp}}\",\n    \"offer\": {{publishedOffer}}\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -9084,7 +9289,7 @@
               ]
             }
           ],
-          "description": "Shortest happy path: request → agreement → verification → finalization (DSP 8.1)."
+          "description": "Shortest happy path: request → agreement → verification → finalization (DSP 8.1). The request carries the offer as published, so the provider evaluates its policy; other terms would be a counter-offer, decided by a person."
         },
         {
           "name": "6. Pull transfer",
@@ -9231,13 +9436,44 @@
               ]
             },
             {
+              "name": "Consumer dataplane process",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{consumer}}/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/{{consumerTransferId}}",
+                "description": "The consumer reads through its own proxy, which adds the DSP token when it calls the provider."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"is started\", () => pm.expect(body.state).to.eql(\"Started\"));",
+                      "pm.collectionVariables.set(\"consumerDataplaneId\", body.id);",
+                      "pm.collectionVariables.set(\"consumerIngressToken\", body.ingressConfig.HttpListener.token);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
               "name": "Pull data",
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{ingressUrl}}",
+                "url": "{{consumer}}/dataplane/proxy/{{consumerDataplaneId}}",
                 "auth": {
-                  "type": "noauth"
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{consumerIngressToken}}",
+                      "type": "string"
+                    }
+                  ]
                 }
               },
               "event": [
@@ -9293,9 +9529,16 @@
               "request": {
                 "method": "GET",
                 "header": [],
-                "url": "{{ingressUrl}}",
+                "url": "{{consumer}}/dataplane/proxy/{{consumerDataplaneId}}",
                 "auth": {
-                  "type": "noauth"
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{consumerIngressToken}}",
+                      "type": "string"
+                    }
+                  ]
                 }
               },
               "event": [
@@ -9491,6 +9734,776 @@
             }
           ],
           "description": "Needs a push distribution with a push connector in the agreed dataset, and a sink at `pushSinkUrl`."
+        },
+        {
+          "name": "8. Policies at work",
+          "description": "Each policy stopping what it should. Needs steps 3 to 5 and something answering at `backendUrl`. The consumer's agent wraps a refusal of the provider in a `502` whose reason carries the original answer.",
+          "item": [
+            {
+              "name": "Revoke the agreement (provider)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/negotiation-agent/agreements/{{agreementId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"state\": \"REVOKED\",\n    \"reason\": \"Shown from Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "pm.test(\"is REVOKED\", () => pm.expect(pm.response.json().state).to.eql(\"REVOKED\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Transfer refused: agreement revoked",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{consumer}}/dsp/current/transfers/rpc/setup-request",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcTransferRequestMessage\",\n    \"associatedAgentPeer\": \"{{providerDid}}\",\n    \"providerAddress\": \"{{providerDsp}}\",\n    \"callbackAddress\": \"{{consumerDsp}}\",\n    \"agreementId\": \"{{agreementId}}\",\n    \"format\": \"http+pull\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"the agreement no longer holds\", () => { pm.expect(pm.response.code).to.be.at.least(400); pm.expect(pm.response.text()).to.include(\"REVOKED\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Hide the dataset (provider)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/governance/{{datasetId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"permission\": [\n        {\n            \"action\": \"eunomia:discover\",\n            \"constraint\": [\n                {\n                    \"leftOperand\": \"eunomia:participant\",\n                    \"operator\": \"eq\",\n                    \"rightOperand\": {\n                        \"@id\": \"did:web:someone.else\"\n                    }\n                }\n            ]\n        }\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Dataset request: hidden",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{consumer}}/dsp/current/catalog/rpc/setup-dataset-request",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcDatasetRequestMessage\",\n    \"associatedAgentPeer\": \"{{providerDid}}\",\n    \"dataset\": \"{{datasetId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"the dataset is not there\", () => { pm.expect(pm.response.code).to.be.at.least(400); pm.expect(pm.response.text()).to.include(\"dataset not found\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Show the dataset again (provider)",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/governance/{{datasetId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 204\", () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Dataset request: visible",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{consumer}}/dsp/current/catalog/rpc/setup-dataset-request",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcDatasetRequestMessage\",\n    \"associatedAgentPeer\": \"{{providerDid}}\",\n    \"dataset\": \"{{datasetId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Offer for another participant",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"odrlOffer\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"eunomia:participant\",\n                        \"operator\": \"eq\",\n                        \"rightOperand\": {\n                            \"@id\": \"did:web:someone.else\"\n                        }\n                    }\n                ]\n            }\n        ]\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"For someone else\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 201\", () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                      "const body = pm.response.json();",
+                      "if (body[\"id\"] !== undefined) pm.collectionVariables.set(\"policyId\", body[\"id\"]);",
+                      "pm.collectionVariables.set(\"publishedOffer\", JSON.stringify({\"@id\": body.id, \"@type\": \"Offer\", target: pm.collectionVariables.get(\"datasetId\"), permission: body.odrlOffer.permission}));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Request refused (consumer)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{consumer}}/dsp/current/negotiations/rpc/setup-request-init",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcNegotiationRequestInitMessage\",\n    \"associatedAgentPeer\": \"{{providerDid}}\",\n    \"providerAddress\": \"{{providerDsp}}\",\n    \"callbackAddress\": \"{{consumerDsp}}\",\n    \"offer\": {{publishedOffer}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"the policy denies it\", () => { pm.expect(pm.response.code).to.be.at.least(400); pm.expect(pm.response.text()).to.include(\"POLICY_DENIED\"); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Offer of two uses",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"odrlOffer\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"count\",\n                        \"operator\": \"lt\",\n                        \"rightOperand\": 2\n                    }\n                ]\n            }\n        ]\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Two reads\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 201\", () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                      "const body = pm.response.json();",
+                      "if (body[\"id\"] !== undefined) pm.collectionVariables.set(\"policyId\", body[\"id\"]);",
+                      "pm.collectionVariables.set(\"publishedOffer\", JSON.stringify({\"@id\": body.id, \"@type\": \"Offer\", target: pm.collectionVariables.get(\"datasetId\"), permission: body.odrlOffer.permission}));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Negotiate: Request (consumer)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{consumer}}/dsp/current/negotiations/rpc/setup-request-init",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcNegotiationRequestInitMessage\",\n    \"associatedAgentPeer\": \"{{providerDid}}\",\n    \"providerAddress\": \"{{providerDsp}}\",\n    \"callbackAddress\": \"{{consumerDsp}}\",\n    \"offer\": {{publishedOffer}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200 or 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"answers the process as it stands\", () => pm.expect(body.negotiationAgentModel).to.exist);",
+                      "if (body.negotiationAgentModel.id !== undefined) pm.collectionVariables.set(\"consumerNegotiationId\", body.negotiationAgentModel.id);",
+                      "if (body.negotiationAgentModel.correlation.consumerPid !== undefined) pm.collectionVariables.set(\"negotiationConsumerPid\", body.negotiationAgentModel.correlation.consumerPid);",
+                      "if (body.negotiationAgentModel.correlation.providerPid !== undefined) pm.collectionVariables.set(\"negotiationProviderPid\", body.negotiationAgentModel.correlation.providerPid);",
+                      "pm.test(\"reaches REQUESTED\", () => pm.expect(body.negotiationAgentModel.state).to.eql(\"REQUESTED\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Negotiate: Find provider process",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/negotiation-agent/negotiation-processes?limit=100",
+                "description": "RPC continuations name the process by each agent's own id (`@id`), never by DSP pids."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const items = pm.response.json().items;",
+                      "const process = items.find(p => p.correlation.consumerPid === pm.collectionVariables.get(\"negotiationConsumerPid\"));",
+                      "pm.test(\"finds the process\", () => pm.expect(process, \"no negotiation with that consumerPid\").to.exist);",
+                      "pm.collectionVariables.set(\"providerNegotiationId\", process.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Negotiate: Agreement (provider)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/dsp/current/negotiations/rpc/setup-agreement",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcNegotiationAgreementMessage\",\n    \"@id\": \"{{providerNegotiationId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200 or 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"answers the process as it stands\", () => pm.expect(body.negotiationAgentModel).to.exist);",
+                      "pm.test(\"reaches AGREED\", () => pm.expect(body.negotiationAgentModel.state).to.eql(\"AGREED\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Negotiate: Verification (consumer)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{consumer}}/dsp/current/negotiations/rpc/setup-verification",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcNegotiationVerificationMessage\",\n    \"@id\": \"{{consumerNegotiationId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200 or 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"answers the process as it stands\", () => pm.expect(body.negotiationAgentModel).to.exist);",
+                      "pm.test(\"reaches VERIFIED\", () => pm.expect(body.negotiationAgentModel.state).to.eql(\"VERIFIED\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Negotiate: Finalization (provider)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/dsp/current/negotiations/rpc/setup-finalization",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcNegotiationFinalizationMessage\",\n    \"@id\": \"{{providerNegotiationId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200 or 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"answers the process as it stands\", () => pm.expect(body.negotiationAgentModel).to.exist);",
+                      "pm.test(\"reaches FINALIZED\", () => pm.expect(body.negotiationAgentModel.state).to.eql(\"FINALIZED\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Negotiate: Agreement",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/negotiation-agent/agreements/process/{{providerNegotiationId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const items = pm.response.json().items || [];",
+                      "if (items.length) pm.collectionVariables.set(\"agreementId\", items[items.length - 1].id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Transfer: Request (consumer)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{consumer}}/dsp/current/transfers/rpc/setup-request",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcTransferRequestMessage\",\n    \"associatedAgentPeer\": \"{{providerDid}}\",\n    \"providerAddress\": \"{{providerDsp}}\",\n    \"callbackAddress\": \"{{consumerDsp}}\",\n    \"agreementId\": \"{{agreementId}}\",\n    \"format\": \"http+pull\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200 or 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"answers the process as it stands\", () => pm.expect(body.transferAgentModel).to.exist);",
+                      "if (body.transferAgentModel.id !== undefined) pm.collectionVariables.set(\"consumerTransferId\", body.transferAgentModel.id);",
+                      "if (body.transferAgentModel.correlation.consumerPid !== undefined) pm.collectionVariables.set(\"transferConsumerPid\", body.transferAgentModel.correlation.consumerPid);",
+                      "if (body.transferAgentModel.correlation.providerPid !== undefined) pm.collectionVariables.set(\"transferProviderPid\", body.transferAgentModel.correlation.providerPid);",
+                      "pm.test(\"reaches REQUESTED\", () => pm.expect(body.transferAgentModel.state).to.eql(\"REQUESTED\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Transfer: Find provider process",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/transfer-agent/transfer-processes?limit=100",
+                "description": "RPC continuations name the process by each agent's own id (`@id`), never by DSP pids."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const items = pm.response.json().items;",
+                      "const process = items.find(p => p.correlation.providerPid === pm.collectionVariables.get(\"transferProviderPid\"));",
+                      "pm.test(\"finds the process\", () => pm.expect(process, \"no transfer with that providerPid\").to.exist);",
+                      "pm.collectionVariables.set(\"providerTransferId\", process.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Transfer: Start (provider)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/dsp/current/transfers/rpc/setup-start",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/context.jsonld\",\n    \"@type\": \"RpcTransferStartMessage\",\n    \"@id\": \"{{providerTransferId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200 or 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"answers the process as it stands\", () => pm.expect(body.transferAgentModel).to.exist);",
+                      "pm.test(\"reaches STARTED\", () => pm.expect(body.transferAgentModel.state).to.eql(\"STARTED\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Transfer: Dataplane process",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/{{providerTransferId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const body = pm.response.json();",
+                      "if (body.id !== undefined) pm.collectionVariables.set(\"dataplaneProcessId\", body.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Transfer: Dataplane info",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/transfer-agent/dataplane/dataplane-processes/{{dataplaneProcessId}}/info"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const body = pm.response.json();",
+                      "if (body.ingress_url !== undefined) pm.collectionVariables.set(\"ingressUrl\", body.ingress_url);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Transfer: Consumer dataplane process",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{consumer}}/api/v1/transfer-agent/dataplane/dataplane-processes/transfer-process/{{consumerTransferId}}",
+                "description": "The consumer reads through its own proxy, which adds the DSP token when it calls the provider."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"is started\", () => pm.expect(body.state).to.eql(\"Started\"));",
+                      "pm.collectionVariables.set(\"consumerDataplaneId\", body.id);",
+                      "pm.collectionVariables.set(\"consumerIngressToken\", body.ingressConfig.HttpListener.token);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Pull 1",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{consumer}}/dataplane/proxy/{{consumerDataplaneId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{consumerIngressToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Pull 2",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{consumer}}/dataplane/proxy/{{consumerDataplaneId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{consumerIngressToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Pull 3: uses spent",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{consumer}}/dataplane/proxy/{{consumerDataplaneId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{consumerIngressToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 410\", () => pm.expect(pm.response.code).to.be.oneOf([410]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Agreement fulfilled",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/negotiation-agent/agreements/{{agreementId}}",
+                "description": "The last use ends the agreement and completes its transfer, a moment after the `410`."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "setTimeout(() => {}, 1500);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "pm.test(\"is FULFILLED\", () => pm.expect(pm.response.json().state).to.eql(\"FULFILLED\"));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "Catalog - Populate Catalog",
@@ -10778,6 +11791,24 @@
       "key": "secretVersion",
       "value": "1",
       "type": "string"
+    },
+    {
+      "key": "publishedOffer",
+      "value": "",
+      "type": "string",
+      "description": "The offer of Flows › 3 or 8 as a request must name it"
+    },
+    {
+      "key": "consumerDataplaneId",
+      "value": "",
+      "type": "string",
+      "description": "Filled by Flows › 6"
+    },
+    {
+      "key": "consumerIngressToken",
+      "value": "",
+      "type": "string",
+      "description": "Filled by Flows › 6"
     }
   ]
 }

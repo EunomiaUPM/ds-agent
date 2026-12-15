@@ -20,6 +20,7 @@
 use std::sync::Arc;
 
 use axum::Router;
+use ymir_core::errors::Outcome;
 use ymir_module_loader::service_module::ServiceModuleTrait;
 
 use crate::protocols::dsp::http::dsp::DspRouter;
@@ -32,10 +33,10 @@ pub struct DspModule {
 }
 
 impl DspModule {
-    pub fn new(app: Arc<AppContext>) -> Self {
-        Self {
-            ctx: DspContext::build(app),
-        }
+    pub fn new(app: Arc<AppContext>) -> Outcome<Self> {
+        Ok(Self {
+            ctx: DspContext::build(app)?,
+        })
     }
 }
 

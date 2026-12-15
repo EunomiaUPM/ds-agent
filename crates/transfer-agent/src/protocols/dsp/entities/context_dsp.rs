@@ -18,14 +18,21 @@
 //! The inbound DSP message stage by stage (raw, parsed, RDF, typed, domain), each consuming
 //! the previous one so no stage can be skipped, and what applying it produced.
 
+use crate::protocols::dsp::entities::context_common::StoredProfile;
+use dataplane_api::entities::TransferProfile;
 use std::collections::HashMap;
 
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
-use common::dsp_common::odrl::OdrlAgreement;
+use common::dsp_common::DspActor;
+use common::facades::agreement::HeldAgreement;
 use common::facades::grants_facade::VerifiedPeer;
-use common::flow::{IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait};
+use common::flow::{
+    IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
+};
 use common::rdf::RdfProtocolTrait;
+use policy_api::checkpoint::PolicySubjectTrait;
+use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -45,6 +52,7 @@ use crate::protocols::dsp::entities::protocol_fields::TransferProtocolFields;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
+use crate::services::data_access::DataAccessAgreements;
 
 /// The request as it arrived: who sent it, where, and the body bytes.
 #[derive(Debug)]
@@ -229,11 +237,53 @@ impl TransferDspTyped {
 pub struct TransferDspDomain {
     pub typed: TransferDspTyped,
     pub process: TransferContextProcessSlot,
-    pub agreement: OdrlAgreement,
+    /// The agreement, with the window it holds in.
+    pub agreement: HeldAgreement,
     pub role: TransferRole,
     pub transfer_direction: TransferDirection,
     pub connector_instance: TransferContextConnectorRole,
     pub is_restart: bool,
+    /// Whether the data plane decides each access, or the consumer, which serves nothing.
+    pub access_enforced: bool,
+    /// Who sent it, for the ownership rule.
+    pub actor: DspActor,
+}
+
+impl OwnedProcessTrait for TransferDspDomain {
+    fn ownership(&self) -> Option<OwnedProcess<'_>> {
+        match &self.process {
+            TransferContextProcessSlot::Existing(p) => Some(OwnedProcess {
+                actor: &self.actor,
+                owner: p.owner().clone(),
+                counterparty: p
+                    .correlation()
+                    .peer_participant_id
+                    .as_ref()
+                    .map(|id| id.as_str())
+                    .unwrap_or_default(),
+            }),
+            TransferContextProcessSlot::New { .. } => None,
+        }
+    }
+}
+
+impl PolicySubjectTrait for TransferDspDomain {
+    fn target(&self) -> Option<PolicyTarget> {
+        Some(PolicyTarget::Agreement(self.agreement.odrl.id.to_string()))
+    }
+
+    /// The peer that sent it and the agreement it invokes.
+    fn context(&self, cx: &mut EvalContextBuilder) {
+        cx.peer(PeerContext {
+            id: self.typed.peer().participant_id.clone(),
+            dataspace: None,
+        });
+        cx.agreement(DataAccessAgreements::context_of(&self.agreement));
+    }
+
+    fn access_enforced(&self) -> bool {
+        self.access_enforced
+    }
 }
 
 impl TransferDspDomain {
@@ -247,8 +297,7 @@ impl TransferDspDomain {
 
     /// What the dataplane hooks need from this message and the process it refers to.
     pub fn dataplane_hooks(&self) -> Outcome<DataplaneHookContext> {
-        let reason = DataplaneHookContext::format_message_reason(
-            &self.typed.message,
+        let reason = self.typed.message.dataplane_reason(
             "DSP peer",
             self.typed.fields.code.as_deref(),
             &self.typed.fields.reason,
@@ -263,8 +312,26 @@ impl TransferDspDomain {
             data_address: self.typed.fields.data_address.clone(),
             resolved_data_address: None,
             is_restart: self.is_restart,
+            profile: Self::profile(&self.typed, &self.process),
+            agreement_id: Some(self.agreement.odrl.id.to_string()),
+            counter_party_id: Some(self.typed.peer().participant_id.clone()),
             reason,
         })
+    }
+
+    /// The profile kept with the process, or the one a new request's format asks for.
+    pub fn profile(
+        typed: &TransferDspTyped,
+        process: &TransferContextProcessSlot,
+    ) -> Option<TransferProfile> {
+        match process {
+            TransferContextProcessSlot::Existing(p) => StoredProfile::of(p),
+            TransferContextProcessSlot::New { .. } => typed
+                .fields
+                .format
+                .as_deref()
+                .and_then(TransferProfile::of_format),
+        }
     }
 
     /// Id of the process; a new one has none until the request handler stores it.
@@ -334,7 +401,7 @@ impl TransferDspOutcome {
             created,
             process_version: process.version(),
             idempotency_key: domain.typed.idempotency_key.clone(),
-            agreement_id: domain.agreement.id.to_string(),
+            agreement_id: domain.agreement.odrl.id.to_string(),
             role: domain.role,
             auto_start: domain.typed.fields.auto_start,
         }

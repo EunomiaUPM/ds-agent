@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::config::types::agreement_limits::AgreementLimits;
 use crate::config::types::min_known_config::MinKnownConfig;
 use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
 
@@ -26,4 +27,6 @@ pub trait ContractsConfigTrait: ConfigLoader + CommonConfigTrait {
     fn catalog(&self) -> &MinKnownConfig;
     /// Whether the catalog is backed by a datahub.
     fn is_catalog_datahub(&self) -> bool;
+    /// Default and maximum validity of an agreement.
+    fn agreement_limits(&self) -> &AgreementLimits;
 }

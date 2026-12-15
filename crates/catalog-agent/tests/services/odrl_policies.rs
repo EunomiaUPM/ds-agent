@@ -86,3 +86,47 @@ async fn offer_on_the_wrong_resource_is_refused() {
 
     assert_eq!(refused.info().status_code.as_u16(), 400);
 }
+
+/// Offers never sit on a catalog: POLICY_TARGET_NOT_ALLOWED, before anything is read.
+#[tokio::test]
+async fn offer_on_a_catalog_is_refused() {
+    let ctx = TestContext::new().build();
+
+    let refused = ctx
+        .offers()
+        .create(
+            &TestUsers::alone("ana"),
+            &command(CatalogEntityTypes::Catalog),
+        )
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.info().status_code.as_u16(), 400);
+    assert!(format!("{refused:?}").contains("POLICY_TARGET_NOT_ALLOWED"));
+}
+
+/// An offer over a term nothing evaluates is refused unstored.
+#[tokio::test]
+async fn offer_that_does_not_compile_is_refused() {
+    let mut resources = MockResourceRepoTrait::new();
+    resources
+        .expect_get_by_id()
+        .returning(|_, _| Ok(Some(dataset(3, 1))));
+    let ctx = TestContext::new().resource_repo(resources).build();
+    let mut command = command(CatalogEntityTypes::Dataset);
+    command.odrl_offer = serde_json::from_value(json!({
+        "@context": ODRL_CONTEXT_URL, "@type": "Offer",
+        "permission": [{"action": "use", "constraint": [
+            {"leftOperand": "odrl:spatial", "operator": "eq", "rightOperand": "ES"}
+        ]}]
+    }))
+    .unwrap();
+
+    let refused = ctx
+        .offers()
+        .create(&TestUsers::alone("ana"), &command)
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.info().status_code.as_u16(), 400);
+}

@@ -17,6 +17,7 @@
 
 //! Management plane of the catalog agent: the `{api}/catalog-agent` HTTP API and its gRPC mirror.
 
+use common::access::Access;
 use std::sync::Arc;
 
 use axum::Router;
@@ -36,6 +37,7 @@ use crate::grpc::policy_templates::PolicyTemplateGrpc;
 use crate::grpc::resources::CatalogResourceGrpc;
 use crate::http::catalog_exchange::CatalogExchangeRouter;
 use crate::http::dataset_offerings::DatasetOfferingRouter;
+use crate::http::governance::GovernanceRouter;
 use crate::http::odrl_policies::OdrlOfferEntityRouter;
 use crate::http::peer_catalogs::PeerCatalogRouter;
 use crate::http::policy_templates::PolicyTemplateEntityRouter;
@@ -113,10 +115,11 @@ impl ServiceModuleTrait for CatalogAdminModule {
                 routes::schemas::PREFIX,
                 SchemaRouter::new(ctx.clone()).router(),
             )
-            .route_layer(axum::middleware::from_fn_with_state(
-                ctx.oauth_validator.clone(),
-                ymir_oauth::OauthHttpMiddleware::run,
-            ))
+            .nest(
+                routes::governance::PREFIX,
+                GovernanceRouter::new(ctx.clone()).router(),
+            )
+            .route_layer(Access::management(ctx.oauth_validator.clone()))
             // Merged after the auth layer: schema URLs are dereferenced by anyone.
             .nest(
                 routes::public::PREFIX,

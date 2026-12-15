@@ -16,9 +16,11 @@
  */
 
 use axum::Router;
+use common::access::Access;
 use std::sync::Arc;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
+pub mod dataflows;
 pub mod transfer_message_router;
 pub mod transfer_process_router;
 
@@ -33,9 +35,6 @@ impl TransferHttpRouter {
         Router::new()
             .merge(process_router)
             .merge(message_router)
-            .route_layer(axum::middleware::from_fn_with_state(
-                validator,
-                ymir_oauth::OauthHttpMiddleware::run,
-            ))
+            .route_layer(Access::management(validator))
     }
 }

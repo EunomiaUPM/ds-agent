@@ -18,5 +18,6 @@
 //! The DSP plane's use cases: answering peers (DSP 6.2) and asking them on a user's behalf.
 
 pub mod dsp_catalog;
+pub mod dsp_flow;
 pub mod rpc_catalog;
 pub mod validator;

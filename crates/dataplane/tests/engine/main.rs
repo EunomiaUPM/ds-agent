@@ -26,6 +26,7 @@ mod auth_api_key;
 mod auth_basic;
 mod auth_bearer;
 mod auth_oauth;
+mod bindings;
 mod data_proxy;
 mod handlers_consumer_pull;
 mod handlers_consumer_push;

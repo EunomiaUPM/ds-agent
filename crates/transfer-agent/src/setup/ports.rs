@@ -22,29 +22,48 @@ use std::sync::{Arc, Mutex};
 
 use common::config::services::TransferConfig;
 use common::config::services::traits::TransferConfigTrait;
+use common::config::types::traits::CacheConfigTrait;
 use common::facades::AuthPorts;
-use common::facades::catalog::CatalogFacadeTrait;
+use common::facades::agreement::AgreementFacadeTrait;
+use common::facades::agreement::notices::{
+    AgreementNoticesTrait, NoAgreementNotices, RedisAgreementNotices,
+};
+use common::facades::agreement::remote::AgreementRemoteFacade;
 use common::facades::catalog::remote::CatalogRemoteFacade;
-use common::facades::negotiation::NegotiationFacadeTrait;
-use common::facades::negotiation::remote::NegotiationRemoteFacade;
+use common::facades::catalog::{CatalogDistribution, CatalogFacadeTrait};
 use connector::{
     ConnectorInstanceDto, ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade,
 };
+use dataplane::facade::DataPlaneLocalFacade;
 use dataplane::setup::{DataplaneModule, DataplanePorts, SharedKeystoreStores};
 use dataplane::{DEFAULT_SIGNAL_CHANNEL_CAPACITY, DataplaneSignalReceiver, DataplaneSignalSender};
+use dataplane_api::entities::TransferProfile;
+use dataplane_api::extensions::DataPlanes;
+use dataplane_remote::dps::DpsControlPlane;
+use policy_api::setup::FrozenExtensions;
 use urn::Urn;
+use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_module_loader::root_context::RootContext;
 
-use crate::protocols::dsp::facades::dataplane_facade::DataPlaneFacadeTrait;
-use crate::protocols::dsp::facades::dataplane_facade::local::DataPlaneLocalFacade;
+use crate::data::factory::DataFactory;
+use crate::data::sea_orm::factory::SeaOrmDataFactory;
+use crate::protocols::dsp::facades::dataplane_facade::{DataPlaneFacadeTrait, DataPlaneRouter};
+use crate::services::data_access::DataAccessAgreements;
+use crate::services::dataflows::ExternalFlows;
+use crate::services::policy_store::AgreementPolicyStore;
+use crate::setup::points::TransferPoints;
+use dataplane::proxy::{DataAccessGate, TransferAgreementsTrait};
+use policy_api::services::decision::PolicyDecisionPointTrait;
 
-/// Ports the transfer agent consumes: auth, the negotiation and catalog contracts, the
+/// Ports the transfer agent consumes: auth, the agreement and catalog contracts, the
 /// connector instances the catalog hosts, and its own dataplane.
 #[derive(Clone)]
 pub struct TransferPorts {
     pub auth: AuthPorts,
-    pub negotiation: Arc<dyn NegotiationFacadeTrait>,
+    pub agreements: Arc<dyn AgreementFacadeTrait>,
+    /// Where the ends of agreements are heard.
+    pub notices: Arc<dyn AgreementNoticesTrait>,
     pub catalog: Arc<dyn CatalogFacadeTrait>,
     pub connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
     /// The hooks the DSP flows drive over the dataplane manager.
@@ -53,6 +72,12 @@ pub struct TransferPorts {
     dataplane_module: Option<DataplaneModule>,
     /// Receiver end of the dataplane-to-control-plane signal channel, claimed once by `DspContext`.
     dataplane_signals: Arc<Mutex<Option<DataplaneSignalReceiver>>>,
+    /// Where remote data planes' callbacks go; none when every data plane is in the process.
+    dataflow_callbacks: Option<DataplaneSignalSender>,
+    /// Profiles whose data plane does not decide each data access.
+    unenforced: Vec<TransferProfile>,
+    /// The native data plane and the flows other control planes open on it, when served.
+    dataflows: Option<(Arc<dyn DataPlaneFacadeTrait>, Arc<ExternalFlows>)>,
 }
 
 impl TransferPorts {
@@ -61,90 +86,151 @@ impl TransferPorts {
         config: &TransferConfig,
         root: &RootContext,
         events: Arc<dyn events::EventSinkTrait>,
+        extensions: &FrozenExtensions,
+        points: &TransferPoints,
     ) -> Outcome<Self> {
+        let agreements: Arc<dyn AgreementFacadeTrait> =
+            Arc::new(AgreementRemoteFacade::new(config.contracts()));
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
-        let ports = DataplanePorts::remote(config, root).with_signals(signal_tx);
+        let flows = Self::external_flows(extensions, points);
+        let (gated, pdp) = Self::access(root, &agreements, extensions, flows.clone());
+        let ports = DataplanePorts::remote(config, root)
+            .with_bindings(points.bindings.clone())
+            .with_signals(signal_tx.clone())
+            .with_access(gated, pdp);
         let module = DataplaneModule::compose(config, root, events, &ports).await?;
+        let dataflows = flows.map(|flows| Self::serve_dataflows(flows, &module));
         Ok(Self {
-            auth: AuthPorts::remote(config.ssi_auth()),
-            negotiation: Arc::new(NegotiationRemoteFacade::new(config.contracts())),
+            auth: AuthPorts::remote(config.ssi_auth()).with_tck(config.common().is_prod()),
+            agreements,
+            notices: Self::notices(config)?,
             catalog: Arc::new(CatalogRemoteFacade::new(config.catalog())),
             connectors: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),
-            dataplane: Arc::new(DataPlaneLocalFacade::new(module.local_manager())),
+            dataplane: Self::router(&points.dataplanes, &module)?,
             dataplane_module: Some(module),
             dataplane_signals: Arc::new(Mutex::new(Some(signal_rx))),
+            dataflow_callbacks: points.dataplanes.has_remote().then_some(signal_tx),
+            unenforced: points.dataplanes.unenforced(),
+            dataflows,
         })
     }
 
-    /// Monolith: the owning agents' published contracts, served in-process.
+    /// Monolith: the owning agents' published contracts served in-process, reusing pre-built
+    /// `(ParameterStore, SecretStore)` instances.
+    #[allow(clippy::too_many_arguments)]
     pub async fn local(
         config: &TransferConfig,
         root: &RootContext,
         events: Arc<dyn events::EventSinkTrait>,
+        extensions: &FrozenExtensions,
+        points: &TransferPoints,
         auth: AuthPorts,
-        negotiation: Arc<dyn NegotiationFacadeTrait>,
-        catalog: Arc<dyn CatalogFacadeTrait>,
-        connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
-    ) -> Outcome<Self> {
-        Self::local_with_stores(
-            config,
-            root,
-            events,
-            auth,
-            negotiation,
-            catalog,
-            connectors,
-            None,
-        )
-        .await
-    }
-
-    /// Monolith composition reusing pre-built `(ParameterStore, SecretStore)` instances.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn local_with_stores(
-        config: &TransferConfig,
-        root: &RootContext,
-        events: Arc<dyn events::EventSinkTrait>,
-        auth: AuthPorts,
-        negotiation: Arc<dyn NegotiationFacadeTrait>,
+        agreements: Arc<dyn AgreementFacadeTrait>,
         catalog: Arc<dyn CatalogFacadeTrait>,
         connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
         keystore_stores: Option<SharedKeystoreStores>,
     ) -> Outcome<Self> {
         // The dataplane always runs inside transfer; only its connector lookups follow the mode.
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
-        let mut ports = DataplanePorts::local(connectors.clone()).with_signals(signal_tx);
+        let flows = Self::external_flows(extensions, points);
+        let (gated, pdp) = Self::access(root, &agreements, extensions, flows.clone());
+        let mut ports = DataplanePorts::local(connectors.clone())
+            .with_bindings(points.bindings.clone())
+            .with_signals(signal_tx.clone())
+            .with_access(gated, pdp);
         if let Some(stores) = keystore_stores {
             ports = ports.with_keystore_stores(stores);
         }
         let module = DataplaneModule::compose(config, root, events, &ports).await?;
+        let dataflows = flows.map(|flows| Self::serve_dataflows(flows, &module));
         Ok(Self {
             auth,
-            negotiation,
+            agreements,
+            notices: Self::notices(config)?,
             catalog,
             connectors,
-            dataplane: Arc::new(DataPlaneLocalFacade::new(module.local_manager())),
+            dataplane: Self::router(&points.dataplanes, &module)?,
             dataplane_module: Some(module),
             dataplane_signals: Arc::new(Mutex::new(Some(signal_rx))),
+            dataflow_callbacks: points.dataplanes.has_remote().then_some(signal_tx),
+            unenforced: points.dataplanes.unenforced(),
+            dataflows,
         })
+    }
+
+    /// What the dataplane's gate decides with: the agreements of transfers, read from the
+    /// process table, and the frozen decision point.
+    fn access(
+        root: &RootContext,
+        agreements: &Arc<dyn AgreementFacadeTrait>,
+        extensions: &FrozenExtensions,
+        flows: Option<Arc<ExternalFlows>>,
+    ) -> (
+        Arc<dyn TransferAgreementsTrait>,
+        Arc<dyn PolicyDecisionPointTrait>,
+    ) {
+        let store = Arc::new(AgreementPolicyStore::new(
+            agreements.clone(),
+            extensions.compiler.clone(),
+            extensions.compiled.clone(),
+        ));
+        let processes = SeaOrmDataFactory::new(root.db.clone()).transfer_process_repo();
+        let gated = DataAccessAgreements::new(processes, agreements.clone(), store, flows);
+        (Arc::new(gated), extensions.pdp.clone())
+    }
+
+    /// The flows of other control planes, when the configuration serves them.
+    fn external_flows(
+        extensions: &FrozenExtensions,
+        points: &TransferPoints,
+    ) -> Option<Arc<ExternalFlows>> {
+        points.serve_dataflows.then(|| {
+            Arc::new(ExternalFlows::new(
+                Arc::new(DpsControlPlane),
+                extensions.compiler.clone(),
+            ))
+        })
+    }
+
+    /// Those flows over the composed module, always on the native data plane.
+    fn serve_dataflows(
+        flows: Arc<ExternalFlows>,
+        module: &DataplaneModule,
+    ) -> (Arc<dyn DataPlaneFacadeTrait>, Arc<ExternalFlows>) {
+        flows.bind(module.transfers());
+        let native = DataPlaneLocalFacade::new(module.local_manager());
+        (Arc::new(native), flows)
+    }
+
+    /// The data planes, built once the module has made the native one's manager.
+    fn router(
+        dataplanes: &DataPlanes,
+        module: &DataplaneModule,
+    ) -> Outcome<Arc<dyn DataPlaneFacadeTrait>> {
+        let planes = dataplanes.build(module.local_manager())?;
+        Ok(Arc::new(DataPlaneRouter::new(planes)))
     }
 
     /// Ports over the given facades and no dataplane module, for tests.
     pub fn stubbed(
         auth: AuthPorts,
-        negotiation: Arc<dyn NegotiationFacadeTrait>,
+        agreements: Arc<dyn AgreementFacadeTrait>,
         catalog: Arc<dyn CatalogFacadeTrait>,
         connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
         dataplane: Arc<dyn DataPlaneFacadeTrait>,
     ) -> Self {
         Self {
             auth,
-            negotiation,
+            agreements,
+            notices: Arc::new(NoAgreementNotices),
             catalog,
             connectors,
             dataplane,
             dataplane_module: None,
             dataplane_signals: Arc::new(Mutex::new(None)),
+            dataflow_callbacks: None,
+            unenforced: Vec::new(),
+            dataflows: None,
         }
     }
 
@@ -156,6 +242,35 @@ impl TransferPorts {
         self
     }
 
+    /// Declares profiles whose data plane does not decide each access (tests with stubbed ports).
+    pub fn with_unenforced(mut self, profiles: Vec<TransferProfile>) -> Self {
+        self.unenforced = profiles;
+        self
+    }
+
+    /// Serves the flows of other control planes over `native` (tests with stubbed ports).
+    pub fn with_dataflows(
+        mut self,
+        native: Arc<dyn DataPlaneFacadeTrait>,
+        flows: Arc<ExternalFlows>,
+    ) -> Self {
+        self.dataflows = Some((native, flows));
+        self
+    }
+
+    pub fn dataflows(&self) -> Option<(Arc<dyn DataPlaneFacadeTrait>, Arc<ExternalFlows>)> {
+        self.dataflows.clone()
+    }
+
+    /// Whether the data plane serving `profile` decides each data access; an unknown profile
+    /// only passes when all of them do.
+    pub fn enforces_access(&self, profile: Option<TransferProfile>) -> bool {
+        match profile {
+            Some(profile) => !self.unenforced.contains(&profile),
+            None => self.unenforced.is_empty(),
+        }
+    }
+
     /// Claims the dataplane signal receiver once when composing the DSP background workers.
     pub fn take_dataplane_signals(&self) -> Option<DataplaneSignalReceiver> {
         self.dataplane_signals
@@ -164,8 +279,26 @@ impl TransferPorts {
             .and_then(|mut guard| guard.take())
     }
 
+    pub fn dataflow_callbacks(&self) -> Option<DataplaneSignalSender> {
+        self.dataflow_callbacks.clone()
+    }
+
     pub fn dataplane_module(&self) -> Option<DataplaneModule> {
         self.dataplane_module.clone()
+    }
+
+    /// The dataplane's gate, when there is a dataplane with policies.
+    pub fn gate(&self) -> Option<Arc<DataAccessGate>> {
+        self.dataplane_module
+            .as_ref()
+            .and_then(DataplaneModule::gate)
+    }
+
+    /// Agreement notices over the transfer's Redis, which the dataplane already needs.
+    fn notices(config: &TransferConfig) -> Outcome<Arc<dyn AgreementNoticesTrait>> {
+        Ok(Arc::new(RedisAgreementNotices::open(
+            &config.get_full_cache_url()?,
+        )?))
     }
 
     /// The connector instance serving `target` in `format`: its dataset and distribution
@@ -175,6 +308,14 @@ impl TransferPorts {
             self.catalog.get_dataset(target),
             self.catalog.get_distribution_by_format(target, format),
         )?;
+        self.connector_of(&distribution).await
+    }
+
+    /// The connector instance behind a distribution.
+    pub async fn connector_of(
+        &self,
+        distribution: &CatalogDistribution,
+    ) -> Outcome<ConnectorInstanceDto> {
         let distribution_id = Urn::from_str(&distribution.id)?;
         self.connectors
             .get_instance_by_distribution(&distribution_id)

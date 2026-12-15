@@ -41,6 +41,9 @@ pub trait CatalogFacadeTrait: Send + Sync {
         format: &str,
     ) -> Outcome<CatalogDistribution>;
 
+    /// Every distribution of the dataset.
+    async fn get_distributions(&self, dataset_id: &Urn) -> Outcome<Vec<CatalogDistribution>>;
+
     /// A distribution `user` sees; a missing-resource error otherwise.
     async fn get_distribution(
         &self,

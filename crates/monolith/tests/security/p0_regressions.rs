@@ -69,6 +69,7 @@ async fn start_two_peer_provider(allow_private_egress: bool) -> (Participant, Pa
     let opts = ParticipantOptions {
         allow_private_egress,
         is_production_gateway: true,
+        ..Default::default()
     };
     let provider = Participant::start_with_options(
         PROVIDER_DID,

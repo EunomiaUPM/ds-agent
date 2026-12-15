@@ -19,6 +19,10 @@
 
 use std::sync::Arc;
 
+use common::validation::{Violation, Violations};
+use policy_api::entities::codes::PolicyCodes;
+use policy_api::odrl::OdrlReader;
+
 use urn::{Urn, UrnBuilder};
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{ErrorReason, Errors, Outcome};
@@ -29,7 +33,7 @@ use ymir_oauth::{Owner, OwnerScope};
 
 use crate::entities::commands::NewOdrlOfferCommand;
 use crate::entities::filters::OdrlPolicyFilter;
-use crate::entities::odrl_offer::OdrlOffer;
+use crate::entities::odrl_offer::{CatalogEntityTypes, OdrlOffer};
 use crate::services::odrl_policies::OdrlPolicyServiceTrait;
 use crate::setup::context::{AppContext, CtxRef};
 
@@ -52,6 +56,26 @@ impl OdrlPolicyService {
 
     fn ctx(&self) -> Arc<AppContext> {
         self.ctx.upgrade()
+    }
+
+    fn not_allowed(message: &str) -> Errors {
+        let name = PolicyCodes::name(PolicyCodes::POLICY_TARGET_NOT_ALLOWED).unwrap_or_default();
+        Violations::one(Violation::new(
+            "entityType",
+            PolicyCodes::POLICY_TARGET_NOT_ALLOWED,
+            format!("{name}: {message}"),
+        ))
+        .into_errors()
+    }
+
+    /// An offer is stored only if it compiles: what cannot be judged is never published.
+    async fn compiles(ctx: &AppContext, offer: &OdrlOffer) -> Outcome<()> {
+        let policy = OdrlReader::read(&offer.document()).await?;
+        ctx.policy
+            .compiler
+            .compile(&policy)
+            .map(|_| ())
+            .map_err(|found| found.into_errors())
     }
 
     fn mint() -> Urn {
@@ -123,6 +147,11 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn create(&self, user: &UserInfo, command: &NewOdrlOfferCommand) -> Outcome<OdrlOffer> {
+        if command.entity_type == CatalogEntityTypes::Catalog {
+            return Err(Self::not_allowed(
+                "an offer goes on a dataset, distribution or data service, never on a catalog",
+            ));
+        }
         let ctx = self.ctx();
         let target = ctx
             .repos
@@ -154,6 +183,7 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
             description: command.description.clone(),
             composition: command.composition.clone(),
         };
+        Self::compiles(&ctx, &offer).await?;
         let stored = ctx
             .repos
             .odrl_offer_repo()

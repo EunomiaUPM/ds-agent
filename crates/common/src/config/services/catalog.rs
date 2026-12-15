@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::extensions::ExtensionsConfig;
 use serde::{Deserialize, Serialize};
 use ymir_config::traits::ConnectionConfigTrait;
 use ymir_config::types::ConnectionConfig;
@@ -37,6 +38,15 @@ pub struct CatalogConfig {
     datahub: Option<DatahubConfig>,
     ssi_auth: MinKnownConfig,
     contracts: MinKnownConfig,
+    /// gRPC services bringing policy left operands (block B9).
+    #[serde(default)]
+    extensions: ExtensionsConfig,
+}
+
+impl CatalogConfig {
+    pub fn extensions(&self) -> &ExtensionsConfig {
+        &self.extensions
+    }
 }
 
 impl ConfigLoader for CatalogConfig {

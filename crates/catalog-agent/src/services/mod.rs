@@ -22,6 +22,7 @@ pub mod catalog_import;
 pub mod closure;
 pub mod dataset_offerings;
 pub mod doctor;
+pub mod governance;
 pub mod main_catalog;
 pub mod odrl_policies;
 pub mod peer_catalogs;

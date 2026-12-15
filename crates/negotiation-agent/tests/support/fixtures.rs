@@ -17,10 +17,12 @@
 
 //! URNs and stored rows of the stub tenant. Auth doubles come from `common::test_utils::grpc`.
 
+use agreement_agent::data::sea_orm::orm::agreement;
 use chrono::Utc;
+use common::facades::agreement::AgreementState;
 use common::test_utils::grpc::TENANT;
 use negotiation_agent::data::sea_orm::orm::{
-    agreement, negotiation_message, negotiation_process, negotiation_process_identifier, offer,
+    negotiation_message, negotiation_process, negotiation_process_identifier, offer,
 };
 use serde_json::json;
 
@@ -70,8 +72,15 @@ pub fn agreement_row(n: u32) -> agreement::Model {
         consumer_participant_id: "consumer".into(),
         provider_participant_id: "provider".into(),
         agreement_content: json!({"target": "urn:x"}),
+        content_digest: None,
         target: urn(300),
-        state: "ACTIVE".into(),
+        state: AgreementState::Active,
+        signed_at: None,
+        valid_until: None,
+        ended_at: None,
+        end_reason: None,
+        vocabulary_version: None,
+        version: 1,
         created_at: Utc::now().into(),
         updated_at: None,
     }

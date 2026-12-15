@@ -17,5 +17,6 @@
 
 //! Transfer execution engine: per-role state machines and the pluggable drivers they run.
 
+pub mod bindings;
 pub mod dataplane_drivers;
 pub mod dataplane_manager;

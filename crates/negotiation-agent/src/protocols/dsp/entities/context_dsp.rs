@@ -22,10 +22,15 @@ use std::collections::HashMap;
 
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
+use common::dsp_common::DspActor;
 use common::facades::catalog::CatalogOffer;
 use common::facades::grants_facade::VerifiedPeer;
-use common::flow::{IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait};
+use common::flow::{
+    IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
+};
 use common::rdf::RdfProtocolTrait;
+use policy_api::checkpoint::PolicySubjectTrait;
+use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -225,10 +230,48 @@ pub struct NegotiationDspDomain {
     pub role: NegotiationRole,
     /// The offer published under the request's offer id, when we provide and it exists.
     pub catalog_offer: Option<CatalogOffer>,
+    /// The request names a published offer but changes its terms: a person reviews it.
+    pub counteroffer: bool,
     /// The target of the offer that opened the process; the TCK names its tests by it.
     pub opening_target: Option<String>,
     /// Most recent offer recorded in the negotiation, used to validate inbound agreements.
     pub last_offer: Option<OfferModel>,
+    /// Who sent it, for the ownership rule.
+    pub actor: DspActor,
+}
+
+impl OwnedProcessTrait for NegotiationDspDomain {
+    fn ownership(&self) -> Option<OwnedProcess<'_>> {
+        let process = self.process.existing()?;
+        Some(OwnedProcess {
+            actor: &self.actor,
+            owner: process.owner(),
+            counterparty: process.peer_id(),
+        })
+    }
+}
+
+impl PolicySubjectTrait for NegotiationDspDomain {
+    /// The published offer a new process opens on; a counteroffer, on a new process or not,
+    /// waits for a person, not for a policy.
+    fn target(&self) -> Option<PolicyTarget> {
+        if self.process.existing().is_some() || self.counteroffer {
+            return None;
+        }
+        self.catalog_offer
+            .as_ref()
+            .map(|offer| PolicyTarget::Offer {
+                offer: offer.id.clone(),
+                dataset: offer.entity.clone(),
+            })
+    }
+
+    fn context(&self, cx: &mut EvalContextBuilder) {
+        cx.peer(PeerContext {
+            id: self.typed.peer().participant_id.clone(),
+            dataspace: None,
+        });
+    }
 }
 
 impl NegotiationDspDomain {

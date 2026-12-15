@@ -189,7 +189,12 @@ impl EvalContextBuilder {
         self
     }
 
+    /// Whoever evaluates it, an agreement is exercised by its assignee: the peer from here on.
     pub fn agreement(&mut self, agreement: AgreementContext) -> &mut Self {
+        self.cx.peer = Some(PeerContext {
+            id: agreement.assignee.clone(),
+            dataspace: None,
+        });
         self.cx.agreement = Some(agreement);
         self
     }

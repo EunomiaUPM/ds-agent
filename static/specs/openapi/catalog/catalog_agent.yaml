@@ -3283,6 +3283,41 @@ paths:
           $ref: '#/components/responses/NotFound'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/v1/catalog-agent/governance/{id}/peers/{peer}:
+    get:
+      tags:
+      - Governance
+      operationId: getGovernanceVisibility
+      summary: Whether a participant sees a resource
+      description: |
+        Decided over the policies of the resource, its catalog and the main catalog. Negotiation
+        asks it before accepting a request for an offer on the resource.
+      parameters:
+      - $ref: '#/components/parameters/StringPathId'
+      - name: peer
+        in: path
+        required: true
+        description: Participant id (DID), in base64url without padding, so `:` and `%3A` survive every proxy.
+        schema:
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - visible
+                properties:
+                  visible:
+                    type: boolean
+          description: Visibility
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/catalog-agent/schemas/{id}/versions:
     parameters:
     - $ref: '#/components/parameters/StringPathId'

@@ -162,9 +162,9 @@ impl DataAccessGate {
                 reasons.join("; ")
             });
         }
-        let Some(limit) = limit else {
+        if !gated.policies.iter().any(|p| p.counts_uses()) {
             return Admission::Admitted(None);
-        };
+        }
         match self.usage.reserve(&agreement_id, limit).await {
             Ok(Some(_)) => Admission::Admitted(Some(UseReservation { agreement_id })),
             Ok(None) => Admission::Exhausted { agreement_id },

@@ -36,9 +36,12 @@ use crate::odrl::{
 use crate::services::vocabulary::VocabularySourceTrait;
 
 /// Compiles against the frozen tables and the vocabulary in force.
+#[derive(Clone)]
 pub struct PolicyCompiler {
     extensions: Arc<PolicyExtensions>,
     vocabulary: Arc<dyn VocabularySourceTrait>,
+    /// The longest an agreement may hold; an offer asking for more is refused.
+    max_duration: Option<TimeDelta>,
 }
 
 impl PolicyCompiler {
@@ -49,7 +52,13 @@ impl PolicyCompiler {
         Self {
             extensions,
             vocabulary,
+            max_duration: None,
         }
+    }
+
+    pub fn with_max_duration(mut self, max: TimeDelta) -> Self {
+        self.max_duration = Some(max);
+        self
     }
 
     /// The version of the vocabulary new policies compile against, as agreements record it.
@@ -83,19 +92,21 @@ impl PolicyCompiler {
         };
         Self::coherent(&compiled)?;
         self.local_in_data_access(&compiled)?;
+        self.within_the_maximum(&compiled)?;
         self.warn_conflicts(&compiled);
         Ok(compiled)
     }
 
-    /// Compiles and also checks the connector's limit on how long an agreement holds.
-    pub fn compile_within(
-        &self,
-        policy: &OdrlPolicy,
-        max: TimeDelta,
-    ) -> Result<CompiledPolicy, Violations> {
-        let compiled = self.compile(policy)?;
+    /// Only offers are refused: an agreement already signed still has to compile.
+    fn within_the_maximum(&self, policy: &CompiledPolicy) -> Result<(), Violations> {
+        let Some(max) = self
+            .max_duration
+            .filter(|_| policy.kind == PolicyKind::Offer)
+        else {
+            return Ok(());
+        };
         let mut found = Violations::new();
-        for duration in Coherence::beyond(&compiled, max) {
+        for duration in Coherence::beyond(policy, max) {
             found.push(Violation::new(
                 "policy",
                 PolicyCodes::POLICY_EXCEEDS_CONNECTOR_LIMIT,
@@ -107,7 +118,7 @@ impl PolicyCompiler {
             ));
         }
         if found.is_empty() {
-            Ok(compiled)
+            Ok(())
         } else {
             Err(found)
         }

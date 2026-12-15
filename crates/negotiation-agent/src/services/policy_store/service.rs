@@ -21,7 +21,6 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use chrono::TimeDelta;
 use common::facades::catalog::{CatalogFacadeTrait, CatalogOffer};
 use policy_api::compiled::{CacheKey, CompiledCache, CompiledPolicy, PolicyCompiler};
 use policy_api::entities::PolicyTarget;
@@ -36,8 +35,6 @@ pub struct OfferPolicyStore {
     catalog: Arc<dyn CatalogFacadeTrait>,
     compiler: Arc<PolicyCompiler>,
     cache: Arc<CompiledCache>,
-    /// The longest an agreement may hold; an offer asking more is refused.
-    max: TimeDelta,
 }
 
 impl OfferPolicyStore {
@@ -45,13 +42,11 @@ impl OfferPolicyStore {
         catalog: Arc<dyn CatalogFacadeTrait>,
         compiler: Arc<PolicyCompiler>,
         cache: Arc<CompiledCache>,
-        max: TimeDelta,
     ) -> Self {
         Self {
             catalog,
             compiler,
             cache,
-            max,
         }
     }
 
@@ -94,12 +89,10 @@ impl PolicyStoreTrait for OfferPolicyStore {
             return Ok(vec![compiled]);
         }
         let policy = OdrlReader::read(&document).await?;
-        let compiled = Arc::new(self.compiler.compile_within(&policy, self.max).map_err(
-            |found| {
-                tracing::warn!(offer, violations = %found, "offer does not compile");
-                found.into_errors()
-            },
-        )?);
+        let compiled = Arc::new(self.compiler.compile(&policy).map_err(|found| {
+            tracing::warn!(offer, violations = %found, "offer does not compile");
+            found.into_errors()
+        })?);
         self.cache.insert(key, compiled.clone());
         Ok(vec![compiled])
     }

@@ -82,13 +82,18 @@ impl CompiledPolicy {
     }
 
     /// The most uses its permissions allow (`count lt 10` is 10), to reserve against; none if
-    /// no permission counts.
+    /// some permission, or an alternative inside it, holds whatever the count.
     pub fn usage_limit(&self) -> Option<u64> {
-        let mut limits = Vec::new();
-        for rule in &self.permissions {
-            rule.constraint.count_limits(&mut limits);
+        CompiledConstraint::all_limits(self.permissions.iter().map(|r| &r.constraint))
+    }
+
+    /// Whether some rule reads `odrl:count`, so each use has to be counted.
+    pub fn counts_uses(&self) -> bool {
+        let mut operands = Vec::new();
+        for rule in self.permissions.iter().chain(&self.prohibitions) {
+            rule.constraint.left_operands(&mut operands);
         }
-        limits.into_iter().min()
+        operands.contains(&Vocab::COUNT)
     }
 
     /// When the permissions stop holding for an agreement signed at `signed_at`, from
@@ -115,8 +120,9 @@ impl CompiledConstraint {
         }
     }
 
-    /// Every `odrl:count` upper bound in this constraint.
-    fn count_limits(&self, out: &mut Vec<u64>) {
+    /// The most uses this constraint allows, if it bounds them: the tightest of an `and`, the
+    /// widest of alternatives that are all bounded.
+    fn count_limit(&self) -> Option<u64> {
         match self {
             Self::Atomic {
                 left_operand,
@@ -125,16 +131,21 @@ impl CompiledConstraint {
             } if left_operand == Vocab::COUNT && *n >= 0.0 => {
                 let n = n.floor() as u64;
                 match operator.as_str() {
-                    "odrl:lt" => out.push(n),
-                    "odrl:lteq" | "odrl:eq" => out.push(n + 1),
-                    _ => {}
+                    "odrl:lt" => Some(n),
+                    "odrl:lteq" | "odrl:eq" => Some(n + 1),
+                    _ => None,
                 }
             }
-            Self::Atomic { .. } => {}
-            Self::And(items) | Self::Or(items) | Self::Xone(items) => {
-                items.iter().for_each(|c| c.count_limits(out))
-            }
+            Self::Atomic { .. } => None,
+            Self::And(items) => items.iter().filter_map(Self::count_limit).min(),
+            Self::Or(items) | Self::Xone(items) => Self::all_limits(items.iter()),
         }
+    }
+
+    /// The widest limit of some alternatives; none if one of them has none.
+    fn all_limits<'a>(alternatives: impl Iterator<Item = &'a Self>) -> Option<u64> {
+        let limits: Option<Vec<u64>> = alternatives.map(Self::count_limit).collect();
+        limits.and_then(|limits| limits.into_iter().max())
     }
 }
 

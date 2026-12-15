@@ -46,6 +46,8 @@ pub trait GovernanceServiceTrait: Send + Sync {
     async fn delete(&self, user: &UserInfo, resource: &Urn) -> Outcome<()>;
     /// The policies over `resource` and every resource it hangs from, up to the main catalog.
     async fn chain(&self, resource: &CatalogResource) -> Outcome<Vec<GovernancePolicy>>;
+    /// Whether `peer` may discover `resource`: every policy of its chain has to let it.
+    async fn visible(&self, user: &UserInfo, resource: &Urn, peer: &str) -> Outcome<bool>;
     /// The resources whose own policy does not let `peer` discover them.
     async fn hidden(&self, peer: &str) -> Outcome<HashSet<String>>;
 }

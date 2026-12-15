@@ -130,3 +130,37 @@ async fn offer_that_does_not_compile_is_refused() {
 
     assert_eq!(refused.info().status_code.as_u16(), 400);
 }
+
+/// An offer longer than the connector lets an agreement hold is refused when saved.
+#[tokio::test]
+async fn offer_beyond_the_maximum_duration_is_refused() {
+    let mut resources = MockResourceRepoTrait::new();
+    resources
+        .expect_get_by_id()
+        .returning(|_, _| Ok(Some(dataset(3, 1))));
+    let ctx = TestContext::new().resource_repo(resources).build();
+    let mut offer = serde_json::to_value(json!({
+        "odrlOffer": {"@context": ODRL_CONTEXT_URL, "@type": "Offer", "permission": []},
+        "entityId": urn(ResourceKind::Dataset, 3).to_string(),
+        "entityType": "Dataset",
+    }))
+    .unwrap();
+    offer["odrlOffer"]["permission"] = json!([{"action": "use", "constraint": [
+        {"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "P2Y"}
+    ]}]);
+
+    let refused = ctx
+        .offers()
+        .create(
+            &TestUsers::alone("ana"),
+            &serde_json::from_value(offer).unwrap(),
+        )
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.info().status_code.as_u16(), 400);
+    assert!(
+        format!("{refused:?}").contains("exceed the connector maximum"),
+        "{refused:?}"
+    );
+}

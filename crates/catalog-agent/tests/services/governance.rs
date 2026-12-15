@@ -145,3 +145,38 @@ async fn a_denying_policy_hides_its_resource() {
     assert!(from_other.contains(&id(ResourceKind::Dataset, 3)));
     assert!(from_lab.is_empty());
 }
+
+/// A resource is visible only to who its policy, and those above it, let discover it.
+#[tokio::test]
+async fn a_resource_is_visible_to_whom_its_chain_permits() {
+    let mut resources = MockResourceRepoTrait::new();
+    resources.expect_get_by_id().returning(|_, asked| {
+        Ok(Some(if *asked == urn(ResourceKind::Dataset, 3) {
+            dataset(3, 1)
+        } else {
+            catalog(1)
+        }))
+    });
+    resources.expect_get_main().returning(|_| Ok(None));
+    let mut repo = MockGovernanceRepoTrait::new();
+    repo.expect_of_resources().returning(|ids| {
+        assert_eq!(ids[1], id(ResourceKind::Catalog, 1));
+        Ok(vec![policy(&ids[1], lab_only())])
+    });
+    let ctx = TestContext::new()
+        .resource_repo(resources)
+        .governance_repo(repo)
+        .build();
+    let dataset = urn(ResourceKind::Dataset, 3);
+    let admin = ymir_core::types::oauth::UserInfo::system();
+    let governance = ctx.governance();
+
+    assert!(governance
+        .visible(&admin, &dataset, "did:web:lab")
+        .await
+        .unwrap());
+    assert!(!governance
+        .visible(&admin, &dataset, "did:web:other")
+        .await
+        .unwrap());
+}

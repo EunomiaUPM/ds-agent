@@ -27,6 +27,7 @@ use tokio::net::TcpListener;
 use urn::Urn;
 use ymir_core::errors::Errors;
 use ymir_core::types::oauth::UserInfo;
+use ymir_http::PathId;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::facades::catalog::remote::CatalogRemoteFacade;
@@ -39,6 +40,7 @@ const SERVICE: &str = "urn:data-service:3714c38d-16ed-42fe-a2f0-b5e3e622434c";
 const OFFER: &str = "urn:odrl-policy:563de2b1-bbfe-4ead-843b-d734d457c351";
 const DRAFT: &str = "urn:dataset:7f1c2a90-0d2e-4b8e-9b51-0c3d6f1a2b44";
 const DRAFT_OFFER: &str = "urn:odrl-policy:1b2c3d4e-0000-4000-8000-00000000d0af";
+const PEER: &str = "did:web:lab%3A3000";
 const CONTEXT: &str = "https://w3id.org/eunomia/v1/catalog-context.jsonld";
 
 fn dataset() -> Value {
@@ -117,6 +119,10 @@ async fn facade() -> CatalogRemoteFacade {
                 Json(on_draft)
             }),
         )
+        .route(
+            &format!("{base}/governance/{DATASET}/peers/{}", PathId::encode(PEER)),
+            get(|| async { Json(json!({"visible": false})) }),
+        )
         .fallback(missing);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port().to_string();
@@ -130,6 +136,13 @@ async fn facade() -> CatalogRemoteFacade {
     }))
     .unwrap();
     CatalogRemoteFacade::new(&config)
+}
+
+/// Visibility is asked with the participant in base64url.
+#[tokio::test]
+async fn visibility_comes_from_the_governance_api() {
+    let remote = facade().await;
+    assert!(!remote.is_visible(&urn(DATASET), PEER).await.unwrap());
 }
 
 fn urn(id: &str) -> Urn {

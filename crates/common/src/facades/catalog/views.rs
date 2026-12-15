@@ -51,3 +51,9 @@ pub struct CatalogOffer {
     pub entity_type: String,
     pub odrl_offer: Value,
 }
+
+/// Whether a participant sees a resource.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CatalogVisibility {
+    pub visible: bool,
+}

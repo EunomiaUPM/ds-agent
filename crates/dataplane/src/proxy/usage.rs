@@ -177,10 +177,12 @@ impl UsageCounter {
         Ok(memory.get(&key).copied().unwrap_or(0))
     }
 
-    /// One more use if below `limit`: the new count, or none when exhausted.
-    pub async fn reserve(&self, agreement_id: &str, limit: u64) -> Outcome<Option<u64>> {
+    /// One more use if below `limit`, or always without one: the new count, or none when
+    /// exhausted.
+    pub async fn reserve(&self, agreement_id: &str, limit: Option<u64>) -> Outcome<Option<u64>> {
         self.seed(agreement_id).await?;
-        self.touched(agreement_id, Some(limit));
+        self.touched(agreement_id, limit);
+        let limit = limit.unwrap_or(i64::MAX as u64);
         let key = Self::key(agreement_id);
         if let Some(mut conn) = self.redis.clone() {
             let n: i64 = redis::Script::new(RESERVE_SCRIPT)

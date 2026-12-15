@@ -181,6 +181,16 @@ impl GovernanceServiceTrait for GovernanceService {
         self.ctx.repos.governance_repo().of_resources(&ids).await
     }
 
+    async fn visible(&self, user: &UserInfo, resource: &Urn, peer: &str) -> Outcome<bool> {
+        let resource = self.resource(user, resource).await?;
+        for policy in self.chain(&resource).await? {
+            if !self.permits(peer, &policy).await {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     async fn hidden(&self, peer: &str) -> Outcome<HashSet<String>> {
         let mut hidden = HashSet::new();
         for policy in self.ctx.repos.governance_repo().all().await? {

@@ -159,4 +159,12 @@ impl CatalogFacadeTrait for CatalogLocalFacade {
         }
         Ok(Self::offer(offer))
     }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]
+    async fn is_visible(&self, resource: &Urn, peer: &str) -> Outcome<bool> {
+        self.ctx
+            .governance()
+            .visible(&UserInfo::system(), resource, peer)
+            .await
+    }
 }

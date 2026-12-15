@@ -7,25 +7,15 @@ use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-use common::extensions::{ExtensionContext, ExtensionsConfig};
 use dataplane::proxy::{
     Admission, DataAccessGate, GatedAgreement, MockTransferAgreementsTrait, UsageCounter,
 };
 use policy_api::entities::{AgreementContext, RequestContext};
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy};
-use policy_api::setup::FrozenExtensions;
-use policy_engine::PolicyEngine;
 use urn::Urn;
 use ymir_core::errors::Errors;
 
-fn frozen() -> FrozenExtensions {
-    FrozenExtensions::freeze(
-        ExtensionContext::bare(),
-        ExtensionsConfig::default(),
-        |tables| Arc::new(PolicyEngine::new(tables)),
-    )
-    .expect("the linked pieces freeze")
-}
+use crate::support::gates::{frozen, gate_over};
 
 fn tp() -> Urn {
     Urn::from_str("urn:transfer-process:gate-1").unwrap()
@@ -174,4 +164,50 @@ async fn forgetting_an_agreement_reloads_it() {
     gate.forget_agreement("urn:agreement:gold");
     gate.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
     assert_eq!(loads.load(Ordering::SeqCst), 2);
+}
+
+/// The participant of a data request is who signed the agreement as its consumer.
+#[tokio::test]
+async fn the_participant_is_the_assignee() {
+    let only = |did: &str| {
+        gate_over(vec![OdrlConstraint::atomic(
+            "eunomia:participant",
+            "odrl:eq",
+            did,
+        )])
+        .0
+    };
+    let ours = only("did:c")
+        .admit(DataAccessGate::HTTP_PULL, &tp(), get())
+        .await;
+    let other = only("did:x")
+        .admit(DataAccessGate::HTTP_PULL, &tp(), get())
+        .await;
+    assert_eq!(ours, Admission::Admitted(None));
+    assert!(matches!(other, Admission::Denied(_)), "{other:?}");
+}
+
+/// Past the count of one alternative the other still permits, and every use is counted.
+#[tokio::test]
+async fn a_count_with_an_alternative_is_no_hard_limit() {
+    let until = |date: &str| {
+        gate_over(vec![OdrlConstraint::Or(vec![
+            OdrlConstraint::atomic("odrl:count", "odrl:lt", 2),
+            OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", date),
+        ])])
+    };
+    let (open, usage) = until("2999-01-01");
+    for _ in 0..4 {
+        let admission = open.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
+        assert!(matches!(admission, Admission::Admitted(Some(_))));
+    }
+    assert_eq!(usage.current("urn:agreement:gold").await.unwrap(), 4);
+
+    let (closed, _) = until("2020-01-01");
+    for _ in 0..2 {
+        let admission = closed.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
+        assert!(matches!(admission, Admission::Admitted(Some(_))));
+    }
+    let third = closed.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
+    assert!(matches!(third, Admission::Denied(_)), "{third:?}");
 }

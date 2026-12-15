@@ -201,6 +201,12 @@ fn peer(id: &str) -> VerifiedPeer {
 /// The DSP routes over `store`, with `OFFER` published on `DATASET`; a token is `as_peer`, or
 /// rejected when there is none.
 fn router(store: &Store, as_peer: Option<&str>) -> Router {
+    router_hiding(store, as_peer, None)
+}
+
+/// The same routes, with `DATASET` governed so `hidden_from` does not see it.
+fn router_hiding(store: &Store, as_peer: Option<&str>, hidden_from: Option<&str>) -> Router {
+    let hidden_from = hidden_from.map(str::to_string);
     let mut catalog = MockCatalogFacadeTrait::new();
     catalog.expect_get_offer().returning(|id| {
         if id.to_string() == OFFER {
@@ -214,6 +220,9 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
             Err(Errors::missing_resource(id.to_string(), "no such offer"))
         }
     });
+    catalog
+        .expect_is_visible()
+        .returning(move |_, peer| Ok(hidden_from.as_deref() != Some(peer)));
     let mut grants = MockGrantsFacadeTrait::new();
     match as_peer.map(str::to_string) {
         Some(id) => {
@@ -346,6 +355,23 @@ async fn a_request_for_an_unpublished_offer_is_refused() {
         assert_eq!(error["consumerPid"], CONSUMER_PID);
     }
     assert!(store.processes.lock().unwrap().is_empty());
+}
+
+/// An offer on a dataset hidden from the peer is refused like one nobody publishes.
+#[tokio::test]
+async fn a_request_for_an_offer_on_a_hidden_dataset_is_refused() {
+    let store = Store::default();
+    let ask = |hidden_from| {
+        send(
+            router_hiding(&store, Some(PEER), hidden_from),
+            post("/request", request(OFFER, DATASET)),
+        )
+    };
+    let (status, error) = ask(Some(PEER)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    assert!(store.processes.lock().unwrap().is_empty());
+    let (status, _) = ask(Some("did:web:someone-else")).await;
+    assert_eq!(status, StatusCode::CREATED);
 }
 
 /// P1: a peer whose token is refused gets the 404 of a missing negotiation.

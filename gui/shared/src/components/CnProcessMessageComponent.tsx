@@ -1,3 +1,4 @@
+import { DisclosureArrow, DisclosurePanel } from "@eunomia/ui";
 import React, { useState } from "react";
 import { formatUrn } from "@eunomia/ui";
 import { NegotiationMessageDto } from "../data/orval/model";
@@ -13,8 +14,6 @@ import {
   CheckCheck,
   XCircle,
   Copy,
-  ChevronDown,
-  ChevronUp,
   Clock,
   ArrowRight,
 } from "lucide-react";
@@ -39,6 +38,7 @@ const formatSpaces = (text: string) => {
  * Component for displaying a single Contract Negotiation process message with chat bubble design.
  */
 const MessageComponent: React.FC<MessageComponentProps> = ({ message }) => {
+  const panelId = React.useId();
   const [showPayload, setShowPayload] = useState(false);
   const from = (message.stateTransitionFrom || "").toLowerCase();
   const isConsumer = from.includes("consumer") || from.includes("customer");
@@ -130,20 +130,11 @@ const MessageComponent: React.FC<MessageComponentProps> = ({ message }) => {
         <div className="pt-1 border-t border-line flex items-center justify-between">
           <button
             type="button"
-            onClick={() => setShowPayload((v) => !v)}
-            className="text-xs text-primary hover:underline inline-flex items-center gap-1 font-medium"
+            aria-controls={panelId} aria-expanded={showPayload} onClick={() => setShowPayload((v) => !v)}
+            className="min-h-7 text-xs text-primary hover:underline inline-flex items-center gap-1 font-medium"
           >
-            {showPayload ? (
-              <>
-                <ChevronUp className="h-3 w-3" />
-                Hide Payload
-              </>
-            ) : (
-              <>
-                <ChevronDown className="h-3 w-3" />
-                View Payload
-              </>
-            )}
+            <DisclosureArrow open={showPayload} />
+            {showPayload ? "Hide Payload" : "View Payload"}
           </button>
           <button
             type="button"
@@ -158,11 +149,11 @@ const MessageComponent: React.FC<MessageComponentProps> = ({ message }) => {
           </button>
         </div>
 
-        {showPayload && (
+        <DisclosurePanel id={panelId} open={showPayload}>
           <pre className="p-3 rounded-xl bg-surface-2 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all max-h-64 overflow-y-auto border border-line">
             {JSON.stringify(message.payload, null, 2)}
           </pre>
-        )}
+        </DisclosurePanel>
       </div>
     </div>
   );

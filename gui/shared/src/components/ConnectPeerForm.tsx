@@ -16,7 +16,7 @@ import { customInstanceRaw as customInstance } from "shared/src/data/orval-mutat
 import { outcomeFailure, reportOutcome, type AgentResponse } from "shared/src/data/agentOutcome";
 import { discoverPeer } from "shared/src/data/peerConnection";
 import { PresentationReview } from "shared/src/components/PresentationReview";
-import { enterDelay, fade, Reveal } from "shared/src/components/ui/reveal";
+import { fade, Reveal } from "shared/src/components/ui/reveal";
 import type { ResolvedPresentation } from "shared/src/data/presentation";
 import { usePresentationChoice } from "shared/src/hooks/usePresentationChoice";
 import { blocks } from "shared/src/lib/presentation";
@@ -183,7 +183,6 @@ export const ConnectPeerForm = ({
         </p>
         <p
           aria-hidden={!resolved}
-          style={enterDelay(!!resolved)}
           className={`[grid-area:1/1] ${fade(!!resolved)}`}
         >
           <strong>{nick}</strong> asks for these credentials before granting access.
@@ -216,8 +215,7 @@ export const ConnectPeerForm = ({
         {/* Once sent, the visibility chosen can no longer change: it becomes one more row. */}
         <div
           aria-hidden={!visibilityRow}
-          style={enterDelay(visibilityRow)}
-          className={`col-span-2 grid grid-cols-subgrid transition-[grid-template-rows,opacity] duration-[350ms] ease-out ${
+          className={`col-span-2 grid grid-cols-subgrid transition-[grid-template-rows,opacity] duration-150 ease-out motion-reduce:transition-none ${
             visibilityRow ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
           }`}
         >

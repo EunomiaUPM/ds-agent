@@ -1,3 +1,4 @@
+import { DisclosurePanel, DisclosureArrow, useSectionExpansion } from "@eunomia/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   useGetApplicationConfig,
@@ -12,7 +13,7 @@ import { cn } from "@eunomia/ui";
 import { toast } from "sonner";
 import { RuntimeSettings } from "../../components/keystore/RuntimeSettings";
 import { IdentityCertificateCard } from "../../components/keystore/IdentityCertificate";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useId } from "react";
 import {
   Server,
   Layers,
@@ -444,13 +445,14 @@ function SubObjectPanel({
   searchQuery?: string;
   depth?: number;
 }) {
+  const panelId = useId();
   const [open, setOpen] = useState(false);
   const entries = Object.entries(data);
 
   return (
     <div
       className={cn(
-        "rounded-xl border transition-all overflow-hidden",
+        "rounded-xl border transition-colors overflow-hidden",
         depth === 1
           ? "border-line bg-surface-1 backdrop-blur-sm shadow-xs"
           : "border-line bg-surface-2",
@@ -459,6 +461,8 @@ function SubObjectPanel({
       {/* Sub-panel header */}
       <button
         type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center justify-between px-3.5 py-2.5 hover:bg-surface-2 transition-colors border-b border-line"
       >
@@ -476,13 +480,13 @@ function SubObjectPanel({
         </div>
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground">
-            {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            <DisclosureArrow open={open} />
           </span>
         </div>
       </button>
 
       {/* Sub-panel content */}
-      {open && (
+      <DisclosurePanel id={panelId} open={open} unmountOnClose>
         <div className="p-3.5 space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {entries.map(([k, v]) => {
@@ -516,7 +520,7 @@ function SubObjectPanel({
             })}
           </div>
         </div>
-      )}
+      </DisclosurePanel>
     </div>
   );
 }
@@ -529,23 +533,18 @@ function ServiceConfigCard({
   serviceKey,
   data,
   searchQuery,
-  defaultExpanded = true,
+  expanded,
+  setExpanded,
 }: {
   serviceKey: string;
   data: unknown;
   searchQuery?: string;
-  defaultExpanded?: boolean;
+  expanded: boolean;
+  setExpanded: (open: boolean) => void;
 }) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const panelId = useId();
   const [viewMode, setViewMode] = useState<"structured" | "json">("structured");
   const [copied, setCopied] = useState(false);
-
-  // Follows the expand-all toggle when it changes; the user's own toggle holds until then.
-  const [expandedFor, setExpandedFor] = useState(defaultExpanded);
-  if (expandedFor !== defaultExpanded) {
-    setExpandedFor(defaultExpanded);
-    setExpanded(defaultExpanded);
-  }
 
   const meta = getServiceMeta(serviceKey);
   const IconComponent = meta.icon;
@@ -586,10 +585,10 @@ function ServiceConfigCard({
   };
 
   return (
-    <div className="rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-sm overflow-hidden transition-all duration-200 hover:border-line-strong">
+    <div className="rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-sm overflow-hidden transition-colors duration-150 hover:border-line-strong">
       {/* Card Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 md:px-6 md:py-4 bg-surface-2 border-b border-line">
-        <div className="flex items-start sm:items-center gap-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-3 py-2 bg-surface-2 border-b border-line">
+        <div className="relative min-w-0 flex-1 flex items-start sm:items-center gap-3">
           <div
             className={cn(
               "p-2.5 rounded-xl border flex items-center justify-center shrink-0 shadow-xs",
@@ -601,7 +600,15 @@ function ServiceConfigCard({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-semibold text-foreground text-base tracking-tight leading-none">
-                <HighlightText text={meta.title} query={searchQuery || ""} />
+                <button
+                  type="button"
+                  aria-controls={panelId}
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded(!expanded)}
+                  className="text-left after:absolute after:inset-0"
+                >
+                  <HighlightText text={meta.title} query={searchQuery || ""} />
+                </button>
               </h3>
               <Badge variant="code" className="text-2xs py-0 px-1.5 border-line">
                 <HighlightText text={serviceKey} query={searchQuery || ""} />
@@ -673,17 +680,21 @@ function ServiceConfigCard({
           <Button
             variant="ghost"
             size="icon_sm"
-            onClick={() => setExpanded((v) => !v)}
+            type="button"
+            aria-controls={panelId}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "Collapse" : "Expand"} ${meta.title}`}
+            onClick={() => setExpanded(!expanded)}
             className="h-7 w-7 text-muted-foreground hover:text-foreground"
             title={expanded ? "Collapse section" : "Expand section"}
           >
-            {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            <DisclosureArrow open={expanded} />
           </Button>
         </div>
       </div>
 
       {/* Card Content */}
-      {expanded && (
+      <DisclosurePanel id={panelId} open={expanded} unmountOnClose>
         <div className="p-4 md:p-6 space-y-4">
           {viewMode === "json" ? (
             <CodeBlock data={data} title={serviceKey} searchQuery={searchQuery} />
@@ -731,7 +742,7 @@ function ServiceConfigCard({
             </div>
           )}
         </div>
-      )}
+      </DisclosurePanel>
     </div>
   );
 }
@@ -881,7 +892,6 @@ const AllConfiguration = () => {
   const [selectedSection, setSelectedSection] = useState<string>("all");
   const [globalViewMode, setGlobalViewMode] = useState<"structured" | "json">("structured");
   const [copiedAll, setCopiedAll] = useState(false);
-  const [allExpanded, setAllExpanded] = useState(false);
 
   // The document is JSON-LD; its @context and @type are not configuration modules.
   const cfg = Object.fromEntries(
@@ -907,6 +917,8 @@ const AllConfiguration = () => {
     }
     return keys;
   }, [sectionKeys, selectedSection, searchQuery, cfg]);
+
+  const { isExpanded, setSection, allExpanded, toggleAll } = useSectionExpansion(visibleSections);
 
   const handleCopyAll = () => {
     copyToClipboard(JSON.stringify(cfg, null, 2), "Complete configuration copied");
@@ -1030,7 +1042,8 @@ const AllConfiguration = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setAllExpanded((v) => !v)}
+                onClick={toggleAll}
+                disabled={!visibleSections.length}
                 className="text-xs h-9 px-3 gap-1.5 font-medium rounded-xl border-line"
                 title={allExpanded ? "Collapse all sections" : "Expand all sections"}
               >
@@ -1161,7 +1174,8 @@ const AllConfiguration = () => {
               serviceKey={key}
               data={cfg[key]}
               searchQuery={searchQuery}
-              defaultExpanded={allExpanded}
+              expanded={isExpanded(key)}
+              setExpanded={(open) => setSection(key, open)}
             />
           ))}
         </div>

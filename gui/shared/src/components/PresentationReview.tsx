@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  ChevronDown,
   Circle,
   IdCard,
   Loader2,
@@ -15,7 +14,7 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import QRCode from "react-qr-code";
-import { Button, getFriendlyVCType } from "@eunomia/ui";
+import { DisclosureArrow, Button, getFriendlyVCType } from "@eunomia/ui";
 import { CopyUri } from "shared/src/components/ui/copy-uri";
 import { FormatDid } from "shared/src/components/ui/format-did";
 import { Hint } from "shared/src/components/ui/hint";
@@ -129,19 +128,17 @@ const Unusable = ({
     <div className="text-muted-foreground">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open} onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-1 hover:text-foreground"
       >
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "" : "-rotate-90"}`} />
+        <DisclosureArrow open={open} />
         {ways.length} {ways.length === 1 ? "option" : "options"} you can't use
       </button>
-      {open && (
-        <div className="space-y-1.5 pt-1.5">
+      <Reveal show={open} className="space-y-1.5 pt-1.5">
           {ways.map((way, j) => (
             <WayCard key={j} title={`Option ${first + j}`} way={way} selected={false} />
           ))}
-        </div>
-      )}
+      </Reveal>
     </div>
   );
 };
@@ -249,13 +246,11 @@ export const PresentationReview = ({
             {entries && (
               <button
                 type="button"
-                onClick={() => setReviewing((open) => !open)}
+                aria-expanded={reviewing} onClick={() => setReviewing((open) => !open)}
                 className="flex items-center gap-1 text-xs text-brand-sky hover:underline"
               >
                 {reviewing ? "Hide" : "Review"}
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${reviewing ? "rotate-180" : ""}`}
-                />
+                <DisclosureArrow open={reviewing} />
               </button>
             )}
           </div>
@@ -367,10 +362,10 @@ export const PresentationReview = ({
       </section>
       <button
         type="button"
-        onClick={() => setQrOpen((open) => !open)}
+        aria-expanded={qrOpen} onClick={() => setQrOpen((open) => !open)}
         className="mt-2 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       >
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${qrOpen ? "rotate-180" : ""}`} />
+        <DisclosureArrow open={qrOpen} />
         Present from another wallet
       </button>
       <Reveal show={qrOpen} className="space-y-2 pt-3">

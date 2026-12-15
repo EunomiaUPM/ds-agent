@@ -11,6 +11,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@eunomia/ui": "file:../vendor/eunomia-ui-0.3.1-local.1.tgz"
+    "@eunomia/ui": "file:../vendor/eunomia-ui-0.3.1-local.2.tgz"
   }
 }

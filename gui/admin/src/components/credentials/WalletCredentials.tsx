@@ -1,3 +1,4 @@
+import { DisclosureArrow, DisclosurePanel } from "@eunomia/ui";
 // TODO: move to @eunomia/ui (ymir/ui), replacing WalletCredentialsView. Copy of that view whose
 // cards open a CredentialView. Duplicated in heimdall/react and ds-agent/gui/admin under
 // src/components/credentials: keep both copies identical until then.
@@ -8,8 +9,6 @@ import {
   Building2,
   Calendar,
   Check,
-  ChevronDown,
-  ChevronUp,
   FileJson,
   Fingerprint,
   Globe,
@@ -259,7 +258,7 @@ export function WalletCredentials({
             <p className="text-xs opacity-60">Your claimed credentials will appear here.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6">
+          <div className="grid grid-cols-1 gap-2">
             {credentials.map((vc, idx) => (
               <CredentialCard
                 key={vc.id || idx}
@@ -284,6 +283,7 @@ const CredentialCard = ({
   status: CredentialStatus;
   onDelete: (id: string) => Promise<void>;
 }) => {
+  const panelId = React.useId();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const parsed = vc.parsed_document || {};
@@ -306,119 +306,116 @@ const CredentialCard = ({
   return (
     <div
       className={cn(
-        "group relative overflow-hidden bg-surface-2 border border-line rounded-2xl transition-all duration-300",
+        "group relative overflow-hidden bg-surface-2 border border-line rounded-xl transition-colors duration-150",
         isExpanded
           ? "border-primary/40 bg-surface-2 ring-1 ring-primary/20"
           : "hover:border-line-strong hover:bg-surface-2",
       )}
     >
-      <div
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="cursor-pointer p-6 flex flex-col md:flex-row md:items-center justify-between gap-4"
+      <button
+        type="button"
+        aria-expanded={isExpanded}
+        aria-controls={panelId}
+        onClick={() => setIsExpanded((current) => !current)}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-surface-1"
       >
-        <div className="flex items-start gap-4">
-          <div
-            className={cn(
-              "p-3 rounded-xl transition-colors duration-300",
-              isExpanded
-                ? "bg-primary/20 text-primary"
-                : "bg-surface-2 text-muted-foreground group-hover:bg-surface-2",
-            )}
-          >
-            <Fingerprint className="h-6 w-6" />
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h4 className="font-bold text-lg tracking-tight">{displayType}</h4>
-              <CredentialStatusBadge status={status} />
-              {types.length > 1 && (
-                <Badge variant="info" className="text-xs h-4 py-0 font-mono opacity-60">
-                  +{types.length - 1} more
-                </Badge>
+        <DisclosureArrow open={isExpanded} />
+        <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+          <span className="flex min-w-0 flex-[1_1_280px] items-center gap-3">
+            <span
+              className={cn(
+                "p-2 rounded-xl transition-colors duration-300",
+                isExpanded
+                  ? "bg-primary/20 text-primary"
+                  : "bg-surface-2 text-muted-foreground group-hover:bg-surface-2",
               )}
-            </div>
-            <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-sm text-foreground-300">
-              <span className="flex items-center gap-1.5">
-                <Building2 className="h-3.5 w-3.5 opacity-60" />
-                {issuerName}
+            >
+              <Fingerprint className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 break-all space-y-1">
+              <span className="flex items-center gap-2">
+                <span className="font-semibold text-sm tracking-tight">{displayType}</span>
+                <CredentialStatusBadge status={status} />
+                {types.length > 1 && (
+                  <Badge variant="info" className="text-xs h-4 py-0 font-mono opacity-60">
+                    +{types.length - 1} more
+                  </Badge>
+                )}
               </span>
-              <span className="flex items-center gap-1.5 font-mono text-xs opacity-60">
-                ID: {vc.id?.substring(0, 16)}...
+              <span className="flex flex-wrap items-center gap-y-1 gap-x-4 text-sm text-foreground-300">
+                <span className="flex items-center gap-1.5">
+                  <Building2 className="h-3.5 w-3.5 opacity-60" />
+                  {issuerName}
+                </span>
+                <span className="flex items-center gap-1.5 font-mono text-xs opacity-60">
+                  ID: {vc.id?.substring(0, 16)}...
+                </span>
               </span>
-            </div>
-          </div>
-        </div>
+            </span>
+          </span>
 
-        <div className="flex items-center justify-between md:justify-end gap-6 border-t md:border-t-0 pt-4 md:pt-0 border-line">
-          <div className="flex items-center gap-4 text-xs text-muted-foreground">
-            <div className="flex flex-col items-end">
-              <span className="uppercase text-xs font-bold tracking-widest opacity-40">Added</span>
-              <span className="flex items-center gap-1 mt-0.5">
-                <Calendar className="h-3 w-3" />
-                {addedDate}
+          <span className="flex shrink-0 items-center">
+            <span className="flex items-center gap-4 text-xs text-muted-foreground">
+              <span className="flex flex-col items-end">
+                <span className="uppercase text-2xs font-medium tracking-wide">
+                  Added
+                </span>
+                <span className="flex items-center gap-1 mt-0.5">
+                  <Calendar className="h-3 w-3" />
+                  {addedDate}
+                </span>
               </span>
-            </div>
-            <div className="flex flex-col items-end">
-              <span className="uppercase text-xs font-bold tracking-widest opacity-40">
-                Expires
+              <span className="flex flex-col items-end">
+                <span className="uppercase text-2xs font-medium tracking-wide">
+                  Expires
+                </span>
+                <span className="flex items-center gap-1 mt-0.5">
+                  <ShieldCheck className="h-3 w-3" />
+                  {validUntil}
+                </span>
               </span>
-              <span className="flex items-center gap-1 mt-0.5">
-                <ShieldCheck className="h-3 w-3" />
-                {validUntil}
-              </span>
+            </span>
+          </span>
+        </span>
+      </button>
+      <DisclosurePanel id={panelId} open={isExpanded}>
+        <div className="border-t border-line p-4 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-widest text-primary/60 flex items-center gap-2">
+              <FileJson className="h-3 w-3" />
+              Credential
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs font-mono hover:bg-destructive/10 hover:text-destructive"
+                onClick={handleDelete}
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3 w-3 mr-1" />
+                )}
+                Delete
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs font-mono hover:bg-primary/10 hover:text-primary"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigator.clipboard.writeText(JSON.stringify(vc, null, 2));
+                }}
+              >
+                Copy JSON
+              </Button>
             </div>
           </div>
-          <div className="text-muted-foreground group-hover:text-primary/60 transition-colors">
-            {isExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
-          </div>
+          <CredentialView document={vc.parsed_document} status={status} />
         </div>
-      </div>
-
-      <div
-        className={cn(
-          "grid transition-all duration-500 ease-in-out",
-          isExpanded ? "grid-rows-[1fr] border-t border-line" : "grid-rows-[0fr]",
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-widest text-primary/60 flex items-center gap-2">
-                <FileJson className="h-3 w-3" />
-                Credential
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs font-mono hover:bg-destructive/10 hover:text-destructive"
-                  onClick={handleDelete}
-                  disabled={isDeleting}
-                >
-                  {isDeleting ? (
-                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                  ) : (
-                    <Trash2 className="h-3 w-3 mr-1" />
-                  )}
-                  Delete
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs font-mono hover:bg-primary/10 hover:text-primary"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    navigator.clipboard.writeText(JSON.stringify(vc, null, 2));
-                  }}
-                >
-                  Copy JSON
-                </Button>
-              </div>
-            </div>
-            <CredentialView document={vc.parsed_document} status={status} />
-          </div>
-        </div>
-      </div>
+      </DisclosurePanel>
     </div>
   );
 };

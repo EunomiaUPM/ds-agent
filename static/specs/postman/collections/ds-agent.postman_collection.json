@@ -2657,7 +2657,7 @@
                 "url": "{{provider}}/api/v1/catalog-agent/odrl-policies/compose",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Ten uses until the end of 2030, one participant only\",\n    \"parts\": [\n        {\n            \"@ref\": \"use@1.0\"\n        },\n        {\n            \"@ref\": \"max-transfers@1.0\",\n            \"with\": {\n                \"$count\": 10\n            },\n            \"into\": \"permission\"\n        },\n        {\n            \"@ref\": \"expires-at@1.0\",\n            \"with\": {\n                \"$until\": \"2030-12-31T23:59:59Z\"\n            },\n            \"into\": \"permission\"\n        },\n        {\n            \"@ref\": \"participant-allowlist@1.0\",\n            \"with\": {\n                \"$participants\": [\n                    \"{{consumerDid}}\"\n                ]\n            },\n            \"into\": \"permission\"\n        }\n    ]\n}",
+                  "raw": "{\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Ten uses until the end of 2030\",\n    \"parts\": [\n        {\n            \"@ref\": \"use@1.0\"\n        },\n        {\n            \"@ref\": \"max-transfers@1.0\",\n            \"with\": {\n                \"$count\": 10\n            },\n            \"into\": \"permission\"\n        },\n        {\n            \"@ref\": \"expires-at@1.0\",\n            \"with\": {\n                \"$until\": \"2030-12-31T23:59:59Z\"\n            },\n            \"into\": \"permission\"\n        }\n    ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"

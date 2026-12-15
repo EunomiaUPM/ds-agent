@@ -60,13 +60,13 @@ Eunomia DS-Agent supports four operational profiles—from a **zero-toolchain Do
   <Tab value="3. Jupyter Tutorials">
     ### Interactive Python notebooks (`static/tutorial/`)
 
-    Required to execute the 11 interactive notebooks covering SSI onboarding, DCAT-AP SHACL import/export, JSON Schema inference, DSP negotiations, and Pull/Push transfers.
+    Required to run the nine-step tutorial (onboarding, catalog, offers, connectors, discovery, negotiation, Pull/Push transfers, policies) and its two catalog annexes.
 
     | Requirement | Minimum Version | Purpose |
     | :--- | :--- | :--- |
     | **Python** | `3.10+` (`3.11` or `3.12` recommended) | Executes JupyterLab and local Python webhook/mock HTTP listeners inside notebooks. |
     | **`venv` & `pip`** | Bundled with Python 3 | Creates the isolated virtual environment (`static/tutorial/venv`) and installs `static/tutorial/requirements.txt` (`jupyterlab`, `requests`, `httpx`, `flask`, `jsonschema`). |
-    | **Running Agents** | Provider (`:1200`) *(+ Consumer `:1100` & Heimdall `:1500` for multi-peer notebooks)* | `catalog_import_export.ipynb` and `catalog_schemas.ipynb` only need a single Provider; end-to-end DSP notebooks use Provider + Consumer + Authority. |
+    | **Running Agents** | Provider (`:1200`) *(+ Consumer `:1100` & Heimdall `:1500` for multi-peer notebooks)* | The annexes `A1_catalog_import_export.ipynb` and `A2_catalog_schemas.ipynb` only need a single Provider; steps 1 to 9 use Provider + Consumer + Authority. |
   </Tab>
 
   <Tab value="4. Production Topology">

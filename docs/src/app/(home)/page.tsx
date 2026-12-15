@@ -637,7 +637,7 @@ export default function HomePage() {
                     </div>
                     <h3 className="mt-3 text-lg font-bold">JupyterLab Notebooks</h3>
                     <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                      Launch the 10 executable Python notebooks in <code>static/tutorial/</code> to
+                      Walk the nine-step Python notebook tutorial in <code>static/tutorial/</code> to
                       test DSP state machines, SHACL validation, and dataplane proxies live.
                     </p>
                   </div>

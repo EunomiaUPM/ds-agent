@@ -1,15 +1,15 @@
 ---
 title: "Interactive Jupyter Tutorials"
-description: "Launch and run the 11 interactive Python JupyterLab notebooks in static/tutorial/ covering every Management API, DSP RPC, and Dataplane workflow."
+description: "A dataspace in nine steps: the JupyterLab notebooks in static/tutorial/ take one dataset from a Provider to a Consumer through DSP 2025-1, plus two catalog annexes."
 ---
 
 <LevelBadge
   level="Level 4 · Interactive Python & JupyterLab"
   audience="Developers, Researchers & Workshop Participants"
-  time="11 Executable Notebooks"
+  time="9 Steps + 2 Annexes"
 />
 
-In addition to `curl` scripts and the embedded Admin Console, DS-Agent ships **11 interactive Python Jupyter notebooks** in `static/tutorial/`. Together they let you step cell-by-cell through **SSI onboarding**, **DCAT-AP 3.0.1 SHACL validation**, **JSON Schema inference**, **ODRL policy composition**, **Vault secret injection**, **DSP 2025-1 contract negotiations**, and **live HTTP Pull & Push dataplane transfers** (even spinning up lightweight Python mock backends and push sinks automatically inside the notebook kernel!).
+DS-Agent ships a tutorial of **nine Jupyter notebooks** in `static/tutorial/` that take one dataset from a Provider to a Consumer through the Dataspace Protocol (DSP 2025-1), one idea per step: onboarding, catalog, offers, connectors, discovery, negotiation, PULL and PUSH transfers, and policies being enforced. Two annexes go deeper into the catalog and need only a Provider. `static/tutorial/README.md` is the map.
 
 ---
 
@@ -17,8 +17,8 @@ In addition to `curl` scripts and the embedded Admin Console, DS-Agent ships **1
 
 1. **Python `3.10+`** (`python3 --version`) with `venv` and `pip`.
 2. **Running DS-Agent Node(s):**
-   - **Single-Provider Notebooks** (`catalog_import_export.ipynb` and `catalog_schemas.ipynb`) only need a **Provider** listening on `http://127.0.0.1:1200` (e.g. `task deployment:mini:provider` or `task deployment:dev:provider`)—no Consumer or Authority required!
-   - **Full Multi-Peer Notebooks** (`setup_auth.ipynb`, `contract_negotiation.ipynb`, `pull_flow.ipynb`, `push_flow.ipynb`, etc.) expect **Heimdall Authority (`:1500`)**, **Consumer (`:1100`)**, and **Provider (`:1200`)** running and reachable.
+   - **The annexes** (`A1_catalog_import_export.ipynb` and `A2_catalog_schemas.ipynb`) only need a **Provider** listening on `http://127.0.0.1:1200` (e.g. `task deployment:mini:provider` or `task deployment:dev:provider`)—no Consumer or Authority required!
+   - **Steps 1 to 9** (`01_onboarding.ipynb` … `09_policies.ipynb`) expect **Heimdall Authority (`:1500`)**, **Consumer (`:1100`)**, and **Provider (`:1200`)** running and reachable.
 
 ---
 
@@ -55,8 +55,8 @@ In addition to `curl` scripts and the embedded Admin Console, DS-Agent ships **1
   </Tab>
 </Tabs>
 
-<Callout type="tip" title="Automatic Prerequisite Chaining via %run">
-  High-level notebooks (such as `pull_flow.ipynb`, `push_flow.ipynb`, and `bff_push_flow.ipynb`) automatically execute their prerequisite setup and negotiation notebooks via IPython `%run` directives—so you can open `pull_flow.ipynb` directly and run cells top-to-bottom!
+<Callout type="tip" title="One kernel per step, state on disk">
+  Run the steps in order. Each one saves what the next ones need in `static/tutorial/.tutorial-state.json` and reads what earlier ones left, so every notebook runs in its own kernel and a restart loses nothing. A step whose prerequisites are missing says which notebook to run first. Nothing else may answer for the Provider during step 6 (stop any negotiation autopilot).
 </Callout>
 
 ---
@@ -67,43 +67,23 @@ In addition to `curl` scripts and the embedded Admin Console, DS-Agent ships **1
 
 ---
 
-## Complete Catalog of All 11 Notebooks
+## The Nine Steps
 
-### Group 1: Identity, Catalog, Schemas, DCAT-AP & Connectors
-
-| Notebook | Nodes Needed | What It Demonstrates Step-by-Step |
+| Step | Notebook | What it shows |
 | :--- | :--- | :--- |
-| **`setup_auth.ipynb`** | Authority (`:1500`)<br/>Consumer (`:1100`)<br/>Provider (`:1200`) | Verifies `/health`, boots lightweight local Python HTTP demo servers (`:8081` PULL backend, `:8082` PUSH subscription backend, `:1112` Consumer PUSH sink) if unbound, links Fafnir wallets (`/api/v1/wallet/*`), inspects `/.well-known/did.json` & `/.well-known/vp.json`, requests Verifiable Credentials from Authority, and establishes peer tokens. |
-| **`setup_catalog_policies.ipynb`** | Provider + Consumer | Populates the Provider DCAT 3 catalog (`/api/v1/catalog-agent/*`) with a Dataset and both `http+pull` and `http+push` Distributions; runs the **Catalog Doctor** (`?deep=true`); instantiates & composes **ODRL offers** from templates (`/odrl-policies/compose`); widens Consumer GNAP peer grants; queries the DSP Catalog via RPC; and binds `NO_AUTH` Pull & Push `ConnectorTemplate`s and `ConnectorInstance`s. |
-| **`setup_catalog_policies_oauth.ipynb`** | Provider + Consumer | Extends `setup_catalog_policies.ipynb` with **Vault secret provisioning** in `keystore` (`POST/GET/PUT /api/v1/keystore/secrets` at `/ecostars/api_key`) and binds a `BEARER_TOKEN` `PULL` connector template injecting the Vault secret server-side through the dataplane proxy. |
-| **`catalog_import_export.ipynb`** | **Provider only (`:1200`)** | *Zero onboarding needed.* Exports catalog projections across `dsp`, `dcat3`, and `dcat-ap` profiles in **JSON-LD, Turtle, N-Triples, and RDF/XML**; validates and imports **DCAT-AP 3.0.1** documents against **SEMIC's official SHACL shapes** (`dryRun`, `mode=upsert\|create`, inspecting `422` SHACL violation reports and stable URN minting). |
-| **`catalog_schemas.ipynb`** | **Provider only (`:1200`)** | *Zero onboarding needed.* Infers a JSON Schema from sample documents (`/schemas/infer`), validates payloads (`/schemas/validate`), hosts immutable **v1** and **v2** schemas, dereferences open schema URLs without a token (`/open/schemas/{id}/{version}`), verifies `409 Conflict` deletion guards and `If-Match` dataset updates, and imports EDACCIT DCAT-AP fixtures from `static/tutorial/data/dcat-ap/`. |
+| 1 | **`01_onboarding.ipynb`** | Wallets and DIDs (`/api/v1/wallet/*`, `/.well-known/did.json`), a `DataSpaceParticipant` credential from the Authority (`/api/v1/vc-request/*`), Consumer and Provider connected both ways with tokens (`/api/v1/peer-connection/*`), and their DSP addresses. |
+| 2 | **`02_catalog.ipynb`** | The Provider's dataset with an `http+pull` and an `http+push` distribution (`/api/v1/catalog-agent/*`), checked by the doctor against DSP, DCAT 3 and DCAT-AP. |
+| 3 | **`03_offers.ipynb`** | ODRL offers from a policy template, composed from several, and written by hand; an offer with a term nothing can evaluate refused with `400`. |
+| 4 | **`04_connectors.ipynb`** | A backend secret in the Keystore (`/api/v1/keystore/secrets`), a `BEARER_TOKEN` PULL connector that uses it and a `NO_AUTH` PUSH connector that subscribes to a backend (`/api/v1/connector/*`). |
+| 5 | **`05_discovery.ipynb`** | The Consumer reads the Provider's catalog and one dataset over DSP (`/dsp/current/catalog/rpc/*`), and the RPC pattern every later step follows. |
+| 6 | **`06_negotiation.ipynb`** | The negotiation state machine (`/dsp/current/negotiations/rpc/*`) walked four ways: haggling with counter-offers, straight agreement, Provider-initiated offer and termination; the records on both sides. |
+| 7 | **`07_pull_transfer.ipynb`** | `http+pull`: request, start, reading through both dataplanes (`401` without credential), suspend (`403`), resume, role and shape refusals, termination, logs and events. |
+| 8 | **`08_push_transfer.ipynb`** | `http+push`: the backend's events reach the Consumer's sink, suspend unsubscribes, completion; then a request the Provider starts on its own (`/dsp/current/transfers/bff-rpc/setup-request`, `autoStart`). |
+| 9 | **`09_policies.ipynb`** | Governance hiding a dataset (`404`), an offer for another participant (`403 POLICY_DENIED`), three `GET` uses (`403` for `HEAD`, `410` once spent, `FULFILLED`), revocation, expiry, and the extensions registered at boot. |
 
-### Group 2: DSP 2025-1 Contract Negotiation
+## Annexes (Provider only)
 
-| Notebook | Nodes Needed | What It Demonstrates Step-by-Step |
+| Annex | Notebook | What it shows |
 | :--- | :--- | :--- |
-| **`contract_negotiation.ipynb`** | Provider + Consumer | Full canonical **manual step-by-step** DSP 2025-1 Contract Negotiation over `/dsp/current/negotiations/rpc/*`: `setup-request` → `setup-offer` → counter `setup-request` → `setup-acceptance` → `setup-agreement` → `setup-verification` → `setup-finalization` (plus `setup-termination`), inspecting `NegotiationProcessView`, message trails, offers, and stored ODRL agreements on both peers. |
-| **`bff_contract_negotiation.ipynb`** | Provider + Consumer | **Automated single-call** Contract Negotiation flows (`POST /dsp/current/negotiations/rpc/request` from Consumer and `POST /dsp/current/negotiations/rpc/offer` from Provider) executing the entire DSP state machine end-to-end in one call. |
-
-### Group 3: Transfer Process & Governed Dataplane Proxy
-
-| Notebook | Nodes Needed | What It Demonstrates Step-by-Step |
-| :--- | :--- | :--- |
-| **`pull_flow.ipynb`** | Provider + Consumer | Complete `http+pull` lifecycle (`setup-request` → `setup-start` → `setup-suspension` → restart → `setup-termination`). Pulls live data through the Consumer's `HttpDataProxy` (`GET /dataplane/proxy/{consumerDpId}` with `ingressConfig.HttpListener.token`), verifying `401 Unauthorized` without token, `200 OK` when `STARTED`, and `403 Forbidden` when `SUSPENDED`, plus dataplane `/info`, `/logs`, and `/events`. |
-| **`push_flow.ipynb`** | Provider + Consumer | Complete `http+push` webhook lifecycle (`setup-request` with Consumer sink `127.0.0.1:1112` → `setup-start` triggering backend subscription → live event emission via `POST /dataplane/proxy/{providerDpId}?ingress_token=...` → `setup-suspension` triggering unsubscribe → restart → `setup-completion`), verifying `401` spoof rejection and `403` suspended gating. |
-| **`bff_push_flow.ipynb`** | Provider + Consumer | Chains `bff_contract_negotiation.ipynb` into the **BFF Auto-Start** push route (`POST /dsp/current/transfers/bff-rpc/setup-request` with `"autoStart": true` / `eunomia:autoStart`), demonstrating how Provider's `AutoStartWorker` transitions `REQUESTED → STARTED` and subscribes to the upstream emitter automatically. |
-
-### Group 4: Policies at Work
-
-| Notebook | Nodes Needed | What It Demonstrates Step-by-Step |
-| :--- | :--- | :--- |
-| **`policies.ipynb`** | Provider + Consumer | Each policy stopping what it should: dataset **governance** (`/catalog-agent/governance/{id}`, hidden datasets answer `404`), an offer for another participant refused with `403 POLICY_DENIED`, an agreement of three `GET` uses (`403` for another method, `410` once spent, agreement `FULFILLED`), revoking an agreement, one that ends `EXPIRED` by itself, and the extensions the agent registered at boot. |
-
----
-
-## Recommended Reading Order
-
-1. **First 10 minutes (single Provider only):** Run `catalog_schemas.ipynb` and `catalog_import_export.ipynb` against `http://localhost:1200` to explore JSON Schema hosting, DCAT-AP 3.0.1 SHACL validation, and multi-format RDF export.
-2. **Full Dataspace Protocol deep dive:** With Authority (`:1500`), Consumer (`:1100`), and Provider (`:1200`) up (and onboarded via `./scripts/onboarding/auto-onboarding-mini.sh`), run `pull_flow.ipynb` followed by `push_flow.ipynb` and `bff_push_flow.ipynb`.
-3. **Usage control:** run `policies.ipynb` to see governance, offers and agreements being enforced.
+| A1 | **`A1_catalog_import_export.ipynb`** | The catalog projected in `dsp`, `dcat3` and `dcat-ap`, downloaded as JSON-LD, Turtle, N-Triples or RDF/XML; DCAT-AP 3.0.1 documents validated with SEMIC's SHACL shapes and imported (`dryRun`, `mode=upsert\|create`, `422` reports). |
+| A2 | **`A2_catalog_schemas.ipynb`** | JSON Schemas inferred from samples, validated, hosted as immutable versions at open URLs, published as `dct:conformsTo`, with `409` deletion guards and `If-Match` updates. |

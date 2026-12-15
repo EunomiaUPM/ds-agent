@@ -388,32 +388,31 @@ export function FlowDiagram({
   return (
     <div className="not-prose my-6 rounded-2xl border border-border/80 bg-[#090d1b] p-5 text-slate-100">
       <div className="mb-3 font-mono text-[11px] uppercase tracking-wider text-emerald-300">
-        Jupyter Notebook Execution Chain (%run Automatic Chaining)
+        Jupyter Tutorial: Nine Steps in Order
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
-          <div className="font-mono text-xs font-bold text-cyan-300">1. Foundation &amp; Standalone</div>
+          <div className="font-mono text-xs font-bold text-cyan-300">Steps 1–4 · Provider Setup</div>
           <ul className="mt-2 space-y-1 font-mono text-xs text-slate-300">
-            <li>• setup_auth.ipynb</li>
-            <li>• catalog_import_export.ipynb</li>
-            <li>• catalog_schemas.ipynb</li>
+            <li>• 01_onboarding.ipynb</li>
+            <li>• 02_catalog.ipynb</li>
+            <li>• 03_offers.ipynb</li>
+            <li>• 04_connectors.ipynb</li>
           </ul>
         </div>
         <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
-          <div className="font-mono text-xs font-bold text-indigo-300">2. Catalog &amp; Agreements</div>
+          <div className="font-mono text-xs font-bold text-indigo-300">Steps 5–6 · Discovery &amp; Agreement</div>
           <ul className="mt-2 space-y-1 font-mono text-xs text-slate-300">
-            <li>• setup_catalog_policies.ipynb</li>
-            <li>• setup_catalog_policies_oauth.ipynb</li>
-            <li>• contract_negotiation.ipynb</li>
-            <li>• bff_contract_negotiation.ipynb</li>
+            <li>• 05_discovery.ipynb</li>
+            <li>• 06_negotiation.ipynb</li>
           </ul>
         </div>
         <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
-          <div className="font-mono text-xs font-bold text-emerald-300">3. End-to-End Dataplane</div>
+          <div className="font-mono text-xs font-bold text-emerald-300">Steps 7–9 · Data &amp; Policies</div>
           <ul className="mt-2 space-y-1 font-mono text-xs text-slate-300">
-            <li>• pull_flow.ipynb</li>
-            <li>• push_flow.ipynb</li>
-            <li>• bff_push_flow.ipynb</li>
+            <li>• 07_pull_transfer.ipynb</li>
+            <li>• 08_push_transfer.ipynb</li>
+            <li>• 09_policies.ipynb</li>
           </ul>
         </div>
       </div>

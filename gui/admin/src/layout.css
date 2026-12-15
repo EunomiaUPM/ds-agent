@@ -6,7 +6,7 @@ html {
 .admin-workspace {
   --edge: clamp(12px, 1.5625vw, 24px);
   --space: 12px;
-  --control: 2rem;
+  --control: 28px;
   --radius: 6px;
   padding: 8px var(--edge) 12px;
   gap: 8px;
@@ -27,7 +27,7 @@ html {
   max-width: 100%;
 }
 .admin-workspace > div > header:has(h1) > div:first-child > div:first-child {
-  min-width: min(100%, 14rem);
+  min-width: min(100%, 196px);
 }
 .admin-workspace > .space-y-4 > header:has(h1) + :not([hidden]) {
   margin-top: 8px;
@@ -95,7 +95,7 @@ html {
   padding-inline: 12px;
 }
 .admin-workspace table th {
-  height: 2rem;
+  height: 28px;
   padding-block: 4px;
 }
 .admin-workspace table tbody.transition-opacity.opacity-50 {
@@ -205,11 +205,11 @@ html {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   white-space: normal;
-  line-height: 1rem;
+  line-height: 14px;
 }
 .admin-workspace .flex-col > div.overflow-auto > table:not(.table-fixed) td:not([colspan]) {
   padding-block: 4px;
-  height: 2.625rem;
+  height: 36.75px;
 }
 .admin-workspace .record-list table.agreement-list td:not([colspan]) {
   padding-block: 3px;

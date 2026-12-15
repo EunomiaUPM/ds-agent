@@ -37,31 +37,31 @@
 
 /* DS-Agent layout. Keep library themes and dialog density. */
 .admin-workspace > div > header:has(h1) {
-  padding-block: 0.5rem;
-  margin-bottom: 0.75rem;
+  padding-block: 7px;
+  margin-bottom: 10.5px;
   border-bottom: 0;
 }
 .admin-workspace > div > header:has(h1) + * {
   margin-top: 0;
 }
 .admin-workspace .agent-summary dl > div {
-  padding-block: 0.5rem;
+  padding-block: 7px;
   min-width: 0;
 }
 .admin-workspace .record-list {
   min-width: 0;
 }
 .admin-workspace .record-list :is(td, th) {
-  padding-inline: 0.875rem;
+  padding-inline: 12.25px;
 }
 .admin-workspace .record-list td:not([colspan]) {
-  height: 2.625rem;
-  padding-block: 0.375rem;
+  height: 36.75px;
+  padding-block: 5.25px;
   vertical-align: middle;
 }
 .admin-workspace .record-list th {
-  height: 2rem;
-  padding-block: 0.25rem;
+  height: 28px;
+  padding-block: 3.5px;
   letter-spacing: 0.045em;
 }
 .admin-workspace .record-list time {
@@ -90,45 +90,63 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    column-gap: 1rem;
+    column-gap: 14px;
   }
   .admin-workspace header.contract-heading > div > div:first-child p {
     margin-top: 0;
   }
   .admin-workspace > div > header.contract-heading {
-    padding-block: 0.25rem;
-    margin-bottom: 0.375rem;
+    padding-block: 3.5px;
+    margin-bottom: 5.25px;
   }
 }
 
-/* DS-Agent compact type scale. Keep the 14px library root and relative sizing. */
+/* DS-Agent compact type scale. Pixel sizes, so the scale does not follow the library root. */
 .admin-workspace {
-  --admin-caption: 0.785714rem;
-  --admin-body: 0.857143rem;
-  --admin-section: 0.928571rem;
-  --admin-title: 1.285714rem;
+  --admin-caption: 11px;
+  --admin-body: 12px;
+  --admin-section: 13px;
+  --admin-title: 18px;
   font-size: var(--admin-body);
   line-height: 1.33334;
+}
+
+/* Library size utilities follow the compact scale inside pages; dialogs keep theirs. */
+.admin-workspace :is(.text-3xs, .text-2xs, .text-xs) {
+  font-size: var(--admin-caption);
+  line-height: 16px;
+}
+.admin-workspace :is(.text-sm, .text-base) {
+  font-size: var(--admin-body);
+  line-height: 16px;
+}
+.admin-workspace .text-lg {
+  font-size: var(--admin-section);
+  line-height: 18px;
+}
+.admin-workspace :is(.text-xl, .text-2xl) {
+  font-size: var(--admin-title);
+  line-height: 24px;
 }
 .admin-workspace header h1 {
   font-size: var(--admin-title);
   font-weight: 600;
-  line-height: 1.714286rem;
+  line-height: 24px;
 }
 .admin-workspace :is(h2, h3, h4, h5, h6) {
   font-size: var(--admin-section);
-  line-height: 1.285714rem;
+  line-height: 18px;
   font-weight: 600;
   text-transform: none;
   letter-spacing: normal;
 }
 .admin-workspace :is(p, td, button, input, select, textarea, [role="tab"], dd, label) {
   font-size: var(--admin-body);
-  line-height: 1.142857rem;
+  line-height: 16px;
 }
 .admin-workspace :is(th, dt, code, .font-mono, .text-2xs:where(span, div), td > span.w-fit) {
   font-size: var(--admin-caption);
-  line-height: 1.142857rem;
+  line-height: 16px;
 }
 .admin-workspace th {
   font-weight: 500;
@@ -139,22 +157,22 @@
   outline-offset: -2px;
 }
 [data-sidebar="menu-button"] {
-  font-size: 0.857143rem;
-  line-height: 1.142857rem;
+  font-size: 12px;
+  line-height: 16px;
   font-weight: 500;
 }
 [data-sidebar="group"] {
-  padding-block: 0.142857rem;
+  padding-block: 2px;
 }
 [data-sidebar="group-label"] {
-  font-size: 0.785714rem;
-  height: 1.571429rem;
+  font-size: 11px;
+  height: 22px;
 }
 [data-sidebar="content"] {
-  gap: 0.285714rem;
+  gap: 4px;
 }
 .admin-workspace .record-list > div.flex-col {
-  gap: 0.428571rem;
+  gap: 6px;
 }
 .admin-workspace .record-list > div.flex-col > div:has(> div [role="combobox"]):first-child {
   padding-block: 0;
@@ -163,13 +181,13 @@
   margin-top: 0;
 }
 .admin-workspace > div > header.contract-heading {
-  margin-bottom: 0.285714rem;
+  margin-bottom: 4px;
 }
 .admin-workspace :is(.record-list, .agent-summary) time {
   font-size: var(--admin-caption);
 }
 .admin-workspace .record-list td:not([colspan]) {
-  padding-block: 0.285714rem;
+  padding-block: 4px;
 }
 .admin-workspace .record-list td:has(.process-copy) {
   overflow: visible;
@@ -182,9 +200,9 @@
   gap: 0;
 }
 [data-sidebar="menu-button"] {
-  min-height: 1.857143rem;
+  min-height: 26px;
   height: auto;
-  padding-block: 0.285714rem;
+  padding-block: 4px;
 }
 .admin-workspace .font-mono:is(input, textarea) {
   font-size: var(--admin-body);
@@ -196,7 +214,7 @@
   overflow-wrap: anywhere;
 }
 .admin-workspace .record-list table.table-fixed {
-  min-width: 68rem;
+  min-width: 952px;
 }
 .admin-workspace .record-list td time {
   white-space: nowrap;
@@ -211,10 +229,10 @@ main:has(> .admin-workspace) {
   min-width: 0;
 }
 .admin-workspace .record-list table.transfer-list {
-  min-width: 73rem;
+  min-width: 1022px;
 }
 .admin-workspace .record-list table.transfer-list :is(td, th) {
-  padding-inline: 0.5rem;
+  padding-inline: 7px;
 }
 .admin-workspace .record-list table.table-fixed td:last-child > span > div,
 .admin-workspace .record-list table.table-fixed td:last-child > span > div > div {
@@ -232,8 +250,8 @@ main:has(> .admin-workspace) {
 
 /* Treat navigation and lists as one workspace, without changing editor controls. */
 .admin-workspace .catalog-results td:not([colspan]) {
-  height: 2.625rem;
-  padding-block: 0.285714rem;
+  height: 36.75px;
+  padding-block: 4px;
 }
 .admin-workspace .catalog-results > div.flex-col > div:first-child:empty {
   display: none;
@@ -252,10 +270,10 @@ main:has(> .admin-workspace) {
 }
 .admin-workspace > div > header button,
 .admin-workspace > div > header a.inline-flex {
-  min-height: 2rem;
+  min-height: 28px;
 }
 .admin-workspace .record-list :is(td, th):last-child button {
-  min-height: 1.714286rem;
+  min-height: 24px;
 }
 .admin-workspace .record-list table.transfer-list td:first-child > span {
   max-width: 100%;
@@ -269,21 +287,21 @@ main:has(> .admin-workspace) {
   display: none;
 }
 .admin-workspace > div:has(.catalog-results) {
-  padding-bottom: 0.5rem;
+  padding-bottom: 7px;
 }
 .admin-workspace > div:has(.catalog-results) > header:has(h1) {
-  margin-bottom: 0.25rem;
-  padding-bottom: 0.25rem;
+  margin-bottom: 3.5px;
+  padding-bottom: 3.5px;
 }
 .admin-workspace > div:has(.catalog-results) > header + div dl > div {
-  padding-block: 0.5rem;
+  padding-block: 7px;
 }
 .admin-workspace > div:has(.catalog-results) > div:has(> .catalog-results) {
-  margin-top: 0.5rem;
+  margin-top: 7px;
 }
 .admin-workspace .catalog-results > div:first-child:has(input) > div:first-child {
-  max-width: 24rem;
+  max-width: 336px;
 }
 .admin-workspace .catalog-results > .flex-col:has(table) {
-  margin-top: 0.5rem;
+  margin-top: 7px;
 }

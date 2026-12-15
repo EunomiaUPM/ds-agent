@@ -253,7 +253,7 @@
         "x-enum-descriptions": {
           "POLICY_DENIED": "The decision was Deny; the reasons say which constraint did not hold.",
           "POLICY_UNAVAILABLE": "The policies of the target could not be loaded or compiled.",
-          "POLICY_UNSUPPORTED": "Outside the admitted ODRL subset (duty, refinement, xone...).",
+          "POLICY_UNSUPPORTED": "Outside the admitted ODRL subset (duty, rightOperandReference, inheritFrom...).",
           "POLICY_MALFORMED": "Not an ODRL policy that can be read.",
           "POLICY_TERM_NOT_COVERED": "A term this release cannot evaluate.",
           "POLICY_OPERATOR_NOT_FOR_TYPE": "The operator does not accept the kind of its left operand.",

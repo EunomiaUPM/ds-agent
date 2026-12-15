@@ -25,7 +25,7 @@ export const PolicyCode = {
   POLICY_DENIED: 'POLICY_DENIED',
   /** The policies of the target could not be loaded or compiled. */
   POLICY_UNAVAILABLE: 'POLICY_UNAVAILABLE',
-  /** Outside the admitted ODRL subset (duty, refinement, xone...). */
+  /** Outside the admitted ODRL subset (duty, rightOperandReference, inheritFrom...). */
   POLICY_UNSUPPORTED: 'POLICY_UNSUPPORTED',
   /** Not an ODRL policy that can be read. */
   POLICY_MALFORMED: 'POLICY_MALFORMED',

@@ -24,6 +24,8 @@ pub struct Vocab;
 
 impl Vocab {
     pub const ODRL: &'static str = "http://www.w3.org/ns/odrl/2/";
+    /// \`rdf:value\`, which names the action of a refined action.
+    pub const RDF_VALUE: &'static str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#value";
 
     pub const USE: &'static str = "odrl:use";
     pub const READ: &'static str = "odrl:read";

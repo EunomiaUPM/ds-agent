@@ -115,16 +115,25 @@ impl Coherence {
             }
         }
         if atoms > Self::MAX_CONSTRAINTS {
-            return Some(format!("{atoms} constraints, more than {}", Self::MAX_CONSTRAINTS));
+            return Some(format!(
+                "{atoms} constraints, more than {}",
+                Self::MAX_CONSTRAINTS
+            ));
         }
-        (depth > Self::MAX_DEPTH)
-            .then(|| format!("constraints nested {depth} deep, more than {}", Self::MAX_DEPTH))
+        (depth > Self::MAX_DEPTH).then(|| {
+            format!(
+                "constraints nested {depth} deep, more than {}",
+                Self::MAX_DEPTH
+            )
+        })
     }
 
     fn measure(constraint: &OdrlConstraint) -> (usize, usize) {
         match constraint {
             OdrlConstraint::Atomic { .. } => (1, 1),
-            OdrlConstraint::And(items) | OdrlConstraint::Or(items) => items
+            OdrlConstraint::And(items)
+            | OdrlConstraint::Or(items)
+            | OdrlConstraint::Xone(items) => items
                 .iter()
                 .map(Self::measure)
                 .fold((0, 1), |(a, d), (ia, id)| (a + ia, d.max(id + 1))),
@@ -154,7 +163,10 @@ impl Coherence {
     }
 
     /// Atomic constraints that must all hold: those under nested ands, not under an or.
-    fn conjuncts<'a>(constraint: &'a CompiledConstraint, out: &mut Vec<(&'a str, &'a str, &'a Value)>) {
+    fn conjuncts<'a>(
+        constraint: &'a CompiledConstraint,
+        out: &mut Vec<(&'a str, &'a str, &'a Value)>,
+    ) {
         match constraint {
             CompiledConstraint::Atomic {
                 left_operand,
@@ -162,7 +174,7 @@ impl Coherence {
                 right_operand,
             } => out.push((left_operand, operator, right_operand)),
             CompiledConstraint::And(items) => items.iter().for_each(|c| Self::conjuncts(c, out)),
-            CompiledConstraint::Or(_) => {}
+            CompiledConstraint::Or(_) | CompiledConstraint::Xone(_) => {}
         }
     }
 
@@ -200,9 +212,9 @@ impl Coherence {
                 ..
             } if left_operand == Vocab::SINCE_AGREEMENT => out.push(*d),
             CompiledConstraint::Atomic { .. } => {}
-            CompiledConstraint::And(items) | CompiledConstraint::Or(items) => {
-                items.iter().for_each(|c| Self::durations(c, out))
-            }
+            CompiledConstraint::And(items)
+            | CompiledConstraint::Or(items)
+            | CompiledConstraint::Xone(items) => items.iter().for_each(|c| Self::durations(c, out)),
         }
     }
 }

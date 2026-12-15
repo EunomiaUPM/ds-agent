@@ -170,14 +170,19 @@ impl PolicyCompiler {
                 ));
                 continue;
             }
+            // A refinement narrows the action: it must hold together with the rule's constraints.
+            let refinements = rule
+                .refinements
+                .iter()
+                .enumerate()
+                .map(|(j, c)| (format!("{path}.action.refinement[{j}]"), c));
             let constraints: Vec<CompiledConstraint> = rule
                 .constraints
                 .iter()
                 .enumerate()
-                .filter_map(|(j, c)| {
-                    let path = format!("{path}.constraint[{j}]");
-                    self.constraint(c, &action, &path, vocabulary, found)
-                })
+                .map(|(j, c)| (format!("{path}.constraint[{j}]"), c))
+                .chain(refinements)
+                .filter_map(|(path, c)| self.constraint(c, &action, &path, vocabulary, found))
                 .collect();
             compiled.push(CompiledRule {
                 action,
@@ -196,7 +201,9 @@ impl PolicyCompiler {
         found: &mut Violations,
     ) -> Option<CompiledConstraint> {
         let (left_iri, operator_iri, right, unsupported) = match constraint {
-            OdrlConstraint::And(items) | OdrlConstraint::Or(items) => {
+            OdrlConstraint::And(items)
+            | OdrlConstraint::Or(items)
+            | OdrlConstraint::Xone(items) => {
                 let compiled: Vec<CompiledConstraint> = items
                     .iter()
                     .enumerate()
@@ -206,6 +213,7 @@ impl PolicyCompiler {
                     .collect();
                 return Some(match constraint {
                     OdrlConstraint::And(_) => CompiledConstraint::And(compiled),
+                    OdrlConstraint::Xone(_) => CompiledConstraint::Xone(compiled),
                     _ => CompiledConstraint::Or(compiled),
                 });
             }

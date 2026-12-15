@@ -50,6 +50,7 @@ pub enum CompiledConstraint {
     },
     And(Vec<CompiledConstraint>),
     Or(Vec<CompiledConstraint>),
+    Xone(Vec<CompiledConstraint>),
 }
 
 impl CompiledPolicy {
@@ -113,7 +114,9 @@ impl CompiledConstraint {
                 }
             }
             Self::Atomic { .. } => {}
-            Self::And(items) | Self::Or(items) => items.iter().for_each(|c| c.count_limits(out)),
+            Self::And(items) | Self::Or(items) | Self::Xone(items) => {
+                items.iter().for_each(|c| c.count_limits(out))
+            }
         }
     }
 }
@@ -135,7 +138,7 @@ impl CompiledConstraint {
             }
             Self::Atomic { .. } => None,
             Self::And(items) => items.iter().filter_map(|c| c.window_end(signed_at)).min(),
-            Self::Or(items) => items
+            Self::Or(items) | Self::Xone(items) => items
                 .iter()
                 .map(|c| c.window_end(signed_at))
                 .collect::<Option<Vec<_>>>()

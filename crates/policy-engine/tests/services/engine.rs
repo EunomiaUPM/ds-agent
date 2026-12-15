@@ -393,3 +393,64 @@ fn uncovered_terms_are_reported_at_boot() {
         "{uncovered:?}"
     );
 }
+
+/// `xone` holds with exactly one branch true and fails when two are.
+#[tokio::test]
+async fn xone_holds_with_exactly_one_branch() {
+    let fx = Fixture::new();
+    let either = |second: &str| {
+        agreement().permit(
+            "odrl:use",
+            vec![OdrlConstraint::Xone(vec![
+                OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2027-01-01"),
+                OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", second),
+            ])],
+        )
+    };
+    let one = fx.compile(either("2026-01-01"));
+    let both = fx.compile(either("2028-01-01"));
+    let now = "2026-06-01T00:00:00Z";
+    let signed = Some("2026-05-01T00:00:00Z");
+
+    assert!(fx
+        .decide(PolicyPhase::TransferStart, vec![one], now, signed)
+        .await
+        .is_permit());
+    assert!(!fx
+        .decide(PolicyPhase::TransferStart, vec![both], now, signed)
+        .await
+        .is_permit());
+}
+
+/// A refinement narrows its action: the rule permits only while it holds too.
+#[tokio::test]
+async fn a_refinement_must_hold_with_the_rule() {
+    let fx = Fixture::new();
+    let mut refined = until_2027();
+    refined.permissions[0].refinements = vec![OdrlConstraint::atomic(
+        "odrl:dateTime",
+        "odrl:lt",
+        "2026-03-01",
+    )];
+    let refined = fx.compile(refined);
+    let signed = Some("2026-01-01T00:00:00Z");
+
+    assert!(fx
+        .decide(
+            PolicyPhase::TransferStart,
+            vec![refined.clone()],
+            "2026-02-01T00:00:00Z",
+            signed
+        )
+        .await
+        .is_permit());
+    assert!(!fx
+        .decide(
+            PolicyPhase::TransferStart,
+            vec![refined],
+            "2026-06-01T00:00:00Z",
+            signed
+        )
+        .await
+        .is_permit());
+}

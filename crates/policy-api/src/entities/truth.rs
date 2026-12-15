@@ -59,9 +59,31 @@ impl Truth {
         items.into_iter().fold(Self::False, Self::or)
     }
 
+    /// Exactly one true: two trues are false; otherwise an open item leaves it open.
+    pub fn exactly_one(items: &[Truth]) -> Truth {
+        let trues = items.iter().filter(|t| **t == Self::True).count();
+        let open = items
+            .iter()
+            .copied()
+            .filter(|t| matches!(t, Self::Unknown | Self::Pending))
+            .fold(None, |acc: Option<Truth>, t| {
+                Some(acc.map_or(t, |a| a.and(t)))
+            });
+        match (trues, open) {
+            (2.., _) => Self::False,
+            (_, Some(open)) => open,
+            (1, None) => Self::True,
+            _ => Self::False,
+        }
+    }
+
     /// A constraint judged at both ends of a time span: the same answer, or pending in between.
     pub fn span(self, other: Truth) -> Truth {
-        if self == other { self } else { Self::Pending }
+        if self == other {
+            self
+        } else {
+            Self::Pending
+        }
     }
 
     /// Where pending is not allowed it counts as unknown.

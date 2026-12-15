@@ -28,7 +28,7 @@ impl PolicyCodes {
     pub const POLICY_DENIED: ViolationCode = ViolationCode(2000);
     /// The policies of the target could not be loaded or compiled.
     pub const POLICY_UNAVAILABLE: ViolationCode = ViolationCode(2001);
-    /// Outside the admitted ODRL subset (duty, refinement, xone...).
+    /// Outside the admitted ODRL subset (duty, rightOperandReference, inheritFrom...).
     pub const POLICY_UNSUPPORTED: ViolationCode = ViolationCode(2010);
     /// Not an ODRL policy we can read: no type, a constraint without operator...
     pub const POLICY_MALFORMED: ViolationCode = ViolationCode(2011);

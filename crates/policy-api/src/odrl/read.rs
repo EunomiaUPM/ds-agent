@@ -112,7 +112,17 @@ impl OdrlReader {
     }
 
     fn rule(node: &RdfNode) -> Outcome<OdrlRule> {
-        let action = Self::iri(node, "action").ok_or_else(|| Self::bad("a rule has no action"))?;
+        let refined = node
+            .object(&Vocab::odrl("action"))
+            .filter(|a| a.count(Vocab::RDF_VALUE) > 0);
+        let action = match &refined {
+            Some(a) => a
+                .values(Vocab::RDF_VALUE)
+                .find_map(|v| v.get("@id").and_then(Json::as_str))
+                .map(str::to_string),
+            None => Self::iri(node, "action"),
+        }
+        .ok_or_else(|| Self::bad("a rule has no action"))?;
         let mut rule = OdrlRule::new(action);
         rule.target = Self::iri(node, "target");
         rule.assigner = Self::iri(node, "assigner");
@@ -123,8 +133,12 @@ impl OdrlReader {
             &["action", "target", "assigner", "assignee", "constraint"],
         );
         rule.unsupported = unsupported;
-        // An action with a refinement is an object whose own statements we do not admit.
-        if let Some(action) = node.object(&Vocab::odrl("action")) {
+        // A refined action admits only its refinement; any other statement of it is unsupported.
+        if let Some(action) = &refined {
+            rule.refinements = Self::constraints(action, "refinement")?;
+            rule.unsupported
+                .extend(Self::others(action, &["refinement"]).0);
+        } else if let Some(action) = node.object(&Vocab::odrl("action")) {
             rule.unsupported.extend(Self::others(&action, &[]).0);
         }
         Ok(rule)
@@ -142,6 +156,9 @@ impl OdrlReader {
         }
         if node.count(&Vocab::odrl("or")) > 0 {
             return Ok(OdrlConstraint::Or(Self::constraints(node, "or")?));
+        }
+        if node.count(&Vocab::odrl("xone")) > 0 {
+            return Ok(OdrlConstraint::Xone(Self::constraints(node, "xone")?));
         }
         let left_operand = Self::iri(node, "leftOperand")
             .ok_or_else(|| Self::bad("a constraint has no leftOperand"))?;

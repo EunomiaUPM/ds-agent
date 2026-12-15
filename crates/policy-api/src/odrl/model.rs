@@ -62,6 +62,8 @@ pub struct OdrlRule {
     pub assigner: Option<String>,
     pub assignee: Option<String>,
     pub constraints: Vec<OdrlConstraint>,
+    /// Constraints refining the action; they must hold together with \`constraints\`.
+    pub refinements: Vec<OdrlConstraint>,
     pub unsupported: Vec<String>,
 }
 
@@ -75,6 +77,8 @@ pub enum OdrlConstraint {
     },
     And(Vec<OdrlConstraint>),
     Or(Vec<OdrlConstraint>),
+    /// Exactly one of them holds.
+    Xone(Vec<OdrlConstraint>),
 }
 
 /// The value written in the policy: a literal, an IRI or a list of them.
@@ -114,6 +118,7 @@ impl OdrlRule {
             assigner: None,
             assignee: None,
             constraints: Vec::new(),
+            refinements: Vec::new(),
             unsupported: Vec::new(),
         }
     }

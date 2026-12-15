@@ -89,7 +89,15 @@ impl OdrlWriter {
 
     fn rule(rule: &OdrlRule) -> Json {
         let mut out = Map::new();
-        out.insert("action".into(), json!(Self::term(&rule.action)));
+        let action = if rule.refinements.is_empty() {
+            json!(Self::term(&rule.action))
+        } else {
+            json!({
+                Vocab::RDF_VALUE: {"@id": Self::term(&rule.action)},
+                "refinement": rule.refinements.iter().map(Self::constraint).collect::<Vec<_>>(),
+            })
+        };
+        out.insert("action".into(), action);
         Self::parties(&mut out, &rule.target, &rule.assigner, &rule.assignee);
         if !rule.constraints.is_empty() {
             out.insert(
@@ -107,6 +115,9 @@ impl OdrlWriter {
             }
             OdrlConstraint::Or(items) => {
                 json!({ "or": items.iter().map(Self::constraint).collect::<Vec<_>>() })
+            }
+            OdrlConstraint::Xone(items) => {
+                json!({ "xone": items.iter().map(Self::constraint).collect::<Vec<_>>() })
             }
             OdrlConstraint::Atomic {
                 left_operand,

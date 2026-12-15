@@ -101,6 +101,41 @@ async fn logical_constraints_and_unsupported_terms_are_kept() {
     assert_eq!(policy.permissions[0].unsupported, vec![Vocab::odrl("duty")]);
 }
 
+/// A refined action reads as its action plus refinements, and `xone` as its own combinator.
+#[tokio::test]
+async fn refinements_and_xone_are_read() {
+    let policy = json!({
+        "@context": "http://www.w3.org/ns/odrl.jsonld",
+        "@type": "Set",
+        "uid": "urn:set:1",
+        "permission": [{
+            "action": {
+                "http://www.w3.org/1999/02/22-rdf-syntax-ns#value": { "@id": "odrl:use" },
+                "refinement": [{ "leftOperand": "count", "operator": "lteq", "rightOperand": 5 }]
+            },
+            "constraint": [{ "xone": [
+                { "leftOperand": "dateTime", "operator": "lt", "rightOperand": "2027-01-01" },
+                { "leftOperand": "dateTime", "operator": "gt", "rightOperand": "2030-01-01" }
+            ]}]
+        }]
+    });
+    let policy = OdrlReader::read(&policy).await.unwrap();
+    let rule = &policy.permissions[0];
+    assert_eq!(rule.action, Vocab::odrl("use"));
+    assert_eq!(rule.refinements.len(), 1);
+    assert!(rule.unsupported.is_empty(), "{:?}", rule.unsupported);
+    assert!(matches!(&rule.constraints[0], OdrlConstraint::Xone(items) if items.len() == 2));
+}
+
+/// What the writer emits for a refined action reads back as the same policy.
+#[tokio::test]
+async fn written_refinement_reads_back_unchanged() {
+    let mut policy = until_2027();
+    policy.permissions[0].refinements = vec![OdrlConstraint::atomic("odrl:count", "odrl:lteq", 5)];
+    let read = OdrlReader::read(&OdrlWriter::write(&policy)).await.unwrap();
+    assert_eq!(read, policy);
+}
+
 /// A document with no ODRL policy in it is refused.
 #[tokio::test]
 async fn non_policy_is_refused() {

@@ -124,6 +124,13 @@ impl<'a> Evaluation<'a> {
                 }
                 truth
             }
+            CompiledConstraint::Xone(items) => {
+                let mut truths = Vec::with_capacity(items.len());
+                for item in items {
+                    truths.push(Box::pin(self.constraint(item)).await);
+                }
+                Truth::exactly_one(&truths)
+            }
             CompiledConstraint::Atomic {
                 left_operand,
                 operator,

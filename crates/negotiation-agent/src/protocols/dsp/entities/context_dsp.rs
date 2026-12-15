@@ -29,6 +29,8 @@ use common::flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
 };
 use common::rdf::RdfProtocolTrait;
+use policy_api::checkpoint::PolicySubjectTrait;
+use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -244,6 +246,26 @@ impl OwnedProcessTrait for NegotiationDspDomain {
             owner: process.owner(),
             counterparty: process.peer_id(),
         })
+    }
+}
+
+impl PolicySubjectTrait for NegotiationDspDomain {
+    /// The published offer a new process opens on; a counteroffer on an existing process waits
+    /// for a person, not for a policy.
+    fn target(&self) -> Option<PolicyTarget> {
+        if self.process.existing().is_some() {
+            return None;
+        }
+        self.catalog_offer.as_ref().map(|offer| PolicyTarget::Offer {
+            offer: offer.id.clone(),
+            dataset: offer.entity.clone(),
+        })
+    }
+
+    fn context(&self, cx: &mut EvalContextBuilder) {
+        cx.peer(PeerContext {
+            id: self.typed.peer().participant_id.clone(),
+        });
     }
 }
 

@@ -59,6 +59,11 @@ impl Truth {
         items.into_iter().fold(Self::False, Self::or)
     }
 
+    /// A constraint judged at both ends of a time span: the same answer, or pending in between.
+    pub fn span(self, other: Truth) -> Truth {
+        if self == other { self } else { Self::Pending }
+    }
+
     /// Where pending is not allowed it counts as unknown.
     pub fn settle(self, pending_allowed: bool) -> Truth {
         match self {

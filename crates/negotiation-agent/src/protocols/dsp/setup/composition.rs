@@ -19,7 +19,7 @@
 //! the TCK trigger in TCK mode.
 
 use common::access::Access;
-use common::flow::CheckpointExtensions;
+use policy_api::setup::FrozenExtensions;
 use std::sync::{Arc, Mutex};
 use ymir_core::errors::Outcome;
 
@@ -44,8 +44,8 @@ pub struct DspModule {
 }
 
 impl DspModule {
-    pub fn new(app: Arc<AppContext>, checkpoints: &CheckpointExtensions) -> Outcome<Self> {
-        let (ctx, tck_worker) = DspContext::build(app, checkpoints)?;
+    pub fn new(app: Arc<AppContext>, extensions: &FrozenExtensions) -> Outcome<Self> {
+        let (ctx, tck_worker) = DspContext::build(app, extensions)?;
         Ok(Self {
             ctx,
             tck_worker: Mutex::new(tck_worker),

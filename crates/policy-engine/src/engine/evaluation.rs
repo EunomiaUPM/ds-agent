@@ -133,7 +133,13 @@ impl<'a> Evaluation<'a> {
                     Measure::Pending => Truth::Pending,
                     Measure::Unknown => Truth::Unknown,
                     Measure::Value(value) => match self.extensions.operators.get(operator) {
-                        Some(op) => op.compare(&value, right_operand),
+                        Some(op) => match (&value, self.request.context.until()) {
+                            // An instant judged ahead of the use holds if it holds over its span.
+                            (Value::DateTime(_), Some(until)) => op
+                                .compare(&value, right_operand)
+                                .span(op.compare(&Value::DateTime(until), right_operand)),
+                            _ => op.compare(&value, right_operand),
+                        },
                         None => Truth::Unknown,
                     },
                 };

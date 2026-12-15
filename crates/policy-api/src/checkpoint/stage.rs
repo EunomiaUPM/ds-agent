@@ -21,7 +21,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use chrono::Utc;
+use chrono::{TimeDelta, Utc};
 use common::flow::{CheckpointExtensions, FlowTrait, PolicyStageTrait};
 use common::validation::{Violation, Violations};
 use ymir_core::errors::{Errors, Outcome};
@@ -37,6 +37,8 @@ pub struct PolicyStage<F: FlowTrait> {
     pdp: Arc<dyn PolicyDecisionPointTrait>,
     store: Arc<dyn PolicyStoreTrait>,
     phases: HashMap<F::Key, (&'static str, PolicyPhase)>,
+    /// How far a decision taken ahead of the use reaches: the longest an agreement holds.
+    horizon: Option<TimeDelta>,
 }
 
 impl<F: FlowTrait> PolicyStage<F> {
@@ -61,7 +63,18 @@ impl<F: FlowTrait> PolicyStage<F> {
                 .ok_or_else(|| Errors::crazy(format!("checkpoint {}: key", checkpoint.name)))?;
             phases.insert(key, (checkpoint.name, phase));
         }
-        Ok(Self { pdp, store, phases })
+        Ok(Self {
+            pdp,
+            store,
+            phases,
+            horizon: None,
+        })
+    }
+
+    /// Phases that span time judge time constraints from now to `now + horizon`.
+    pub fn spanning(mut self, horizon: TimeDelta) -> Self {
+        self.horizon = Some(horizon);
+        self
     }
 
     fn unavailable(message: String) -> Violations {
@@ -90,7 +103,9 @@ where
         let Some((checkpoint, phase)) = self.phases.get(key).copied() else {
             return Ok(());
         };
-        let target = facts.target();
+        let Some(target) = facts.target() else {
+            return Ok(());
+        };
         let policies = match self.store.policies(&target).await {
             Ok(policies) if !policies.is_empty() => policies,
             Ok(_) => return Err(Self::unavailable(format!("no policy governs {target:?}"))),
@@ -99,7 +114,11 @@ where
                 return Err(Self::unavailable("the policies could not be loaded".into()));
             }
         };
-        let mut cx = EvalContextBuilder::new(Utc::now());
+        let now = Utc::now();
+        let mut cx = EvalContextBuilder::new(now);
+        if let Some(horizon) = self.horizon.filter(|_| phase.spans_time()) {
+            cx.until(now + horizon);
+        }
         facts.context(&mut cx);
         let request = DecisionRequest {
             phase,

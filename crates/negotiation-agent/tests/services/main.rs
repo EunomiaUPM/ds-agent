@@ -24,4 +24,5 @@ mod dsp_persistence;
 mod negotiation_messages;
 mod negotiation_processes;
 mod offers;
+mod policy_store;
 mod tck_scenarios;

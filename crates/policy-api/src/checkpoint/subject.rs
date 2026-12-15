@@ -21,8 +21,9 @@
 use crate::entities::{EvalContextBuilder, PolicyTarget};
 
 pub trait PolicySubjectTrait {
-    /// Which policies govern this checkpoint.
-    fn target(&self) -> PolicyTarget;
+    /// Which policies govern this message; none when it is not for a policy to decide, such as
+    /// a counteroffer, which a person reviews.
+    fn target(&self) -> Option<PolicyTarget>;
 
     /// What this checkpoint already knows.
     fn context(&self, cx: &mut EvalContextBuilder);

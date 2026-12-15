@@ -264,8 +264,8 @@ impl OwnedProcessTrait for TransferDspDomain {
 }
 
 impl PolicySubjectTrait for TransferDspDomain {
-    fn target(&self) -> PolicyTarget {
-        PolicyTarget::Agreement(self.agreement.odrl.id.to_string())
+    fn target(&self) -> Option<PolicyTarget> {
+        Some(PolicyTarget::Agreement(self.agreement.odrl.id.to_string()))
     }
 
     /// The peer that sent it and the agreement it invokes.

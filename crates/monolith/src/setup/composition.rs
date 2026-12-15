@@ -157,8 +157,7 @@ impl MonolithModule {
             root,
             sink.clone(),
             &negotiation_ports,
-            &extensions.checkpoints,
-            extensions.compiler.clone(),
+            &extensions,
         )
         .await?;
         // Agreements first: their URNs are typed, the catalog's may be any.

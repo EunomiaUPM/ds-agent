@@ -75,6 +75,8 @@ pub struct UsageContext {
 #[derive(Debug, Clone)]
 pub struct EvalContext {
     now: DateTime<Utc>,
+    /// The last instant the decision speaks for, when it is taken ahead of the use.
+    until: Option<DateTime<Utc>>,
     peer: Option<PeerContext>,
     grant: Option<serde_json::Value>,
     agreement: Option<AgreementContext>,
@@ -97,6 +99,10 @@ impl EvalContext {
 
     pub fn now(&self) -> DateTime<Utc> {
         self.now
+    }
+
+    pub fn until(&self) -> Option<DateTime<Utc>> {
+        self.until
     }
 
     pub fn peer(&self) -> Outcome<&PeerContext> {
@@ -138,6 +144,7 @@ impl EvalContextBuilder {
         Self {
             cx: EvalContext {
                 now,
+                until: None,
                 peer: None,
                 grant: None,
                 agreement: None,
@@ -145,6 +152,11 @@ impl EvalContextBuilder {
                 usage: None,
             },
         }
+    }
+
+    pub fn until(&mut self, until: DateTime<Utc>) -> &mut Self {
+        self.cx.until = Some(until);
+        self
     }
 
     pub fn peer(&mut self, peer: PeerContext) -> &mut Self {

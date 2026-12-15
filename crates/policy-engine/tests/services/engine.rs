@@ -60,6 +60,26 @@ impl Fixture {
             .await
     }
 
+    /// A negotiation decision judged from `now` to `until`.
+    async fn decide_over(
+        &self,
+        policies: Vec<Arc<CompiledPolicy>>,
+        now: &str,
+        until: &str,
+    ) -> policy_api::entities::Decision {
+        let mut cx = EvalContextBuilder::new(Self::at(now));
+        cx.until(Self::at(until));
+        let request = DecisionRequest {
+            phase: PolicyPhase::ContractNegotiation,
+            action: PolicyPhase::ContractNegotiation.action().to_string(),
+            policies,
+            context: cx.build(),
+        };
+        PolicyEngine::new(self.extensions.clone())
+            .decide(&request)
+            .await
+    }
+
     fn at(raw: &str) -> DateTime<Utc> {
         raw.parse().expect("an RFC 3339 instant")
     }
@@ -290,4 +310,39 @@ async fn or_holds_with_one_branch() {
         )
         .await
         .is_permit());
+}
+
+/// Negotiating, a window that opens later is pending, not denied.
+#[tokio::test]
+async fn a_later_window_is_pending_while_negotiating() {
+    let fx = Fixture::new();
+    let from_june = fx.compile(agreement().permit(
+        "odrl:use",
+        vec![OdrlConstraint::atomic("odrl:dateTime", "odrl:gt", "2027-06-01")],
+    ));
+    let d = fx
+        .decide_over(vec![from_june], "2026-12-14T00:00:00Z", "2027-12-14T00:00:00Z")
+        .await;
+    assert!(d.is_permit());
+}
+
+/// Negotiating, a window already closed denies.
+#[tokio::test]
+async fn a_closed_window_denies_while_negotiating() {
+    let fx = Fixture::new();
+    let d = fx
+        .decide_over(vec![fx.compile(until_2027())], "2027-02-01T00:00:00Z", "2028-02-01T00:00:00Z")
+        .await;
+    assert!(!d.is_permit());
+}
+
+/// Negotiating, a window that closes after the whole span holds.
+#[tokio::test]
+async fn a_window_covering_the_span_holds() {
+    let fx = Fixture::new();
+    let d = fx
+        .decide_over(vec![fx.compile(until_2027())], "2026-01-01T00:00:00Z", "2026-06-01T00:00:00Z")
+        .await;
+    assert!(d.is_permit());
+    assert!(d.pending.is_empty());
 }

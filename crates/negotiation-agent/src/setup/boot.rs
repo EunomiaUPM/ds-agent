@@ -69,8 +69,7 @@ impl BootstrapServiceTrait for NegotiationAgentBoot {
             root,
             pipeline.sink,
             &ports,
-            &extensions.checkpoints,
-            extensions.compiler.clone(),
+            &extensions,
         )
         .await?;
         let public_refs = PublicRefsModule::new(config.common(), vec![agent.public_resolver()]);

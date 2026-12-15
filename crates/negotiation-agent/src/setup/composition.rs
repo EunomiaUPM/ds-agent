@@ -18,7 +18,6 @@
 //! Negotiation agent as a composable module: management API and DSP negotiations over one
 //! `AppContext`, hosting the agreement agent.
 
-use common::flow::CheckpointExtensions;
 use std::sync::Arc;
 
 use crate::SERVICE_NAME;
@@ -30,7 +29,7 @@ use axum::Router;
 use common::config::services::ContractsConfig;
 use agreement_agent::setup::AgreementModule;
 use common::facades::agreement::AgreementFacadeTrait;
-use policy_api::compiled::PolicyCompiler;
+use policy_api::setup::FrozenExtensions;
 use common::public_refs::PublicResolverTrait;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
@@ -49,21 +48,21 @@ pub struct NegotiationAgentModule {
 
 impl NegotiationAgentModule {
     /// Builds the agent and the agreements it hosts on the shared root context, the given
-    /// ports, the frozen checkpoints and the policy compiler.
+    /// ports and the frozen extensions.
     pub async fn compose(
         config: &ContractsConfig,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: &NegotiationPorts,
-        checkpoints: &CheckpointExtensions,
-        compiler: Arc<PolicyCompiler>,
+        extensions: &FrozenExtensions,
     ) -> Outcome<Self> {
-        let agreements = AgreementModule::compose(config, root, events.clone(), compiler)?;
+        let agreements =
+            AgreementModule::compose(config, root, events.clone(), extensions.compiler.clone())?;
         let ctx = AppContext::build(config, root, events, ports.clone(), agreements.context());
         let agreement_facade = agreements.facade();
         let public_resolver = agreements.public_resolver();
         let modules = ModuleGroup::new(SERVICE_NAME)
-            .register(DspModule::new(ctx.clone(), checkpoints)?)
+            .register(DspModule::new(ctx.clone(), extensions)?)
             .register(NegotiationAdminModule::new(ctx.clone(), agreements.router()))
             .register(agreements);
         Ok(Self {

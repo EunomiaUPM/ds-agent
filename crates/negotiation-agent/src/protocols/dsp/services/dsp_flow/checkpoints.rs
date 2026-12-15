@@ -26,6 +26,7 @@ checkpoint!(
     "negotiation.dsp.contract_request",
     flow = NegotiationDspFlow,
     key = NegotiationMessageType::ContractRequestMessage,
+    policy = ContractNegotiation,
     owned
 );
 checkpoint!(

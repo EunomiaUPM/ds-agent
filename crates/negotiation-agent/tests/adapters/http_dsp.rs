@@ -18,8 +18,6 @@
 //! The DSP negotiation routes end to end through the flow runner: real adapter, rules, loader,
 //! handlers and persistence over an in-memory store, with the catalog and auth mocked.
 
-use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
-use common::flow::CheckpointExtensions;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -52,6 +50,7 @@ use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;
 
 use crate::support::context::TestContext;
+use crate::support::extensions::TestExtensions;
 use crate::support::fixtures::{agreement_row, message_row, offer_row, process_row};
 
 const PEER: &str = "did:web:consumer";
@@ -209,7 +208,7 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
                 id: OFFER.into(),
                 entity: DATASET.into(),
                 entity_type: "Dataset".into(),
-                odrl_offer: json!({}),
+                odrl_offer: json!({"permission": [{"action": "use"}]}),
             })
         } else {
             Err(Errors::missing_resource(id.to_string(), "no such offer"))
@@ -257,10 +256,7 @@ fn router(store: &Store, as_peer: Option<&str>) -> Router {
         .grants(grants)
         .mates(mates)
         .build();
-    let mut freezer = Freezer::new(ExtensionContext::bare(), ExtensionsConfig::default());
-    let checkpoints = CheckpointExtensions::freeze(&mut freezer);
-    freezer.finish().expect("negotiation checkpoints freeze");
-    let (ctx, _) = DspContext::build(app, &checkpoints).unwrap();
+    let (ctx, _) = DspContext::build(app, &TestExtensions::frozen()).unwrap();
     DspRouter::new(ctx).router()
 }
 

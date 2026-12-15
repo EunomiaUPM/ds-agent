@@ -56,6 +56,11 @@ impl PolicyPhase {
         !matches!(self, Self::CatalogDiscovery | Self::DataAccess)
     }
 
+    /// Decided ahead of the use, so time constraints are judged over the use's whole span.
+    pub fn spans_time(self) -> bool {
+        matches!(self, Self::ContractNegotiation)
+    }
+
     /// The parts of the context every checkpoint of this phase provides.
     pub fn provides(self) -> &'static [ContextPart] {
         use ContextPart::*;

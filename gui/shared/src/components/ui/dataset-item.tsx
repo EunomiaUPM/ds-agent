@@ -1,3 +1,4 @@
+import { DisclosureArrow, DisclosurePanel } from "@eunomia/ui";
 import React, { useState } from "react";
 import { CatalogViews, dspTitle } from "../../data/catalog";
 import { DcatVocabularies } from "../../data/dcat";
@@ -13,8 +14,6 @@ import {
   ShieldCheck,
   Layers,
   Calendar,
-  ChevronDown,
-  ChevronUp,
   Pencil,
   Trash2,
 } from "lucide-react";
@@ -63,6 +62,7 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
       ? policiesData.data
       : [];
 
+  const panelId = React.useId();
   const [showMore, setShowMore] = useState(false);
 
   const datasetUrl = ownDataset
@@ -150,16 +150,16 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
           {(policies.length > 0 || distributions.length > 0) && (
             <button
               type="button"
-              onClick={() => setShowMore((prev) => !prev)}
-              className="inline-flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground ml-auto transition-colors font-medium"
+              aria-controls={panelId} aria-expanded={showMore} onClick={() => setShowMore((prev) => !prev)}
+              className="inline-flex min-h-7 items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground ml-auto transition-colors font-medium"
             >
               <span>{showMore ? "Less" : "Details"}</span>
-              {showMore ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+              <DisclosureArrow open={showMore} />
             </button>
           )}
         </div>
 
-        {showMore && (
+        <DisclosurePanel id={panelId} open={showMore}>
           <div className="pt-2 border-t border-line flex flex-col gap-2">
             {policies.length > 0 && (
               <div className="flex flex-col gap-1">
@@ -197,7 +197,7 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
               </div>
             )}
           </div>
-        )}
+        </DisclosurePanel>
       </CardContent>
 
       <CardFooter className="px-4 py-2 flex items-center justify-between text-xs border-t border-line bg-surface-2 rounded-b-xl">

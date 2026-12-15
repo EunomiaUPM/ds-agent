@@ -275,6 +275,8 @@ Mantener `authentication` como sección propia (no como operación): el dataplan
 
 ### A.7 Registro de bindings y validación por capacidades
 
+> **Implementado (DP4):** el punto `dataplane.binding` (`crates/dataplane/src/engine/bindings`), con `http` y `kafka`. Cubre el reparto de configurador y suscriptor; `config_schema`, `validate` y el ejecutor de operaciones siguen siendo diseño.
+
 El reemplazo del match hard-codeado de `DataplaneDriverFactory`:
 
 ```rust
@@ -318,11 +320,11 @@ Criterio de selección: lo que un dataspace real mueve hoy (APIs HTTP, ficheros 
 | `kafka` | pull (consumer), push_subscribe (producer/consumer) | Ya está *prometido* en el DSL v1 y el runtime lo rechaza — o se completa aquí o se retira del DSL con la validación por capacidades. No dejarlo en el limbo actual. Spec v2: `brokers`, `topic`, `groupId`, `security` (SASL/TLS), `offsetReset`, `maxBatch`. |
 | `mqtt` | push_subscribe | IoT dataspaces (sensores, smart city — relevante en el contexto UPM). Spec pequeño: `broker`, `topic`, `qos`, `tls`. |
 
-**Tier 3 — solo bajo demanda de un template real (candidatos naturales a plugin `wasm:` antes que a binding nativo):**
+**Tier 3 — solo bajo demanda de un template real (candidatos a paquete o a dataplane gRPC antes que al core):**
 
 `sftp/ftp` (legado industrial), `sql` (consulta directa a BD — cuidado: superficie de seguridad grande, mejor como plugin), `grpc` (requiere gestión de descriptores/proto, complejidad alta para demanda incierta), `amqp`, `file` (solo tests/demos).
 
-Regla general: **un binding nuevo entra como plugin `wasm:` primero**; se promociona a nativo cuando su uso lo justifique (rendimiento, streaming real que el contrato JSON del plugin no cubra bien, o adopción amplia). Así el catálogo nativo crece por evidencia, no por especulación — y la existencia del tier `wasm:` es lo que hace defendible mantener el tier 1 en tres entradas.
+Regla general: **un binding nuevo entra como paquete nativo o detrás de gRPC** (un dataplane propio en `extensions.dataplanes`). WASM queda fuera. El catálogo del core crece por evidencia, no por especulación: lo que solo necesita un despliegue se queda en su paquete.
 
 **El resultado canónico JSON por binding** (sobre lo que opera `extract`):
 
@@ -351,6 +353,8 @@ A1 y A2 son el prerequisito de todo lo demás (incluida la parte B). A3–A5 son
 ---
 
 ## B. Módulos WASM hookeables
+
+> **Fuera de alcance:** lo externo entra como paquete nativo o detrás de gRPC (ver A.7.1). La sección B y la F quedan como referencia.
 
 ### B.1 Objetivo y modelo mental
 
@@ -574,7 +578,7 @@ C2 (URIs) tras A4 · C3 informa A2/A5 desde el día 1 · C4/C5 sin fecha
 
 - **Primer hito con valor visible**: A1+A2 (DSL v2 mínimo con migración transparente) + B1+B2 (primer plugin authenticator funcionando). Todo lo demás cuelga de esas cuatro piezas.
 - **Riesgos principales**: (1) A1 toca la resolución de todos los templates existentes — la mitigación es una suite de equivalencia que resuelva cada template v1 real por ambas rutas y compare byte a byte antes de conmutar; (2) la superficie de seguridad de B — mantener las host functions en las cinco listadas y revisar cada adición como decisión de seguridad; (3) scope creep en C — el vocabulario sí, el ESB no.
-- **Qué NO hacer** (decidido, no pendiente): embeber JVM/Camel; dar `&mut` del contexto a plugins; sockets crudos en WASM; implementar las 4 estrategias de paginación antes de que un template las pida; content-based routing en el DSL; construir un scheduler/executor tipo Airflow (el DAG se ejecuta in-process, secuencial, por orden topológico); branching operators (con `condition` + trigger rules basta); paralelizar ramas del DAG antes de que un template real lo necesite; más de 3 trigger rules; bindings nativos nuevos sin pasar antes por `wasm:`.
+- **Qué NO hacer** (decidido, no pendiente): embeber JVM/Camel; dar `&mut` del contexto a plugins; sockets crudos en WASM; implementar las 4 estrategias de paginación antes de que un template las pida; content-based routing en el DSL; construir un scheduler/executor tipo Airflow (el DAG se ejecuta in-process, secuencial, por orden topológico); branching operators (con `condition` + trigger rules basta); paralelizar ramas del DAG antes de que un template real lo necesite; más de 3 trigger rules.
 
 ---
 
@@ -684,7 +688,7 @@ Puntos de diseño:
 | 9 | MQTT bridge | `mqtt` | ACTIVE_TRANSFER | — → PASSWORD/MTLS | PER_MESSAGE | pub/sub QoS≥1 |
 | 10 | FTP/SFTP | `sftp` | ACTIVE_TRANSFER | — → SSH_KEY/PASSWORD | PER_FILE | chunks 1MB |
 
-Nota sobre los tiers de A.7.1: este documento de casos **es** la demanda real que la regla de promoción pedía. Re-tier a la luz de él: tier 1 pasa a `http`, `s3`, `tcp` (el túnel L4 es el fallback universal — cubre Oracle, TDS, OPC-UA sin escribir nada más — y es la familia más barata de implementar) + `wasm:*`; tier 2: `postgres`, `kafka`, `mqtt`; tier 3 (candidatos a plugin `wasm:` primero): `mongodb` (DPI de wire protocol, complejidad alta), `grpc`, `sftp`.
+Nota sobre los tiers de A.7.1: este documento de casos **es** la demanda real que la regla de promoción pedía. Re-tier a la luz de él: tier 1 pasa a `http`, `s3`, `tcp` (el túnel L4 es el fallback universal — cubre Oracle, TDS, OPC-UA sin escribir nada más — y es la familia más barata de implementar) + `wasm:*`; tier 2: `postgres`, `kafka`, `mqtt`; tier 3 (candidatos a paquete o a dataplane gRPC): `mongodb` (DPI de wire protocol, complejidad alta), `grpc`, `sftp`.
 
 Dos casos completos como referencia de la semántica:
 

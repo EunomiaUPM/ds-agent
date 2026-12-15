@@ -27,6 +27,7 @@ use ymir_module_loader::root_context::RootContext;
 
 use policy_api::services::decision::PolicyDecisionPointTrait;
 
+use crate::engine::bindings::Bindings;
 use crate::proxy::gate::TransferAgreementsTrait;
 use crate::signals::DataplaneSignalSender;
 
@@ -41,6 +42,8 @@ pub struct DataplanePorts {
     pub connector: Arc<dyn ConnectorInstanceFacadeTrait>,
     pub signals: DataplaneSignalSender,
     pub keystore_stores: Option<SharedKeystoreStores>,
+    /// The protocols the native data plane speaks.
+    pub bindings: Arc<Bindings>,
     /// The agreements of transfers and the decision point; without them nothing is gated.
     pub access: Option<(
         Arc<dyn TransferAgreementsTrait>,
@@ -55,6 +58,7 @@ impl DataplanePorts {
             connector: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),
             signals: DataplaneSignalSender::noop(),
             keystore_stores: None,
+            bindings: Arc::new(Bindings::linked()),
             access: None,
         }
     }
@@ -65,8 +69,15 @@ impl DataplanePorts {
             connector,
             signals: DataplaneSignalSender::noop(),
             keystore_stores: None,
+            bindings: Arc::new(Bindings::linked()),
             access: None,
         }
+    }
+
+    /// Uses the bindings the boot froze.
+    pub fn with_bindings(mut self, bindings: Arc<Bindings>) -> Self {
+        self.bindings = bindings;
+        self
     }
 
     /// Attaches a control-plane signal sender (`Completed` / `Failed`).

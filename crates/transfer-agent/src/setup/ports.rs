@@ -49,6 +49,7 @@ use crate::data::sea_orm::factory::SeaOrmDataFactory;
 use crate::protocols::dsp::facades::dataplane_facade::{DataPlaneFacadeTrait, DataPlaneRouter};
 use crate::services::data_access::DataAccessAgreements;
 use crate::services::policy_store::AgreementPolicyStore;
+use crate::setup::points::TransferPoints;
 use dataplane::proxy::{DataAccessGate, TransferAgreementsTrait};
 use policy_api::services::decision::PolicyDecisionPointTrait;
 
@@ -81,13 +82,14 @@ impl TransferPorts {
         root: &RootContext,
         events: Arc<dyn events::EventSinkTrait>,
         extensions: &FrozenExtensions,
-        dataplanes: &DataPlanes,
+        points: &TransferPoints,
     ) -> Outcome<Self> {
         let agreements: Arc<dyn AgreementFacadeTrait> =
             Arc::new(AgreementRemoteFacade::new(config.contracts()));
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
         let (gated, pdp) = Self::access(root, &agreements, extensions);
         let ports = DataplanePorts::remote(config, root)
+            .with_bindings(points.bindings.clone())
             .with_signals(signal_tx.clone())
             .with_access(gated, pdp);
         let module = DataplaneModule::compose(config, root, events, &ports).await?;
@@ -97,11 +99,11 @@ impl TransferPorts {
             notices: Self::notices(config)?,
             catalog: Arc::new(CatalogRemoteFacade::new(config.catalog())),
             connectors: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),
-            dataplane: Self::router(dataplanes, &module)?,
+            dataplane: Self::router(&points.dataplanes, &module)?,
             dataplane_module: Some(module),
             dataplane_signals: Arc::new(Mutex::new(Some(signal_rx))),
-            dataflow_callbacks: dataplanes.has_remote().then_some(signal_tx),
-            unenforced: dataplanes.unenforced(),
+            dataflow_callbacks: points.dataplanes.has_remote().then_some(signal_tx),
+            unenforced: points.dataplanes.unenforced(),
         })
     }
 
@@ -113,7 +115,7 @@ impl TransferPorts {
         root: &RootContext,
         events: Arc<dyn events::EventSinkTrait>,
         extensions: &FrozenExtensions,
-        dataplanes: &DataPlanes,
+        points: &TransferPoints,
         auth: AuthPorts,
         agreements: Arc<dyn AgreementFacadeTrait>,
         catalog: Arc<dyn CatalogFacadeTrait>,
@@ -124,6 +126,7 @@ impl TransferPorts {
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
         let (gated, pdp) = Self::access(root, &agreements, extensions);
         let mut ports = DataplanePorts::local(connectors.clone())
+            .with_bindings(points.bindings.clone())
             .with_signals(signal_tx.clone())
             .with_access(gated, pdp);
         if let Some(stores) = keystore_stores {
@@ -136,11 +139,11 @@ impl TransferPorts {
             notices: Self::notices(config)?,
             catalog,
             connectors,
-            dataplane: Self::router(dataplanes, &module)?,
+            dataplane: Self::router(&points.dataplanes, &module)?,
             dataplane_module: Some(module),
             dataplane_signals: Arc::new(Mutex::new(Some(signal_rx))),
-            dataflow_callbacks: dataplanes.has_remote().then_some(signal_tx),
-            unenforced: dataplanes.unenforced(),
+            dataflow_callbacks: points.dataplanes.has_remote().then_some(signal_tx),
+            unenforced: points.dataplanes.unenforced(),
         })
     }
 

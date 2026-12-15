@@ -20,11 +20,9 @@ use dataplane_api::hooks::DataplaneHookContext;
 
 use crate::facade::strategy::{DataPlaneStrategy, HookContextExt};
 use crate::{
-    DataplaneAddress, DataplaneCommand, DataplaneCommandResponse, DataplaneInitCommandDirection,
-    DataplaneInitCommandTypes, DataplaneManager,
+    DataplaneAddress, DataplaneCommand, DataplaneInitCommandDirection, DataplaneInitCommandTypes,
+    DataplaneManager,
 };
-use connector::entities::interaction::InteractionConfig;
-use connector::entities::resource::ProtocolSpec;
 use dataplane_api::entities::DataAddressDto;
 use ymir_core::errors::{Errors, Outcome};
 
@@ -57,34 +55,18 @@ impl DataPlaneStrategy for ProviderPushStrategy {
         let data_address: DataplaneAddress = ctx
             .dataplane_address()
             .ok_or_else(|| Errors::crazy("Data address instance should be defined"))?;
-        let res = mgr
-            .execute_command(DataplaneCommand::SetInit(
-                DataplaneInitCommandTypes::AsProvider {
-                    transfer_process_id: id,
-                    owner: ctx.owner(),
-                    connector_instance: connector_instance.as_ref().clone(),
-                    direction: DataplaneInitCommandDirection::Push {
-                        data_address: Some(data_address),
-                    },
+        // HTTP answers with its internal ingress and a managed source with none: neither goes on.
+        mgr.execute_command(DataplaneCommand::SetInit(
+            DataplaneInitCommandTypes::AsProvider {
+                transfer_process_id: id,
+                owner: ctx.owner(),
+                connector_instance: connector_instance.as_ref().clone(),
+                direction: DataplaneInitCommandDirection::Push {
+                    data_address: Some(data_address),
                 },
-            ))
-            .await?;
-        // HTTP push builds an internal ingress DataAddress (`OkWithAddress`), whereas Kafka push
-        // uses a managed broker consumer with `NoOp` ingress (`Ok`).
-        let is_kafka = matches!(
-            &connector_instance.interaction,
-            InteractionConfig::Push(lc) if matches!(lc.subscribe, ProtocolSpec::Kafka(_))
-        );
-        let valid = if is_kafka {
-            matches!(res, DataplaneCommandResponse::Ok)
-        } else {
-            matches!(res, DataplaneCommandResponse::OkWithAddress(_))
-        };
-        if !valid {
-            return Err(Errors::crazy(
-                "Dataplane SetInit returned unexpected response for ProviderPush",
-            ));
-        }
+            },
+        ))
+        .await?;
         Ok(())
     }
 

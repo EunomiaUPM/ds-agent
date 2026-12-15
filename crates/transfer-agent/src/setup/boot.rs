@@ -20,7 +20,6 @@ use std::sync::Arc;
 use common::config::services::TransferConfig;
 use common::extensions::{ExtensionContext, ExtensionsModule};
 use common::well_known::WellKnownModule;
-use dataplane_api::extensions::DataPlanes;
 use dataplane_remote::configured::ConfiguredDataPlanes;
 use policy_api::setup::FrozenExtensions;
 use policy_engine::PolicyEngine;
@@ -34,7 +33,7 @@ use ymir_module_loader::service_composer::ServiceComposer;
 use sea_orm_migration::MigrationTrait;
 use ymir_core::errors::{Errors, Outcome};
 
-use crate::setup::{TransferAgentModule, TransferPorts};
+use crate::setup::{TransferAgentModule, TransferPoints, TransferPorts};
 
 /// Standalone transfer agent: its own module; identity comes from the root context.
 pub struct TransferBoot;
@@ -44,7 +43,7 @@ impl TransferBoot {
     async fn extensions(
         config: &TransferConfig,
         root: &RootContext,
-    ) -> Outcome<(FrozenExtensions, DataPlanes)> {
+    ) -> Outcome<(FrozenExtensions, TransferPoints)> {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
         let remote = GrpcExtensions::describe(&config.extensions().grpc).await?;
@@ -54,7 +53,7 @@ impl TransferBoot {
             config.extensions().clone(),
             remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
-            |freezer| DataPlanes::freeze_with(freezer, configured),
+            |freezer| TransferPoints::freeze(freezer, configured),
         )
     }
 }
@@ -77,15 +76,10 @@ impl BootstrapServiceTrait for TransferBoot {
 
     async fn compose(config: &TransferConfig, root: &RootContext) -> Outcome<ServiceComposer> {
         let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
-        let (extensions, dataplanes) = Self::extensions(config, root).await?;
-        let ports = TransferPorts::remote(
-            config,
-            root,
-            pipeline.sink.clone(),
-            &extensions,
-            &dataplanes,
-        )
-        .await?;
+        let (extensions, points) = Self::extensions(config, root).await?;
+        let ports =
+            TransferPorts::remote(config, root, pipeline.sink.clone(), &extensions, &points)
+                .await?;
         Ok(ServiceComposer::new()
             // .register(OAuthModule::compose(config.common(), root, None))
             .register(TransferAgentModule::compose(

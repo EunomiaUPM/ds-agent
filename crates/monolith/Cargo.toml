@@ -14,7 +14,6 @@ path = "src/main.rs"
 [dependencies]
 common = { version = "0.4.0", path = "../common", default-features = false }
 dataplane = { version = "0.4.0", path = "../dataplane", default-features = false }
-dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
 dataplane-remote = { version = "0.4.0", path = "../dataplane-remote" }
 auth = { version = "0.4.0", path = "../auth", default-features = false }
 events = { workspace = true }

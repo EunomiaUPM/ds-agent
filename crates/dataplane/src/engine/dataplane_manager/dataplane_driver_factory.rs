@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::engine::bindings::{BindingServices, BindingTrait, Bindings};
 use crate::engine::dataplane_drivers::authentication::api_key::ApiKeyAuthenticator;
 use crate::engine::dataplane_drivers::authentication::basic_config::BasicConfigAuthenticator;
 use crate::engine::dataplane_drivers::authentication::bearer_token::BearerTokenAuthenticator;
@@ -23,11 +24,6 @@ use crate::engine::dataplane_drivers::authentication::no_op::NoOpAuthenticator;
 use crate::engine::dataplane_drivers::authentication::oauth::OauthAuthenticator;
 use crate::engine::dataplane_drivers::configuration::http_consumer_pull::HttpConsumerPullConfigurator;
 use crate::engine::dataplane_drivers::configuration::http_consumer_push::HttpConsumerPushConfigurator;
-use crate::engine::dataplane_drivers::configuration::http_provider_pull::HttpProviderPullConfigurator;
-use crate::engine::dataplane_drivers::configuration::http_provider_push::HttpProviderPushConfigurator;
-use crate::engine::dataplane_drivers::configuration::kafka_provider_push::KafkaProviderPushConfigurator;
-use crate::engine::dataplane_drivers::pubsub::http::HttpPubSubscriber;
-use crate::engine::dataplane_drivers::pubsub::kafka::KafkaPubSubscriber;
 use crate::engine::dataplane_drivers::pubsub::no_op::NoOpPubSubscriber;
 use crate::engine::dataplane_drivers::{
     DataplaneDriver, DriverAuthenticatorTrait, DriverProxyConfiguratorTrait, DriverPubSubTrait,
@@ -36,15 +32,14 @@ use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::entities::dataplane_transfers::{InteractionMode, TransferRole};
 use crate::errors::DataplaneError;
 use crate::relay::KafkaRelaySupervisor;
-use connector::{
-    AuthenticationConfig, ConnectorInstanceDto, InteractionConfig, KeystoreLookup, ProtocolSpec,
-};
+use connector::{AuthenticationConfig, ConnectorInstanceDto, InteractionConfig, KeystoreLookup};
 use std::sync::Arc;
 use ymir_core::errors::Outcome;
 
+/// Puts together the driver of a transfer; the provider's protocol comes from its binding.
 pub struct DataplaneDriverFactory {
-    keystore: Option<Arc<dyn KeystoreLookup>>,
-    kafka_supervisor: Arc<KafkaRelaySupervisor>,
+    services: BindingServices,
+    bindings: Arc<Bindings>,
 }
 
 impl Default for DataplaneDriverFactory {
@@ -56,20 +51,29 @@ impl Default for DataplaneDriverFactory {
 impl DataplaneDriverFactory {
     pub fn new() -> Self {
         Self {
-            keystore: None,
-            kafka_supervisor: Arc::new(KafkaRelaySupervisor::default()),
+            services: BindingServices {
+                keystore: None,
+                kafka: Arc::new(KafkaRelaySupervisor::default()),
+            },
+            bindings: Arc::new(Bindings::linked()),
         }
     }
 
     /// Attaches the keystore used to resolve driver credentials.
     pub fn with_keystore(mut self, keystore: Arc<dyn KeystoreLookup>) -> Self {
-        self.keystore = Some(keystore);
+        self.services.keystore = Some(keystore);
         self
     }
 
     /// Attaches the shared supervisor managing `KafkaRelayWorker` tasks across transfers.
     pub fn with_kafka_supervisor(mut self, supervisor: Arc<KafkaRelaySupervisor>) -> Self {
-        self.kafka_supervisor = supervisor;
+        self.services.kafka = supervisor;
+        self
+    }
+
+    /// The bindings the boot froze, instead of the linked ones.
+    pub fn with_bindings(mut self, bindings: Arc<Bindings>) -> Self {
+        self.bindings = bindings;
         self
     }
 }
@@ -103,9 +107,9 @@ impl DataplaneDriverFactory {
                 AuthenticationConfig::BasicAuth(_) => Ok(Arc::new(BasicConfigAuthenticator)),
                 AuthenticationConfig::BearerToken { .. } => Ok(Arc::new(BearerTokenAuthenticator)),
                 AuthenticationConfig::ApiKey { .. } => Ok(Arc::new(ApiKeyAuthenticator)),
-                AuthenticationConfig::OAuth2 { .. } => {
-                    Ok(Arc::new(OauthAuthenticator::new(self.keystore.clone())))
-                }
+                AuthenticationConfig::OAuth2 { .. } => Ok(Arc::new(OauthAuthenticator::new(
+                    self.services.keystore.clone(),
+                ))),
             }
         } else {
             match context.dataplane_process_role() {
@@ -121,25 +125,18 @@ impl DataplaneDriverFactory {
     ) -> Outcome<Arc<dyn DriverProxyConfiguratorTrait>> {
         if let Some(connector_instance) = context.connector_instance() {
             let role = context.dataplane_process_role();
-            let interaction_mode = context.dataplane_process_interaction_mode();
-            let protocol_spec = Self::extract_protocol(connector_instance);
-
-            match (protocol_spec, &role, &interaction_mode) {
-                (ProtocolSpec::Http(_), TransferRole::Provider, InteractionMode::Pull) => {
-                    Ok(Arc::new(HttpProviderPullConfigurator))
-                }
-                (ProtocolSpec::Http(_), TransferRole::Provider, InteractionMode::Push) => {
-                    Ok(Arc::new(HttpProviderPushConfigurator))
-                }
-                (ProtocolSpec::Kafka(_), TransferRole::Provider, InteractionMode::Push) => {
-                    Ok(Arc::new(KafkaProviderPushConfigurator))
-                }
-                (_, _, _) => Err(DataplaneError::NoDriverForCombination {
+            let mode = context.dataplane_process_interaction_mode();
+            let configurator = match role {
+                TransferRole::Provider => self.binding(connector_instance)?.configurator(&mode),
+                TransferRole::Consumer => None,
+            };
+            configurator.ok_or_else(|| {
+                DataplaneError::NoDriverForCombination {
                     role: role.to_string(),
-                    mode: interaction_mode.to_string(),
+                    mode: mode.to_string(),
                 }
-                .into()),
-            }
+                .into()
+            })
         } else {
             match (
                 context.dataplane_process_role(),
@@ -161,18 +158,11 @@ impl DataplaneDriverFactory {
         context: &DataplaneContext,
     ) -> Outcome<Option<Arc<dyn DriverPubSubTrait>>> {
         if let Some(connector_instance) = context.connector_instance() {
-            let interaction_mode = context.dataplane_process_interaction_mode();
-            match interaction_mode {
+            match context.dataplane_process_interaction_mode() {
                 InteractionMode::Pull => Ok(None),
-                InteractionMode::Push => match Self::extract_protocol(connector_instance) {
-                    ProtocolSpec::Http(_) => Ok(Some(Arc::new(HttpPubSubscriber::new(
-                        self.keystore.clone(),
-                    )))),
-                    ProtocolSpec::Kafka(_) => Ok(Some(Arc::new(KafkaPubSubscriber::new(
-                        self.kafka_supervisor.clone(),
-                        self.keystore.clone(),
-                    )))),
-                },
+                InteractionMode::Push => Ok(Some(
+                    self.binding(connector_instance)?.subscriber(&self.services),
+                )),
             }
         } else {
             match context.dataplane_process_interaction_mode() {
@@ -182,10 +172,17 @@ impl DataplaneDriverFactory {
         }
     }
 
-    fn extract_protocol(connector: &ConnectorInstanceDto) -> ProtocolSpec {
-        match connector.interaction {
-            InteractionConfig::Pull(ref p) => p.data_access.clone(),
-            InteractionConfig::Push(ref p) => p.subscribe.clone(),
-        }
+    /// The binding of the protocol the connector speaks.
+    fn binding(&self, connector: &ConnectorInstanceDto) -> Outcome<&Arc<dyn BindingTrait>> {
+        let protocol = match &connector.interaction {
+            InteractionConfig::Pull(p) => p.data_access.key(),
+            InteractionConfig::Push(p) => p.subscribe.key(),
+        };
+        self.bindings.get(protocol).ok_or_else(|| {
+            DataplaneError::UnsupportedProtocol {
+                protocol: protocol.to_string(),
+            }
+            .into()
+        })
     }
 }

@@ -40,14 +40,13 @@ use ymir_module_loader::workers::BackgroundWorker;
 // The built-in OAuth crate is disabled (identity from Keycloak or the static user).
 // use oauth::setup::OAuthModule;
 use common::extensions::{ExtensionContext, ExtensionsModule};
-use dataplane_api::extensions::DataPlanes;
 use dataplane_remote::configured::ConfiguredDataPlanes;
 use policy_api::setup::FrozenExtensions;
 use policy_engine::remote::grpc::GrpcExtensions;
 use policy_engine::PolicyEngine;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
-use transfer_agent::setup::{TransferAgentModule, TransferPorts};
+use transfer_agent::setup::{TransferAgentModule, TransferPoints, TransferPorts};
 use ymir_core::errors::{Errors, Outcome};
 
 use crate::http::LandingRouter;
@@ -145,7 +144,7 @@ impl MonolithModule {
     ) -> Outcome<Self> {
         let sink = events.event_sink();
         let (parameters, secrets) = stores;
-        let (extensions, dataplanes) = Self::extensions(config, root).await?;
+        let (extensions, points) = Self::extensions(config, root).await?;
         let transfer_guard = Arc::new(connector::LateBoundTransferGuard::new());
         let catalog_ports =
             CatalogPorts::local(auth_ports.clone()).with_transfer_guard(transfer_guard.clone());
@@ -186,7 +185,7 @@ impl MonolithModule {
                 root,
                 sink.clone(),
                 &extensions,
-                &dataplanes,
+                &points,
                 auth_ports.clone(),
                 agreement_facade,
                 catalog_facade,
@@ -235,7 +234,7 @@ impl MonolithModule {
     async fn extensions(
         config: &ApplicationConfig,
         root: &RootContext,
-    ) -> Outcome<(FrozenExtensions, DataPlanes)> {
+    ) -> Outcome<(FrozenExtensions, TransferPoints)> {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
         let extensions = config.monolith().extensions();
@@ -246,7 +245,7 @@ impl MonolithModule {
             extensions.clone(),
             remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
-            |freezer| DataPlanes::freeze_with(freezer, configured),
+            |freezer| TransferPoints::freeze(freezer, configured),
         )
     }
 

@@ -22,9 +22,11 @@ mod boot;
 mod composition;
 pub mod context;
 pub mod events;
+mod points;
 mod ports;
 
 pub use boot::TransferBoot;
 pub use composition::TransferAgentModule;
 pub use events::TransferEvents;
+pub use points::TransferPoints;
 pub use ports::TransferPorts;

@@ -144,7 +144,8 @@ impl AppContext {
         .with_driver_factory(Arc::new(
             DataplaneDriverFactory::new()
                 .with_keystore(keystore_dyn)
-                .with_kafka_supervisor(kafka_supervisor.clone()),
+                .with_kafka_supervisor(kafka_supervisor.clone())
+                .with_bindings(ports.bindings.clone()),
         ))
         .with_secret_store(secret_store)
         .with_signals(ports.signals.clone());

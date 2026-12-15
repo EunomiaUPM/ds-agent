@@ -45,3 +45,13 @@ pub enum ProtocolSpec {
     Http(HttpSpec),
     Kafka(KafkaSpec),
 }
+
+impl ProtocolSpec {
+    /// The key of its binding in the data plane.
+    pub fn key(&self) -> &'static str {
+        match self {
+            Self::Http(_) => "http",
+            Self::Kafka(_) => "kafka",
+        }
+    }
+}

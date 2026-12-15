@@ -72,7 +72,7 @@ fn entity_for_init() -> Arc<dyn DataplaneTransferServiceTrait> {
     Arc::new(mock)
 }
 
-async fn dummy_context(init: DataplaneInitCommandTypes) -> DataplaneContext {
+pub(crate) async fn dummy_context(init: DataplaneInitCommandTypes) -> DataplaneContext {
     DataplaneContext::from_init(
         entity_for_init(),
         Arc::new(MockConnectorMock::new()),
@@ -85,7 +85,7 @@ async fn dummy_context(init: DataplaneInitCommandTypes) -> DataplaneContext {
 
 // Connector fixture for provider tests — interaction type doesn't affect routing
 // (routing is based on role+direction stored in the DTO, not on connector config).
-fn connector_fixture() -> ConnectorInstanceDto {
+pub(crate) fn connector_fixture() -> ConnectorInstanceDto {
     ConnectorInstanceDto {
         id: Urn::from_str("urn:connector-instance:1").unwrap(),
         user_id: "user-1".to_string(),

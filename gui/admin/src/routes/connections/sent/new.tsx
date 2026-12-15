@@ -1,5 +1,5 @@
 import { AlertCircle, CheckCircle2, Loader2, Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { formatIdentifier } from "@eunomia/ui";
 import { PageSection } from "@eunomia/ui";
@@ -33,8 +33,8 @@ const schema = z.object({
   url: z.string().url("Please enter a valid URL"),
   nick: z.string().min(1, "Name is required"),
   // Who else sees the request and, once it completes, the relation with the peer.
-  visibility: z.enum(["Private", "Anonymous", "Public"]).default("Private"),
-  auto: z.boolean().default(true),
+  visibility: z.enum(["Private", "Anonymous", "Public"]),
+  auto: z.boolean(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -44,7 +44,6 @@ interface NewConnectionSearch {
   nick?: string;
 }
 
-// @ts-ignore
 export const Route = createFileRoute("/connections/sent/new")({
   component: NewSentConnection,
   validateSearch: (search: Record<string, unknown>): NewConnectionSearch => ({
@@ -77,7 +76,7 @@ function NewSentConnection() {
   const search = Route.useSearch();
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema) as any,
+    resolver: zodResolver(schema),
     defaultValues: {
       url: search.url ?? "",
       nick: search.nick ?? "",
@@ -88,30 +87,36 @@ function NewSentConnection() {
 
   const url = form.watch("url");
 
-  const handleDiscovery = async (optionalUrl?: string) => {
-    const targetUrl = typeof optionalUrl === "string" ? optionalUrl : url;
-    if (!targetUrl || !targetUrl.startsWith("http")) return;
+  const handleDiscovery = useCallback(
+    async (optionalUrl?: string) => {
+      const targetUrl = typeof optionalUrl === "string" ? optionalUrl : url;
+      if (!targetUrl || !targetUrl.startsWith("http")) return;
 
-    setIsDiscovering(true);
-    setDiscoveryError(null);
-    try {
-      setDiscoveredInfo(await discoverPeer(targetUrl));
-    } catch (err: any) {
-      console.error(err);
-      setDiscoveryError(err.message || "Could not discover provider info");
-    } finally {
-      setIsDiscovering(false);
-    }
-  };
+      setIsDiscovering(true);
+      setDiscoveryError(null);
+      try {
+        setDiscoveredInfo(await discoverPeer(targetUrl));
+      } catch (err) {
+        console.error(err);
+        setDiscoveryError(
+          (err instanceof Error && err.message) || "Could not discover provider info",
+        );
+      } finally {
+        setIsDiscovering(false);
+      }
+    },
+    [url],
+  );
 
-  const [didPrefill, setDidPrefill] = useState(false);
+  // Prefills from the link once; later renders keep what the user typed.
+  const didPrefill = useRef(false);
   useEffect(() => {
-    if (didPrefill || !search.url) return;
+    if (didPrefill.current || !search.url) return;
+    didPrefill.current = true;
     form.setValue("url", search.url);
     if (search.nick) form.setValue("nick", search.nick);
     handleDiscovery(search.url);
-    setDidPrefill(true);
-  }, [search.url, search.nick, didPrefill]);
+  }, [search.url, search.nick, form, handleDiscovery]);
 
   const onSubmit = async (values: FormValues) => {
     if (!discoveredInfo) return;
@@ -131,11 +136,11 @@ function NewSentConnection() {
 
       try {
         sessionStorage.setItem("JustAuthenticatedProvider", "true");
-      } catch (e) {
+      } catch {
         /* ignore if unavailable */
       }
 
-      (navigate as any)({ to: "/connections/sent" });
+      navigate({ to: "/connections/sent" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -184,13 +189,13 @@ function NewSentConnection() {
               </CardHeader>
               <CardContent>
                 <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit as any)} className="space-y-6">
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                     <FormField
-                      control={form.control as any}
+                      control={form.control}
                       name="url"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel ref={(el) => (labelURLRef.current = el as any)}>
+                          <FormLabel ref={(el) => (labelURLRef.current = el)}>
                             Participant URL
                           </FormLabel>
                           <div className="flex items-center gap-2">
@@ -243,7 +248,7 @@ function NewSentConnection() {
                     />
 
                     <FormField
-                      control={form.control as any}
+                      control={form.control}
                       name="nick"
                       render={({ field }) => (
                         <FormItem>
@@ -257,7 +262,7 @@ function NewSentConnection() {
                     />
 
                     <FormField
-                      control={form.control as any}
+                      control={form.control}
                       name="visibility"
                       render={({ field }) => (
                         <FormItem>
@@ -284,9 +289,9 @@ function NewSentConnection() {
                     />
 
                     <FormField
-                      control={form.control as any}
+                      control={form.control}
                       name="auto"
-                      render={({ field }: { field: any }) => (
+                      render={({ field }) => (
                         <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
                           <FormControl>
                             <Checkbox checked={field.value} onCheckedChange={field.onChange} />

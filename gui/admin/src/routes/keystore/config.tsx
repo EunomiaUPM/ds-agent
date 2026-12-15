@@ -540,16 +540,21 @@ function ServiceConfigCard({
   const [viewMode, setViewMode] = useState<"structured" | "json">("structured");
   const [copied, setCopied] = useState(false);
 
-  // Update expanded state if defaultExpanded prop changes
-  useMemo(() => {
+  // Follows the expand-all toggle when it changes; the user's own toggle holds until then.
+  const [expandedFor, setExpandedFor] = useState(defaultExpanded);
+  if (expandedFor !== defaultExpanded) {
+    setExpandedFor(defaultExpanded);
     setExpanded(defaultExpanded);
-  }, [defaultExpanded]);
+  }
 
   const meta = getServiceMeta(serviceKey);
   const IconComponent = meta.icon;
 
   const isObject = data !== null && typeof data === "object" && !Array.isArray(data);
-  const entries = isObject ? Object.entries(data as Record<string, unknown>) : [];
+  const entries = useMemo(
+    () => (isObject ? Object.entries(data as Record<string, unknown>) : []),
+    [data, isObject],
+  );
 
   const filteredEntries = useMemo(() => {
     if (!searchQuery || !searchQuery.trim() || !isObject) return entries;
@@ -735,10 +740,28 @@ function ServiceConfigCard({
 // METRIC STATS HEADER CARDS
 // =============================================================================
 
-function MetricsOverview({ cfg }: { cfg: Record<string, any> }) {
+type Port = string | number;
+type CacheSummary = { cache_type?: string; port?: Port };
+
+/** The parts of the agent config the header cards read; any of them may be missing. */
+interface ConfigSummary {
+  monolith?: {
+    common?: {
+      hosts?: { http?: { protocol?: string; url?: string; port?: Port } };
+      db?: { db_type?: string; port?: Port };
+      connection?: { is_local?: boolean; is_prod?: boolean };
+      api?: { version?: string };
+    };
+    cache?: CacheSummary;
+  };
+  catalog?: { cache?: CacheSummary };
+  ssi_auth?: { wallet_config?: { wallet?: string }; did_config?: { type?: string } };
+}
+
+function MetricsOverview({ cfg }: { cfg: ConfigSummary }) {
   const servicesCount = Object.keys(cfg).length;
 
-  const monolithCommon = cfg?.monolith?.common || {};
+  const monolithCommon = cfg?.monolith?.common;
   const httpHost = monolithCommon?.hosts?.http;
   const dbInfo = monolithCommon?.db;
   const connection = monolithCommon?.connection;
@@ -944,7 +967,7 @@ const AllConfiguration = () => {
   return (
     <div className="w-full space-y-6">
       {/* 1. Metric Stat Cards */}
-      <MetricsOverview cfg={cfg} />
+      <MetricsOverview cfg={cfg as ConfigSummary} />
 
       {/* 2. Controls & Search Toolbar */}
       <div className="p-4 rounded-2xl border border-line bg-surface-1 backdrop-blur-sm shadow-xs space-y-4">

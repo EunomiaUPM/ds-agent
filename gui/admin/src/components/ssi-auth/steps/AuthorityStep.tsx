@@ -7,10 +7,13 @@ import { DataTable, Column } from "@eunomia/ui";
 import { Loader2, Circle } from "lucide-react";
 import { AuthorityConnectorFormForDemo } from "@/components/ssi-auth/forms/AuthorityConnectorFormForDemo.tsx";
 
+/** The fields of an authority request this table shows. */
+type AuthRequestRow = { id: string; status?: string; vc_type?: string; created_at?: string };
+
 export function AuthorityStep() {
   const ssiAuthContext = useContext(SSIAuthContext);
 
-  const vcRequestColumns: Column<any>[] = [
+  const vcRequestColumns: Column<AuthRequestRow>[] = [
     {
       header: "ID",
       accessorKey: "id",

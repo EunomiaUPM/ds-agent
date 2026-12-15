@@ -45,7 +45,6 @@ pub mod middleware;
 pub mod public_refs;
 pub mod rdf;
 pub mod routes;
-pub mod ssrf;
 pub mod tck;
 pub mod test_utils;
 pub mod validation;

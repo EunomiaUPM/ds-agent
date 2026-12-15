@@ -1,7 +1,7 @@
 // TODO: move to @eunomia/ui (ymir/ui), replacing WalletCredentialsView. Copy of that view whose
 // cards open a CredentialView. Duplicated in heimdall/react and ds-agent/gui/admin under
 // src/components/credentials: keep both copies identical until then.
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -777,6 +777,7 @@ const RegistrationDialog = ({
             Cancel
           </Button>
           {channel === "eunomia" ? (
+            // eslint-disable-next-line react-hooks/static-components -- useLink returns the router's Link from context, the same component on every render.
             <Link to={eunomiaHref}>
               <Button>
                 Continue
@@ -845,7 +846,8 @@ const ComplianceDialog = ({
 }) => {
   const Link = useLink();
   const [channel, setChannel] = useState<ComplianceChannel>("eunomia");
-  const [url, setUrl] = useState("");
+  // Empty until the user picks or types one; until then the first discovered service is used.
+  const [chosenUrl, setUrl] = useState("");
   const [vcid, setVcid] = useState("");
   const [uri, setUri] = useState("");
   const [pasting, setPasting] = useState(false);
@@ -869,12 +871,13 @@ const ComplianceDialog = ({
     enabled: open && channel === "direct",
     staleTime: 60_000,
   });
-  useEffect(() => {
-    if (url === "" && gaiaServices.length > 0) setUrl(gaiaServices[0].endpoint);
-  }, [gaiaServices, url]);
-  useEffect(() => {
+  const url = chosenUrl === "" ? (gaiaServices[0]?.endpoint ?? "") : chosenUrl;
+  // A closed dialog forgets the presentation it was reviewing.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
     if (!open) setReviewUri(null);
-  }, [open]);
+  }
   const channels = CHANNELS.filter(({ id }) => id !== "dispatcher" || DispatcherReview);
 
   const ready =
@@ -1146,6 +1149,7 @@ const ComplianceDialog = ({
             Cancel
           </Button>
           {channel === "eunomia" ? (
+            // eslint-disable-next-line react-hooks/static-components -- useLink returns the router's Link from context, the same component on every render.
             <Link to={eunomiaHref}>
               <Button>
                 Continue

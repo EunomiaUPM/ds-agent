@@ -6798,7 +6798,8 @@ paths:
       - Policy Templates
       operationId: deletePolicyTemplateByIdAndVersion
       summary: Delete one template version
-      description: Refused with 409 while another template version references it.
+      description: Refused with 409 while another template version references it or an offer was composed
+        from it.
       responses:
         '202':
           description: Deleted
@@ -8540,6 +8541,37 @@ paths:
       responses:
         '204':
           description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security:
+      - bearerAuth: []
+  /api/v1/negotiation-agent/agreements/{id}/published:
+    parameters:
+    - $ref: '#/components/parameters/UrnPathId'
+    put:
+      tags:
+      - Agreements
+      operationId: publishAgreementById
+      summary: Publish an agreement at `/open/{urn}` or withdraw it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishAgreementDto'
+      responses:
+        '200':
+          description: Updated agreement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementDto'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -10977,6 +11009,7 @@ components:
       - agreementContent
       - target
       - state
+      - published
       - createdAt
       properties:
         id:
@@ -11008,6 +11041,10 @@ components:
           type: string
           examples:
           - ACTIVE
+        published:
+          type: boolean
+          description: Served unauthenticated at `/open/{urn}` while `ACTIVE`. Off by default and independent
+            of `visibility`.
         createdAt:
           type: string
           format: date-time
@@ -16289,6 +16326,15 @@ components:
         mapping:
           HTTP: '#/components/schemas/HttpSpec'
           KAFKA: '#/components/schemas/KafkaSpec'
+    PublishAgreementDto:
+      type: object
+      additionalProperties: false
+      required:
+      - published
+      properties:
+        published:
+          type: boolean
+          description: Publishes the agreement at `/open/{urn}` or withdraws it.
     PublishEventCommand:
       type: object
       required:

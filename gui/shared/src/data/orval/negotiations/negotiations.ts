@@ -65,6 +65,7 @@ import type {
   PaginatedNegotiationMessageDto,
   PaginatedNegotiationProcessDto,
   PaginatedOfferDto,
+  PublishAgreementDto,
   UnauthorizedResponse
 } from '../model';
 
@@ -1592,6 +1593,126 @@ export const useDeleteAgreement = <TError = BadRequestResponse | UnauthorizedRes
         TContext
       > => {
       return useMutation(getDeleteAgreementMutationOptions(options), queryClient);
+    }
+    export type publishAgreementResponse200 = {
+  data: AgreementDto
+  status: 200
+}
+
+export type publishAgreementResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
+export type publishAgreementResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type publishAgreementResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type publishAgreementResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type publishAgreementResponseSuccess = (publishAgreementResponse200) & {
+  headers: Headers;
+};
+export type publishAgreementResponseError = (publishAgreementResponse400 | publishAgreementResponse401 | publishAgreementResponse403 | publishAgreementResponse404) & {
+  headers: Headers;
+};
+
+export type publishAgreementResponse = (publishAgreementResponseSuccess | publishAgreementResponseError)
+
+export const getPublishAgreementUrl = (id: string,) => {
+
+
+
+
+  return `/negotiations/agreements/${id}/published`
+}
+
+/**
+ * @summary Publish an agreement at `/open/{urn}` or withdraw it
+ */
+export const publishAgreement = async (id: string,
+    publishAgreementDto: PublishAgreementDto, options?: Parameters<typeof customInstance>[1]): Promise<publishAgreementResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customInstance<publishAgreementResponse>(getPublishAgreementUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(publishAgreementDto)
+  }
+);}
+
+
+
+
+
+export const getPublishAgreementMutationKey = () => ['publishAgreement'] as const;
+
+export const getPublishAgreementMutationOptions = <TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishAgreement>>, TError,PublishAgreementMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof publishAgreement>>, TError,PublishAgreementMutationVariables, TContext> => {
+
+const mutationKey = getPublishAgreementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishAgreement>>, PublishAgreementMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  publishAgreement(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PublishAgreementMutationResult = NonNullable<Awaited<ReturnType<typeof publishAgreement>>>
+    export type PublishAgreementMutationBody = PublishAgreementDto
+    export type PublishAgreementMutationError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+    export type PublishAgreementMutationVariables = {id: string;data: PublishAgreementDto}
+
+    /** @summary Publish an agreement at `/open/{urn}` or withdraw it */
+export const usePublishAgreement = <TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishAgreement>>, TError,PublishAgreementMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof publishAgreement>>,
+        TError,
+        PublishAgreementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPublishAgreementMutationOptions(options), queryClient);
     }
     export type getAllNegotiationMessagesResponse200 = {
   data: PaginatedNegotiationMessageDto

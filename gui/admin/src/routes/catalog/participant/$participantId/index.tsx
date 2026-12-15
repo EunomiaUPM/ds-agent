@@ -35,7 +35,7 @@ function RouteComponent() {
 
   const participant =
     federated.state === "ok"
-      ? federated.agents.find((p: any) => p.participant_id === participantId)
+      ? federated.agents.find((p) => p.participant_id === participantId)
       : undefined;
 
   // Only with a grant of this user that covers the catalog; reading never asks for more access.

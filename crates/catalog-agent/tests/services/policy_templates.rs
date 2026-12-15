@@ -126,6 +126,36 @@ async fn referenced_version_is_not_deleted() {
     assert_eq!(refused.info().status_code.as_u16(), 409);
 }
 
+/// A version an offer was composed from cannot be deleted, even if the offer is someone else's.
+#[tokio::test]
+async fn version_used_by_an_offer_is_not_deleted() {
+    let mut repo = MockPolicyTemplateRepoTrait::new();
+    repo.expect_get_version()
+        .returning(|_, _, _| Ok(Some(expiry())));
+    repo.expect_dependents().returning(|_, _| Ok(vec![]));
+    repo.expect_delete_version().never();
+    let mut offers = MockOdrlOfferRepoTrait::new();
+    offers
+        .expect_using_template()
+        .withf(|scope, _, _| *scope == OwnerScope::All)
+        .returning(|_, _, _| {
+            Ok(vec!["urn:odrl-policy:00000000-0000-0000-0000-000000000002"
+                .parse()
+                .unwrap()])
+        });
+    let ctx = TestContext::new()
+        .template_repo(repo)
+        .offer_repo(offers)
+        .build();
+
+    let refused = ctx
+        .templates()
+        .delete_policy_template_by_version_and_id(&TestUsers::alone("ana"), "expires-after", "1")
+        .await
+        .unwrap_err();
+    assert_eq!(refused.info().status_code.as_u16(), 409);
+}
+
 /// Deleting a version the user does not own returns 404 without querying or leaking dependents.
 #[tokio::test]
 async fn unowned_version_delete_returns_not_found_before_dependents() {

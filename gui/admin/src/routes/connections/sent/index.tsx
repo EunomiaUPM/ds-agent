@@ -73,10 +73,13 @@ function SentConnectionsPage() {
   } = useQuery({
     queryKey: ["peer-connection-sent", apiParams],
     queryFn: () =>
-      customInstance<{ status: number; data: any }>("/peer-connection/request/all", {
-        method: "GET",
-        params: apiParams,
-      }),
+      customInstance<{ status: number; data: SentGrant[] | { items: SentGrant[] } }>(
+        "/peer-connection/request/all",
+        {
+          method: "GET",
+          params: apiParams,
+        },
+      ),
     staleTime: pageCache.staleTime,
     placeholderData: keepPreviousData,
   });
@@ -207,7 +210,6 @@ function SentConnectionsPage() {
               sortable: false,
               searchable: false,
               cell: (r) => (
-                // @ts-ignore
                 <Link to="/connections/sent/request-details" search={{ requestId: r.id }}>
                   <Button variant="link">
                     Details

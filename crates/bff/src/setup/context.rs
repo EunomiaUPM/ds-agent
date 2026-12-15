@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use common::config::services::traits::GatewayConfigTrait;
 use common::config::services::GatewayConfig;
-use common::ssrf::SsrfSafeClient;
+use ymir_http::ssrf::SsrfSafeClient;
 use ymir_module_loader::root_context::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 

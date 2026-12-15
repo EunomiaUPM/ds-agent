@@ -1427,7 +1427,7 @@ export const getDeletePolicyTemplateByIdAndVersionUrl = (id: string,
 }
 
 /**
- * Refused with 409 while another template version references it.
+ * Refused with 409 while another template version references it or an offer was composed from it.
  * @summary Delete one template version
  */
 export const deletePolicyTemplateByIdAndVersion = async (id: string,
@@ -1481,7 +1481,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeletePolicyTemplateByIdAndVersionMutationVariables = {id: string;version: string}
 
     /**
- * Refused with 409 while another template version references it.
+ * Refused with 409 while another template version references it or an offer was composed from it.
  * @summary Delete one template version
  */
 export const useDeletePolicyTemplateByIdAndVersion = <TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse,

@@ -38,7 +38,7 @@ const schema = z.object({
   nick: z.string().min(1, "Name is required"),
   vc_type: z.string().min(1, "Please select a VC type"),
   method: z.enum(["oidc4vp", "cert"]),
-  auto: z.boolean().default(true),
+  auto: z.boolean(),
 });
 
 interface DidService {
@@ -64,7 +64,7 @@ const PROD_AUTHORITY_URL = "https://dev-dataspaces.dit.upm.es";
 
 /** From the agent's own address (`fe-config`): 127.0.0.1 in dev, host.docker.internal in mini. */
 const demoAuthorityUrl = (agentBase: string | undefined): string => {
-  let host = "";
+  let host: string;
   try {
     host = new URL(agentBase ?? "").hostname;
   } catch {
@@ -107,7 +107,6 @@ function LabelWithInfo({ label, children }: { label: string; children: React.Rea
   );
 }
 
-// @ts-ignore
 export const Route = createFileRoute("/authority/new")({
   validateSearch: (search: Record<string, unknown>) => ({
     recommended:
@@ -145,7 +144,7 @@ function NewAuthorityRequest() {
     participantsResponse?.status === 200 ? participantsResponse.data.items : [];
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema) as any,
+    resolver: zodResolver(schema),
     defaultValues: {
       url: "",
       nick: "",
@@ -197,9 +196,11 @@ function NewAuthorityRequest() {
       const services = (didJson.service || []) as DidService[];
 
       setDiscoveredInfo({ id, vc_types: vcTypes, services });
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setDiscoveryError(err.message || "Could not discover authority info");
+      setDiscoveryError(
+        (err instanceof Error && err.message) || "Could not discover authority info",
+      );
     } finally {
       setIsDiscovering(false);
     }
@@ -227,11 +228,11 @@ function NewAuthorityRequest() {
       // mark that the user just authenticated via the new-authority flow
       try {
         sessionStorage.setItem("justJoinedDataspace", "true");
-      } catch (e) {
+      } catch {
         /* ignore if unavailable */
       }
 
-      (navigate as any)({ to: "/authority" });
+      navigate({ to: "/authority" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -330,13 +331,13 @@ function NewAuthorityRequest() {
               </CardHeader>
               <CardContent>
                 <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onSubmit as any)} className="space-y-6">
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                     <FormField
-                      control={form.control as any}
+                      control={form.control}
                       name="url"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel ref={(el) => (labelURLRef.current = el as any)}>
+                          <FormLabel ref={(el) => (labelURLRef.current = el)}>
                             Authority URL
                           </FormLabel>
                           <div className="flex items-center gap-2">
@@ -367,7 +368,7 @@ function NewAuthorityRequest() {
                               ))}
                             </datalist>
                             <Button
-                              ref={discoverButtonRef as any}
+                              ref={discoverButtonRef}
                               type="button"
                               variant="secondary"
                               size={"sm"}
@@ -403,7 +404,7 @@ function NewAuthorityRequest() {
                     />
 
                     <FormField
-                      control={form.control as any}
+                      control={form.control}
                       name="nick"
                       render={({ field }) => (
                         <FormItem>
@@ -417,11 +418,11 @@ function NewAuthorityRequest() {
                     />
 
                     <FormField
-                      control={form.control as any}
+                      control={form.control}
                       name="vc_type"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel ref={(el) => (vcTypeLabelRef.current = el as any)}>
+                          <FormLabel ref={(el) => (vcTypeLabelRef.current = el)}>
                             Verifiable Credential Type
                           </FormLabel>
 
@@ -473,9 +474,9 @@ function NewAuthorityRequest() {
                     />
 
                     <FormField
-                      control={form.control as any}
+                      control={form.control}
                       name="method"
-                      render={({ field }: { field: any }) => (
+                      render={({ field }) => (
                         <FormItem>
                           <LabelWithInfo label="Identity Proof">
                             The authority needs to verify who you are before issuing a credential.
@@ -509,9 +510,9 @@ function NewAuthorityRequest() {
                     />
 
                     <FormField
-                      control={form.control as any}
+                      control={form.control}
                       name="auto"
-                      render={({ field }: { field: any }) => (
+                      render={({ field }) => (
                         <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
                           <FormControl>
                             <Checkbox checked={field.value} onCheckedChange={field.onChange} />

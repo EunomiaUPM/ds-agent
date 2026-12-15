@@ -31,7 +31,6 @@ use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
-use ymir_core::types::participants::Visibility;
 use ymir_data::batch_requests::BatchRequests;
 use ymir_data::paginated_spec::Cursor;
 use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
@@ -39,7 +38,7 @@ use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::agreement::AgreementRepoTrait;
 use crate::data::sea_orm::orm::agreement::{AgreementTransition, Model, NewAgreementModel};
-use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
+use crate::entities::agreement::{EditAgreementDto, NewAgreementDto, PublishAgreementDto};
 use crate::entities::filters::AgreementFilter;
 use crate::services::agreement::AgreementServiceTrait;
 use crate::services::agreement::views::AgreementView;
@@ -203,7 +202,7 @@ impl AgreementServiceTrait for AgreementService {
             .get_agreement_by_id(&OwnerScope::All, id)
             .await?;
         Ok(agreement
-            .filter(|a| a.visibility == Visibility::Public && a.state == AgreementState::Active)
+            .filter(|a| a.published && a.state == AgreementState::Active)
             .map(|a| Self::with_context(a.agreement_content)))
     }
 
@@ -371,6 +370,32 @@ impl AgreementServiceTrait for AgreementService {
             Self::notify(&self.ctx, &view.inner).await;
         }
         Ok(view)
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id(), id = %id))]
+    async fn publish(
+        &self,
+        user: &UserInfo,
+        id: &Urn,
+        cmd: &PublishAgreementDto,
+    ) -> Outcome<AgreementView> {
+        let scope = OwnerScope::acting(user);
+        let actor = EventActor::human(user);
+        let id = id.clone();
+        let published = cmd.published;
+        self.ctx()
+            .atomically(|ctx| async move {
+                let updated = ctx
+                    .repos
+                    .agreement_repo()
+                    .set_published(&scope, &id, published)
+                    .await?;
+                let view = AgreementView::assemble(updated);
+                AgreementEvents::agreement(ctx.events.as_ref(), &view, "updated", Some(actor))
+                    .await;
+                Ok(view)
+            })
+            .await
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]

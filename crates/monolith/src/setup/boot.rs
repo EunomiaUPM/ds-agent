@@ -15,15 +15,18 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use common::config::services::traits::TransferConfigTrait;
 use common::config::types::cache::CacheType;
 use common::config::types::traits::CacheConfigTrait;
 use common::config::ApplicationConfig;
+use common::facades::service_auth::ServiceAuth;
 use common::public_refs::PublicRefsModule;
 use common::well_known::WellKnownModule;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_config::traits::CommonConfigTrait;
 use ymir_core::errors::Outcome;
+use ymir_http::ssrf::SsrfSafeClient;
 use ymir_module_loader::root_context::RootContext;
 use ymir_module_loader::seeders::{BootSeeder, RedisCacheFlush};
 use ymir_module_loader::service_composer::ServiceComposer;
@@ -48,6 +51,12 @@ impl BootstrapServiceTrait for CoreBoot {
     }
 
     async fn compose(config: &ApplicationConfig, root: &RootContext) -> Outcome<ServiceComposer> {
+        // The deployment's services reach each other's guarded routes as the system user.
+        let root = &root.clone().with_service_token(ServiceAuth::secret())?;
+        // Discovery, schema and JSON-LD context fetches follow the transfer egress policy.
+        if let Ok(transfer) = config.transfer() {
+            SsrfSafeClient::configure_global(transfer.proxy_allow_private_egress());
+        }
         let monolith = MonolithModule::compose(config, root).await?;
         let ports = monolith.auth_ports();
         let public_refs = PublicRefsModule::new(config.common(), monolith.public_resolvers());

@@ -56,11 +56,11 @@ interface SentGrant {
 
 interface SentInteraction {
   id: string;
-  start: any[];
+  start: unknown[];
   method: string;
   callback_uri: string;
   client_nonce: string;
-  hash_method: any;
+  hash_method: unknown;
   hints?: string | null;
   continuation_endpoint?: string | null;
   continuation_token?: string | null;
@@ -102,7 +102,6 @@ const searchSchema = z.object({
   requestId: z.string().optional(),
 });
 
-// @ts-ignore
 export const Route = createFileRoute("/connections/sent/request-details")({
   validateSearch: (search) => searchSchema.parse(search),
   component: SentRequestDetails,
@@ -525,7 +524,7 @@ function getTimelineData(req: SentGrant) {
     if (wasApproved) pastEvents.push({ id: "approved", title: "Approved" });
   }
 
-  let instruction = "";
+  let instruction: string;
   switch (status) {
     case "processing":
       instruction = "The Authorization Server (AS) has not yet evaluated the request.";

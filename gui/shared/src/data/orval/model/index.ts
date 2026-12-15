@@ -439,6 +439,7 @@ export * from './profileDocumentGraphItem';
 export * from './profileQueryParameter';
 export * from './protocolBadRequestResponse';
 export * from './protocolSpec';
+export * from './publishAgreementDto';
 export * from './publishEventCommand';
 export * from './pullLifecycle';
 export * from './pullLifecycleMode';

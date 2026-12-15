@@ -17,6 +17,7 @@
 
 use crate::setup::composition::AuthModule;
 use common::config::services::SsiAuthConfig;
+use common::facades::service_auth::ServiceAuth;
 use common::well_known::WellKnownModule;
 use events::{EventsModule, StandaloneEventsModule};
 use sea_orm_migration::MigrationTrait;
@@ -42,6 +43,8 @@ impl BootstrapServiceTrait for AuthBoot {
     }
 
     async fn compose(config: &SsiAuthConfig, root: &RootContext) -> Outcome<ServiceComposer> {
+        // The deployment's services reach each other's guarded routes as the system user.
+        let root = &root.clone().with_service_token(ServiceAuth::secret())?;
         let pipeline = EventsModule::build_standalone_pipeline(root, None)?;
         let auth = AuthModule::compose(config, root, pipeline.sink).await?;
         let ports = auth.local_ports();

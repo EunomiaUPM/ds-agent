@@ -43,12 +43,12 @@ interface RecvGrant {
 
 interface RecvInteraction {
   id: string;
-  start: any[];
+  start: unknown[];
   method: string;
   callback_uri: string;
-  key_source?: any;
+  key_source?: unknown;
   client_nonce: string;
-  hash_method: any;
+  hash_method: unknown;
   hints?: string | null;
   continuation_endpoint: string;
   continuation_id: string;
@@ -88,7 +88,6 @@ const searchSchema = z.object({
   requestId: z.string().optional(),
 });
 
-// @ts-ignore
 export const Route = createFileRoute("/connections/received/request-details")({
   validateSearch: (search) => searchSchema.parse(search),
   component: ReceivedRequestDetails,
@@ -511,7 +510,7 @@ function getTimelineData(req: RecvGrant) {
     if (wasApproved) pastEvents.push({ id: "approved", title: "Approved" });
   }
 
-  let instruction = "";
+  let instruction: string;
   switch (status) {
     case "processing":
       instruction = "We have received the request and are evaluating it.";

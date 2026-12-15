@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Badge, Button, Checkbox, Input, Label, Textarea } from "@eunomia/ui";
 import {
@@ -64,26 +65,29 @@ const KNOWN_TYPES = [
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const LIVE_QUERY_KEY = ["keystore-live"];
+
 /** The settings that change without a restart (`{api}/keystore/live`), as a form. */
 export const RuntimeSettings = () => {
-  const [view, setView] = useState<LiveView | null>(null);
-  const [draft, setDraft] = useState<AgentLive | null>(null);
+  const queryClient = useQueryClient();
+  // `null` when the agent does not serve them (no root, or no keystore).
+  const { data: view = null, refetch } = useQuery({
+    queryKey: LIVE_QUERY_KEY,
+    queryFn: async () => {
+      const res = await customInstance<{ status: number; data: LiveView }>(URL);
+      return res.status === 200 ? res.data : null;
+    },
+    retry: false,
+  });
+  // The user's edits; `null` while the form shows what is saved.
+  const [edits, setDraft] = useState<AgentLive | null>(null);
+  const draft = edits ?? view?.value ?? null;
   const [isSaving, setIsSaving] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
 
   const load = async () => {
-    const res = await customInstance<{ status: number; data: LiveView }>(URL);
-    if (res.status !== 200) {
-      setUnavailable(true);
-      return;
-    }
-    setView(res.data);
-    setDraft(structuredClone(res.data.value));
+    await refetch();
+    setDraft(null);
   };
-
-  useEffect(() => {
-    load().catch(() => setUnavailable(true));
-  }, []);
 
   /** Saves over `expectedVersion` (the one loaded, unless saving over a newer one). */
   const save = async (expectedVersion: number | null = view?.version ?? null) => {
@@ -94,8 +98,8 @@ export const RuntimeSettings = () => {
         method: "PUT",
         data: { value: draft, expectedVersion },
       });
-      setView(res.data);
-      setDraft(structuredClone(res.data.value));
+      queryClient.setQueryData(LIVE_QUERY_KEY, res.data);
+      setDraft(null);
       toast.success(`Runtime settings saved (version ${res.data.version})`);
     } catch (err) {
       if (isConflict(err)) {
@@ -114,7 +118,7 @@ export const RuntimeSettings = () => {
     }
   };
 
-  if (unavailable || !view || !draft) return null;
+  if (!view || !draft) return null;
 
   const changed = !same(draft, view.value);
   const set = <K extends keyof AgentLive>(key: K, value: AgentLive[K]) =>
@@ -138,7 +142,7 @@ export const RuntimeSettings = () => {
             variant="outline"
             size="sm"
             disabled={!changed || isSaving}
-            onClick={() => setDraft(structuredClone(view.value))}
+            onClick={() => setDraft(null)}
           >
             <RotateCcw className="mr-1 h-3.5 w-3.5" />
             Undo

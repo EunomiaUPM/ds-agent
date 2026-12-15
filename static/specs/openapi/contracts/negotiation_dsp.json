@@ -1247,6 +1247,7 @@
           "agreementContent",
           "target",
           "state",
+          "published",
           "createdAt"
         ],
         "properties": {
@@ -1291,6 +1292,10 @@
             "examples": [
               "ACTIVE"
             ]
+          },
+          "published": {
+            "type": "boolean",
+            "description": "Served unauthenticated at `/open/{urn}` while `ACTIVE`. Off by default and independent of `visibility`."
           },
           "createdAt": {
             "type": "string",

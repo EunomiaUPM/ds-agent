@@ -20,7 +20,6 @@
 use std::sync::Arc;
 
 use common::routes::catalog as routes;
-use common::ssrf::SsrfSafeClient;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use ymir_config::traits::CommonConfigTrait;
@@ -32,6 +31,7 @@ use ymir_core::types::oauth::UserInfo;
 use ymir_data::json_schema::{JsonSchemaCheck, JsonSchemaInference, SchemaIssue};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
+use ymir_http::ssrf::SsrfSafeClient;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::entities::commands::NewSchemaVersionCommand;

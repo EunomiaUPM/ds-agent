@@ -15,13 +15,17 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Shared anti-SSRF DNS resolver with L1 IP pinning and bounded outbound HTTP client.
+//! ServiceAuth parsing of the secret, without touching the process environment.
 
-pub mod client;
-pub mod dns;
+use super::ServiceAuth;
 
-pub use client::SsrfSafeClient;
-pub use dns::{DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver, SystemDnsLookup, DNS_CACHE_TTL};
-
-#[cfg(test)]
-mod tests;
+/// A blank or missing variable means no service token; a set one is trimmed.
+#[test]
+fn blank_or_missing_secret_is_none_and_set_one_is_trimmed() {
+    assert_eq!(ServiceAuth::parse(None), None);
+    assert_eq!(ServiceAuth::parse(Some("   ".into())), None);
+    assert_eq!(
+        ServiceAuth::parse(Some(" abc \n".into())),
+        Some("abc".to_string())
+    );
+}

@@ -31,6 +31,7 @@ use ymir_http::PathId;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;
 use crate::facades::mates_facade::MatesFacadeTrait;
+use crate::facades::service_auth::ServiceAuth;
 use crate::routes::auth::mates;
 use ymir_data::entities::shared::participant::Model as Mates;
 use ymir_data::paginated_spec::Paginated;
@@ -67,19 +68,19 @@ impl MatesFacadeTrait for MatesRemoteFacade {
     async fn get_mate_by_id(&self, _user: &UserInfo, mate_id: String) -> Outcome<Mates> {
         let segment = PathId::encode(&mate_id);
         let url = format!("{}{}", self.base_url(), fill(mates::BY_ID, &segment));
-        http_client().get_json(&url, None).await
+        http_client().get_json(&url, ServiceAuth::headers()).await
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "auth"))]
     async fn get_me_mate(&self) -> Outcome<Mates> {
         let url = format!("{}{}", self.base_url(), mates::MYSELF);
-        http_client().get_json(&url, None).await
+        http_client().get_json(&url, ServiceAuth::headers()).await
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "auth"))]
     async fn get_all_mates(&self, _user: &UserInfo) -> Outcome<Vec<Mates>> {
         let url = format!("{}{}", self.base_url(), mates::ALL);
-        let page: Paginated<Mates> = http_client().get_json(&url, None).await?;
+        let page: Paginated<Mates> = http_client().get_json(&url, ServiceAuth::headers()).await?;
         Ok(page.items)
     }
 }

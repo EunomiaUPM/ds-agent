@@ -3044,7 +3044,8 @@ paths:
       - Policy Templates
       operationId: deletePolicyTemplateByIdAndVersion
       summary: Delete one template version
-      description: Refused with 409 while another template version references it.
+      description: Refused with 409 while another template version references it or an offer was
+        composed from it.
       responses:
         '202':
           description: Deleted

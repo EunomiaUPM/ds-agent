@@ -137,7 +137,7 @@ jobs:
         run: cargo audit
 
   gui:
-    name: Admin console (unit tests, Orval contract, build)
+    name: Admin console (unit tests, lint, Orval contract, build)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -158,6 +158,9 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      - name: Lint (no fixes, no warnings)
+        run: npm run lint -w admin
 
       - name: Orval client matches the OpenAPI spec
         run: |

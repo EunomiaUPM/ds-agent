@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 use common::config::services::CatalogConfig;
 use common::extensions::{ExtensionContext, ExtensionsModule};
+use common::facades::service_auth::ServiceAuth;
 use common::public_refs::PublicRefsModule;
 use common::well_known::WellKnownModule;
 use policy_api::setup::FrozenExtensions;
@@ -67,6 +68,8 @@ impl BootstrapServiceTrait for CatalogAgentBoot {
     }
 
     async fn compose(config: &CatalogConfig, root: &RootContext) -> Outcome<ServiceComposer> {
+        // The deployment's services reach each other's guarded routes as the system user.
+        let root = &root.clone().with_service_token(ServiceAuth::secret())?;
         let ports = CatalogPorts::remote(config, root);
         let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
         let extensions = Self::extensions(config, root).await?;

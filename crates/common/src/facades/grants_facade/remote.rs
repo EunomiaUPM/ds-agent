@@ -34,6 +34,7 @@ use ymir_http::PathId;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::MinKnownConfigTrait;
 use crate::facades::grants_facade::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
+use crate::facades::service_auth::ServiceAuth;
 use crate::facades::{
     AuthorizeTokenRequest, HeldTokenRequest, PeerTokenRequest, VerifyTokenRequest,
 };
@@ -81,7 +82,7 @@ impl GrantsRemoteFacade {
         let url = self.token_url(route, participant_id);
         let body = HttpBody::json(&PeerTokenRequest { need, requested })?;
         let response = http_client()
-            .post(&url, None, body)
+            .post(&url, ServiceAuth::headers(), body)
             .await?
             .ensure_success()
             .await?;
@@ -100,7 +101,7 @@ impl GrantsFacadeTrait for GrantsRemoteFacade {
         http_client()
             .post_json::<VerifyTokenRequest, VerifiedPeer>(
                 &url,
-                None,
+                ServiceAuth::headers(),
                 &VerifyTokenRequest { token },
             )
             .await
@@ -116,7 +117,7 @@ impl GrantsFacadeTrait for GrantsRemoteFacade {
         );
         let body = AuthorizeTokenRequest { token, need };
         http_client()
-            .post_json::<AuthorizeTokenRequest, VerifiedPeer>(&url, None, &body)
+            .post_json::<AuthorizeTokenRequest, VerifiedPeer>(&url, ServiceAuth::headers(), &body)
             .await
     }
 
@@ -162,7 +163,11 @@ impl GrantsFacadeTrait for GrantsRemoteFacade {
     ) -> Outcome<Option<String>> {
         let url = self.token_url(peer_connection::TOKEN_HELD, &participant_id);
         http_client()
-            .post_json::<HeldTokenRequest, Option<String>>(&url, None, &HeldTokenRequest { need })
+            .post_json::<HeldTokenRequest, Option<String>>(
+                &url,
+                ServiceAuth::headers(),
+                &HeldTokenRequest { need },
+            )
             .await
     }
 }

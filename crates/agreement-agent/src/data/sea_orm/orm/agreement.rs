@@ -49,6 +49,8 @@ pub struct Model {
     pub content_digest: Option<String>,
     pub target: String,
     pub state: AgreementState,
+    /// Served unauthenticated at `/open` while ACTIVE; set explicitly, never from the grant.
+    pub published: bool,
     pub signed_at: Option<DateTimeWithTimeZone>,
     pub valid_until: Option<DateTimeWithTimeZone>,
     pub ended_at: Option<DateTimeWithTimeZone>,
@@ -106,6 +108,7 @@ impl From<NewAgreementModel> for ActiveModel {
             content_digest: ActiveValue::Set(value.content_digest),
             target: ActiveValue::Set(value.target.to_string()),
             state: ActiveValue::Set(AgreementState::Requested),
+            published: ActiveValue::Set(false),
             signed_at: ActiveValue::Set(None),
             valid_until: ActiveValue::Set(None),
             ended_at: ActiveValue::Set(None),

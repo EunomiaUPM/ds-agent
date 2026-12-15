@@ -75,6 +75,7 @@ pub fn agreement_row(n: u32) -> agreement::Model {
         content_digest: None,
         target: urn(300),
         state: AgreementState::Active,
+        published: false,
         signed_at: None,
         valid_until: None,
         ended_at: None,

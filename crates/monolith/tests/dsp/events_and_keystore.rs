@@ -33,7 +33,7 @@ use crate::support::auth_stub::StubAuth;
 use crate::support::dataspace::{Dataspace, CONSUMER_DID, PROVIDER_DID, TO_CONSUMER, TO_PROVIDER};
 use crate::support::participant::{Participant, ParticipantOptions};
 
-/// Verifies `/open/urn:schema:*` resolution once published, an active public agreement at `/open`,
+/// Verifies `/open/urn:schema:*` resolution once published, an active agreement at `/open` once published,
 /// plus `PUT /api/v1/keystore/live` immediate effect, 409 CAS, and boot persistence across restarts.
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
@@ -95,9 +95,23 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
     assert_eq!(s_open, 200, "{open_schema}");
     assert_eq!(open_schema["properties"]["station"]["type"], "string");
 
-    // 2. An `ACTIVE` agreement owned with `Public` visibility (the stub grant's) resolves at
-    //    `/open/{agreement_id}`; private or unfinished ones are covered by the agent's tests.
+    // 2. A finalized agreement stays off `/open/{agreement_id}` until it is published;
+    //    unfinished ones are covered by the agent's tests.
     let agr_id = negotiated.agreement["id"].as_str().unwrap();
+    let (hidden, body) = provider
+        .get_unauthenticated_raw(&format!("/open/{agr_id}"))
+        .await;
+    assert_eq!(
+        hidden, 404,
+        "unpublished agreement must not resolve: {body}"
+    );
+    let (pub_agr, body) = provider
+        .put_raw(
+            &format!("/api/v1/negotiation-agent/agreements/{agr_id}/published"),
+            &json!({"published": true}),
+        )
+        .await;
+    assert_eq!(pub_agr, 200, "{body}");
     let (a_open, open_agr) = provider
         .get_unauthenticated_raw(&format!("/open/{agr_id}"))
         .await;

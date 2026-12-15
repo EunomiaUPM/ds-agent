@@ -20,7 +20,7 @@
 pub mod service;
 pub mod views;
 
-use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
+use crate::entities::agreement::{EditAgreementDto, NewAgreementDto, PublishAgreementDto};
 use crate::entities::filters::AgreementFilter;
 use crate::services::agreement::views::AgreementView;
 use chrono::{DateTime, Utc};
@@ -46,7 +46,7 @@ pub trait AgreementServiceTrait: Send + Sync + 'static {
 
     /// 404 when the agreement is not visible to the caller.
     async fn get_one(&self, user: &UserInfo, id: &Urn) -> Outcome<AgreementView>;
-    /// The agreement's ODRL document with its `@context`, to anyone: agreements are always public.
+    /// The ODRL document with its `@context`, to anyone, of an ACTIVE agreement that is published.
     async fn public(&self, id: &Urn) -> Outcome<Option<Value>>;
 
     /// Agreement reached in the process.
@@ -74,6 +74,14 @@ pub trait AgreementServiceTrait: Send + Sync + 'static {
         user: &UserInfo,
         id: &Urn,
         cmd: &EditAgreementDto,
+    ) -> Outcome<AgreementView>;
+
+    /// Publishes the agreement at `/open` or withdraws it.
+    async fn publish(
+        &self,
+        user: &UserInfo,
+        id: &Urn,
+        cmd: &PublishAgreementDto,
     ) -> Outcome<AgreementView>;
 
     /// Expires up to `limit` agreements due at `now`; how many.

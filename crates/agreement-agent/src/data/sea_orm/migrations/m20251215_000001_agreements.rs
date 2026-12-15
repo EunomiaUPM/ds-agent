@@ -53,6 +53,12 @@ impl MigrationTrait for Migration {
                     .col(ColumnDef::new(T::ContentDigest).string())
                     .col(ColumnDef::new(T::Target).string().not_null())
                     .col(ColumnDef::new(T::State).string_len(16).not_null())
+                    .col(
+                        ColumnDef::new(T::Published)
+                            .boolean()
+                            .not_null()
+                            .default(false),
+                    )
                     .col(ColumnDef::new(T::SignedAt).timestamp_with_time_zone())
                     .col(ColumnDef::new(T::ValidUntil).timestamp_with_time_zone())
                     .col(ColumnDef::new(T::EndedAt).timestamp_with_time_zone())
@@ -107,6 +113,7 @@ pub enum AgreementAgentAgreements {
     ContentDigest,
     Target,
     State,
+    Published,
     SignedAt,
     ValidUntil,
     EndedAt,

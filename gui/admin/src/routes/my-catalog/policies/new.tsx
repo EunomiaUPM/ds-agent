@@ -316,16 +316,16 @@ function NewTemplatePage() {
   const [paramOverrides, setParamOverrides] = useState<
     Record<string, PolicyTemplateParameterDefinition>
   >({});
-  const [values, setValues] = useState<ParameterValues>({});
-  const [preview, setPreview] = useState<PolicyPreviewDto | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
+  // Values the user typed; the defaults of the parameters fill in the rest.
+  const [typedValues, setValues] = useState<ParameterValues>({});
+  const [lastPreview, setPreview] = useState<PolicyPreviewDto | null>(null);
+  const [lastPreviewError, setPreviewError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   // A new version starts from the old one, preserving its custom parameter definitions too.
-  useEffect(() => {
-    if (!base || loaded || templates.length === 0) return;
+  if (base && !loaded && templates.length > 0) {
     const library = new Map(templates.map((t) => [PolicyTemplateApi.reference(t), t]));
     const k = base.kind ?? "policy";
     setId(base.id);
@@ -338,7 +338,7 @@ function NewTemplatePage() {
     setParamOverrides(base.parameters ?? {});
     setTree(PolicyTreeOps.parse(base.content, k, library));
     setLoaded(true);
-  }, [base, templates, loaded]);
+  }
 
   const content = useMemo(() => PolicyTreeOps.content(tree, kind), [tree, kind]);
   const parameters = useMemo(
@@ -390,6 +390,10 @@ function NewTemplatePage() {
   }, [id, version, base, treeProblems, parameters]);
 
   const blocked = issues.length > 0;
+  const values = useMemo(
+    () => ({ ...PolicyTemplateApi.defaults(parameters), ...typedValues }),
+    [parameters, typedValues],
+  );
   const missing = PolicyTemplateApi.missing(parameters, values);
   const metaSyntaxInvalid =
     (!!id.trim() && !REGEX_ID.test(id.trim())) ||
@@ -407,16 +411,13 @@ function NewTemplatePage() {
     parameters: parameters as NewPolicyTemplateDto["parameters"],
   };
 
-  useEffect(() => {
-    setValues((v) => ({ ...PolicyTemplateApi.defaults(parameters), ...v }));
-  }, [parameters]);
+  // Nothing is flattened while the tree, a value or the id and version are not valid.
+  const previewBlocked = treeProblems.length > 0 || missing.length > 0 || metaSyntaxInvalid;
+  const preview = previewBlocked ? null : lastPreview;
+  const previewError = previewBlocked ? null : lastPreviewError;
 
   useEffect(() => {
-    if (treeProblems.length > 0 || missing.length > 0 || metaSyntaxInvalid) {
-      setPreview(null);
-      setPreviewError(null);
-      return;
-    }
+    if (previewBlocked) return;
     let current = true;
     const timer = setTimeout(() => {
       PolicyTemplateApi.preview({ template: draft, parameters: PolicyTemplateApi.given(values) })
@@ -428,16 +429,7 @@ function NewTemplatePage() {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    content,
-    parameters,
-    kind,
-    points,
-    values,
-    treeProblems.length,
-    missing.length,
-    metaSyntaxInvalid,
-  ]);
+  }, [content, parameters, kind, points, values, previewBlocked]);
 
   const handleParamDefChange = (name: string, next: PolicyTemplateParameterDefinition) => {
     setParamOverrides((prev) => ({ ...prev, [name]: next }));

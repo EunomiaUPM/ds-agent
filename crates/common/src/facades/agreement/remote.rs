@@ -30,6 +30,7 @@ use crate::config::types::traits::MinKnownConfigTrait;
 use crate::facades::agreement::{
     AgreementFacadeTrait, AgreementState, HeldAgreement, StoredAgreement,
 };
+use crate::facades::service_auth::ServiceAuth;
 
 /// Reads agreements from the management API of the negotiation process, which hosts them.
 pub struct AgreementRemoteFacade {
@@ -57,7 +58,7 @@ impl AgreementFacadeTrait for AgreementRemoteFacade {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]
     async fn get_agreement(&self, agreement_id: &Urn) -> Outcome<HeldAgreement> {
         let url = format!("{}/{agreement_id}", self.agreements_url);
-        let stored: StoredAgreement = http_client().get_json(&url, None).await?;
+        let stored: StoredAgreement = http_client().get_json(&url, ServiceAuth::headers()).await?;
         stored.into_held(agreement_id, Utc::now())
     }
 
@@ -65,7 +66,9 @@ impl AgreementFacadeTrait for AgreementRemoteFacade {
     async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()> {
         let url = format!("{}/{agreement_id}", self.agreements_url);
         let body = serde_json::json!({ "state": AgreementState::Fulfilled });
-        let _: serde_json::Value = http_client().put_json(&url, None, &body).await?;
+        let _: serde_json::Value = http_client()
+            .put_json(&url, ServiceAuth::headers(), &body)
+            .await?;
         Ok(())
     }
 }

@@ -23,9 +23,9 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use common::ssrf::SsrfSafeClient;
 use serde_json::Value;
 use ymir_core::errors::Errors;
+use ymir_http::ssrf::SsrfSafeClient;
 
 use crate::setup::context::AppContext;
 

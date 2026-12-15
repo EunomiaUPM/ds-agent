@@ -45,6 +45,7 @@ pub fn row(id: &str, state: AgreementState) -> Model {
         content_digest: None,
         target: "urn:dataset:1".to_string(),
         state,
+        published: false,
         signed_at: None,
         valid_until: None,
         ended_at: None,

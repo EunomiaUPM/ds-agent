@@ -38,6 +38,7 @@ use crate::eunomia::EunomiaProfile;
 use crate::facades::catalog::{
     CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogOffer, CatalogVisibility,
 };
+use crate::facades::service_auth::ServiceAuth;
 use crate::rdf::JsonLd;
 
 /// Reads the catalog agent's API. Calls carry no user token yet, as for the auth facades.
@@ -72,7 +73,7 @@ impl CatalogRemoteFacade {
         what: &str,
     ) -> Outcome<T> {
         let url = format!("{}/{path}", self.base_url);
-        match http_client().get_json(&url, None).await {
+        match http_client().get_json(&url, ServiceAuth::headers()).await {
             Err(Errors::PetitionError {
                 failure: PetitionFailure::HttpStatus(StatusCode::NOT_FOUND),
                 ..

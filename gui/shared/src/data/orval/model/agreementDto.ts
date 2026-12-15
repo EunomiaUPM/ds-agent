@@ -30,6 +30,8 @@ export interface AgreementDto {
   /** URN of the dataset. */
   target: string;
   state: string;
+  /** Served unauthenticated at `/open/{urn}` while `ACTIVE`. Off by default and independent of `visibility`. */
+  published: boolean;
   createdAt: string;
   /** @nullable */
   updatedAt?: string | null;

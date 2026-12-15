@@ -27,7 +27,6 @@ use crate::proxy::HttpDataProxy;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use common::config::services::traits::TransferConfigTrait;
-use common::ssrf::SsrfSafeClient;
 use connector::entities::parameters::TemplateMapString;
 use connector::{
     HttpSpec, InteractionConfig, KeystoreLookup, ProtocolSpec, RuntimeParametersResolver,
@@ -40,6 +39,7 @@ use std::time::Duration;
 use ymir_core::client::{ClientExt, ClientTrait};
 use ymir_core::errors::Outcome;
 use ymir_core::types::http::{HttpBody, Method};
+use ymir_http::ssrf::SsrfSafeClient;
 
 enum PreparedPubSubBody {
     None,

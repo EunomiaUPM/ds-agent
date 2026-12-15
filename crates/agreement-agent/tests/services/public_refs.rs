@@ -34,35 +34,36 @@ use crate::support::fixtures::{row, with_content};
 
 const ID: &str = "urn:agreement:7f1c2b4e-1111-4222-8333-944444444444";
 
-fn stored(content: Value, visibility: Visibility, state: AgreementState) -> AgreementModel {
+fn stored(content: Value, published: bool, state: AgreementState) -> AgreementModel {
     let mut model = with_content(row(ID, state), content);
     model.user_id = "ana".to_string();
-    model.visibility = visibility;
+    model.visibility = Visibility::Public;
+    model.published = published;
     model
 }
 
 /// A repository holding one agreement, read with every owner in scope.
 fn resolver_with(
     content: Value,
-    visibility: Visibility,
+    published: bool,
     state: AgreementState,
 ) -> AgreementPublicResolver {
     let mut repo = MockAgreementRepoTrait::new();
     repo.expect_get_agreement_by_id()
         .withf(|scope, _| *scope == OwnerScope::All)
         .returning(move |_, id| {
-            Ok((id.as_str() == ID).then(|| stored(content.clone(), visibility.clone(), state)))
+            Ok((id.as_str() == ID).then(|| stored(content.clone(), published, state)))
         });
     AgreementPublicResolver::new(TestContext::new().agreement_repo(repo).service())
 }
 
 fn resolver(content: Value) -> AgreementPublicResolver {
-    resolver_with(content, Visibility::Public, AgreementState::Active)
+    resolver_with(content, true, AgreementState::Active)
 }
 
-/// A public active agreement resolves as its ODRL document with the DSP context.
+/// A published active agreement resolves as its ODRL document with the DSP context.
 #[tokio::test]
-async fn public_active_agreement_resolves_with_dsp_context() {
+async fn published_active_agreement_resolves_with_dsp_context() {
     let content = json!({ "@id": ID, "@type": "Agreement", "target": "urn:dataset:1" });
     let document = resolver(content)
         .resolve(&Urn::from_str(ID).unwrap(), &PublicQuery::default())
@@ -78,11 +79,11 @@ async fn public_active_agreement_resolves_with_dsp_context() {
     assert_eq!(document.body["@type"], "Agreement");
 }
 
-/// Private agreements are not exposed on the unauthenticated `/open/{urn}` endpoint.
+/// An unpublished agreement stays off `/open/{urn}` even with `Public` visibility.
 #[tokio::test]
-async fn private_agreement_is_not_publicly_resolved() {
+async fn unpublished_agreement_is_not_publicly_resolved() {
     let content = json!({ "@id": ID, "@type": "Agreement", "target": "urn:dataset:1" });
-    let document = resolver_with(content, Visibility::Private, AgreementState::Active)
+    let document = resolver_with(content, false, AgreementState::Active)
         .resolve(&Urn::from_str(ID).unwrap(), &PublicQuery::default())
         .await
         .unwrap();
@@ -90,11 +91,11 @@ async fn private_agreement_is_not_publicly_resolved() {
     assert!(document.is_none());
 }
 
-/// Unfinalized agreements are not exposed on `/open/{urn}` even when marked public.
+/// Unfinalized agreements are not exposed on `/open/{urn}` even when published.
 #[tokio::test]
 async fn unfinalized_agreement_is_not_publicly_resolved() {
     let content = json!({ "@id": ID, "@type": "Agreement", "target": "urn:dataset:1" });
-    let document = resolver_with(content, Visibility::Public, AgreementState::Requested)
+    let document = resolver_with(content, true, AgreementState::Requested)
         .resolve(&Urn::from_str(ID).unwrap(), &PublicQuery::default())
         .await
         .unwrap();

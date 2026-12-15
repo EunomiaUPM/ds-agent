@@ -770,6 +770,7 @@ components:
       - agreementContent
       - target
       - state
+      - published
       - createdAt
       properties:
         id:
@@ -801,6 +802,10 @@ components:
           type: string
           examples:
           - ACTIVE
+        published:
+          type: boolean
+          description: Served unauthenticated at `/open/{urn}` while `ACTIVE`. Off by default and
+            independent of `visibility`.
         createdAt:
           type: string
           format: date-time

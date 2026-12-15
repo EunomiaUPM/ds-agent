@@ -59,6 +59,14 @@ pub struct EditAgreementDto {
     pub reason: Option<String>,
 }
 
+/// Publishes the agreement at `/open` or withdraws it; independent of its visibility.
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields)]
+pub struct PublishAgreementDto {
+    pub published: bool,
+}
+
 impl NewAgreementDto {
     /// Row owned by `owner`.
     pub fn into_model(self, owner: Owner, content_digest: Option<String>) -> NewAgreementModel {

@@ -22,7 +22,9 @@ use crate::support::context::TestContext;
 use crate::support::fixtures::row;
 use agreement_agent::data::repo::agreement::{AgreementRepoErrors, MockAgreementRepoTrait};
 use agreement_agent::data::sea_orm::orm::agreement::Model as AgreementModel;
-use agreement_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
+use agreement_agent::entities::agreement::{
+    EditAgreementDto, NewAgreementDto, PublishAgreementDto,
+};
 use agreement_agent::entities::filters::AgreementFilter;
 use agreement_agent::facades::AgreementLocalFacade;
 use agreement_agent::services::agreement::AgreementServiceTrait;
@@ -124,6 +126,35 @@ async fn edit_foreign_tenant_returns_not_found_without_mutating() {
             .await
             .is_err()
     );
+}
+
+/// Publishing sets the flag within the caller's scope and returns the updated agreement.
+#[tokio::test]
+async fn publish_sets_the_flag_within_the_caller_scope() {
+    let mut agreement_repo = MockAgreementRepoTrait::new();
+    agreement_repo
+        .expect_set_published()
+        .withf(|scope, aid, published| {
+            *scope == OwnerScope::acting(&TestUsers::alone("tenant-1"))
+                && aid == &test_urn(1)
+                && *published
+        })
+        .returning(|_, id, published| {
+            let mut model = make_agreement_model(id, "tenant-1");
+            model.published = published;
+            Ok(model)
+        });
+
+    let svc = make_service(agreement_repo);
+    let view = svc
+        .publish(
+            &TestUsers::alone("tenant-1"),
+            &test_urn(1),
+            &PublishAgreementDto { published: true },
+        )
+        .await
+        .unwrap();
+    assert!(view.inner.published);
 }
 
 /// Deleting a record of another tenant is not found.

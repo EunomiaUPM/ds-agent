@@ -17,14 +17,14 @@
 
 //! HTTP router for agreement management endpoints.
 
-use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
+use crate::entities::agreement::{EditAgreementDto, NewAgreementDto, PublishAgreementDto};
 use crate::entities::filters::AgreementFilter;
 use crate::services::agreement::AgreementServiceTrait;
 use crate::services::agreement::views::AgreementView;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use common::routes::negotiation as routes;
 use std::sync::Arc;
@@ -62,6 +62,7 @@ impl AgreementsRouter {
                     .put(Self::handle_edit)
                     .delete(Self::handle_delete),
             )
+            .route(routes::agreements::PUBLISHED, put(Self::handle_publish))
             .route(routes::entity::BY_PROCESS, get(Self::handle_get_by_process))
             .route(
                 routes::agreements::BY_ASSIGNEE,
@@ -187,6 +188,19 @@ impl AgreementsRouter {
         let urn = extract_path_urn(&id)?;
         let payload = extract_payload(payload)?;
         let view = state.agreements.edit(&user, &urn, &payload).await?;
+        Ok((headers.response_headers(), Json(view)))
+    }
+
+    async fn handle_publish(
+        State(state): State<Self>,
+        user: UserInfo,
+        headers: ExtractedHeaders,
+        Path(id): Path<String>,
+        payload: Result<Json<PublishAgreementDto>, JsonRejection>,
+    ) -> AppResult<(HeaderMap, Json<AgreementView>)> {
+        let urn = extract_path_urn(&id)?;
+        let payload = extract_payload(payload)?;
+        let view = state.agreements.publish(&user, &urn, &payload).await?;
         Ok((headers.response_headers(), Json(view)))
     }
 

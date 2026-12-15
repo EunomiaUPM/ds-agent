@@ -310,6 +310,29 @@ impl AgreementRepoTrait for AgreementRepoForSql {
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
+    async fn set_published(&self, scope: &OwnerScope, id: &Urn, published: bool) -> Outcome<Model> {
+        let current = agreement::Entity::find_by_id(id.to_string())
+            .filter(scope.condition(
+                agreement::Column::UserId,
+                agreement::Column::UserRole,
+                agreement::Column::Visibility,
+            ))
+            .one(&self.db_connection)
+            .await
+            .map_err(|e| AgreementRepoErrors::ErrorFetchingAgreement(e.into()).into_errors())?
+            .ok_or_else(|| AgreementRepoErrors::AgreementNotFound.into_errors())?;
+        let version = current.version;
+        let mut active: agreement::ActiveModel = current.into();
+        active.published = ActiveValue::Set(published);
+        active.version = ActiveValue::Set(version + 1);
+        active.updated_at = ActiveValue::Set(Some(Utc::now().into()));
+        active
+            .update(&self.db_connection)
+            .await
+            .map_err(|e| AgreementRepoErrors::ErrorUpdatingAgreement(e.into()).into_errors())
+    }
+
+    #[tracing::instrument(level = "debug", skip_all, err)]
     async fn expire_due(&self, now: DateTime<Utc>, limit: u64) -> Outcome<Vec<Model>> {
         let due = agreement::Entity::find()
             .filter(agreement::Column::State.eq(AgreementState::Active))

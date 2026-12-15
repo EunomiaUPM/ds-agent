@@ -870,6 +870,35 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/negotiation-agent/agreements/{id}/published:
+    parameters:
+    - $ref: '#/components/parameters/UrnPathId'
+    put:
+      tags:
+      - Agreements
+      operationId: publishAgreementById
+      summary: Publish an agreement at `/open/{urn}` or withdraw it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishAgreementDto'
+      responses:
+        '200':
+          description: Updated agreement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     bearerAuth:
@@ -996,6 +1025,7 @@ components:
       - agreementContent
       - target
       - state
+      - published
       - createdAt
       properties:
         id:
@@ -1027,6 +1057,10 @@ components:
           type: string
           examples:
           - ACTIVE
+        published:
+          type: boolean
+          description: Served unauthenticated at `/open/{urn}` while `ACTIVE`. Off by default and
+            independent of `visibility`.
         createdAt:
           type: string
           format: date-time
@@ -1053,6 +1087,15 @@ components:
           type:
           - string
           - 'null'
+    PublishAgreementDto:
+      type: object
+      additionalProperties: false
+      required:
+      - published
+      properties:
+        published:
+          type: boolean
+          description: Publishes the agreement at `/open/{urn}` or withdraws it.
     EditNegotiationProcessDto:
       type: object
       additionalProperties: false

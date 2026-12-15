@@ -20,6 +20,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod grpc_dataflow;
 mod grpc_transfer_messages;
 mod grpc_transfer_processes;
 mod http_dataflow;

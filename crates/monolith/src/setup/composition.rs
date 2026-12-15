@@ -240,15 +240,13 @@ impl MonolithModule {
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
         let extensions = config.monolith().extensions();
         let remote = GrpcExtensions::describe(&extensions.grpc).await?;
+        let configured = ConfiguredDataPlanes::declare(&extensions.dataplanes).await?;
         FrozenExtensions::freeze_remote(
             ExtensionContext::new(Arc::new(root.clone()), sections),
             extensions.clone(),
             remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
-            |freezer| {
-                let configured = ConfiguredDataPlanes::decls(&freezer.config().dataplanes);
-                DataPlanes::freeze_with(freezer, configured)
-            },
+            |freezer| DataPlanes::freeze_with(freezer, configured),
         )
     }
 

@@ -17,22 +17,20 @@
 
 //! The DPS adapter against an in-process fake data plane that records each call it gets.
 
-use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
 use axum::extract::{Path, State};
 use axum::routing::post;
 use axum::{Json, Router};
 use common::extensions::{DataPlaneConfig, DataPlaneModality, ExtensionContext, Modality};
-use common::test_utils::scopes::TestUsers;
-use dataplane_api::entities::{
-    TransferContextConnectorRole, TransferDirection, TransferProfile, TransferRole,
-};
-use dataplane_api::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
+use dataplane_api::entities::{TransferProfile, TransferRole};
+use dataplane_api::hooks::DataPlaneFacadeTrait;
 use dataplane_remote::configured::ConfiguredDataPlanes;
-use dataplane_remote::dps::DpsDataPlane;
+use dataplane_remote::dps::DpsTransport;
+use dataplane_remote::signaling::SignalingDataPlane;
 use serde_json::{json, Value};
-use urn::Urn;
+
+use crate::support::ctx;
 
 type Calls = Arc<Mutex<Vec<(String, Value)>>>;
 
@@ -82,28 +80,15 @@ fn config(endpoint: &str, profiles: &[&str]) -> DataPlaneConfig {
     }
 }
 
-fn ctx(role: TransferRole, is_restart: bool) -> DataplaneHookContext {
-    DataplaneHookContext {
-        process_id: Urn::from_str("urn:uuid:00000000-0000-4000-8000-000000000001").unwrap(),
-        owner: TestUsers::owner("tenant-1"),
-        role,
-        transfer_direction: TransferDirection::Pull,
-        connector_instance: TransferContextConnectorRole::ConsumerNotHavingConnector,
-        data_address: None,
-        resolved_data_address: None,
-        is_restart,
-        profile: Some(TransferProfile::HTTP_PULL),
-        agreement_id: Some("urn:agreement:1".into()),
-        counter_party_id: Some("did:web:peer".into()),
-        reason: None,
-    }
+fn plane(config: &DataPlaneConfig) -> SignalingDataPlane {
+    SignalingDataPlane::new(config, Arc::new(DpsTransport::new(&config.endpoint)))
 }
 
 /// The consumer prepares before its request; the provider starts and hands on the pull address.
 #[tokio::test]
 async fn consumer_prepares_and_provider_starts() {
     let (url, calls) = fake_dps().await;
-    let plane = DpsDataPlane::new(&config(&url, &["http-pull"]));
+    let plane = plane(&config(&url, &["http-pull"]));
 
     let prepared = plane
         .on_transfer_request_pre(&ctx(TransferRole::Consumer, false))
@@ -141,7 +126,7 @@ async fn consumer_prepares_and_provider_starts() {
 #[tokio::test]
 async fn transitions_reach_the_flow() {
     let (url, calls) = fake_dps().await;
-    let plane = DpsDataPlane::new(&config(&url, &["http-pull"]));
+    let plane = plane(&config(&url, &["http-pull"]));
     let provider = ctx(TransferRole::Provider, false);
 
     plane.on_transfer_suspension_pre(&provider).await.unwrap();
@@ -159,7 +144,7 @@ async fn transitions_reach_the_flow() {
 /// A data plane that does not answer fails the hook.
 #[tokio::test]
 async fn an_unreachable_plane_fails_the_hook() {
-    let plane = DpsDataPlane::new(&config("http://127.0.0.1:9", &["http-pull"]));
+    let plane = plane(&config("http://127.0.0.1:9", &["http-pull"]));
     assert!(plane
         .on_transfer_request_pre(&ctx(TransferRole::Consumer, false))
         .await
@@ -167,15 +152,17 @@ async fn an_unreachable_plane_fails_the_hook() {
 }
 
 /// Configured DPS planes become DPS declarations; an unknown profile stops their build.
-#[test]
-fn configured_planes_are_declared() {
-    let decls = ConfiguredDataPlanes::decls(&[
+#[tokio::test]
+async fn configured_planes_are_declared() {
+    let decls = ConfiguredDataPlanes::declare(&[
         config(
             "http://dps",
             &["https://w3id.org/dspace-sig/profile/http-push"],
         ),
         config("http://dps", &["s3-pull"]),
-    ]);
+    ])
+    .await
+    .unwrap();
     assert_eq!(decls[0].meta().modality, Modality::Dps);
     let spec = decls[0].build(&ExtensionContext::bare()).unwrap();
     assert_eq!(spec.profiles, [TransferProfile::HTTP_PUSH]);

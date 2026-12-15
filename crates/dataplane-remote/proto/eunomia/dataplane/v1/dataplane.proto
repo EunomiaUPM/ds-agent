@@ -1,0 +1,71 @@
+// A data plane outside ds-agent, with the calls and states of Data Plane Signaling: the control
+// plane drives each flow, and the data plane calls back when something happens on its own.
+syntax = "proto3";
+
+package eunomia.dataplane.v1;
+
+// Served by the data plane.
+service DataPlane {
+  // Called once at startup: what it serves.
+  rpc Describe(DescribeRequest) returns (DescribeReply);
+  // Open a flow; asynchronous work answers PREPARING or STARTING and calls back later.
+  rpc Prepare(DataFlow) returns (DataFlowReply);
+  rpc Start(DataFlow) returns (DataFlowReply);
+  // Move an open flow.
+  rpc Started(FlowTransition) returns (FlowAck);
+  rpc Suspend(FlowTransition) returns (FlowAck);
+  rpc Resume(FlowTransition) returns (FlowAck);
+  rpc Complete(FlowTransition) returns (FlowAck);
+  rpc Terminate(FlowTransition) returns (FlowAck);
+}
+
+// Served by ds-agent.
+service DataFlowCallbacks {
+  rpc Prepared(FlowTransition) returns (FlowAck);
+  rpc Started(FlowTransition) returns (FlowAck);
+  rpc Completed(FlowTransition) returns (FlowAck);
+  rpc Errored(FlowTransition) returns (FlowAck);
+}
+
+message DescribeRequest {}
+
+message DescribeReply {
+  string version = 1;
+  repeated string profiles = 2;    // "http-pull" or its Data Plane Signaling IRI
+  repeated string labels = 3;
+}
+
+message DataFlow {
+  string message_id = 1;
+  string data_flow_id = 2;         // the transfer process
+  optional string agreement_id = 3;
+  optional string counter_party_id = 4;
+  optional string profile = 5;
+  optional string callback_address = 6;
+  optional DataAddress data_address = 7;
+  repeated string labels = 8;
+}
+
+message DataFlowReply {
+  optional DataAddress data_address = 1;
+  string state = 2;                // PREPARING, PREPARED, STARTING or STARTED
+}
+
+message FlowTransition {
+  string data_flow_id = 1;
+  optional DataAddress data_address = 2;
+  optional string reason = 3;
+}
+
+message FlowAck {}
+
+message DataAddress {
+  string endpoint_type = 1;
+  optional string endpoint = 2;
+  repeated EndpointProperty endpoint_properties = 3;
+}
+
+message EndpointProperty {
+  string name = 1;
+  string value = 2;
+}

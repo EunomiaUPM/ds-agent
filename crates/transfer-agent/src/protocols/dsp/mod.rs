@@ -19,6 +19,7 @@
 
 pub mod entities;
 pub mod facades;
+pub mod grpc;
 pub mod http;
 pub mod services;
 pub mod setup;

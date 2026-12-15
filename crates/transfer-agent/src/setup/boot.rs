@@ -48,15 +48,13 @@ impl TransferBoot {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
         let remote = GrpcExtensions::describe(&config.extensions().grpc).await?;
+        let configured = ConfiguredDataPlanes::declare(&config.extensions().dataplanes).await?;
         FrozenExtensions::freeze_remote(
             ExtensionContext::new(Arc::new(root.clone()), sections),
             config.extensions().clone(),
             remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
-            |freezer| {
-                let configured = ConfiguredDataPlanes::decls(&freezer.config().dataplanes);
-                DataPlanes::freeze_with(freezer, configured)
-            },
+            |freezer| DataPlanes::freeze_with(freezer, configured),
         )
     }
 }

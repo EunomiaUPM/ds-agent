@@ -15,8 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Data planes outside the process, declared in `extensions.dataplanes`: spoken to by Data Plane
-//! Signaling (DPS) today, by gRPC with DP3.
+//! Data planes outside the process, declared in `extensions.dataplanes`. Data Plane Signaling
+//! (DPS) and gRPC make the same calls over another transport.
 
 pub mod configured;
 pub mod dps;
+pub mod grpc;
+pub mod signaling;

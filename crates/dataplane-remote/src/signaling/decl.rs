@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! A DPS data plane from the configuration, as the freezer sees it.
+//! A remote data plane as the freezer sees it, whatever its transport.
 
 use std::sync::Arc;
 
@@ -26,18 +26,19 @@ use dataplane_api::hooks::DataPlaneFacadeTrait;
 use serde_json::json;
 use ymir_core::errors::{Errors, Outcome};
 
-use crate::dps::DpsDataPlane;
+use crate::signaling::{SignalingDataPlane, SignalingTransport};
 
-pub struct DpsDataPlaneDecl {
-    config: DataPlaneConfig,
+pub struct RemoteDataPlaneDecl {
+    pub(crate) config: DataPlaneConfig,
+    /// Who wrote it and which version, for the catalogue.
+    pub(crate) origin: &'static str,
+    pub(crate) version: &'static str,
+    pub(crate) modality: Modality,
+    pub(crate) transport: Arc<dyn SignalingTransport>,
 }
 
-impl DpsDataPlaneDecl {
-    pub fn new(config: DataPlaneConfig) -> Self {
-        Self { config }
-    }
-
-    /// The profiles it says it serves; one we do not know stops the boot.
+impl RemoteDataPlaneDecl {
+    /// The profiles it serves; one we do not know stops the boot.
     fn profiles(&self) -> Outcome<Vec<TransferProfile>> {
         self.config
             .profiles
@@ -45,7 +46,7 @@ impl DpsDataPlaneDecl {
             .map(|name| {
                 TransferProfile::of_name(name).ok_or_else(|| {
                     Errors::crazy(format!(
-                        "dps[{}] serves unknown profile {name}",
+                        "dataplanes[{}] serves unknown profile {name}",
                         self.config.id
                     ))
                 })
@@ -54,15 +55,15 @@ impl DpsDataPlaneDecl {
     }
 }
 
-impl DeclTrait<DataPlaneSpec> for DpsDataPlaneDecl {
+impl DeclTrait<DataPlaneSpec> for RemoteDataPlaneDecl {
     fn meta(&self) -> DeclMeta {
         DeclMeta {
             key: self.config.id.clone(),
-            crate_name: env!("CARGO_PKG_NAME"),
-            crate_version: env!("CARGO_PKG_VERSION"),
-            modality: Modality::Dps,
+            crate_name: self.origin,
+            crate_version: self.version,
+            modality: self.modality,
             replaces: false,
-            description: "Data plane spoken to by Data Plane Signaling",
+            description: "Data plane outside the process",
             details: json!({
                 "endpoint": self.config.endpoint,
                 "profiles": self.config.profiles,
@@ -74,12 +75,14 @@ impl DeclTrait<DataPlaneSpec> for DpsDataPlaneDecl {
 
     fn build(&self, _cx: &ExtensionContext) -> Outcome<Arc<DataPlaneSpec>> {
         let config = self.config.clone();
+        let transport = self.transport.clone();
         Ok(Arc::new(DataPlaneSpec {
             profiles: self.profiles()?,
             labels: self.config.labels.clone(),
             enforces_data_access: self.config.enforces_data_access,
             build: Arc::new(move |_| {
-                Ok(Arc::new(DpsDataPlane::new(&config)) as Arc<dyn DataPlaneFacadeTrait>)
+                let plane = SignalingDataPlane::new(&config, transport.clone());
+                Ok(Arc::new(plane) as Arc<dyn DataPlaneFacadeTrait>)
             }),
         }))
     }

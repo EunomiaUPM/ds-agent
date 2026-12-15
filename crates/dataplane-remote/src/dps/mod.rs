@@ -15,12 +15,63 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Data Plane Signaling: the declaration the freezer sees, the client that translates the hooks
-//! into `/dataflows/*` calls, and the messages both sides exchange.
+//! Data Plane Signaling over HTTP: `/dataflows/*`, with the HTTP client of ymir.
 
-mod client;
-mod decl;
-pub mod messages;
+use common::extensions::{DataPlaneConfig, Modality};
+use ymir_core::client::ClientExt;
+use ymir_core::errors::Outcome;
+use ymir_core::types::http::HttpBody;
+use ymir_core::utils::http_client;
 
-pub use client::DpsDataPlane;
-pub use decl::DpsDataPlaneDecl;
+use crate::signaling::messages::{
+    DataFlowMessage, DataFlowResponse, DataFlowTransition, FlowMove, FlowOpening,
+};
+use crate::signaling::{RemoteDataPlaneDecl, SignalingTransport};
+
+/// A DPS data plane; it carries no credentials until service identity exists (D8, teammate's).
+pub struct DpsTransport {
+    endpoint: String,
+}
+
+impl DpsTransport {
+    pub fn new(endpoint: &str) -> Self {
+        Self {
+            endpoint: endpoint.trim_end_matches('/').to_string(),
+        }
+    }
+
+    /// The declaration of a configured one; its profiles are the ones the configuration says.
+    pub fn declare(config: &DataPlaneConfig) -> RemoteDataPlaneDecl {
+        RemoteDataPlaneDecl {
+            config: config.clone(),
+            origin: env!("CARGO_PKG_NAME"),
+            version: env!("CARGO_PKG_VERSION"),
+            modality: Modality::Dps,
+            transport: std::sync::Arc::new(Self::new(&config.endpoint)),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl SignalingTransport for DpsTransport {
+    async fn open(
+        &self,
+        opening: FlowOpening,
+        message: DataFlowMessage,
+    ) -> Outcome<DataFlowResponse> {
+        let url = format!("{}/dataflows/{opening}", self.endpoint);
+        http_client().post_json(&url, None, &message).await
+    }
+
+    async fn transition(
+        &self,
+        flow_id: &str,
+        to: FlowMove,
+        body: DataFlowTransition,
+    ) -> Outcome<()> {
+        let url = format!("{}/dataflows/{flow_id}/{to}", self.endpoint);
+        http_client()
+            .post_ok(&url, None, HttpBody::json(&body)?)
+            .await
+    }
+}

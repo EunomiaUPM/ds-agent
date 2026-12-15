@@ -15,40 +15,40 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The hooks of a transfer turned into Data Plane Signaling calls. Hooks with no DPS call do
-//! nothing; suspend, complete and terminate go out before the state changes.
+//! The hooks of a transfer turned into signaling calls. Hooks with no call do nothing; suspend,
+//! complete and terminate go out before the state changes.
+
+use std::sync::Arc;
 
 use common::extensions::DataPlaneConfig;
 use dataplane_api::entities::{DataAddressDto, TransferRole};
 use dataplane_api::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
-use ymir_core::client::ClientExt;
 use ymir_core::errors::Outcome;
-use ymir_core::types::http::HttpBody;
-use ymir_core::utils::http_client;
 
-use crate::dps::messages::{DataFlowMessage, DataFlowResponse, DataFlowTransition};
+use crate::signaling::messages::{DataFlowMessage, DataFlowTransition, FlowMove, FlowOpening};
+use crate::signaling::SignalingTransport;
 
-pub struct DpsDataPlane {
+pub struct SignalingDataPlane {
     id: String,
-    endpoint: String,
     callback: Option<String>,
     labels: Vec<String>,
+    transport: Arc<dyn SignalingTransport>,
 }
 
-impl DpsDataPlane {
-    pub fn new(config: &DataPlaneConfig) -> Self {
+impl SignalingDataPlane {
+    pub fn new(config: &DataPlaneConfig, transport: Arc<dyn SignalingTransport>) -> Self {
         Self {
             id: config.id.clone(),
-            endpoint: config.endpoint.trim_end_matches('/').to_string(),
             callback: config.callback.clone(),
             labels: config.labels.clone(),
+            transport,
         }
     }
 
     /// `prepare` or `start`, answered with the address to hand on, if any.
     async fn open(
         &self,
-        verb: &str,
+        opening: FlowOpening,
         ctx: &DataplaneHookContext,
     ) -> Outcome<Option<DataAddressDto>> {
         let message = DataFlowMessage {
@@ -62,35 +62,38 @@ impl DpsDataPlane {
             data_address: ctx.data_address.clone().map(DataAddressDto::from),
             labels: self.labels.clone(),
         };
-        let url = format!("{}/dataflows/{verb}", self.endpoint);
-        let answer: DataFlowResponse = http_client().post_json(&url, None, &message).await?;
-        tracing::debug!(dataplane = %self.id, verb, state = ?answer.state, "dps answered");
+        let answer = self.transport.open(opening, message).await?;
+        tracing::debug!(dataplane = %self.id, %opening, state = ?answer.state, "answered");
         Ok(answer.data_address)
     }
 
-    /// A transition of an open flow: `started`, `suspend`, `resume`, `completed`, `terminate`.
-    async fn transition(&self, verb: &str, ctx: &DataplaneHookContext) -> Outcome<()> {
+    /// A transition of the transfer's open flow, which hands on no address.
+    async fn transition(
+        &self,
+        to: FlowMove,
+        ctx: &DataplaneHookContext,
+    ) -> Outcome<Option<DataAddressDto>> {
         let body = DataFlowTransition {
             message_id: Some(uuid::Uuid::new_v4().to_string()),
             data_address: ctx.data_address.clone().map(DataAddressDto::from),
             reason: ctx.reason.clone(),
         };
-        let url = format!("{}/dataflows/{}/{verb}", self.endpoint, ctx.process_id);
-        http_client()
-            .post_ok(&url, None, HttpBody::json(&body)?)
-            .await
+        self.transport
+            .transition(ctx.process_id.as_ref(), to, body)
+            .await?;
+        Ok(None)
     }
 }
 
 #[async_trait::async_trait]
-impl DataPlaneFacadeTrait for DpsDataPlane {
+impl DataPlaneFacadeTrait for SignalingDataPlane {
     /// The consumer prepares; in push its plane answers where to receive.
     async fn on_transfer_request_pre(
         &self,
         ctx: &DataplaneHookContext,
     ) -> Outcome<Option<DataAddressDto>> {
         match ctx.role {
-            TransferRole::Consumer => self.open("prepare", ctx).await,
+            TransferRole::Consumer => self.open(FlowOpening::Prepare, ctx).await,
             _ => Ok(None),
         }
     }
@@ -101,7 +104,7 @@ impl DataPlaneFacadeTrait for DpsDataPlane {
         ctx: &DataplaneHookContext,
     ) -> Outcome<Option<DataAddressDto>> {
         match ctx.role {
-            TransferRole::Provider => self.open("prepare", ctx).await,
+            TransferRole::Provider => self.open(FlowOpening::Prepare, ctx).await,
             _ => Ok(None),
         }
     }
@@ -112,10 +115,10 @@ impl DataPlaneFacadeTrait for DpsDataPlane {
         ctx: &DataplaneHookContext,
     ) -> Outcome<Option<DataAddressDto>> {
         if ctx.is_restart {
-            return self.transition("resume", ctx).await.map(|_| None);
+            return self.transition(FlowMove::Resume, ctx).await;
         }
         match ctx.role {
-            TransferRole::Provider => self.open("start", ctx).await,
+            TransferRole::Provider => self.open(FlowOpening::Start, ctx).await,
             _ => Ok(None),
         }
     }
@@ -126,7 +129,7 @@ impl DataPlaneFacadeTrait for DpsDataPlane {
         ctx: &DataplaneHookContext,
     ) -> Outcome<Option<DataAddressDto>> {
         match (ctx.role, ctx.is_restart) {
-            (TransferRole::Consumer, false) => self.transition("started", ctx).await.map(|_| None),
+            (TransferRole::Consumer, false) => self.transition(FlowMove::Started, ctx).await,
             _ => Ok(None),
         }
     }
@@ -135,7 +138,7 @@ impl DataPlaneFacadeTrait for DpsDataPlane {
         &self,
         ctx: &DataplaneHookContext,
     ) -> Outcome<Option<DataAddressDto>> {
-        self.transition("suspend", ctx).await.map(|_| None)
+        self.transition(FlowMove::Suspend, ctx).await
     }
 
     async fn on_transfer_suspension_post(
@@ -149,7 +152,7 @@ impl DataPlaneFacadeTrait for DpsDataPlane {
         &self,
         ctx: &DataplaneHookContext,
     ) -> Outcome<Option<DataAddressDto>> {
-        self.transition("completed", ctx).await.map(|_| None)
+        self.transition(FlowMove::Completed, ctx).await
     }
 
     async fn on_transfer_completion_post(
@@ -163,7 +166,7 @@ impl DataPlaneFacadeTrait for DpsDataPlane {
         &self,
         ctx: &DataplaneHookContext,
     ) -> Outcome<Option<DataAddressDto>> {
-        self.transition("terminate", ctx).await.map(|_| None)
+        self.transition(FlowMove::Terminate, ctx).await
     }
 
     async fn on_transfer_termination_post(

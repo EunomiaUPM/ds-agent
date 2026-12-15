@@ -34,7 +34,8 @@ pub struct DataPlaneConfig {
     pub id: String,
     pub modality: DataPlaneModality,
     pub endpoint: String,
-    /// Short keys (`http-pull`) or Data Plane Signaling IRIs.
+    /// Short keys (`http-pull`) or Data Plane Signaling IRIs. A gRPC one says its own, and its
+    /// labels, in `Describe`.
     #[serde(default)]
     pub profiles: Vec<String>,
     #[serde(default)]

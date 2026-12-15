@@ -19,24 +19,26 @@
 
 use common::extensions::{DataPlaneConfig, DataPlaneModality, DeclTrait};
 use dataplane_api::extensions::DataPlaneSpec;
+use ymir_core::errors::Outcome;
 
-use crate::dps::DpsDataPlaneDecl;
+use crate::dps::DpsTransport;
+use crate::grpc::GrpcTransport;
 
 /// Turns `extensions.dataplanes` into declarations for `DataPlanes::freeze_with`.
 pub struct ConfiguredDataPlanes;
 
 impl ConfiguredDataPlanes {
-    pub fn decls(configured: &[DataPlaneConfig]) -> Vec<Box<dyn DeclTrait<DataPlaneSpec>>> {
-        configured
-            .iter()
-            .filter_map(|plane| match plane.modality {
-                DataPlaneModality::Dps => Some(Box::new(DpsDataPlaneDecl::new(plane.clone()))
-                    as Box<dyn DeclTrait<DataPlaneSpec>>),
-                DataPlaneModality::Grpc => {
-                    tracing::warn!(dataplane = %plane.id, "gRPC data planes arrive with DP3");
-                    None
-                }
-            })
-            .collect()
+    /// Asks the gRPC ones what they serve; one that does not answer stops the boot.
+    pub async fn declare(
+        configured: &[DataPlaneConfig],
+    ) -> Outcome<Vec<Box<dyn DeclTrait<DataPlaneSpec>>>> {
+        let mut decls: Vec<Box<dyn DeclTrait<DataPlaneSpec>>> = Vec::new();
+        for config in configured {
+            decls.push(Box::new(match config.modality {
+                DataPlaneModality::Dps => DpsTransport::declare(config),
+                DataPlaneModality::Grpc => GrpcTransport::describe(config).await?,
+            }));
+        }
+        Ok(decls)
     }
 }

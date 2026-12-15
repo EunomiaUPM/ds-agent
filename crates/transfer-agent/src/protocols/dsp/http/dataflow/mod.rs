@@ -25,8 +25,8 @@ use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
-use dataplane::{DataplaneSignal, DataplaneSignalSender};
-use dataplane_remote::dps::messages::DataFlowTransition;
+use dataplane::DataplaneSignalSender;
+use dataplane_remote::signaling::messages::{DataFlowTransition, FlowNotice};
 use http::StatusCode;
 use urn::Urn;
 
@@ -52,6 +52,9 @@ impl DataflowCallbackRouter {
         Path((id, notice)): Path<(String, String)>,
         body: Bytes,
     ) -> Response {
+        let Ok(notice) = FlowNotice::from_str(&notice) else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
         let Ok(transfer_process_id) = Urn::from_str(&id) else {
             return (
                 StatusCode::BAD_REQUEST,
@@ -67,28 +70,7 @@ impl DataflowCallbackRouter {
                 Err(e) => return (StatusCode::BAD_REQUEST, e.to_string()).into_response(),
             }
         };
-        let signal = match notice.as_str() {
-            "prepared" => DataplaneSignal::Prepared {
-                transfer_process_id,
-                address: body.data_address,
-            },
-            "started" => DataplaneSignal::Started {
-                transfer_process_id,
-                address: body.data_address,
-            },
-            "completed" => DataplaneSignal::Completed {
-                transfer_process_id,
-            },
-            "errored" => DataplaneSignal::Failed {
-                transfer_process_id,
-                code: "DATAPLANE_ERRORED".into(),
-                reason: body
-                    .reason
-                    .unwrap_or_else(|| "the data plane reported an error".into()),
-            },
-            _ => return StatusCode::NOT_FOUND.into_response(),
-        };
-        state.signals.emit(signal);
+        state.signals.emit(notice.signal(transfer_process_id, body));
         StatusCode::NO_CONTENT.into_response()
     }
 }

@@ -11,16 +11,23 @@ path = "src/lib.rs"
 common = { version = "0.4.0", path = "../common", default-features = false }
 dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
 async-trait = { workspace = true }
+mockall = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+prost = { workspace = true }
+tokio = { workspace = true }
+tonic = { workspace = true }
+tonic-prost = { workspace = true }
 tracing = { workspace = true }
+urn = { workspace = true }
 uuid = { workspace = true }
 ymir-core = { workspace = true }
 
+[build-dependencies]
+tonic-prost-build = { workspace = true }
+
 [dev-dependencies]
 axum = { workspace = true }
-tokio = { workspace = true }
-urn = { workspace = true }
 ymir-oauth = { workspace = true }
 
 [[test]]

@@ -1,10 +1,10 @@
-import { firstPage, pageCache, prepareList } from "@/navigation";
+import { firstPage, pageCache, prepareList } from "@eunomia/ui";
 import { RecordFilters } from "shared/src/components/RecordFilters";
 import { recordParams } from "shared/src/lib/recordFilters";
 import { ArrowRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { WizardEndDialog } from "@eunomia/ui";
-import { QueryTable } from "shared/src/components/QueryTable";
+import { QueryTable } from "@eunomia/ui";
 import { PageSection } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";

@@ -18,7 +18,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useGetExtensions } from "shared/src/data/orval/extensions/extensions";
 import { ExtensionEntry, ExtensionFinding } from "shared/src/data/orval/model";
-import { QueryPanel } from "shared/src/components/QueryTable";
+import { QueryPanel } from "@eunomia/ui";
 import { Badge, DataTable, PageHeader, PageLayout, PageSection } from "@eunomia/ui";
 
 export const Route = createFileRoute("/extensions")({

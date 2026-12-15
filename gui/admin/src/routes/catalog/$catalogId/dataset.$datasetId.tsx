@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { QueryPanel } from "shared/src/components/QueryTable";
+import { QueryPanel } from "@eunomia/ui";
 import React, { useState } from "react";
 import { CatalogViews, type CatalogDoc, type DistributionView } from "shared/src/data/catalog";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";

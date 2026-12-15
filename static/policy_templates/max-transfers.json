@@ -5,13 +5,13 @@
   "controlPoints": [
     "transfer"
   ],
-  "title": "Limited transfers",
-  "description": "The agreement allows at most the given number of transfers.",
+  "title": "Limited uses",
+  "description": "The agreement allows the given number of uses: data requests served, over all its transfers.",
   "author": "Eunomia connector",
   "visibility": "Public",
   "content": {
     "leftOperand": "odrl:count",
-    "operator": "lteq",
+    "operator": "lt",
     "rightOperand": "$count"
   },
   "parameters": {
@@ -22,7 +22,7 @@
         "minValue": 1
       },
       "ui": {
-        "label": "Transfers"
+        "label": "Uses"
       }
     }
   }

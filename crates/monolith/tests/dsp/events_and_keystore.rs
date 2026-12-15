@@ -134,7 +134,9 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
         .await;
     assert_eq!(conflict_status, 409);
 
-    // Restart participant on the same database and assert `LiveConfig::saved_or` recovers `proxy_max_retries = 7`.
+    // Restart participant on the same database and assert `LiveConfig::saved_or` recovers `proxy_max_retries = 7`;
+    // no other participant may install its own `AgentLive` until the value is read back.
+    let _only_us = Participant::exclusive_live_config().await;
     let tenant = provider.tenant.clone();
     let db = provider.into_database();
     let listener2 = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -154,7 +156,10 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
         &tenant,
         listener2,
         auth2,
-        ParticipantOptions::default(),
+        ParticipantOptions {
+            holds_live_config: true,
+            ..ParticipantOptions::default()
+        },
         db,
     )
     .await;

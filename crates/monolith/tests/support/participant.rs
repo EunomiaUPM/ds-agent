@@ -54,6 +54,8 @@ pub struct ParticipantOptions {
     pub is_production_gateway: bool,
     /// Opens the native data plane to another control plane.
     pub serve_dataflows: bool,
+    /// The caller already holds [`Participant::exclusive_live_config`].
+    pub holds_live_config: bool,
 }
 
 impl Default for ParticipantOptions {
@@ -62,6 +64,7 @@ impl Default for ParticipantOptions {
             allow_private_egress: true,
             is_production_gateway: false,
             serve_dataflows: false,
+            holds_live_config: false,
         }
     }
 }
@@ -77,7 +80,16 @@ pub struct Participant {
     vault_dir: PathBuf,
 }
 
+/// `AgentLive` is one per process: composing a participant installs it, so tests that read it
+/// back keep other participants from composing meanwhile.
+static LIVE_CONFIG: tokio::sync::RwLock<()> = tokio::sync::RwLock::const_new(());
+
 impl Participant {
+    /// Holds off every other participant's composition until dropped.
+    pub async fn exclusive_live_config() -> tokio::sync::RwLockWriteGuard<'static, ()> {
+        LIVE_CONFIG.write().await
+    }
+
     /// Composes and serves a full monolith participant of `tenant` on `listener`.
     pub async fn start(did: &str, tenant: &str, listener: TcpListener, auth: AuthPorts) -> Self {
         Self::start_with_options(did, tenant, listener, auth, ParticipantOptions::default()).await
@@ -126,6 +138,10 @@ impl Participant {
         };
 
         let include_transfer = std::env::var("REDIS_URL").is_ok();
+        let _composing = match opts.holds_live_config {
+            true => None,
+            false => Some(LIVE_CONFIG.read().await),
+        };
         let monolith =
             MonolithModule::compose_with_auth_ports(&config, &root, auth.clone(), include_transfer)
                 .await

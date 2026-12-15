@@ -179,34 +179,38 @@ seed_connectors() {
 seed_policies() {
     echo ">> Policy templates" >&2
     local purposes=(research education commercial "public-interest" "service-improvement")
-    POLICY_REFS=("research-30-days@1.0")
+    # One template in three uses terms the agent cannot evaluate yet: it fills the library, never an offer.
+    POLICY_REFS=()
     for i in $(seq 1 "$N_POLICIES"); do
         local purpose dur id body
-        purpose=$(pick "${purposes[@]}"); dur=$(pick P7D P30D P90D P1Y)
+        purpose=$(pick "${purposes[@]}"); dur=$(pick P7D P30D P90D P180D)
         id="$TAG-$purpose-$i"
         body=$(jq -n --arg id "$id" --arg p "$purpose" --arg d "$dur" --argjson n $((5 + RANDOM % 50)) --argjson i "$i" '
             {id: $id, version: "1.0", kind: "policy", visibility: "Private", author: "Stress seed",
              controlPoints: ["negotiation", "transfer", "validity"],
              title: ("Use for " + $p + ", " + $d), description: ("Use for " + $p + " under the terms below."),
-             content: ({permission: [{action: "use", constraint: (
-                 [{"@ref": "purpose@1.0", with: {"$purpose": $p}}, {"@ref": "expires-after@1.0", with: {"$duration": $d}}]
-                 + (if $i % 2 == 0 then [{"@ref": "max-transfers@1.0", with: {"$count": $n}}] else [] end)
-                 + (if $i % 3 == 0 then [{"@ref": "credential-type@1.0", with: {"$type": "gx:LegalParticipant"}}] else [] end))}]}
-               + (if $i % 2 == 1 then {prohibition: [{"@ref": "no-redistribution@1.0"}]} else {} end)
-               + (if $i % 4 == 0 then {obligation: [{"@ref": "delete-after@1.0", with: {"$duration": "P90D"}}]} else {} end))}')
+             content: (if $i % 3 == 0 then
+                 {permission: [{action: "use", constraint: [
+                     {"@ref": "purpose@1.0", with: {"$purpose": $p}}, {"@ref": "expires-after@1.0", with: {"$duration": $d}}]}],
+                  prohibition: [{"@ref": "no-redistribution@1.0"}],
+                  obligation: [{"@ref": "delete-after@1.0", with: {"$duration": "P90D"}}]}
+               else
+                 {permission: [{action: "use", constraint: (
+                     [{leftOperand: "eunomia:sinceAgreement", operator: "lteq", rightOperand: $d}]
+                     + (if $i % 2 == 0 then [{"@ref": "max-transfers@1.0", with: {"$count": $n}}] else [] end))}]}
+               end)}')
         call POST "$API/catalog-agent/policy-templates?silent=true" "$body" >/dev/null
-        POLICY_REFS+=("$id@1.0")
+        [ $((i % 3)) -eq 0 ] || POLICY_REFS+=("$id@1.0")
     done
 
     echo ">> Offers on datasets" >&2
     local k=0
     for ds in "${DATASET_IDS[@]}"; do
         k=$((k + 1)); [ $((k % 5)) -eq 0 ] && continue   # some datasets stay without a policy
-        local ref="$(pick "${POLICY_REFS[@]}")" params='{}'
-        [ "$ref" = "research-30-days@1.0" ] && params='{"$duration":"P30D"}'
+        local ref="$(pick "${POLICY_REFS[@]}")"
         call POST "$API/catalog-agent/policy-templates/instantiate-odrl-offer" \
-            "$(jq -n --arg id "${ref%@*}" --arg v "${ref#*@}" --arg e "$ds" --argjson p "$params" \
-                '{id: $id, version: $v, parameters: $p, entityId: $e, entityType: "Dataset"}')" >/dev/null
+            "$(jq -n --arg id "${ref%@*}" --arg v "${ref#*@}" --arg e "$ds" \
+                '{id: $id, version: $v, parameters: {}, entityId: $e, entityType: "Dataset"}')" >/dev/null
     done
 }
 
@@ -276,7 +280,7 @@ seed_contracts() {
                     '{negotiationAgentProcessId: $p, negotiationAgentMessageId: $m, consumerParticipantId: $c,
                       providerParticipantId: "did:web:provider.dataspace.example.org", target: $t,
                       agreementContent: {uid: ("urn:agreement:" + (now|tostring)), target: $t,
-                        permission: [{action: "use", target: $t, constraint: [{leftOperand: "purpose", operator: "eq", rightOperand: "research"}]}]}}')" | jq -r '.id // empty')
+                        permission: [{action: "use", target: $t, constraint: [{leftOperand: "count", operator: "lt", rightOperand: 1000}]}]}}')" | jq -r '.id // empty')
             fi
             prev="$st"
         done

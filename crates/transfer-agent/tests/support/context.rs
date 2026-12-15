@@ -20,10 +20,10 @@
 use std::sync::Arc;
 
 use common::facades::AuthPorts;
+use common::facades::agreement::{AgreementFacadeTrait, MockAgreementFacadeTrait};
 use common::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{GrantsFacadeTrait, MockGrantsFacadeTrait};
 use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
-use common::facades::agreement::{MockAgreementFacadeTrait, AgreementFacadeTrait};
 use common::facades::registry_facade::MockRegistryFacadeTrait;
 use common::test_utils::config_fixtures::transfer_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
@@ -85,6 +85,7 @@ pub struct TestContext {
     connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
     dataplane: Arc<dyn DataPlaneFacadeTrait>,
     dataplane_signals: Option<dataplane::DataplaneSignalReceiver>,
+    unenforced: Vec<dataplane_api::entities::TransferProfile>,
     processes: Option<Arc<dyn TransferProcessServiceTrait>>,
     messages: Option<Arc<dyn TransferMessageServiceTrait>>,
 }
@@ -104,6 +105,7 @@ impl TestContext {
             connectors: Arc::new(MockConnectorInstanceFacadeTrait::new()),
             dataplane: Arc::new(MockDataPlaneFacadeTrait::new()),
             dataplane_signals: None,
+            unenforced: Vec::new(),
             processes: None,
             messages: None,
         }
@@ -159,6 +161,12 @@ impl TestContext {
         self
     }
 
+    /// Profiles whose data plane does not decide each data access.
+    pub fn unenforced(mut self, profiles: &[dataplane_api::entities::TransferProfile]) -> Self {
+        self.unenforced = profiles.to_vec();
+        self
+    }
+
     pub fn processes(mut self, service: impl TransferProcessServiceTrait + 'static) -> Self {
         self.processes = Some(Arc::new(service));
         self
@@ -180,7 +188,8 @@ impl TestContext {
             self.catalog,
             self.connectors,
             self.dataplane,
-        );
+        )
+        .with_unenforced(self.unenforced);
         if let Some(rx) = self.dataplane_signals {
             ports = ports.with_dataplane_signals(rx);
         }

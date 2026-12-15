@@ -54,8 +54,10 @@ impl PolicyCodes {
     pub const POLICY_TERM_NOT_IN_VOCABULARY: ViolationCode = ViolationCode(2021);
     /// A left operand measured by another service in a policy the dataplane decides.
     pub const POLICY_REMOTE_IN_DATA_ACCESS: ViolationCode = ViolationCode(2022);
+    /// Decided at each data access, over a data plane that does not decide it.
+    pub const POLICY_PHASE_UNENFORCED: ViolationCode = ViolationCode(2023);
 
-    pub const NAMES: [(ViolationCode, &'static str); 15] = [
+    pub const NAMES: [(ViolationCode, &'static str); 16] = [
         (Self::POLICY_DENIED, "POLICY_DENIED"),
         (Self::POLICY_UNAVAILABLE, "POLICY_UNAVAILABLE"),
         (Self::POLICY_UNSUPPORTED, "POLICY_UNSUPPORTED"),
@@ -86,6 +88,7 @@ impl PolicyCodes {
             Self::POLICY_REMOTE_IN_DATA_ACCESS,
             "POLICY_REMOTE_IN_DATA_ACCESS",
         ),
+        (Self::POLICY_PHASE_UNENFORCED, "POLICY_PHASE_UNENFORCED"),
     ];
 
     pub fn name(code: ViolationCode) -> Option<&'static str> {

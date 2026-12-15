@@ -26,15 +26,15 @@ use axum::extract::Request;
 use axum::routing::post;
 use axum::{Json, Router};
 use chrono::Utc;
-use common::dsp_common::odrl::OdrlAgreement;
 use common::dsp_common::DspActor;
+use common::dsp_common::odrl::OdrlAgreement;
 use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use common::facades::grants_facade::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
 use common::test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::{DataplaneSignal, DataplaneSignalSender};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use transfer_agent::data::repo::transfer_message::MockTransferMessageRepoTrait;
@@ -43,13 +43,13 @@ use transfer_agent::data::repo::transfer_process_identifier::MockTransferIdentif
 use transfer_agent::entities::ids::{MessageId, ParticipantId, TransferProcessId};
 use transfer_agent::entities::message_envelope::MessageEnvelope;
 use transfer_agent::entities::protocol::{
-    ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata, TransferCorrelation,
-    TransferDirection, TransferRole, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolMessageType, ProtocolState,
+    StateMetadata, TransferCorrelation, TransferDirection, TransferRole,
 };
 use transfer_agent::entities::transfer_message::Direction;
 use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::protocols::dsp::entities::context_common::{
-    TransferContextConnectorRole, TransferContextProcessSlot, DIRECTION_PROPERTY,
+    DIRECTION_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
 };
 use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspDomain, TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,
@@ -60,10 +60,10 @@ use transfer_agent::protocols::dsp::services::dataplane_signals::DataplaneSignal
 use transfer_agent::protocols::dsp::services::dsp_flow::handlers::request::RequestHandler;
 use transfer_agent::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use transfer_agent::protocols::dsp::setup::DspContext;
-use transfer_agent::services::transfer_message::views::TransferMessageView;
 use transfer_agent::services::transfer_message::MockTransferMessageServiceTrait;
-use transfer_agent::services::transfer_process::views::TransferProcessView;
+use transfer_agent::services::transfer_message::views::TransferMessageView;
 use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
+use transfer_agent::services::transfer_process::views::TransferProcessView;
 use urn::Urn;
 use ymir_core::errors::Errors;
 use ymir_core::types::oauth::RolePath;
@@ -517,6 +517,7 @@ async fn request_handler_deletes_orphan_process_when_dataplane_init_fails() {
         connector_instance: TransferContextConnectorRole::ConsumerNotHavingConnector,
         transfer_direction: TransferDirection::Pull,
         is_restart: false,
+        access_enforced: true,
         actor: DspActor::Peer {
             participant_id: "did:example:consumer".into(),
         },

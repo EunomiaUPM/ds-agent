@@ -1,0 +1,28 @@
+[package]
+name = "dataplane-remote"
+version = "0.4.0"
+edition = "2021"
+
+[lib]
+name = "dataplane_remote"
+path = "src/lib.rs"
+
+[dependencies]
+common = { version = "0.4.0", path = "../common", default-features = false }
+dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+ymir-core = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+tokio = { workspace = true }
+urn = { workspace = true }
+ymir-oauth = { workspace = true }
+
+[[test]]
+name = "adapters"
+path = "tests/adapters/main.rs"

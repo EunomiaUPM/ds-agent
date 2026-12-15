@@ -193,7 +193,11 @@ fn valid_until_is_open_without_time_bounds() {
     let policy = agreement()
         .permit(
             "odrl:use",
-            vec![OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2027-01-01")],
+            vec![OdrlConstraint::atomic(
+                "odrl:dateTime",
+                "odrl:lt",
+                "2027-01-01",
+            )],
         )
         .permit("odrl:use", vec![]);
     let compiled = TestPieces::compiler().compile(&policy).unwrap();
@@ -232,11 +236,19 @@ fn an_offer_opens_one_window() {
     let mut policy = agreement()
         .permit(
             "odrl:use",
-            vec![OdrlConstraint::atomic("eunomia:sinceAgreement", "odrl:lt", "P90D")],
+            vec![OdrlConstraint::atomic(
+                "eunomia:sinceAgreement",
+                "odrl:lt",
+                "P90D",
+            )],
         )
         .permit(
             "odrl:use",
-            vec![OdrlConstraint::atomic("eunomia:sinceAgreement", "odrl:lt", "P180D")],
+            vec![OdrlConstraint::atomic(
+                "eunomia:sinceAgreement",
+                "odrl:lt",
+                "P180D",
+            )],
         );
     policy.kind = policy_api::odrl::PolicyKind::Offer;
     assert_eq!(codes(&policy), vec![PolicyCodes::POLICY_MULTIPLE_VALIDITY]);
@@ -257,7 +269,11 @@ fn an_oversized_policy_is_refused() {
 fn a_duration_past_the_maximum_is_refused() {
     let policy = agreement().permit(
         "odrl:use",
-        vec![OdrlConstraint::atomic("eunomia:sinceAgreement", "odrl:lt", "P2Y")],
+        vec![OdrlConstraint::atomic(
+            "eunomia:sinceAgreement",
+            "odrl:lt",
+            "P2Y",
+        )],
     );
     let found = TestPieces::compiler()
         .compile_within(&policy, chrono::TimeDelta::days(365))
@@ -277,6 +293,29 @@ fn every_code_is_in_the_openapi() {
     ))
     .expect("the extensions spec");
     for (_, name) in PolicyCodes::NAMES {
-        assert!(spec.contains(&format!("      - {name}\n")), "{name} is not in the OpenAPI");
+        assert!(
+            spec.contains(&format!("      - {name}\n")),
+            "{name} is not in the OpenAPI"
+        );
     }
+}
+
+/// Only what the data request knows, or a ban on reading, needs a decision at each access.
+#[test]
+fn per_access_is_what_transfer_start_cannot_decide() {
+    let compiled = |policy| {
+        TestPieces::compiler()
+            .compile(&policy)
+            .unwrap()
+            .per_access()
+    };
+    let count = OdrlConstraint::atomic("odrl:count", "odrl:lt", 10);
+    let until = OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2027-01-01");
+    assert!(compiled(agreement().permit("odrl:use", vec![count])));
+    assert!(!compiled(agreement().permit("odrl:use", vec![until])));
+    assert!(compiled(
+        agreement()
+            .permit("odrl:use", vec![])
+            .prohibit("odrl:read", vec![])
+    ));
 }

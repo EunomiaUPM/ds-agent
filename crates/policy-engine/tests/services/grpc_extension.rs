@@ -96,7 +96,10 @@ async fn frozen(
     services: Vec<GrpcExtensionConfig>,
 ) -> ymir_core::errors::Outcome<FrozenExtensions> {
     let remote = GrpcExtensions::describe(&services).await?;
-    let config = ExtensionsConfig { grpc: services };
+    let config = ExtensionsConfig {
+        grpc: services,
+        ..Default::default()
+    };
     Ok(FrozenExtensions::freeze_remote(
         ExtensionContext::bare(),
         config,

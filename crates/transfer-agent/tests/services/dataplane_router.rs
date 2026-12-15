@@ -23,27 +23,29 @@ fn ctx() -> DataplaneHookContext {
         data_address: None,
         resolved_data_address: None,
         is_restart: false,
+        agreement_id: None,
+        counter_party_id: None,
         profile: None,
         reason: None,
     }
 }
 
 fn plane(id: &str, facade: MockDataPlaneFacadeTrait) -> BuiltDataPlane {
-    plane_for(id, &[TransferProfile::HTTP_PULL], facade)
+    plane_for(id, TransferProfile::HTTP_PULL, facade)
 }
 
 fn plane_for(
     id: &str,
-    profiles: &'static [TransferProfile],
+    profile: TransferProfile,
     facade: MockDataPlaneFacadeTrait,
 ) -> BuiltDataPlane {
     BuiltDataPlane {
         id: id.to_string(),
         spec: Arc::new(DataPlaneSpec {
-            profiles,
-            labels: &[],
+            profiles: vec![profile],
+            labels: Vec::new(),
             enforces_data_access: true,
-            build: |_| unreachable!(),
+            build: Arc::new(|_| unreachable!()),
         }),
         facade: Arc::new(facade),
     }
@@ -58,11 +60,13 @@ async fn a_single_plane_gets_every_hook() {
         .times(1)
         .returning(|_| Ok(None));
     let router = DataPlaneRouter::new(vec![plane("only", facade)]);
-    assert!(router
-        .on_transfer_start_post(&ctx())
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        router
+            .on_transfer_start_post(&ctx())
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 /// With no data plane, or several and no profile, a hook fails without calling any.
@@ -87,10 +91,10 @@ async fn the_profile_picks_the_plane() {
     let router = DataPlaneRouter::new(vec![
         plane_for(
             "pull",
-            &[TransferProfile::HTTP_PULL],
+            TransferProfile::HTTP_PULL,
             MockDataPlaneFacadeTrait::new(),
         ),
-        plane_for("push", &[TransferProfile::HTTP_PUSH], push),
+        plane_for("push", TransferProfile::HTTP_PUSH, push),
     ]);
     let mut asking = ctx();
     asking.profile = Some(TransferProfile::HTTP_PUSH);
@@ -102,17 +106,18 @@ async fn the_profile_picks_the_plane() {
 /// DSP formats map to transfer profiles; an unknown one maps to none.
 #[test]
 fn formats_map_to_profiles() {
-    assert_eq!(
-        TransferProfile::of_format("HttpData-PULL"),
-        Some(TransferProfile::HTTP_PULL)
-    );
-    assert_eq!(
-        TransferProfile::of_format("HttpData-PUSH"),
-        Some(TransferProfile::HTTP_PUSH)
-    );
-    assert_eq!(
-        TransferProfile::of_format("KafkaData-PUSH"),
-        Some(TransferProfile::KAFKA_PUSH)
-    );
-    assert_eq!(TransferProfile::of_format("S3-PULL"), None);
+    let cases = [
+        ("HttpData-PULL", Some(TransferProfile::HTTP_PULL)),
+        ("http+pull", Some(TransferProfile::HTTP_PULL)),
+        ("example:HTTP_PULL", Some(TransferProfile::HTTP_PULL)),
+        ("HttpData-PUSH", Some(TransferProfile::HTTP_PUSH)),
+        ("http+push+finite", Some(TransferProfile::HTTP_PUSH)),
+        ("KafkaData-PUSH", Some(TransferProfile::KAFKA_PUSH)),
+        ("KafkaData-PULL", None),
+        ("S3-PULL", None),
+        ("http", None),
+    ];
+    for (format, profile) in cases {
+        assert_eq!(TransferProfile::of_format(format), profile, "{format}");
+    }
 }

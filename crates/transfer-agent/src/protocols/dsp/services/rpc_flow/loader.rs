@@ -25,12 +25,12 @@ use std::sync::Arc;
 use ymir_config::traits::CommonConfigTrait;
 
 use common::access::Caller;
+use common::dsp_common::DspActor;
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::dsp_common::paths;
-use common::dsp_common::DspActor;
 use common::rdf::{RdfMessage, RdfProtocolTrait};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use url::Url;
 use urn::Urn;
 use ymir_config::traits::HostsConfigTrait;
@@ -43,7 +43,9 @@ use ymir_oauth::Owner;
 use crate::entities::ids::TransferProcessId;
 use crate::entities::protocol::{TransferDirection, TransferRole};
 use crate::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;
-use crate::protocols::dsp::entities::context_rpc::{TransferRpcDomain, TransferRpcTyped};
+use crate::protocols::dsp::entities::context_rpc::{
+    HookFacts, TransferRpcDomain, TransferRpcTyped,
+};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
@@ -143,11 +145,13 @@ impl TransferRpcLoader {
             &typed,
             &process_id,
             &owner,
-            (
-                TransferRole::Consumer,
+            HookFacts {
+                role: TransferRole::Consumer,
                 transfer_direction,
-                body.format.as_deref().and_then(TransferProfile::of_format),
-            ),
+                profile: body.format.as_deref().and_then(TransferProfile::of_format),
+                agreement_id: body.agreement_id.clone(),
+                counter_party_id: Some(peer_id.clone()),
+            },
             false,
             sink.clone(),
         );
@@ -267,7 +271,13 @@ impl TransferRpcLoader {
                     &typed,
                     &process_id,
                     &owner,
-                    (role, transfer_direction, StoredProfile::of(&process)),
+                    HookFacts {
+                        role,
+                        transfer_direction,
+                        profile: StoredProfile::of(&process),
+                        agreement_id: Some(agreement_id.to_string()),
+                        counter_party_id: Some(peer_id.clone()),
+                    },
                     is_restart,
                     None,
                 );

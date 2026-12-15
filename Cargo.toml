@@ -4,6 +4,7 @@ members = [
     "crates/monolith",
     "crates/dataplane",
     "crates/dataplane-api",
+    "crates/dataplane-remote",
     "crates/common",
     "crates/auth",
     "crates/bff",

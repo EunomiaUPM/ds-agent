@@ -31,6 +31,7 @@ pub struct CompiledPolicy {
     pub(crate) conflict: ConflictStrategy,
     pub(crate) permissions: Vec<CompiledRule>,
     pub(crate) prohibitions: Vec<CompiledRule>,
+    pub(crate) per_access: bool,
 }
 
 /// A rule over an action key, holding when its constraint does.
@@ -72,6 +73,12 @@ impl CompiledPolicy {
 
     pub fn prohibitions(&self) -> &[CompiledRule] {
         &self.prohibitions
+    }
+
+    /// Whether part of it can only be decided at each data access (a count, the method, a ban
+    /// on reading), so whoever moves the data has to enforce it.
+    pub fn per_access(&self) -> bool {
+        self.per_access
     }
 
     /// The most uses its permissions allow (`count lt 10` is 10), to reserve against; none if

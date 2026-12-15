@@ -16,5 +16,6 @@
  */
 
 pub mod bff;
+pub mod dataflow;
 pub mod dsp;
 pub mod rpc;

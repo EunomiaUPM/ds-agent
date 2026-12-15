@@ -22,20 +22,21 @@ use std::sync::{Arc, Mutex};
 
 use common::config::services::TransferConfig;
 use common::config::services::traits::TransferConfigTrait;
-use common::facades::AuthPorts;
-use common::facades::catalog::CatalogFacadeTrait;
-use common::facades::catalog::remote::CatalogRemoteFacade;
 use common::config::types::traits::CacheConfigTrait;
+use common::facades::AuthPorts;
 use common::facades::agreement::AgreementFacadeTrait;
 use common::facades::agreement::notices::{
     AgreementNoticesTrait, NoAgreementNotices, RedisAgreementNotices,
 };
 use common::facades::agreement::remote::AgreementRemoteFacade;
+use common::facades::catalog::CatalogFacadeTrait;
+use common::facades::catalog::remote::CatalogRemoteFacade;
 use connector::{
     ConnectorInstanceDto, ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade,
 };
 use dataplane::setup::{DataplaneModule, DataplanePorts, SharedKeystoreStores};
 use dataplane::{DEFAULT_SIGNAL_CHANNEL_CAPACITY, DataplaneSignalReceiver, DataplaneSignalSender};
+use dataplane_api::entities::TransferProfile;
 use dataplane_api::extensions::DataPlanes;
 use policy_api::setup::FrozenExtensions;
 use urn::Urn;
@@ -67,6 +68,10 @@ pub struct TransferPorts {
     dataplane_module: Option<DataplaneModule>,
     /// Receiver end of the dataplane-to-control-plane signal channel, claimed once by `DspContext`.
     dataplane_signals: Arc<Mutex<Option<DataplaneSignalReceiver>>>,
+    /// Where remote data planes' callbacks go; none when every data plane is in the process.
+    dataflow_callbacks: Option<DataplaneSignalSender>,
+    /// Profiles whose data plane does not decide each data access.
+    unenforced: Vec<TransferProfile>,
 }
 
 impl TransferPorts {
@@ -83,7 +88,7 @@ impl TransferPorts {
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
         let (gated, pdp) = Self::access(root, &agreements, extensions);
         let ports = DataplanePorts::remote(config, root)
-            .with_signals(signal_tx)
+            .with_signals(signal_tx.clone())
             .with_access(gated, pdp);
         let module = DataplaneModule::compose(config, root, events, &ports).await?;
         Ok(Self {
@@ -95,6 +100,8 @@ impl TransferPorts {
             dataplane: Self::router(dataplanes, &module)?,
             dataplane_module: Some(module),
             dataplane_signals: Arc::new(Mutex::new(Some(signal_rx))),
+            dataflow_callbacks: dataplanes.has_remote().then_some(signal_tx),
+            unenforced: dataplanes.unenforced(),
         })
     }
 
@@ -117,7 +124,7 @@ impl TransferPorts {
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
         let (gated, pdp) = Self::access(root, &agreements, extensions);
         let mut ports = DataplanePorts::local(connectors.clone())
-            .with_signals(signal_tx)
+            .with_signals(signal_tx.clone())
             .with_access(gated, pdp);
         if let Some(stores) = keystore_stores {
             ports = ports.with_keystore_stores(stores);
@@ -132,6 +139,8 @@ impl TransferPorts {
             dataplane: Self::router(dataplanes, &module)?,
             dataplane_module: Some(module),
             dataplane_signals: Arc::new(Mutex::new(Some(signal_rx))),
+            dataflow_callbacks: dataplanes.has_remote().then_some(signal_tx),
+            unenforced: dataplanes.unenforced(),
         })
     }
 
@@ -181,6 +190,8 @@ impl TransferPorts {
             dataplane,
             dataplane_module: None,
             dataplane_signals: Arc::new(Mutex::new(None)),
+            dataflow_callbacks: None,
+            unenforced: Vec::new(),
         }
     }
 
@@ -192,6 +203,21 @@ impl TransferPorts {
         self
     }
 
+    /// Declares profiles whose data plane does not decide each access (tests with stubbed ports).
+    pub fn with_unenforced(mut self, profiles: Vec<TransferProfile>) -> Self {
+        self.unenforced = profiles;
+        self
+    }
+
+    /// Whether the data plane serving `profile` decides each data access; an unknown profile
+    /// only passes when all of them do.
+    pub fn enforces_access(&self, profile: Option<TransferProfile>) -> bool {
+        match profile {
+            Some(profile) => !self.unenforced.contains(&profile),
+            None => self.unenforced.is_empty(),
+        }
+    }
+
     /// Claims the dataplane signal receiver once when composing the DSP background workers.
     pub fn take_dataplane_signals(&self) -> Option<DataplaneSignalReceiver> {
         self.dataplane_signals
@@ -200,13 +226,19 @@ impl TransferPorts {
             .and_then(|mut guard| guard.take())
     }
 
+    pub fn dataflow_callbacks(&self) -> Option<DataplaneSignalSender> {
+        self.dataflow_callbacks.clone()
+    }
+
     pub fn dataplane_module(&self) -> Option<DataplaneModule> {
         self.dataplane_module.clone()
     }
 
     /// The dataplane's gate, when there is a dataplane with policies.
     pub fn gate(&self) -> Option<Arc<DataAccessGate>> {
-        self.dataplane_module.as_ref().and_then(DataplaneModule::gate)
+        self.dataplane_module
+            .as_ref()
+            .and_then(DataplaneModule::gate)
     }
 
     /// Agreement notices over the transfer's Redis, which the dataplane already needs.

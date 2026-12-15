@@ -38,7 +38,7 @@ use ymir_module_loader::workers::BackgroundWorker;
 use crate::entities::commands::EditTransferProcessCommand;
 use crate::entities::protocol::{ProtocolState, StateMetadata, TransferDirection, TransferRole};
 use crate::protocols::dsp::entities::context_common::{
-    StoredProfile, TransferContextConnectorRole, DIRECTION_PROPERTY,
+    DIRECTION_PROPERTY, StoredProfile, TransferContextConnectorRole,
 };
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcBody, TransferRpcTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
@@ -353,6 +353,16 @@ impl DataplaneSignalWorker {
             data_address: None,
             is_restart: false,
             profile: StoredProfile::of(&process),
+            agreement_id: process
+                .correlation()
+                .agreement_id
+                .as_ref()
+                .map(Urn::to_string),
+            counter_party_id: process
+                .correlation()
+                .peer_participant_id
+                .as_ref()
+                .map(|p| p.to_string()),
             reason: Some(format!("Forced local termination [code={code}]: {reason}")),
         };
         let _ = app
@@ -455,6 +465,16 @@ impl DataplaneSignalWorker {
             data_address: None,
             is_restart: false,
             profile: StoredProfile::of(&process),
+            agreement_id: process
+                .correlation()
+                .agreement_id
+                .as_ref()
+                .map(Urn::to_string),
+            counter_party_id: process
+                .correlation()
+                .peer_participant_id
+                .as_ref()
+                .map(|p| p.to_string()),
             reason: Some(reason.to_string()),
         };
         let _ = app.ports.dataplane.on_transfer_completion_pre(&hooks).await;

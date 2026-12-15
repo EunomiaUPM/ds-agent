@@ -22,6 +22,7 @@ use common::access::Access;
 use std::sync::{Arc, Mutex};
 
 use crate::protocols::dsp::http::bff::TransferBffRouter;
+use crate::protocols::dsp::http::dataflow::DataflowCallbackRouter;
 use crate::protocols::dsp::http::dsp::DspRouter;
 use crate::protocols::dsp::http::rpc::TransferRpcRouter;
 use crate::protocols::dsp::setup::context::DspContext;
@@ -63,6 +64,10 @@ impl ServiceModuleTrait for DspModule {
             .merge(TransferBffRouter::new(self.ctx.clone()).router())
             .route_layer(Access::management(self.ctx.app.oauth_validator.clone()));
         let mut routes = rpc.merge(dsp);
+        if let Some(signals) = self.ctx.app.ports.dataflow_callbacks() {
+            tracing::warn!("DPS callbacks served without caller authentication (D8)");
+            routes = routes.merge(DataflowCallbackRouter::new(signals).router());
+        }
         // The TCK trigger is a test hook without user auth: only served in TCK mode.
         if self.ctx.tck_mode() {
             routes = routes.merge(TransferRpcRouter::new(self.ctx.clone()).tck_router());

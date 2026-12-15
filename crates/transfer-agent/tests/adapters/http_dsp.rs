@@ -25,14 +25,15 @@ use axum::extract::Request;
 use axum::response::Response;
 use chrono::Utc;
 use common::dsp_common::odrl::{OdrlAgreement, OdrlPermission};
+use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use common::facades::catalog::{CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
-use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle, TemplateVecString,
 };
+use dataplane_api::entities::TransferProfile;
 use http::StatusCode;
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -227,6 +228,7 @@ fn context(
     store: &Store,
     as_peer: Option<&str>,
     permission: Vec<OdrlPermission>,
+    unenforced: &[TransferProfile],
 ) -> Arc<AppContext> {
     let mut catalog = MockCatalogFacadeTrait::new();
     catalog.expect_get_dataset().returning(|id| {
@@ -283,6 +285,7 @@ fn context(
         .expect_get_mate_by_id()
         .returning(|_, id| Err(Errors::missing_resource(id, "not a mate")));
     TestContext::new()
+        .unenforced(unenforced)
         .process_repo(repo(store))
         .processes(processes(store))
         .messages(messages())
@@ -305,8 +308,19 @@ pub(crate) fn router_under(
     as_peer: Option<&str>,
     permission: Vec<OdrlPermission>,
 ) -> Router {
+    router_over(store, as_peer, permission, &[])
+}
+
+/// Like `router_under`, over data planes that leave `unenforced` profiles undecided at access.
+pub(crate) fn router_over(
+    store: &Store,
+    as_peer: Option<&str>,
+    permission: Vec<OdrlPermission>,
+    unenforced: &[TransferProfile],
+) -> Router {
     let extensions = TestExtensions::frozen();
-    let (ctx, _) = DspContext::build(context(store, as_peer, permission), &extensions).unwrap();
+    let app = context(store, as_peer, permission, unenforced);
+    let (ctx, _) = DspContext::build(app, &extensions).unwrap();
     DspRouter::new(ctx).router()
 }
 

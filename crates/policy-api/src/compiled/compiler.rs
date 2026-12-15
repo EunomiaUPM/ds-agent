@@ -28,7 +28,7 @@ use crate::compiled::coherence::Coherence;
 
 use crate::compiled::policy::{CompiledConstraint, CompiledPolicy, CompiledRule};
 use crate::entities::codes::PolicyCodes;
-use crate::entities::{PolicyPhase, Value, ValueKinds, Vocabulary};
+use crate::entities::{ContextPart, PolicyPhase, Value, ValueKinds, Vocabulary};
 use crate::extensions::PolicyExtensions;
 use crate::odrl::{
     ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand, Vocab,
@@ -77,6 +77,7 @@ impl PolicyCompiler {
             id: policy.id.clone().unwrap_or_default(),
             kind: policy.kind,
             conflict: policy.conflict.unwrap_or(ConflictStrategy::Invalid),
+            per_access: self.per_access(&permissions, &prohibitions),
             permissions,
             prohibitions,
         };
@@ -110,6 +111,26 @@ impl PolicyCompiler {
         } else {
             Err(found)
         }
+    }
+
+    /// An operand only the data request knows, or a prohibition no transfer start sees.
+    fn per_access(&self, permissions: &[CompiledRule], prohibitions: &[CompiledRule]) -> bool {
+        let start = PolicyPhase::TransferStart.action();
+        let mut operands = Vec::new();
+        for rule in permissions.iter().chain(prohibitions) {
+            rule.constraint.left_operands(&mut operands);
+        }
+        let measured_there = operands.iter().any(|key| {
+            self.extensions.left_operands.get(key).is_some_and(|o| {
+                o.needs()
+                    .iter()
+                    .any(|n| matches!(n, ContextPart::Request | ContextPart::Usage))
+            })
+        });
+        measured_there
+            || prohibitions
+                .iter()
+                .any(|r| !self.extensions.includes(&r.action, start))
     }
 
     /// Offers and agreements are decided at the dataplane too, where no piece may call out.
@@ -316,7 +337,7 @@ impl PolicyCompiler {
     }
 
     /// Some phase that decides an action this rule covers knows every part the operand needs.
-    fn placeable(&self, action: &str, needs: &[crate::entities::ContextPart]) -> bool {
+    fn placeable(&self, action: &str, needs: &[ContextPart]) -> bool {
         PolicyPhase::ALL.into_iter().any(|phase| {
             self.extensions.includes(action, phase.action())
                 && needs.iter().all(|n| phase.provides().contains(n))

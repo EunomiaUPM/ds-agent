@@ -15898,6 +15898,7 @@ components:
       - POLICY_TARGET_NOT_ALLOWED
       - POLICY_TERM_NOT_IN_VOCABULARY
       - POLICY_REMOTE_IN_DATA_ACCESS
+      - POLICY_PHASE_UNENFORCED
       x-enum-descriptions:
         POLICY_DENIED: The decision was Deny; the reasons say which constraint did not hold.
         POLICY_UNAVAILABLE: The policies of the target could not be loaded or compiled.
@@ -15916,6 +15917,8 @@ components:
           not admit.
         POLICY_REMOTE_IN_DATA_ACCESS: A left operand measured by a gRPC service in an offer or agreement,
           which the dataplane decides without network calls.
+        POLICY_PHASE_UNENFORCED: Decided at each data access, over a data plane that does not enforce
+          it.
     PolicyCompositionPreviewDto:
       type: object
       additionalProperties: false

@@ -23,7 +23,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use common::extensions::linkme::distributed_slice;
-use common::extensions::{ExtensionContext, Finding, FindingCode, Freezer, NativeDecl, Table};
+use common::extensions::{
+    DeclTrait, ExtensionContext, Finding, FindingCode, Freezer, Modality, NativeDecl, Table,
+};
 use ymir_core::errors::Outcome;
 
 use crate::entities::TransferProfile;
@@ -32,13 +34,17 @@ use crate::hooks::DataPlaneFacadeTrait;
 /// What a data plane declares; tag its hooks impl with
 /// `#[dataplane("eunomia-native", profiles = [HTTP_PULL], enforces_data_access)]`.
 pub struct DataPlaneSpec {
-    pub profiles: &'static [TransferProfile],
+    pub profiles: Vec<TransferProfile>,
     /// Tell apart two data planes that serve one profile.
-    pub labels: &'static [&'static str],
+    pub labels: Vec<String>,
     /// Whether it enforces the `DataAccess` phase of a policy itself.
     pub enforces_data_access: bool,
-    pub build: fn(&ExtensionContext) -> Outcome<Arc<dyn DataPlaneFacadeTrait>>,
+    pub build: DataPlaneBuild,
 }
+
+/// How a data plane is built; one from the configuration captures its endpoint.
+pub type DataPlaneBuild =
+    Arc<dyn Fn(&ExtensionContext) -> Outcome<Arc<dyn DataPlaneFacadeTrait>> + Send + Sync>;
 
 pub type DataPlaneDecl = NativeDecl<DataPlaneSpec>;
 
@@ -63,12 +69,20 @@ impl DataPlanes {
 
     /// Freezes the point; two data planes on one profile with the same labels is an error.
     pub fn freeze(freezer: &mut Freezer) -> Self {
-        let table = freezer.table(Self::POINT, DATAPLANES.iter());
+        Self::freeze_with(freezer, Vec::new())
+    }
+
+    /// Like `freeze`, plus the data planes the configuration declares (DPS, gRPC).
+    pub fn freeze_with(
+        freezer: &mut Freezer,
+        configured: Vec<Box<dyn DeclTrait<DataPlaneSpec>>>,
+    ) -> Self {
+        let table = freezer.table_with(Self::POINT, DATAPLANES.iter(), configured);
         let mut by_profile: BTreeMap<(TransferProfile, Vec<&str>), &str> = BTreeMap::new();
         for entry in table.iter() {
-            let mut labels = entry.piece.labels.to_vec();
+            let mut labels: Vec<&str> = entry.piece.labels.iter().map(String::as_str).collect();
             labels.sort_unstable();
-            for profile in entry.piece.profiles {
+            for profile in &entry.piece.profiles {
                 if let Some(other) = by_profile.insert((*profile, labels.clone()), &entry.meta.key)
                 {
                     freezer.finding(Finding::error(
@@ -84,6 +98,22 @@ impl DataPlanes {
             table,
             cx: freezer.context().clone(),
         }
+    }
+
+    /// Whether any data plane lives outside the process, so its callbacks must be served.
+    pub fn has_remote(&self) -> bool {
+        self.table
+            .iter()
+            .any(|entry| entry.meta.modality != Modality::Native)
+    }
+
+    /// The profiles served by a data plane that does not decide each data access.
+    pub fn unenforced(&self) -> Vec<TransferProfile> {
+        self.table
+            .iter()
+            .filter(|entry| !entry.piece.enforces_data_access)
+            .flat_map(|entry| entry.piece.profiles.clone())
+            .collect()
     }
 
     /// Builds every data plane, handing them `service` (the native one takes its manager).

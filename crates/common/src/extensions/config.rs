@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The only extension configuration: gRPC services (block B9). Native pieces need none.
+//! Extension configuration: gRPC services (B9) and remote data planes (DP2). Native pieces need
+//! none.
 
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +24,34 @@ use serde::{Deserialize, Serialize};
 pub struct ExtensionsConfig {
     #[serde(default)]
     pub grpc: Vec<GrpcExtensionConfig>,
+    #[serde(default)]
+    pub dataplanes: Vec<DataPlaneConfig>,
+}
+
+/// A data plane outside the process, in `transfer.dataplane` next to the native one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DataPlaneConfig {
+    pub id: String,
+    pub modality: DataPlaneModality,
+    pub endpoint: String,
+    /// Short keys (`http-pull`) or Data Plane Signaling IRIs.
+    #[serde(default)]
+    pub profiles: Vec<String>,
+    #[serde(default)]
+    pub labels: Vec<String>,
+    /// Whether it enforces the `DataAccess` phase itself; a remote one is not trusted to.
+    #[serde(default)]
+    pub enforces_data_access: bool,
+    /// Base URL where it reaches our `/transfers/:id/dataflow/*` callbacks.
+    #[serde(default)]
+    pub callback: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DataPlaneModality {
+    Dps,
+    Grpc,
 }
 
 /// A gRPC service bringing left operands, asked what it measures at boot.

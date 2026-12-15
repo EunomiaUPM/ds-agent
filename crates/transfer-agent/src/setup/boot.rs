@@ -21,9 +21,10 @@ use common::config::services::TransferConfig;
 use common::extensions::{ExtensionContext, ExtensionsModule};
 use common::well_known::WellKnownModule;
 use dataplane_api::extensions::DataPlanes;
+use dataplane_remote::configured::ConfiguredDataPlanes;
 use policy_api::setup::FrozenExtensions;
-use policy_engine::remote::grpc::GrpcExtensions;
 use policy_engine::PolicyEngine;
+use policy_engine::remote::grpc::GrpcExtensions;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
 use ymir_module_loader::root_context::RootContext;
@@ -52,7 +53,10 @@ impl TransferBoot {
             config.extensions().clone(),
             remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
-            DataPlanes::freeze,
+            |freezer| {
+                let configured = ConfiguredDataPlanes::decls(&freezer.config().dataplanes);
+                DataPlanes::freeze_with(freezer, configured)
+            },
         )
     }
 }

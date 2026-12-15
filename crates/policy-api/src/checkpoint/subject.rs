@@ -27,4 +27,10 @@ pub trait PolicySubjectTrait {
 
     /// What this checkpoint already knows.
     fn context(&self, cx: &mut EvalContextBuilder);
+
+    /// Whether whoever moves the data decides each access; without it, a policy that needs
+    /// that is not permitted.
+    fn access_enforced(&self) -> bool {
+        true
+    }
 }

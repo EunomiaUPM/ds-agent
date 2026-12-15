@@ -89,7 +89,13 @@ impl TransferDspLoader {
             }
             _ => TransferContextConnectorRole::ConsumerNotHavingConnector,
         };
+        let access_enforced = role != TransferRole::Provider
+            || self
+                .ctx
+                .ports
+                .enforces_access(TransferDspDomain::profile(&typed, &process));
         Ok(TransferDspDomain {
+            access_enforced,
             typed,
             process,
             agreement,

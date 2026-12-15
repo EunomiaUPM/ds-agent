@@ -132,15 +132,15 @@ impl DataPlaneTag {
                     }),
                     build: |_| ::core::result::Result::Ok(::std::sync::Arc::new(
                         ::dataplane_api::extensions::DataPlaneSpec {
-                            profiles: &[#(::dataplane_api::entities::TransferProfile::#profiles),*],
-                            labels: &[#(#labels),*],
+                            profiles: ::std::vec![#(::dataplane_api::entities::TransferProfile::#profiles),*],
+                            labels: ::std::vec![#(::std::string::String::from(#labels)),*],
                             enforces_data_access: #enforces_data_access,
-                            build: |cx| {
+                            build: ::std::sync::Arc::new(|cx| {
                                 let _ = &cx;
                                 let piece = #make;
                                 ::core::result::Result::Ok(::std::sync::Arc::new(piece)
                                     as ::std::sync::Arc<dyn ::dataplane_api::hooks::DataPlaneFacadeTrait>)
-                            },
+                            }),
                         },
                     )),
                 };

@@ -42,6 +42,9 @@ pub struct DataplaneHookContext {
     pub is_restart: bool,
     /// The profile the transfer's format asks for; it picks the data plane.
     pub profile: Option<TransferProfile>,
+    /// The agreement the transfer invokes and the peer, for data planes that are told both.
+    pub agreement_id: Option<String>,
+    pub counter_party_id: Option<String>,
     /// Diagnostic/lifecycle reason describing why this control-plane transition ran.
     pub reason: Option<String>,
 }

@@ -114,6 +114,12 @@ where
                 return Err(Self::unavailable("the policies could not be loaded".into()));
             }
         };
+        if !facts.access_enforced() && policies.iter().any(|p| p.per_access()) {
+            return Err(Violations::one(Self::violation(
+                PolicyCodes::POLICY_PHASE_UNENFORCED,
+                "the data plane of this transfer does not enforce the policy at each access",
+            )));
+        }
         let now = Utc::now();
         let mut cx = EvalContextBuilder::new(now);
         if let Some(horizon) = self.horizon.filter(|_| phase.spans_time()) {

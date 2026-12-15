@@ -41,6 +41,7 @@ use ymir_module_loader::workers::BackgroundWorker;
 // use oauth::setup::OAuthModule;
 use common::extensions::{ExtensionContext, ExtensionsModule};
 use dataplane_api::extensions::DataPlanes;
+use dataplane_remote::configured::ConfiguredDataPlanes;
 use policy_api::setup::FrozenExtensions;
 use policy_engine::remote::grpc::GrpcExtensions;
 use policy_engine::PolicyEngine;
@@ -244,7 +245,10 @@ impl MonolithModule {
             extensions.clone(),
             remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
-            DataPlanes::freeze,
+            |freezer| {
+                let configured = ConfiguredDataPlanes::decls(&freezer.config().dataplanes);
+                DataPlanes::freeze_with(freezer, configured)
+            },
         )
     }
 

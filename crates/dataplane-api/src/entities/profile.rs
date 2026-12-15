@@ -28,17 +28,33 @@ impl TransferProfile {
     pub const HTTP_PUSH: Self = Self("http-push");
     pub const KAFKA_PUSH: Self = Self("kafka-push");
 
-    /// The profile a DSP \`format\` asks for, such as \`HttpData-PULL\` for \`http-pull\`.
+    /// IRIs of the public profile registry of Data Plane Signaling.
+    const IRI_BASE: &'static str = "https://w3id.org/dspace-sig/profile/";
+
+    /// The profile named by a short key (`http-pull`) or a Data Plane Signaling IRI.
+    pub fn of_name(name: &str) -> Option<Self> {
+        let key = name.strip_prefix(Self::IRI_BASE).unwrap_or(name);
+        [Self::HTTP_PULL, Self::HTTP_PUSH, Self::KAFKA_PUSH]
+            .into_iter()
+            .find(|p| p.0 == key)
+    }
+
+    /// The Data Plane Signaling IRI of the profile.
+    pub fn iri(&self) -> String {
+        format!("{}{}", Self::IRI_BASE, self.0)
+    }
+
+    /// The profile a DSP `format` asks for: `HttpData-PULL`, `http+pull` and `example:HTTP_PULL`
+    /// are all `http-pull`.
     pub fn of_format(format: &str) -> Option<Self> {
-        let (kind, mode) = format.rsplit_once('-')?;
-        let kind = kind.to_ascii_lowercase();
-        match (
-            mode.to_ascii_uppercase().as_str(),
-            kind.starts_with("kafka"),
-        ) {
-            ("PULL", false) if kind.starts_with("http") => Some(Self::HTTP_PULL),
-            ("PUSH", false) if kind.starts_with("http") => Some(Self::HTTP_PUSH),
-            ("PUSH", true) => Some(Self::KAFKA_PUSH),
+        let format = format.to_ascii_lowercase();
+        let parts: Vec<&str> = format.split(|c: char| !c.is_alphanumeric()).collect();
+        let is = |kind: &str| parts.iter().any(|p| p.starts_with(kind));
+        let mode = parts.iter().find(|p| matches!(**p, "pull" | "push"))?;
+        match *mode {
+            "push" if is("kafka") => Some(Self::KAFKA_PUSH),
+            "push" if is("http") => Some(Self::HTTP_PUSH),
+            "pull" if is("http") => Some(Self::HTTP_PULL),
             _ => None,
         }
     }

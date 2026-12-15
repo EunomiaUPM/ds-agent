@@ -1367,6 +1367,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "dataplane-remote"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "common",
+ "dataplane-api",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "urn",
+ "uuid",
+ "ymir-core",
+ "ymir-oauth",
+]
+
+[[package]]
 name = "decoded-char"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3253,6 +3271,7 @@ dependencies = [
  "connector",
  "dataplane",
  "dataplane-api",
+ "dataplane-remote",
  "futures-util",
  "keystore",
  "negotiation_agent",
@@ -6849,6 +6868,7 @@ dependencies = [
  "connector",
  "dataplane",
  "dataplane-api",
+ "dataplane-remote",
  "futures-util",
  "hex",
  "http",

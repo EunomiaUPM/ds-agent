@@ -243,6 +243,8 @@ pub struct TransferDspDomain {
     pub transfer_direction: TransferDirection,
     pub connector_instance: TransferContextConnectorRole,
     pub is_restart: bool,
+    /// Whether the data plane decides each access, or the consumer, which serves nothing.
+    pub access_enforced: bool,
     /// Who sent it, for the ownership rule.
     pub actor: DspActor,
 }
@@ -278,6 +280,10 @@ impl PolicySubjectTrait for TransferDspDomain {
         });
         cx.agreement(DataAccessAgreements::context_of(&self.agreement));
     }
+
+    fn access_enforced(&self) -> bool {
+        self.access_enforced
+    }
 }
 
 impl TransferDspDomain {
@@ -306,17 +312,26 @@ impl TransferDspDomain {
             data_address: self.typed.fields.data_address.clone(),
             resolved_data_address: None,
             is_restart: self.is_restart,
-            profile: match &self.process {
-                TransferContextProcessSlot::Existing(p) => StoredProfile::of(p),
-                TransferContextProcessSlot::New { .. } => self
-                    .typed
-                    .fields
-                    .format
-                    .as_deref()
-                    .and_then(TransferProfile::of_format),
-            },
+            profile: Self::profile(&self.typed, &self.process),
+            agreement_id: Some(self.agreement.odrl.id.to_string()),
+            counter_party_id: Some(self.typed.peer().participant_id.clone()),
             reason,
         })
+    }
+
+    /// The profile kept with the process, or the one a new request's format asks for.
+    pub fn profile(
+        typed: &TransferDspTyped,
+        process: &TransferContextProcessSlot,
+    ) -> Option<TransferProfile> {
+        match process {
+            TransferContextProcessSlot::Existing(p) => StoredProfile::of(p),
+            TransferContextProcessSlot::New { .. } => typed
+                .fields
+                .format
+                .as_deref()
+                .and_then(TransferProfile::of_format),
+        }
     }
 
     /// Id of the process; a new one has none until the request handler stores it.

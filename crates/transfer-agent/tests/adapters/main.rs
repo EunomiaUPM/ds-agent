@@ -22,5 +22,6 @@ mod support;
 
 mod grpc_transfer_messages;
 mod grpc_transfer_processes;
+mod http_dataflow;
 mod http_dsp;
 mod http_dsp_policy;

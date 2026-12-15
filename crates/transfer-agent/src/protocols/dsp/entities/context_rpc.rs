@@ -23,13 +23,13 @@ use axum::extract::Request;
 use dataplane_api::entities::TransferProfile;
 use std::str::FromStr;
 
+use common::dsp_common::DspActor;
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
-use common::dsp_common::DspActor;
 use common::flow::{OwnedProcess, OwnedProcessTrait};
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_data::entities::shared::participant::Model as Mates;
@@ -208,11 +208,18 @@ impl TransferRpcDomain {
                 .as_deref()
                 .and_then(TransferProfile::of_format),
         };
+        let facts = HookFacts {
+            role: self.role,
+            transfer_direction: self.transfer_direction,
+            profile,
+            agreement_id: Some(self.agreement.id.to_string()),
+            counter_party_id: Some(self.peer_id.clone()),
+        };
         Self::hook_context(
             &self.typed,
             &self.process_id,
             &self.owner,
-            (self.role, self.transfer_direction, profile),
+            facts,
             self.is_restart,
             data_address,
         )
@@ -223,11 +230,7 @@ impl TransferRpcDomain {
         typed: &TransferRpcTyped,
         process_id: &Urn,
         owner: &Owner,
-        (role, transfer_direction, profile): (
-            TransferRole,
-            TransferDirection,
-            Option<TransferProfile>,
-        ),
+        facts: HookFacts,
         is_restart: bool,
         data_address: Option<DataAddress>,
     ) -> DataplaneHookContext {
@@ -240,16 +243,27 @@ impl TransferRpcDomain {
         DataplaneHookContext {
             process_id: process_id.clone(),
             owner: owner.clone(),
-            role,
-            transfer_direction,
+            role: facts.role,
+            transfer_direction: facts.transfer_direction,
             connector_instance: TransferContextConnectorRole::ConsumerNotHavingConnector,
             resolved_data_address: data_address.clone(),
             data_address,
             is_restart,
-            profile,
+            profile: facts.profile,
+            agreement_id: facts.agreement_id,
+            counter_party_id: facts.counter_party_id,
             reason,
         }
     }
+}
+
+/// What the hooks are told about the transfer besides the message.
+pub struct HookFacts {
+    pub role: TransferRole,
+    pub transfer_direction: TransferDirection,
+    pub profile: Option<TransferProfile>,
+    pub agreement_id: Option<String>,
+    pub counter_party_id: Option<String>,
 }
 
 /// What sending produced: what was asked, the peer's answer, the process as it stands, and the

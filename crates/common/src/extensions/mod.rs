@@ -46,7 +46,7 @@ use serde_json::Value;
 use ymir_core::errors::Outcome;
 
 pub use catalogue::{Catalogue, CatalogueEntry, Package};
-pub use config::{ExtensionsConfig, GrpcExtensionConfig};
+pub use config::{DataPlaneConfig, DataPlaneModality, ExtensionsConfig, GrpcExtensionConfig};
 pub use context::ExtensionContext;
 pub use findings::{Finding, FindingCode, Severity};
 pub use freezer::Freezer;

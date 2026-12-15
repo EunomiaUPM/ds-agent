@@ -21,10 +21,13 @@
 use common::dsp_common::odrl::{
     OdrlAtomicConstraint, OdrlConstraint, OdrlPermission, OdrlRightOperand, Operator,
 };
+use dataplane_api::entities::TransferProfile;
 use http::StatusCode;
 use tower::ServiceExt;
 
-use crate::http_dsp::{REQUEST_BODY, body_json, find_by_pid, post, router_under, store};
+use crate::http_dsp::{
+    REQUEST_BODY, body_json, find_by_pid, post, router_over, router_under, store,
+};
 
 const CONSUMER_PID: &str = "urn:uuid:32541fe6-c580-409e-85a8-8a9a32fbe833";
 
@@ -97,4 +100,35 @@ async fn request_under_an_uncovered_term_is_denied() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let body = body_json(response).await;
     assert!(body.to_string().contains("POLICY_UNAVAILABLE"), "{body}");
+}
+
+/// A use count needs a data plane that decides each access; a bare `use` does not.
+#[tokio::test]
+async fn a_count_over_an_unenforcing_data_plane_is_denied() {
+    let mut counted = use_until("10");
+    if let Some(OdrlConstraint::Atomic(c)) =
+        counted[0].constraint.as_mut().and_then(|c| c.first_mut())
+    {
+        c.left_operand = "count".into();
+    }
+    let ask = |permission| {
+        router_over(
+            &store(),
+            Some("did:example:consumer"),
+            permission,
+            &[TransferProfile::HTTP_PULL],
+        )
+        .oneshot(post("/request", REQUEST_BODY, Some("tok")))
+    };
+    let denied = ask(counted).await.unwrap();
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+    let body = body_json(denied).await;
+    assert!(
+        body.to_string().contains("POLICY_PHASE_UNENFORCED"),
+        "{body}"
+    );
+
+    let mut bare = use_until("2999-01-01");
+    bare[0].constraint = None;
+    assert_eq!(ask(bare).await.unwrap().status(), StatusCode::CREATED);
 }

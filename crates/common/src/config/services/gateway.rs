@@ -36,6 +36,9 @@ pub struct GatewayConfig {
     catalog: MinKnownConfig,
     is_catalog_datahub: bool,
     ssi_auth: MinKnownConfig,
+    /// Lets discovery reach loopback and private peers; for local and QA deployments only.
+    #[serde(default)]
+    discovery_allow_private_egress: bool,
 }
 
 impl GatewayConfigTrait for GatewayConfig {
@@ -56,6 +59,9 @@ impl GatewayConfigTrait for GatewayConfig {
     }
     fn is_catalog_datahub(&self) -> bool {
         self.is_catalog_datahub
+    }
+    fn discovery_allow_private_egress(&self) -> bool {
+        self.discovery_allow_private_egress
     }
 }
 impl ConfigLoader for GatewayConfig {

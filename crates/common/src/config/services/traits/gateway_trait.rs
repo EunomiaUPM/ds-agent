@@ -28,4 +28,6 @@ pub trait GatewayConfigTrait: ConfigLoader + CommonConfigTrait {
     fn is_production(&self) -> bool;
     /// Whether the catalog is backed by a datahub.
     fn is_catalog_datahub(&self) -> bool;
+    /// Whether discovery may fetch documents from loopback, private or reserved addresses.
+    fn discovery_allow_private_egress(&self) -> bool;
 }

@@ -17,13 +17,17 @@
 
 //! Browser helpers fetching public documents of remote connectors, which CORS would block.
 
-use axum::extract::Path;
+use std::sync::Arc;
+
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use common::ssrf::SsrfSafeClient;
 use serde_json::Value;
 use ymir_core::errors::Errors;
+
+use crate::setup::context::AppContext;
 
 pub struct DiscoveryHandlers;
 
@@ -32,25 +36,29 @@ impl DiscoveryHandlers {
     const MAX_DISCOVERY_BYTES: usize = 2 * 1024 * 1024;
 
     /// The DID document a peer publishes, at the root of its host (public: no session needed).
-    pub async fn did_json(Path(url): Path<String>) -> Response {
+    pub async fn did_json(State(ctx): State<Arc<AppContext>>, Path(url): Path<String>) -> Response {
         let target = format!(
             "{}{}",
             url.trim_end_matches('/'),
             ymir_http::routes::wallet::DID_DOC
         );
-        Self::fetch_json(&target, "DID document").await
+        Self::fetch_json(&ctx.discovery_client, &target, "DID document").await
     }
 
-    pub async fn federated_catalog(Path(url): Path<String>) -> Response {
+    /// The federated catalog a peer publishes under its well-known path.
+    pub async fn federated_catalog(
+        State(ctx): State<Arc<AppContext>>,
+        Path(url): Path<String>,
+    ) -> Response {
         let target = format!(
             "{}/.well-known/federated-catalog",
             url.trim_end_matches('/')
         );
-        Self::fetch_json(&target, "federated catalog").await
+        Self::fetch_json(&ctx.discovery_client, &target, "federated catalog").await
     }
 
-    async fn fetch_json(target: &str, what: &str) -> Response {
-        match SsrfSafeClient::global()
+    async fn fetch_json(client: &SsrfSafeClient, target: &str, what: &str) -> Response {
+        match client
             .get_json_bounded::<Value>(target, None, Self::MAX_DISCOVERY_BYTES)
             .await
         {

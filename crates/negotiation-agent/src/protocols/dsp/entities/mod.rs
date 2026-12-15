@@ -23,6 +23,7 @@ pub mod context_dsp;
 pub mod context_rpc;
 pub mod message_types;
 pub mod negotiation_error;
+pub mod offer_terms;
 pub mod process;
 pub mod protocol_fields;
 pub mod rdf_extractor_dsp;

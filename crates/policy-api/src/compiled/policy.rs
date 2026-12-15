@@ -83,8 +83,8 @@ impl CompiledPolicy {
         limits.into_iter().min()
     }
 
-    /// When the permissions stop holding for an agreement signed at \`signed_at\`, from
-    /// \`dateTime\` and \`sinceAgreement\` upper bounds; none if some permission has no end.
+    /// When the permissions stop holding for an agreement signed at `signed_at`, from
+    /// `dateTime` and `sinceAgreement` upper bounds; none if some permission has no end.
     pub fn valid_until(&self, signed_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
         self.permissions
             .iter()
@@ -120,7 +120,7 @@ impl CompiledConstraint {
 
 impl CompiledConstraint {
     /// The first instant this constraint stops holding, if time bounds it.
-    fn window_end(&self, signed_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    pub(crate) fn window_end(&self, signed_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
         match self {
             Self::Atomic {
                 left_operand,

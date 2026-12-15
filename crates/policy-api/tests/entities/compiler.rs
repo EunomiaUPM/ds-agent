@@ -199,3 +199,84 @@ fn valid_until_is_open_without_time_bounds() {
     let compiled = TestPieces::compiler().compile(&policy).unwrap();
     assert_eq!(compiled.valid_until(signed), None);
 }
+
+/// Bounds on one operand that leave no value are POLICY_CONTRADICTION.
+#[test]
+fn disjoint_bounds_contradict() {
+    let policy = agreement().permit(
+        "odrl:use",
+        vec![
+            OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2027-01-01"),
+            OdrlConstraint::atomic("odrl:dateTime", "odrl:gt", "2027-06-01"),
+        ],
+    );
+    assert_eq!(codes(&policy), vec![PolicyCodes::POLICY_CONTRADICTION]);
+}
+
+/// Bounds that leave a window are coherent.
+#[test]
+fn overlapping_bounds_compile() {
+    let policy = agreement().permit(
+        "odrl:use",
+        vec![
+            OdrlConstraint::atomic("odrl:dateTime", "odrl:gt", "2027-01-01"),
+            OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2027-06-01"),
+        ],
+    );
+    assert!(codes(&policy).is_empty());
+}
+
+/// An offer whose permissions end at different times is POLICY_MULTIPLE_VALIDITY.
+#[test]
+fn an_offer_opens_one_window() {
+    let mut policy = agreement()
+        .permit(
+            "odrl:use",
+            vec![OdrlConstraint::atomic("eunomia:sinceAgreement", "odrl:lt", "P90D")],
+        )
+        .permit(
+            "odrl:use",
+            vec![OdrlConstraint::atomic("eunomia:sinceAgreement", "odrl:lt", "P180D")],
+        );
+    policy.kind = policy_api::odrl::PolicyKind::Offer;
+    assert_eq!(codes(&policy), vec![PolicyCodes::POLICY_MULTIPLE_VALIDITY]);
+}
+
+/// Too many constraints is POLICY_TOO_LARGE, before anything else is read.
+#[test]
+fn an_oversized_policy_is_refused() {
+    let many = (0..300)
+        .map(|_| OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2027-01-01"))
+        .collect();
+    let policy = agreement().permit("odrl:use", many);
+    assert_eq!(codes(&policy), vec![PolicyCodes::POLICY_TOO_LARGE]);
+}
+
+/// A duration past the connector maximum is POLICY_EXCEEDS_CONNECTOR_LIMIT.
+#[test]
+fn a_duration_past_the_maximum_is_refused() {
+    let policy = agreement().permit(
+        "odrl:use",
+        vec![OdrlConstraint::atomic("eunomia:sinceAgreement", "odrl:lt", "P2Y")],
+    );
+    let found = TestPieces::compiler()
+        .compile_within(&policy, chrono::TimeDelta::days(365))
+        .unwrap_err();
+    assert_eq!(
+        found.iter().map(|v| v.code).collect::<Vec<_>>(),
+        vec![PolicyCodes::POLICY_EXCEEDS_CONNECTOR_LIMIT]
+    );
+}
+
+/// Every code is published in the OpenAPI enum the GUI explains (A15).
+#[test]
+fn every_code_is_in_the_openapi() {
+    let spec = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../static/specs/openapi/extensions/extensions.yaml"
+    ))
+    .expect("the extensions spec");
+    for (_, name) in PolicyCodes::NAMES {
+        assert!(spec.contains(&format!("      - {name}\n")), "{name} is not in the OpenAPI");
+    }
+}

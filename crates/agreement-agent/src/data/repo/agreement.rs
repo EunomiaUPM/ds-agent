@@ -84,7 +84,7 @@ pub trait AgreementRepoTrait: Send + Sync {
         id: &Urn,
         transition: &AgreementTransition,
     ) -> Outcome<agreement::Model>;
-    /// Ends as EXPIRED up to \`limit\` ACTIVE agreements due at \`now\`, skipping rows another
+    /// Ends as EXPIRED up to `limit` ACTIVE agreements due at `now`, skipping rows another
     /// replica holds; within a transaction.
     async fn expire_due(&self, now: DateTime<Utc>, limit: u64) -> Outcome<Vec<agreement::Model>>;
     /// Returns the owner of the removed record.

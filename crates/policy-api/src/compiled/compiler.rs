@@ -20,7 +20,10 @@
 
 use std::sync::Arc;
 
+use chrono::TimeDelta;
 use common::validation::{Violation, Violations};
+
+use crate::compiled::coherence::Coherence;
 
 use crate::compiled::policy::{CompiledConstraint, CompiledPolicy, CompiledRule};
 use crate::entities::codes::PolicyCodes;
@@ -41,6 +44,10 @@ impl PolicyCompiler {
     /// The compiled policy, or every violation found.
     pub fn compile(&self, policy: &OdrlPolicy) -> Result<CompiledPolicy, Violations> {
         let mut found = Violations::new();
+        if let Some(why) = Coherence::too_large(policy) {
+            found.push(Violation::new("policy", PolicyCodes::POLICY_TOO_LARGE, why));
+            return Err(found);
+        }
         for term in &policy.unsupported {
             found.push(Self::unsupported("policy", term));
         }
@@ -56,8 +63,56 @@ impl PolicyCompiler {
             permissions,
             prohibitions,
         };
+        Self::coherent(&compiled)?;
         self.warn_conflicts(&compiled);
         Ok(compiled)
+    }
+
+    /// Compiles and also checks the connector's limit on how long an agreement holds.
+    pub fn compile_within(
+        &self,
+        policy: &OdrlPolicy,
+        max: TimeDelta,
+    ) -> Result<CompiledPolicy, Violations> {
+        let compiled = self.compile(policy)?;
+        let mut found = Violations::new();
+        for duration in Coherence::beyond(&compiled, max) {
+            found.push(Violation::new(
+                "policy",
+                PolicyCodes::POLICY_EXCEEDS_CONNECTOR_LIMIT,
+                format!(
+                    "{} days exceed the connector maximum of {} days",
+                    duration.num_days(),
+                    max.num_days()
+                ),
+            ));
+        }
+        if found.is_empty() { Ok(compiled) } else { Err(found) }
+    }
+
+    /// Rules that cannot hold and offers that open more than one window.
+    fn coherent(policy: &CompiledPolicy) -> Result<(), Violations> {
+        let mut found = Violations::new();
+        let rules = [("permission", &policy.permissions), ("prohibition", &policy.prohibitions)];
+        for (what, list) in rules {
+            for (i, rule) in list.iter().enumerate() {
+                for left in Coherence::contradictions(rule) {
+                    found.push(Violation::new(
+                        format!("{what}[{i}]"),
+                        PolicyCodes::POLICY_CONTRADICTION,
+                        format!("no value of {left} meets every constraint of this rule"),
+                    ));
+                }
+            }
+        }
+        if Coherence::windows(policy) > 1 {
+            found.push(Violation::new(
+                "permission",
+                PolicyCodes::POLICY_MULTIPLE_VALIDITY,
+                "the permissions open different validity windows: publish one offer per window",
+            ));
+        }
+        if found.is_empty() { Ok(()) } else { Err(found) }
     }
 
     fn rules(&self, rules: &[OdrlRule], what: &str, found: &mut Violations) -> Vec<CompiledRule> {

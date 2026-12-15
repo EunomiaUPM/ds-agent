@@ -87,14 +87,15 @@ impl DspContext {
         extensions: &FrozenExtensions,
         tck: Option<&TckGuard>,
     ) -> Outcome<Arc<FlowRunner<NegotiationDspFlow>>> {
+        let max = &app.config.agreement_limits().max_duration;
+        let horizon = PolicyValue::parse_duration(max)
+            .map_err(|e| ymir_core::errors::Errors::parse(format!("agreement duration {max}: {e}")))?;
         let store = OfferPolicyStore::new(
             app.ports.catalog.clone(),
             extensions.compiler.clone(),
             extensions.compiled.clone(),
+            horizon,
         );
-        let max = &app.config.agreement_limits().max_duration;
-        let horizon = PolicyValue::parse_duration(max)
-            .map_err(|e| ymir_core::errors::Errors::parse(format!("agreement duration {max}: {e}")))?;
         let stage = PolicyStage::<NegotiationDspFlow>::new(
             extensions.pdp.clone(),
             Arc::new(store),

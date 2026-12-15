@@ -408,6 +408,7 @@ export * from './patRecord';
 export * from './patRecordRole';
 export * from './peerCatalogEntry';
 export * from './peerUnauthorizedResponse';
+export * from './policyCode';
 export * from './policyCompositionPreviewDto';
 export * from './policyPart';
 export * from './policyPartInto';

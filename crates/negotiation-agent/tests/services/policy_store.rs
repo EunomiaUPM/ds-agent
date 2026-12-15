@@ -19,6 +19,8 @@
 
 use std::sync::Arc;
 
+use chrono::TimeDelta;
+
 use common::facades::catalog::{CatalogOffer, MockCatalogFacadeTrait};
 use negotiation_agent::services::policy_store::OfferPolicyStore;
 use policy_api::entities::PolicyTarget;
@@ -41,7 +43,12 @@ fn store(odrl: Value) -> OfferPolicyStore {
         })
     });
     let ext = TestExtensions::frozen();
-    OfferPolicyStore::new(Arc::new(catalog), ext.compiler.clone(), ext.compiled.clone())
+    OfferPolicyStore::new(
+        Arc::new(catalog),
+        ext.compiler.clone(),
+        ext.compiled.clone(),
+        TimeDelta::days(365),
+    )
 }
 
 fn offer() -> PolicyTarget {
@@ -75,4 +82,13 @@ async fn other_targets_are_refused() {
         .policies(&PolicyTarget::Agreement("urn:agreement:1".into()))
         .await
         .is_err());
+}
+
+/// An offer asking more than the connector lets an agreement hold is refused.
+#[tokio::test]
+async fn an_offer_beyond_the_connector_limit_is_refused() {
+    let store = store(json!({"permission": [{"action": "use", "constraint": [
+        {"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "P2Y"}
+    ]}]}));
+    assert!(store.policies(&offer()).await.is_err());
 }

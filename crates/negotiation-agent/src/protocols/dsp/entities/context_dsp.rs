@@ -230,6 +230,8 @@ pub struct NegotiationDspDomain {
     pub role: NegotiationRole,
     /// The offer published under the request's offer id, when we provide and it exists.
     pub catalog_offer: Option<CatalogOffer>,
+    /// The request names a published offer but changes its terms: a person reviews it.
+    pub counteroffer: bool,
     /// The target of the offer that opened the process; the TCK names its tests by it.
     pub opening_target: Option<String>,
     /// Most recent offer recorded in the negotiation, used to validate inbound agreements.
@@ -250,10 +252,10 @@ impl OwnedProcessTrait for NegotiationDspDomain {
 }
 
 impl PolicySubjectTrait for NegotiationDspDomain {
-    /// The published offer a new process opens on; a counteroffer on an existing process waits
-    /// for a person, not for a policy.
+    /// The published offer a new process opens on; a counteroffer, on a new process or not,
+    /// waits for a person, not for a policy.
     fn target(&self) -> Option<PolicyTarget> {
-        if self.process.existing().is_some() {
+        if self.process.existing().is_some() || self.counteroffer {
             return None;
         }
         self.catalog_offer.as_ref().map(|offer| PolicyTarget::Offer {

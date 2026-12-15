@@ -81,6 +81,16 @@ impl OperatorTrait for Lt {
 }
 
 #[derive(Default)]
+pub struct Gt;
+
+#[operator("odrl:gt", accepts = Ordered)]
+impl OperatorTrait for Gt {
+    fn compare(&self, left: &Value, right: &Value) -> Truth {
+        Truth::from(left.compare(right).map(|o| o.is_gt()))
+    }
+}
+
+#[derive(Default)]
 pub struct IsAnyOf;
 
 #[operator("odrl:isAnyOf", accepts = [Number, Text, Concept])]

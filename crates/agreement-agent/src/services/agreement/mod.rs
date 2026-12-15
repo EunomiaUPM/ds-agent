@@ -76,7 +76,7 @@ pub trait AgreementServiceTrait: Send + Sync + 'static {
         cmd: &EditAgreementDto,
     ) -> Outcome<AgreementView>;
 
-    /// Expires up to \`limit\` agreements due at \`now\`; how many.
+    /// Expires up to `limit` agreements due at `now`; how many.
     async fn expire_due(&self, now: DateTime<Utc>, limit: u64) -> Outcome<usize>;
 
     async fn delete(&self, user: &UserInfo, id: &Urn) -> Outcome<()>;

@@ -19,6 +19,7 @@
 //! read with its kind. [`PolicyCompiler`] is the only way to build one.
 
 pub mod cache;
+mod coherence;
 pub mod compiler;
 pub mod policy;
 

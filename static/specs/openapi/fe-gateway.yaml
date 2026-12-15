@@ -16095,3 +16095,34 @@ components:
           description: The entry it is about, as `point[key]`.
         message:
           type: string
+    PolicyCode:
+      type: string
+      description: |
+        Why a policy was refused when saved or compiled, or why a decision denied. A violation
+        carries the number (2000-2099) and starts its message with this name.
+      enum:
+      - POLICY_DENIED
+      - POLICY_UNAVAILABLE
+      - POLICY_UNSUPPORTED
+      - POLICY_MALFORMED
+      - POLICY_TERM_NOT_COVERED
+      - POLICY_OPERATOR_NOT_FOR_TYPE
+      - POLICY_BAD_RIGHT_OPERAND
+      - POLICY_OPERAND_NOT_PLACEABLE
+      - POLICY_TOO_LARGE
+      - POLICY_CONTRADICTION
+      - POLICY_MULTIPLE_VALIDITY
+      - POLICY_EXCEEDS_CONNECTOR_LIMIT
+      x-enum-descriptions:
+        POLICY_DENIED: The decision was Deny; the reasons say which constraint did not hold.
+        POLICY_UNAVAILABLE: The policies of the target could not be loaded or compiled.
+        POLICY_UNSUPPORTED: Outside the admitted ODRL subset (duty, refinement, xone...).
+        POLICY_MALFORMED: Not an ODRL policy that can be read.
+        POLICY_TERM_NOT_COVERED: A term this release cannot evaluate.
+        POLICY_OPERATOR_NOT_FOR_TYPE: The operator does not accept the kind of its left operand.
+        POLICY_BAD_RIGHT_OPERAND: The right operand cannot be read as the left operand's kind.
+        POLICY_OPERAND_NOT_PLACEABLE: No phase that decides the action knows the left operand.
+        POLICY_TOO_LARGE: More rules, constraints or nesting than a policy may have.
+        POLICY_CONTRADICTION: A rule whose constraints no value can meet.
+        POLICY_MULTIPLE_VALIDITY: An offer whose permissions open different validity windows.
+        POLICY_EXCEEDS_CONNECTOR_LIMIT: A duration longer than the connector lets an agreement hold.

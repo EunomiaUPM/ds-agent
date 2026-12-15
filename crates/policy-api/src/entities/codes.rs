@@ -40,8 +40,16 @@ impl PolicyCodes {
     pub const POLICY_BAD_RIGHT_OPERAND: ViolationCode = ViolationCode(2014);
     /// No phase that decides the rule's action knows the left operand.
     pub const POLICY_OPERAND_NOT_PLACEABLE: ViolationCode = ViolationCode(2015);
+    /// More rules, constraints or nesting than a policy may have.
+    pub const POLICY_TOO_LARGE: ViolationCode = ViolationCode(2016);
+    /// A rule whose constraints no value can meet, such as `count lt 3` and `count gt 5`.
+    pub const POLICY_CONTRADICTION: ViolationCode = ViolationCode(2017);
+    /// An offer whose permissions open different validity windows: one offer, one window.
+    pub const POLICY_MULTIPLE_VALIDITY: ViolationCode = ViolationCode(2018);
+    /// A duration longer than the connector lets an agreement hold.
+    pub const POLICY_EXCEEDS_CONNECTOR_LIMIT: ViolationCode = ViolationCode(2019);
 
-    const NAMES: [(ViolationCode, &'static str); 8] = [
+    pub const NAMES: [(ViolationCode, &'static str); 12] = [
         (Self::POLICY_DENIED, "POLICY_DENIED"),
         (Self::POLICY_UNAVAILABLE, "POLICY_UNAVAILABLE"),
         (Self::POLICY_UNSUPPORTED, "POLICY_UNSUPPORTED"),
@@ -55,6 +63,13 @@ impl PolicyCodes {
         (
             Self::POLICY_OPERAND_NOT_PLACEABLE,
             "POLICY_OPERAND_NOT_PLACEABLE",
+        ),
+        (Self::POLICY_TOO_LARGE, "POLICY_TOO_LARGE"),
+        (Self::POLICY_CONTRADICTION, "POLICY_CONTRADICTION"),
+        (Self::POLICY_MULTIPLE_VALIDITY, "POLICY_MULTIPLE_VALIDITY"),
+        (
+            Self::POLICY_EXCEEDS_CONNECTOR_LIMIT,
+            "POLICY_EXCEEDS_CONNECTOR_LIMIT",
         ),
     ];
 

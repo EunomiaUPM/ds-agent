@@ -18,3 +18,4 @@
 //! Negotiation-agent domain logic that lives in structs.
 
 mod filters;
+mod offer_terms;

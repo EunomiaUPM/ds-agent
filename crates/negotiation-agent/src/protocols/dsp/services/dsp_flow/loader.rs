@@ -28,6 +28,7 @@ use ymir_core::errors::{Errors, Outcome};
 use crate::protocols::dsp::entities::context_common::NegotiationProcessSlot;
 use crate::protocols::dsp::entities::context_dsp::{NegotiationDspDomain, NegotiationDspTyped};
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
+use crate::protocols::dsp::entities::offer_terms::OfferTerms;
 use crate::protocols::dsp::entities::role::NegotiationRole;
 use crate::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence;
 use crate::setup::context::AppContext;
@@ -81,11 +82,21 @@ impl NegotiationDspLoader {
             }
             _ => None,
         };
+        let counteroffer = match (&catalog_offer, typed.offer_content()) {
+            (Some(published), Some(requested)) => {
+                !OfferTerms::same(&published.odrl_offer, requested)
+            }
+            _ => false,
+        };
+        if counteroffer {
+            tracing::info!("the request changes the published offer: left for review");
+        }
         Ok(NegotiationDspDomain {
             typed,
             process,
             role,
             catalog_offer,
+            counteroffer,
             opening_target,
             last_offer,
             actor,

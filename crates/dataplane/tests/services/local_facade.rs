@@ -152,6 +152,7 @@ async fn completion_and_termination_drive_provider_pull_to_terminated() {
         data_address: None,
         resolved_data_address: None,
         is_restart: false,
+        profile: None,
         reason: None,
     };
 
@@ -194,6 +195,7 @@ async fn consumer_push_lifecycle_uses_subscribing_unsubscribing_and_terminating(
         data_address: None,
         resolved_data_address: None,
         is_restart: false,
+        profile: None,
         reason: None,
     };
 
@@ -257,6 +259,7 @@ async fn provider_push_lifecycle_symmetric_with_consumer_push() {
         data_address: None,
         resolved_data_address: None,
         is_restart: false,
+        profile: None,
         reason: None,
     };
 
@@ -305,6 +308,7 @@ async fn consumer_pull_lifecycle_configures_on_first_start_and_restarts_from_sto
         ),
         resolved_data_address: None,
         is_restart: false,
+        profile: None,
         reason: None,
     };
 
@@ -447,6 +451,7 @@ async fn provider_push_on_request_post_accepts_ok_for_kafka_connector() {
         ),
         resolved_data_address: None,
         is_restart: false,
+        profile: None,
         reason: None,
     };
 
@@ -502,6 +507,7 @@ async fn provider_push_on_request_post_accepts_address_for_http_connector() {
         ),
         resolved_data_address: None,
         is_restart: false,
+        profile: None,
         reason: None,
     };
 

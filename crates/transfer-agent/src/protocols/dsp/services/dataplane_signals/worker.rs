@@ -38,7 +38,7 @@ use ymir_module_loader::workers::BackgroundWorker;
 use crate::entities::commands::EditTransferProcessCommand;
 use crate::entities::protocol::{ProtocolState, StateMetadata, TransferDirection, TransferRole};
 use crate::protocols::dsp::entities::context_common::{
-    DIRECTION_PROPERTY, TransferContextConnectorRole,
+    StoredProfile, TransferContextConnectorRole, DIRECTION_PROPERTY,
 };
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcBody, TransferRpcTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
@@ -101,6 +101,11 @@ impl DataplaneSignalWorker {
         signal: DataplaneSignal,
         retry_delays_ms: &[u64],
     ) {
+        if let DataplaneSignal::Prepared { .. } | DataplaneSignal::Started { .. } = &signal {
+            // Only asynchronous data planes send these; what they unblock comes with them (DP2).
+            tracing::info!(process_id = %signal.transfer_process_id(), ?signal, "data plane ready");
+            return;
+        }
         Self::settle_transfer(app.clone(), runner, &signal, retry_delays_ms).await;
         // After the completion: its flow still needs the agreement to hold.
         if let DataplaneSignal::UsesExhausted { agreement_id, .. } = &signal {
@@ -195,6 +200,7 @@ impl DataplaneSignalWorker {
             DataplaneSignal::Completed { .. } | DataplaneSignal::UsesExhausted { .. } => {
                 Self::force_local_completion(&app, &persistence, &pid_str).await;
             }
+            DataplaneSignal::Prepared { .. } | DataplaneSignal::Started { .. } => {}
         }
     }
 
@@ -251,6 +257,7 @@ impl DataplaneSignalWorker {
                     ..TransferRpcBody::default()
                 },
             ),
+            DataplaneSignal::Prepared { .. } | DataplaneSignal::Started { .. } => return Ok(()),
         };
         let command = TransferRpcTyped::from_body(&message, &body).await?;
         runner
@@ -345,6 +352,7 @@ impl DataplaneSignalWorker {
             resolved_data_address: None,
             data_address: None,
             is_restart: false,
+            profile: StoredProfile::of(&process),
             reason: Some(format!("Forced local termination [code={code}]: {reason}")),
         };
         let _ = app
@@ -446,6 +454,7 @@ impl DataplaneSignalWorker {
             resolved_data_address: None,
             data_address: None,
             is_restart: false,
+            profile: StoredProfile::of(&process),
             reason: Some(reason.to_string()),
         };
         let _ = app.ports.dataplane.on_transfer_completion_pre(&hooks).await;

@@ -23,15 +23,24 @@ fn ctx() -> DataplaneHookContext {
         data_address: None,
         resolved_data_address: None,
         is_restart: false,
+        profile: None,
         reason: None,
     }
 }
 
 fn plane(id: &str, facade: MockDataPlaneFacadeTrait) -> BuiltDataPlane {
+    plane_for(id, &[TransferProfile::HTTP_PULL], facade)
+}
+
+fn plane_for(
+    id: &str,
+    profiles: &'static [TransferProfile],
+    facade: MockDataPlaneFacadeTrait,
+) -> BuiltDataPlane {
     BuiltDataPlane {
         id: id.to_string(),
         spec: Arc::new(DataPlaneSpec {
-            profiles: &[TransferProfile::HTTP_PULL],
+            profiles,
             labels: &[],
             enforces_data_access: true,
             build: |_| unreachable!(),
@@ -49,16 +58,14 @@ async fn a_single_plane_gets_every_hook() {
         .times(1)
         .returning(|_| Ok(None));
     let router = DataPlaneRouter::new(vec![plane("only", facade)]);
-    assert!(
-        router
-            .on_transfer_start_post(&ctx())
-            .await
-            .unwrap()
-            .is_none()
-    );
+    assert!(router
+        .on_transfer_start_post(&ctx())
+        .await
+        .unwrap()
+        .is_none());
 }
 
-/// With no data plane, or several and none chosen, a hook fails without calling any.
+/// With no data plane, or several and no profile, a hook fails without calling any.
 #[tokio::test]
 async fn no_plane_or_no_choice_fails() {
     let empty = DataPlaneRouter::new(vec![]);
@@ -68,4 +75,44 @@ async fn no_plane_or_no_choice_fails() {
         plane("b", MockDataPlaneFacadeTrait::new()),
     ]);
     assert!(several.on_transfer_request_pre(&ctx()).await.is_err());
+}
+
+/// With several data planes the transfer's profile picks the one that serves it.
+#[tokio::test]
+async fn the_profile_picks_the_plane() {
+    let mut push = MockDataPlaneFacadeTrait::new();
+    push.expect_on_transfer_request_post()
+        .times(1)
+        .returning(|_| Ok(None));
+    let router = DataPlaneRouter::new(vec![
+        plane_for(
+            "pull",
+            &[TransferProfile::HTTP_PULL],
+            MockDataPlaneFacadeTrait::new(),
+        ),
+        plane_for("push", &[TransferProfile::HTTP_PUSH], push),
+    ]);
+    let mut asking = ctx();
+    asking.profile = Some(TransferProfile::HTTP_PUSH);
+    router.on_transfer_request_post(&asking).await.unwrap();
+    asking.profile = Some(TransferProfile::KAFKA_PUSH);
+    assert!(router.on_transfer_request_post(&asking).await.is_err());
+}
+
+/// DSP formats map to transfer profiles; an unknown one maps to none.
+#[test]
+fn formats_map_to_profiles() {
+    assert_eq!(
+        TransferProfile::of_format("HttpData-PULL"),
+        Some(TransferProfile::HTTP_PULL)
+    );
+    assert_eq!(
+        TransferProfile::of_format("HttpData-PUSH"),
+        Some(TransferProfile::HTTP_PUSH)
+    );
+    assert_eq!(
+        TransferProfile::of_format("KafkaData-PUSH"),
+        Some(TransferProfile::KAFKA_PUSH)
+    );
+    assert_eq!(TransferProfile::of_format("S3-PULL"), None);
 }

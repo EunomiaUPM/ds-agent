@@ -26,15 +26,15 @@ use axum::extract::Request;
 use axum::routing::post;
 use axum::{Json, Router};
 use chrono::Utc;
-use common::dsp_common::DspActor;
 use common::dsp_common::odrl::OdrlAgreement;
+use common::dsp_common::DspActor;
+use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use common::facades::grants_facade::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
-use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use common::test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::{DataplaneSignal, DataplaneSignalSender};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use transfer_agent::data::repo::transfer_message::MockTransferMessageRepoTrait;
@@ -43,13 +43,13 @@ use transfer_agent::data::repo::transfer_process_identifier::MockTransferIdentif
 use transfer_agent::entities::ids::{MessageId, ParticipantId, TransferProcessId};
 use transfer_agent::entities::message_envelope::MessageEnvelope;
 use transfer_agent::entities::protocol::{
-    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolMessageType, ProtocolState,
-    StateMetadata, TransferCorrelation, TransferDirection, TransferRole,
+    ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata, TransferCorrelation,
+    TransferDirection, TransferRole, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
 };
 use transfer_agent::entities::transfer_message::Direction;
 use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::protocols::dsp::entities::context_common::{
-    DIRECTION_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
+    TransferContextConnectorRole, TransferContextProcessSlot, DIRECTION_PROPERTY,
 };
 use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspDomain, TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,
@@ -60,10 +60,10 @@ use transfer_agent::protocols::dsp::services::dataplane_signals::DataplaneSignal
 use transfer_agent::protocols::dsp::services::dsp_flow::handlers::request::RequestHandler;
 use transfer_agent::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use transfer_agent::protocols::dsp::setup::DspContext;
-use transfer_agent::services::transfer_message::MockTransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::views::TransferMessageView;
-use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
+use transfer_agent::services::transfer_message::MockTransferMessageServiceTrait;
 use transfer_agent::services::transfer_process::views::TransferProcessView;
+use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
 use urn::Urn;
 use ymir_core::errors::Errors;
 use ymir_core::types::oauth::RolePath;
@@ -316,6 +316,27 @@ async fn completed_signal_is_ignored_when_process_already_terminal() {
         &[1],
     )
     .await;
+}
+
+/// Prepared and Started from an asynchronous data plane touch neither the process nor the peer.
+#[tokio::test]
+async fn prepared_and_started_leave_the_process_alone() {
+    let ctx = TestContext::new().build();
+    let (dsp, _) = DspContext::build(ctx.clone(), &TestExtensions::frozen()).unwrap();
+
+    for signal in [
+        DataplaneSignal::Prepared {
+            transfer_process_id: sample_urn(3),
+            address: None,
+        },
+        DataplaneSignal::Started {
+            transfer_process_id: sample_urn(3),
+            address: None,
+        },
+    ] {
+        DataplaneSignalWorker::process_signal(ctx.clone(), dsp.outbound.clone(), signal, &[1])
+            .await;
+    }
 }
 
 #[tokio::test]

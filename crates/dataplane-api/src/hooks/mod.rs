@@ -24,7 +24,7 @@ use ymir_core::errors::Outcome;
 use ymir_oauth::Owner;
 
 use crate::entities::{
-    DataAddressDto, TransferContextConnectorRole, TransferDirection, TransferRole,
+    DataAddressDto, TransferContextConnectorRole, TransferDirection, TransferProfile, TransferRole,
 };
 
 /// What the dataplane hooks need about a transfer, whichever side and direction drives it.
@@ -40,6 +40,8 @@ pub struct DataplaneHookContext {
     /// The address this side handed to the peer, once a start resolved it.
     pub resolved_data_address: Option<DataAddress>,
     pub is_restart: bool,
+    /// The profile the transfer's format asks for; it picks the data plane.
+    pub profile: Option<TransferProfile>,
     /// Diagnostic/lifecycle reason describing why this control-plane transition ran.
     pub reason: Option<String>,
 }

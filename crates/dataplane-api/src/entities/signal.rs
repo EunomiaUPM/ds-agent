@@ -19,9 +19,21 @@
 
 use urn::Urn;
 
+use crate::entities::DataAddressDto;
+
 /// Lifecycle event observed on the data path or in an asynchronous driver hook.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DataplaneSignal {
+    /// A data plane that prepares asynchronously is ready; in push, where to receive.
+    Prepared {
+        transfer_process_id: Urn,
+        address: Option<DataAddressDto>,
+    },
+    /// A data plane that starts asynchronously is moving data; in pull, where to read.
+    Started {
+        transfer_process_id: Urn,
+        address: Option<DataAddressDto>,
+    },
     /// A `FINITE` transfer fulfilled its single-shot delivery and should move to `COMPLETED`.
     Completed { transfer_process_id: Urn },
     /// An active transfer suffered a permanent failure or exhausted `maxRetries` and should
@@ -41,7 +53,15 @@ pub enum DataplaneSignal {
 impl DataplaneSignal {
     pub fn transfer_process_id(&self) -> &Urn {
         match self {
-            Self::Completed {
+            Self::Prepared {
+                transfer_process_id,
+                ..
+            }
+            | Self::Started {
+                transfer_process_id,
+                ..
+            }
+            | Self::Completed {
                 transfer_process_id,
             }
             | Self::Failed {

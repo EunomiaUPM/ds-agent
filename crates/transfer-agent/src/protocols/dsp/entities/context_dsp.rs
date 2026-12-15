@@ -18,6 +18,8 @@
 //! The inbound DSP message stage by stage (raw, parsed, RDF, typed, domain), each consuming
 //! the previous one so no stage can be skipped, and what applying it produced.
 
+use crate::protocols::dsp::entities::context_common::StoredProfile;
+use dataplane_api::entities::TransferProfile;
 use std::collections::HashMap;
 
 use axum::extract::{FromRequestParts, Path, Request};
@@ -304,6 +306,15 @@ impl TransferDspDomain {
             data_address: self.typed.fields.data_address.clone(),
             resolved_data_address: None,
             is_restart: self.is_restart,
+            profile: match &self.process {
+                TransferContextProcessSlot::Existing(p) => StoredProfile::of(p),
+                TransferContextProcessSlot::New { .. } => self
+                    .typed
+                    .fields
+                    .format
+                    .as_deref()
+                    .and_then(TransferProfile::of_format),
+            },
             reason,
         })
     }

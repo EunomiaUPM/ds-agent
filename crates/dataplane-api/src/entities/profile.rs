@@ -27,6 +27,21 @@ impl TransferProfile {
     pub const HTTP_PULL: Self = Self("http-pull");
     pub const HTTP_PUSH: Self = Self("http-push");
     pub const KAFKA_PUSH: Self = Self("kafka-push");
+
+    /// The profile a DSP \`format\` asks for, such as \`HttpData-PULL\` for \`http-pull\`.
+    pub fn of_format(format: &str) -> Option<Self> {
+        let (kind, mode) = format.rsplit_once('-')?;
+        let kind = kind.to_ascii_lowercase();
+        match (
+            mode.to_ascii_uppercase().as_str(),
+            kind.starts_with("kafka"),
+        ) {
+            ("PULL", false) if kind.starts_with("http") => Some(Self::HTTP_PULL),
+            ("PUSH", false) if kind.starts_with("http") => Some(Self::HTTP_PUSH),
+            ("PUSH", true) => Some(Self::KAFKA_PUSH),
+            _ => None,
+        }
+    }
 }
 
 impl Display for TransferProfile {

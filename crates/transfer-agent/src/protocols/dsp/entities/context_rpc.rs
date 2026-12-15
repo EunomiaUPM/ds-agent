@@ -18,16 +18,18 @@
 //! An outbound transfer message stage by stage: the eunomia RPC body as sent (raw), expanded
 //! (RDF) and read (typed), then everything resolved to send it (domain), and what it produced.
 
+use crate::protocols::dsp::entities::context_common::StoredProfile;
 use axum::extract::Request;
+use dataplane_api::entities::TransferProfile;
 use std::str::FromStr;
 
-use common::dsp_common::DspActor;
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
+use common::dsp_common::DspActor;
 use common::flow::{OwnedProcess, OwnedProcessTrait};
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_data::entities::shared::participant::Model as Mates;
@@ -197,12 +199,20 @@ impl TransferRpcDomain {
 
     /// What the dataplane hooks need; `data_address` is the one this side hands the peer.
     pub fn hooks(&self, data_address: Option<DataAddress>) -> DataplaneHookContext {
+        let profile = match &self.process {
+            Some(process) => StoredProfile::of(process),
+            None => self
+                .typed
+                .body
+                .format
+                .as_deref()
+                .and_then(TransferProfile::of_format),
+        };
         Self::hook_context(
             &self.typed,
             &self.process_id,
             &self.owner,
-            self.role,
-            self.transfer_direction,
+            (self.role, self.transfer_direction, profile),
             self.is_restart,
             data_address,
         )
@@ -213,8 +223,11 @@ impl TransferRpcDomain {
         typed: &TransferRpcTyped,
         process_id: &Urn,
         owner: &Owner,
-        role: TransferRole,
-        transfer_direction: TransferDirection,
+        (role, transfer_direction, profile): (
+            TransferRole,
+            TransferDirection,
+            Option<TransferProfile>,
+        ),
         is_restart: bool,
         data_address: Option<DataAddress>,
     ) -> DataplaneHookContext {
@@ -233,6 +246,7 @@ impl TransferRpcDomain {
             resolved_data_address: data_address.clone(),
             data_address,
             is_restart,
+            profile,
             reason,
         }
     }

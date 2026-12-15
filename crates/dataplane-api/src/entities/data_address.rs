@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 
 /// Internal DTO for RPC bodies and the data-plane facades. The wire form is
 /// `common::dsp_common::data_address::DataAddress`.
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct DataAddressDto {
     pub endpoint_type: String,
@@ -31,7 +31,7 @@ pub struct DataAddressDto {
 }
 
 /// Name and value pair inside a data address.
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct EndpointPropertyDto {
     pub name: String,

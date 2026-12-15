@@ -27,11 +27,11 @@ use ymir_core::errors::{Errors, Outcome};
 use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::{ParticipantId, TransferProcessId};
 use crate::entities::protocol::{
-    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata, TransferRole,
+    ProtocolId, ProtocolState, StateMetadata, TransferRole, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
 };
 use crate::entities::transfer_message::Direction;
 use crate::protocols::dsp::entities::context_common::{
-    DIRECTION_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
+    TransferContextConnectorRole, TransferContextProcessSlot, DIRECTION_PROPERTY, FORMAT_PROPERTY,
 };
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;
@@ -140,7 +140,10 @@ impl RequestHandler {
             agreement_id: domain.agreement.odrl.id.clone(),
             peer_participant_id: ParticipantId::new(domain.typed.peer().participant_id.clone()),
             identifiers: Some(identifiers),
-            properties: Some(json!({ DIRECTION_PROPERTY: domain.transfer_direction })),
+            properties: Some(json!({
+                DIRECTION_PROPERTY: domain.transfer_direction,
+                FORMAT_PROPERTY: fields.format,
+            })),
         })
     }
 }

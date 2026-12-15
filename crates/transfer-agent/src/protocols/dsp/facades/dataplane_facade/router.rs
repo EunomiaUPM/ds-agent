@@ -35,9 +35,22 @@ impl DataPlaneRouter {
         Self { planes }
     }
 
-    /// The data plane of this transfer. Until the choice is stored with the process there must
-    /// be exactly one.
+    /// The data plane serving the transfer's profile; the frozen registry allows only one per
+    /// profile, so every pod and restart picks the same. Without a profile, the only one.
     fn plane(&self, ctx: &DataplaneHookContext) -> Outcome<&Arc<dyn DataPlaneFacadeTrait>> {
+        if let Some(profile) = ctx.profile {
+            return self
+                .planes
+                .iter()
+                .find(|p| p.spec.profiles.contains(&profile))
+                .map(|p| &p.facade)
+                .ok_or_else(|| {
+                    Errors::crazy(format!(
+                        "no data plane serves {profile} for transfer {}",
+                        ctx.process_id
+                    ))
+                });
+        }
         match self.planes.as_slice() {
             [only] => Ok(&only.facade),
             [] => Err(Errors::crazy(format!(
@@ -45,7 +58,7 @@ impl DataPlaneRouter {
                 ctx.process_id
             ))),
             _ => Err(Errors::crazy(format!(
-                "several data planes and none chosen for transfer {}",
+                "several data planes and no profile for transfer {}",
                 ctx.process_id
             ))),
         }

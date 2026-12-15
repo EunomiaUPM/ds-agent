@@ -18,17 +18,19 @@
 //! The outbound flow's load step: the process, peer, agreement and target of a message, and
 //! the DSP message itself, built in JSON-LD and read back through RDF.
 
+use crate::protocols::dsp::entities::context_common::StoredProfile;
+use dataplane_api::entities::TransferProfile;
 use std::str::FromStr;
 use std::sync::Arc;
 use ymir_config::traits::CommonConfigTrait;
 
 use common::access::Caller;
-use common::dsp_common::DspActor;
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::dsp_common::paths;
+use common::dsp_common::DspActor;
 use common::rdf::{RdfMessage, RdfProtocolTrait};
-use serde_json::{Map, Value, json};
+use serde_json::{json, Map, Value};
 use url::Url;
 use urn::Urn;
 use ymir_config::traits::HostsConfigTrait;
@@ -141,8 +143,11 @@ impl TransferRpcLoader {
             &typed,
             &process_id,
             &owner,
-            TransferRole::Consumer,
-            transfer_direction,
+            (
+                TransferRole::Consumer,
+                transfer_direction,
+                body.format.as_deref().and_then(TransferProfile::of_format),
+            ),
             false,
             sink.clone(),
         );
@@ -262,8 +267,7 @@ impl TransferRpcLoader {
                     &typed,
                     &process_id,
                     &owner,
-                    role,
-                    transfer_direction,
+                    (role, transfer_direction, StoredProfile::of(&process)),
                     is_restart,
                     None,
                 );

@@ -22,7 +22,7 @@ use common::dsp_common::persistence::{DspPersistenceTrait, RecordedMessage};
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use url::Url;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -32,10 +32,10 @@ use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::{ParticipantId, TransferProcessId};
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{
-    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata, TransferRole,
+    ProtocolId, ProtocolState, StateMetadata, TransferRole, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
 };
 use crate::entities::transfer_message::Direction;
-use crate::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;
+use crate::protocols::dsp::entities::context_common::{DIRECTION_PROPERTY, FORMAT_PROPERTY};
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcDomain, TransferRpcOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::entities::state_change::TransferMessageRecord;
@@ -121,7 +121,10 @@ impl RequestHandler {
                 (CONSUMER_PID_KEY.to_string(), consumer_pid),
                 (PROVIDER_PID_KEY.to_string(), provider_pid),
             ])),
-            properties: Some(json!({ DIRECTION_PROPERTY: domain.transfer_direction })),
+            properties: Some(json!({
+                DIRECTION_PROPERTY: domain.transfer_direction,
+                FORMAT_PROPERTY: body.format,
+            })),
         })
     }
 }

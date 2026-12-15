@@ -36,6 +36,7 @@ use urn::Urn;
 use ymir_core::errors::Errors;
 
 use crate::protocols::dsp::entities::catalog_error::CatalogErrorDto;
+use crate::protocols::dsp::entities::dsp_flow::CatalogDspInput;
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspCatalog;
 use crate::protocols::dsp::setup::context::DspContext;
@@ -83,15 +84,9 @@ impl DspRouter {
             Ok(message) => message,
             Err(e) => return Self::failure(e),
         };
-        match state
-            .ctx
-            .catalog
-            .catalog(&peer.participant_id, &message.fields)
+        state
+            .run(&peer, CatalogDspInput::Catalog(message.fields))
             .await
-        {
-            Ok(catalog) => (StatusCode::OK, Json(catalog)).into_response(),
-            Err(e) => Self::failure(e),
-        }
     }
 
     async fn handle_dataset_request(
@@ -105,9 +100,17 @@ impl DspRouter {
                 vec![format!("{id} is not a dataset id")],
             );
         };
-        match state.ctx.catalog.dataset(&peer.participant_id, &id).await {
-            Ok(dataset) => (StatusCode::OK, Json(dataset)).into_response(),
-            Err(e) => Self::failure(e),
+        state.run(&peer, CatalogDspInput::Dataset(id)).await
+    }
+
+    /// Governance never explains itself to a peer: what it denies does not exist (404).
+    async fn run(&self, peer: &VerifiedPeer, input: CatalogDspInput) -> Response {
+        match self.ctx.flow.run(peer, input).await {
+            Ok(answer) => (StatusCode::OK, Json(answer)).into_response(),
+            Err(FlowError::Denied(_)) => {
+                Self::catalog_error(StatusCode::NOT_FOUND, vec!["dataset not found".into()])
+            }
+            Err(error) => Self::rejected(error),
         }
     }
 
@@ -122,7 +125,10 @@ impl DspRouter {
 
     /// A failure as a `CatalogError`: an unknown dataset is a 404, internals stay hidden.
     fn failure(error: Errors) -> Response {
-        let error = FlowError::from(error);
+        Self::rejected(FlowError::from(error))
+    }
+
+    fn rejected(error: FlowError) -> Response {
         let status =
             StatusCode::from_u16(error.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
         Self::catalog_error(status, error.reasons())

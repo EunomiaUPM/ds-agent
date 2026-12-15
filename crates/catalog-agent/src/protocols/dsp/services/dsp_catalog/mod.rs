@@ -15,23 +15,23 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Answering peers: what the connector publishes, the same for every peer; owners and
-//! visibility only rule inside (DSP 6.2).
+//! Answering peers: what the connector publishes, less what governance hides from each peer
+//! (DSP 6.2).
 
 pub mod service;
+
+use std::collections::HashSet;
 
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 
-use crate::protocols::dsp::entities::protocol_fields::CatalogProtocolFields;
-
-/// The provider side of the catalog protocol; `peer` is the participant asking, for the logs.
+/// The provider side of the catalog protocol; `hidden` is what governance hides from the peer.
 #[mockall::automock]
 #[async_trait::async_trait]
 pub trait DspCatalogServiceTrait: Send + Sync {
     /// The main catalog with every published catalog, dataset and offer (DSP 6.2.1).
-    async fn catalog(&self, peer: &str, request: &CatalogProtocolFields) -> Outcome<Value>;
+    async fn catalog(&self, hidden: &HashSet<String>) -> Outcome<Value>;
     /// One published dataset, with its offers and distributions (DSP 6.2.2).
-    async fn dataset(&self, peer: &str, id: &Urn) -> Outcome<Value>;
+    async fn dataset(&self, id: &Urn, hidden: &HashSet<String>) -> Outcome<Value>;
 }

@@ -37,6 +37,8 @@ pub enum ContextPart {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PeerContext {
     pub id: String,
+    /// The data space it asks from; none until auth or DSP carries it (T6).
+    pub dataspace: Option<String>,
 }
 
 /// The agreement being exercised.

@@ -37,6 +37,7 @@ use crate::grpc::policy_templates::PolicyTemplateGrpc;
 use crate::grpc::resources::CatalogResourceGrpc;
 use crate::http::catalog_exchange::CatalogExchangeRouter;
 use crate::http::dataset_offerings::DatasetOfferingRouter;
+use crate::http::governance::GovernanceRouter;
 use crate::http::odrl_policies::OdrlOfferEntityRouter;
 use crate::http::peer_catalogs::PeerCatalogRouter;
 use crate::http::policy_templates::PolicyTemplateEntityRouter;
@@ -113,6 +114,10 @@ impl ServiceModuleTrait for CatalogAdminModule {
             .nest(
                 routes::schemas::PREFIX,
                 SchemaRouter::new(ctx.clone()).router(),
+            )
+            .nest(
+                routes::governance::PREFIX,
+                GovernanceRouter::new(ctx.clone()).router(),
             )
             .route_layer(Access::management(ctx.oauth_validator.clone()))
             // Merged after the auth layer: schema URLs are dereferenced by anyone.

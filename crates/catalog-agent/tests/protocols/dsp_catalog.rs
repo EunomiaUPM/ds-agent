@@ -16,12 +16,13 @@
  */
 
 //! DspCatalogService over mocked closures and cache: projections served and cached once for
-//! every peer.
+//! every peer that governance hides the same resources from.
+
+use std::collections::HashSet;
 
 use catalog_agent::cache::MockCatalogCacheTrait;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::resource_set::ResourceSet;
-use catalog_agent::protocols::dsp::entities::protocol_fields::CatalogProtocolFields;
 use catalog_agent::protocols::dsp::services::dsp_catalog::service::DspCatalogService;
 use catalog_agent::protocols::dsp::services::dsp_catalog::DspCatalogServiceTrait;
 use catalog_agent::services::closure::MockClosureServiceTrait;
@@ -57,7 +58,7 @@ async fn catalog_is_projected_and_cached() {
     let ctx = TestContext::new().closures(closures()).cache(cache).build();
 
     let catalog = DspCatalogService::new(ctx)
-        .catalog("peer", &CatalogProtocolFields::default())
+        .catalog(&HashSet::new())
         .await
         .unwrap();
 
@@ -75,7 +76,7 @@ async fn cached_catalog_is_served_without_loading() {
     let ctx = TestContext::new().cache(cache).build();
 
     let catalog = DspCatalogService::new(ctx)
-        .catalog("peer", &CatalogProtocolFields::default())
+        .catalog(&HashSet::new())
         .await
         .unwrap();
 
@@ -87,14 +88,13 @@ async fn cached_catalog_is_served_without_loading() {
 async fn dataset_request_answers_datasets_only() {
     let ctx = TestContext::new().closures(closures()).build();
     let service = DspCatalogService::new(ctx);
-    let peer = "peer";
 
     let dataset = service
-        .dataset(peer, &urn(ResourceKind::Dataset, 3))
+        .dataset(&urn(ResourceKind::Dataset, 3), &HashSet::new())
         .await
         .unwrap();
     let not_one = service
-        .dataset(peer, &urn(ResourceKind::DataService, 2))
+        .dataset(&urn(ResourceKind::DataService, 2), &HashSet::new())
         .await
         .unwrap_err();
 
@@ -115,14 +115,10 @@ async fn drafts_are_not_offered_to_peers() {
         Ok(set.get(id.as_ref()).cloned().map(|root| (root, set)))
     });
     let service = DspCatalogService::new(TestContext::new().closures(closures).build());
-    let peer = "peer";
 
-    let catalog = service
-        .catalog(peer, &CatalogProtocolFields::default())
-        .await
-        .unwrap();
+    let catalog = service.catalog(&HashSet::new()).await.unwrap();
     let missing = service
-        .dataset(peer, &urn(ResourceKind::Dataset, 3))
+        .dataset(&urn(ResourceKind::Dataset, 3), &HashSet::new())
         .await
         .unwrap_err();
 
@@ -147,9 +143,27 @@ async fn dataset_with_draft_parent_catalog_returns_404_via_closure_resource() {
     let service = DspCatalogService::new(TestContext::new().closures(closures).build());
 
     let missing = service
-        .dataset("peer", &urn(ResourceKind::Dataset, 6))
+        .dataset(&urn(ResourceKind::Dataset, 6), &HashSet::new())
         .await
         .unwrap_err();
 
     assert_eq!(missing.info().status_code.as_u16(), 404);
+}
+
+/// What governance hides leaves the catalog with what hangs from it, and is cached apart.
+#[tokio::test]
+async fn hidden_resources_leave_the_catalog() {
+    let mut cache = MockCatalogCacheTrait::new();
+    cache
+        .expect_get_versioned_projection()
+        .withf(|_, _, reader| reader.starts_with("hidden:"))
+        .returning(|_, _, _| (4, None));
+    cache.expect_put_projection().return_const(());
+    let ctx = TestContext::new().closures(closures()).cache(cache).build();
+    let hidden = HashSet::from([id(ResourceKind::Dataset, 3)]);
+
+    let catalog = DspCatalogService::new(ctx).catalog(&hidden).await.unwrap();
+
+    assert_eq!(catalog["@type"], "Catalog");
+    assert!(!catalog.to_string().contains(&id(ResourceKind::Dataset, 3)));
 }

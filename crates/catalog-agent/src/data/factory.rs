@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use common::db::Executor;
 
+use crate::data::repo::governance::GovernanceRepoTrait;
 use crate::data::repo::odrl_offer::OdrlOfferRepoTrait;
 use crate::data::repo::policy_template::PolicyTemplateRepoTrait;
 use crate::data::repo::resource::ResourceRepoTrait;
@@ -31,5 +32,6 @@ pub trait DataFactory: Send + Sync {
     fn odrl_offer_repo(&self) -> Arc<dyn OdrlOfferRepoTrait>;
     fn policy_template_repo(&self) -> Arc<dyn PolicyTemplateRepoTrait>;
     fn schema_repo(&self) -> Arc<dyn SchemaRepoTrait>;
+    fn governance_repo(&self) -> Arc<dyn GovernanceRepoTrait>;
     fn scoped(&self, exec: &Executor) -> Arc<dyn DataFactory>;
 }

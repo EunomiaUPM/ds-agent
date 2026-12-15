@@ -246,7 +246,8 @@
           "POLICY_TOO_LARGE",
           "POLICY_CONTRADICTION",
           "POLICY_MULTIPLE_VALIDITY",
-          "POLICY_EXCEEDS_CONNECTOR_LIMIT"
+          "POLICY_EXCEEDS_CONNECTOR_LIMIT",
+          "POLICY_TARGET_NOT_ALLOWED"
         ],
         "x-enum-descriptions": {
           "POLICY_DENIED": "The decision was Deny; the reasons say which constraint did not hold.",
@@ -260,7 +261,8 @@
           "POLICY_TOO_LARGE": "More rules, constraints or nesting than a policy may have.",
           "POLICY_CONTRADICTION": "A rule whose constraints no value can meet.",
           "POLICY_MULTIPLE_VALIDITY": "An offer whose permissions open different validity windows.",
-          "POLICY_EXCEEDS_CONNECTOR_LIMIT": "A duration longer than the connector lets an agreement hold."
+          "POLICY_EXCEEDS_CONNECTOR_LIMIT": "A duration longer than the connector lets an agreement hold.",
+          "POLICY_TARGET_NOT_ALLOWED": "A policy over something it may not govern, such as an offer on a catalog."
         }
       }
     }

@@ -19,32 +19,64 @@
 
 use std::sync::Arc;
 
+use common::flow::{AutocommitUnitOfWorkFactory, FlowRunner};
 use common::well_known::rpc::rpc::WellKnownRPCService;
+use policy_api::checkpoint::PolicyStage;
+use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::facades::well_known_rpc_facade::well_known_rpc_facade::WellKnownRPCFacadeForDSProtocol;
 use crate::protocols::dsp::services::dsp_catalog::service::DspCatalogService;
 use crate::protocols::dsp::services::dsp_catalog::DspCatalogServiceTrait;
+use crate::protocols::dsp::services::dsp_flow::service::CatalogDspFlow;
 use crate::protocols::dsp::services::rpc_catalog::service::RpcCatalogService;
 use crate::protocols::dsp::services::rpc_catalog::RpcCatalogServiceTrait;
+use crate::services::governance::store::GovernancePolicyStore;
 use crate::setup::context::AppContext;
 
 pub struct DspContext {
     pub app: Arc<AppContext>,
     /// Answering peers.
     pub catalog: Arc<dyn DspCatalogServiceTrait>,
+    /// The inbound protocol, through its checkpoints.
+    pub flow: FlowRunner<CatalogDspFlow>,
     /// Asking peers for a user.
     pub rpc: Arc<dyn RpcCatalogServiceTrait>,
 }
 
 impl DspContext {
-    pub fn build(app: Arc<AppContext>) -> Arc<Self> {
+    pub fn build(app: Arc<AppContext>) -> Outcome<Arc<Self>> {
         let well_known = Arc::new(WellKnownRPCFacadeForDSProtocol::new(Arc::new(
             WellKnownRPCService::new(app.ports.auth.mates.clone()),
         )));
-        Arc::new(Self {
-            catalog: Arc::new(DspCatalogService::new(app.clone())),
-            rpc: Arc::new(RpcCatalogService::new(app.clone(), well_known)),
+        let catalog = Arc::new(DspCatalogService::new(app.clone()));
+        let rpc = Arc::new(RpcCatalogService::new(app.clone(), well_known));
+        Self::with(app, catalog, rpc)
+    }
+
+    /// The plane over the given sides; the inbound flow runs through the frozen checkpoints.
+    pub fn with(
+        app: Arc<AppContext>,
+        catalog: Arc<dyn DspCatalogServiceTrait>,
+        rpc: Arc<dyn RpcCatalogServiceTrait>,
+    ) -> Outcome<Arc<Self>> {
+        let checkpoints = &app.policy.checkpoints;
+        let stage = PolicyStage::<CatalogDspFlow>::new(
+            app.policy.pdp.clone(),
+            Arc::new(GovernancePolicyStore::new(app.clone())),
+            checkpoints,
+        )?;
+        let flow = FlowRunner::from_checkpoints(
+            Arc::new(CatalogDspFlow::new(app.clone(), catalog.clone())),
+            Arc::new(AutocommitUnitOfWorkFactory),
+            checkpoints,
+        )?
+        .policy(Arc::new(stage))
+        .build();
+        Ok(Arc::new(Self {
             app,
-        })
+            catalog,
+            rpc,
+            flow,
+        }))
     }
 }

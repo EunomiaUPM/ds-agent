@@ -165,6 +165,10 @@
       "description": "JSON Schemas hosted for `conformsTo`, versioned and immutable"
     },
     {
+      "name": "Governance",
+      "description": "Who may discover a resource; never published in DSP"
+    },
+    {
       "name": "Peer Catalogs",
       "description": "Catalogs of peers, cached from DSP catalog requests"
     },
@@ -11619,6 +11623,112 @@
         ]
       }
     },
+    "/api/v1/catalog-agent/governance/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/StringPathId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Governance"
+        ],
+        "operationId": "getGovernancePolicy",
+        "summary": "The governance policy of a resource",
+        "description": "Who may discover the resource and what hangs from it. Never published in DSP.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernancePolicy"
+                }
+              }
+            },
+            "description": "Policy"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Governance"
+        ],
+        "operationId": "putGovernancePolicy",
+        "summary": "Create or replace the governance policy of a resource",
+        "description": "The body holds the ODRL rules (`permission`, `prohibition`); they are read as a `Set`\nover the resource, with action `eunomia:discover`. A policy that does not compile is a\n400 whose reasons start with its `PolicyCode`.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernancePolicy"
+                }
+              }
+            },
+            "description": "Stored"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Governance"
+        ],
+        "operationId": "deleteGovernancePolicy",
+        "summary": "Remove the governance policy; the resource is open again",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/catalog-agent/schemas/{id}/versions": {
       "parameters": [
         {
@@ -21834,6 +21944,33 @@
           }
         ]
       },
+      "GovernancePolicy": {
+        "type": "object",
+        "required": [
+          "resourceId",
+          "content",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "resourceId": {
+            "type": "string"
+          },
+          "content": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The ODRL rules as written."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "GrantKind": {
         "type": "string",
         "enum": [
@@ -25114,7 +25251,8 @@
           "POLICY_TOO_LARGE",
           "POLICY_CONTRADICTION",
           "POLICY_MULTIPLE_VALIDITY",
-          "POLICY_EXCEEDS_CONNECTOR_LIMIT"
+          "POLICY_EXCEEDS_CONNECTOR_LIMIT",
+          "POLICY_TARGET_NOT_ALLOWED"
         ],
         "x-enum-descriptions": {
           "POLICY_DENIED": "The decision was Deny; the reasons say which constraint did not hold.",
@@ -25128,7 +25266,8 @@
           "POLICY_TOO_LARGE": "More rules, constraints or nesting than a policy may have.",
           "POLICY_CONTRADICTION": "A rule whose constraints no value can meet.",
           "POLICY_MULTIPLE_VALIDITY": "An offer whose permissions open different validity windows.",
-          "POLICY_EXCEEDS_CONNECTOR_LIMIT": "A duration longer than the connector lets an agreement hold."
+          "POLICY_EXCEEDS_CONNECTOR_LIMIT": "A duration longer than the connector lets an agreement hold.",
+          "POLICY_TARGET_NOT_ALLOWED": "A policy over something it may not govern, such as an offer on a catalog."
         }
       },
       "PolicyCompositionPreviewDto": {

@@ -82,6 +82,10 @@
       "description": "JSON Schemas hosted for `conformsTo`, versioned and immutable"
     },
     {
+      "name": "Governance",
+      "description": "Who may discover a resource; never published in DSP"
+    },
+    {
       "name": "Peer Catalogs",
       "description": "Catalogs of peers, cached from DSP catalog requests"
     }
@@ -5217,6 +5221,97 @@
         }
       }
     },
+    "/api/v1/catalog-agent/governance/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/StringPathId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Governance"
+        ],
+        "operationId": "getGovernancePolicy",
+        "summary": "The governance policy of a resource",
+        "description": "Who may discover the resource and what hangs from it. Never published in DSP.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernancePolicy"
+                }
+              }
+            },
+            "description": "Policy"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Governance"
+        ],
+        "operationId": "putGovernancePolicy",
+        "summary": "Create or replace the governance policy of a resource",
+        "description": "The body holds the ODRL rules (`permission`, `prohibition`); they are read as a `Set`\nover the resource, with action `eunomia:discover`. A policy that does not compile is a\n400 whose reasons start with its `PolicyCode`.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernancePolicy"
+                }
+              }
+            },
+            "description": "Stored"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Governance"
+        ],
+        "operationId": "deleteGovernancePolicy",
+        "summary": "Remove the governance policy; the resource is open again",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
     "/api/v1/catalog-agent/schemas/{id}/versions": {
       "parameters": [
         {
@@ -5851,6 +5946,33 @@
       }
     },
     "schemas": {
+      "GovernancePolicy": {
+        "type": "object",
+        "required": [
+          "resourceId",
+          "content",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "resourceId": {
+            "type": "string"
+          },
+          "content": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The ODRL rules as written."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AgentDocument": {
         "type": "object",
         "description": "A `Agent` (`foaf:Agent`) in the eunomia catalog context. Any other property is kept as sent, under its full or compact IRI.",

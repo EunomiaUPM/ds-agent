@@ -100,12 +100,12 @@ fn until_2027() -> OdrlPolicy {
     )
 }
 
-/// The core freezes `use`, `read`, the two left operands and ten operators.
+/// The core freezes `use`, `read`, four left operands and ten operators.
 #[test]
 fn core_pieces_are_linked() {
     let fx = Fixture::new();
     assert_eq!(fx.extensions.operators.len(), 10);
-    assert_eq!(fx.extensions.left_operands.len(), 2);
+    assert_eq!(fx.extensions.left_operands.len(), 4);
     assert!(fx.extensions.includes("odrl:use", "odrl:read"));
     assert!(!fx.extensions.includes("odrl:read", "odrl:use"));
 }
@@ -318,10 +318,18 @@ async fn a_later_window_is_pending_while_negotiating() {
     let fx = Fixture::new();
     let from_june = fx.compile(agreement().permit(
         "odrl:use",
-        vec![OdrlConstraint::atomic("odrl:dateTime", "odrl:gt", "2027-06-01")],
+        vec![OdrlConstraint::atomic(
+            "odrl:dateTime",
+            "odrl:gt",
+            "2027-06-01",
+        )],
     ));
     let d = fx
-        .decide_over(vec![from_june], "2026-12-14T00:00:00Z", "2027-12-14T00:00:00Z")
+        .decide_over(
+            vec![from_june],
+            "2026-12-14T00:00:00Z",
+            "2027-12-14T00:00:00Z",
+        )
         .await;
     assert!(d.is_permit());
 }
@@ -331,7 +339,11 @@ async fn a_later_window_is_pending_while_negotiating() {
 async fn a_closed_window_denies_while_negotiating() {
     let fx = Fixture::new();
     let d = fx
-        .decide_over(vec![fx.compile(until_2027())], "2027-02-01T00:00:00Z", "2028-02-01T00:00:00Z")
+        .decide_over(
+            vec![fx.compile(until_2027())],
+            "2027-02-01T00:00:00Z",
+            "2028-02-01T00:00:00Z",
+        )
         .await;
     assert!(!d.is_permit());
 }
@@ -341,7 +353,11 @@ async fn a_closed_window_denies_while_negotiating() {
 async fn a_window_covering_the_span_holds() {
     let fx = Fixture::new();
     let d = fx
-        .decide_over(vec![fx.compile(until_2027())], "2026-01-01T00:00:00Z", "2026-06-01T00:00:00Z")
+        .decide_over(
+            vec![fx.compile(until_2027())],
+            "2026-01-01T00:00:00Z",
+            "2026-06-01T00:00:00Z",
+        )
         .await;
     assert!(d.is_permit());
     assert!(d.pending.is_empty());

@@ -24,6 +24,7 @@ pub mod dataset_offering;
 pub mod errors;
 pub mod filters;
 pub mod findings;
+pub mod governance;
 pub mod graph;
 pub mod import_plan;
 pub mod jsonld;

@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The catalog schema, written from scratch: resources, their links, templates, offers and
-//! hosted data schemas.
+//! The catalog schema, written from scratch: resources, their links, templates, offers, hosted
+//! data schemas and governance policies.
 
 use sea_orm_migration::prelude::*;
 
@@ -25,6 +25,7 @@ pub mod m20261026_000002_catalog_resource_links;
 pub mod m20261026_000003_catalog_policy_templates;
 pub mod m20261026_000004_catalog_offers;
 pub mod m20261026_000005_catalog_schemas;
+pub mod m20261026_000006_catalog_governance;
 
 /// The catalog migrations, in creation order.
 pub struct CatalogMigrations;
@@ -37,6 +38,7 @@ impl CatalogMigrations {
             Box::new(m20261026_000003_catalog_policy_templates::Migration),
             Box::new(m20261026_000004_catalog_offers::Migration),
             Box::new(m20261026_000005_catalog_schemas::Migration),
+            Box::new(m20261026_000006_catalog_governance::Migration),
         ]
     }
 }

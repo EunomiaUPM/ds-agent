@@ -27,6 +27,7 @@ mod catalog_import;
 mod closure;
 mod dataset_offerings;
 mod doctor;
+mod governance;
 mod main_catalog;
 mod odrl_policies;
 mod policy_composition;

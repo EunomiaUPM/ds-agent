@@ -17,6 +17,7 @@
 
 //! Repository ports, typed with domain entities: no `sea_orm` type crosses this boundary.
 
+pub mod governance;
 pub mod odrl_offer;
 pub mod policy_template;
 pub mod resource;

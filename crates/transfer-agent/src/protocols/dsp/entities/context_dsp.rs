@@ -272,6 +272,7 @@ impl PolicySubjectTrait for TransferDspDomain {
     fn context(&self, cx: &mut EvalContextBuilder) {
         cx.peer(PeerContext {
             id: self.typed.peer().participant_id.clone(),
+            dataspace: None,
         });
         cx.agreement(DataAccessAgreements::context_of(&self.agreement));
     }

@@ -17,6 +17,7 @@
 
 //! SeaORM table entities and their mapping to the domain.
 
+pub mod governance;
 pub mod odrl_offer;
 pub mod offer_ref;
 pub mod policy_template;

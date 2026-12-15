@@ -19,6 +19,7 @@ export * from './extensions/extensions';
 export * from './gaia/gaia';
 export * from './gate-keeper/gate-keeper';
 export * from './gateway/gateway';
+export * from './governance/governance';
 export * from './keystore-config/keystore-config';
 export * from './keystore-parameters/keystore-parameters';
 export * from './keystore-secrets/keystore-secrets';

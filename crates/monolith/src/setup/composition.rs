@@ -147,9 +147,14 @@ impl MonolithModule {
         let transfer_guard = Arc::new(connector::LateBoundTransferGuard::new());
         let catalog_ports =
             CatalogPorts::local(auth_ports.clone()).with_transfer_guard(transfer_guard.clone());
-        let catalog =
-            CatalogAgentModule::compose(config.catalog()?, root, sink.clone(), &catalog_ports)
-                .await?;
+        let catalog = CatalogAgentModule::compose(
+            config.catalog()?,
+            root,
+            sink.clone(),
+            &catalog_ports,
+            &extensions,
+        )
+        .await?;
         let negotiation_ports =
             NegotiationPorts::local(auth_ports.clone(), catalog.catalog_facade());
         let negotiation = NegotiationAgentModule::compose(

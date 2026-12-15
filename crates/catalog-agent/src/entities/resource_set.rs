@@ -115,6 +115,43 @@ impl ResourceSet {
         kept
     }
 
+    /// The set without `hidden` and whatever hangs from them: a catalog takes its datasets, a
+    /// dataset its distributions and the records about it.
+    pub fn without(&self, hidden: &HashSet<String>) -> ResourceSet {
+        if hidden.is_empty() {
+            return self.clone();
+        }
+        let mut gone = hidden.clone();
+        for resource in self.iter() {
+            if resource
+                .catalog_id()
+                .is_some_and(|c| hidden.contains(&c.to_string()))
+            {
+                gone.insert(resource.id().to_string());
+            }
+        }
+        let hangs_from_gone = |r: &CatalogResource| {
+            r.dataset_id()
+                .is_some_and(|d| gone.contains(&d.to_string()))
+                || (r.kind() == ResourceKind::CatalogRecord
+                    && r.description()
+                        .iris(Vocab::FOAF_PRIMARY_TOPIC)
+                        .iter()
+                        .any(|topic| gone.contains(*topic)))
+        };
+        let mut kept = ResourceSet::new();
+        for resource in self.iter() {
+            let id = resource.id().to_string();
+            if gone.contains(&id) || hangs_from_gone(resource) {
+                continue;
+            }
+            kept.insert_offers(self.offers_of(&id).iter().cloned());
+            kept.insert(resource.clone());
+        }
+        kept.parents = self.parents.clone();
+        kept
+    }
+
     /// What the profiles share from `root`: `None` when it is a draft or hangs from one.
     pub fn shared_from(&self, root: &CatalogResource) -> Option<ResourceSet> {
         let hidden_parent = self.parent_of(root).is_some_and(CatalogResource::is_draft);

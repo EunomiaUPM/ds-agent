@@ -681,6 +681,8 @@ dependencies = [
  "log",
  "mockall",
  "oxrdf",
+ "policy-api",
+ "policy-engine",
  "prost",
  "prost-types",
  "redis",

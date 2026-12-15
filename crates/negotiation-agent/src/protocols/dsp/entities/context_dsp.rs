@@ -258,15 +258,18 @@ impl PolicySubjectTrait for NegotiationDspDomain {
         if self.process.existing().is_some() || self.counteroffer {
             return None;
         }
-        self.catalog_offer.as_ref().map(|offer| PolicyTarget::Offer {
-            offer: offer.id.clone(),
-            dataset: offer.entity.clone(),
-        })
+        self.catalog_offer
+            .as_ref()
+            .map(|offer| PolicyTarget::Offer {
+                offer: offer.id.clone(),
+                dataset: offer.entity.clone(),
+            })
     }
 
     fn context(&self, cx: &mut EvalContextBuilder) {
         cx.peer(PeerContext {
             id: self.typed.peer().participant_id.clone(),
+            dataspace: None,
         });
     }
 }

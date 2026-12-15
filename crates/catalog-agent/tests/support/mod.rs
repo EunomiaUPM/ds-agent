@@ -20,4 +20,5 @@
 
 pub mod builders;
 pub mod context;
+pub mod extensions;
 pub mod fixtures;

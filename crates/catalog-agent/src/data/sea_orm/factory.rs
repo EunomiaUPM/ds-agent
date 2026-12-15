@@ -23,10 +23,12 @@ use common::db::Executor;
 use sea_orm::DatabaseConnection;
 
 use crate::data::factory::DataFactory;
+use crate::data::repo::governance::GovernanceRepoTrait;
 use crate::data::repo::odrl_offer::OdrlOfferRepoTrait;
 use crate::data::repo::policy_template::PolicyTemplateRepoTrait;
 use crate::data::repo::resource::ResourceRepoTrait;
 use crate::data::repo::schema::SchemaRepoTrait;
+use crate::data::sea_orm::repos::governance::SeaOrmGovernanceRepo;
 use crate::data::sea_orm::repos::odrl_offer::SeaOrmOdrlOfferRepo;
 use crate::data::sea_orm::repos::policy_template::SeaOrmPolicyTemplateRepo;
 use crate::data::sea_orm::repos::resource::SeaOrmResourceRepo;
@@ -38,6 +40,7 @@ pub struct SeaOrmDataFactory {
     offers: Arc<dyn OdrlOfferRepoTrait>,
     templates: Arc<dyn PolicyTemplateRepoTrait>,
     schemas: Arc<dyn SchemaRepoTrait>,
+    governance: Arc<dyn GovernanceRepoTrait>,
 }
 
 impl SeaOrmDataFactory {
@@ -50,7 +53,8 @@ impl SeaOrmDataFactory {
             resources: Arc::new(SeaOrmResourceRepo::new(exec.clone())),
             offers: Arc::new(SeaOrmOdrlOfferRepo::new(exec.clone())),
             templates: Arc::new(SeaOrmPolicyTemplateRepo::new(exec.clone())),
-            schemas: Arc::new(SeaOrmSchemaRepo::new(exec)),
+            schemas: Arc::new(SeaOrmSchemaRepo::new(exec.clone())),
+            governance: Arc::new(SeaOrmGovernanceRepo::new(exec)),
         }
     }
 }
@@ -70,6 +74,10 @@ impl DataFactory for SeaOrmDataFactory {
 
     fn schema_repo(&self) -> Arc<dyn SchemaRepoTrait> {
         self.schemas.clone()
+    }
+
+    fn governance_repo(&self) -> Arc<dyn GovernanceRepoTrait> {
+        self.governance.clone()
     }
 
     fn scoped(&self, exec: &Executor) -> Arc<dyn DataFactory> {

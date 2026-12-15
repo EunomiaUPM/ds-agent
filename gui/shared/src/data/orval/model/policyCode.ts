@@ -45,4 +45,6 @@ export const PolicyCode = {
   POLICY_MULTIPLE_VALIDITY: 'POLICY_MULTIPLE_VALIDITY',
   /** A duration longer than the connector lets an agreement hold. */
   POLICY_EXCEEDS_CONNECTOR_LIMIT: 'POLICY_EXCEEDS_CONNECTOR_LIMIT',
+  /** A policy over something it may not govern, such as an offer on a catalog. */
+  POLICY_TARGET_NOT_ALLOWED: 'POLICY_TARGET_NOT_ALLOWED',
 } as const;

@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The DSP catalog routes behind the peer doors (Access::catalog), over a mocked provider service, grants and mates.
+//! The DSP catalog routes behind the peer doors (Access::catalog), through the catalog flow, over
+//! a mocked provider service, resources, grants and mates.
 
 use std::sync::Arc;
 
@@ -23,6 +24,10 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::Router;
+use catalog_agent::data::repo::governance::MockGovernanceRepoTrait;
+use catalog_agent::data::repo::resource::MockResourceRepoTrait;
+use catalog_agent::entities::governance::GovernancePolicy;
+use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::protocols::dsp::http::dsp::DspRouter;
 use catalog_agent::protocols::dsp::services::dsp_catalog::MockDspCatalogServiceTrait;
 use catalog_agent::protocols::dsp::services::rpc_catalog::MockRpcCatalogServiceTrait;
@@ -35,12 +40,20 @@ use ymir_core::errors::Errors;
 use ymir_core::types::oauth::RolePath;
 use ymir_core::types::participants::Visibility;
 
+use crate::support::builders::{catalog, dataset, id, main_catalog};
 use crate::support::context::TestContext;
 
 const DATASET: &str = "urn:dataset:9f8c7a2e-0000-0000-0000-000000000001";
 
 /// A router whose peer is always verified, whose catalog is fixed and whose datasets are unknown.
 fn router() -> Router {
+    let mut resources = MockResourceRepoTrait::new();
+    resources.expect_get_by_id().returning(|_, _| Ok(None));
+    router_over(resources, None)
+}
+
+/// The same router over given resources and, if any, one governance policy.
+fn router_over(resources: MockResourceRepoTrait, governance: Option<GovernancePolicy>) -> Router {
     let mut grants = MockGrantsFacadeTrait::new();
     grants.expect_verify_token().returning(|_| {
         Ok(VerifiedPeer {
@@ -53,23 +66,41 @@ fn router() -> Router {
     mates
         .expect_get_mate_by_id()
         .returning(|_, id| Err(Errors::missing_resource(id, "not a mate")));
-    let app = TestContext::new().grants(grants).mates(mates).build();
+    let mut repo = MockGovernanceRepoTrait::new();
+    let all = governance.clone().into_iter().collect::<Vec<_>>();
+    repo.expect_all().returning(move || Ok(all.clone()));
+    let chain = governance.into_iter().collect::<Vec<_>>();
+    repo.expect_of_resources()
+        .returning(move |_| Ok(chain.clone()));
+    let app = TestContext::new()
+        .grants(grants)
+        .mates(mates)
+        .resource_repo(resources)
+        .governance_repo(repo)
+        .build();
     let mut catalog = MockDspCatalogServiceTrait::new();
     catalog
         .expect_catalog()
-        .returning(|_, _| Ok(json!({"@type": "Catalog"})));
-    catalog
-        .expect_dataset()
-        .returning(|_, _| Err(Errors::missing_resource(DATASET, "dataset not found")));
-    let ctx = Arc::new(DspContext {
+        .returning(|_| Ok(json!({"@type": "Catalog"})));
+    let ctx = DspContext::with(
         app,
-        catalog: Arc::new(catalog),
-        rpc: Arc::new(MockRpcCatalogServiceTrait::new()),
-    });
+        Arc::new(catalog),
+        Arc::new(MockRpcCatalogServiceTrait::new()),
+    )
+    .unwrap();
     DspRouter::new(ctx).router()
 }
 
 async fn send(method: &str, path: &str, body: Option<Value>) -> (StatusCode, Value) {
+    send_to(router(), method, path, body).await
+}
+
+async fn send_to(
+    router: Router,
+    method: &str,
+    path: &str,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
     let request = Request::builder()
         .method(method)
         .uri(path)
@@ -80,7 +111,7 @@ async fn send(method: &str, path: &str, body: Option<Value>) -> (StatusCode, Val
                 .unwrap_or_else(Body::empty),
         )
         .unwrap();
-    let response = router().oneshot(request).await.unwrap();
+    let response = router.oneshot(request).await.unwrap();
     let status = response.status();
     let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
         .await
@@ -129,4 +160,41 @@ async fn malformed_dataset_id_is_a_400_catalog_error() {
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["@type"], "CatalogError");
+}
+
+/// A dataset whose governance does not let the peer discover it is a bare 404: no reason
+/// says a policy exists.
+#[tokio::test]
+async fn a_governed_dataset_is_hidden_as_a_404() {
+    let mut resources = MockResourceRepoTrait::new();
+    resources.expect_get_by_id().returning(|_, urn| {
+        Ok(Some(if urn.to_string() == id(ResourceKind::Dataset, 3) {
+            dataset(3, 1)
+        } else {
+            catalog(1)
+        }))
+    });
+    resources
+        .expect_get_main()
+        .returning(|_| Ok(Some(main_catalog(0))));
+    let lab_only = GovernancePolicy {
+        resource_id: id(ResourceKind::Dataset, 3),
+        content: json!({"permission": [{"action": "eunomia:discover", "constraint": [
+            {"leftOperand": "eunomia:participant", "operator": "eq", "rightOperand": "did:web:lab"}
+        ]}]}),
+        version: 1,
+        updated_at: chrono::Utc::now(),
+    };
+    let router = router_over(resources, Some(lab_only));
+
+    let (status, body) = send_to(
+        router,
+        "GET",
+        &format!("/datasets/{}", id(ResourceKind::Dataset, 3)),
+        None,
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(!body.to_string().contains("POLICY"));
 }

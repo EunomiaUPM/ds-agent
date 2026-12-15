@@ -17,6 +17,7 @@
 
 //! SeaORM implementations of the repository ports.
 
+pub mod governance;
 pub mod odrl_offer;
 pub mod policy_template;
 pub mod resource;

@@ -27,6 +27,7 @@ use common::facades::catalog::CatalogFacadeTrait;
 use common::public_refs::PublicResolverTrait;
 use connector::{ConnectorInstanceFacadeTrait, ConnectorModule, ConnectorPorts};
 use events::EventSinkTrait;
+use policy_api::setup::FrozenExtensions;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
@@ -45,7 +46,7 @@ use crate::profiles::dsp::DspProfileModule;
 use crate::profiles::ProfileModules;
 use crate::protocols::dsp::setup::DspModule;
 use crate::setup::admin_module::CatalogAdminModule;
-use crate::setup::context::AppContext;
+use crate::setup::context::{AppContext, CatalogPolicy};
 use crate::setup::ports::CatalogPorts;
 use crate::setup::seeders::{MainCatalogProvisioner, PolicyTemplateLoader, RegistrySync};
 use crate::SERVICE_NAME;
@@ -65,9 +66,11 @@ impl CatalogAgentModule {
         root: &RootContext,
         events: std::sync::Arc<dyn EventSinkTrait>,
         ports: &CatalogPorts,
+        extensions: &FrozenExtensions,
     ) -> Outcome<Self> {
         let cache = CatalogCacheFactory::from_config(config).await?;
-        let ctx = AppContext::build(config, root, cache, events.clone(), ports.clone());
+        let policy = CatalogPolicy::of(extensions);
+        let ctx = AppContext::build(config, root, cache, events.clone(), ports.clone(), policy);
         let catalog_facade: Arc<dyn CatalogFacadeTrait> =
             Arc::new(CatalogLocalFacade::new(ctx.clone()));
         let mut connector_ports = ConnectorPorts::local(catalog_facade.clone());
@@ -82,7 +85,7 @@ impl CatalogAgentModule {
             .register(Dcat3ProfileModule::default())
             .register(DcatApProfileModule::default());
         let modules = ModuleGroup::new(SERVICE_NAME)
-            .register(DspModule::new(ctx.clone()))
+            .register(DspModule::new(ctx.clone())?)
             .register(CatalogAdminModule::new(ctx.clone()))
             .register(profiles)
             .register(connector);

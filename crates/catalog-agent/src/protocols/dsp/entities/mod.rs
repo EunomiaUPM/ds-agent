@@ -18,6 +18,7 @@
 //! Messages of the DSP catalog protocol (DSP 6) and of the catalog RPC, read through RDF.
 
 pub mod catalog_error;
+pub mod dsp_flow;
 pub mod message_types;
 pub mod protocol_fields;
 pub mod rdf_extractor_dsp;

@@ -15,10 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Core left operands: the current instant and the time elapsed since the agreement.
+//! Core left operands: the current instant, the time elapsed since the agreement, and who asks.
 
 use chrono::{DateTime, TimeDelta, Utc};
-use policy_api::entities::EvalContext;
+use policy_api::entities::{Concept, EvalContext};
 use policy_api::extensions::LeftOperandTrait;
 use policy_api::left_operand;
 use ymir_core::errors::{Errors, Outcome};
@@ -50,5 +50,35 @@ impl LeftOperandTrait for SinceAgreement {
             .signed_at
             .ok_or_else(|| Errors::crazy("the agreement has no signing instant"))?;
         Ok(cx.now() - signed)
+    }
+}
+
+/// The participant asking, by its identifier (a DID).
+#[derive(Default)]
+pub struct ParticipantOperand;
+
+#[left_operand("eunomia:participant", needs = [Peer])]
+impl LeftOperandTrait for ParticipantOperand {
+    type Value = Concept;
+
+    async fn value(&self, cx: &EvalContext) -> Outcome<Concept> {
+        Ok(Concept(cx.peer()?.id.clone()))
+    }
+}
+
+/// The data space the request comes from; unknown until the grant or the message carries it.
+#[derive(Default)]
+pub struct DataspaceOperand;
+
+#[left_operand("eunomia:dataspace", needs = [Peer])]
+impl LeftOperandTrait for DataspaceOperand {
+    type Value = Concept;
+
+    async fn value(&self, cx: &EvalContext) -> Outcome<Concept> {
+        cx.peer()?
+            .dataspace
+            .clone()
+            .map(Concept)
+            .ok_or_else(|| Errors::crazy("the request does not say its data space"))
     }
 }

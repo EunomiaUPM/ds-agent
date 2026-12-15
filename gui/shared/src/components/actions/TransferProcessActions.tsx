@@ -155,7 +155,7 @@ export const TransferProcessActions: FC<{
               process={process}
             />
           ))}
-          {showNoFurtherActions() && <NoFurtherActions />}
+          {showNoFurtherActions() && !tiny && <NoFurtherActions />}
         </div>
       </div>
     </>

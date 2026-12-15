@@ -129,7 +129,7 @@ export const ContractNegotiationBusinessActions = ({
               process={process}
             />
           ))}
-          {isTerminalState() && !showGoToAgreement() && <NoFurtherActions />}
+          {isTerminalState() && !showGoToAgreement() && !tiny && <NoFurtherActions />}
           {showGoToAgreement() && (
             <Button asChild variant="link" size={tiny ? "xs" : undefined} className="gap-1.5">
               <Link to="/agreements/$agreementId" params={{ agreementId: agreementId! }}>

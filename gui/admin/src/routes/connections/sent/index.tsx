@@ -1,7 +1,10 @@
+import { firstPage, pageCache, prepareList } from "@/navigation";
+import { RecordFilters } from "shared/src/components/RecordFilters";
+import { recordParams } from "shared/src/lib/recordFilters";
 import { ArrowRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { WizardEndDialog } from "@eunomia/ui";
-import { DataTable } from "@eunomia/ui";
+import { QueryTable } from "shared/src/components/QueryTable";
 import { PageSection } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
@@ -41,26 +44,40 @@ export interface SentGrant {
 import { useTableQueryParams } from "@eunomia/ui";
 
 export const Route = createFileRoute("/connections/sent/")({
+  loader: ({ context: { queryClient }, location }) => {
+    if (location.searchStr) return;
+    return prepareList(queryClient, ["peer-connection-sent"], () =>
+      customInstance("/peer-connection/request/all", { method: "GET", params: firstPage }),
+    );
+  },
   component: SentConnectionsPage,
 });
 
 function SentConnectionsPage() {
   const {
     params: queryParams,
-    apiParams,
+    apiParams: raw,
     onQueryChange,
   } = useTableQueryParams({
     defaultLimit: 10,
     defaultSort: "created_at_desc",
   });
+  const apiParams = recordParams("sent", raw);
 
-  const { data: response, isFetching } = useQuery({
+  const {
+    data: response,
+    isFetching,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["peer-connection-sent", apiParams],
     queryFn: () =>
       customInstance<{ status: number; data: any }>("/peer-connection/request/all", {
         method: "GET",
         params: apiParams,
       }),
+    staleTime: pageCache.staleTime,
     placeholderData: keepPreviousData,
   });
 
@@ -95,16 +112,22 @@ function SentConnectionsPage() {
           </Link>
         }
       >
-        <DataTable
+        <QueryTable<SentGrant>
           className="text-sm text-text"
-          data={response?.data}
-          serverSide={true}
+          data={response?.status === 200 ? response.data : undefined}
+          serverSide
+          toolbarActions={
+            <RecordFilters kind="sent" params={queryParams} onQueryChange={onQueryChange} />
+          }
+          pending={isPending}
+          failed={isError || (!isPending && response?.status !== 200)}
+          retry={refetch}
           loading={isFetching}
           queryParams={queryParams}
           onQueryChange={onQueryChange}
           keyExtractor={(r) => r.id}
           emptyMessage="No outgoing connections yet"
-          searchPlaceholder="Filter connections by peer, ID, or status..."
+          searchPlaceholder="Search by peer or ID"
           filters={[
             {
               id: "status",
@@ -122,50 +145,19 @@ function SentConnectionsPage() {
             {
               header: "Provider",
               accessorKey: "participant_nick",
-              cell: (r) => r.participant_nick || "-",
-            },
-            {
-              header: "Request ID",
-              accessorKey: "id",
-              cell: (r) => <Badge variant="info">{formatUrn(r.id)}</Badge>,
-            },
-            {
-              header: "Created by",
-              accessorKey: "username",
-              cell: (r) => r.username || (r as SentGrant).user_id || "-",
-            },
-            {
-              header: "Role",
-              accessorKey: "role",
-              cell: (r) => <Badge variant="code">{r.role || "-"}</Badge>,
-            },
-            {
-              header: "Visibility",
-              accessorKey: "visibility",
-              cell: (r) => <Badge variant="info">{r.visibility || "-"}</Badge>,
-            },
-            {
-              header: "Auto",
-              accessorKey: "auto",
               cell: (r) =>
-                r.auto ? (
-                  <Badge variant="default" className="text-xs">
-                    ON
-                  </Badge>
+                r.participant_id ? (
+                  <Link
+                    className="hover:underline"
+                    to="/participants/$participantId"
+                    params={{ participantId: r.participant_id }}
+                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                  >
+                    {r.participant_nick || formatUrn(r.participant_id)}
+                  </Link>
                 ) : (
-                  <Badge variant="info" className="text-xs">
-                    OFF
-                  </Badge>
+                  r.participant_nick || "—"
                 ),
-            },
-            {
-              header: "Origin",
-              accessorKey: "requested",
-              cell: (r) => (
-                <Badge variant="info" className="text-xs">
-                  {r.requested === false ? "Response" : "Request"}
-                </Badge>
-              ),
             },
             {
               header: "Status",
@@ -177,10 +169,38 @@ function SentConnectionsPage() {
               ),
             },
             {
+              header: "Visibility",
+              accessorKey: "visibility",
+              cell: (r) => <Badge variant="info">{r.visibility || "-"}</Badge>,
+            },
+            {
               header: "Created at",
               accessorKey: "created_at",
               sortKey: "created_at",
               cell: (r) => (r.created_at ? <FormatDate date={r.created_at} /> : "-"),
+            },
+            {
+              header: "Request ID",
+              accessorKey: "id",
+              cell: (r) => <Badge variant="info">{formatUrn(r.id)}</Badge>,
+            },
+            {
+              header: "Context",
+              cell: (r) => (
+                <details className="text-xs">
+                  <summary className="cursor-pointer">Request info</summary>
+                  <dl className="mt-2 grid grid-cols-2 gap-1">
+                    <dt>Created by</dt>
+                    <dd>{r.username || r.user_id || "—"}</dd>
+                    <dt>Role</dt>
+                    <dd>{r.role || "—"}</dd>
+                    <dt>Auto</dt>
+                    <dd>{r.auto ? "On" : "Off"}</dd>
+                    <dt>Origin</dt>
+                    <dd>{r.requested === false ? "Response" : "Request"}</dd>
+                  </dl>
+                </details>
+              ),
             },
             {
               header: "Details",

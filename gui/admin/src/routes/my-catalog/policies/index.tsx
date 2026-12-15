@@ -1,3 +1,6 @@
+import { pageCache, preparePage } from "@/navigation";
+import { getGetAllPolicyTemplatesQueryOptions } from "shared/src/data/orval/policy-templates/policy-templates";
+import { QueryPanel } from "shared/src/components/QueryTable";
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Library, Plus } from "lucide-react";
@@ -24,6 +27,13 @@ import type {
 } from "shared/src/data/orval/model";
 
 export const Route = createFileRoute("/my-catalog/policies/")({
+  loader: ({ context: { queryClient } }) =>
+    preparePage(
+      queryClient.prefetchQuery({
+        ...getGetAllPolicyTemplatesQueryOptions({ limit: 100 }),
+        ...pageCache,
+      }),
+    ),
   component: PolicyLibraryPage,
 });
 
@@ -41,11 +51,14 @@ function PolicyLibraryPage() {
   const [kind, setKind] = useState<KindFilter>("all");
   const [point, setPoint] = useState<ControlPoint | "any">("any");
   const [search, setSearch] = useState("");
-  const { data, isLoading } = useGetAllPolicyTemplates({
-    limit: 100,
-    kind: kind === "all" ? undefined : kind,
-    control_point: point === "any" ? undefined : point,
-  });
+  const { data, isPending, refetch } = useGetAllPolicyTemplates(
+    {
+      limit: 100,
+      kind: kind === "all" ? undefined : kind,
+      control_point: point === "any" ? undefined : point,
+    },
+    { query: { staleTime: pageCache.staleTime } },
+  );
   const groups = useMemo(() => {
     const items = data?.status === 200 ? (data.data as PaginatedPolicyTemplateDto).items : [];
     const q = search.trim().toLowerCase();
@@ -60,7 +73,7 @@ function PolicyLibraryPage() {
       <PageHeader
         eyebrow="My catalog"
         title="Policy library"
-        description="Reusable ODRL pieces: constraints, rules and whole policies that reference each other. Compose your offers from them."
+        description="Combine constraints and rules into reusable ODRL policies for your offers."
         actions={
           <Button asChild>
             <Link to="/my-catalog/policies/new">
@@ -95,72 +108,86 @@ function PolicyLibraryPage() {
         />
       </div>
 
-      {!isLoading && groups.length === 0 && !filtered ? (
-        <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
-          <Library className="mx-auto h-10 w-10 text-muted-foreground" />
-          <p className="mt-3 text-sm font-medium">No templates yet</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            The connector seeds a library at start-up from its policy templates folder; you can add
-            your own pieces too.
-          </p>
-        </div>
-      ) : (
-        <DataTable<TemplateGroup>
-          data={groups}
-          keyExtractor={(g) => g.id}
-          hideToolbar
-          emptyMessage="No template matches."
-          onRowClick={(g) =>
-            navigate({ to: "/my-catalog/policies/$templateId", params: { templateId: g.id } })
-          }
-          columns={[
-            {
-              header: "Template",
-              cell: (g) => (
-                <span className="flex flex-col">
-                  <span className="font-medium">{PolicyTemplateApi.title(g.latest)}</span>
-                  {g.latest.description && (
-                    <span className="text-xs text-muted-foreground">
-                      {PolicyTemplateApi.text(g.latest.description)}
-                    </span>
-                  )}
-                </span>
-              ),
-            },
-            {
-              header: "Kind",
-              cell: (g) => <Badge variant="outline">{g.latest.kind ?? "policy"}</Badge>,
-            },
-            {
-              header: "Applies at",
-              cell: (g) => <ControlPointChips points={g.latest.controlPoints} />,
-            },
-            {
-              header: "Latest",
-              cell: (g) => (
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs">
-                  <span>v{g.latest.version}</span>
-                  {g.versions.length > 1 && (
-                    <span className="text-muted-foreground">({g.versions.length})</span>
-                  )}
-                </span>
-              ),
-            },
-            {
-              header: "Pieces used",
-              cell: (g) => (
-                <span className="text-sm text-foreground-300">
-                  {PolicyTemplateApi.references(g.latest.content).length || "—"}
-                </span>
-              ),
-            },
-            {
-              header: "Updated",
-              cell: (g) => <FormatDate date={g.latest.date} />,
-            },
-          ]}
-        />
-      )}
+      <QueryPanel pending={isPending} failed={data?.status !== 200} retry={refetch}>
+        {groups.length === 0 && !filtered ? (
+          <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
+            <Library className="mx-auto h-10 w-10 text-muted-foreground" />
+            <p className="mt-3 text-sm font-medium">No templates yet</p>
+            <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+              The connector seeds a library at start-up from its policy templates folder; you can
+              add your own pieces too.
+            </p>
+          </div>
+        ) : (
+          <DataTable<TemplateGroup>
+            data={groups}
+            keyExtractor={(g) => g.id}
+            hideToolbar
+            emptyMessage="No template matches."
+            onRowClick={(g) =>
+              navigate({ to: "/my-catalog/policies/$templateId", params: { templateId: g.id } })
+            }
+            columns={[
+              {
+                header: "Template",
+                cell: (g) => (
+                  <span className="flex flex-col">
+                    <span className="font-medium">{PolicyTemplateApi.title(g.latest)}</span>
+                    {g.latest.description && (
+                      <span className="text-xs text-muted-foreground">
+                        {PolicyTemplateApi.text(g.latest.description)}
+                      </span>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                header: "Kind",
+                cell: (g) => (
+                  <Badge
+                    variant={
+                      g.latest.kind === "rule"
+                        ? "info"
+                        : g.latest.kind === "constraint"
+                          ? "outline"
+                          : "secondary"
+                    }
+                  >
+                    {g.latest.kind ?? "policy"}
+                  </Badge>
+                ),
+              },
+              {
+                header: "Applies at",
+                cell: (g) => <ControlPointChips points={g.latest.controlPoints} />,
+              },
+              {
+                header: "Latest",
+                cell: (g) => (
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs">
+                    <span>v{g.latest.version}</span>
+                    {g.versions.length > 1 && (
+                      <span className="text-muted-foreground">({g.versions.length})</span>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                header: "Pieces used",
+                cell: (g) => (
+                  <span className="text-sm text-foreground-300">
+                    {PolicyTemplateApi.references(g.latest.content).length || "—"}
+                  </span>
+                ),
+              },
+              {
+                header: "Updated",
+                cell: (g) => <FormatDate date={g.latest.date} />,
+              },
+            ]}
+          />
+        )}
+      </QueryPanel>
     </PageLayout>
   );
 }

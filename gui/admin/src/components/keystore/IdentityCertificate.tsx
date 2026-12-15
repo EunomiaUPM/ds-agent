@@ -204,16 +204,19 @@ export const TestCertificateBanner = () => {
   };
 
   return (
-    <div className="w-full flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm">
+    <div className="w-full flex flex-wrap items-center gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-sm">
       <AlertTriangle className="h-4 w-4 text-amber-600" />
       <span className="flex-1 min-w-48">
-        This agent runs on the <b>test certificate</b>. Keep it, or load yours.
+        <strong className="font-semibold">Test certificate in use</strong>
+        <span className="ml-3 text-muted-foreground">
+          Install your own certificate before production.
+        </span>
       </span>
       <Button size="sm" variant="outline" onClick={keep}>
-        Keep it
+        Keep test certificate
       </Button>
-      <Button size="sm" onClick={() => setOpen(true)}>
-        Load yours
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        Load certificate
       </Button>
       <CertificateUploadDialog open={open} onClose={() => setOpen(false)} onDone={setInfo} />
     </div>

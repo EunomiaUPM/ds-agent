@@ -1,3 +1,6 @@
+import { HttpError } from "shared/src/data/orval-mutator";
+import { useState } from "react";
+import { Input, SegmentedControl } from "@eunomia/ui";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Network } from "lucide-react";
 import CatalogItem from "shared/src/components/ui/catalog-item";
@@ -13,6 +16,8 @@ const DESCRIPTION =
   "Public catalogs of the dataspace and the catalogs of the participants you have access to.";
 
 const RouteComponent = () => {
+  const [query, setQuery] = useState("");
+  const [access, setAccess] = useState("all");
   const federated = useFederatedCatalog();
   const connections = usePeerConnections();
 
@@ -24,7 +29,7 @@ const RouteComponent = () => {
     return (
       <PageLayout>
         <PageHeader title={TITLE} description={DESCRIPTION} />
-        <p className="text-sm text-muted-foreground">Loading...</p>
+        <p className="text-sm text-muted-foreground">Loading catalog…</p>
       </PageLayout>
     );
   }
@@ -51,31 +56,111 @@ const RouteComponent = () => {
   }
 
   if (federated.state === "error") {
+    const status = federated.error instanceof HttpError ? federated.error.status : undefined;
+    const reason =
+      status === 403
+        ? "The gateway denied access to the federated catalog."
+        : status === 502
+          ? "The gateway could not reach the catalog authority."
+          : status === 200
+            ? "The authority returned an unexpected catalog format."
+            : "Could not load the federated catalog.";
     return (
       <PageLayout>
-        <div className="flex items-center justify-center h-full text-red-500">
-          Error loading federated catalog.
+        <PageHeader title={TITLE} description={DESCRIPTION} />
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-md border border-line p-4 text-sm"
+        >
+          <span>
+            {reason}{" "}
+            {status && status !== 200 && (
+              <span className="text-muted-foreground">HTTP {status}</span>
+            )}
+          </span>
+          <Button size="sm" onClick={() => federated.retry()}>
+            Retry
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-4">
+          <Link className="underline" to="/participants">
+            Known participants
+          </Link>
+          <Link className="underline" to="/my-catalog">
+            My catalog
+          </Link>
         </div>
       </PageLayout>
     );
   }
-
+  if (!myAgent || connections.failed)
+    return (
+      <PageLayout>
+        <PageHeader title={TITLE} description={DESCRIPTION} />
+        <div role="alert">
+          Unable to verify your catalog access.{" "}
+          <Button
+            variant="outline"
+            onClick={() => {
+              void myself.refetch();
+              connections.retry();
+            }}
+          >
+            Retry
+          </Button>
+        </div>
+      </PageLayout>
+    );
   const { agents } = federated;
 
   const isOwn = (participantId: string) => participantId === myAgent?.participant_id;
+  const visibleAgents = agents.filter((p) => {
+    const term = query.trim().toLowerCase();
+    const status = isOwn(p.participant_id) ? "catalog" : connections.statusOf(p.participant_id);
+    return (
+      (access === "all" || access === status) &&
+      [p.participant_nick, p.participant_id, p.base_url].some((v) =>
+        v?.toLowerCase().includes(term),
+      )
+    );
+  });
   // Whether this user can read any peer's catalog yet; if not, the first one to ask is highlighted.
   const onboardedWithKnownProvider = agents.some(
     (prov) => connections.statusOf(prov.participant_id) === "catalog",
   );
   const firstPeer = onboardedWithKnownProvider
     ? undefined
-    : agents.find(
+    : visibleAgents.find(
         (p) => !isOwn(p.participant_id) && connections.statusOf(p.participant_id) === "none",
       );
 
   return (
     <PageLayout>
       <PageHeader title={TITLE} description={DESCRIPTION} />
+      {federated.stale && <p role="alert">Refresh failed. Showing the previous catalog.</p>}
+      {agents.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            placeholder="Search name, URL or DID"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onClear={() => setQuery("")}
+            containerClassName="w-72 max-w-full"
+          />
+          <SegmentedControl
+            ariaLabel="Access"
+            value={access}
+            onChange={setAccess}
+            options={[
+              { value: "all", label: "All" },
+              { value: "catalog", label: "Full catalog" },
+              { value: "datasets", label: "Selected datasets" },
+              { value: "pending", label: "Pending" },
+              { value: "none", label: "No access" },
+            ]}
+          />
+        </div>
+      )}
       {firstPeer && (
         <p className="text-sm text-muted-foreground">
           Pick a participant to request access and browse its catalog.
@@ -85,18 +170,29 @@ const RouteComponent = () => {
         <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted-foreground">
           The authority lists no participants yet.
         </div>
+      ) : visibleAgents.length === 0 ? (
+        <div role="status">
+          No matching participants.{" "}
+          <Button
+            variant="link"
+            onClick={() => {
+              setAccess("all");
+              setQuery("");
+            }}
+          >
+            Clear filters
+          </Button>
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {agents.map((p) => {
+          {visibleAgents.map((p) => {
             const highlighted = p === firstPeer;
 
             return (
               <div
                 key={p.participant_id}
                 // Same corners as the card, so the highlight fits it.
-                className={`rounded-xl ${
-                  highlighted ? "ring-2 ring-secondary-400 shadow-md animate-pulse" : ""
-                }`}
+                className={`rounded-xl ${highlighted ? "ring-2 ring-secondary-400 " : ""}`}
               >
                 <CatalogItem
                   organizationName={p.participant_nick ?? "Unknown"}
@@ -118,5 +214,4 @@ const RouteComponent = () => {
 
 export const Route = createFileRoute("/catalog/")({
   component: RouteComponent,
-  pendingComponent: () => <div>Loading...</div>,
 });

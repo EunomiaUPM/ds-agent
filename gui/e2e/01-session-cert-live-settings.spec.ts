@@ -18,9 +18,9 @@ test.describe("Golden Journey 1 — Session, Certificate & Live Runtime Settings
     await expect(page.getByText("Runtime settings")).toBeVisible();
 
     // 1. If the agent started on the default test certificate, verify TestCertificateBanner renders.
-    const testCertBanner = page.getByText(/runs on the/i);
+    const testCertBanner = page.getByText(/Test certificate in use/i);
     if (await testCertBanner.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await expect(page.getByRole("button", { name: "Keep it" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Keep test certificate" })).toBeVisible();
     }
 
     // 2. Update live proxy retries in RuntimeSettings and verify immediate persistence.

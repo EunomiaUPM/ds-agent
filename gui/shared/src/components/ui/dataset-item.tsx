@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { dspTitle } from "../../data/catalog";
+import { CatalogViews, dspTitle } from "../../data/catalog";
 import { DcatVocabularies } from "../../data/dcat";
 import { encodePathId, Heading } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
@@ -28,6 +28,7 @@ interface DatasetItemProps {
   prevRoute: string;
   datasetId: string;
   ownDataset: boolean;
+  fromMyCatalog?: boolean;
   dataset: any;
   /** Shown as card actions when given: own datasets only. */
   onEdit?: () => void;
@@ -41,17 +42,19 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
   prevRoute,
   datasetId,
   ownDataset,
+  fromMyCatalog,
   dataset,
   onEdit,
   onDelete,
 }) => {
-  const { data: distributionsData } = useGetDistributionsByDatasetId(datasetId);
-  const { data: policiesData } = useGetPoliciesByEntityId(datasetId);
+  const { data: distributionsData, isPending: distributionsPending } =
+    useGetDistributionsByDatasetId(datasetId);
+  const { data: policiesData, isPending: policiesPending } = useGetPoliciesByEntityId(datasetId);
 
   const distributions: any[] = dataset?.distribution
     ? dataset.distribution
     : distributionsData?.status === 200
-      ? distributionsData.data
+      ? CatalogViews.list(distributionsData.data, CatalogViews.distribution)
       : [];
 
   const policies: any[] = dataset?.hasPolicy
@@ -72,7 +75,7 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
       className="h-full flex flex-col justify-between group transition-all duration-200"
     >
       <CardHeader className="p-4 pb-2.5 space-y-1.5">
-        <Link to={datasetUrl}>
+        <Link to={datasetUrl} state={{ fromMyCatalog }}>
           <div className="flex items-start justify-between gap-2">
             <Heading
               level="h5"
@@ -119,12 +122,29 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={policies.length > 0 ? "secondary" : "outline"}>
             <ShieldCheck className="h-3 w-3" />
-            {policies.length} {policies.length === 1 ? "Policy" : "Policies"}
+            {dataset?.hasPolicy || policiesData?.status === 200 ? (
+              <>
+                {policies.length} {policies.length === 1 ? "Policy" : "Policies"}
+              </>
+            ) : (
+              <span aria-busy={policiesPending}>
+                {policiesPending ? "…" : "Unavailable"} Policies
+              </span>
+            )}
           </Badge>
 
           <Badge variant="outline">
             <Layers className="h-3 w-3" />
-            {distributions.length} {distributions.length === 1 ? "Distribution" : "Distributions"}
+            {dataset?.distribution || distributionsData?.status === 200 ? (
+              <>
+                {distributions.length}{" "}
+                {distributions.length === 1 ? "Distribution" : "Distributions"}
+              </>
+            ) : (
+              <span aria-busy={distributionsPending}>
+                {distributionsPending ? "…" : "Unavailable"} Distributions
+              </span>
+            )}
           </Badge>
 
           {(policies.length > 0 || distributions.length > 0) && (

@@ -1,4 +1,13 @@
+import { pageCache, preparePage } from "@/navigation";
+import {
+  getGetCatalogByIdQueryOptions,
+  getGetMainCatalogsQueryOptions,
+} from "shared/src/data/orval/catalogs/catalogs";
+import { getGetDatasetsByCatalogIdQueryOptions } from "shared/src/data/orval/datasets/datasets";
+import { DatasetCounts } from "shared/src/components/catalog/DatasetCounts";
+import { catalogPage } from "shared/src/lib/catalogPage";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { QueryPanel } from "shared/src/components/QueryTable";
 import React, { useState, useMemo } from "react";
 import DatasetItem from "shared/src/components/ui/dataset-item";
 import { CountBadge } from "@eunomia/ui";
@@ -49,8 +58,39 @@ import {
 
 const GRID_PAGE = 12;
 
+function positivePage(value: unknown) {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 1 ? n : undefined;
+}
+
 export const Route = createFileRoute("/my-catalog/")({
+  loader: ({ context: { queryClient } }) =>
+    preparePage(
+      (async () => {
+        const main = await queryClient.ensureQueryData({
+          ...getGetMainCatalogsQueryOptions(),
+          ...pageCache,
+        });
+        if (main.status !== 200) return;
+        const id = CatalogViews.catalog(main.data as CatalogDoc).id;
+        if (id)
+          await Promise.all([
+            queryClient.prefetchQuery({ ...getGetCatalogByIdQueryOptions(id), ...pageCache }),
+            queryClient.prefetchQuery({
+              ...getGetDatasetsByCatalogIdQueryOptions(id),
+              ...pageCache,
+            }),
+          ]);
+      })().catch(() => undefined),
+    ),
   component: RouteComponent,
+  validateSearch: (q: Record<string, unknown>) => ({
+    view: q.view === "table" ? ("table" as const) : undefined,
+    q: typeof q.q === "string" ? q.q : undefined,
+    gridPage: positivePage(q.gridPage),
+    listPage: positivePage(q.listPage),
+    rows: [10, 20, 50, 100].includes(Number(q.rows)) ? Number(q.rows) : undefined,
+  }),
 });
 
 type CatalogTab = "datasets" | "dataservices" | "specification";
@@ -61,36 +101,68 @@ const VIEW_MODES: { mode: ViewMode; icon: typeof LayoutGrid; title: string }[] =
   { mode: "table", icon: TableIcon, title: "Table" },
 ];
 
-/** How many of `key` a dataset document embeds. */
-const countOf = (row: DatasetView, key: string): number => {
-  const value = (row as unknown as Record<string, unknown>)[key];
-  return Array.isArray(value) ? value.length : 0;
-};
-
 function RouteComponent() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<CatalogTab>("datasets");
-  const [viewMode, setViewMode] = useState<ViewMode>("grid");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [gridPage, setGridPage] = useState(1);
+  const search = Route.useSearch();
+  const viewMode = search.view ?? "grid";
+  const searchQuery = search.q ?? "";
+  const gridPage = search.gridPage ?? 1;
+  const updateView = (changes: Partial<typeof search>) =>
+    navigate({
+      to: "/my-catalog",
+      replace: true,
+      resetScroll: false,
+      search: { ...search, ...changes },
+    });
+  const filter = (q: string) =>
+    updateView({ q: q || undefined, gridPage: undefined, listPage: undefined });
+  const setGridPage = (gridPage: number) => updateView({ gridPage });
   const [editing, setEditing] = useState<EditorTarget | null>(null);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
 
-  const { data: mainCatalogData, isLoading: isCatalogLoading } = useGetMainCatalogs();
+  const {
+    data: mainCatalogData,
+    isPending: isCatalogLoading,
+    refetch: retryMain,
+  } = useGetMainCatalogs({ query: { staleTime: pageCache.staleTime } });
   const mainCatalog =
     mainCatalogData?.status === 200
       ? CatalogViews.catalog(mainCatalogData.data as CatalogDoc)
       : undefined;
   const catalogId = mainCatalog?.id;
 
-  const { data: catalogData } = useGetCatalogById(catalogId ?? "");
-  const { data: datasetsData } = useGetDatasetsByCatalogId(catalogId ?? "");
-  const { data: dataservicesData } = useGetDataServicesByCatalogId(catalogId ?? "");
+  const {
+    data: catalogData,
+    isPending: catalogPending,
+    refetch: retryCatalog,
+  } = useGetCatalogById(catalogId ?? "", {
+    query: { staleTime: pageCache.staleTime, enabled: !!catalogId },
+  });
+  const {
+    data: datasetsData,
+    isPending: datasetsPending,
+    refetch: retrydatasets,
+  } = useGetDatasetsByCatalogId(catalogId ?? "", {
+    query: { staleTime: pageCache.staleTime, enabled: !!catalogId },
+  });
+  const {
+    data: dataservicesData,
+    isPending: dataservicesPending,
+    refetch: retrydataservices,
+  } = useGetDataServicesByCatalogId(catalogId ?? "", {
+    query: { staleTime: pageCache.staleTime, enabled: !!catalogId },
+  });
 
   const catalog =
     catalogData?.status === 200 ? CatalogViews.catalog(catalogData.data as CatalogDoc) : undefined;
-  const datasets =
-    datasetsData?.status === 200 ? CatalogViews.list(datasetsData.data, CatalogViews.dataset) : [];
+  const datasets = useMemo(
+    () =>
+      datasetsData?.status === 200
+        ? CatalogViews.list(datasetsData.data, CatalogViews.dataset)
+        : [],
+    [datasetsData],
+  );
   const dataservices =
     dataservicesData?.status === 200
       ? CatalogViews.list(dataservicesData.data, CatalogViews.dataService)
@@ -118,8 +190,23 @@ function RouteComponent() {
   }, [datasets, searchQuery]);
   // The grid shows a page of cards; a catalog with hundreds of datasets stays readable.
   const gridPages = Math.max(1, Math.ceil(filteredDatasets.length / GRID_PAGE));
-  const shownPage = Math.min(gridPage, gridPages);
-  const gridDatasets = filteredDatasets.slice((shownPage - 1) * GRID_PAGE, shownPage * GRID_PAGE);
+  const { page: shownPage, rows: gridDatasets } = catalogPage(
+    filteredDatasets,
+    gridPage,
+    GRID_PAGE,
+  );
+  const list = catalogPage(filteredDatasets, search.listPage, search.rows);
+
+  if (!isCatalogLoading && (!catalogId || (!catalogPending && !catalog))) {
+    return (
+      <PageLayout>
+        <PageHeader title="My catalog" />
+        <QueryPanel pending={false} failed retry={catalogId ? retryCatalog : retryMain}>
+          {null}
+        </QueryPanel>
+      </PageLayout>
+    );
+  }
 
   if (isCatalogLoading || !catalog) {
     return (
@@ -135,6 +222,7 @@ function RouteComponent() {
     navigate({
       to: "/catalog/$catalogId/dataset/$datasetId",
       params: { catalogId: catalog.id ?? "", datasetId },
+      state: { fromMyCatalog: true },
     });
 
   const datasetColumns: Column<DatasetView>[] = [
@@ -143,9 +231,15 @@ function RouteComponent() {
       accessorKey: "title",
       cell: (row) => (
         <div className="flex min-w-0 flex-col">
-          <span className="truncate font-medium text-foreground">
+          <Link
+            to="/catalog/$catalogId/dataset/$datasetId"
+            params={{ catalogId: catalog.id ?? "", datasetId: row.id }}
+            state={{ fromMyCatalog: true }}
+            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+            className="truncate font-medium text-foreground hover:underline"
+          >
             {row.title || "Untitled dataset"}
-          </span>
+          </Link>
           {row.description && (
             <span className="line-clamp-1 text-xs text-muted-foreground">{row.description}</span>
           )}
@@ -154,14 +248,13 @@ function RouteComponent() {
     },
     { header: "Identifier", accessorKey: "id", cell: (row) => <Identifier value={row.id} /> },
     {
-      header: "Distributions",
-      className: "w-28 tabular-nums",
-      cell: (row) => countOf(row, "distribution"),
-    },
-    {
-      header: "Policies",
-      className: "w-24 tabular-nums",
-      cell: (row) => countOf(row, "hasPolicy"),
+      header: "Distributions & policies",
+      className: "w-56 tabular-nums",
+      cell: (row) => (
+        <span onClick={(e) => e.stopPropagation()}>
+          <DatasetCounts key={row.id} id={row.id} />
+        </span>
+      ),
     },
     { header: "State", className: "w-28", cell: (row) => <PublicationBadge draft={row.draft} /> },
     {
@@ -263,8 +356,12 @@ function RouteComponent() {
   return (
     <PageLayout>
       <PageHeader
-        eyebrow="My catalog"
-        title={catalog.title || `${myAgent?.participant_nick || "Local agent"}'s catalog`}
+        title={
+          catalog.title ||
+          (myAgent?.participant_nick && myAgent.participant_nick !== "Myself"
+            ? `${myAgent.participant_nick}'s catalog`
+            : "My catalog")
+        }
         description={catalog.description}
         actions={
           <>
@@ -321,139 +418,172 @@ function RouteComponent() {
       <Tabs value={activeTab} onValueChange={(tab) => setActiveTab(tab as CatalogTab)}>
         <TabsList>
           <TabsTrigger value="datasets">
-            Datasets <CountBadge n={datasets.length} showZero />
+            Datasets{" "}
+            {datasetsData?.status === 200 ? (
+              <CountBadge n={datasets.length} showZero />
+            ) : datasetsPending ? (
+              "…"
+            ) : (
+              "—"
+            )}
           </TabsTrigger>
           <TabsTrigger value="dataservices">
-            Data services <CountBadge n={dataservices.length} showZero />
+            Data services{" "}
+            {dataservicesData?.status === 200 ? (
+              <CountBadge n={dataservices.length} showZero />
+            ) : dataservicesPending ? (
+              "…"
+            ) : (
+              "—"
+            )}
           </TabsTrigger>
           <TabsTrigger value="specification">Specification</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="datasets" className="space-y-3 pt-3">
-          {datasets.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-line py-8 text-center text-sm text-foreground-300">
-              This catalog has no datasets yet.
-            </p>
-          ) : (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <Input
-                  placeholder="Search datasets..."
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setGridPage(1);
-                  }}
-                  onClear={() => {
-                    setSearchQuery("");
-                    setGridPage(1);
-                  }}
-                  className="h-8 w-full text-xs sm:w-72"
-                />
-                <div className="flex shrink-0 items-center rounded-md border border-line p-0.5">
-                  {VIEW_MODES.map(({ mode, icon: Icon, title }) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      title={title}
-                      aria-pressed={viewMode === mode}
-                      onClick={() => setViewMode(mode)}
-                      className={`rounded p-1.5 transition-colors ${
-                        viewMode === mode
-                          ? "bg-surface-2 text-text"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {filteredDatasets.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-line py-8 text-center text-sm text-foreground-300">
-                  No dataset matches "{searchQuery}".
-                </p>
-              ) : viewMode === "grid" ? (
-                <>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-                    {gridDatasets.map((dataset) => (
-                      <DatasetItem
-                        key={dataset.id}
-                        title={dataset.title ?? ""}
-                        description={dataset.description ?? ""}
-                        date={dataset.issued ?? ""}
-                        prevRoute={catalog.id ?? ""}
-                        datasetId={dataset.id ?? ""}
-                        ownDataset={true}
-                        dataset={dataset}
-                        onEdit={() => setEditing({ kind: "dataset", id: dataset.id })}
-                        onDelete={() =>
-                          setDeleting({ kind: "dataset", id: dataset.id, title: dataset.title })
-                        }
-                      />
+        <TabsContent value="datasets" className="catalog-results space-y-3 pt-3">
+          <QueryPanel
+            pending={datasetsPending}
+            failed={datasetsData?.status !== 200}
+            retry={retrydatasets}
+          >
+            {datasets.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-line py-8 text-center text-sm text-foreground-300">
+                This catalog has no datasets yet.
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <Input
+                    placeholder="Search datasets..."
+                    value={searchQuery}
+                    onChange={(e) => {
+                      filter(e.target.value);
+                    }}
+                    onClear={() => {
+                      filter("");
+                    }}
+                    className="h-8 w-full text-xs sm:w-72"
+                  />
+                  <div className="flex shrink-0 items-center rounded-md border border-line p-0.5">
+                    {VIEW_MODES.map(({ mode, icon: Icon, title }) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        title={title}
+                        aria-pressed={viewMode === mode}
+                        onClick={() => updateView({ view: mode === "table" ? "table" : undefined })}
+                        className={`rounded p-1.5 transition-colors ${
+                          viewMode === mode
+                            ? "bg-surface-2 text-text"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </button>
                     ))}
                   </div>
-                  {gridPages > 1 && (
-                    <div className="flex items-center justify-between px-1 text-2xs text-muted-foreground">
-                      <span>
-                        {(shownPage - 1) * GRID_PAGE + 1}–
-                        {Math.min(shownPage * GRID_PAGE, filteredDatasets.length)} of{" "}
-                        {filteredDatasets.length} datasets
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={shownPage === 1}
-                          onClick={() => setGridPage(shownPage - 1)}
-                        >
-                          Previous
-                        </Button>
-                        <span>
-                          Page {shownPage} of {gridPages}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={shownPage === gridPages}
-                          onClick={() => setGridPage(shownPage + 1)}
-                        >
-                          Next
-                        </Button>
-                      </span>
+                </div>
+
+                {filteredDatasets.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-line py-8 text-center text-sm text-foreground-300">
+                    No dataset matches "{searchQuery}".
+                  </p>
+                ) : viewMode === "grid" ? (
+                  <>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                      {gridDatasets.map((dataset) => (
+                        <DatasetItem
+                          key={dataset.id}
+                          title={dataset.title ?? ""}
+                          description={dataset.description ?? ""}
+                          date={dataset.issued ?? ""}
+                          prevRoute={catalog.id ?? ""}
+                          datasetId={dataset.id ?? ""}
+                          ownDataset={true}
+                          fromMyCatalog
+                          dataset={dataset}
+                          onEdit={() => setEditing({ kind: "dataset", id: dataset.id })}
+                          onDelete={() =>
+                            setDeleting({ kind: "dataset", id: dataset.id, title: dataset.title })
+                          }
+                        />
+                      ))}
                     </div>
-                  )}
-                </>
-              ) : (
-                <DataTable
-                  columns={datasetColumns}
-                  data={filteredDatasets}
-                  keyExtractor={(d) => d.id}
-                  onRowClick={(d) => openDataset(d.id)}
-                  searchable={false}
-                  pageSize={10}
-                />
-              )}
-            </>
-          )}
+                    {gridPages > 1 && (
+                      <div className="flex items-center justify-between px-1 text-2xs text-muted-foreground">
+                        <span>
+                          {(shownPage - 1) * GRID_PAGE + 1}–
+                          {Math.min(shownPage * GRID_PAGE, filteredDatasets.length)} of{" "}
+                          {filteredDatasets.length} datasets
+                        </span>
+                        <span className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={shownPage === 1}
+                            onClick={() => setGridPage(shownPage - 1)}
+                          >
+                            Previous
+                          </Button>
+                          <span>
+                            Page {shownPage} of {gridPages}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={shownPage === gridPages}
+                            onClick={() => setGridPage(shownPage + 1)}
+                          >
+                            Next
+                          </Button>
+                        </span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <DataTable
+                    columns={datasetColumns}
+                    data={list.rows}
+                    totalCount={filteredDatasets.length}
+                    keyExtractor={(d) => d.id}
+                    onRowClick={(d) => openDataset(d.id)}
+                    searchable={false}
+                    pageSize={10}
+                    queryParams={{ page: list.page, limit: list.limit }}
+                    onQueryChange={(changes) =>
+                      updateView({
+                        listPage: changes.page ?? search.listPage,
+                        rows: changes.limit ?? search.rows,
+                      })
+                    }
+                  />
+                )}
+              </>
+            )}
+          </QueryPanel>
         </TabsContent>
 
         <TabsContent value="dataservices" className="pt-3">
-          <DataTable
-            columns={dataServiceColumns}
-            data={dataservices}
-            keyExtractor={(ds) => ds.id}
-            onRowClick={(ds) =>
-              navigate({
-                to: "/catalog/$catalogId/data-service/$dataServiceId",
-                params: { catalogId: catalog.id!, dataServiceId: ds.id },
-              })
-            }
-            searchable={false}
-            emptyMessage="No data service is registered, so consumers have no protocol endpoint."
-            pageSize={10}
-          />
+          <QueryPanel
+            pending={dataservicesPending}
+            failed={dataservicesData?.status !== 200}
+            retry={retrydataservices}
+          >
+            <DataTable
+              columns={dataServiceColumns}
+              data={dataservices}
+              keyExtractor={(ds) => ds.id}
+              onRowClick={(ds) =>
+                navigate({
+                  to: "/catalog/$catalogId/data-service/$dataServiceId",
+                  params: { catalogId: catalog.id!, dataServiceId: ds.id },
+                })
+              }
+              searchable={false}
+              emptyMessage="No data service is registered, so consumers have no protocol endpoint."
+              pageSize={10}
+            />
+          </QueryPanel>
         </TabsContent>
 
         <TabsContent value="specification" className="pt-3">

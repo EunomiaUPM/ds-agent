@@ -37,7 +37,8 @@ import {
   useGetNegotiationProcesses,
 } from "shared/src/data/orval/negotiations/negotiations";
 import { useGetTransferProcesses } from "shared/src/data/orval/transfers/transfers";
-import { useGetUnreadEventCount } from "shared/src/data/orval/events/events";
+import { RecentActivity } from "shared/src/components/RecentActivity";
+import { useGetUnreadEventCount, useListDeadLetters } from "shared/src/data/orval/events/events";
 
 const FEATURES: FeatureCardProps[] = [
   {
@@ -121,13 +122,19 @@ export function Overview() {
   const { data: agreements } = useGetAgreements({ limit: 1 });
   const { data: transfers } = useGetTransferProcesses({ limit: 1 });
   const { data: started } = useGetTransferProcesses({ limit: 1, state: "STARTED" });
+  const { data: unresolved } = useListDeadLetters({ status: "Unresolved", limit: 1 });
   const { data: unread } = useGetUnreadEventCount();
 
   return (
     <PageLayout>
       <PageHeader
         title="Overview"
-        description="Eunomia DS-Agent, a Dataspace Protocol connector for sovereign data sharing."
+        description="Monitor contracts, transfers and delivery issues."
+        actions={
+          <Link to="/events/dlq" className="font-medium hover:underline">
+            Unresolved deliveries · {total(unresolved) ?? "—"} ↗
+          </Link>
+        }
       />
 
       <PageSection title="Activity">
@@ -160,13 +167,17 @@ export function Overview() {
         </div>
       </PageSection>
 
-      <PageSection title="Capabilities">
+      <PageSection title="Recent activity">
+        <RecentActivity compact />
+      </PageSection>
+      <details className="rounded-md border border-line p-3">
+        <summary className="cursor-pointer font-medium">Agent capabilities</summary>
         <div className="divide-y divide-line overflow-hidden rounded-lg border border-line">
           {FEATURES.map((f) => (
             <CapabilityRow key={f.title} {...f} />
           ))}
         </div>
-      </PageSection>
+      </details>
     </PageLayout>
   );
 }

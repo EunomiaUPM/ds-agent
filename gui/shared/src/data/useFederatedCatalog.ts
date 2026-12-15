@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useGetAllParticipants } from "shared/src/data/orval/participants/participants";
-import { customInstance } from "shared/src/data/orval-mutator";
+import { customInstance, HttpError } from "shared/src/data/orval-mutator";
 import { useMyself } from "shared/src/data/useMyself";
 
 export interface FederatedParticipant {
@@ -17,8 +17,13 @@ export interface FederatedParticipant {
 type FederatedCatalogResult =
   | { state: "loading" }
   | { state: "no-authority" }
-  | { state: "error"; error: unknown }
-  | { state: "ok"; agents: FederatedParticipant[]; myParticipantId: string | undefined };
+  | { state: "error"; error: unknown; retry: () => void }
+  | {
+      state: "ok";
+      stale: boolean;
+      agents: FederatedParticipant[];
+      myParticipantId: string | undefined;
+    };
 
 const fetchFederatedCatalog = async (authorityBaseUrl: string): Promise<FederatedParticipant[]> => {
   const encoded = encodeURIComponent(authorityBaseUrl);
@@ -27,13 +32,18 @@ const fetchFederatedCatalog = async (authorityBaseUrl: string): Promise<Federate
     data: FederatedParticipant[];
   }>(`/federated-catalog/${encoded}`, { method: "GET" });
   if (res.status !== 200 || !Array.isArray(res.data)) {
-    throw new Error(`Federated catalog fetch failed (status ${res.status})`);
+    throw new HttpError(res.status, undefined);
   }
   return res.data;
 };
 
 export const useFederatedCatalog = (): FederatedCatalogResult => {
-  const { data: participantsResponse, isLoading: participantsLoading } = useGetAllParticipants({
+  const {
+    data: participantsResponse,
+    isFetching: participantsLoading,
+    error: participantsError,
+    refetch: retryParticipants,
+  } = useGetAllParticipants({
     limit: 100,
   });
 
@@ -45,21 +55,26 @@ export const useFederatedCatalog = (): FederatedCatalogResult => {
 
   const {
     data: federated,
-    isLoading: federatedLoading,
+    isFetching: federatedLoading,
+    refetch: retryCatalog,
     error: federatedError,
   } = useQuery({
     queryKey: ["federated-catalog", authority?.base_url],
     queryFn: () => fetchFederatedCatalog(authority!.base_url!),
     enabled: !!authority?.base_url,
+    retry: (count, error) => count < 1 && !(error instanceof HttpError && error.status < 500),
   });
 
-  if (participantsLoading) return { state: "loading" };
+  if (!participantsResponse && participantsLoading) return { state: "loading" };
+  if (participantsResponse?.status !== 200)
+    return { state: "error", error: participantsError, retry: retryParticipants };
   if (!authority?.base_url) return { state: "no-authority" };
-  if (federatedLoading) return { state: "loading" };
-  if (federatedError) return { state: "error", error: federatedError };
+  if (!federated && federatedLoading) return { state: "loading" };
+  if (!federated && federatedError)
+    return { state: "error", error: federatedError, retry: retryCatalog };
   if (!federated) return { state: "loading" };
 
   const agents = federated.filter((p) => p.participant_type === "Agent");
 
-  return { state: "ok", agents, myParticipantId };
+  return { state: "ok", stale: !!(participantsError || federatedError), agents, myParticipantId };
 };

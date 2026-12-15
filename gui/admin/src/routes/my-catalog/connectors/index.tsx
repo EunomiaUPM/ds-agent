@@ -1,3 +1,5 @@
+import { pageCache, preparePage } from "@/navigation";
+import { getGetConnectorTemplatesQueryOptions } from "shared/src/data/orval/connector-templates/connector-templates";
 /*
  * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
  *
@@ -15,6 +17,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { QueryPanel } from "shared/src/components/QueryTable";
 import React, { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plug, Plus } from "lucide-react";
@@ -23,6 +26,7 @@ import {
   Button,
   DataTable,
   FormatDate,
+  Identifier,
   Input,
   PageHeader,
   PageLayout,
@@ -38,6 +42,13 @@ import { InstantiateConnectorDialog } from "shared/src/components/connector/Inst
 import { useGetConnectorTemplates } from "shared/src/data/orval/connector-templates/connector-templates";
 
 export const Route = createFileRoute("/my-catalog/connectors/")({
+  loader: ({ context: { queryClient } }) =>
+    preparePage(
+      queryClient.prefetchQuery({
+        ...getGetConnectorTemplatesQueryOptions({ limit: 100 }),
+        ...pageCache,
+      }),
+    ),
   component: ConnectorTemplatesPage,
 });
 
@@ -66,7 +77,10 @@ function ConnectorTemplatesPage() {
     version?: string;
   } | null>(null);
 
-  const { data, isLoading } = useGetConnectorTemplates({ limit: 100 });
+  const { data, isPending, refetch } = useGetConnectorTemplates(
+    { limit: 100 },
+    { query: { staleTime: pageCache.staleTime } },
+  );
 
   const groups = useMemo(() => {
     const items = data?.status === 200 ? data.data.items : [];
@@ -92,7 +106,7 @@ function ConnectorTemplatesPage() {
       <PageHeader
         eyebrow="My catalog"
         title="Connector templates"
-        description="Parameterized HTTP and Kafka blueprints (PULL & PUSH) that instantiate resolved connector bindings on your distributions."
+        description="Configure reusable HTTP and Kafka connections for dataset distributions."
         actions={
           <Button asChild>
             <Link to="/my-catalog/connectors/new">
@@ -111,7 +125,7 @@ function ConnectorTemplatesPage() {
           ariaLabel="Protocol"
         />
         <Input
-          placeholder="Search by name, description or author…"
+          placeholder="Search templates…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onClear={() => setSearch("")}
@@ -120,103 +134,109 @@ function ConnectorTemplatesPage() {
         />
       </div>
 
-      {!isLoading && groups.length === 0 && !filtered ? (
-        <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
-          <Plug className="mx-auto h-10 w-10 text-muted-foreground" />
-          <p className="mt-3 text-sm font-medium">No connector templates yet</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            Create an HTTP Pull, HTTP Push Webhook, or Kafka Push Stream template to bind data
-            sources to your distributions.
-          </p>
-          <Button asChild size="sm" className="mt-4">
-            <Link to="/my-catalog/connectors/new">
-              <Plus /> Create first template
-            </Link>
-          </Button>
-        </div>
-      ) : (
-        <DataTable<ConnectorTemplateGroup>
-          data={groups}
-          keyExtractor={(g) => g.name}
-          hideToolbar
-          emptyMessage="No connector template matches the current filters."
-          onRowClick={(g) =>
-            navigate({
-              to: "/my-catalog/connectors/$templateName",
-              params: { templateName: g.name },
-            })
-          }
-          columns={[
-            {
-              header: "Template",
-              cell: (g) => (
-                <span className="flex flex-col">
-                  <span className="font-mono text-sm font-medium">{g.name}</span>
-                  {g.latest.description && (
-                    <span className="text-xs text-muted-foreground">{g.latest.description}</span>
-                  )}
-                </span>
-              ),
-            },
-            {
-              header: "Mode",
-              cell: (g) => (
-                <Badge variant="info">{extractInteractionMode(g.latest.interaction)}</Badge>
-              ),
-            },
-            {
-              header: "Protocol",
-              cell: (g) => {
-                const proto = extractPrimaryProtocol(g.latest.interaction);
-                return <Badge variant={proto === "KAFKA" ? "info" : "outline"}>{proto}</Badge>;
+      <QueryPanel pending={isPending} failed={data?.status !== 200} retry={refetch}>
+        {groups.length === 0 && !filtered ? (
+          <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
+            <Plug className="mx-auto h-10 w-10 text-muted-foreground" />
+            <p className="mt-3 text-sm font-medium">No connector templates yet</p>
+            <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+              Create an HTTP Pull, HTTP Push Webhook, or Kafka Push Stream template to bind data
+              sources to your distributions.
+            </p>
+            <Button asChild size="sm" className="mt-4">
+              <Link to="/my-catalog/connectors/new">
+                <Plus /> Create first template
+              </Link>
+            </Button>
+          </div>
+        ) : (
+          <DataTable<ConnectorTemplateGroup>
+            data={groups}
+            keyExtractor={(g) => g.name}
+            hideToolbar
+            emptyMessage="No connector template matches the current filters."
+            onRowClick={(g) =>
+              navigate({
+                to: "/my-catalog/connectors/$templateName",
+                params: { templateName: g.name },
+              })
+            }
+            columns={[
+              {
+                header: "Template",
+                cell: (g) => (
+                  <span className="flex flex-col">
+                    {g.name.startsWith("urn:") ? (
+                      <Identifier value={g.name} />
+                    ) : (
+                      <span className="font-medium">{g.name}</span>
+                    )}
+                    {g.latest.description && (
+                      <span className="text-xs text-muted-foreground">{g.latest.description}</span>
+                    )}
+                  </span>
+                ),
               },
-            },
-            {
-              header: "Parameters",
-              cell: (g) => (
-                <span className="font-mono text-xs text-foreground-300">
-                  {g.latest.parameters?.length ?? 0}
-                </span>
-              ),
-            },
-            {
-              header: "Latest",
-              cell: (g) => (
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs">
-                  <span>v{g.latest.version}</span>
-                  {g.versions.length > 1 && (
-                    <span className="text-muted-foreground">({g.versions.length} versions)</span>
-                  )}
-                </span>
-              ),
-            },
-            {
-              header: "Created",
-              cell: (g) => <FormatDate date={g.latest.createdAt ?? undefined} />,
-            },
-            {
-              header: "",
-              className: "text-right",
-              cell: (g) => (
-                <span onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    onClick={() =>
-                      setInstantiating({
-                        name: g.name,
-                        version: g.latest.version ?? undefined,
-                      })
-                    }
-                  >
-                    Instantiate
-                  </Button>
-                </span>
-              ),
-            },
-          ]}
-        />
-      )}
+              {
+                header: "Mode",
+                cell: (g) => (
+                  <Badge variant="info">{extractInteractionMode(g.latest.interaction)}</Badge>
+                ),
+              },
+              {
+                header: "Protocol",
+                cell: (g) => {
+                  const proto = extractPrimaryProtocol(g.latest.interaction);
+                  return <Badge variant={proto === "KAFKA" ? "info" : "outline"}>{proto}</Badge>;
+                },
+              },
+              {
+                header: "Parameters",
+                cell: (g) => (
+                  <span className="font-mono text-xs text-foreground-300">
+                    {g.latest.parameters?.length ?? 0}
+                  </span>
+                ),
+              },
+              {
+                header: "Latest",
+                cell: (g) => (
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs">
+                    <span>v{g.latest.version}</span>
+                    {g.versions.length > 1 && (
+                      <span className="text-muted-foreground">({g.versions.length} versions)</span>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                header: "Created",
+                cell: (g) => <FormatDate date={g.latest.createdAt ?? undefined} />,
+              },
+              {
+                header: "",
+                className: "text-right",
+                cell: (g) => (
+                  <span onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() =>
+                        setInstantiating({
+                          name: g.name,
+                          version: g.latest.version ?? undefined,
+                        })
+                      }
+                    >
+                      Instantiate
+                    </Button>
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+      </QueryPanel>
 
       <InstantiateConnectorDialog
         open={!!instantiating}

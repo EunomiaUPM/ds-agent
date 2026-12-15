@@ -7,14 +7,14 @@ const KeystoreLayout = () => {
   const tabs = [
     { label: "Parameters", to: "/keystore/parameters" },
     { label: "Secrets", to: "/keystore/secrets" },
-    { label: "Config", to: "/keystore/config" },
+    { label: "Configuration", to: "/keystore/config" },
   ];
 
   return (
     <PageLayout>
       <PageHeader
         title="Keystore"
-        description="Parameters and secrets the agents read at runtime, and the configuration they run with."
+        description="Manage runtime parameters and secrets, and inspect agent configuration."
       />
 
       <RouteTabs tabs={tabs} />

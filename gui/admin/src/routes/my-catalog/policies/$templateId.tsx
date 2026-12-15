@@ -66,7 +66,12 @@ function TemplatePage() {
       ? (PolicyTemplateApi.group(versionsData.data as PolicyTemplateDto[])[0]?.versions ?? [])
       : [];
   const shown = versions.find((v) => v.version === chosen) ?? versions[0];
-  const { data: usagesData } = useGetPolicyTemplateUsages(templateId, shown?.version ?? "", {
+  const {
+    data: usagesData,
+    isPending: checkingUsage,
+    isError: usageError,
+    refetch: retryUsage,
+  } = useGetPolicyTemplateUsages(templateId, shown?.version ?? "", {
     query: { enabled: !!shown },
   });
   const usages: TemplateUsagesDto =
@@ -85,7 +90,8 @@ function TemplatePage() {
   }
   const kind = shown.kind ?? "policy";
   const pieces = PolicyTemplateApi.references(shown.content);
-  const blocked = usages.templates.length > 0;
+  const verified = usagesData?.status === 200 && !usageError;
+  const blocked = !verified || usages.templates.length > 0;
   const usedBy = usages.templates.length + usages.offers.length;
   const goTo = (version: string) =>
     navigate({
@@ -139,7 +145,13 @@ function TemplatePage() {
             <Button
               variant="outline_destructive"
               disabled={blocked}
-              title={blocked ? "Other templates reference this version" : undefined}
+              title={
+                !verified
+                  ? "Check dependencies before deleting"
+                  : blocked
+                    ? "Other templates reference this version"
+                    : undefined
+              }
               onClick={() => setDeleting(true)}
             >
               <Trash2 /> Delete
@@ -200,9 +212,18 @@ function TemplatePage() {
           <Panel
             title="Used by"
             icon={<ArrowUpFromLine className="h-4 w-4 text-muted-foreground" />}
-            count={usedBy}
+            count={verified ? usedBy : undefined}
           >
-            {usedBy === 0 ? (
+            {checkingUsage ? (
+              <p role="status">Checking dependencies…</p>
+            ) : !verified ? (
+              <div role="alert">
+                Dependencies unavailable.{" "}
+                <button className="underline" onClick={() => void retryUsage()}>
+                  Retry
+                </button>
+              </div>
+            ) : usedBy === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Nothing you can see uses this version.
               </p>

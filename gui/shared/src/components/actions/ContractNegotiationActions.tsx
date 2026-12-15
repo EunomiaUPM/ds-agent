@@ -191,7 +191,7 @@ export const ContractNegotiationActions = ({
               process={process}
             />
           ))}
-          {showNoFurtherActions() && <NoFurtherActions />}
+          {showNoFurtherActions() && !tiny && <NoFurtherActions />}
           {showGoToAgreement() && (
             <Link to="/agreements/$agreementId" params={{ agreementId: agreementId! }}>
               <Button variant="link" className="gap-1.5">

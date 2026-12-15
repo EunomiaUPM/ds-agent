@@ -1,9 +1,10 @@
+import { firstPage, pageCache, prepareList } from "@/navigation";
 import { ArrowRight, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { DataTable } from "@eunomia/ui";
+import { QueryTable } from "shared/src/components/QueryTable";
 import { PageHeader } from "@eunomia/ui";
 import { PageLayout } from "@eunomia/ui";
-import { PageSection } from "@eunomia/ui";
+
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
 import { FormatDate } from "@eunomia/ui";
@@ -41,22 +42,39 @@ interface SentGrant {
  * Route for listing all VC requests to an authority.
  */
 export const Route = createFileRoute("/authority/")({
+  loader: ({ context: { queryClient }, location }) => {
+    if (location.searchStr) return;
+    return prepareList(queryClient, ["vc-requests-list"], () =>
+      customInstance("/vc-request/all", { method: "GET", params: firstPage }),
+    );
+  },
   component: AuthorityRequestsPage,
 });
 
 function AuthorityRequestsPage() {
-  const { params: queryParams, apiParams, onQueryChange } = useTableQueryParams({
+  const {
+    params: queryParams,
+    apiParams,
+    onQueryChange,
+  } = useTableQueryParams({
     defaultLimit: 10,
     defaultSort: "created_at_desc",
   });
 
-  const { data: response, isFetching } = useQuery({
+  const {
+    data: response,
+    isFetching,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["vc-requests-list", apiParams],
     queryFn: () =>
       customInstance<any>("/vc-request/all", {
         method: "GET",
         params: apiParams,
       }),
+    staleTime: pageCache.staleTime,
     placeholderData: keepPreviousData,
   });
   const { data: participantsResponse } = useGetAllParticipants();
@@ -72,14 +90,14 @@ function AuthorityRequestsPage() {
   useEffect(() => {
     try {
       const justJoined = sessionStorage.getItem("justJoinedDataspace");
-      if (justJoined === "true" && requestCount === 0) {
+      if (response?.status === 200 && justJoined === "true" && requestCount === 0) {
         setShowCongrats(true);
         sessionStorage.removeItem("justJoinedDataspace");
       }
     } catch (e) {
       // ignore storage errors
     }
-  }, [participantsResponse, requestCount]);
+  }, [participantsResponse, requestCount, response?.status]);
 
   return (
     <PageLayout>
@@ -99,8 +117,8 @@ function AuthorityRequestsPage() {
         actionLabel={"See dataspace"}
       />
       <PageHeader
-        title="VC Requests"
-        description="Verifiable credentials this connector asked authorities for."
+        title="Credential Requests"
+        description="Verifiable credentials (VCs) requested from authorities. Auto-claim retrieves issued credentials automatically."
         actions={
           <Link to="/authority/new">
             <Button>
@@ -111,102 +129,103 @@ function AuthorityRequestsPage() {
         }
       />
 
-      <PageSection>
-        <DataTable<SentGrant>
-          className="text-sm"
-          data={requests}
-          serverSide={true}
-          loading={isFetching}
-          queryParams={queryParams}
-          onQueryChange={onQueryChange}
-          keyExtractor={(a) => a.id}
-          emptyMessage="No credential requests yet"
-          searchPlaceholder="Filter credential requests by authority, ID, or status..."
-          filters={[
-            {
-              id: "status",
-              label: "Status",
-              options: [
-                { label: "Processing", value: "Processing" },
-                { label: "Pending", value: "Pending" },
-                { label: "Approved", value: "Approved" },
-                { label: "Finalized", value: "Finalized" },
-              ],
+      <QueryTable<SentGrant>
+        className="text-sm"
+        data={response?.status === 200 ? requests : undefined}
+        serverSide={true}
+        pending={isPending}
+        failed={isError || (!isPending && response?.status !== 200)}
+        retry={refetch}
+        loading={isFetching}
+        queryParams={queryParams}
+        onQueryChange={onQueryChange}
+        keyExtractor={(a) => a.id}
+        emptyMessage="No credential requests yet"
+        searchPlaceholder="Search by authority or ID"
+        filters={[
+          {
+            id: "status",
+            label: "Status",
+            options: [
+              { label: "Processing", value: "Processing" },
+              { label: "Pending", value: "Pending" },
+              { label: "Approved", value: "Approved" },
+              { label: "Finalized", value: "Finalized" },
+            ],
+          },
+        ]}
+        columns={[
+          {
+            header: "Authority",
+            accessorKey: "participant_nick",
+            cell: (a) => a.participant_nick || "-",
+          },
+          {
+            header: "Request ID",
+            accessorKey: "id",
+            cell: (a) => <Badge variant="info">{formatIdentifier(a.id)}</Badge>,
+          },
+          {
+            header: "Credential Types",
+            cell: (a) => {
+              const configs = a.vc_type_config ?? [];
+              if (configs.length === 0) return <span className="text-muted-foreground">—</span>;
+              return (
+                <div className="flex flex-wrap gap-1">
+                  {configs.map((cfg, idx) => (
+                    <Badge key={idx} variant="role">
+                      {getFriendlyVCType(cfg)}
+                    </Badge>
+                  ))}
+                </div>
+              );
             },
-          ]}
-          columns={[
-            {
-              header: "Authority",
-              accessorKey: "participant_nick",
-              cell: (a) => a.participant_nick || "-",
-            },
-            {
-              header: "Request ID",
-              accessorKey: "id",
-              cell: (a) => <Badge variant="info">{formatIdentifier(a.id)}</Badge>,
-            },
-            {
-              header: "Credential Types",
-              cell: (a) => {
-                const configs = a.vc_type_config ?? [];
-                if (configs.length === 0) return <span className="text-muted-foreground">—</span>;
-                return (
-                  <div className="flex flex-wrap gap-1">
-                    {configs.map((cfg, idx) => (
-                      <Badge key={idx} variant="role">
-                        {getFriendlyVCType(cfg)}
-                      </Badge>
-                    ))}
-                  </div>
-                );
-              },
-            },
-            {
-              header: "Auto",
-              accessorKey: "auto",
-              cell: (a) =>
-                a.auto ? (
-                  <Badge variant="default" className="text-xs">
-                    ON
-                  </Badge>
-                ) : (
-                  <Badge variant="info" className="text-xs">
-                    OFF
-                  </Badge>
-                ),
-            },
-            {
-              header: "Status",
-              accessorKey: "status",
-              cell: (a) => (
-                <Badge variant="status" state={grantBadgeState(a.status, !!a.vc_uri)}>
-                  {a.status || "-"}
+          },
+          {
+            header: "Auto-claim",
+            accessorKey: "auto",
+            cell: (a) =>
+              a.auto ? (
+                <Badge variant="default" className="text-xs">
+                  ON
+                </Badge>
+              ) : (
+                <Badge variant="info" className="text-xs">
+                  OFF
                 </Badge>
               ),
-            },
-            {
-              header: "Created at",
-              accessorKey: "created_at",
-              sortKey: "created_at",
-              cell: (a) => (a.created_at ? <FormatDate date={a.created_at} /> : "-"),
-            },
-            {
-              header: "Details",
-              sortable: false,
-              searchable: false,
-              cell: (a) => (
-                // @ts-ignore
-                <Link to="/authority/request-details" search={{ requestId: a.id }}>
-                  <Button variant="link">
-                    See details
-                    <ArrowRight />
-                  </Button>
-                </Link>
-              ),
-            },
-          ]}
-        />
-      </PageSection>
+          },
+          {
+            header: "Status",
+            accessorKey: "status",
+            cell: (a) => (
+              <Badge variant="status" state={grantBadgeState(a.status, !!a.vc_uri)}>
+                {a.status || "-"}
+              </Badge>
+            ),
+          },
+          {
+            header: "Created at",
+            accessorKey: "created_at",
+            sortKey: "created_at",
+            cell: (a) => (a.created_at ? <FormatDate date={a.created_at} /> : "-"),
+          },
+          {
+            header: "Details",
+            sortable: false,
+            searchable: false,
+            cell: (a) => (
+              // @ts-ignore
+              <Link to="/authority/request-details" search={{ requestId: a.id }}>
+                <Button variant="link">
+                  Details
+                  <ArrowRight />
+                </Button>
+              </Link>
+            ),
+          },
+        ]}
+      />
     </PageLayout>
   );
 }

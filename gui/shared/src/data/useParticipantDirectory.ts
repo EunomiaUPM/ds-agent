@@ -4,6 +4,7 @@ import { ParticipantDto } from "shared/src/data/orval/model";
 import { useMyself } from "shared/src/data/useMyself";
 
 export interface ParticipantDirectory {
+  pending: boolean;
   self?: ParticipantDto;
   byId: Map<string, ParticipantDto>;
   isSelf: (id?: string | null) => boolean;
@@ -12,7 +13,10 @@ export interface ParticipantDirectory {
 /** Known participants by id plus this agent itself, cached across the app by react-query. */
 export const useParticipantDirectory = (): ParticipantDirectory => {
   const self = useMyself();
-  const { data } = useGetAllParticipants({ limit: 200 }, { query: { staleTime: 5 * 60_000 } });
+  const { data, isPending } = useGetAllParticipants(
+    { limit: 200 },
+    { query: { staleTime: 5 * 60_000 } },
+  );
 
   return useMemo(() => {
     const byId = new Map<string, ParticipantDto>();
@@ -20,9 +24,10 @@ export const useParticipantDirectory = (): ParticipantDirectory => {
     for (const p of items) byId.set(p.participant_id, p);
     if (self) byId.set(self.participant_id, self);
     return {
+      pending: isPending,
       self,
       byId,
       isSelf: (id) => !!id && !!self && id === self.participant_id,
     };
-  }, [data, self]);
+  }, [data, self, isPending]);
 };

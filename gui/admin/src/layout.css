@@ -1,0 +1,219 @@
+/* One content edge across the shell, warning, headings and route panels. */
+html {
+  scrollbar-gutter: stable;
+  overflow-y: scroll;
+}
+.admin-workspace {
+  --edge: clamp(12px, 1.5625vw, 24px);
+  --space: 12px;
+  --control: 2rem;
+  --radius: 6px;
+  padding: 8px var(--edge) 12px;
+  gap: 8px;
+}
+.admin-workspace > .space-y-4:has(> header) {
+  padding: 0;
+  min-width: 0;
+}
+.admin-workspace > div > header:has(h1) {
+  padding-block: 4px;
+  margin-bottom: 0;
+}
+.admin-workspace > div > header:has(h1) > div:first-child {
+  align-items: center;
+  gap: 8px;
+}
+.admin-workspace > div > header:has(h1) > div:first-child > div {
+  max-width: 100%;
+}
+.admin-workspace > div > header:has(h1) > div:first-child > div:first-child {
+  min-width: min(100%, 14rem);
+}
+.admin-workspace > .space-y-4 > header:has(h1) + :not([hidden]) {
+  margin-top: 8px;
+}
+.admin-workspace > .space-y-4 > header:has(h1) + nav:not([hidden]) {
+  margin-block: 0;
+}
+.admin-workspace > .space-y-4 > nav:not([hidden]) + :not([hidden]) {
+  margin-top: var(--space);
+}
+.admin-workspace :is([role="tablist"], nav.overflow-x-auto) {
+  gap: 20px;
+  min-width: 0;
+}
+.admin-workspace :is([role="tablist"], nav.overflow-x-auto) > :is(a, button) {
+  min-height: 32px;
+  padding-block: 6px;
+}
+.admin-workspace .rounded-xl.bg-surface-well.p-4:has(> .min-h-6) {
+  padding: 0;
+  margin-bottom: 0;
+  background: transparent;
+  border-radius: 0;
+}
+.admin-workspace .bg-surface-well > .min-h-6:first-child {
+  margin-bottom: 8px;
+}
+.admin-workspace .bg-surface-well > .min-h-6:first-child:empty,
+.admin-workspace .flex-col:has(> div > table) > div:first-child:has(> div:only-child:empty) {
+  display: none;
+}
+.admin-workspace .bg-surface-well > .min-h-6:first-child h6 {
+  color: rgb(var(--c-text));
+}
+.admin-workspace :is(.space-y-12, .space-y-8):has(> .bg-surface-well) > * + * {
+  margin-top: 20px;
+}
+.admin-workspace .flex-col:has(> div > table) {
+  gap: 8px;
+  min-width: 0;
+}
+.admin-workspace .flex-col:has(> div > table) > .flex.px-1 {
+  padding: 0;
+  gap: 8px;
+}
+.admin-workspace .flex-col:has(> div > table) > .flex.px-1:first-child > div {
+  gap: 8px;
+  min-width: 0;
+}
+.admin-workspace .flex-col:has(> div > table) > .flex.px-1:first-child button,
+.admin-workspace .bg-surface-well > .min-h-6 :is(button, a.inline-flex) {
+  min-height: var(--control);
+}
+.admin-workspace
+  :is(
+    .overflow-auto:has(> table),
+    .overflow-hidden:has(> dl),
+    .rounded-lg.border,
+    .rounded-xl.border
+  ) {
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.admin-workspace table :is(th, td) {
+  padding-inline: 12px;
+}
+.admin-workspace table th {
+  height: 2rem;
+  padding-block: 4px;
+}
+.admin-workspace table tbody.transition-opacity.opacity-50 {
+  opacity: 1;
+}
+.admin-workspace .agent-summary + .record-list {
+  margin-top: var(--space);
+}
+.admin-workspace .catalog-results > .grid {
+  gap: var(--space);
+}
+.admin-workspace .catalog-results > .flex:has(input) {
+  gap: 8px;
+}
+.admin-workspace .catalog-results > .flex:has(input) > div:last-child {
+  height: var(--control);
+}
+.admin-workspace :is(dt, dd) {
+  overflow-wrap: anywhere;
+}
+.admin-workspace :is(a, button, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid rgb(var(--c-brand-sky));
+  outline-offset: -2px;
+}
+.navigation-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 9999;
+  pointer-events: none;
+}
+.navigation-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #6560ed, #408aff 70%, #57d5ff);
+  transform-origin: left;
+  animation: admin-route-progress 9s cubic-bezier(0.08, 0.72, 0.14, 1) forwards;
+}
+.navigation-progress[data-phase="complete"] span {
+  animation: none;
+  transform: scaleX(1);
+  transition: transform 130ms ease-out;
+}
+.navigation-progress[data-phase="complete"] {
+  opacity: 0;
+  transition: opacity 130ms 130ms;
+}
+@keyframes admin-route-progress {
+  from {
+    transform: scaleX(0.06);
+  }
+  to {
+    transform: scaleX(0.93);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navigation-progress span {
+    animation: none;
+    transition: none;
+  }
+}
+/* Avoid a briefly pulsing placeholder when a query completes within a frame or two. */
+.admin-workspace [aria-busy="true"] > .animate-pulse {
+  animation: none;
+  opacity: 0.65;
+}
+.admin-workspace .record-list > .flex-col:has(> div > table) {
+  gap: 8px;
+}
+.admin-workspace .record-list table :is(th, td) {
+  padding-inline: 12px;
+}
+.admin-workspace .bg-surface-well:has(> .min-h-6) > .flex-col > div:has(> table) {
+  margin-top: 0;
+}
+@media (min-width: 768px) {
+  .admin-workspace > div > header:has(h1) > div:first-child > div:first-child:has(> h1:only-child) {
+    display: flex;
+    align-items: center;
+    min-height: var(--control);
+  }
+}
+/* Match the four columns of the identity strip on wide screens. */
+@media (min-width: 1100px) {
+  .admin-workspace table.participant-list {
+    table-layout: fixed;
+  }
+  .admin-workspace table.participant-list th {
+    width: 25%;
+  }
+  .admin-workspace table.participant-list td > span {
+    max-width: 100%;
+  }
+  .admin-workspace .agent-summary dl > div {
+    padding-inline: 12px;
+  }
+}
+.admin-workspace .record-list table.transfer-list :is(th, td):first-child {
+  padding-left: 12px;
+}
+.admin-workspace .record-list table.transfer-list :is(th, td):last-child {
+  padding-right: 12px;
+}
+.admin-workspace .record-list table.transfer-list td:first-child .truncate {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  line-height: 1rem;
+}
+.admin-workspace .flex-col > div.overflow-auto > table:not(.table-fixed) td:not([colspan]) {
+  padding-block: 4px;
+  height: 2.625rem;
+}
+.admin-workspace .record-list table.agreement-list td:not([colspan]) {
+  padding-block: 3px;
+}
+.admin-workspace .record-list table.agreement-list td:first-child .truncate {
+  line-height: 16px;
+}

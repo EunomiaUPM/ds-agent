@@ -1,10 +1,10 @@
+import { NavigationProgress } from "../components/NavigationProgress";
 import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import {
   GeneralErrorComponent,
-  GlobalLoadingIndicator,
   loadSession,
   ParticipantDirectoryProvider,
   type SessionUser,
@@ -23,11 +23,12 @@ import { EVENT_INVALIDATIONS, liveEventsUrl } from "shared/src/lib/eventTopics";
 import { useParticipantDirectory } from "shared/src/data/useParticipantDirectory";
 
 // Dev only: a production build neither renders nor bundles the router devtools.
-const TanStackRouterDevtools = import.meta.env.PROD
-  ? () => null
-  : lazy(() =>
-      import("@tanstack/router-devtools").then((m) => ({ default: m.TanStackRouterDevtools })),
-    );
+const TanStackRouterDevtools =
+  import.meta.env.PROD || import.meta.env.VITE_ROUTER_DEVTOOLS !== "true"
+    ? () => null
+    : lazy(() =>
+        import("@tanstack/router-devtools").then((m) => ({ default: m.TanStackRouterDevtools })),
+      );
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
@@ -41,16 +42,16 @@ export const Route = createRootRouteWithContext<{
 type SessionState = SessionUser | null | undefined;
 
 function AuthenticatedDirectoryBridge({ children }: { children: React.ReactNode }) {
-  const { byId, isSelf } = useParticipantDirectory();
+  const { byId, isSelf, pending } = useParticipantDirectory();
   const resolveParticipant = useCallback(
     (id: string) => {
       const found = byId.get(id);
       return {
-        nick: found?.participant_nick,
+        nick: found?.participant_nick ?? (pending ? "Resolving…" : undefined),
         isSelf: isSelf(id),
       };
     },
-    [byId, isSelf],
+    [byId, isSelf, pending],
   );
 
   return (
@@ -89,14 +90,14 @@ function RootComponent() {
           <AppSidebar />
           <SidebarInset>
             <Header user={user} onSignOut={signOut} />
-            <div className="flex flex-1 flex-col gap-4 px-3 pt-1 pb-4 items-start justify-start w-full h-full min-w-0">
+            <div className="admin-workspace flex flex-1 flex-col gap-2 px-3 pt-1 pb-4 items-start justify-start w-full h-full min-w-0">
               <TestCertificateBanner />
               <Outlet />
             </div>
           </SidebarInset>
         </SidebarProvider>
         <Toaster richColors />
-        <GlobalLoadingIndicator />
+        <NavigationProgress />
         <Suspense>
           <TanStackRouterDevtools />
         </Suspense>

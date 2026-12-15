@@ -11,7 +11,7 @@ const tabs = [
 const ConnectionsLayout = () => {
   return (
     <PageLayout>
-      <PageHeader title="My Connections" />
+      <PageHeader title="Connections" />
 
       <RouteTabs tabs={tabs} />
       <Outlet />

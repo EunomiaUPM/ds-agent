@@ -1,5 +1,8 @@
+import { firstPage, pageCache, prepareList } from "@/navigation";
+import { RecordFilters } from "shared/src/components/RecordFilters";
+import { recordParams } from "shared/src/lib/recordFilters";
 import { ArrowRight, Inbox } from "lucide-react";
-import { DataTable } from "@eunomia/ui";
+import { QueryTable } from "shared/src/components/QueryTable";
 import { PageSection } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
@@ -31,26 +34,40 @@ export interface RecvGrant {
 import { useTableQueryParams } from "@eunomia/ui";
 
 export const Route = createFileRoute("/connections/received/")({
+  loader: ({ context: { queryClient }, location }) => {
+    if (location.searchStr) return;
+    return prepareList(queryClient, ["gate-received"], () =>
+      customInstance("/gate/request/all", { method: "GET", params: firstPage }),
+    );
+  },
   component: ReceivedConnectionsPage,
 });
 
 function ReceivedConnectionsPage() {
   const {
     params: queryParams,
-    apiParams,
+    apiParams: raw,
     onQueryChange,
   } = useTableQueryParams({
     defaultLimit: 10,
     defaultSort: "created_at_desc",
   });
+  const apiParams = recordParams("received", raw);
 
-  const { data: response, isFetching } = useQuery({
+  const {
+    data: response,
+    isFetching,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["gate-received", apiParams],
     queryFn: () =>
       customInstance<{ status: number; data: any }>("/gate/request/all", {
         method: "GET",
         params: apiParams,
       }),
+    staleTime: pageCache.staleTime,
     placeholderData: keepPreviousData,
   });
 
@@ -60,16 +77,22 @@ function ReceivedConnectionsPage() {
         <Inbox className="h-3 w-3" />
         Connection requests sent to this agent by external peers.
       </p>
-      <DataTable
+      <QueryTable
         className="text-sm text-text"
-        data={response?.data}
-        serverSide={true}
+        data={response?.status === 200 ? response.data : undefined}
+        serverSide
+        toolbarActions={
+          <RecordFilters kind="received" params={queryParams} onQueryChange={onQueryChange} />
+        }
+        pending={isPending}
+        failed={isError || (!isPending && response?.status !== 200)}
+        retry={refetch}
         loading={isFetching}
         queryParams={queryParams}
         onQueryChange={onQueryChange}
         keyExtractor={(r) => r.id}
         emptyMessage="No incoming connections yet"
-        searchPlaceholder="Filter connections by peer, ID, or status..."
+        searchPlaceholder="Search by peer or ID"
         filters={[
           {
             id: "status",

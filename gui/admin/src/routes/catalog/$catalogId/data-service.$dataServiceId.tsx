@@ -121,7 +121,6 @@ function RouteComponent() {
  */
 export const Route = createFileRoute("/catalog/$catalogId/data-service/$dataServiceId")({
   component: RouteComponent,
-  pendingComponent: () => <div>Loading...</div>,
   loader: ({ context: { queryClient }, params: { dataServiceId } }) => {
     return queryClient.ensureQueryData(getGetDataServiceByIdQueryOptions(dataServiceId));
   },

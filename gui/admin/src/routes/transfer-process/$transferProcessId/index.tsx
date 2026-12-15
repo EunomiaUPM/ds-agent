@@ -1,3 +1,4 @@
+import { transferElapsed } from "shared/src/lib/recordFilters";
 import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
@@ -86,6 +87,12 @@ function TransferProcessPage() {
     );
   }
 
+  const elapsed =
+    messagesData?.status === 200 &&
+    !messagesData.data.nextCursor &&
+    (messagesData.data.total ?? messages.length) === messages.length
+      ? transferElapsed(messages)
+      : undefined;
   const role = tp.role === "provider" ? "Provider" : "Consumer";
   const attribute = tp.stateMetadata.attribute?.replace(/_/g, " ").toLowerCase();
   const reason = tp.stateMetadata.reason?.join("; ");
@@ -111,6 +118,12 @@ function TransferProcessPage() {
           <span className="inline-flex flex-wrap items-center gap-x-1.5">
             With <ParticipantLabel id={tp.correlation.peerParticipantId} compact /> · requested{" "}
             <RelativeTime date={tp.createdAt} /> · last change <RelativeTime date={tp.updatedAt} />
+            {elapsed && (
+              <span title="First start to completion or termination, including pauses">
+                {" "}
+                · elapsed {elapsed}
+              </span>
+            )}
           </span>
         }
         actions={<TransferProcessActions process={tp} tiny={true} />}

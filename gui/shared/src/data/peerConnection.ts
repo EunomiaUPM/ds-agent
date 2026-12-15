@@ -71,14 +71,19 @@ const PENDING_POLL_MS = 2_000;
 
 /** This user's connection with each peer, from the grants they sent. */
 export const usePeerConnections = () => {
-  const { data: session, isLoading: sessionLoading } = useGetSessionUser();
+  const { data: session, isLoading: sessionLoading, refetch: retrySession } = useGetSessionUser();
   const userId = session?.status === 200 ? session.data.userId : undefined;
   // A role above sees its team's grants too: only the user's own count.
   const ownGrants = (data: unknown): SentGrant[] => {
     const page = data as { status: number; data: { items: SentGrant[] } } | undefined;
     return page?.status === 200 ? page.data.items.filter((g) => g.user_id === userId) : [];
   };
-  const { data, isLoading, isFetchedAfterMount } = useGetAllPeerConnectionRequests(
+  const {
+    data,
+    isLoading,
+    isFetchedAfterMount,
+    refetch: retryGrants,
+  } = useGetAllPeerConnectionRequests(
     { limit: 100, sort: "created_at_desc" },
     {
       query: {
@@ -111,6 +116,11 @@ export const usePeerConnections = () => {
     // Cached grants may be stale (a disconnect elsewhere): asking a peer with them would get a
     // grant on its own, so callers wait for the list fetched on mount.
     isLoading: sessionLoading || isLoading || !isFetchedAfterMount,
+    failed: !userId || data?.status !== 200,
+    retry: () => {
+      void retrySession();
+      void retryGrants();
+    },
     statusOf: (participantId: string | undefined): PeerConnection =>
       (participantId && byPeer.get(participantId)) || "none",
     /** This user's latest approved grant with the peer. */

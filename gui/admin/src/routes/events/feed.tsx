@@ -15,10 +15,21 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { RecentActivity } from "shared/src/components/RecentActivity";
 import { createFileRoute } from "@tanstack/react-router";
 import { EventFeed } from "@eunomia/ui/events";
 import { EventTopics } from "shared/src/lib/eventTopics";
 
 export const Route = createFileRoute("/events/feed")({
-  component: () => <EventFeed topics={EventTopics} />,
+  component: () => (
+    <>
+      <details className="mb-2 rounded-md border border-line px-3 py-2">
+        <summary className="cursor-pointer font-medium">
+          Recent activity by record · last 50 events
+        </summary>
+        <RecentActivity />
+      </details>
+      <EventFeed topics={EventTopics} />
+    </>
+  ),
 });

@@ -107,7 +107,7 @@ export const TransferProcessBusinessActions = ({
               process={process}
             />
           ))}
-          {isTerminalState() && <NoFurtherActions />}
+          {isTerminalState() && !tiny && <NoFurtherActions />}
           {showSwitchToStandard() && (
             <span className="text-xs text-muted-foreground">Next step in Standard mode</span>
           )}

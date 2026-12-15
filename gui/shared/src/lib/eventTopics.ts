@@ -73,7 +73,11 @@ interface Route {
 }
 
 /** Readable labels and in-app links for canonical dataspace event topics. */
-export const EventTopics: EventTopicCatalog & { route(event: EventEnvelope): Route | undefined } = {
+export const EventTopics: EventTopicCatalog & {
+  route(
+    event: Pick<EventEnvelope, "topic" | "payload"> & { subject?: unknown; correlation?: unknown },
+  ): Route | undefined;
+} = {
   areas: FILTER_AREAS.map(([prefix, label]) => ({ pattern: `${prefix}:**`, label })),
 
   /** `transfers:started` → `Transfer started`, `usage_control:pdp:evaluated` → `Usage control PDP evaluated`. */
@@ -104,7 +108,9 @@ export const EventTopics: EventTopicCatalog & { route(event: EventEnvelope): Rou
     return route && { ...route, label: Object.values(route.params)[0] };
   },
 
-  route(event: EventEnvelope): Route | undefined {
+  route(
+    event: Pick<EventEnvelope, "topic" | "payload"> & { subject?: unknown; correlation?: unknown },
+  ): Route | undefined {
     const p = (event.payload ?? {}) as Record<string, unknown>;
     const ext = event as unknown as {
       subject?: { kind?: string; id?: string } | null;
@@ -126,7 +132,10 @@ export const EventTopics: EventTopicCatalog & { route(event: EventEnvelope): Rou
       ref(p.transferProcessId) ??
       (ext.subject?.kind === "transfer" ? ref(ext.subject.id) : undefined);
     if (transfer) {
-      return { to: "/transfer-process/$transferProcessId", params: { transferProcessId: transfer } };
+      return {
+        to: "/transfer-process/$transferProcessId",
+        params: { transferProcessId: transfer },
+      };
     }
 
     const negotiation =

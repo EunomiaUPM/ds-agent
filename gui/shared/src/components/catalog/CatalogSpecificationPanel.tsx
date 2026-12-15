@@ -31,8 +31,8 @@ export function CatalogSpecificationPanel({ catalogId }: { catalogId: string }) 
   const { data: doctor } = useDoctorCatalog(catalogId, { profile });
 
   const document = data?.status === 200 ? data.data : undefined;
-  const total = Number(data?.headers?.get?.("x-total-count") ?? 0);
-  const shown = Number(data?.headers?.get?.("x-shown-count") ?? 0);
+  const total = Number(data?.headers?.get?.("x-total-count") ?? NaN);
+  const shown = Number(data?.headers?.get?.("x-shown-count") ?? NaN);
   const diagnosis = doctor?.status === 200 ? doctor.data.profiles[0] : undefined;
   const text = useMemo(() => (document ? JSON.stringify(document, null, 2) : ""), [document]);
 
@@ -70,7 +70,10 @@ export function CatalogSpecificationPanel({ catalogId }: { catalogId: string }) 
         <div className="flex items-center gap-2">
           <span>Preview of</span>
           <Select value={String(limit)} onValueChange={(v) => setLimit(Number(v))}>
-            <SelectTrigger aria-label="Datasets in the preview" className="h-7 w-auto gap-2">
+            <SelectTrigger
+              aria-label="Datasets and series in the preview"
+              className="h-7 w-auto gap-2"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -81,11 +84,11 @@ export function CatalogSpecificationPanel({ catalogId }: { catalogId: string }) 
               ))}
             </SelectContent>
           </Select>
-          <span>datasets</span>
-          {document && (
+          <span>published datasets and series</span>
+          {document && Number.isFinite(total) && Number.isFinite(shown) && (
             <span className="text-muted-foreground">
-              · showing {shown} of {total}
-              {shown < total && ", download it for the rest"}
+              · showing {shown} of {total} in this profile
+              {shown < total && ". Download for the full catalog."}
             </span>
           )}
         </div>

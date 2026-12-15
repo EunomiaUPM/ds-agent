@@ -1,3 +1,7 @@
+import { QuickNavigation } from "./QuickNavigation";
+import { useEffect } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { NAV_GROUPS } from "./navigation";
 /**
  * header.tsx
  *
@@ -15,15 +19,39 @@ export const Header = ({
   user,
   onSignOut,
 }: { user?: SessionUser | null; onSignOut?: () => void } = {}) => {
+  const path = useLocation({ select: (l) => l.pathname });
+  useEffect(() => {
+    const current = NAV_GROUPS.flatMap((g) => g.items)
+      .filter((item) => path === item.url || path.startsWith((item.section ?? item.url) + "/"))
+      .sort((a, b) => b.url.length - a.url.length)[0];
+    document.title = (current?.title ?? "Overview") + " · Eunomia DS-Agent";
+  }, [path]);
   const handleSignOut = () => {
     onSignOut?.();
   };
 
   return (
     <AppShellHeader
+      routeLabels={{
+        authority: "Credential Requests",
+        oidc4vp: "Present credentials",
+        oidc4vci: "Receive credential",
+        info: "Overview",
+        did: "Identifiers (DID)",
+        catalog: "Catalog Browser",
+        "my-catalog": "My Catalog",
+        connectors: "Connector Templates",
+        schemas: "Data Schemas",
+        policies: "Policy Library",
+      }}
       user={user}
       onSignOut={handleSignOut}
-      rightActionsSlot={<NotificationBell topics={EventTopics} feedTo="/events/feed" />}
+      rightActionsSlot={
+        <>
+          <QuickNavigation />
+          <NotificationBell topics={EventTopics} feedTo="/events/feed" />
+        </>
+      }
       quickLinksSlot={
         <Link
           to="/events/feed"

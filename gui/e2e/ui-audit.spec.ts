@@ -26,7 +26,7 @@ const SHOTS: Shot[] = [
   },
   { name: "08-agreements", path: "/agreements", detail: /\/agreements\/[^/]+$/ },
   { name: "09-transfers", path: "/transfer-process", detail: /\/transfer-process\/[^/]+$/ },
-  { name: "10-my-catalog", path: "/my-catalog", detail: /\/catalog\/[^/]+\/dataset\.[^/]+$/ },
+  { name: "10-my-catalog", path: "/my-catalog", detail: /\/catalog\/[^/]+\/dataset\/[^/]+$/ },
   { name: "11-my-catalog-new", path: "/my-catalog/new" },
   { name: "12-my-catalog-import", path: "/my-catalog/import" },
   {
@@ -56,6 +56,9 @@ const SHOTS: Shot[] = [
   { name: "25-events-feed", path: "/events/feed" },
   { name: "26-events-subscriptions", path: "/events/subscriptions" },
   { name: "27-events-dlq", path: "/events/dlq" },
+  { name: "28-present", path: "/wallet/oidc4vp" },
+  { name: "29-receive", path: "/wallet/oidc4vci" },
+  { name: "30-extensions", path: "/extensions" },
 ];
 
 const THEMES = (process.env.UI_AUDIT_THEMES ?? "dark,light").split(",");

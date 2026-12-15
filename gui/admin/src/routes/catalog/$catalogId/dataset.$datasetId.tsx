@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { QueryPanel } from "shared/src/components/QueryTable";
 import React, { useState } from "react";
 import { CatalogViews, type CatalogDoc, type DistributionView } from "shared/src/data/catalog";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -150,8 +151,16 @@ function DatasetPage() {
 
   const { data: catalogData } = useGetCatalogById(catalogId);
   const { data: datasetData } = useGetDatasetById(datasetId);
-  const { data: distributionsData } = useGetDistributionsByDatasetId(datasetId);
-  const { data: policiesData, refetch: refetchPolicies } = useGetPoliciesByEntityId(datasetId);
+  const {
+    data: distributionsData,
+    isPending: distributionsPending,
+    refetch: refetchDistributions,
+  } = useGetDistributionsByDatasetId(datasetId);
+  const {
+    data: policiesData,
+    isPending: policiesPending,
+    refetch: refetchPolicies,
+  } = useGetPoliciesByEntityId(datasetId);
   const { data: doctorData } = useDoctorDataset(datasetId, { deep: true });
 
   const dataset =
@@ -184,20 +193,14 @@ function DatasetPage() {
               draft={dataset.draft}
               title={dataset.title}
             />
-            <Button
-              variant="outline"
-              onClick={() => setEditing({ kind: "dataset", id: datasetId })}
-            >
-              <Pencil /> Edit
+            <Button onClick={() => setEditing({ kind: "dataset", id: datasetId })}>
+              <Pencil /> Edit dataset
             </Button>
             <Button
               variant="outline_destructive"
               onClick={() => setDeleting({ kind: "dataset", id: datasetId, title: dataset.title })}
             >
               <Trash2 /> Delete
-            </Button>
-            <Button onClick={() => setComposerOpen(true)}>
-              <Plus /> Add policy
             </Button>
           </>
         }
@@ -233,16 +236,30 @@ function DatasetPage() {
         <TabsList>
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="policies">
-            Access policies <CountBadge n={policies.length} showZero />
+            Access policies{" "}
+            {policiesData?.status === 200 ? (
+              <CountBadge n={policies.length} showZero />
+            ) : policiesPending ? (
+              "…"
+            ) : (
+              "—"
+            )}
           </TabsTrigger>
           <TabsTrigger value="distributions">
-            Distributions <CountBadge n={distributions.length} showZero />
+            Distributions{" "}
+            {distributionsData?.status === 200 ? (
+              <CountBadge n={distributions.length} showZero />
+            ) : distributionsPending ? (
+              "…"
+            ) : (
+              "—"
+            )}
           </TabsTrigger>
           <TabsTrigger value="conformance">Conformance</TabsTrigger>
           <TabsTrigger value="metadata">Metadata</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="details" className="pt-5">
+        <TabsContent value="details" className="pt-3">
           <DatasetDcatSummary
             doc={datasetData?.data as Record<string, unknown>}
             action={
@@ -257,190 +274,210 @@ function DatasetPage() {
           />
         </TabsContent>
 
-        <TabsContent value="policies" className="pt-5">
-          {policies.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-line py-10 text-center">
-              <p className="text-sm text-foreground-300">
-                No offer is attached yet, so consumers cannot negotiate this dataset.
-              </p>
-              <Button size="sm" className="mt-4" onClick={() => setComposerOpen(true)}>
-                <Plus /> Add policy
+        <TabsContent value="policies" className="pt-3">
+          <QueryPanel
+            pending={policiesPending}
+            failed={policiesData?.status !== 200}
+            retry={refetchPolicies}
+          >
+            {policies.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-line py-10 text-center">
+                <p className="text-sm text-foreground-300">
+                  No offer is attached yet, so consumers cannot negotiate this dataset.
+                </p>
+                <Button size="sm" className="mt-4" onClick={() => setComposerOpen(true)}>
+                  <Plus /> Add policy
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div className="mb-3 flex justify-end">
+                  <Button size="sm" onClick={() => setComposerOpen(true)}>
+                    <Plus /> Add policy
+                  </Button>
+                </div>
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                  {policies.map((policy: OdrlPolicyDto) => (
+                    <PolicyCard
+                      key={policy.id}
+                      policy={policy}
+                      actions={
+                        <>
+                          <PolicyDetailDialog policy={policy} />
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              setDeleting({
+                                kind: "policy",
+                                id: policy.id,
+                                title: policy.description ?? undefined,
+                              })
+                            }
+                          >
+                            <Trash2 /> Delete
+                          </Button>
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button size="sm" variant="outline">
+                                Offer to a participant
+                              </Button>
+                            </DialogTrigger>
+                            <ContractNegotiationNewOfferDialog
+                              policy={policy}
+                              catalogId={catalogId}
+                              datasetId={dataset.id}
+                            />
+                          </Dialog>
+                        </>
+                      }
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </QueryPanel>
+        </TabsContent>
+
+        <TabsContent value="distributions" className="pt-3">
+          <QueryPanel
+            pending={distributionsPending}
+            failed={distributionsData?.status !== 200}
+            retry={refetchDistributions}
+          >
+            <div className="mb-3 flex justify-end">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setEditing({ kind: "distribution", parentId: datasetId })}
+              >
+                <Plus /> Add distribution
               </Button>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              {policies.map((policy: OdrlPolicyDto) => (
-                <PolicyCard
-                  key={policy.id}
-                  policy={policy}
-                  actions={
-                    <>
-                      <PolicyDetailDialog policy={policy} />
+            <DataTable<DistributionView>
+              data={distributions}
+              keyExtractor={(d) => d.id}
+              hideToolbar
+              onRowClick={(d) =>
+                navigate({
+                  to: "/catalog/$catalogId/distribution-connector/$distributionId",
+                  params: { catalogId, distributionId: d.id },
+                })
+              }
+              emptyMessage="This dataset has no distributions."
+              columns={[
+                {
+                  header: "Distribution",
+                  cell: (d) => (
+                    <span className="flex flex-col">
+                      <span className="font-medium">{d.title || "Untitled distribution"}</span>
+                      {d.description && (
+                        <span className="text-xs text-muted-foreground">{d.description}</span>
+                      )}
+                    </span>
+                  ),
+                },
+                {
+                  header: "Format",
+                  cell: (d) => d.format ?? <span className="text-muted-foreground">—</span>,
+                },
+                {
+                  header: "State",
+                  cell: (d) => (
+                    <span className="inline-flex items-center gap-1.5">
+                      <PublicationBadge draft={d.draft || dataset.draft} />
+                      {/* A draft dataset hides them all; their own state matters once it is published. */}
+                      {!dataset.draft && (
+                        <PublicationToggle
+                          kind="distribution"
+                          id={d.id}
+                          draft={d.draft}
+                          title={d.title}
+                          compact
+                        />
+                      )}
+                    </span>
+                  ),
+                },
+                {
+                  header: "Connector (Instance & Template)",
+                  cell: (d) => (
+                    <DistributionConnectorCell distribution={d} onInstantiate={setInstantiating} />
+                  ),
+                },
+                {
+                  header: "Data service",
+                  cell: (d) => (
+                    <Link
+                      to="/catalog/$catalogId/data-service/$dataServiceId"
+                      params={{ catalogId, dataServiceId: d.accessService }}
+                      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 text-brand-sky hover:underline"
+                    >
+                      <Identifier value={d.accessService} copyable={false} />
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                  ),
+                },
+                {
+                  header: "Issued",
+                  accessorKey: "issued",
+                  className: "whitespace-nowrap",
+                  cell: (d) => <FormatDate date={d.issued} format="YYYY-MM-DD" />,
+                },
+                {
+                  header: "",
+                  className: "text-right",
+                  cell: (d) => (
+                    <span
+                      className="inline-flex items-center gap-1"
+                      onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                    >
                       <Button
-                        size="sm"
+                        size="icon_sm"
                         variant="ghost"
+                        title="Instantiate or replace connector from template"
                         onClick={() =>
-                          setDeleting({
-                            kind: "policy",
-                            id: policy.id,
-                            title: policy.description ?? undefined,
+                          setInstantiating({
+                            distributionId: d.id,
+                            distributionTitle: d.title,
                           })
                         }
                       >
-                        <Trash2 /> Delete
+                        <Plug />
                       </Button>
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <Button size="sm" variant="outline">
-                            Offer to a participant
-                          </Button>
-                        </DialogTrigger>
-                        <ContractNegotiationNewOfferDialog
-                          policy={policy}
-                          catalogId={catalogId}
-                          datasetId={dataset.id}
-                        />
-                      </Dialog>
-                    </>
-                  }
-                />
-              ))}
-            </div>
-          )}
+                      <Button
+                        size="icon_sm"
+                        variant="ghost"
+                        title="Edit distribution"
+                        onClick={() => setEditing({ kind: "distribution", id: d.id })}
+                      >
+                        <Pencil />
+                      </Button>
+                      <Button
+                        size="icon_sm"
+                        variant="ghost"
+                        title="Delete distribution"
+                        className="text-danger-700 dark:text-danger-300"
+                        onClick={() =>
+                          setDeleting({ kind: "distribution", id: d.id, title: d.title })
+                        }
+                      >
+                        <Trash2 />
+                      </Button>
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </QueryPanel>
         </TabsContent>
 
-        <TabsContent value="distributions" className="pt-5">
-          <div className="mb-3 flex justify-end">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setEditing({ kind: "distribution", parentId: datasetId })}
-            >
-              <Plus /> Add distribution
-            </Button>
-          </div>
-          <DataTable<DistributionView>
-            data={distributions}
-            keyExtractor={(d) => d.id}
-            hideToolbar
-            onRowClick={(d) =>
-              navigate({
-                to: "/catalog/$catalogId/distribution-connector/$distributionId",
-                params: { catalogId, distributionId: d.id },
-              })
-            }
-            emptyMessage="This dataset has no distributions."
-            columns={[
-              {
-                header: "Distribution",
-                cell: (d) => (
-                  <span className="flex flex-col">
-                    <span className="font-medium">{d.title || "Untitled distribution"}</span>
-                    {d.description && (
-                      <span className="text-xs text-muted-foreground">{d.description}</span>
-                    )}
-                  </span>
-                ),
-              },
-              {
-                header: "Format",
-                cell: (d) => d.format ?? <span className="text-muted-foreground">—</span>,
-              },
-              {
-                header: "State",
-                cell: (d) => (
-                  <span className="inline-flex items-center gap-1.5">
-                    <PublicationBadge draft={d.draft || dataset.draft} />
-                    {/* A draft dataset hides them all; their own state matters once it is published. */}
-                    {!dataset.draft && (
-                      <PublicationToggle
-                        kind="distribution"
-                        id={d.id}
-                        draft={d.draft}
-                        title={d.title}
-                        compact
-                      />
-                    )}
-                  </span>
-                ),
-              },
-              {
-                header: "Connector (Instance & Template)",
-                cell: (d) => (
-                  <DistributionConnectorCell distribution={d} onInstantiate={setInstantiating} />
-                ),
-              },
-              {
-                header: "Data service",
-                cell: (d) => (
-                  <Link
-                    to="/catalog/$catalogId/data-service/$dataServiceId"
-                    params={{ catalogId, dataServiceId: d.accessService }}
-                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 text-brand-sky hover:underline"
-                  >
-                    <Identifier value={d.accessService} copyable={false} />
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                ),
-              },
-              {
-                header: "Issued",
-                accessorKey: "issued",
-                cell: (d) => <FormatDate date={d.issued} format="YYYY-MM-DD" />,
-              },
-              {
-                header: "",
-                className: "text-right",
-                cell: (d) => (
-                  <span
-                    className="inline-flex items-center gap-1"
-                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                  >
-                    <Button
-                      size="icon_sm"
-                      variant="ghost"
-                      title="Instantiate or replace connector from template"
-                      onClick={() =>
-                        setInstantiating({
-                          distributionId: d.id,
-                          distributionTitle: d.title,
-                        })
-                      }
-                    >
-                      <Plug />
-                    </Button>
-                    <Button
-                      size="icon_sm"
-                      variant="ghost"
-                      title="Edit distribution"
-                      onClick={() => setEditing({ kind: "distribution", id: d.id })}
-                    >
-                      <Pencil />
-                    </Button>
-                    <Button
-                      size="icon_sm"
-                      variant="ghost"
-                      title="Delete distribution"
-                      className="text-danger-700 dark:text-danger-300"
-                      onClick={() =>
-                        setDeleting({ kind: "distribution", id: d.id, title: d.title })
-                      }
-                    >
-                      <Trash2 />
-                    </Button>
-                  </span>
-                ),
-              },
-            ]}
-          />
-        </TabsContent>
-
-        <TabsContent value="conformance" className="pt-5">
+        <TabsContent value="conformance" className="pt-3">
           <DoctorPanel report={doctor} />
         </TabsContent>
 
-        <TabsContent value="metadata" className="pt-5">
+        <TabsContent value="metadata" className="pt-3">
           <JsonTable value={dataset} expandDepth={1} />
         </TabsContent>
       </Tabs>

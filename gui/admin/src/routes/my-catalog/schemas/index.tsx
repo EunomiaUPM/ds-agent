@@ -1,6 +1,6 @@
-import { pageCache, preparePage } from "@/navigation";
+import { pageCache, preparePage } from "@eunomia/ui";
 import { getGetSchemasQueryOptions } from "shared/src/data/orval/schemas/schemas";
-import { QueryPanel } from "shared/src/components/QueryTable";
+import { QueryPanel } from "@eunomia/ui";
 import React, { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { FileJson, Plus } from "lucide-react";

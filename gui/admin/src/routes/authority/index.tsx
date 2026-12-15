@@ -1,7 +1,7 @@
-import { firstPage, pageCache, prepareList } from "@/navigation";
+import { firstPage, pageCache, prepareList } from "@eunomia/ui";
 import { ArrowRight, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { QueryTable } from "shared/src/components/QueryTable";
+import { QueryTable } from "@eunomia/ui";
 import { PageHeader } from "@eunomia/ui";
 import { PageLayout } from "@eunomia/ui";
 

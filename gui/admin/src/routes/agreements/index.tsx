@@ -1,13 +1,13 @@
-import { firstPage, pageCache, preparePage } from "@/navigation";
+import { firstPage, pageCache, preparePage } from "@eunomia/ui";
 import { getGetAgreementsQueryOptions } from "shared/src/data/orval/negotiations/negotiations";
 import { RecordFilters } from "shared/src/components/RecordFilters";
 import { recordParams } from "shared/src/lib/recordFilters";
-import { ProcessId } from "shared/src/components/identity/ProcessId";
+import { ProcessId } from "@eunomia/ui";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useGetAgreements } from "shared/src/data/orval/negotiations/negotiations";
 import { AgreementDto } from "shared/src/data/orval/model";
-import { QueryTable } from "shared/src/components/QueryTable";
+import { QueryTable } from "@eunomia/ui";
 import { FormatDate } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { PageLayout } from "@eunomia/ui";

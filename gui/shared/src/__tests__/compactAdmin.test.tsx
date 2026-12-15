@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
-import { QueryTable } from "shared/src/components/QueryTable";
-import { shortReference } from "shared/src/lib/shortReference";
+import { QueryTable } from "@eunomia/ui";
+import { shortReference } from "@eunomia/ui";
 import { catalogPage } from "shared/src/lib/catalogPage";
 
 function table(pending: boolean, failed: boolean, data?: { id: string }[]) {

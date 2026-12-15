@@ -1,4 +1,4 @@
-import { pageCache, preparePage } from "@/navigation";
+import { pageCache, preparePage } from "@eunomia/ui";
 import { getGetConnectorTemplatesQueryOptions } from "shared/src/data/orval/connector-templates/connector-templates";
 /*
  * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
@@ -17,7 +17,7 @@ import { getGetConnectorTemplatesQueryOptions } from "shared/src/data/orval/conn
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { QueryPanel } from "shared/src/components/QueryTable";
+import { QueryPanel } from "@eunomia/ui";
 import React, { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plug, Plus } from "lucide-react";

@@ -1,4 +1,4 @@
-import { pageCache, preparePage } from "@/navigation";
+import { pageCache, preparePage } from "@eunomia/ui";
 import {
   getGetCatalogByIdQueryOptions,
   getGetMainCatalogsQueryOptions,
@@ -7,7 +7,7 @@ import { getGetDatasetsByCatalogIdQueryOptions } from "shared/src/data/orval/dat
 import { DatasetCounts } from "shared/src/components/catalog/DatasetCounts";
 import { catalogPage } from "shared/src/lib/catalogPage";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { QueryPanel } from "shared/src/components/QueryTable";
+import { QueryPanel } from "@eunomia/ui";
 import React, { useState, useMemo } from "react";
 import DatasetItem from "shared/src/components/ui/dataset-item";
 import { CountBadge } from "@eunomia/ui";

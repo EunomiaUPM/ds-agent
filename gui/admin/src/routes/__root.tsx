@@ -1,4 +1,4 @@
-import { NavigationProgress } from "../components/NavigationProgress";
+import { AdminWorkspace } from "@eunomia/ui";
 import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
@@ -90,14 +90,14 @@ function RootComponent() {
           <AppSidebar />
           <SidebarInset>
             <Header user={user} onSignOut={signOut} />
-            <div className="admin-workspace flex flex-1 flex-col gap-2 px-3 pt-1 pb-4 items-start justify-start w-full h-full min-w-0">
+            <AdminWorkspace>
               <TestCertificateBanner />
               <Outlet />
-            </div>
+            </AdminWorkspace>
           </SidebarInset>
         </SidebarProvider>
         <Toaster richColors />
-        <NavigationProgress />
+
         <Suspense>
           <TanStackRouterDevtools />
         </Suspense>

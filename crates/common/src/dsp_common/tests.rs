@@ -192,9 +192,10 @@ fn stored_agreement_reads_rules_leniently() {
     assert_eq!(ruled.permission.map(|p| p.len()), Some(1));
 }
 
-/// A numeric right operand (`odrl:count lteq 10`) stays a comparison instead of an empty `{}`.
+/// A numeric right operand (`odrl:count lteq 10`) stays a comparison and is written as text, as
+/// DSP 2025-1's schema asks; so are the numbers of a list.
 #[test]
-fn numeric_right_operand_keeps_the_constraint() {
+fn numeric_right_operand_is_written_as_text() {
     use crate::dsp_common::odrl::{OdrlConstraint, OdrlRightOperand};
     let constraint: OdrlConstraint = serde_json::from_value(
         json!({"leftOperand": "odrl:count", "operator": "lteq", "rightOperand": 10}),
@@ -206,7 +207,15 @@ fn numeric_right_operand_keeps_the_constraint() {
     assert_eq!(atomic.right_operand, OdrlRightOperand::Number(10.into()));
     assert_eq!(
         serde_json::to_value(&constraint).unwrap()["rightOperand"],
-        json!(10)
+        json!("10")
+    );
+    let list: OdrlConstraint = serde_json::from_value(
+        json!({"leftOperand": "odrl:count", "operator": "isAnyOf", "rightOperand": [1, true, "x"]}),
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(&list).unwrap()["rightOperand"],
+        json!(["1", "true", "x"])
     );
 }
 

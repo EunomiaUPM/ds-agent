@@ -359,7 +359,7 @@ pub enum Operator {
 }
 
 /// Right operand of a constraint: a string, a number, a boolean, an object or a list.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Deserialize, Debug, Clone, PartialEq)]
 #[serde(untagged)]
 pub enum OdrlRightOperand {
     Str(String),
@@ -367,6 +367,33 @@ pub enum OdrlRightOperand {
     Bool(bool),
     Object(serde_json::Map<String, Value>),
     Array(Vec<Value>),
+}
+
+/// Written as DSP 2025-1's schema admits (string, object or array): numbers and booleans as text.
+impl Serialize for OdrlRightOperand {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Str(text) => serializer.serialize_str(text),
+            Self::Number(number) => serializer.serialize_str(&number.to_string()),
+            Self::Bool(flag) => serializer.serialize_str(&flag.to_string()),
+            Self::Object(members) => members.serialize(serializer),
+            Self::Array(items) => items
+                .iter()
+                .map(Self::scalar_as_text)
+                .collect::<Vec<_>>()
+                .serialize(serializer),
+        }
+    }
+}
+
+impl OdrlRightOperand {
+    fn scalar_as_text(item: &Value) -> Value {
+        match item {
+            Value::Number(number) => Value::String(number.to_string()),
+            Value::Bool(flag) => Value::String(flag.to_string()),
+            other => other.clone(),
+        }
+    }
 }
 
 /// Left operand of a constraint, such as `dateTime`.

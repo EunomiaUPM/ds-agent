@@ -41,3 +41,15 @@ fn a_dropped_constraint_is_a_counteroffer() {
     let requested = json!({"permission": [{"action": "use"}]});
     assert!(!OfferTerms::same(&published, &requested));
 }
+
+/// A number written as text, as the DSP catalog sends it, keeps the published terms.
+#[test]
+fn a_number_as_text_is_the_same_term() {
+    let published = json!({"permission": [{"action": "use", "constraint": [
+        {"leftOperand": "count", "operator": "lt", "rightOperand": 1000}
+    ]}]});
+    let requested = json!({"permission": [{"action": "use", "constraint": [
+        {"leftOperand": "count", "operator": "lt", "rightOperand": "1000"}
+    ]}]});
+    assert!(OfferTerms::same(&published, &requested));
+}

@@ -1,4 +1,4 @@
-import { firstPage, pageCache, preparePage } from "@/navigation";
+import { firstPage, pageCache, preparePage } from "@eunomia/ui";
 import { getGetAllParticipantsQueryOptions } from "shared/src/data/orval/participants/participants";
 /**
  * participants/index.tsx
@@ -10,7 +10,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ShieldCheck, Network, Plus } from "lucide-react";
 import { Button, CountBadge, FormatDate } from "@eunomia/ui";
 
-import { QueryTable } from "shared/src/components/QueryTable";
+import { QueryTable } from "@eunomia/ui";
 import { Badge, BadgeRole } from "@eunomia/ui";
 
 import { PageLayout } from "@eunomia/ui";

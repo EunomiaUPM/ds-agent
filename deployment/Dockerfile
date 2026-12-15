@@ -15,6 +15,7 @@ WORKDIR /app
 COPY gui/package*.json ./gui/
 COPY gui/admin/package*.json ./gui/admin/
 COPY gui/shared/package*.json ./gui/shared/
+COPY gui/vendor/ ./gui/vendor/
 
 WORKDIR /app/gui
 RUN npm install

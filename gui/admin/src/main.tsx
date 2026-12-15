@@ -1,7 +1,7 @@
 import ReactDOM from "react-dom/client";
 import { useContext } from "react";
 import "shared/index.css";
-import "./layout.css";
+
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";

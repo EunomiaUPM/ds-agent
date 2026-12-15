@@ -1,4 +1,5 @@
-import { QuickNavigation } from "./QuickNavigation";
+import { QuickNavigation, walletShortcuts } from "@eunomia/ui";
+import { Plus, FileUp } from "lucide-react";
 import { useEffect } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { NAV_GROUPS } from "./navigation";
@@ -48,7 +49,15 @@ export const Header = ({
       onSignOut={handleSignOut}
       rightActionsSlot={
         <>
-          <QuickNavigation />
+          <QuickNavigation
+            groups={NAV_GROUPS}
+            shortcuts={[
+              { title: "New connection", url: "/connections/sent/new", icon: Plus },
+              { title: "New dataset", url: "/my-catalog/new", icon: Plus },
+              { title: "Import DCAT", url: "/my-catalog/import", icon: FileUp },
+              ...walletShortcuts,
+            ]}
+          />
           <NotificationBell topics={EventTopics} feedTo="/events/feed" />
         </>
       }

@@ -49,15 +49,15 @@ impl LeftOperandTrait for HttpMethodOperand {
     }
 }
 
-/// Whether the agreement is still active.
+/// Whether the agreement is still active and inside its window, by this replica's clock.
 #[derive(Default)]
 pub struct AgreementActiveOperand;
 
-#[left_operand("eunomia:agreementActive", needs = [Agreement])]
+#[left_operand("eunomia:agreementActive", needs = [Clock, Agreement])]
 impl LeftOperandTrait for AgreementActiveOperand {
     type Value = bool;
 
     async fn value(&self, cx: &EvalContext) -> Outcome<bool> {
-        Ok(cx.agreement()?.active)
+        Ok(cx.agreement()?.holds_at(cx.now()))
     }
 }

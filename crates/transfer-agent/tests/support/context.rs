@@ -23,7 +23,7 @@ use common::facades::AuthPorts;
 use common::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{GrantsFacadeTrait, MockGrantsFacadeTrait};
 use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
-use common::facades::negotiation::{MockNegotiationFacadeTrait, NegotiationFacadeTrait};
+use common::facades::agreement::{MockAgreementFacadeTrait, AgreementFacadeTrait};
 use common::facades::registry_facade::MockRegistryFacadeTrait;
 use common::test_utils::config_fixtures::transfer_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
@@ -80,7 +80,7 @@ pub struct TestContext {
     repos: StubRepos,
     grants: Arc<dyn GrantsFacadeTrait>,
     mates: Arc<dyn MatesFacadeTrait>,
-    negotiation: Arc<dyn NegotiationFacadeTrait>,
+    negotiation: Arc<dyn AgreementFacadeTrait>,
     catalog: Arc<dyn CatalogFacadeTrait>,
     connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
     dataplane: Arc<dyn DataPlaneFacadeTrait>,
@@ -99,7 +99,7 @@ impl TestContext {
             },
             grants: Arc::new(MockGrantsFacadeTrait::new()),
             mates: Arc::new(MockMatesFacadeTrait::new()),
-            negotiation: Arc::new(MockNegotiationFacadeTrait::new()),
+            negotiation: Arc::new(MockAgreementFacadeTrait::new()),
             catalog: Arc::new(MockCatalogFacadeTrait::new()),
             connectors: Arc::new(MockConnectorInstanceFacadeTrait::new()),
             dataplane: Arc::new(MockDataPlaneFacadeTrait::new()),
@@ -134,7 +134,7 @@ impl TestContext {
         self
     }
 
-    pub fn negotiation(mut self, negotiation: impl NegotiationFacadeTrait + 'static) -> Self {
+    pub fn negotiation(mut self, negotiation: impl AgreementFacadeTrait + 'static) -> Self {
         self.negotiation = Arc::new(negotiation);
         self
     }

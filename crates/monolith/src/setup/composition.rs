@@ -158,6 +158,7 @@ impl MonolithModule {
             sink.clone(),
             &negotiation_ports,
             &extensions.checkpoints,
+            extensions.compiler.clone(),
         )
         .await?;
         // Agreements first: their URNs are typed, the catalog's may be any.
@@ -165,7 +166,7 @@ impl MonolithModule {
 
         let catalog_facade = catalog.catalog_facade();
         let connector_facade = catalog.local_connector_instances();
-        let negotiation_facade = negotiation.negotiation_facade();
+        let agreement_facade = negotiation.agreement_facade();
 
         let mut modules = ModuleGroup::new("monolith").register(catalog);
         if let Some(auth) = auth_module {
@@ -181,7 +182,7 @@ impl MonolithModule {
                 &extensions,
                 &dataplanes,
                 auth_ports.clone(),
-                negotiation_facade,
+                agreement_facade,
                 catalog_facade,
                 connector_facade,
                 Some((parameters.clone(), secrets.clone())),

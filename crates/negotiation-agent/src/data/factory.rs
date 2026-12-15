@@ -21,7 +21,6 @@ use std::sync::Arc;
 
 use common::db::Executor;
 
-use crate::data::repo::agreement::AgreementRepoTrait;
 use crate::data::repo::negotiation_message::NegotiationMessageRepoTrait;
 use crate::data::repo::negotiation_process::NegotiationProcessRepoTrait;
 use crate::data::repo::negotiation_process_identifier::NegotiationIdentifierRepoTrait;
@@ -33,6 +32,5 @@ pub trait DataFactory: Send + Sync {
     fn negotiation_message_repo(&self) -> Arc<dyn NegotiationMessageRepoTrait>;
     fn negotiation_identifier_repo(&self) -> Arc<dyn NegotiationIdentifierRepoTrait>;
     fn offer_repo(&self) -> Arc<dyn OfferRepoTrait>;
-    fn agreement_repo(&self) -> Arc<dyn AgreementRepoTrait>;
     fn scoped(&self, exec: &Executor) -> Arc<dyn DataFactory>;
 }

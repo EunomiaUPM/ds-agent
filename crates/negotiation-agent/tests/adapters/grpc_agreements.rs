@@ -17,6 +17,7 @@
 
 //! NegotiationAgentAgreementGrpc: auth, URN parsing, DTO mapping and paging.
 
+use common::facades::agreement::AgreementState;
 use common::test_utils::grpc::GrpcRequests;
 use negotiation_agent::grpc::agreement::NegotiationAgentAgreementGrpc;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_agreements_service_server::NegotiationAgentAgreementsService;
@@ -24,8 +25,8 @@ use negotiation_agent::grpc::api::negotiation_agent::{
     CreateAgreementRequest, GetAgreementByIdRequest, GetAgreementByNegotiationProcessRequest,
     ListAgreementsRequest, PutAgreementRequest,
 };
-use negotiation_agent::services::agreement::MockAgreementServiceTrait;
-use negotiation_agent::services::agreement::views::AgreementView;
+use agreement_agent::services::agreement::MockAgreementServiceTrait;
+use agreement_agent::services::agreement::views::AgreementView;
 use serde_json::json;
 use tonic::Code;
 use ymir_core::errors::ResourceError;
@@ -107,7 +108,7 @@ async fn create_and_put_map_their_dtos() {
         })
         .returning(|_, _| Ok(view(1)));
     svc.expect_edit()
-        .withf(|_, id, dto| id.to_string() == urn(1) && dto.state.as_deref() == Some("FINALIZED"))
+        .withf(|_, id, dto| id.to_string() == urn(1) && dto.state == AgreementState::Revoked)
         .returning(|_, _, _| Ok(view(1)));
     let g = grpc(svc);
     let create = CreateAgreementRequest {
@@ -126,7 +127,8 @@ async fn create_and_put_map_their_dtos() {
     );
     let put = PutAgreementRequest {
         id: urn(1),
-        state: Some("FINALIZED".into()),
+        state: "REVOKED".into(),
+        reason: None,
     };
     assert!(g.put_agreement(GrpcRequests::owner(put)).await.is_ok());
 }

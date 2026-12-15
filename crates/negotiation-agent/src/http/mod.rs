@@ -17,7 +17,6 @@
 
 //! Management API routes.
 
-pub mod agreement;
 pub mod negotiation_message;
 pub mod negotiation_process;
 pub mod offer;

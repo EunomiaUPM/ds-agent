@@ -27,6 +27,7 @@ use policy_api::setup::FrozenExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::workers::BackgroundWorker;
 
+use crate::protocols::dsp::services::agreement_ends::AgreementEndsWorker;
 use crate::protocols::dsp::services::auto_start::guard::AutoStartGuard;
 use crate::protocols::dsp::services::auto_start::worker::AutoStartWorker;
 use crate::protocols::dsp::services::dataplane_signals::DataplaneSignalWorker;
@@ -67,6 +68,12 @@ impl DspContext {
             auto_start_jobs,
             outbound.clone(),
         ))];
+        workers.push(Box::new(AgreementEndsWorker::new(
+            app.ports.notices.clone(),
+            app.ports.gate(),
+            app.clone(),
+            outbound.clone(),
+        )));
         if let Some(signal_rx) = app.ports.take_dataplane_signals() {
             workers.push(Box::new(DataplaneSignalWorker::new(
                 signal_rx,
@@ -108,7 +115,7 @@ impl DspContext {
         tck: Option<&TckGuard>,
     ) -> Outcome<Arc<FlowRunner<TransferDspFlow>>> {
         let store = AgreementPolicyStore::new(
-            app.ports.negotiation.clone(),
+            app.ports.agreements.clone(),
             extensions.compiler.clone(),
             extensions.compiled.clone(),
         );

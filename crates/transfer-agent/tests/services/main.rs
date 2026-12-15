@@ -20,6 +20,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod agreement_ends;
 mod dataplane_router;
 mod dataplane_signals;
 mod tck_scenarios;

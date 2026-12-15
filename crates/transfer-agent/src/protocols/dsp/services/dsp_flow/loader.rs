@@ -70,7 +70,7 @@ impl TransferDspLoader {
         let agreement = self
             .ctx
             .ports
-            .negotiation
+            .agreements
             .get_agreement(&agreement_id)
             .await?;
         let connector_instance = match (&process, role) {
@@ -83,7 +83,7 @@ impl TransferDspLoader {
                 let connector = self
                     .ctx
                     .ports
-                    .connector_for(&agreement.target, format)
+                    .connector_for(&agreement.odrl.target, format)
                     .await?;
                 TransferContextConnectorRole::ProviderHavingConnector(Box::new(connector))
             }

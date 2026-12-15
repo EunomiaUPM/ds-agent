@@ -18,17 +18,15 @@
 //! Canonical event adapters translating negotiation writes into typed `ymir-events` envelopes.
 
 use events::schemas::dataspace::{
-    AgreementLifecyclePayload, MessageDirection, NegotiationTransitionPayload,
-    ProtocolMessagePayload,
+    MessageDirection, NegotiationTransitionPayload, ProtocolMessagePayload,
 };
 use events::{
-    EventActor, EventContext, EventIntegrity, EventPayload, EventSinkTrait, TypedEventSink,
+    EventActor, EventContext, EventPayload, EventSinkTrait, TypedEventSink,
 };
 use tracing::warn;
 use urn::Urn;
 use ymir_oauth::{OwnedTrait, Owner};
 
-use crate::services::agreement::views::AgreementView;
 use crate::services::negotiation_message::views::NegotiationMessageView;
 use crate::services::negotiation_process::views::NegotiationProcessView;
 use crate::services::offer::views::OfferView;
@@ -160,71 +158,6 @@ impl NegotiationEvents {
         };
         let mut ctx = EventContext::for_owner(owner)
             .with_negotiation_id(id.to_string())
-            .with_correlation(id.to_string());
-        if let Some(a) = actor {
-            ctx = ctx.with_actor(a);
-        }
-        Self::emit_typed(sink, &ctx, &payload).await;
-    }
-
-    /// Emits a typed agreement lifecycle event with a canonical digest of the ODRL content.
-    pub async fn agreement(
-        sink: &dyn EventSinkTrait,
-        view: &AgreementView,
-        action: &str,
-        actor: Option<EventActor>,
-    ) {
-        let policy_id = view
-            .inner
-            .agreement_content
-            .get("@id")
-            .or_else(|| view.inner.agreement_content.get("id"))
-            .and_then(|v| v.as_str())
-            .map(str::to_string);
-        let payload = AgreementLifecyclePayload {
-            action: action.to_string(),
-            agreement_id: view.inner.id.clone(),
-            negotiation_id: Some(view.inner.negotiation_agent_process_id.clone()),
-            dataset_id: Some(view.inner.target.clone()),
-            provider_id: Some(view.inner.provider_participant_id.clone()),
-            consumer_id: Some(view.inner.consumer_participant_id.clone()),
-            policy_id,
-            policy_digest: Some(
-                EventIntegrity::for_payload(&view.inner.agreement_content).payload_digest,
-            ),
-            state: view.inner.state.clone(),
-        };
-        let mut ctx = EventContext::for_owner(view.inner.owner())
-            .with_agreement_id(&view.inner.id)
-            .with_negotiation_id(&view.inner.negotiation_agent_process_id)
-            .with_dataset_id(&view.inner.target)
-            .with_correlation(&view.inner.negotiation_agent_process_id);
-        if let Some(a) = actor {
-            ctx = ctx.with_actor(a);
-        }
-        Self::emit_typed(sink, &ctx, &payload).await;
-    }
-
-    /// Emits a typed agreement deletion event.
-    pub async fn agreement_deleted(
-        sink: &dyn EventSinkTrait,
-        owner: Owner,
-        id: &Urn,
-        actor: Option<EventActor>,
-    ) {
-        let payload = AgreementLifecyclePayload {
-            action: "deleted".to_string(),
-            agreement_id: id.to_string(),
-            negotiation_id: None,
-            dataset_id: None,
-            provider_id: None,
-            consumer_id: None,
-            policy_id: None,
-            policy_digest: None,
-            state: "deleted".to_string(),
-        };
-        let mut ctx = EventContext::for_owner(owner)
-            .with_agreement_id(id.to_string())
             .with_correlation(id.to_string());
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);

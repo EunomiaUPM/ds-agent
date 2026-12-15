@@ -15,13 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Reads the agreement through the negotiation facade and compiles it; an agreement never
+//! Reads the agreement through the agreement facade and compiles it; an agreement never
 //! changes, so its compiled form is cached by id.
 
 use std::str::FromStr;
 use std::sync::Arc;
 
-use common::facades::negotiation::NegotiationFacadeTrait;
+use common::facades::agreement::AgreementFacadeTrait;
 use policy_api::compiled::{CacheKey, CompiledCache, CompiledPolicy, PolicyCompiler};
 use policy_api::entities::PolicyTarget;
 use policy_api::odrl::OdrlReader;
@@ -30,26 +30,26 @@ use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 
 pub struct AgreementPolicyStore {
-    negotiation: Arc<dyn NegotiationFacadeTrait>,
+    agreements: Arc<dyn AgreementFacadeTrait>,
     compiler: Arc<PolicyCompiler>,
     cache: Arc<CompiledCache>,
 }
 
 impl AgreementPolicyStore {
     pub fn new(
-        negotiation: Arc<dyn NegotiationFacadeTrait>,
+        agreements: Arc<dyn AgreementFacadeTrait>,
         compiler: Arc<PolicyCompiler>,
         cache: Arc<CompiledCache>,
     ) -> Self {
         Self {
-            negotiation,
+            agreements,
             compiler,
             cache,
         }
     }
 
     async fn compile(&self, id: &Urn) -> Outcome<CompiledPolicy> {
-        let agreement = self.negotiation.get_agreement(id).await?;
+        let agreement = self.agreements.get_agreement(id).await?.odrl;
         let document = serde_json::to_value(&agreement)
             .map_err(|e| Errors::crazy(format!("agreement {id} does not serialize: {e}")))?;
         let policy = OdrlReader::read(&document).await?;

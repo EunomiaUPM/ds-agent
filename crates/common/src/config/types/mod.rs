@@ -17,6 +17,7 @@
 
 //! Pieces shared by the agent configs and their traits.
 
+pub mod agreement_limits;
 pub mod cache;
 mod datahub;
 mod entity_client;

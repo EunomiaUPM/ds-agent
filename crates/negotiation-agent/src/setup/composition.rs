@@ -16,20 +16,21 @@
  */
 
 //! Negotiation agent as a composable module: management API and DSP negotiations over one
-//! `AppContext`.
+//! `AppContext`, hosting the agreement agent.
 
 use common::flow::CheckpointExtensions;
 use std::sync::Arc;
 
 use crate::SERVICE_NAME;
-use crate::facades::{NegotiationLocalFacade, NegotiationPublicResolver};
 use crate::protocols::dsp::setup::DspModule;
 use crate::setup::admin_module::NegotiationAdminModule;
 use crate::setup::context::AppContext;
 use crate::setup::ports::NegotiationPorts;
 use axum::Router;
 use common::config::services::ContractsConfig;
-use common::facades::negotiation::NegotiationFacadeTrait;
+use agreement_agent::setup::AgreementModule;
+use common::facades::agreement::AgreementFacadeTrait;
+use policy_api::compiled::PolicyCompiler;
 use common::public_refs::PublicResolverTrait;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
@@ -41,41 +42,52 @@ use ymir_module_loader::service_module::ServiceModuleTrait;
 
 /// Negotiation agent as a module: management API and DSP negotiation.
 pub struct NegotiationAgentModule {
-    ctx: Arc<AppContext>,
     modules: ModuleGroup,
+    agreement_facade: Arc<dyn AgreementFacadeTrait>,
+    public_resolver: Arc<dyn PublicResolverTrait>,
 }
 
 impl NegotiationAgentModule {
-    /// Builds the agent on the shared root context, the given ports and the frozen checkpoints.
+    /// Builds the agent and the agreements it hosts on the shared root context, the given
+    /// ports, the frozen checkpoints and the policy compiler.
     pub async fn compose(
         config: &ContractsConfig,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: &NegotiationPorts,
         checkpoints: &CheckpointExtensions,
+        compiler: Arc<PolicyCompiler>,
     ) -> Outcome<Self> {
-        let ctx = AppContext::build(config, root, events, ports.clone());
+        let agreements = AgreementModule::compose(config, root, events.clone(), compiler)?;
+        let ctx = AppContext::build(config, root, events, ports.clone(), agreements.context());
+        let agreement_facade = agreements.facade();
+        let public_resolver = agreements.public_resolver();
         let modules = ModuleGroup::new(SERVICE_NAME)
             .register(DspModule::new(ctx.clone(), checkpoints)?)
-            .register(NegotiationAdminModule::new(ctx.clone()));
-        Ok(Self { ctx, modules })
+            .register(NegotiationAdminModule::new(ctx.clone(), agreements.router()))
+            .register(agreements);
+        Ok(Self {
+            modules,
+            agreement_facade,
+            public_resolver,
+        })
     }
 
-    /// The negotiation agent's published contract, for agents that read it in-process.
-    pub fn negotiation_facade(&self) -> Arc<dyn NegotiationFacadeTrait> {
-        Arc::new(NegotiationLocalFacade::new(self.ctx.agreements().clone()))
+    /// The agreements' published contract, for agents that read it in-process.
+    pub fn agreement_facade(&self) -> Arc<dyn AgreementFacadeTrait> {
+        self.agreement_facade.clone()
     }
 
     /// The agreements' public references, for the process's `PublicRefsModule`.
     pub fn public_resolver(&self) -> Arc<dyn PublicResolverTrait> {
-        Arc::new(NegotiationPublicResolver::new(
-            self.ctx.agreements().clone(),
-        ))
+        self.public_resolver.clone()
     }
 
-    /// Static, so the hosting agent's migrator can list them.
+    /// Static, so the hosting agent's migrator can list them; the agreements' included.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        crate::data::sea_orm::migrations::get_negotiation_agent_migrations()
+        let mut migrations = crate::data::sea_orm::migrations::get_negotiation_agent_migrations();
+        migrations.extend(AgreementModule::migrations());
+        migrations
     }
 }
 

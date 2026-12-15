@@ -143,7 +143,7 @@ impl TransferDspRules {
 
     fn counterparty(facts: &TransferDspDomain) -> Result<(), Violations> {
         TransferRules::agreement_counterparty(
-            &facts.agreement,
+            &facts.agreement.odrl,
             &facts.role,
             &facts.typed.peer().participant_id,
             "agreementId",

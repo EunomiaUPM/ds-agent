@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Domain filters for negotiation processes, messages, agreements, and offers.
+//! Domain filters for negotiation processes, messages and offers.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -84,53 +84,6 @@ impl QueryFilter for NegotiationMessageFilter {
             && self.protocol.is_none()
             && self.message_type.is_none()
             && self.direction.is_none()
-            && self.created_after.is_none()
-            && self.created_before.is_none()
-    }
-
-    fn validate(&self) -> Outcome<()> {
-        validate_date_range(self.created_after, self.created_before)
-    }
-}
-
-/// Filter criteria for agreements.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct AgreementFilter {
-    pub id: Option<String>,
-    /// Only the records of this user, among those the caller sees.
-    pub user_id: Option<String>,
-    #[serde(alias = "process_id")]
-    pub process_id: Option<String>,
-    #[serde(
-        alias = "consumer_id",
-        alias = "consumerParticipantId",
-        alias = "consumer_participant_id"
-    )]
-    pub consumer_id: Option<String>,
-    #[serde(
-        alias = "provider_id",
-        alias = "providerParticipantId",
-        alias = "provider_participant_id"
-    )]
-    pub provider_id: Option<String>,
-    pub target: Option<String>,
-    pub state: Option<String>,
-    #[serde(alias = "created_after")]
-    pub created_after: Option<DateTime<Utc>>,
-    #[serde(alias = "created_before")]
-    pub created_before: Option<DateTime<Utc>>,
-}
-
-impl QueryFilter for AgreementFilter {
-    fn is_empty(&self) -> bool {
-        self.id.is_none()
-            && self.user_id.is_none()
-            && self.process_id.is_none()
-            && self.consumer_id.is_none()
-            && self.provider_id.is_none()
-            && self.target.is_none()
-            && self.state.is_none()
             && self.created_after.is_none()
             && self.created_before.is_none()
     }

@@ -152,7 +152,7 @@ impl NegotiationAgentAgreementsService for NegotiationAgentAgreementGrpc {
         let view = self
             .ctx
             .agreements()
-            .edit(&user, &id, &req.into())
+            .edit(&user, &id, &req.try_into()?)
             .await
             .map_err(Errors::into_status)?;
         Ok(Response::new(view.into()))

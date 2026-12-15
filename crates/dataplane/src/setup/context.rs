@@ -87,7 +87,10 @@ impl AppContext {
         let redis_conn = Self::redis_connection(config).await?;
         let tracker = Arc::new(DeliveryTracker::with_redis(redis_conn.clone()));
         let kafka_lease = Arc::new(KafkaLeaseManager::with_redis(redis_conn.clone()));
-        let usage = Arc::new(UsageCounter::with_redis(redis_conn.clone()));
+        let usage = Arc::new(
+            UsageCounter::with_redis(redis_conn.clone())
+                .with_snapshot(repo.get_agreement_uses_repo()),
+        );
         let gate = ports
             .access
             .clone()

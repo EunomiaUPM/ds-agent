@@ -18,10 +18,9 @@
 use std::sync::Arc;
 
 use common::config::services::ContractsConfig;
-use common::extensions::{
-    Catalogue, ExtensionContext, ExtensionsConfig, ExtensionsModule, Freezer,
-};
-use common::flow::CheckpointExtensions;
+use common::extensions::{ExtensionContext, ExtensionsConfig, ExtensionsModule};
+use policy_api::setup::FrozenExtensions;
+use policy_engine::PolicyEngine;
 use common::public_refs::PublicRefsModule;
 use common::well_known::WellKnownModule;
 use sea_orm_migration::MigrationTrait;
@@ -37,20 +36,15 @@ use crate::setup::{NegotiationAgentModule, NegotiationPorts};
 pub struct NegotiationAgentBoot;
 
 impl NegotiationAgentBoot {
-    /// Freezes the checkpoints once; negotiation has no policy stage in this release.
-    fn extensions(
-        config: &ContractsConfig,
-        root: &RootContext,
-    ) -> Outcome<(CheckpointExtensions, Catalogue)> {
+    /// Freezes the extension points once, with our engine.
+    fn extensions(config: &ContractsConfig, root: &RootContext) -> Outcome<FrozenExtensions> {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
-        let mut freezer = Freezer::new(
+        FrozenExtensions::freeze(
             ExtensionContext::new(Arc::new(root.clone()), sections),
             ExtensionsConfig::default(),
-        );
-        let checkpoints = CheckpointExtensions::freeze(&mut freezer);
-        let catalogue = freezer.finish().map_err(Freezer::into_boot_error)?;
-        Ok((checkpoints, catalogue))
+            |tables| Arc::new(PolicyEngine::new(tables)),
+        )
     }
 }
 
@@ -69,17 +63,23 @@ impl BootstrapServiceTrait for NegotiationAgentBoot {
     async fn compose(config: &ContractsConfig, root: &RootContext) -> Outcome<ServiceComposer> {
         let ports = NegotiationPorts::remote(config, root);
         let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
-        let (checkpoints, catalogue) = Self::extensions(config, root)?;
-        let agent =
-            NegotiationAgentModule::compose(config, root, pipeline.sink, &ports, &checkpoints)
-                .await?;
+        let extensions = Self::extensions(config, root)?;
+        let agent = NegotiationAgentModule::compose(
+            config,
+            root,
+            pipeline.sink,
+            &ports,
+            &extensions.checkpoints,
+            extensions.compiler.clone(),
+        )
+        .await?;
         let public_refs = PublicRefsModule::new(config.common(), vec![agent.public_resolver()]);
         Ok(ServiceComposer::new()
             .register(agent)
             .register(events::StandaloneEventsModule::new(pipeline.workers))
             .register(public_refs)
             .register(ExtensionsModule::new(
-                Arc::new(catalogue),
+                extensions.catalogue.clone(),
                 &format!(
                     "{}/{}",
                     config.common().get_api_version(),

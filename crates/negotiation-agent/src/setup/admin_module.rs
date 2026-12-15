@@ -37,7 +37,7 @@ use crate::grpc::api::negotiation_agent::negotiation_agent_processes_service_ser
 use crate::grpc::negotiation_message::NegotiationAgentMessagesGrpc;
 use crate::grpc::negotiation_process::NegotiationAgentProcessesGrpc;
 use crate::grpc::offer::NegotiationAgentOfferGrpc;
-use crate::http::agreement::NegotiationAgentAgreementsRouter;
+use agreement_agent::http::agreement::AgreementsRouter;
 use crate::http::negotiation_message::NegotiationAgentMessagesRouter;
 use crate::http::negotiation_process::NegotiationAgentProcessesRouter;
 use crate::http::offer::NegotiationAgentOffersRouter;
@@ -46,11 +46,12 @@ use common::routes::negotiation as routes;
 
 pub struct NegotiationAdminModule {
     ctx: Arc<AppContext>,
+    agreements: AgreementsRouter,
 }
 
 impl NegotiationAdminModule {
-    pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
+    pub fn new(ctx: Arc<AppContext>, agreements: AgreementsRouter) -> Self {
+        Self { ctx, agreements }
     }
 
     /// Mount prefix of this agent's own API, e.g. `/api/v1/negotiation-agent`.
@@ -84,7 +85,7 @@ impl ServiceModuleTrait for NegotiationAdminModule {
             )
             .nest(
                 routes::agreements::PREFIX,
-                NegotiationAgentAgreementsRouter::new(ctx.clone()).router(),
+                self.agreements.clone().router(),
             )
             .route_layer(Access::management(ctx.oauth_validator.clone()));
         Some((self.base_path(), router))

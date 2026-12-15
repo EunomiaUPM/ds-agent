@@ -16,7 +16,7 @@
  */
 
 //! Ports to the auth agent that every other agent consumes, with their HTTP adapters, and the
-//! contracts the catalog and negotiation agents publish.
+//! contracts the catalog and agreement agents publish.
 //!
 //! Catalog, negotiation and transfer need two things from the SSI auth agent: the participants a
 //! user sees ([`MatesFacadeTrait`]) and the GNAP tokens with the peers ([`GrantsFacadeTrait`]):
@@ -87,22 +87,22 @@
 //!
 //! ## 5. Reading another agent's resources
 //!
-//! The catalog and negotiation agents publish what others read from them as a contract here:
-//! the trait, the records that cross ([`catalog::CatalogDataset`], [`negotiation::StoredAgreement`]
+//! The catalog and agreement agents publish what others read from them as a contract here:
+//! the trait, the records that cross ([`catalog::CatalogDataset`], [`agreement::StoredAgreement`]
 //! and friends) and the remote adapter over their API. The owning agent ships the in-process
 //! adapter over its services; consumers never depend on the owning agent.
 //!
 //! ```rust,ignore
 //! use common::facades::catalog::{remote::CatalogRemoteFacade, CatalogFacadeTrait};
-//! use common::facades::negotiation::remote::NegotiationRemoteFacade;
+//! use common::facades::agreement::remote::AgreementRemoteFacade;
 //!
 //! // Standalone transfer agent:
 //! let catalog: Arc<dyn CatalogFacadeTrait> = Arc::new(CatalogRemoteFacade::new(config.catalog()));
-//! let negotiation = Arc::new(NegotiationRemoteFacade::new(config.contracts()));
+//! let agreements = Arc::new(AgreementRemoteFacade::new(config.contracts()));
 //!
 //! // Monolith: the owners' local adapters.
 //! let catalog = catalog_module.catalog_facade();
-//! let agreement = negotiation.get_agreement(&agreement_id).await?; // an OdrlAgreement
+//! let held = agreements.get_agreement(&agreement_id).await?; // a HeldAgreement
 //! ```
 
 use serde::{Deserialize, Serialize};
@@ -111,7 +111,7 @@ use ymir_gnap::grant_request::access::AccessNeed;
 pub mod catalog;
 pub mod grants_facade;
 pub mod mates_facade;
-pub mod negotiation;
+pub mod agreement;
 pub mod ports;
 pub mod registry_facade;
 

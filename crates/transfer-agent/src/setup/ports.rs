@@ -25,8 +25,12 @@ use common::config::services::traits::TransferConfigTrait;
 use common::facades::AuthPorts;
 use common::facades::catalog::CatalogFacadeTrait;
 use common::facades::catalog::remote::CatalogRemoteFacade;
-use common::facades::negotiation::NegotiationFacadeTrait;
-use common::facades::negotiation::remote::NegotiationRemoteFacade;
+use common::config::types::traits::CacheConfigTrait;
+use common::facades::agreement::AgreementFacadeTrait;
+use common::facades::agreement::notices::{
+    AgreementNoticesTrait, NoAgreementNotices, RedisAgreementNotices,
+};
+use common::facades::agreement::remote::AgreementRemoteFacade;
 use connector::{
     ConnectorInstanceDto, ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade,
 };
@@ -44,15 +48,17 @@ use crate::data::sea_orm::factory::SeaOrmDataFactory;
 use crate::protocols::dsp::facades::dataplane_facade::{DataPlaneFacadeTrait, DataPlaneRouter};
 use crate::services::data_access::DataAccessAgreements;
 use crate::services::policy_store::AgreementPolicyStore;
-use dataplane::proxy::TransferAgreementsTrait;
+use dataplane::proxy::{DataAccessGate, TransferAgreementsTrait};
 use policy_api::services::decision::PolicyDecisionPointTrait;
 
-/// Ports the transfer agent consumes: auth, the negotiation and catalog contracts, the
+/// Ports the transfer agent consumes: auth, the agreement and catalog contracts, the
 /// connector instances the catalog hosts, and its own dataplane.
 #[derive(Clone)]
 pub struct TransferPorts {
     pub auth: AuthPorts,
-    pub negotiation: Arc<dyn NegotiationFacadeTrait>,
+    pub agreements: Arc<dyn AgreementFacadeTrait>,
+    /// Where the ends of agreements are heard.
+    pub notices: Arc<dyn AgreementNoticesTrait>,
     pub catalog: Arc<dyn CatalogFacadeTrait>,
     pub connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
     /// The hooks the DSP flows drive over the dataplane manager.
@@ -72,17 +78,18 @@ impl TransferPorts {
         extensions: &FrozenExtensions,
         dataplanes: &DataPlanes,
     ) -> Outcome<Self> {
-        let negotiation: Arc<dyn NegotiationFacadeTrait> =
-            Arc::new(NegotiationRemoteFacade::new(config.contracts()));
+        let agreements: Arc<dyn AgreementFacadeTrait> =
+            Arc::new(AgreementRemoteFacade::new(config.contracts()));
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
-        let (agreements, pdp) = Self::access(root, &negotiation, extensions);
+        let (gated, pdp) = Self::access(root, &agreements, extensions);
         let ports = DataplanePorts::remote(config, root)
             .with_signals(signal_tx)
-            .with_access(agreements, pdp);
+            .with_access(gated, pdp);
         let module = DataplaneModule::compose(config, root, events, &ports).await?;
         Ok(Self {
             auth: AuthPorts::remote(config.ssi_auth()).with_tck(config.common().is_prod()),
-            negotiation,
+            agreements,
+            notices: Self::notices(config)?,
             catalog: Arc::new(CatalogRemoteFacade::new(config.catalog())),
             connectors: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),
             dataplane: Self::router(dataplanes, &module)?,
@@ -101,24 +108,25 @@ impl TransferPorts {
         extensions: &FrozenExtensions,
         dataplanes: &DataPlanes,
         auth: AuthPorts,
-        negotiation: Arc<dyn NegotiationFacadeTrait>,
+        agreements: Arc<dyn AgreementFacadeTrait>,
         catalog: Arc<dyn CatalogFacadeTrait>,
         connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
         keystore_stores: Option<SharedKeystoreStores>,
     ) -> Outcome<Self> {
         // The dataplane always runs inside transfer; only its connector lookups follow the mode.
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
-        let (agreements, pdp) = Self::access(root, &negotiation, extensions);
+        let (gated, pdp) = Self::access(root, &agreements, extensions);
         let mut ports = DataplanePorts::local(connectors.clone())
             .with_signals(signal_tx)
-            .with_access(agreements, pdp);
+            .with_access(gated, pdp);
         if let Some(stores) = keystore_stores {
             ports = ports.with_keystore_stores(stores);
         }
         let module = DataplaneModule::compose(config, root, events, &ports).await?;
         Ok(Self {
             auth,
-            negotiation,
+            agreements,
+            notices: Self::notices(config)?,
             catalog,
             connectors,
             dataplane: Self::router(dataplanes, &module)?,
@@ -131,20 +139,20 @@ impl TransferPorts {
     /// process table, and the frozen decision point.
     fn access(
         root: &RootContext,
-        negotiation: &Arc<dyn NegotiationFacadeTrait>,
+        agreements: &Arc<dyn AgreementFacadeTrait>,
         extensions: &FrozenExtensions,
     ) -> (
         Arc<dyn TransferAgreementsTrait>,
         Arc<dyn PolicyDecisionPointTrait>,
     ) {
         let store = Arc::new(AgreementPolicyStore::new(
-            negotiation.clone(),
+            agreements.clone(),
             extensions.compiler.clone(),
             extensions.compiled.clone(),
         ));
         let processes = SeaOrmDataFactory::new(root.db.clone()).transfer_process_repo();
-        let agreements = DataAccessAgreements::new(processes, negotiation.clone(), store);
-        (Arc::new(agreements), extensions.pdp.clone())
+        let gated = DataAccessAgreements::new(processes, agreements.clone(), store);
+        (Arc::new(gated), extensions.pdp.clone())
     }
 
     /// The data planes, built once the module has made the native one's manager.
@@ -159,14 +167,15 @@ impl TransferPorts {
     /// Ports over the given facades and no dataplane module, for tests.
     pub fn stubbed(
         auth: AuthPorts,
-        negotiation: Arc<dyn NegotiationFacadeTrait>,
+        agreements: Arc<dyn AgreementFacadeTrait>,
         catalog: Arc<dyn CatalogFacadeTrait>,
         connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
         dataplane: Arc<dyn DataPlaneFacadeTrait>,
     ) -> Self {
         Self {
             auth,
-            negotiation,
+            agreements,
+            notices: Arc::new(NoAgreementNotices),
             catalog,
             connectors,
             dataplane,
@@ -193,6 +202,18 @@ impl TransferPorts {
 
     pub fn dataplane_module(&self) -> Option<DataplaneModule> {
         self.dataplane_module.clone()
+    }
+
+    /// The dataplane's gate, when there is a dataplane with policies.
+    pub fn gate(&self) -> Option<Arc<DataAccessGate>> {
+        self.dataplane_module.as_ref().and_then(DataplaneModule::gate)
+    }
+
+    /// Agreement notices over the transfer's Redis, which the dataplane already needs.
+    fn notices(config: &TransferConfig) -> Outcome<Arc<dyn AgreementNoticesTrait>> {
+        Ok(Arc::new(RedisAgreementNotices::open(
+            &config.get_full_cache_url()?,
+        )?))
     }
 
     /// The connector instance serving `target` in `format`: its dataset and distribution

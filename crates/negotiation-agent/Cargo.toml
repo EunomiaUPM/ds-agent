@@ -13,6 +13,9 @@ path = "src/main.rs"
 
 [dependencies]
 common = { version = "0.4.0", path = "../common", default-features = false }
+agreement_agent = { version = "0.4.0", path = "../agreement-agent" }
+policy-api = { version = "0.4.0", path = "../policy-api" }
+policy-engine = { version = "0.4.0", path = "../policy-engine" }
 events = { workspace = true }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 

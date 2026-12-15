@@ -19,7 +19,7 @@
 
 use chrono::{Duration, Utc};
 use negotiation_agent::entities::filters::{
-    AgreementFilter, NegotiationMessageFilter, NegotiationProcessFilter, OfferFilter,
+    NegotiationMessageFilter, NegotiationProcessFilter, OfferFilter,
 };
 use ymir_data::query::{QueryFilter, QuerySpec};
 
@@ -79,26 +79,9 @@ fn negotiation_message_filter_deserialization() {
     assert!(!spec.is_empty());
 }
 
-/// Default agreement and offer filters are empty, and filled ones are valid.
+/// Default offer filters are empty, and filled ones are valid.
 #[test]
-fn agreement_and_offer_filters() {
-    let agreement_empty = AgreementFilter::default();
-    assert!(agreement_empty.is_empty());
-
-    let agreement_pop = AgreementFilter {
-        id: None,
-        user_id: Some("tenant-1".to_string()),
-        process_id: Some("proc-1".to_string()),
-        consumer_id: Some("urn:consumer".to_string()),
-        provider_id: Some("urn:provider".to_string()),
-        target: Some("urn:target".to_string()),
-        state: Some("FINALIZED".to_string()),
-        created_after: None,
-        created_before: None,
-    };
-    assert!(!agreement_pop.is_empty());
-    assert!(agreement_pop.validate().is_ok());
-
+fn offer_filters() {
     let offer_empty = OfferFilter::default();
     assert!(offer_empty.is_empty());
 

@@ -46,8 +46,17 @@ pub struct AgreementContext {
     pub assigner: String,
     pub assignee: String,
     pub signed_at: Option<DateTime<Utc>>,
+    /// The instant it stops holding, fixed at signing.
+    pub valid_until: Option<DateTime<Utc>>,
     /// Whether it still holds; an ended agreement permits nothing.
     pub active: bool,
+}
+
+impl AgreementContext {
+    /// Active and, if it has one, before the end of its window.
+    pub fn holds_at(&self, now: DateTime<Utc>) -> bool {
+        self.active && self.valid_until.is_none_or(|until| now < until)
+    }
 }
 
 /// The data request in course at the dataplane.

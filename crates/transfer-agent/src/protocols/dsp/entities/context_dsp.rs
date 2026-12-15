@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
 use common::dsp_common::DspActor;
-use common::dsp_common::odrl::OdrlAgreement;
+use common::facades::agreement::HeldAgreement;
 use common::facades::grants_facade::VerifiedPeer;
 use common::flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
@@ -235,7 +235,8 @@ impl TransferDspTyped {
 pub struct TransferDspDomain {
     pub typed: TransferDspTyped,
     pub process: TransferContextProcessSlot,
-    pub agreement: OdrlAgreement,
+    /// The agreement, with the window it holds in.
+    pub agreement: HeldAgreement,
     pub role: TransferRole,
     pub transfer_direction: TransferDirection,
     pub connector_instance: TransferContextConnectorRole,
@@ -264,7 +265,7 @@ impl OwnedProcessTrait for TransferDspDomain {
 
 impl PolicySubjectTrait for TransferDspDomain {
     fn target(&self) -> PolicyTarget {
-        PolicyTarget::Agreement(self.agreement.id.to_string())
+        PolicyTarget::Agreement(self.agreement.odrl.id.to_string())
     }
 
     /// The peer that sent it and the agreement it invokes.
@@ -373,7 +374,7 @@ impl TransferDspOutcome {
             created,
             process_version: process.version(),
             idempotency_key: domain.typed.idempotency_key.clone(),
-            agreement_id: domain.agreement.id.to_string(),
+            agreement_id: domain.agreement.odrl.id.to_string(),
             role: domain.role,
             auto_start: domain.typed.fields.auto_start,
         }

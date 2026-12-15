@@ -15,20 +15,20 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Negotiation agent: the DSP contract negotiation state machine, with its offers and agreements.
+//! Negotiation agent: the DSP contract negotiation state machine, with its offers; it hosts the
+//! agreement agent, which keeps the agreements it signs.
 //!
 //! Peers drive it through the DSP negotiation endpoints, users through eunomia RPC, and the owner
 //! through a management API over HTTP and gRPC. Published offers come from the catalog contract.
 //! [`setup::NegotiationAgentModule`] composes it into a larger process and
 //! [`setup::NegotiationAgentBoot`] runs it as its own service. Other crates get its migrations,
-//! [`AgreementView`] and [`OfferView`] from the root; its events use the `negotiations:` prefix.
+//! [`OfferView`] from the root; its events use the `negotiations:` prefix.
 //!
 //! Modules: [`entities`], [`services`], [`data`], [`protocols`] (DSP), [`http`], [`grpc`],
-//! [`facades`], [`setup`].
+//! [`setup`].
 
 pub mod data;
 pub mod entities;
-pub mod facades;
 pub mod grpc;
 pub mod http;
 pub mod protocols;
@@ -43,5 +43,4 @@ pub const SERVICE_NAME: &str = "negotiation-agent";
 pub const SERVICE_BIG_NAME: &str = "Negotiation Agent";
 
 pub use data::sea_orm::migrations::get_negotiation_agent_migrations;
-pub use services::agreement::views::AgreementView;
 pub use services::offer::views::OfferView;

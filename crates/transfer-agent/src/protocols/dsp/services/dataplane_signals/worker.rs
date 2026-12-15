@@ -73,7 +73,7 @@ pub struct DataplaneSignalWorker {
 
 impl DataplaneSignalWorker {
     /// Default retry delays after the immediate initial attempt.
-    const DEFAULT_RETRY_DELAYS_MS: [u64; 4] = [150, 300, 600, 1200];
+    pub const DEFAULT_RETRY_DELAYS_MS: [u64; 4] = [150, 300, 600, 1200];
 
     pub fn new(
         signals: DataplaneSignalReceiver,
@@ -201,7 +201,7 @@ impl DataplaneSignalWorker {
     /// The agreement's uses ran out: it is fulfilled, whatever happens to the transfer.
     async fn fulfill_agreement(app: &AppContext, agreement_id: &str) {
         let result = match Urn::from_str(agreement_id) {
-            Ok(id) => app.ports.negotiation.fulfill_agreement(&id).await,
+            Ok(id) => app.ports.agreements.fulfill_agreement(&id).await,
             Err(_) => Err(Errors::parse(format!("{agreement_id} is not a URN"))),
         };
         if let Err(err) = result {

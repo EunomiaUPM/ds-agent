@@ -81,7 +81,7 @@ impl TransferRpcLoader {
         format!("{host}{}", paths::DSP_CURRENT)
     }
 
-    /// The agreement a message runs under, from the negotiation agent.
+    /// The agreement a message runs under, while it holds.
     async fn agreement(&self, id: &str) -> Outcome<OdrlAgreement> {
         let id = Urn::from_str(id).map_err(|_| {
             Errors::format(
@@ -89,7 +89,7 @@ impl TransferRpcLoader {
                 format!("agreementId is not a URN: {id}"),
             )
         })?;
-        self.ctx.ports.negotiation.get_agreement(&id).await
+        Ok(self.ctx.ports.agreements.get_agreement(&id).await?.odrl)
     }
 
     /// The peer's participant record, when `user` sees it; an unknown peer is no error here.
@@ -239,10 +239,10 @@ impl TransferRpcLoader {
             .as_ref()
             .ok_or_else(|| Errors::crazy("stored transfer process has no agreement"))?;
         let (agreement, peer_mate) = tokio::join!(
-            self.ctx.ports.negotiation.get_agreement(agreement_id),
+            self.ctx.ports.agreements.get_agreement(agreement_id),
             self.peer_mate(caller, &peer_id),
         );
-        let agreement = agreement?;
+        let agreement = agreement?.odrl;
         let process_id = process.id().as_urn().clone();
         let transfer_direction = process
             .properties()

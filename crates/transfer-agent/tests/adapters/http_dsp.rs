@@ -28,7 +28,7 @@ use common::dsp_common::odrl::{OdrlAgreement, OdrlPermission};
 use common::facades::catalog::{CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
-use common::facades::negotiation::MockNegotiationFacadeTrait;
+use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle, TemplateVecString,
@@ -251,14 +251,18 @@ fn context(
     connectors
         .expect_get_instance_by_distribution()
         .returning(|_| Ok(Some(connector())));
-    let mut negotiation = MockNegotiationFacadeTrait::new();
+    let mut negotiation = MockAgreementFacadeTrait::new();
     negotiation.expect_get_agreement().returning(move |id| {
-        Ok(OdrlAgreement {
-            id: id.clone(),
-            assigner: "did:example:provider".into(),
-            assignee: "did:example:consumer".into(),
-            permission: Some(permission.clone()),
-            ..Default::default()
+        Ok(HeldAgreement {
+            odrl: OdrlAgreement {
+                id: id.clone(),
+                assigner: "did:example:provider".into(),
+                assignee: "did:example:consumer".into(),
+                permission: Some(permission.clone()),
+                ..Default::default()
+            },
+            signed_at: None,
+            valid_until: None,
         })
     });
     let mut grants = MockGrantsFacadeTrait::new();

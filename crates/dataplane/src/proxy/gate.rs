@@ -106,6 +106,10 @@ impl DataAccessGate {
             }
         };
         let agreement_id = gated.agreement.id.clone();
+        let now = Utc::now();
+        if !gated.agreement.holds_at(now) {
+            return Admission::Denied("the agreement no longer holds".into());
+        }
         let limit = gated.policies.iter().filter_map(|p| p.usage_limit()).min();
         let count = match self.usage.current(&agreement_id).await {
             Ok(count) => Some(count),
@@ -120,7 +124,7 @@ impl DataAccessGate {
             }
         }
 
-        let mut cx = EvalContextBuilder::new(Utc::now());
+        let mut cx = EvalContextBuilder::new(now);
         cx.agreement(gated.agreement.clone());
         if let Some(request) = request {
             cx.request(request);
@@ -183,6 +187,18 @@ impl DataAccessGate {
         if let Ok(mut l1) = self.l1.write() {
             l1.remove(tp.as_str());
         }
+    }
+
+    /// Drops every transfer of an agreement that changed, so the next request reloads it.
+    pub fn forget_agreement(&self, agreement_id: &str) {
+        if let Ok(mut l1) = self.l1.write() {
+            l1.retain(|_, (_, gated)| gated.agreement.id != agreement_id);
+        }
+    }
+
+    /// The live count of an agreement's uses.
+    pub fn usage(&self) -> &Arc<UsageCounter> {
+        &self.usage
     }
 
     async fn agreement(&self, tp: &Urn) -> Outcome<GatedAgreement> {

@@ -8,6 +8,7 @@ members = [
     "crates/auth",
     "crates/bff",
     "crates/catalog-agent",
+    "crates/agreement-agent",
     "crates/negotiation-agent",
     "crates/transfer-agent",
     "crates/connector",

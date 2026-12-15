@@ -22,7 +22,6 @@ mod m20251118_000001_negotiation_process;
 mod m20251118_000002_negotiation_messages;
 mod m20251118_000003_negotiation_process_identifiers;
 mod m20251118_000004_offers;
-mod m20251118_000005_agreements;
 
 /// Negotiation tables, in creation order.
 pub fn get_negotiation_agent_migrations() -> Vec<Box<dyn MigrationTrait>> {
@@ -31,6 +30,5 @@ pub fn get_negotiation_agent_migrations() -> Vec<Box<dyn MigrationTrait>> {
         Box::new(m20251118_000002_negotiation_messages::Migration),
         Box::new(m20251118_000003_negotiation_process_identifiers::Migration),
         Box::new(m20251118_000004_offers::Migration),
-        Box::new(m20251118_000005_agreements::Migration),
     ]
 }

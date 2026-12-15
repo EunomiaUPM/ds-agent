@@ -3,6 +3,9 @@
 
 use std::str::FromStr;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use chrono::{DateTime, TimeDelta, Utc};
 
 use common::extensions::{ExtensionContext, ExtensionsConfig};
 use dataplane::proxy::{
@@ -36,6 +39,15 @@ fn get() -> Option<RequestContext> {
 
 /// A gate over an agreement allowing `GET` up to `limit` uses.
 fn gate(limit: u64) -> (DataAccessGate, Arc<UsageCounter>) {
+    let (gate, usage, _) = gate_until(limit, None);
+    (gate, usage)
+}
+
+/// The same gate over an agreement held until `valid_until`, counting its loads.
+fn gate_until(
+    limit: u64,
+    valid_until: Option<DateTime<Utc>>,
+) -> (DataAccessGate, Arc<UsageCounter>, Arc<AtomicUsize>) {
     let ext = frozen();
     let policy = OdrlPolicy::agreement("urn:agreement:gold", "urn:dataset:1", "p", "c").permit(
         "odrl:use",
@@ -46,8 +58,11 @@ fn gate(limit: u64) -> (DataAccessGate, Arc<UsageCounter>) {
         ],
     );
     let compiled = Arc::new(ext.compiler.compile(&policy).expect("compiles"));
+    let loads = Arc::new(AtomicUsize::new(0));
+    let counted = loads.clone();
     let mut agreements = MockTransferAgreementsTrait::new();
     agreements.expect_agreement_of().returning(move |_| {
+        counted.fetch_add(1, Ordering::SeqCst);
         Ok(GatedAgreement {
             agreement: AgreementContext {
                 id: "urn:agreement:gold".into(),
@@ -55,13 +70,14 @@ fn gate(limit: u64) -> (DataAccessGate, Arc<UsageCounter>) {
                 assignee: "c".into(),
                 signed_at: None,
                 active: true,
+                valid_until,
             },
             policies: vec![compiled.clone()],
         })
     });
     let usage = Arc::new(UsageCounter::in_memory());
     let gate = DataAccessGate::new(Arc::new(agreements), ext.pdp.clone(), usage.clone());
-    (gate, usage)
+    (gate, usage, loads)
 }
 
 /// A `GET` within the uses is admitted and takes one.
@@ -137,4 +153,25 @@ async fn an_unloadable_agreement_denies() {
     );
     let admission = gate.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
     assert!(matches!(admission, Admission::Denied(_)));
+}
+
+/// An agreement past its `valid_until` denies, even before the expiry monitor ends it.
+#[tokio::test]
+async fn an_agreement_past_its_window_denies() {
+    let (gate, usage, _) = gate_until(10, Some(Utc::now() - TimeDelta::minutes(1)));
+    let admission = gate.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
+    assert!(matches!(admission, Admission::Denied(_)));
+    assert_eq!(usage.current("urn:agreement:gold").await.unwrap(), 0);
+}
+
+/// Forgetting an agreement makes the next request load it again.
+#[tokio::test]
+async fn forgetting_an_agreement_reloads_it() {
+    let (gate, _, loads) = gate_until(10, None);
+    gate.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
+    gate.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
+    assert_eq!(loads.load(Ordering::SeqCst), 1);
+    gate.forget_agreement("urn:agreement:gold");
+    gate.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
+    assert_eq!(loads.load(Ordering::SeqCst), 2);
 }

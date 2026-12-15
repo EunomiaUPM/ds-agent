@@ -37,7 +37,7 @@ use crate::engine::dataplane_manager::dataplane_proxy::HTTP_LISTENER_PATH;
 use crate::http::dataplane_info::DataPlaneProcessesRouter;
 use crate::http::dataplane_transfer_logs::DataplaneTransferLogsRouter;
 use crate::http::transfer_events::TransferEventsRouter;
-use crate::proxy::HttpDataProxy;
+use crate::proxy::{HttpDataProxy, UsageSnapshotWorker};
 use crate::relay::KafkaRecoveryWorker;
 use crate::setup::context::AppContext;
 use crate::setup::ports::DataplanePorts;
@@ -77,6 +77,11 @@ impl DataplaneModule {
     /// Manager driven in-process by the transfer agent that hosts the dataplane.
     pub fn local_manager(&self) -> Arc<DataplaneManager> {
         self.ctx.manager.clone()
+    }
+
+    /// The PEP of data access; none when composed without policies.
+    pub fn gate(&self) -> Option<Arc<crate::proxy::DataAccessGate>> {
+        self.ctx.gate.clone()
     }
 
     /// Guard consulted by the connector service before deleting a connector instance.
@@ -162,6 +167,9 @@ impl ServiceModuleTrait for DataplaneModule {
             ))];
         if let Some(audit) = self.ctx.take_audit_worker() {
             workers.push(Box::new(audit));
+        }
+        if let Some(gate) = &self.ctx.gate {
+            workers.push(Box::new(UsageSnapshotWorker::new(gate.usage().clone())));
         }
         workers
     }

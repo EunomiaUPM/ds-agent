@@ -44,6 +44,7 @@ ymir-gnap = { workspace = true }
 ymir-config = { workspace = true }
 ymir-http = { workspace = true }
 ymir-data = { workspace = true }
+futures-util = { workspace = true }
 ymir-oauth = { workspace = true }
 ymir-module-loader = { workspace = true }
 ymir-boot = { workspace = true }

@@ -17,7 +17,6 @@
 
 //! Repository implementations.
 
-pub mod agreement;
 pub mod negotiation_message;
 pub mod negotiation_process;
 pub mod negotiation_process_identifier;

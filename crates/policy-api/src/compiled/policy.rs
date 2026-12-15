@@ -18,6 +18,8 @@
 //! The compiled policy (the IR an engine evaluates). Its fields are private to this crate, so
 //! a policy that was not compiled cannot reach an engine.
 
+use chrono::{DateTime, Utc};
+
 use crate::entities::Value;
 use crate::odrl::vocab::Vocab;
 use crate::odrl::{ConflictStrategy, PolicyKind};
@@ -80,6 +82,18 @@ impl CompiledPolicy {
         }
         limits.into_iter().min()
     }
+
+    /// When the permissions stop holding for an agreement signed at \`signed_at\`, from
+    /// \`dateTime\` and \`sinceAgreement\` upper bounds; none if some permission has no end.
+    pub fn valid_until(&self, signed_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        self.permissions
+            .iter()
+            .map(|rule| rule.constraint.window_end(signed_at))
+            .try_fold(None, |latest: Option<DateTime<Utc>>, end| {
+                end.map(|end| Some(latest.map_or(end, |l| l.max(end))))
+            })
+            .flatten()
+    }
 }
 
 impl CompiledConstraint {
@@ -100,6 +114,32 @@ impl CompiledConstraint {
             }
             Self::Atomic { .. } => {}
             Self::And(items) | Self::Or(items) => items.iter().for_each(|c| c.count_limits(out)),
+        }
+    }
+}
+
+impl CompiledConstraint {
+    /// The first instant this constraint stops holding, if time bounds it.
+    fn window_end(&self, signed_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        match self {
+            Self::Atomic {
+                left_operand,
+                operator,
+                right_operand,
+            } if matches!(operator.as_str(), "odrl:lt" | "odrl:lteq") => {
+                match (left_operand.as_str(), right_operand) {
+                    (Vocab::DATE_TIME, Value::DateTime(at)) => Some(*at),
+                    (Vocab::SINCE_AGREEMENT, Value::Duration(d)) => Some(signed_at + *d),
+                    _ => None,
+                }
+            }
+            Self::Atomic { .. } => None,
+            Self::And(items) => items.iter().filter_map(|c| c.window_end(signed_at)).min(),
+            Self::Or(items) => items
+                .iter()
+                .map(|c| c.window_end(signed_at))
+                .collect::<Option<Vec<_>>>()
+                .and_then(|ends| ends.into_iter().max()),
         }
     }
 }

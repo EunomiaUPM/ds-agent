@@ -15,13 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The agreement of a transfer for the dataplane's gate: the process names it, the negotiation
+//! The agreement of a transfer for the dataplane's gate: the process names it, the agreement
 //! facade hands it over only while it holds, and the policy store compiles it once.
 
 use std::sync::Arc;
 
-use common::dsp_common::odrl::OdrlAgreement;
-use common::facades::negotiation::NegotiationFacadeTrait;
+use common::facades::agreement::{AgreementFacadeTrait, HeldAgreement};
 use dataplane::proxy::{GatedAgreement, TransferAgreementsTrait};
 use policy_api::entities::{AgreementContext, PolicyTarget, Value};
 use policy_api::services::store::PolicyStoreTrait;
@@ -33,33 +32,37 @@ use crate::data::repo::transfer_process::TransferProcessRepoTrait;
 
 pub struct DataAccessAgreements {
     processes: Arc<dyn TransferProcessRepoTrait>,
-    negotiation: Arc<dyn NegotiationFacadeTrait>,
+    agreements: Arc<dyn AgreementFacadeTrait>,
     store: Arc<dyn PolicyStoreTrait>,
 }
 
 impl DataAccessAgreements {
     pub fn new(
         processes: Arc<dyn TransferProcessRepoTrait>,
-        negotiation: Arc<dyn NegotiationFacadeTrait>,
+        agreements: Arc<dyn AgreementFacadeTrait>,
         store: Arc<dyn PolicyStoreTrait>,
     ) -> Self {
         Self {
             processes,
-            negotiation,
+            agreements,
             store,
         }
     }
 
     /// What a policy reads of an agreement the facade handed over, so one that holds.
-    pub fn context_of(agreement: &OdrlAgreement) -> AgreementContext {
+    pub fn context_of(held: &HeldAgreement) -> AgreementContext {
+        let agreement = &held.odrl;
         AgreementContext {
             id: agreement.id.to_string(),
             assigner: agreement.assigner.clone(),
             assignee: agreement.assignee.clone(),
-            signed_at: agreement
-                .timestamp
-                .as_deref()
-                .and_then(|t| Value::parse_date_time(t).ok()),
+            signed_at: held.signed_at.or_else(|| {
+                agreement
+                    .timestamp
+                    .as_deref()
+                    .and_then(|t| Value::parse_date_time(t).ok())
+            }),
+            valid_until: held.valid_until,
             active: true,
         }
     }
@@ -76,7 +79,7 @@ impl TransferAgreementsTrait for DataAccessAgreements {
         let agreement_id = process.correlation().agreement_id.clone().ok_or_else(|| {
             Errors::crazy(format!("transfer {transfer_process_id} has no agreement"))
         })?;
-        let agreement = self.negotiation.get_agreement(&agreement_id).await?;
+        let agreement = self.agreements.get_agreement(&agreement_id).await?;
         let policies = self
             .store
             .policies(&PolicyTarget::Agreement(agreement_id.to_string()))

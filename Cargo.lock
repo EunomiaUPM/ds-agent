@@ -9,6 +9,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "agreement_agent"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "common",
+ "mockall",
+ "policy-api",
+ "sea-orm",
+ "sea-orm-migration",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "urn",
+ "uuid",
+ "ymir-core",
+ "ymir-data",
+ "ymir-events",
+ "ymir-http",
+ "ymir-module-loader",
+ "ymir-oauth",
+]
+
+[[package]]
 name = "ahash"
 version = "0.7.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3279,6 +3307,7 @@ checksum = "1d87ecb2933e8aeadb3e3a02b828fed80a7528047e68b4f424523a0981a3a084"
 name = "negotiation_agent"
 version = "0.4.0"
 dependencies = [
+ "agreement_agent",
  "async-trait",
  "axum",
  "bytes",
@@ -3288,6 +3317,8 @@ dependencies = [
  "http",
  "log",
  "mockall",
+ "policy-api",
+ "policy-engine",
  "prost",
  "prost-types",
  "sea-orm",
@@ -6809,6 +6840,7 @@ dependencies = [
  "connector",
  "dataplane",
  "dataplane-api",
+ "futures-util",
  "hex",
  "http",
  "mockall",

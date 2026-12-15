@@ -26,9 +26,13 @@ use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
 use common::facades::registry_facade::MockRegistryFacadeTrait;
 use common::test_utils::config_fixtures::contracts_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
+use agreement_agent::data::factory::DataFactory as AgreementDataFactory;
+use agreement_agent::data::repo::agreement::{AgreementRepoTrait, MockAgreementRepoTrait};
+use agreement_agent::services::agreement::AgreementServiceTrait;
+use agreement_agent::services::agreement::service::AgreementService;
+use agreement_agent::setup::context::AppContext as AgreementContext;
 use events::NoopEventSink;
 use negotiation_agent::data::factory::DataFactory;
-use negotiation_agent::data::repo::agreement::{AgreementRepoTrait, MockAgreementRepoTrait};
 use negotiation_agent::data::repo::negotiation_message::{
     MockNegotiationMessageRepoTrait, NegotiationMessageRepoTrait,
 };
@@ -39,8 +43,6 @@ use negotiation_agent::data::repo::negotiation_process_identifier::{
     MockNegotiationIdentifierRepoTrait, NegotiationIdentifierRepoTrait,
 };
 use negotiation_agent::data::repo::offer::{MockOfferRepoTrait, OfferRepoTrait};
-use negotiation_agent::services::agreement::AgreementServiceTrait;
-use negotiation_agent::services::agreement::service::AgreementService;
 use negotiation_agent::services::negotiation_message::NegotiationMessageServiceTrait;
 use negotiation_agent::services::negotiation_message::service::NegotiationMessageService;
 use negotiation_agent::services::negotiation_process::NegotiationProcessServiceTrait;
@@ -57,7 +59,22 @@ struct StubRepos {
     messages: Arc<dyn NegotiationMessageRepoTrait>,
     identifiers: Arc<dyn NegotiationIdentifierRepoTrait>,
     offers: Arc<dyn OfferRepoTrait>,
+}
+
+/// The agreement repo a test hands in, for the hosted agreement context.
+#[derive(Clone)]
+struct StubAgreementRepos {
     agreements: Arc<dyn AgreementRepoTrait>,
+}
+
+impl AgreementDataFactory for StubAgreementRepos {
+    fn agreement_repo(&self) -> Arc<dyn AgreementRepoTrait> {
+        self.agreements.clone()
+    }
+
+    fn scoped(&self, _exec: &common::db::Executor) -> Arc<dyn AgreementDataFactory> {
+        Arc::new(self.clone())
+    }
 }
 
 impl DataFactory for StubRepos {
@@ -77,10 +94,6 @@ impl DataFactory for StubRepos {
         self.offers.clone()
     }
 
-    fn agreement_repo(&self) -> Arc<dyn AgreementRepoTrait> {
-        self.agreements.clone()
-    }
-
     fn scoped(&self, _exec: &common::db::Executor) -> Arc<dyn DataFactory> {
         Arc::new(self.clone())
     }
@@ -89,6 +102,7 @@ impl DataFactory for StubRepos {
 /// Builds an `AppContext`; services left out are the real ones over the given repos.
 pub struct TestContext {
     repos: StubRepos,
+    agreement_repos: StubAgreementRepos,
     grants: Arc<dyn GrantsFacadeTrait>,
     mates: Arc<dyn MatesFacadeTrait>,
     catalog: Arc<dyn CatalogFacadeTrait>,
@@ -106,6 +120,8 @@ impl TestContext {
                 messages: Arc::new(MockNegotiationMessageRepoTrait::new()),
                 identifiers: Arc::new(MockNegotiationIdentifierRepoTrait::new()),
                 offers: Arc::new(MockOfferRepoTrait::new()),
+            },
+            agreement_repos: StubAgreementRepos {
                 agreements: Arc::new(MockAgreementRepoTrait::new()),
             },
             grants: Arc::new(MockGrantsFacadeTrait::new()),
@@ -139,7 +155,7 @@ impl TestContext {
     }
 
     pub fn agreement_repo(mut self, repo: impl AgreementRepoTrait + 'static) -> Self {
-        self.repos.agreements = Arc::new(repo);
+        self.agreement_repos.agreements = Arc::new(repo);
         self
     }
 
@@ -193,6 +209,7 @@ impl TestContext {
             Arc::new(NoopEventSink),
             ports,
             Arc::new(StubTokenValidator),
+            AgreementContext::bare(Arc::new(self.agreement_repos), Arc::new(NoopEventSink)),
         );
         if self.processes.is_none()
             && self.messages.is_none()
@@ -212,7 +229,7 @@ impl TestContext {
                 .unwrap_or_else(|| Arc::new(OfferService::new(ctx.clone())));
             let agreements = self
                 .agreements
-                .unwrap_or_else(|| Arc::new(AgreementService::new(ctx.clone())));
+                .unwrap_or_else(|| Arc::new(AgreementService::new(ctx.agreement.clone())));
             ctx.attach(NegotiationServices {
                 processes,
                 messages,

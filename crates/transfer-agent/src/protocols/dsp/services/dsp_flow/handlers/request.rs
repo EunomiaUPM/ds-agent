@@ -137,7 +137,7 @@ impl RequestHandler {
                 .as_deref()
                 .and_then(|u| Url::parse(u).ok()),
             connector_instance_id,
-            agreement_id: domain.agreement.id.clone(),
+            agreement_id: domain.agreement.odrl.id.clone(),
             peer_participant_id: ParticipantId::new(domain.typed.peer().participant_id.clone()),
             identifiers: Some(identifiers),
             properties: Some(json!({ DIRECTION_PROPERTY: domain.transfer_direction })),

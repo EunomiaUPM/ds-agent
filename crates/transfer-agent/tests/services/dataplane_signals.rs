@@ -30,7 +30,7 @@ use common::dsp_common::DspActor;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::facades::grants_facade::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
-use common::facades::negotiation::MockNegotiationFacadeTrait;
+use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use common::test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::{DataplaneSignal, DataplaneSignalSender};
@@ -79,12 +79,16 @@ fn sample_urn(suffix: u32) -> Urn {
     .unwrap()
 }
 
-fn sample_agreement(id: Urn) -> OdrlAgreement {
-    OdrlAgreement {
-        id,
-        assigner: "did:example:provider".into(),
-        assignee: "did:example:consumer".into(),
-        ..Default::default()
+fn sample_agreement(id: Urn) -> HeldAgreement {
+    HeldAgreement {
+        odrl: OdrlAgreement {
+            id,
+            assigner: "did:example:provider".into(),
+            assignee: "did:example:consumer".into(),
+            ..Default::default()
+        },
+        signed_at: None,
+        valid_until: None,
     }
 }
 
@@ -211,7 +215,7 @@ async fn completed_signal_dispatches_transfer_completion_message_and_completes_p
         .times(1)
         .returning(move |_, _| Ok(dummy_message_view(p_for_msg.clone())));
 
-    let mut negotiation = MockNegotiationFacadeTrait::new();
+    let mut negotiation = MockAgreementFacadeTrait::new();
     let agr = sample_agreement(agreement_urn);
     negotiation
         .expect_get_agreement()
@@ -331,7 +335,7 @@ async fn failed_signal_forces_local_termination_and_dataplane_cleanup_when_peer_
         .expect_get_transfer_process_by_id()
         .returning(move |_, _| Ok(Some(started_clone.clone())));
 
-    let mut negotiation = MockNegotiationFacadeTrait::new();
+    let mut negotiation = MockAgreementFacadeTrait::new();
     let agr = sample_agreement(agreement_urn.clone());
     negotiation
         .expect_get_agreement()
@@ -521,7 +525,7 @@ async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_pee
         .expect_get_transfer_process_by_id()
         .returning(move |_, _| Ok(Some(started_clone.clone())));
 
-    let mut negotiation = MockNegotiationFacadeTrait::new();
+    let mut negotiation = MockAgreementFacadeTrait::new();
     let agr = sample_agreement(agreement_urn.clone());
     negotiation
         .expect_get_agreement()
@@ -601,7 +605,7 @@ async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
     let agreement_urn = sample_urn(99);
     let agr = sample_agreement(agreement_urn.clone());
 
-    let mut negotiation = MockNegotiationFacadeTrait::new();
+    let mut negotiation = MockAgreementFacadeTrait::new();
     negotiation
         .expect_get_agreement()
         .returning(move |_| Ok(agr.clone()));

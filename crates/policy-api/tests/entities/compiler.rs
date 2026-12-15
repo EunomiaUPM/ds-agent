@@ -165,3 +165,37 @@ fn usage_limit_comes_from_count_bounds() {
         .unwrap();
     assert_eq!(bare.usage_limit(), None);
 }
+
+/// The window ends at the first time bound: a date or a duration since signing.
+#[test]
+fn valid_until_takes_the_first_time_bound() {
+    let signed = chrono::DateTime::parse_from_rfc3339("2026-12-14T10:00:00Z")
+        .unwrap()
+        .to_utc();
+    let policy = agreement().permit(
+        "odrl:use",
+        vec![
+            OdrlConstraint::atomic("eunomia:sinceAgreement", "odrl:lt", "P90D"),
+            OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2027-12-31T23:59:59Z"),
+        ],
+    );
+    let compiled = TestPieces::compiler().compile(&policy).unwrap();
+    assert_eq!(
+        compiled.valid_until(signed).map(|t| t.to_rfc3339()),
+        Some("2027-03-14T10:00:00+00:00".into())
+    );
+}
+
+/// A permission with no time bound leaves the window open.
+#[test]
+fn valid_until_is_open_without_time_bounds() {
+    let signed = chrono::Utc::now();
+    let policy = agreement()
+        .permit(
+            "odrl:use",
+            vec![OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2027-01-01")],
+        )
+        .permit("odrl:use", vec![]);
+    let compiled = TestPieces::compiler().compile(&policy).unwrap();
+    assert_eq!(compiled.valid_until(signed), None);
+}

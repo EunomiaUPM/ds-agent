@@ -108,10 +108,10 @@
 use serde::{Deserialize, Serialize};
 use ymir_gnap::grant_request::access::AccessNeed;
 
+pub mod agreement;
 pub mod catalog;
 pub mod grants_facade;
 pub mod mates_facade;
-pub mod agreement;
 pub mod ports;
 pub mod registry_facade;
 

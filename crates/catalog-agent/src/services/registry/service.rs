@@ -258,9 +258,7 @@ impl RegistryServiceTrait for RegistryService {
         for dataset in &datasets {
             let chain = self.ctx.governance().chain(dataset).await?;
             let requirements = AuthProjection::requirements_of(&chain);
-            outbox
-                .enqueue(dataset.id().as_str(), &requirements)
-                .await?;
+            outbox.enqueue(dataset.id().as_str(), &requirements).await?;
         }
         Ok(())
     }

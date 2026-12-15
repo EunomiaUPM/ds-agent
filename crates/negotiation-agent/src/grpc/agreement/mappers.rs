@@ -17,12 +17,12 @@
 
 //! Mappers between proto and domain types for the agreement RPCs.
 
-use agreement_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
-use agreement_agent::entities::filters::AgreementFilter;
 use crate::grpc::api::negotiation_agent::{
     Agreement as ProtoAgreement, AgreementListResponse, AgreementResponse, CreateAgreementRequest,
     GetBatchAgreementsRequest, ListAgreementsRequest, PutAgreementRequest,
 };
+use agreement_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
+use agreement_agent::entities::filters::AgreementFilter;
 use agreement_agent::services::agreement::views::AgreementView;
 use serde_json::Value as Json;
 use tonic::Status;

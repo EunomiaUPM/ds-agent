@@ -24,8 +24,9 @@ pub struct OfferTerms;
 
 impl OfferTerms {
     const RULES: [&'static str; 3] = ["permission", "prohibition", "obligation"];
-    const IDENTITY: [&'static str; 7] =
-        ["@id", "uid", "@type", "@context", "target", "assigner", "assignee"];
+    const IDENTITY: [&'static str; 7] = [
+        "@id", "uid", "@type", "@context", "target", "assigner", "assignee",
+    ];
 
     /// Whether the requested offer keeps the published terms.
     pub fn same(published: &Value, requested: &Value) -> bool {
@@ -60,7 +61,10 @@ impl OfferTerms {
                     if Self::IDENTITY.contains(&key.as_str()) {
                         continue;
                     }
-                    let item = match (Self::RULES.contains(&key.as_str()) || key == "constraint", item) {
+                    let item = match (
+                        Self::RULES.contains(&key.as_str()) || key == "constraint",
+                        item,
+                    ) {
                         (true, Value::Object(single)) => Value::Array(vec![Value::Object(single)]),
                         (_, other) => other,
                     };

@@ -26,7 +26,10 @@ use common::config::types::agreement_limits::AgreementLimits;
 fn default_window_without_policy() {
     let signed = Utc::now();
     let validity = AgreementValidity::default();
-    assert_eq!(validity.valid_until(None, signed), signed + TimeDelta::days(180));
+    assert_eq!(
+        validity.valid_until(None, signed),
+        signed + TimeDelta::days(180)
+    );
 }
 
 /// A default longer than the maximum is capped by it.
@@ -34,7 +37,10 @@ fn default_window_without_policy() {
 fn default_is_capped_by_the_maximum() {
     let signed = Utc::now();
     let validity = AgreementValidity::new(TimeDelta::days(400), TimeDelta::days(365));
-    assert_eq!(validity.valid_until(None, signed), signed + TimeDelta::days(365));
+    assert_eq!(
+        validity.valid_until(None, signed),
+        signed + TimeDelta::days(365)
+    );
 }
 
 /// The configured ISO 8601 durations are read.

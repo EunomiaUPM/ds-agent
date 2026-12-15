@@ -32,10 +32,19 @@ impl MigrationTrait for Migration {
             .create_table(
                 Table::create()
                     .table(T::Table)
-                    .col(ColumnDef::new(T::AgreementId).string().not_null().primary_key())
+                    .col(
+                        ColumnDef::new(T::AgreementId)
+                            .string()
+                            .not_null()
+                            .primary_key(),
+                    )
                     .col(ColumnDef::new(T::Uses).big_integer().not_null())
                     .col(ColumnDef::new(T::UsageLimit).big_integer())
-                    .col(ColumnDef::new(T::UpdatedAt).timestamp_with_time_zone().not_null())
+                    .col(
+                        ColumnDef::new(T::UpdatedAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await
@@ -43,7 +52,11 @@ impl MigrationTrait for Migration {
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         manager
-            .drop_table(Table::drop().table(DataplaneAgreementUses::Table).to_owned())
+            .drop_table(
+                Table::drop()
+                    .table(DataplaneAgreementUses::Table)
+                    .to_owned(),
+            )
             .await
     }
 }

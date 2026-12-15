@@ -29,8 +29,6 @@ use ymir_oauth::OwnerScope;
 
 use crate::data::sea_orm::orm::negotiation_process::Model as ProcessModel;
 use crate::data::sea_orm::orm::offer::Model as OfferModel;
-use agreement_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
-use common::facades::agreement::AgreementState;
 use crate::entities::negotiation_message::NewNegotiationMessageDto;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
 use crate::entities::offer::NewOfferDto;
@@ -41,6 +39,8 @@ use crate::protocols::dsp::entities::state_change::{
     NegotiationStateChange,
 };
 use crate::setup::context::AppContext;
+use agreement_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
+use common::facades::agreement::AgreementState;
 
 /// Writes negotiation processes and their history through the agent's services.
 #[derive(Clone)]

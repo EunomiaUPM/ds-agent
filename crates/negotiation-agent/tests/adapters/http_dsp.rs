@@ -21,6 +21,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use agreement_agent::services::agreement::MockAgreementServiceTrait;
+use agreement_agent::services::agreement::views::AgreementView;
 use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
@@ -35,8 +37,6 @@ use negotiation_agent::data::repo::offer::MockOfferRepoTrait;
 use negotiation_agent::data::sea_orm::orm::negotiation_process::Model as ProcessModel;
 use negotiation_agent::protocols::dsp::http::dsp::DspRouter;
 use negotiation_agent::protocols::dsp::setup::context::DspContext;
-use agreement_agent::services::agreement::MockAgreementServiceTrait;
-use agreement_agent::services::agreement::views::AgreementView;
 use negotiation_agent::services::negotiation_message::MockNegotiationMessageServiceTrait;
 use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
 use negotiation_agent::services::negotiation_process::MockNegotiationProcessServiceTrait;

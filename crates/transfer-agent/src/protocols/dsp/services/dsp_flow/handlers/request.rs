@@ -27,11 +27,11 @@ use ymir_core::errors::{Errors, Outcome};
 use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::{ParticipantId, TransferProcessId};
 use crate::entities::protocol::{
-    ProtocolId, ProtocolState, StateMetadata, TransferRole, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata, TransferRole,
 };
 use crate::entities::transfer_message::Direction;
 use crate::protocols::dsp::entities::context_common::{
-    TransferContextConnectorRole, TransferContextProcessSlot, DIRECTION_PROPERTY, FORMAT_PROPERTY,
+    DIRECTION_PROPERTY, FORMAT_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
 };
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;

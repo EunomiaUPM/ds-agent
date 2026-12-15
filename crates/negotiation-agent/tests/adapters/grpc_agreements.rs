@@ -17,6 +17,8 @@
 
 //! NegotiationAgentAgreementGrpc: auth, URN parsing, DTO mapping and paging.
 
+use agreement_agent::services::agreement::MockAgreementServiceTrait;
+use agreement_agent::services::agreement::views::AgreementView;
 use common::facades::agreement::AgreementState;
 use common::test_utils::grpc::GrpcRequests;
 use negotiation_agent::grpc::agreement::NegotiationAgentAgreementGrpc;
@@ -25,8 +27,6 @@ use negotiation_agent::grpc::api::negotiation_agent::{
     CreateAgreementRequest, GetAgreementByIdRequest, GetAgreementByNegotiationProcessRequest,
     ListAgreementsRequest, PutAgreementRequest,
 };
-use agreement_agent::services::agreement::MockAgreementServiceTrait;
-use agreement_agent::services::agreement::views::AgreementView;
 use serde_json::json;
 use tonic::Code;
 use ymir_core::errors::ResourceError;

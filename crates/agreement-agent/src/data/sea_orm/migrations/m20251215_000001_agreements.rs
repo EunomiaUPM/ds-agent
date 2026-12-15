@@ -37,8 +37,16 @@ impl MigrationTrait for Migration {
                     .col(ColumnDef::new(T::UserRole).string_len(255).not_null())
                     .col(ColumnDef::new(T::Visibility).string_len(16).not_null())
                     // No FK: the negotiation is another context.
-                    .col(ColumnDef::new(T::NegotiationAgentProcessId).string().not_null())
-                    .col(ColumnDef::new(T::NegotiationAgentMessageId).string().not_null())
+                    .col(
+                        ColumnDef::new(T::NegotiationAgentProcessId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(T::NegotiationAgentMessageId)
+                            .string()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(T::ConsumerParticipantId).string().not_null())
                     .col(ColumnDef::new(T::ProviderParticipantId).string().not_null())
                     .col(ColumnDef::new(T::AgreementContent).json_binary().not_null())
@@ -51,7 +59,11 @@ impl MigrationTrait for Migration {
                     .col(ColumnDef::new(T::EndReason).string())
                     .col(ColumnDef::new(T::VocabularyVersion).string())
                     .col(ColumnDef::new(T::Version).integer().not_null().default(1))
-                    .col(ColumnDef::new(T::CreatedAt).timestamp_with_time_zone().not_null())
+                    .col(
+                        ColumnDef::new(T::CreatedAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(T::UpdatedAt).timestamp_with_time_zone())
                     .to_owned(),
             )
@@ -71,7 +83,11 @@ impl MigrationTrait for Migration {
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         manager
-            .drop_table(Table::drop().table(AgreementAgentAgreements::Table).to_owned())
+            .drop_table(
+                Table::drop()
+                    .table(AgreementAgentAgreements::Table)
+                    .to_owned(),
+            )
             .await
     }
 }

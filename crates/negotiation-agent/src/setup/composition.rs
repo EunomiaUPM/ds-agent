@@ -25,13 +25,13 @@ use crate::protocols::dsp::setup::DspModule;
 use crate::setup::admin_module::NegotiationAdminModule;
 use crate::setup::context::AppContext;
 use crate::setup::ports::NegotiationPorts;
+use agreement_agent::setup::AgreementModule;
 use axum::Router;
 use common::config::services::ContractsConfig;
-use agreement_agent::setup::AgreementModule;
 use common::facades::agreement::AgreementFacadeTrait;
-use policy_api::setup::FrozenExtensions;
 use common::public_refs::PublicResolverTrait;
 use events::EventSinkTrait;
+use policy_api::setup::FrozenExtensions;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
@@ -63,7 +63,10 @@ impl NegotiationAgentModule {
         let public_resolver = agreements.public_resolver();
         let modules = ModuleGroup::new(SERVICE_NAME)
             .register(DspModule::new(ctx.clone(), extensions)?)
-            .register(NegotiationAdminModule::new(ctx.clone(), agreements.router()))
+            .register(NegotiationAdminModule::new(
+                ctx.clone(),
+                agreements.router(),
+            ))
             .register(agreements);
         Ok(Self {
             modules,

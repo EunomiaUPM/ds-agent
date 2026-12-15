@@ -37,11 +37,11 @@ use crate::grpc::api::negotiation_agent::negotiation_agent_processes_service_ser
 use crate::grpc::negotiation_message::NegotiationAgentMessagesGrpc;
 use crate::grpc::negotiation_process::NegotiationAgentProcessesGrpc;
 use crate::grpc::offer::NegotiationAgentOfferGrpc;
-use agreement_agent::http::agreement::AgreementsRouter;
 use crate::http::negotiation_message::NegotiationAgentMessagesRouter;
 use crate::http::negotiation_process::NegotiationAgentProcessesRouter;
 use crate::http::offer::NegotiationAgentOffersRouter;
 use crate::setup::context::AppContext;
+use agreement_agent::http::agreement::AgreementsRouter;
 use common::routes::negotiation as routes;
 
 pub struct NegotiationAdminModule {
@@ -83,10 +83,7 @@ impl ServiceModuleTrait for NegotiationAdminModule {
                 routes::offers::PREFIX,
                 NegotiationAgentOffersRouter::new(ctx.clone()).router(),
             )
-            .nest(
-                routes::agreements::PREFIX,
-                self.agreements.clone().router(),
-            )
+            .nest(routes::agreements::PREFIX, self.agreements.clone().router())
             .route_layer(Access::management(ctx.oauth_validator.clone()));
         Some((self.base_path(), router))
     }

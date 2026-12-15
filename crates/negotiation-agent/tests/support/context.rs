@@ -19,6 +19,11 @@
 
 use std::sync::Arc;
 
+use agreement_agent::data::factory::DataFactory as AgreementDataFactory;
+use agreement_agent::data::repo::agreement::{AgreementRepoTrait, MockAgreementRepoTrait};
+use agreement_agent::services::agreement::AgreementServiceTrait;
+use agreement_agent::services::agreement::service::AgreementService;
+use agreement_agent::setup::context::AppContext as AgreementContext;
 use common::facades::AuthPorts;
 use common::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common::facades::grants_facade::{GrantsFacadeTrait, MockGrantsFacadeTrait};
@@ -26,11 +31,6 @@ use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
 use common::facades::registry_facade::MockRegistryFacadeTrait;
 use common::test_utils::config_fixtures::contracts_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
-use agreement_agent::data::factory::DataFactory as AgreementDataFactory;
-use agreement_agent::data::repo::agreement::{AgreementRepoTrait, MockAgreementRepoTrait};
-use agreement_agent::services::agreement::AgreementServiceTrait;
-use agreement_agent::services::agreement::service::AgreementService;
-use agreement_agent::setup::context::AppContext as AgreementContext;
 use events::NoopEventSink;
 use negotiation_agent::data::factory::DataFactory;
 use negotiation_agent::data::repo::negotiation_message::{

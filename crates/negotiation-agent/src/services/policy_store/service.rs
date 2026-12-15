@@ -82,7 +82,8 @@ impl PolicyStoreTrait for OfferPolicyStore {
                 "negotiation holds no policy for {target:?}"
             )));
         };
-        let id = Urn::from_str(offer).map_err(|_| Errors::parse(format!("{offer} is not a URN")))?;
+        let id =
+            Urn::from_str(offer).map_err(|_| Errors::parse(format!("{offer} is not a URN")))?;
         let document = Self::document(&self.catalog.get_offer(&id).await?);
         let key = CacheKey {
             kind: "offer",
@@ -93,10 +94,12 @@ impl PolicyStoreTrait for OfferPolicyStore {
             return Ok(vec![compiled]);
         }
         let policy = OdrlReader::read(&document).await?;
-        let compiled = Arc::new(self.compiler.compile_within(&policy, self.max).map_err(|found| {
-            tracing::warn!(offer, violations = %found, "offer does not compile");
-            found.into_errors()
-        })?);
+        let compiled = Arc::new(self.compiler.compile_within(&policy, self.max).map_err(
+            |found| {
+                tracing::warn!(offer, violations = %found, "offer does not compile");
+                found.into_errors()
+            },
+        )?);
         self.cache.insert(key, compiled.clone());
         Ok(vec![compiled])
     }

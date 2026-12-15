@@ -78,10 +78,12 @@ async fn an_offer_that_does_not_compile_is_refused() {
 #[tokio::test]
 async fn other_targets_are_refused() {
     let store = store(json!({}));
-    assert!(store
-        .policies(&PolicyTarget::Agreement("urn:agreement:1".into()))
-        .await
-        .is_err());
+    assert!(
+        store
+            .policies(&PolicyTarget::Agreement("urn:agreement:1".into()))
+            .await
+            .is_err()
+    );
 }
 
 /// An offer asking more than the connector lets an agreement hold is refused.

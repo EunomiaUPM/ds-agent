@@ -34,7 +34,12 @@ const AGREEMENT: &str = "urn:uuid:44444444-4444-4444-4444-000000000001";
 fn worker(repo: MockTransferProcessRepoTrait) -> AgreementEndsWorker {
     let ctx = TestContext::new().process_repo(repo).build();
     let (dsp, _) = DspContext::build(ctx.clone(), &TestExtensions::frozen()).unwrap();
-    AgreementEndsWorker::new(Arc::new(NoAgreementNotices), None, ctx, dsp.outbound.clone())
+    AgreementEndsWorker::new(
+        Arc::new(NoAgreementNotices),
+        None,
+        ctx,
+        dsp.outbound.clone(),
+    )
 }
 
 fn change(state: AgreementState) -> AgreementChange {
@@ -64,5 +69,7 @@ async fn revocation_looks_up_live_provider_transfers() {
         .times(3)
         .returning(|_, _, _, _| Ok(Vec::new()));
 
-    worker(repo).on_change(&change(AgreementState::Revoked)).await;
+    worker(repo)
+        .on_change(&change(AgreementState::Revoked))
+        .await;
 }

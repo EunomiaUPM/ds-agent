@@ -20,9 +20,7 @@
 use events::schemas::dataspace::{
     MessageDirection, NegotiationTransitionPayload, ProtocolMessagePayload,
 };
-use events::{
-    EventActor, EventContext, EventPayload, EventSinkTrait, TypedEventSink,
-};
+use events::{EventActor, EventContext, EventPayload, EventSinkTrait, TypedEventSink};
 use tracing::warn;
 use urn::Urn;
 use ymir_oauth::{OwnedTrait, Owner};

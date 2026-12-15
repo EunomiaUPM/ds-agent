@@ -82,7 +82,10 @@ impl ScopedContextTrait for AppContext {
         };
         Arc::new(Self {
             repos: self.repos.scoped(exec),
-            events: self.events.within(uow).unwrap_or_else(|| self.events.clone()),
+            events: self
+                .events
+                .within(uow)
+                .unwrap_or_else(|| self.events.clone()),
             units: Arc::new(JoinedUnitOfWorkFactory::new(uow)),
             notices: self.notices.clone(),
             compiler: self.compiler.clone(),

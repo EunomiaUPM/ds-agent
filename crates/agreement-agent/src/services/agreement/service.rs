@@ -34,15 +34,15 @@ use ymir_core::types::oauth::UserInfo;
 use ymir_core::types::participants::Visibility;
 use ymir_data::batch_requests::BatchRequests;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{Page, Paginated, QueryFilter, Sort, MAX_BATCH_IDS};
+use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
 use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::agreement::AgreementRepoTrait;
 use crate::data::sea_orm::orm::agreement::{AgreementTransition, Model, NewAgreementModel};
 use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
 use crate::entities::filters::AgreementFilter;
-use crate::services::agreement::views::AgreementView;
 use crate::services::agreement::AgreementServiceTrait;
+use crate::services::agreement::views::AgreementView;
 use crate::setup::context::AppContext;
 use crate::setup::events::AgreementEvents;
 use common::db::ScopedContextTrait;

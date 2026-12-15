@@ -60,9 +60,9 @@ impl AgreementModule {
         compiler: Arc<PolicyCompiler>,
     ) -> Outcome<Self> {
         let notices: Arc<dyn AgreementNoticesTrait> = match config.cache_config().cache_type {
-            CacheType::Redis => Arc::new(RedisAgreementNotices::open(
-                &config.get_full_cache_url()?,
-            )?),
+            CacheType::Redis => {
+                Arc::new(RedisAgreementNotices::open(&config.get_full_cache_url()?)?)
+            }
             _ => Arc::new(NoAgreementNotices),
         };
         let validity = AgreementValidity::from_limits(config.agreement_limits())?;

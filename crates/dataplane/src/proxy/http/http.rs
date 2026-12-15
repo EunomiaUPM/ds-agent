@@ -846,10 +846,7 @@ impl HttpDataProxy {
             InteractionMode::Pull => DataAccessGate::HTTP_PULL,
             InteractionMode::Push => DataAccessGate::PUSH_DELIVERY,
         };
-        match gate
-            .admit(checkpoint, &tp, Some(request))
-            .await
-        {
+        match gate.admit(checkpoint, &tp, Some(request)).await {
             Admission::Admitted(reservation) => Ok(reservation),
             Admission::Denied(reason) => {
                 self.record_rejection_event(

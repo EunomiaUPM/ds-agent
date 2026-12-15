@@ -134,7 +134,7 @@ impl TaggedRules {
     /// Opening needs an even number.
     #[rule("test.tagged.open", stage = Domain)]
     fn even() -> Validator<Facts> {
-        Validator::new().ensure("n", "odd", |f: &Facts| f.n % 2 == 0)
+        Validator::new().ensure("n", "odd", |f: &Facts| f.n.is_multiple_of(2))
     }
 }
 
@@ -148,7 +148,7 @@ struct OddDenied {
 impl PolicyStageTrait<TaggedFlow> for OddDenied {
     async fn authorize(&self, _: &(), _: &Msg, facts: &Facts) -> Result<(), Violations> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        if facts.n % 2 == 0 {
+        if facts.n.is_multiple_of(2) {
             Ok(())
         } else {
             Err(violation(

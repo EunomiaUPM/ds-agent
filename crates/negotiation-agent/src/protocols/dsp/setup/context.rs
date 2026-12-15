@@ -95,7 +95,6 @@ impl DspContext {
             app.ports.catalog.clone(),
             extensions.compiler.clone(),
             extensions.compiled.clone(),
-            horizon,
         );
         let stage = PolicyStage::<NegotiationDspFlow>::new(
             extensions.pdp.clone(),

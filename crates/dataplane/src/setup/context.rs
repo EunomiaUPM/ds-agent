@@ -130,6 +130,7 @@ impl AppContext {
                 .with_audit_sender(audit_tx.clone())
                 .with_repo(repo.clone())
                 .with_tracker(tracker.clone())
+                .with_gate(gate.clone())
                 .with_signals(ports.signals.clone())
                 .with_events(events.clone())
                 .with_accept_invalid_certs(config.proxy_accept_invalid_certs())

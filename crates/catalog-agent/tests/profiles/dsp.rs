@@ -49,7 +49,9 @@ fn compliant_set() -> (
 /// services, and the other catalogs nested.
 #[test]
 fn catalog_has_the_dsp_shape() {
-    let (main, set) = provider_set();
+    let (main, mut set) = provider_set();
+    set.insert(distribution(7, 6, 2, "http+pull"));
+    set.insert_offers([offer(2, &urn(ResourceKind::Dataset, 6))]);
     let catalog = DspProfileAdapter::new().project(&set, &main).unwrap();
 
     assert_eq!(
@@ -159,6 +161,43 @@ fn distribution_needs_format_and_service() {
         .collect();
     assert!(properties.contains(&Vocab::DCT_FORMAT));
     assert!(properties.contains(&Vocab::DCAT_ACCESS_SERVICE));
+}
+
+/// The catalog lists only what a peer can negotiate, so it keeps the schema with incomplete data.
+#[test]
+fn catalog_lists_only_negotiable_datasets() {
+    let (main, mut set) = compliant_set();
+    set.insert(dataset(9, 1));
+    set.insert(dataset(10, 1));
+    set.insert(catalog_agent::entities::resource::CatalogResource::create(
+        urn(ResourceKind::Distribution, 11),
+        ResourceKind::Distribution,
+        ymir_oauth::Owner::connector(),
+        None,
+        Some(urn(ResourceKind::Dataset, 10)),
+        false,
+        Default::default(),
+    ));
+    set.insert_offers([offer(2, &urn(ResourceKind::Dataset, 10))]);
+    let adapter = DspProfileAdapter::new();
+
+    let catalog = adapter.project(&set, &main).unwrap();
+    let listed: Vec<&Value> = catalog["dataset"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| &d["@id"])
+        .collect();
+    assert_eq!(listed, [&json!(urn(ResourceKind::Dataset, 3).to_string())]);
+    let diagnosis = adapter.diagnose(&set, &main, false).unwrap();
+    assert!(
+        !diagnosis
+            .findings
+            .iter()
+            .any(|f| f.message.starts_with("DSP schema")),
+        "{:#?}",
+        diagnosis.findings
+    );
 }
 
 /// The published DSP examples pass the schemas the doctor uses.

@@ -217,6 +217,8 @@ pub mod catalog {
     pub mod governance {
         pub const PREFIX: &str = "/governance";
         pub const BY_RESOURCE: &str = "/{id}";
+        /// Whether one participant sees the resource; its id comes in base64url.
+        pub const BY_PEER: &str = "/{id}/peers/{peer}";
     }
 
     /// Read-only routes of each profile (open), relative to `{api}/catalog-agent`.

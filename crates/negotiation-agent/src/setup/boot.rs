@@ -18,6 +18,7 @@
 use std::sync::Arc;
 
 use common::config::services::ContractsConfig;
+use common::config::services::traits::ContractsConfigTrait;
 use common::extensions::{ExtensionContext, ExtensionsModule};
 use common::public_refs::PublicRefsModule;
 use common::well_known::WellKnownModule;
@@ -42,14 +43,15 @@ impl NegotiationAgentBoot {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
         let remote = GrpcExtensions::describe(&config.extensions().grpc).await?;
-        Ok(FrozenExtensions::freeze_remote(
+        FrozenExtensions::freeze_remote(
             ExtensionContext::new(Arc::new(root.clone()), sections),
             config.extensions().clone(),
             remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
             |_| (),
         )?
-        .0)
+        .0
+        .with_max_duration(&config.agreement_limits().max_duration)
     }
 }
 

@@ -45,7 +45,9 @@ use crate::engine::dataplane_manager::dataplane_runtime::{
     DeliveryPolicy, ResolvedAuthCredentials,
 };
 use crate::entities::dataplane_transfers::TransferState;
-use crate::proxy::{DeliveryTracker, HttpDataProxy, ProxyAuditSender};
+use crate::proxy::{
+    Admission, DataAccessGate, DeliveryTracker, HttpDataProxy, ProxyAuditSender, UseReservation,
+};
 use crate::relay::consumer::{KafkaConsumerConfig, KafkaConsumerSession, KafkaRecord};
 use crate::relay::lease::{KafkaLeaseManager, LeaseRenewOutcome};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
@@ -102,6 +104,8 @@ pub struct KafkaRelayWorker {
     pub audit_tx: Option<ProxyAuditSender>,
     pub repo: Option<Arc<dyn DataplaneRepoTrait>>,
     pub tracker: Arc<DeliveryTracker>,
+    /// The PEP of data access; none when composed without policies.
+    pub gate: Option<Arc<DataAccessGate>>,
     pub signals: DataplaneSignalSender,
     pub events: Arc<dyn EventSinkTrait>,
     pub allow_private_egress: bool,
@@ -210,10 +214,16 @@ impl KafkaRelayWorker {
                 }
             };
 
+            let Ok(reservation) = self.admit(&cancel, &mut hb).await else {
+                break;
+            };
             if !self
                 .deliver_with_retries(&record, &sink_url, &sink_credentials, &cancel, &mut hb)
                 .await
             {
+                if let (Some(gate), Some(reservation)) = (&self.gate, reservation) {
+                    gate.refund(reservation).await;
+                }
                 break;
             }
 
@@ -263,6 +273,48 @@ impl KafkaRelayWorker {
                 }
             }
             self.lease.release_for(&dp_id, &self.owner_token).await;
+        }
+    }
+
+    /// The `dataplane.push.delivery` checkpoint: each record is a use. A denial is retried, as it
+    /// may be a fact that could not be read; `Err` when the relay has to stop.
+    async fn admit(
+        &self,
+        cancel: &CancellationToken,
+        hb: &mut RelayHeartbeats,
+    ) -> Result<Option<UseReservation>, ()> {
+        let Some(gate) = &self.gate else {
+            return Ok(None);
+        };
+        let tp = &self.spec.transfer_process_id;
+        let mut attempt: usize = 0;
+        loop {
+            match gate.admit(DataAccessGate::PUSH_DELIVERY, tp, None).await {
+                Admission::Admitted(reservation) => return Ok(reservation),
+                Admission::Exhausted { agreement_id } => {
+                    gate.forget(tp);
+                    self.signals.emit(DataplaneSignal::UsesExhausted {
+                        transfer_process_id: tp.clone(),
+                        agreement_id,
+                    });
+                    return Err(());
+                }
+                Admission::Denied(reason) => {
+                    let max_retries = self.spec.delivery_policy.max_retries;
+                    if self
+                        .tracker
+                        .record_transient_failure(&self.spec.dataplane_id, max_retries)
+                        .await
+                    {
+                        self.emit_failed("DATAPLANE_POLICY_DENIED", reason).await;
+                        return Err(());
+                    }
+                    if self.backoff_with_heartbeats(cancel, hb, attempt).await {
+                        return Err(());
+                    }
+                    attempt = attempt.saturating_add(1);
+                }
+            }
         }
     }
 

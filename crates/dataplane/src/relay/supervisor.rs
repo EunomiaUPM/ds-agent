@@ -28,7 +28,7 @@ use tracing::{debug, warn};
 use ymir_core::errors::Outcome;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
-use crate::proxy::{DeliveryTracker, ProxyAuditSender};
+use crate::proxy::{DataAccessGate, DeliveryTracker, ProxyAuditSender};
 use crate::relay::consumer::{KafkaConsumerConfig, KafkaConsumerFactory, RdkafkaConsumerFactory};
 use crate::relay::lease::KafkaLeaseManager;
 use crate::relay::worker::{
@@ -56,6 +56,7 @@ pub struct KafkaRelaySupervisor {
     audit_tx: Option<ProxyAuditSender>,
     repo: Option<Arc<dyn DataplaneRepoTrait>>,
     tracker: Arc<DeliveryTracker>,
+    gate: Option<Arc<DataAccessGate>>,
     signals: DataplaneSignalSender,
     events: Arc<dyn EventSinkTrait>,
     accept_invalid_certs: bool,
@@ -87,6 +88,7 @@ impl KafkaRelaySupervisor {
             audit_tx: None,
             repo: None,
             tracker: Arc::new(DeliveryTracker::in_memory()),
+            gate: None,
             signals: DataplaneSignalSender::noop(),
             events: Arc::new(NoopEventSink),
             accept_invalid_certs: false,
@@ -117,6 +119,12 @@ impl KafkaRelaySupervisor {
 
     pub fn with_tracker(mut self, tracker: Arc<DeliveryTracker>) -> Self {
         self.tracker = tracker;
+        self
+    }
+
+    /// Decides each record against the agreement before it is delivered.
+    pub fn with_gate(mut self, gate: Option<Arc<DataAccessGate>>) -> Self {
+        self.gate = gate;
         self
     }
 
@@ -216,6 +224,7 @@ impl KafkaRelaySupervisor {
             audit_tx: self.audit_tx.clone(),
             repo: self.repo.clone(),
             tracker: self.tracker.clone(),
+            gate: self.gate.clone(),
             signals: self.signals.clone(),
             events: self.events.clone(),
             allow_private_egress: self.allow_private_egress,

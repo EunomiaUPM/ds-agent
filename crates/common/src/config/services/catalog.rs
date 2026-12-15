@@ -22,6 +22,7 @@ use ymir_config::types::ConnectionConfig;
 use ymir_core::errors::Outcome;
 
 use crate::config::services::traits::CatalogConfigTrait;
+use crate::config::types::agreement_limits::AgreementLimits;
 use crate::config::types::cache::CacheConfig;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::{CacheConfigTrait, GlobalConfigLoader};
@@ -41,9 +42,16 @@ pub struct CatalogConfig {
     /// gRPC services bringing policy left operands (block B9).
     #[serde(default)]
     extensions: ExtensionsConfig,
+    /// The contracts agent's limits, for a catalog of its own: offers are checked when saved.
+    #[serde(default)]
+    agreements: AgreementLimits,
 }
 
 impl CatalogConfig {
+    pub fn agreement_limits(&self) -> &AgreementLimits {
+        &self.agreements
+    }
+
     pub fn extensions(&self) -> &ExtensionsConfig {
         &self.extensions
     }

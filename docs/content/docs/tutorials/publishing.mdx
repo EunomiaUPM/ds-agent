@@ -87,7 +87,7 @@ echo "Distribution ID: $DISTRIBUTION_ID"
 DS-Agent seeds a rich **Policy Library** from `static/policy_templates` (`use`, `spatial`, `research-30-days`, `purpose`, `participant-allowlist`, `no-redistribution`, `members-only`, `max-transfers`, `expires-at`, `expires-after`). You can attach a raw ODRL `Offer`, instantiate a single template, or **compose** multiple templates into one offer.
 
 <Callout type="info" title="An offer only promises what the agent can check">
-  Offers are compiled when they are saved. One with a term this release cannot evaluate (`purpose`, `spatial`, `elapsedTime`, duties) is refused with `400` and the reason. These evaluate today: action `use` (what a negotiation and a transfer ask for); operands `dateTime`, `count` (uses already made, so `lt 10` allows ten), `eunomia:sinceAgreement`, `eunomia:httpMethod`, `eunomia:agreementActive` and `eunomia:participant` (it decides who may negotiate; transfers under such an agreement are refused for now, so restrict who sees the dataset with governance instead). Templates with other terms stay in the library but cannot be published as they are.
+  Offers are compiled when they are saved. One with a term this release cannot evaluate (`purpose`, `spatial`, `elapsedTime`, duties) is refused with `400` and the reason. These evaluate today: action `use` (what a negotiation and a transfer ask for); operands `dateTime`, `count` (uses already made, so `lt 10` allows ten), `eunomia:sinceAgreement`, `eunomia:httpMethod`, `eunomia:agreementActive` and `eunomia:participant` (who may negotiate, and later transfer: the agreement's assignee is the participant checked). Templates with other terms stay in the library but cannot be published as they are.
 </Callout>
 
 ### Via `curl`

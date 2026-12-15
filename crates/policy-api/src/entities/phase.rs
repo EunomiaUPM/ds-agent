@@ -68,8 +68,8 @@ impl PolicyPhase {
             Self::CatalogDiscovery => &[Clock, Peer],
             Self::ContractNegotiation => &[Clock, Peer, Grant, Offer],
             Self::TransferStart => &[Clock, Peer, Grant, Agreement],
-            Self::DataAccess => &[Clock, Agreement, Request, Usage],
-            Self::AgreementLifetime => &[Clock, Agreement],
+            Self::DataAccess => &[Clock, Peer, Agreement, Request, Usage],
+            Self::AgreementLifetime => &[Clock, Peer, Agreement],
         }
     }
 }

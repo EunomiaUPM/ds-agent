@@ -32,7 +32,7 @@ use common::flow::{
 };
 use common::rdf::RdfProtocolTrait;
 use policy_api::checkpoint::PolicySubjectTrait;
-use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
+use policy_api::entities::{EvalContextBuilder, PolicyTarget};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -272,12 +272,8 @@ impl PolicySubjectTrait for TransferDspDomain {
         Some(PolicyTarget::Agreement(self.agreement.odrl.id.to_string()))
     }
 
-    /// The peer that sent it and the agreement it invokes.
+    /// The agreement it invokes; the validator checked that the peer is its other party.
     fn context(&self, cx: &mut EvalContextBuilder) {
-        cx.peer(PeerContext {
-            id: self.typed.peer().participant_id.clone(),
-            dataspace: None,
-        });
         cx.agreement(DataAccessAgreements::context_of(&self.agreement));
     }
 

@@ -17,6 +17,9 @@
 
 //! Dataplane services with mocked repositories.
 
+#[path = "../support/mod.rs"]
+mod support;
+
 mod data_access_gate;
 mod l1_cache;
 mod local_facade;

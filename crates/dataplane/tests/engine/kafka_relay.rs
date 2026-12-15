@@ -61,10 +61,13 @@ use dataplane::relay::{
 };
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::{DataplaneAddress, DataplaneSignal, DataplaneSignalSender};
+use policy_api::odrl::OdrlConstraint;
 use tokio::net::TcpListener;
 use tokio::sync::Notify;
 use urn::Urn;
 use ymir_core::errors::Outcome;
+
+use crate::support::gates::gate_over;
 
 const DP_URN: &str = "urn:dataplane-transfer:kafka-1";
 const TP_URN: &str = "urn:transfer-process:kafka-1";
@@ -1523,4 +1526,85 @@ async fn kafka_relay_routes_redacted_events_through_audit_worker_and_commits_fin
         serialized.contains("channel=fast") && serialized.contains("REDACTED"),
         "non-sensitive params must be preserved while secrets are redacted: {serialized}"
     );
+}
+
+/// Three records relayed under `constraints` with one retry: the signal that ended the relay, how
+/// many records reached the sink and the last offset committed.
+async fn relay_under(constraints: Vec<OdrlConstraint>) -> (DataplaneSignal, usize, Option<i64>) {
+    let (sink_url, sink) = spawn_http_sink(StatusCode::OK).await;
+    let records = (0..3).map(|offset| KafkaRecord {
+        topic: "telemetry.v1".to_string(),
+        partition: 0,
+        offset,
+        timestamp_ms: None,
+        key: None,
+        payload: b"reading".to_vec(),
+    });
+    let broker = MockKafkaBroker::new(records.collect());
+    let (sig_tx, mut sig_rx) = DataplaneSignalSender::open(8);
+    let supervisor = Arc::new(
+        KafkaRelaySupervisor::new(
+            Arc::new(KafkaLeaseManager::in_memory()),
+            Arc::new(broker.clone()),
+        )
+        .with_signals(sig_tx)
+        .with_gate(Some(Arc::new(gate_over(constraints).0)))
+        .with_allow_private_egress(true)
+        .with_backoff_ms(vec![10]),
+    );
+    let factory = DataplaneDriverFactory::new().with_kafka_supervisor(supervisor);
+    let policy = DeliveryPolicy {
+        lifetime: TransferLifetime::Infinite,
+        max_retries: 1,
+    };
+    let connector = kafka_connector_fixture(TransferLifetime::Infinite, Some(1));
+    let ctx = build_provider_context(connector, &sink_url, policy).await;
+    let driver = factory.get_or_create_driver(&ctx).unwrap();
+    let ctx = driver
+        .proxy_configurator
+        .configure_proxy(&ctx)
+        .await
+        .unwrap();
+    let subscriber = driver.subscriber.as_ref().unwrap();
+    subscriber.subscribe(&ctx).await.unwrap();
+
+    let signal = tokio::time::timeout(Duration::from_secs(2), sig_rx.recv())
+        .await
+        .expect("the relay ends with a signal")
+        .unwrap();
+    let delivered = sink.deliveries.lock().unwrap().len();
+    let committed = broker.committed_offsets().iter().map(|c| c.2).max();
+    (signal, delivered, committed)
+}
+
+/// Each record is a use: past the count the relay stops and the uses are signalled as exhausted.
+#[tokio::test]
+async fn kafka_relay_counts_each_record_as_a_use() {
+    let (signal, delivered, committed) =
+        relay_under(vec![OdrlConstraint::atomic("odrl:count", "odrl:lt", 2)]).await;
+    assert_eq!(
+        signal,
+        DataplaneSignal::UsesExhausted {
+            transfer_process_id: Urn::from_str(TP_URN).unwrap(),
+            agreement_id: "urn:agreement:gold".into(),
+        }
+    );
+    assert_eq!((delivered, committed), (2, Some(1)));
+}
+
+/// A denied record is never delivered nor committed; the transfer fails once out of retries. A
+/// record has no HTTP method, so a term on it denies.
+#[tokio::test]
+async fn kafka_relay_denies_what_the_agreement_does_not_permit() {
+    for term in [
+        OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2020-01-01"),
+        OdrlConstraint::atomic("eunomia:httpMethod", "odrl:eq", "GET"),
+    ] {
+        let (signal, delivered, committed) = relay_under(vec![term]).await;
+        assert!(
+            matches!(signal, DataplaneSignal::Failed { ref code, .. } if code == "DATAPLANE_POLICY_DENIED"),
+            "{signal:?}"
+        );
+        assert_eq!((delivered, committed), (0, None));
+    }
 }

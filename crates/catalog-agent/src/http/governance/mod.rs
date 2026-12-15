@@ -25,10 +25,12 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use common::facades::catalog::CatalogVisibility;
 use common::routes::catalog as routes;
 use serde_json::Value;
 use ymir_core::types::oauth::UserInfo;
 use ymir_http::extract::{extract_path_urn, extract_payload};
+use ymir_http::PathId;
 
 use crate::setup::context::AppContext;
 
@@ -50,6 +52,7 @@ impl GovernanceRouter {
                     .put(Self::handle_put)
                     .delete(Self::handle_delete),
             )
+            .route(routes::governance::BY_PEER, get(Self::handle_get_by_peer))
             .with_state(self)
     }
 
@@ -84,6 +87,26 @@ impl GovernanceRouter {
         };
         match state.ctx.governance().put(&user, &resource, &content).await {
             Ok(policy) => Json(policy).into_response(),
+            Err(e) => e.into_response(),
+        }
+    }
+
+    async fn handle_get_by_peer(
+        State(state): State<Self>,
+        user: UserInfo,
+        Path((id, peer)): Path<(String, String)>,
+    ) -> Response {
+        let resource = match extract_path_urn(&id) {
+            Ok(resource) => resource,
+            Err(resp) => return resp.into_response(),
+        };
+        let peer = match PathId::decode(&peer) {
+            Ok(peer) => peer,
+            Err(e) => return e.into_response(),
+        };
+        let governance = state.ctx.governance();
+        match governance.visible(&user, &resource, &peer).await {
+            Ok(visible) => Json(CatalogVisibility { visible }).into_response(),
             Err(e) => e.into_response(),
         }
     }

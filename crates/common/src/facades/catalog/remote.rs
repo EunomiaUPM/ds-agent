@@ -27,6 +27,7 @@ use ymir_core::client::ClientExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome, PetitionFailure};
 use ymir_core::types::oauth::UserInfo;
 use ymir_core::utils::http_client;
+use ymir_http::PathId;
 
 use serde_json::Value;
 
@@ -35,7 +36,7 @@ use crate::config::types::traits::MinKnownConfigTrait;
 use crate::dsp_common::odrl::OdrlPolicyInfo;
 use crate::eunomia::EunomiaProfile;
 use crate::facades::catalog::{
-    CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogOffer,
+    CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogOffer, CatalogVisibility,
 };
 use crate::rdf::JsonLd;
 
@@ -205,5 +206,12 @@ impl CatalogFacadeTrait for CatalogRemoteFacade {
             }
         }
         Ok(offer)
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]
+    async fn is_visible(&self, resource: &Urn, peer: &str) -> Outcome<bool> {
+        let path = format!("governance/{resource}/peers/{}", PathId::encode(peer));
+        let answer: CatalogVisibility = self.get(&path, "Resource").await?;
+        Ok(answer.visible)
     }
 }

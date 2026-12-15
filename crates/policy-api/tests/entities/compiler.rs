@@ -166,6 +166,33 @@ fn usage_limit_comes_from_count_bounds() {
     assert_eq!(bare.usage_limit(), None);
 }
 
+/// An alternative without a count leaves the uses unbounded, but they are still counted.
+#[test]
+fn usage_limit_is_none_when_an_alternative_does_not_count() {
+    let count = |n: u64| OdrlConstraint::atomic("odrl:count", "odrl:lt", n);
+    let date = || OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2030-01-01");
+    let compiled = |policy| TestPieces::compiler().compile(&policy).unwrap();
+
+    let open =
+        compiled(agreement().permit("odrl:use", vec![OdrlConstraint::Or(vec![count(2), date()])]));
+    assert_eq!(open.usage_limit(), None);
+    assert!(open.counts_uses());
+
+    let widest = compiled(agreement().permit(
+        "odrl:use",
+        vec![OdrlConstraint::Or(vec![count(2), count(5)])],
+    ));
+    assert_eq!(widest.usage_limit(), Some(5));
+
+    let two_permissions = compiled(
+        agreement()
+            .permit("odrl:use", vec![count(2)])
+            .permit("odrl:use", vec![date()]),
+    );
+    assert_eq!(two_permissions.usage_limit(), None);
+    assert!(two_permissions.counts_uses());
+}
+
 /// The window ends at the first time bound: a date or a duration since signing.
 #[test]
 fn valid_until_takes_the_first_time_bound() {
@@ -264,10 +291,11 @@ fn an_oversized_policy_is_refused() {
     assert_eq!(codes(&policy), vec![PolicyCodes::POLICY_TOO_LARGE]);
 }
 
-/// A duration past the connector maximum is POLICY_EXCEEDS_CONNECTOR_LIMIT.
+/// An offer asking for more than the connector maximum is POLICY_EXCEEDS_CONNECTOR_LIMIT; an
+/// agreement already signed still compiles.
 #[test]
 fn a_duration_past_the_maximum_is_refused() {
-    let policy = agreement().permit(
+    let mut policy = agreement().permit(
         "odrl:use",
         vec![OdrlConstraint::atomic(
             "eunomia:sinceAgreement",
@@ -275,9 +303,10 @@ fn a_duration_past_the_maximum_is_refused() {
             "P2Y",
         )],
     );
-    let found = TestPieces::compiler()
-        .compile_within(&policy, chrono::TimeDelta::days(365))
-        .unwrap_err();
+    let compiler = TestPieces::compiler().with_max_duration(chrono::TimeDelta::days(365));
+    assert!(compiler.compile(&policy).is_ok());
+    policy.kind = policy_api::odrl::PolicyKind::Offer;
+    let found = compiler.compile(&policy).unwrap_err();
     assert_eq!(
         found.iter().map(|v| v.code).collect::<Vec<_>>(),
         vec![PolicyCodes::POLICY_EXCEEDS_CONNECTOR_LIMIT]

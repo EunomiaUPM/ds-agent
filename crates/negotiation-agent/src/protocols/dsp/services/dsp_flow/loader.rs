@@ -78,7 +78,8 @@ impl NegotiationDspLoader {
         let catalog_offer = match (&process, role) {
             (NegotiationProcessSlot::New { .. }, NegotiationRole::Provider) => {
                 let offer_id = typed.fields.offer.as_ref().and_then(|o| o.id.as_deref());
-                self.published_offer(offer_id).await?
+                self.published_offer(offer_id, &typed.peer().participant_id)
+                    .await?
             }
             _ => None,
         };
@@ -157,15 +158,28 @@ impl NegotiationDspLoader {
         }
     }
 
-    /// The offer the catalog publishes under `offer_id`; none when it publishes no such offer.
-    async fn published_offer(&self, offer_id: Option<&str>) -> Outcome<Option<CatalogOffer>> {
+    /// The offer the catalog publishes under `offer_id`; none when it publishes no such offer
+    /// or its governance hides from `peer` what the offer is on.
+    async fn published_offer(
+        &self,
+        offer_id: Option<&str>,
+        peer: &str,
+    ) -> Outcome<Option<CatalogOffer>> {
         let Some(id) = offer_id.and_then(|id| Urn::from_str(id).ok()) else {
             return Ok(None);
         };
-        match self.ctx.ports.catalog.get_offer(&id).await {
-            Ok(offer) => Ok(Some(offer)),
-            Err(Errors::MissingResourceError { .. }) => Ok(None),
-            Err(other) => Err(other),
+        let catalog = &self.ctx.ports.catalog;
+        let offer = match catalog.get_offer(&id).await {
+            Ok(offer) => offer,
+            Err(Errors::MissingResourceError { .. }) => return Ok(None),
+            Err(other) => return Err(other),
+        };
+        let on = Urn::from_str(&offer.entity)
+            .map_err(|_| Errors::parse(format!("{} is not a URN", offer.entity)))?;
+        if catalog.is_visible(&on, peer).await? {
+            return Ok(Some(offer));
         }
+        tracing::info!(offer = %id, peer, "the offer is on a resource hidden from the peer");
+        Ok(None)
     }
 }

@@ -32,6 +32,7 @@ impl TestExtensions {
             ExtensionsConfig::default(),
             |tables| Arc::new(PolicyEngine::new(tables)),
         )
+        .and_then(|frozen| frozen.with_max_duration("P365D"))
         .expect("the linked pieces freeze")
     }
 }

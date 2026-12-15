@@ -117,7 +117,9 @@ impl DspProfileAdapter {
         let datasets: Vec<Value> = set
             .children_of(&id, ResourceKind::Dataset)
             .into_iter()
-            .map(|dataset| Value::Object(self.dataset(set, dataset)))
+            .map(|dataset| self.dataset(set, dataset))
+            .filter(Self::negotiable)
+            .map(Value::Object)
             .collect();
         Self::insert_non_empty(&mut node, "dataset", datasets);
         let services: Vec<Value> = set
@@ -137,7 +139,9 @@ impl DspProfileAdapter {
         let distributions: Vec<Value> = set
             .children_of(&id, ResourceKind::Distribution)
             .into_iter()
-            .map(|distribution| Value::Object(self.distribution(set, distribution)))
+            .map(|distribution| self.distribution(set, distribution))
+            .filter(|node| node.contains_key("format") && node.contains_key("accessService"))
+            .map(Value::Object)
             .collect();
         node.insert("distribution".into(), Value::Array(distributions));
         node
@@ -209,6 +213,16 @@ impl DspProfileAdapter {
         }
         .without_empty_rules();
         serde_json::to_value(offer).ok()
+    }
+
+    /// Only what a peer can negotiate and transfer is listed: an offer and a full distribution.
+    fn negotiable(dataset: &Map<String, Value>) -> bool {
+        ["hasPolicy", "distribution"].iter().all(|key| {
+            dataset
+                .get(*key)
+                .and_then(Value::as_array)
+                .is_some_and(|items| !items.is_empty())
+        })
     }
 
     fn insert_non_empty(node: &mut Map<String, Value>, key: &str, values: Vec<Value>) {

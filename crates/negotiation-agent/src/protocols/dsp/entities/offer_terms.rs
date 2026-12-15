@@ -46,7 +46,8 @@ impl OfferTerms {
         }
     }
 
-    /// Without identity keys or the `odrl:` prefix; a lone object is a list of one, in order.
+    /// Without identity keys or the `odrl:` prefix; a lone object is a list of one, in order;
+    /// numbers and booleans as text, since DSP carries them so.
     fn normal(value: Value) -> Value {
         match value {
             Value::Array(items) => {
@@ -75,6 +76,8 @@ impl OfferTerms {
             Value::String(text) => {
                 Value::String(text.strip_prefix("odrl:").unwrap_or(&text).to_string())
             }
+            Value::Number(number) => Value::String(number.to_string()),
+            Value::Bool(flag) => Value::String(flag.to_string()),
             other => other,
         }
     }

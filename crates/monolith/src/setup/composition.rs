@@ -24,6 +24,7 @@ use axum::Router;
 use bff::BffModule;
 use catalog_agent::setup::{CatalogAgentModule, CatalogPorts};
 use common::config::live::AgentLive;
+use common::config::services::traits::ContractsConfigTrait;
 use common::config::ApplicationConfig;
 use common::facades::AuthPorts;
 use common::public_refs::PublicResolverTrait;
@@ -240,13 +241,15 @@ impl MonolithModule {
         let extensions = config.monolith().extensions();
         let remote = GrpcExtensions::describe(&extensions.grpc).await?;
         let configured = ConfiguredDataPlanes::declare(&extensions.dataplanes).await?;
-        FrozenExtensions::freeze_remote(
+        let (frozen, points) = FrozenExtensions::freeze_remote(
             ExtensionContext::new(Arc::new(root.clone()), sections),
             extensions.clone(),
             remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
             |freezer| TransferPoints::freeze(freezer, configured),
-        )
+        )?;
+        let max = &config.contracts()?.agreement_limits().max_duration;
+        Ok((frozen.with_max_duration(max)?, points))
     }
 
     /// Auth ports resolved in-process, reused by the process-wide surfaces.

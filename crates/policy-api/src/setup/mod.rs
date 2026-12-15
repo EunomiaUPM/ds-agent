@@ -25,10 +25,10 @@ use common::extensions::{
     Modality,
 };
 use common::flow::CheckpointExtensions;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
 
 use crate::compiled::{CompiledCache, PolicyCompiler};
-use crate::entities::Vocabulary;
+use crate::entities::{Value, Vocabulary};
 use crate::extensions::{LeftOperandTrait, PolicyExtensions};
 use crate::services::decision::PolicyDecisionPointTrait;
 use crate::services::vocabulary::service::CoreVocabulary;
@@ -100,6 +100,14 @@ impl FrozenExtensions {
             catalogue: Arc::new(catalogue),
         };
         Ok((frozen, more))
+    }
+
+    /// Offers are compiled against the connector's longest agreement (ISO 8601).
+    pub fn with_max_duration(mut self, max: &str) -> Outcome<Self> {
+        let max = Value::parse_duration(max)
+            .map_err(|e| Errors::parse(format!("agreement duration {max}: {e}")))?;
+        self.compiler = Arc::new((*self.compiler).clone().with_max_duration(max));
+        Ok(self)
     }
 
     /// Terms the vocabulary admits and nothing evaluates: a notice each, so the viewer shows them.

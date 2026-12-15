@@ -1,15 +1,15 @@
 ---
 title: "Interactive Jupyter Tutorials"
-description: "Launch and run the 10 interactive Python JupyterLab notebooks in static/tutorial/ covering every Management API, DSP RPC, and Dataplane workflow."
+description: "Launch and run the 11 interactive Python JupyterLab notebooks in static/tutorial/ covering every Management API, DSP RPC, and Dataplane workflow."
 ---
 
 <LevelBadge
   level="Level 4 · Interactive Python & JupyterLab"
   audience="Developers, Researchers & Workshop Participants"
-  time="10 Executable Notebooks"
+  time="11 Executable Notebooks"
 />
 
-In addition to `curl` scripts and the embedded Admin Console, DS-Agent ships **10 interactive Python Jupyter notebooks** in `static/tutorial/`. Together they let you step cell-by-cell through **SSI onboarding**, **DCAT-AP 3.0.1 SHACL validation**, **JSON Schema inference**, **ODRL policy composition**, **Vault secret injection**, **DSP 2025-1 contract negotiations**, and **live HTTP Pull & Push dataplane transfers** (even spinning up lightweight Python mock backends and push sinks automatically inside the notebook kernel!).
+In addition to `curl` scripts and the embedded Admin Console, DS-Agent ships **11 interactive Python Jupyter notebooks** in `static/tutorial/`. Together they let you step cell-by-cell through **SSI onboarding**, **DCAT-AP 3.0.1 SHACL validation**, **JSON Schema inference**, **ODRL policy composition**, **Vault secret injection**, **DSP 2025-1 contract negotiations**, and **live HTTP Pull & Push dataplane transfers** (even spinning up lightweight Python mock backends and push sinks automatically inside the notebook kernel!).
 
 ---
 
@@ -67,7 +67,7 @@ In addition to `curl` scripts and the embedded Admin Console, DS-Agent ships **1
 
 ---
 
-## Complete Catalog of All 10 Notebooks
+## Complete Catalog of All 11 Notebooks
 
 ### Group 1: Identity, Catalog, Schemas, DCAT-AP & Connectors
 
@@ -94,9 +94,16 @@ In addition to `curl` scripts and the embedded Admin Console, DS-Agent ships **1
 | **`push_flow.ipynb`** | Provider + Consumer | Complete `http+push` webhook lifecycle (`setup-request` with Consumer sink `127.0.0.1:1112` → `setup-start` triggering backend subscription → live event emission via `POST /dataplane/proxy/{providerDpId}?ingress_token=...` → `setup-suspension` triggering unsubscribe → restart → `setup-completion`), verifying `401` spoof rejection and `403` suspended gating. |
 | **`bff_push_flow.ipynb`** | Provider + Consumer | Chains `bff_contract_negotiation.ipynb` into the **BFF Auto-Start** push route (`POST /dsp/current/transfers/bff-rpc/setup-request` with `"autoStart": true` / `eunomia:autoStart`), demonstrating how Provider's `AutoStartWorker` transitions `REQUESTED → STARTED` and subscribes to the upstream emitter automatically. |
 
+### Group 4: Policies at Work
+
+| Notebook | Nodes Needed | What It Demonstrates Step-by-Step |
+| :--- | :--- | :--- |
+| **`policies.ipynb`** | Provider + Consumer | Each policy stopping what it should: dataset **governance** (`/catalog-agent/governance/{id}`, hidden datasets answer `404`), an offer for another participant refused with `403 POLICY_DENIED`, an agreement of three `GET` uses (`403` for another method, `410` once spent, agreement `FULFILLED`), revoking an agreement, one that ends `EXPIRED` by itself, and the extensions the agent registered at boot. |
+
 ---
 
 ## Recommended Reading Order
 
 1. **First 10 minutes (single Provider only):** Run `catalog_schemas.ipynb` and `catalog_import_export.ipynb` against `http://localhost:1200` to explore JSON Schema hosting, DCAT-AP 3.0.1 SHACL validation, and multi-format RDF export.
 2. **Full Dataspace Protocol deep dive:** With Authority (`:1500`), Consumer (`:1100`), and Provider (`:1200`) up (and onboarded via `./scripts/onboarding/auto-onboarding-mini.sh`), run `pull_flow.ipynb` followed by `push_flow.ipynb` and `bff_push_flow.ipynb`.
+3. **Usage control:** run `policies.ipynb` to see governance, offers and agreements being enforced.

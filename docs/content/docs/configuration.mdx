@@ -222,8 +222,20 @@ gateway:
   </Accordion>
 
   <Accordion title="catalog (Policy Templates & RDF Caching)">
-    - **`policy_templates_folder`**: Filesystem path (`/app/static/policy_templates` in Docker, `./../../static/policy_templates` in local dev) seeded at boot into the ODRL Policy Library (`use`, `spatial`, `research-30-days`, `purpose`, `participant-allowlist`, `no-redistribution`, `members-only`, `max-transfers`, `expires-at`, `expires-after`).
+    - **`policy_templates_folder`**: Filesystem path (`/app/static/policy_templates` in Docker, `./../../static/policy_templates` in local dev) seeded at boot into the ODRL Policy Library (`use`, `spatial`, `research-30-days`, `purpose`, `participant-allowlist`, `no-redistribution`, `members-only`, `max-transfers`, `expires-at`, `expires-after`). Only offers whose terms the agent can evaluate can be published.
     - **`cache`**: Redis configuration accelerating repeated DSP & DCAT-AP catalog profile serializations.
+  </Accordion>
+
+  <Accordion title="contracts.agreements (How Long an Agreement Holds)">
+    - **`default_duration`** *(default `P180D`)*: Duration of an agreement whose terms set none.
+    - **`max_duration`** *(default `P365D`)*: The longest an agreement may hold; an offer asking for more cannot be negotiated.
+  </Accordion>
+
+  <Accordion title="extensions (gRPC Operands & External Data Planes)">
+    - **`grpc`**: Services that measure policy operands (`name`, `endpoint`, `timeout_ms`, `replaces`). Each is asked what it measures at boot; the agent does not start if one does not answer.
+    - **`dataplanes`**: Data planes outside the process (`id`, `modality: dps | grpc`, `endpoint`, `profiles`, `labels`, `callback`).
+    - **`serve_dataflows`** *(default `false`)*: Serves `/dataflows/*` so another control plane drives the native data plane. Its callers are not authenticated yet: internal networks only.
+    - `GET /api/v1/admin/extensions` lists what the process registered.
   </Accordion>
 
   <Accordion title="transfer (Anti-SSRF & Dataplane Proxy Hardening)">

@@ -66,6 +66,20 @@ impl LeftOperandTrait for ParticipantOperand {
     }
 }
 
+/// A credential type the peer holds; auth enforces it at grant time and does not tell us yet
+/// which ones it verified (T2), so here it cannot be evaluated and the rule does not hold.
+#[derive(Default)]
+pub struct CredentialTypeOperand;
+
+#[left_operand("eunomia:credentialType", needs = [Peer])]
+impl LeftOperandTrait for CredentialTypeOperand {
+    type Value = Concept;
+
+    async fn value(&self, _cx: &EvalContext) -> Outcome<Concept> {
+        Err(Errors::crazy("verified credentials are not known here yet"))
+    }
+}
+
 /// The data space the request comes from; unknown until the grant or the message carries it.
 #[derive(Default)]
 pub struct DataspaceOperand;

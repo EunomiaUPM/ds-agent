@@ -15,8 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! RegistryService over mocked auth facades and closure service: selective & incremental dataset sync.
+//! RegistryService over mocked auth facades, closure service and outbox: selective and
+//! incremental dataset sync, and delivery of the projections.
 
+use catalog_agent::data::repo::auth_outbox::MockAuthOutboxRepoTrait;
+use catalog_agent::data::repo::resource::MockResourceRepoTrait;
+use catalog_agent::entities::auth_projection::AuthProjection;
+use catalog_agent::entities::resource::CatalogResource;
 use catalog_agent::services::closure::MockClosureServiceTrait;
 use common::facades::registry_facade::MockRegistryFacadeTrait;
 
@@ -119,4 +124,74 @@ async fn sync_imported_batches_datasets_without_loading_main_catalog() {
             distribution(20, 10, 2, "JSON"),
         ])
         .await;
+}
+
+/// A due projection reaches auth as the dataset's row with its requirements, then is delivered.
+#[tokio::test]
+async fn a_due_projection_is_delivered_with_its_requirements() {
+    let mut facade = MockRegistryFacadeTrait::new();
+    facade
+        .expect_upsert_datasets()
+        .times(1)
+        .withf(|rows| rows.len() == 1 && rows[0].requirements.len() == 1)
+        .returning(|_| Ok(()));
+    let mut outbox = MockAuthOutboxRepoTrait::new();
+    outbox
+        .expect_due()
+        .returning(|_, _| Ok(vec![projection(dataset(10, 1).id().as_str())]));
+    outbox
+        .expect_delivered()
+        .times(1)
+        .withf(|_, version| *version == 2)
+        .returning(|_, _| Ok(()));
+    let ctx = TestContext::new()
+        .resource_repo(found(dataset(10, 1)))
+        .auth_outbox_repo(outbox)
+        .auth_registry(facade)
+        .build();
+
+    assert_eq!(ctx.registry().deliver(50).await.unwrap(), 1);
+}
+
+/// When auth refuses, the projection stays due and waits its backoff.
+#[tokio::test]
+async fn a_refused_projection_is_retried_later() {
+    let mut facade = MockRegistryFacadeTrait::new();
+    facade
+        .expect_upsert_datasets()
+        .returning(|_| Err(ymir_core::errors::Errors::crazy("auth down")));
+    let mut outbox = MockAuthOutboxRepoTrait::new();
+    outbox
+        .expect_due()
+        .returning(|_, _| Ok(vec![projection(dataset(10, 1).id().as_str())]));
+    outbox
+        .expect_failed()
+        .times(1)
+        .withf(|_, version, next| *version == 2 && *next > chrono::Utc::now())
+        .returning(|_, _, _| Ok(()));
+    let ctx = TestContext::new()
+        .resource_repo(found(dataset(10, 1)))
+        .auth_outbox_repo(outbox)
+        .auth_registry(facade)
+        .build();
+
+    assert_eq!(ctx.registry().deliver(50).await.unwrap(), 1);
+}
+
+fn projection(resource: &str) -> AuthProjection {
+    AuthProjection {
+        resource_id: resource.to_string(),
+        requirements: vec!["MembershipCredential".into()],
+        version: 2,
+        attempts: 0,
+        next_attempt_at: chrono::Utc::now(),
+        sent_at: None,
+    }
+}
+
+fn found(resource: CatalogResource) -> MockResourceRepoTrait {
+    let mut repo = MockResourceRepoTrait::new();
+    repo.expect_get_by_id()
+        .returning(move |_, _| Ok(Some(resource.clone())));
+    repo
 }

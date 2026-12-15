@@ -110,7 +110,7 @@ fn until_2027() -> OdrlPolicy {
 fn core_pieces_are_linked() {
     let fx = Fixture::new();
     assert_eq!(fx.extensions.operators.len(), 10);
-    assert_eq!(fx.extensions.left_operands.len(), 4);
+    assert_eq!(fx.extensions.left_operands.len(), 5);
     assert!(fx.extensions.includes("odrl:use", "odrl:read"));
     assert!(!fx.extensions.includes("odrl:read", "odrl:use"));
 }

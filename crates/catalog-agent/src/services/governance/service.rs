@@ -140,6 +140,7 @@ impl GovernanceServiceTrait for GovernanceService {
             .put(&draft.resource_id, content)
             .await?;
         self.ctx.cache.invalidate().await;
+        self.ctx.registry().project(&resource).await?;
         Ok(stored)
     }
 
@@ -158,7 +159,7 @@ impl GovernanceServiceTrait for GovernanceService {
             ));
         }
         self.ctx.cache.invalidate().await;
-        Ok(())
+        self.ctx.registry().project(&resource).await
     }
 
     async fn chain(&self, resource: &CatalogResource) -> Outcome<Vec<GovernancePolicy>> {

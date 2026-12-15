@@ -50,6 +50,7 @@ ymir-config = { workspace = true }
 ymir-http = { workspace = true }
 ymir-data = { workspace = true }
 ymir-oauth = { workspace = true }
+ymir-vc = { workspace = true }
 ymir-module-loader = { workspace = true }
 ymir-boot = { workspace = true }
 sha2 = { workspace = true }

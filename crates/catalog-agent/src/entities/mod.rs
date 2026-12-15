@@ -19,6 +19,7 @@
 //! over them. Nothing here knows about the database or HTTP.
 
 pub mod admin_document;
+pub mod auth_projection;
 pub mod commands;
 pub mod dataset_offering;
 pub mod errors;

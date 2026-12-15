@@ -17,6 +17,7 @@
 
 //! SeaORM table entities and their mapping to the domain.
 
+pub mod auth_outbox;
 pub mod governance;
 pub mod odrl_offer;
 pub mod offer_ref;

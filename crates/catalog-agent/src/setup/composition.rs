@@ -49,6 +49,7 @@ use crate::setup::admin_module::CatalogAdminModule;
 use crate::setup::context::{AppContext, CatalogPolicy};
 use crate::setup::ports::CatalogPorts;
 use crate::setup::seeders::{MainCatalogProvisioner, PolicyTemplateLoader, RegistrySync};
+use crate::workers::auth_outbox::AuthOutboxWorker;
 use crate::SERVICE_NAME;
 
 /// Catalog agent as a module: management API, DSP catalog, profiles and the connector.
@@ -143,7 +144,9 @@ impl ServiceModuleTrait for CatalogAgentModule {
     }
 
     fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
-        self.modules.workers()
+        let mut workers = self.modules.workers();
+        workers.push(Box::new(AuthOutboxWorker::new(self.ctx.registry().clone())));
+        workers
     }
 
     /// The connector's main catalog and the policy template library, on the services

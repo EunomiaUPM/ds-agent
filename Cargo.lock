@@ -714,6 +714,7 @@ dependencies = [
  "ymir-http",
  "ymir-module-loader",
  "ymir-oauth",
+ "ymir-vc",
 ]
 
 [[package]]

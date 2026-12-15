@@ -36,6 +36,7 @@ pub mod profiles;
 pub mod protocols;
 pub mod services;
 pub mod setup;
+pub mod workers;
 
 /// Service id used in logs and telemetry.
 pub const SERVICE_NAME: &str = "catalog-agent";

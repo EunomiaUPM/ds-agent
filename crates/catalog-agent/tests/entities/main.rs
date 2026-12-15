@@ -21,6 +21,7 @@
 mod support;
 
 mod admin_document;
+mod auth_projection;
 mod compaction;
 mod graph;
 mod import_plan;

@@ -95,6 +95,13 @@ terms:
     signature:
       value_kind: iri
       operators: [eq, neq, isAnyOf, isNoneOf]
+  - id: credentialType
+    kind: left_operand
+    label: { en: Credential type }
+    definition: { en: A type of verifiable credential the participant must hold; auth checks it when granting. }
+    signature:
+      value_kind: iri
+      operators: [eq, isAnyOf]
   - id: MilitaryPurpose
     kind: right_operand
     label: { en: Military purpose }

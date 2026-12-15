@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use catalog_agent::cache::{CatalogCacheTrait, NoopCatalogCache};
 use catalog_agent::data::factory::DataFactory;
+use catalog_agent::data::repo::auth_outbox::{AuthOutboxRepoTrait, MockAuthOutboxRepoTrait};
 use catalog_agent::data::repo::governance::{GovernanceRepoTrait, MockGovernanceRepoTrait};
 use catalog_agent::data::repo::odrl_offer::{MockOdrlOfferRepoTrait, OdrlOfferRepoTrait};
 use catalog_agent::data::repo::policy_template::{
@@ -28,6 +29,7 @@ use catalog_agent::data::repo::policy_template::{
 };
 use catalog_agent::data::repo::resource::{MockResourceRepoTrait, ResourceRepoTrait};
 use catalog_agent::data::repo::schema::{MockSchemaRepoTrait, SchemaRepoTrait};
+use catalog_agent::entities::auth_projection::AuthProjection;
 use catalog_agent::profiles::dcat3::Dcat3;
 use catalog_agent::profiles::dcat_ap::DcatAp;
 use catalog_agent::profiles::dsp::DspProfileAdapter;
@@ -63,6 +65,7 @@ struct StubRepos {
     templates: Arc<dyn PolicyTemplateRepoTrait>,
     schemas: Arc<dyn SchemaRepoTrait>,
     governance: Arc<dyn GovernanceRepoTrait>,
+    outbox: Arc<dyn AuthOutboxRepoTrait>,
 }
 
 impl DataFactory for StubRepos {
@@ -84,6 +87,10 @@ impl DataFactory for StubRepos {
 
     fn governance_repo(&self) -> Arc<dyn GovernanceRepoTrait> {
         self.governance.clone()
+    }
+
+    fn auth_outbox_repo(&self) -> Arc<dyn AuthOutboxRepoTrait> {
+        self.outbox.clone()
     }
 
     fn scoped(&self, _exec: &Executor) -> Arc<dyn DataFactory> {
@@ -120,6 +127,7 @@ impl TestContext {
                 templates: Arc::new(MockPolicyTemplateRepoTrait::new()),
                 schemas: Arc::new(MockSchemaRepoTrait::new()),
                 governance: Arc::new(Self::ungoverned()),
+                outbox: Arc::new(Self::unprojected()),
             },
             cache: Arc::new(NoopCatalogCache),
             units: Arc::new(AutocommitUnitOfWorkFactory),
@@ -159,6 +167,29 @@ impl TestContext {
         repo.expect_all().returning(|| Ok(Vec::new()));
         repo.expect_of_resources().returning(|_| Ok(Vec::new()));
         repo
+    }
+
+    /// Nothing projected yet; queuing a projection succeeds.
+    fn unprojected() -> MockAuthOutboxRepoTrait {
+        let mut repo = MockAuthOutboxRepoTrait::new();
+        repo.expect_requirements()
+            .returning(|_| Ok(Default::default()));
+        repo.expect_enqueue().returning(|id, requirements| {
+            Ok(AuthProjection {
+                resource_id: id.to_string(),
+                requirements: requirements.to_vec(),
+                version: 1,
+                attempts: 0,
+                next_attempt_at: chrono::Utc::now(),
+                sent_at: None,
+            })
+        });
+        repo
+    }
+
+    pub fn auth_outbox_repo(mut self, repo: impl AuthOutboxRepoTrait + 'static) -> Self {
+        self.repos.outbox = Arc::new(repo);
+        self
     }
 
     pub fn governance_repo(mut self, repo: impl GovernanceRepoTrait + 'static) -> Self {
@@ -268,6 +299,7 @@ impl TestContext {
             registry.expect_resync().return_const(());
             registry.expect_sync_saved().return_const(());
             registry.expect_sync_deleted().return_const(());
+            registry.expect_project().returning(|_| Ok(()));
             registry.expect_sync_imported().return_const(());
             services.registry = Arc::new(registry);
         }

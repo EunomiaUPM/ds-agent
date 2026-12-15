@@ -29,6 +29,7 @@ use ymir_oauth::Owner;
 
 use crate::entities::errors::CatalogErrors;
 use crate::entities::policy_templates::NewPolicyTemplateDto;
+use crate::entities::resource_kind::ResourceKind;
 use crate::setup::context::AppContext;
 
 /// Registers with auth the datasets already in the catalog, which writes keep up to date after.
@@ -53,8 +54,20 @@ impl BootSeeder for RegistrySync {
         BootPhase::BeforeServe
     }
 
+    /// Also queues every dataset's projection again, repairing any lost before a restart.
     async fn seed(&self) -> Outcome<()> {
         self.ctx.registry().resync().await;
+        if let Some(main) = self
+            .ctx
+            .repos
+            .resource_repo()
+            .get_main(ResourceKind::Catalog)
+            .await?
+        {
+            if let Err(e) = self.ctx.registry().project(&main).await {
+                tracing::warn!(error = %e, "auth projections not queued");
+            }
+        }
         Ok(())
     }
 }

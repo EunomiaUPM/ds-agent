@@ -18,7 +18,7 @@
 //! A throwaway database per participant on the server `DATABASE_URL` points at.
 
 use monolith::setup::CoreBoot;
-use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
+use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection};
 use uuid::Uuid;
 use ymir_boot::migrations::SetupMigrator;
 
@@ -48,7 +48,10 @@ impl TestDatabase {
             .expect("create test database");
         admin.close().await.ok();
 
-        let connection = Database::connect(Self::url_of(&server_url, &name))
+        // Tests run in parallel, two participants each: small pools keep the server's 100 enough.
+        let mut options = ConnectOptions::new(Self::url_of(&server_url, &name));
+        options.max_connections(2).sqlx_logging(false);
+        let connection = Database::connect(options)
             .await
             .expect("connect to test database");
         SetupMigrator::<CoreBoot>::run(&connection, false)

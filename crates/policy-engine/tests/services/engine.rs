@@ -5,10 +5,12 @@ use std::sync::Arc;
 use chrono::{DateTime, TimeDelta, Utc};
 use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use policy_api::compiled::{CompiledPolicy, PolicyCompiler};
+use policy_api::entities::Vocabulary;
 use policy_api::entities::{AgreementContext, EvalContextBuilder, PolicyPhase};
 use policy_api::extensions::PolicyExtensions;
 use policy_api::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, Vocab};
 use policy_api::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
+use policy_api::services::vocabulary::service::CoreVocabulary;
 use policy_engine::PolicyEngine;
 
 struct Fixture {
@@ -25,9 +27,12 @@ impl Fixture {
 
     fn compile(&self, policy: OdrlPolicy) -> Arc<CompiledPolicy> {
         Arc::new(
-            PolicyCompiler::new(self.extensions.clone())
-                .compile(&policy)
-                .expect("compiles"),
+            PolicyCompiler::new(
+                self.extensions.clone(),
+                Arc::new(CoreVocabulary::new(Vocabulary::core())),
+            )
+            .compile(&policy)
+            .expect("compiles"),
         )
     }
 
@@ -361,4 +366,30 @@ async fn a_window_covering_the_span_holds() {
         .await;
     assert!(d.is_permit());
     assert!(d.pending.is_empty());
+}
+
+/// Terms the core vocabulary admits and no linked piece evaluates are boot notices.
+#[test]
+fn uncovered_terms_are_reported_at_boot() {
+    let frozen = policy_api::setup::FrozenExtensions::freeze(
+        ExtensionContext::bare(),
+        ExtensionsConfig::default(),
+        |tables| Arc::new(policy_engine::PolicyEngine::new(tables)),
+    )
+    .unwrap();
+    let uncovered: Vec<&str> = frozen
+        .catalogue
+        .findings
+        .iter()
+        .filter(|f| f.code == common::extensions::FindingCode::TermNotCovered)
+        .map(|f| f.entry.as_str())
+        .collect();
+    assert!(
+        uncovered.iter().any(|e| e.contains("eunomia:pathPattern")),
+        "{uncovered:?}"
+    );
+    assert!(
+        !uncovered.iter().any(|e| e.contains("odrl:dateTime")),
+        "{uncovered:?}"
+    );
 }

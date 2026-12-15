@@ -8,6 +8,7 @@ name = "policy_api"
 path = "src/lib.rs"
 
 [dependencies]
+serde_norway = { workspace = true }
 common = { version = "0.4.0", path = "../common", default-features = false }
 extensions-macros = { version = "0.4.0", path = "../extensions-macros" }
 async-trait = { workspace = true }

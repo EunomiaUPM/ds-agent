@@ -50,3 +50,6 @@ pub(super) const EMBEDDED_CONTEXTS: &[(&str, &str)] = &[
     (EUNOMIA_KEYSTORE_CONTEXT_URL, EUNOMIA_KEYSTORE_CONTEXT_DOC),
     (ODRL_CONTEXT_URL, ODRL_CONTEXT_DOC),
 ];
+
+/// The core vocabulary (an alexandria `OdrlProfile`): the terms a policy may use without a Hub.
+pub const EUNOMIA_ODRL_PROFILE: &str = include_str!("../../assets/eunomia/profile.yaml");

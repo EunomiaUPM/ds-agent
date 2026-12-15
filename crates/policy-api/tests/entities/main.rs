@@ -6,3 +6,4 @@ mod support;
 mod compiler;
 mod odrl_round_trip;
 mod values;
+mod vocabulary;

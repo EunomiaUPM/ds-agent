@@ -50,8 +50,10 @@ impl PolicyCodes {
     pub const POLICY_EXCEEDS_CONNECTOR_LIMIT: ViolationCode = ViolationCode(2019);
     /// A policy over something it may not govern, such as an offer on a catalog.
     pub const POLICY_TARGET_NOT_ALLOWED: ViolationCode = ViolationCode(2020);
+    /// A term the vocabulary in force does not admit.
+    pub const POLICY_TERM_NOT_IN_VOCABULARY: ViolationCode = ViolationCode(2021);
 
-    pub const NAMES: [(ViolationCode, &'static str); 13] = [
+    pub const NAMES: [(ViolationCode, &'static str); 14] = [
         (Self::POLICY_DENIED, "POLICY_DENIED"),
         (Self::POLICY_UNAVAILABLE, "POLICY_UNAVAILABLE"),
         (Self::POLICY_UNSUPPORTED, "POLICY_UNSUPPORTED"),
@@ -74,6 +76,10 @@ impl PolicyCodes {
             "POLICY_EXCEEDS_CONNECTOR_LIMIT",
         ),
         (Self::POLICY_TARGET_NOT_ALLOWED, "POLICY_TARGET_NOT_ALLOWED"),
+        (
+            Self::POLICY_TERM_NOT_IN_VOCABULARY,
+            "POLICY_TERM_NOT_IN_VOCABULARY",
+        ),
     ];
 
     pub fn name(code: ViolationCode) -> Option<&'static str> {

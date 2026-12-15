@@ -20,13 +20,18 @@
 
 use std::sync::Arc;
 
-use common::extensions::{Catalogue, ExtensionContext, ExtensionsConfig, Freezer};
+use common::extensions::{
+    Catalogue, ExtensionContext, ExtensionsConfig, Finding, FindingCode, Freezer,
+};
 use common::flow::CheckpointExtensions;
 use ymir_core::errors::Outcome;
 
 use crate::compiled::{CompiledCache, PolicyCompiler};
+use crate::entities::Vocabulary;
 use crate::extensions::PolicyExtensions;
 use crate::services::decision::PolicyDecisionPointTrait;
+use crate::services::vocabulary::service::CoreVocabulary;
+use crate::services::vocabulary::VocabularySourceTrait;
 
 /// Agreements compiled at once by one process.
 const COMPILED_CACHE_CAPACITY: usize = 1024;
@@ -64,16 +69,42 @@ impl FrozenExtensions {
         let mut freezer = Freezer::new(cx, config);
         let checkpoints = CheckpointExtensions::freeze(&mut freezer);
         let policy = Arc::new(PolicyExtensions::freeze(&mut freezer));
+        let vocabulary = Vocabulary::core();
+        Self::coverage(&mut freezer, &vocabulary, &policy);
+        let vocabulary: Arc<dyn VocabularySourceTrait> = Arc::new(CoreVocabulary::new(vocabulary));
         let more = more(&mut freezer);
         let catalogue = freezer.finish().map_err(Freezer::into_boot_error)?;
         let frozen = Self {
             checkpoints: Arc::new(checkpoints),
             pdp: engine(policy.clone()),
-            compiler: Arc::new(PolicyCompiler::new(policy.clone())),
+            compiler: Arc::new(PolicyCompiler::new(policy.clone(), vocabulary)),
             compiled: Arc::new(CompiledCache::new(COMPILED_CACHE_CAPACITY)),
             policy,
             catalogue: Arc::new(catalogue),
         };
         Ok((frozen, more))
+    }
+
+    /// Terms the vocabulary admits and nothing evaluates: a notice each, so the viewer shows them.
+    fn coverage(freezer: &mut Freezer, vocabulary: &Vocabulary, policy: &PolicyExtensions) {
+        let actions = vocabulary
+            .actions()
+            .filter(|key| policy.actions.get(key).is_none())
+            .map(|key| ("policy.action", key));
+        let operands = vocabulary
+            .left_operands()
+            .filter(|key| policy.left_operands.get(key).is_none())
+            .map(|key| ("policy.left_operand", key));
+        for (point, key) in actions.chain(operands) {
+            freezer.finding(Finding::notice(
+                FindingCode::TermNotCovered,
+                point,
+                key,
+                format!(
+                    "{} admits it; this release cannot evaluate it",
+                    vocabulary.version()
+                ),
+            ));
+        }
     }
 }

@@ -16,7 +16,7 @@
  */
 
 //! The vocabulary of a decision: values and their kinds, four-valued truth, the decision, the
-//! phase, what is governed, the evaluation context and the violation codes.
+//! phase, what is governed, the evaluation context, the violation codes and the admitted terms.
 
 pub mod codes;
 pub mod context;
@@ -25,6 +25,7 @@ pub mod phase;
 pub mod target;
 pub mod truth;
 pub mod value;
+pub mod vocabulary;
 
 pub use context::{
     AgreementContext, ContextPart, EvalContext, EvalContextBuilder, PeerContext, RequestContext,
@@ -35,3 +36,4 @@ pub use phase::PolicyPhase;
 pub use target::PolicyTarget;
 pub use truth::Truth;
 pub use value::{Concept, PolicyValueTrait, Value, ValueKind, ValueKinds};
+pub use vocabulary::Vocabulary;

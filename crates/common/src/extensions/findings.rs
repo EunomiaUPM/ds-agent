@@ -54,6 +54,9 @@ pub enum FindingCode {
     /// Two data planes serve one profile and no label tells them apart.
     #[serde(rename = "EXT_DATAPLANE_AMBIGUOUS")]
     DataplaneAmbiguous,
+    /// The vocabulary admits a term no piece of this release evaluates.
+    #[serde(rename = "EXT_TERM_NOT_COVERED")]
+    TermNotCovered,
 }
 
 impl FindingCode {
@@ -69,6 +72,7 @@ impl FindingCode {
             Self::UnknownCheckpoint => "EXT_UNKNOWN_CHECKPOINT",
             Self::BadDeclaration => "EXT_BAD_DECLARATION",
             Self::DataplaneAmbiguous => "EXT_DATAPLANE_AMBIGUOUS",
+            Self::TermNotCovered => "EXT_TERM_NOT_COVERED",
         }
     }
 }

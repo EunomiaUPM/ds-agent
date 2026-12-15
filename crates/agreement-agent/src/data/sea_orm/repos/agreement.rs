@@ -19,8 +19,8 @@ use crate::data::repo::agreement::{AgreementRepoErrors, AgreementRepoTrait};
 use crate::data::sea_orm::orm::agreement;
 use crate::data::sea_orm::orm::agreement::{AgreementTransition, Model, NewAgreementModel};
 use crate::entities::filters::AgreementFilter;
-use common::db::Executor;
 use chrono::{DateTime, Utc};
+use common::db::Executor;
 use common::facades::agreement::AgreementState;
 use sea_orm::sea_query::{LockBehavior, LockType};
 use sea_orm::{
@@ -84,9 +84,11 @@ impl AgreementRepoForSql {
             AgreementTransition::Activate {
                 signed_at,
                 valid_until,
+                vocabulary_version,
             } => {
                 active.signed_at = ActiveValue::Set(Some((*signed_at).into()));
                 active.valid_until = ActiveValue::Set(Some((*valid_until).into()));
+                active.vocabulary_version = ActiveValue::Set(vocabulary_version.clone());
             }
             AgreementTransition::End { reason, at, .. } => {
                 active.ended_at = ActiveValue::Set(Some((*at).into()));

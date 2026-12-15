@@ -22,13 +22,13 @@ use agreement_agent::data::repo::agreement::MockAgreementRepoTrait;
 use agreement_agent::data::sea_orm::orm::agreement::AgreementTransition;
 use agreement_agent::entities::agreement::EditAgreementDto;
 use chrono::TimeDelta;
-use common::facades::agreement::AgreementState;
 use common::facades::agreement::notices::MockAgreementNoticesTrait;
+use common::facades::agreement::AgreementState;
 use common::test_utils::scopes::TestUsers;
 use urn::Urn;
 
 use crate::support::context::TestContext;
-use crate::support::fixtures::{TENANT, row, urn};
+use crate::support::fixtures::{row, urn, TENANT};
 
 fn id() -> Urn {
     urn(1).parse().unwrap()
@@ -48,7 +48,12 @@ fn applying_repo() -> MockAgreementRepoTrait {
         .returning(|_, _| Ok(Some(row(&urn(1), AgreementState::Requested))));
     repo.expect_transition().returning(|_, _, t| {
         let mut model = row(&urn(1), t.target());
-        if let AgreementTransition::Activate { signed_at, valid_until } = t {
+        if let AgreementTransition::Activate {
+            signed_at,
+            valid_until,
+            ..
+        } = t
+        {
             model.signed_at = Some((*signed_at).into());
             model.valid_until = Some((*valid_until).into());
         }
@@ -65,16 +70,22 @@ async fn activation_takes_the_default_window() {
         .returning(|_, _| Ok(Some(row(&urn(1), AgreementState::Requested))));
     repo.expect_transition()
         .withf(|_, _, t| match t {
-            AgreementTransition::Activate { signed_at, valid_until } => {
-                *valid_until - *signed_at == TimeDelta::days(180)
-            }
+            AgreementTransition::Activate {
+                signed_at,
+                valid_until,
+                ..
+            } => *valid_until - *signed_at == TimeDelta::days(180),
             _ => false,
         })
         .returning(|_, _, _| Ok(row(&urn(1), AgreementState::Active)));
     let service = TestContext::new().agreement_repo(repo).service();
 
     let view = service
-        .edit(&TestUsers::alone(TENANT), &id(), &edit(AgreementState::Active))
+        .edit(
+            &TestUsers::alone(TENANT),
+            &id(),
+            &edit(AgreementState::Active),
+        )
         .await
         .unwrap();
     assert_eq!(view.inner.state, AgreementState::Active);
@@ -95,7 +106,11 @@ async fn revocation_is_published() {
         .service();
 
     service
-        .edit(&TestUsers::alone(TENANT), &id(), &edit(AgreementState::Revoked))
+        .edit(
+            &TestUsers::alone(TENANT),
+            &id(),
+            &edit(AgreementState::Revoked),
+        )
         .await
         .unwrap();
 }
@@ -105,9 +120,9 @@ async fn revocation_is_published() {
 async fn ending_without_reason_records_the_state() {
     let mut repo = MockAgreementRepoTrait::new();
     repo.expect_transition()
-        .withf(|_, _, t| {
-            matches!(t, AgreementTransition::End { reason, .. } if reason == "FULFILLED")
-        })
+        .withf(
+            |_, _, t| matches!(t, AgreementTransition::End { reason, .. } if reason == "FULFILLED"),
+        )
         .returning(|_, _, _| Ok(row(&urn(1), AgreementState::Fulfilled)));
     let mut notices = MockAgreementNoticesTrait::new();
     notices.expect_publish().returning(|_| ());
@@ -117,7 +132,11 @@ async fn ending_without_reason_records_the_state() {
         .service();
 
     service
-        .edit(&TestUsers::alone(TENANT), &id(), &edit(AgreementState::Fulfilled))
+        .edit(
+            &TestUsers::alone(TENANT),
+            &id(),
+            &edit(AgreementState::Fulfilled),
+        )
         .await
         .unwrap();
 }
@@ -143,5 +162,8 @@ async fn expired_agreements_are_each_published() {
         .notices(notices)
         .service();
 
-    assert_eq!(service.expire_due(chrono::Utc::now(), 100).await.unwrap(), 2);
+    assert_eq!(
+        service.expire_due(chrono::Utc::now(), 100).await.unwrap(),
+        2
+    );
 }

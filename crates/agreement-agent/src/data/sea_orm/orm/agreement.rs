@@ -127,10 +127,11 @@ impl From<&NewAgreementModel> for ActiveModel {
 /// A move of the lifecycle; the repository applies it only from the state it expects.
 #[derive(Clone, Debug, PartialEq)]
 pub enum AgreementTransition {
-    /// REQUESTED to ACTIVE, with the window fixed at signing.
+    /// REQUESTED to ACTIVE, with the window and the vocabulary fixed at signing.
     Activate {
         signed_at: DateTime<Utc>,
         valid_until: DateTime<Utc>,
+        vocabulary_version: Option<String>,
     },
     /// ACTIVE to a final state.
     End {

@@ -25252,7 +25252,8 @@
           "POLICY_CONTRADICTION",
           "POLICY_MULTIPLE_VALIDITY",
           "POLICY_EXCEEDS_CONNECTOR_LIMIT",
-          "POLICY_TARGET_NOT_ALLOWED"
+          "POLICY_TARGET_NOT_ALLOWED",
+          "POLICY_TERM_NOT_IN_VOCABULARY"
         ],
         "x-enum-descriptions": {
           "POLICY_DENIED": "The decision was Deny; the reasons say which constraint did not hold.",
@@ -25267,7 +25268,8 @@
           "POLICY_CONTRADICTION": "A rule whose constraints no value can meet.",
           "POLICY_MULTIPLE_VALIDITY": "An offer whose permissions open different validity windows.",
           "POLICY_EXCEEDS_CONNECTOR_LIMIT": "A duration longer than the connector lets an agreement hold.",
-          "POLICY_TARGET_NOT_ALLOWED": "A policy over something it may not govern, such as an offer on a catalog."
+          "POLICY_TARGET_NOT_ALLOWED": "A policy over something it may not govern, such as an offer on a catalog.",
+          "POLICY_TERM_NOT_IN_VOCABULARY": "A term the vocabulary in force (the Hub's, or the core one) does not admit."
         }
       },
       "PolicyCompositionPreviewDto": {

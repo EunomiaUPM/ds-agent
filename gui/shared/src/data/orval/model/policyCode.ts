@@ -47,4 +47,6 @@ export const PolicyCode = {
   POLICY_EXCEEDS_CONNECTOR_LIMIT: 'POLICY_EXCEEDS_CONNECTOR_LIMIT',
   /** A policy over something it may not govern, such as an offer on a catalog. */
   POLICY_TARGET_NOT_ALLOWED: 'POLICY_TARGET_NOT_ALLOWED',
+  /** A term the vocabulary in force (the Hub\'s, or the core one) does not admit. */
+  POLICY_TERM_NOT_IN_VOCABULARY: 'POLICY_TERM_NOT_IN_VOCABULARY',
 } as const;

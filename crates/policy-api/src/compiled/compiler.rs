@@ -27,18 +27,31 @@ use crate::compiled::coherence::Coherence;
 
 use crate::compiled::policy::{CompiledConstraint, CompiledPolicy, CompiledRule};
 use crate::entities::codes::PolicyCodes;
-use crate::entities::{PolicyPhase, Value, ValueKinds};
+use crate::entities::{PolicyPhase, Value, ValueKinds, Vocabulary};
 use crate::extensions::PolicyExtensions;
 use crate::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, RightOperand, Vocab};
+use crate::services::vocabulary::VocabularySourceTrait;
 
-/// Compiles against the frozen tables.
+/// Compiles against the frozen tables and the vocabulary in force.
 pub struct PolicyCompiler {
     extensions: Arc<PolicyExtensions>,
+    vocabulary: Arc<dyn VocabularySourceTrait>,
 }
 
 impl PolicyCompiler {
-    pub fn new(extensions: Arc<PolicyExtensions>) -> Self {
-        Self { extensions }
+    pub fn new(
+        extensions: Arc<PolicyExtensions>,
+        vocabulary: Arc<dyn VocabularySourceTrait>,
+    ) -> Self {
+        Self {
+            extensions,
+            vocabulary,
+        }
+    }
+
+    /// The version of the vocabulary new policies compile against, as agreements record it.
+    pub fn vocabulary_version(&self) -> String {
+        self.vocabulary.current().version().to_string()
     }
 
     /// The compiled policy, or every violation found.
@@ -51,8 +64,9 @@ impl PolicyCompiler {
         for term in &policy.unsupported {
             found.push(Self::unsupported("policy", term));
         }
-        let permissions = self.rules(&policy.permissions, "permission", &mut found);
-        let prohibitions = self.rules(&policy.prohibitions, "prohibition", &mut found);
+        let vocabulary = self.vocabulary.current();
+        let permissions = self.rules(&policy.permissions, "permission", &vocabulary, &mut found);
+        let prohibitions = self.rules(&policy.prohibitions, "prohibition", &vocabulary, &mut found);
         if !found.is_empty() {
             return Err(found);
         }
@@ -87,13 +101,20 @@ impl PolicyCompiler {
                 ),
             ));
         }
-        if found.is_empty() { Ok(compiled) } else { Err(found) }
+        if found.is_empty() {
+            Ok(compiled)
+        } else {
+            Err(found)
+        }
     }
 
     /// Rules that cannot hold and offers that open more than one window.
     fn coherent(policy: &CompiledPolicy) -> Result<(), Violations> {
         let mut found = Violations::new();
-        let rules = [("permission", &policy.permissions), ("prohibition", &policy.prohibitions)];
+        let rules = [
+            ("permission", &policy.permissions),
+            ("prohibition", &policy.prohibitions),
+        ];
         for (what, list) in rules {
             for (i, rule) in list.iter().enumerate() {
                 for left in Coherence::contradictions(rule) {
@@ -112,10 +133,20 @@ impl PolicyCompiler {
                 "the permissions open different validity windows: publish one offer per window",
             ));
         }
-        if found.is_empty() { Ok(()) } else { Err(found) }
+        if found.is_empty() {
+            Ok(())
+        } else {
+            Err(found)
+        }
     }
 
-    fn rules(&self, rules: &[OdrlRule], what: &str, found: &mut Violations) -> Vec<CompiledRule> {
+    fn rules(
+        &self,
+        rules: &[OdrlRule],
+        what: &str,
+        vocabulary: &Vocabulary,
+        found: &mut Violations,
+    ) -> Vec<CompiledRule> {
         let mut compiled = Vec::new();
         for (i, rule) in rules.iter().enumerate() {
             let path = format!("{what}[{i}]");
@@ -123,6 +154,14 @@ impl PolicyCompiler {
                 found.push(Self::unsupported(&path, term));
             }
             let action = Vocab::key(&rule.action);
+            if !vocabulary.admits_action(&action) {
+                found.push(Self::not_in_vocabulary(
+                    &format!("{path}.action"),
+                    "action",
+                    &action,
+                ));
+                continue;
+            }
             if self.extensions.actions.get(&action).is_none() {
                 found.push(Violation::new(
                     format!("{path}.action"),
@@ -136,7 +175,8 @@ impl PolicyCompiler {
                 .iter()
                 .enumerate()
                 .filter_map(|(j, c)| {
-                    self.constraint(c, &action, &format!("{path}.constraint[{j}]"), found)
+                    let path = format!("{path}.constraint[{j}]");
+                    self.constraint(c, &action, &path, vocabulary, found)
                 })
                 .collect();
             compiled.push(CompiledRule {
@@ -152,6 +192,7 @@ impl PolicyCompiler {
         constraint: &OdrlConstraint,
         action: &str,
         path: &str,
+        vocabulary: &Vocabulary,
         found: &mut Violations,
     ) -> Option<CompiledConstraint> {
         let (left_iri, operator_iri, right, unsupported) = match constraint {
@@ -159,7 +200,9 @@ impl PolicyCompiler {
                 let compiled: Vec<CompiledConstraint> = items
                     .iter()
                     .enumerate()
-                    .filter_map(|(i, c)| self.constraint(c, action, &format!("{path}[{i}]"), found))
+                    .filter_map(|(i, c)| {
+                        self.constraint(c, action, &format!("{path}[{i}]"), vocabulary, found)
+                    })
                     .collect();
                 return Some(match constraint {
                     OdrlConstraint::And(_) => CompiledConstraint::And(compiled),
@@ -178,6 +221,10 @@ impl PolicyCompiler {
         }
         let left_key = Vocab::key(left_iri);
         let operator_key = Vocab::key(operator_iri);
+        if !vocabulary.admits_left_operand(&left_key) {
+            found.push(Self::not_in_vocabulary(path, "left operand", &left_key));
+            return None;
+        }
         let Some(left) = self.extensions.left_operands.get(&left_key) else {
             found.push(Self::not_covered(path, "left operand", &left_key));
             return None;
@@ -267,6 +314,14 @@ impl PolicyCompiler {
             path.to_string(),
             PolicyCodes::POLICY_UNSUPPORTED,
             format!("{} is outside the admitted ODRL subset", Vocab::key(term)),
+        )
+    }
+
+    fn not_in_vocabulary(path: &str, what: &str, key: &str) -> Violation {
+        Violation::new(
+            path.to_string(),
+            PolicyCodes::POLICY_TERM_NOT_IN_VOCABULARY,
+            format!("the {what} {key} is not in the vocabulary in force"),
         )
     }
 

@@ -74,3 +74,6 @@ __pycache__/
 gui/playwright-report/
 gui/test-results/
 dist/
+
+# Values the tutorial steps pass to each other
+static/tutorial/.tutorial-state.json

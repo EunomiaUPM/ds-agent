@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::extensions::ExtensionsConfig;
 use serde::{Deserialize, Serialize};
 use ymir_core::errors::Outcome;
 
@@ -30,6 +31,9 @@ pub struct MonolithConfig {
     common: CommonConfig,
     #[serde(default)]
     pub cache: CacheConfig,
+    /// gRPC services bringing policy left operands (block B9).
+    #[serde(default)]
+    extensions: ExtensionsConfig,
 }
 
 impl MonolithConfig {
@@ -38,7 +42,14 @@ impl MonolithConfig {
         Self {
             common: common_config,
             cache: CacheConfig::default(),
+            extensions: ExtensionsConfig::default(),
         }
+    }
+}
+
+impl MonolithConfig {
+    pub fn extensions(&self) -> &ExtensionsConfig {
+        &self.extensions
     }
 }
 

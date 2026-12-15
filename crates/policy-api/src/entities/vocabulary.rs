@@ -141,6 +141,13 @@ impl Vocabulary {
         Vocab::key(&iri)
     }
 
+    /// Also admits these left operands: the ones configured gRPC services measure, until the
+    /// Hub's vocabulary carries them.
+    pub fn with_left_operands(mut self, keys: impl IntoIterator<Item = String>) -> Self {
+        self.left_operands.extend(keys);
+        self
+    }
+
     pub fn version(&self) -> &str {
         &self.version
     }

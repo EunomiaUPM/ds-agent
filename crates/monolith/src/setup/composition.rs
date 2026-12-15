@@ -39,9 +39,10 @@ use ymir_module_loader::service_module::ServiceModuleTrait;
 use ymir_module_loader::workers::BackgroundWorker;
 // The built-in OAuth crate is disabled (identity from Keycloak or the static user).
 // use oauth::setup::OAuthModule;
-use common::extensions::{ExtensionContext, ExtensionsConfig, ExtensionsModule};
+use common::extensions::{ExtensionContext, ExtensionsModule};
 use dataplane_api::extensions::DataPlanes;
 use policy_api::setup::FrozenExtensions;
+use policy_engine::remote::grpc::GrpcExtensions;
 use policy_engine::PolicyEngine;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
@@ -143,7 +144,7 @@ impl MonolithModule {
     ) -> Outcome<Self> {
         let sink = events.event_sink();
         let (parameters, secrets) = stores;
-        let (extensions, dataplanes) = Self::extensions(config, root)?;
+        let (extensions, dataplanes) = Self::extensions(config, root).await?;
         let transfer_guard = Arc::new(connector::LateBoundTransferGuard::new());
         let catalog_ports =
             CatalogPorts::local(auth_ports.clone()).with_transfer_guard(transfer_guard.clone());
@@ -230,15 +231,18 @@ impl MonolithModule {
     }
 
     /// Freezes the extension points once for every agent of the process, with our engine.
-    fn extensions(
+    async fn extensions(
         config: &ApplicationConfig,
         root: &RootContext,
     ) -> Outcome<(FrozenExtensions, DataPlanes)> {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
-        FrozenExtensions::freeze_with(
+        let extensions = config.monolith().extensions();
+        let remote = GrpcExtensions::describe(&extensions.grpc).await?;
+        FrozenExtensions::freeze_remote(
             ExtensionContext::new(Arc::new(root.clone()), sections),
-            ExtensionsConfig::default(),
+            extensions.clone(),
+            remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
             DataPlanes::freeze,
         )

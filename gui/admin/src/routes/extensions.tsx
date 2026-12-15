@@ -111,6 +111,15 @@ function RouteComponent() {
               ],
               accessorKey: "origin",
             },
+            {
+              id: "modality",
+              label: "Modality",
+              options: [
+                { label: "Native", value: "native" },
+                { label: "gRPC", value: "grpc" },
+              ],
+              accessorKey: "modality",
+            },
           ]}
           columns={[
             {
@@ -125,6 +134,15 @@ function RouteComponent() {
               cell: (e) => (
                 <Badge variant={e.origin === "core" ? "secondary" : "info"} size="sm">
                   {e.origin}
+                </Badge>
+              ),
+            },
+            {
+              header: "Modality",
+              className: "w-28",
+              cell: (e) => (
+                <Badge variant={e.modality === "native" ? "secondary" : "warning"} size="sm">
+                  {e.modality === "grpc" ? "gRPC" : e.modality}
                 </Badge>
               ),
             },

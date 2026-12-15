@@ -131,6 +131,24 @@ impl EvalContext {
         self.usage.as_ref().ok_or_else(|| Self::missing("usage"))
     }
 
+    /// Only the parts in \`needs\`, as JSON, for a piece that runs elsewhere; the clock always.
+    pub fn parts(&self, needs: &[ContextPart]) -> serde_json::Value {
+        let mut out = serde_json::Map::new();
+        out.insert("now".into(), serde_json::json!(self.now));
+        for part in needs {
+            let (name, value) = match part {
+                ContextPart::Clock | ContextPart::Offer => continue,
+                ContextPart::Peer => ("peer", serde_json::to_value(&self.peer)),
+                ContextPart::Grant => ("grant", Ok(serde_json::json!(self.grant))),
+                ContextPart::Agreement => ("agreement", serde_json::to_value(&self.agreement)),
+                ContextPart::Request => ("request", serde_json::to_value(&self.request)),
+                ContextPart::Usage => ("usage", serde_json::to_value(self.usage)),
+            };
+            out.insert(name.into(), value.unwrap_or_default());
+        }
+        serde_json::Value::Object(out)
+    }
+
     fn missing(part: &str) -> Errors {
         Errors::crazy(format!("the context of this checkpoint has no {part}"))
     }

@@ -52,8 +52,10 @@ impl PolicyCodes {
     pub const POLICY_TARGET_NOT_ALLOWED: ViolationCode = ViolationCode(2020);
     /// A term the vocabulary in force does not admit.
     pub const POLICY_TERM_NOT_IN_VOCABULARY: ViolationCode = ViolationCode(2021);
+    /// A left operand measured by another service in a policy the dataplane decides.
+    pub const POLICY_REMOTE_IN_DATA_ACCESS: ViolationCode = ViolationCode(2022);
 
-    pub const NAMES: [(ViolationCode, &'static str); 14] = [
+    pub const NAMES: [(ViolationCode, &'static str); 15] = [
         (Self::POLICY_DENIED, "POLICY_DENIED"),
         (Self::POLICY_UNAVAILABLE, "POLICY_UNAVAILABLE"),
         (Self::POLICY_UNSUPPORTED, "POLICY_UNSUPPORTED"),
@@ -79,6 +81,10 @@ impl PolicyCodes {
         (
             Self::POLICY_TERM_NOT_IN_VOCABULARY,
             "POLICY_TERM_NOT_IN_VOCABULARY",
+        ),
+        (
+            Self::POLICY_REMOTE_IN_DATA_ACCESS,
+            "POLICY_REMOTE_IN_DATA_ACCESS",
         ),
     ];
 

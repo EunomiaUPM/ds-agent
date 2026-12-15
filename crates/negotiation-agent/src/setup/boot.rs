@@ -18,11 +18,12 @@
 use std::sync::Arc;
 
 use common::config::services::ContractsConfig;
-use common::extensions::{ExtensionContext, ExtensionsConfig, ExtensionsModule};
-use policy_api::setup::FrozenExtensions;
-use policy_engine::PolicyEngine;
+use common::extensions::{ExtensionContext, ExtensionsModule};
 use common::public_refs::PublicRefsModule;
 use common::well_known::WellKnownModule;
+use policy_api::setup::FrozenExtensions;
+use policy_engine::remote::grpc::GrpcExtensions;
+use policy_engine::PolicyEngine;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
@@ -37,14 +38,18 @@ pub struct NegotiationAgentBoot;
 
 impl NegotiationAgentBoot {
     /// Freezes the extension points once, with our engine.
-    fn extensions(config: &ContractsConfig, root: &RootContext) -> Outcome<FrozenExtensions> {
+    async fn extensions(config: &ContractsConfig, root: &RootContext) -> Outcome<FrozenExtensions> {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
-        FrozenExtensions::freeze(
+        let remote = GrpcExtensions::describe(&config.extensions().grpc).await?;
+        Ok(FrozenExtensions::freeze_remote(
             ExtensionContext::new(Arc::new(root.clone()), sections),
-            ExtensionsConfig::default(),
+            config.extensions().clone(),
+            remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
-        )
+            |_| (),
+        )?
+        .0)
     }
 }
 
@@ -63,15 +68,10 @@ impl BootstrapServiceTrait for NegotiationAgentBoot {
     async fn compose(config: &ContractsConfig, root: &RootContext) -> Outcome<ServiceComposer> {
         let ports = NegotiationPorts::remote(config, root);
         let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
-        let extensions = Self::extensions(config, root)?;
-        let agent = NegotiationAgentModule::compose(
-            config,
-            root,
-            pipeline.sink,
-            &ports,
-            &extensions,
-        )
-        .await?;
+        let extensions = Self::extensions(config, root).await?;
+        let agent =
+            NegotiationAgentModule::compose(config, root, pipeline.sink, &ports, &extensions)
+                .await?;
         let public_refs = PublicRefsModule::new(config.common(), vec![agent.public_resolver()]);
         Ok(ServiceComposer::new()
             .register(agent)

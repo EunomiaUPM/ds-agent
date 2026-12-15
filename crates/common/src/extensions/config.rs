@@ -25,12 +25,21 @@ pub struct ExtensionsConfig {
     pub grpc: Vec<GrpcExtensionConfig>,
 }
 
-/// A gRPC service bringing left operands; read in block B9.
+/// A gRPC service bringing left operands, asked what it measures at boot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GrpcExtensionConfig {
     pub name: String,
     pub endpoint: String,
+    /// Per call; past it the value is unknown.
+    #[serde(default = "GrpcExtensionConfig::default_timeout_ms")]
+    pub timeout_ms: u64,
     /// Core left operands it may take the place of.
     #[serde(default)]
     pub replaces: Vec<String>,
+}
+
+impl GrpcExtensionConfig {
+    fn default_timeout_ms() -> u64 {
+        200
+    }
 }

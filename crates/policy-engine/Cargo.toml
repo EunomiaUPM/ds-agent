@@ -12,12 +12,19 @@ policy-api = { version = "0.4.0", path = "../policy-api" }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 ymir-core = { workspace = true }
-
-[dev-dependencies]
-policy-api = { path = "../policy-api", features = ["builder"] }
 common = { version = "0.4.0", path = "../common", default-features = false }
 serde_json = { workspace = true }
 tokio = { workspace = true }
+tonic = { workspace = true }
+tonic-prost = { workspace = true }
+prost = { workspace = true }
+tracing = { workspace = true }
+
+[build-dependencies]
+tonic-prost-build = { workspace = true }
+
+[dev-dependencies]
+policy-api = { path = "../policy-api", features = ["builder"] }
 
 [[test]]
 name = "services"

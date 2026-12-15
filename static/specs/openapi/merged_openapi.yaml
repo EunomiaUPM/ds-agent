@@ -15897,6 +15897,7 @@ components:
       - POLICY_EXCEEDS_CONNECTOR_LIMIT
       - POLICY_TARGET_NOT_ALLOWED
       - POLICY_TERM_NOT_IN_VOCABULARY
+      - POLICY_REMOTE_IN_DATA_ACCESS
       x-enum-descriptions:
         POLICY_DENIED: The decision was Deny; the reasons say which constraint did not hold.
         POLICY_UNAVAILABLE: The policies of the target could not be loaded or compiled.
@@ -15913,6 +15914,8 @@ components:
         POLICY_TARGET_NOT_ALLOWED: A policy over something it may not govern, such as an offer on a catalog.
         POLICY_TERM_NOT_IN_VOCABULARY: A term the vocabulary in force (the Hub's, or the core one) does
           not admit.
+        POLICY_REMOTE_IN_DATA_ACCESS: A left operand measured by a gRPC service in an offer or agreement,
+          which the dataplane decides without network calls.
     PolicyCompositionPreviewDto:
       type: object
       additionalProperties: false

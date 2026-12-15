@@ -4025,8 +4025,13 @@ dependencies = [
  "chrono",
  "common",
  "policy-api",
+ "prost",
  "serde_json",
  "tokio",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
+ "tracing",
  "ymir-core",
 ]
 

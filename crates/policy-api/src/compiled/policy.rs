@@ -98,6 +98,16 @@ impl CompiledPolicy {
 }
 
 impl CompiledConstraint {
+    /// Every left operand it reads.
+    pub fn left_operands<'a>(&'a self, out: &mut Vec<&'a str>) {
+        match self {
+            Self::Atomic { left_operand, .. } => out.push(left_operand),
+            Self::And(items) | Self::Or(items) | Self::Xone(items) => {
+                items.iter().for_each(|c| c.left_operands(out))
+            }
+        }
+    }
+
     /// Every `odrl:count` upper bound in this constraint.
     fn count_limits(&self, out: &mut Vec<u64>) {
         match self {

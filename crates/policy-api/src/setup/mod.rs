@@ -21,14 +21,15 @@
 use std::sync::Arc;
 
 use common::extensions::{
-    Catalogue, ExtensionContext, ExtensionsConfig, Finding, FindingCode, Freezer,
+    Catalogue, DeclTrait, ExtensionContext, ExtensionsConfig, Finding, FindingCode, Freezer,
+    Modality,
 };
 use common::flow::CheckpointExtensions;
 use ymir_core::errors::Outcome;
 
 use crate::compiled::{CompiledCache, PolicyCompiler};
 use crate::entities::Vocabulary;
-use crate::extensions::PolicyExtensions;
+use crate::extensions::{LeftOperandTrait, PolicyExtensions};
 use crate::services::decision::PolicyDecisionPointTrait;
 use crate::services::vocabulary::service::CoreVocabulary;
 use crate::services::vocabulary::VocabularySourceTrait;
@@ -66,10 +67,26 @@ impl FrozenExtensions {
         engine: impl FnOnce(Arc<PolicyExtensions>) -> Arc<dyn PolicyDecisionPointTrait>,
         more: impl FnOnce(&mut Freezer) -> T,
     ) -> Outcome<(Self, T)> {
+        Self::freeze_remote(cx, config, Vec::new(), engine, more)
+    }
+
+    /// Like \`freeze_with\`, plus the left operands the configured gRPC services described.
+    pub fn freeze_remote<T>(
+        cx: ExtensionContext,
+        config: ExtensionsConfig,
+        remote: Vec<Box<dyn DeclTrait<dyn LeftOperandTrait>>>,
+        engine: impl FnOnce(Arc<PolicyExtensions>) -> Arc<dyn PolicyDecisionPointTrait>,
+        more: impl FnOnce(&mut Freezer) -> T,
+    ) -> Outcome<(Self, T)> {
         let mut freezer = Freezer::new(cx, config);
         let checkpoints = CheckpointExtensions::freeze(&mut freezer);
-        let policy = Arc::new(PolicyExtensions::freeze(&mut freezer));
-        let vocabulary = Vocabulary::core();
+        let policy = Arc::new(PolicyExtensions::freeze_with(&mut freezer, remote));
+        let remote_keys = policy
+            .left_operands
+            .iter()
+            .filter(|e| e.meta.modality == Modality::Grpc)
+            .map(|e| e.meta.key.clone());
+        let vocabulary = Vocabulary::core().with_left_operands(remote_keys);
         Self::coverage(&mut freezer, &vocabulary, &policy);
         let vocabulary: Arc<dyn VocabularySourceTrait> = Arc::new(CoreVocabulary::new(vocabulary));
         let more = more(&mut freezer);

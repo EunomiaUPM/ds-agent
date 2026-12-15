@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::extensions::ExtensionsConfig;
 use serde::{Deserialize, Serialize};
 use ymir_config::traits::ConnectionConfigTrait;
 use ymir_config::types::ConnectionConfig;
@@ -40,6 +41,9 @@ pub struct ContractsConfig {
     cache: CacheConfig,
     #[serde(default)]
     agreements: AgreementLimits,
+    /// gRPC services bringing policy left operands (block B9).
+    #[serde(default)]
+    extensions: ExtensionsConfig,
 }
 
 impl ContractsConfigTrait for ContractsConfig {
@@ -60,6 +64,12 @@ impl ContractsConfigTrait for ContractsConfig {
 impl CacheConfigTrait for ContractsConfig {
     fn cache_config(&self) -> &CacheConfig {
         &self.cache
+    }
+}
+
+impl ContractsConfig {
+    pub fn extensions(&self) -> &ExtensionsConfig {
+        &self.extensions
     }
 }
 

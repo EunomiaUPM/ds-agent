@@ -22,5 +22,6 @@
 
 pub mod engine;
 pub mod pieces;
+pub mod remote;
 
 pub use engine::PolicyEngine;

@@ -21,6 +21,7 @@
 use std::sync::Arc;
 
 use chrono::TimeDelta;
+use common::extensions::Modality;
 use common::validation::{Violation, Violations};
 
 use crate::compiled::coherence::Coherence;
@@ -29,7 +30,9 @@ use crate::compiled::policy::{CompiledConstraint, CompiledPolicy, CompiledRule};
 use crate::entities::codes::PolicyCodes;
 use crate::entities::{PolicyPhase, Value, ValueKinds, Vocabulary};
 use crate::extensions::PolicyExtensions;
-use crate::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, RightOperand, Vocab};
+use crate::odrl::{
+    ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand, Vocab,
+};
 use crate::services::vocabulary::VocabularySourceTrait;
 
 /// Compiles against the frozen tables and the vocabulary in force.
@@ -78,6 +81,7 @@ impl PolicyCompiler {
             prohibitions,
         };
         Self::coherent(&compiled)?;
+        self.local_in_data_access(&compiled)?;
         self.warn_conflicts(&compiled);
         Ok(compiled)
     }
@@ -103,6 +107,41 @@ impl PolicyCompiler {
         }
         if found.is_empty() {
             Ok(compiled)
+        } else {
+            Err(found)
+        }
+    }
+
+    /// Offers and agreements are decided at the dataplane too, where no piece may call out.
+    fn local_in_data_access(&self, policy: &CompiledPolicy) -> Result<(), Violations> {
+        if policy.kind == PolicyKind::Set {
+            return Ok(());
+        }
+        let mut operands = Vec::new();
+        for rule in policy.permissions.iter().chain(&policy.prohibitions) {
+            rule.constraint.left_operands(&mut operands);
+        }
+        operands.sort();
+        operands.dedup();
+        let mut found = Violations::new();
+        for key in operands {
+            let remote = self
+                .extensions
+                .left_operands
+                .entry(key)
+                .is_some_and(|e| e.meta.modality != Modality::Native);
+            if remote {
+                found.push(Violation::new(
+                    "policy",
+                    PolicyCodes::POLICY_REMOTE_IN_DATA_ACCESS,
+                    format!(
+                        "{key} is measured by another service, which the dataplane never calls"
+                    ),
+                ));
+            }
+        }
+        if found.is_empty() {
+            Ok(())
         } else {
             Err(found)
         }

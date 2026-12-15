@@ -49,4 +49,6 @@ export const PolicyCode = {
   POLICY_TARGET_NOT_ALLOWED: 'POLICY_TARGET_NOT_ALLOWED',
   /** A term the vocabulary in force (the Hub\'s, or the core one) does not admit. */
   POLICY_TERM_NOT_IN_VOCABULARY: 'POLICY_TERM_NOT_IN_VOCABULARY',
+  /** A left operand measured by a gRPC service in an offer or agreement, which the dataplane decides without network calls. */
+  POLICY_REMOTE_IN_DATA_ACCESS: 'POLICY_REMOTE_IN_DATA_ACCESS',
 } as const;

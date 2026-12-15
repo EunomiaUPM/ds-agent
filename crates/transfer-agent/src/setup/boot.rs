@@ -18,10 +18,11 @@
 use std::sync::Arc;
 
 use common::config::services::TransferConfig;
-use common::extensions::{ExtensionContext, ExtensionsConfig, ExtensionsModule};
+use common::extensions::{ExtensionContext, ExtensionsModule};
 use common::well_known::WellKnownModule;
 use dataplane_api::extensions::DataPlanes;
 use policy_api::setup::FrozenExtensions;
+use policy_engine::remote::grpc::GrpcExtensions;
 use policy_engine::PolicyEngine;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
@@ -39,15 +40,17 @@ pub struct TransferBoot;
 
 impl TransferBoot {
     /// Freezes the extension points once, with our engine as the decision point.
-    fn extensions(
+    async fn extensions(
         config: &TransferConfig,
         root: &RootContext,
     ) -> Outcome<(FrozenExtensions, DataPlanes)> {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
-        FrozenExtensions::freeze_with(
+        let remote = GrpcExtensions::describe(&config.extensions().grpc).await?;
+        FrozenExtensions::freeze_remote(
             ExtensionContext::new(Arc::new(root.clone()), sections),
-            ExtensionsConfig::default(),
+            config.extensions().clone(),
+            remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
             DataPlanes::freeze,
         )
@@ -72,7 +75,7 @@ impl BootstrapServiceTrait for TransferBoot {
 
     async fn compose(config: &TransferConfig, root: &RootContext) -> Outcome<ServiceComposer> {
         let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
-        let (extensions, dataplanes) = Self::extensions(config, root)?;
+        let (extensions, dataplanes) = Self::extensions(config, root).await?;
         let ports = TransferPorts::remote(
             config,
             root,

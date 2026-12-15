@@ -17,7 +17,7 @@
 
 //! The three frozen policy tables, and the checks that cross them.
 
-use common::extensions::{Finding, FindingCode, Freezer, Table};
+use common::extensions::{DeclTrait, Finding, FindingCode, Freezer, Table};
 
 use crate::extensions::action::{ActionTrait, ACTIONS};
 use crate::extensions::left_operand::{LeftOperandTrait, LEFT_OPERANDS};
@@ -33,9 +33,17 @@ pub struct PolicyExtensions {
 impl PolicyExtensions {
     /// Freezes the linked lists; an action included in an unknown one is a finding.
     pub fn freeze(freezer: &mut Freezer) -> Self {
+        Self::freeze_with(freezer, Vec::new())
+    }
+
+    /// Like \`freeze\`, plus left operands that come from no tag (gRPC services).
+    pub fn freeze_with(
+        freezer: &mut Freezer,
+        remote: Vec<Box<dyn DeclTrait<dyn LeftOperandTrait>>>,
+    ) -> Self {
         let frozen = Self {
             operators: freezer.table("policy.operator", OPERATORS.iter()),
-            left_operands: freezer.table("policy.left_operand", LEFT_OPERANDS.iter()),
+            left_operands: freezer.table_with("policy.left_operand", LEFT_OPERANDS.iter(), remote),
             actions: freezer.table("policy.action", ACTIONS.iter()),
         };
         for entry in frozen.actions.iter() {

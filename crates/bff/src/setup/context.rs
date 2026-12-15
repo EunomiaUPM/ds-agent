@@ -16,19 +16,27 @@
  */
 
 use std::sync::Arc;
+use std::time::Duration;
 
+use common::config::services::traits::GatewayConfigTrait;
 use common::config::services::GatewayConfig;
+use common::ssrf::SsrfSafeClient;
 use ymir_module_loader::root_context::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::proxy::HttpProxyDispatcher;
 
-/// Configuration, reverse proxy and, when a database is available, the OAuth validator.
+/// Configuration, reverse proxy, discovery client and, when a database is available, the OAuth validator.
 #[derive(Clone)]
 pub struct AppContext {
     pub config: GatewayConfig,
     pub oauth_validator: Option<Arc<dyn OauthTokenValidatorTrait>>,
     pub proxy: Arc<HttpProxyDispatcher>,
+    pub discovery_client: Arc<SsrfSafeClient>,
+}
+
+impl AppContext {
+    const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(15);
 }
 
 impl AppContext {
@@ -43,10 +51,16 @@ impl AppContext {
         oauth_validator: Option<Arc<dyn OauthTokenValidatorTrait>>,
     ) -> Self {
         let proxy = Arc::new(HttpProxyDispatcher::new(config.clone()));
+        let discovery_client = Arc::new(SsrfSafeClient::new(
+            config.discovery_allow_private_egress(),
+            false,
+            Self::DISCOVERY_TIMEOUT,
+        ));
         Self {
             config,
             oauth_validator,
             proxy,
+            discovery_client,
         }
     }
 }

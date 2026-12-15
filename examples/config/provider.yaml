@@ -126,3 +126,4 @@ gateway:
   catalog: *inner_known_config
   ssi_auth: *inner_known_config
   is_catalog_datahub: *is_catalog_datahub
+  discovery_allow_private_egress: true

@@ -20,13 +20,15 @@
 use std::sync::Arc;
 
 use axum::http::{HeaderMap, StatusCode};
+use axum::routing::get;
+use axum::{Json, Router};
 use bff::{AppContext, BffModule};
 use ymir_core::client::ClientTrait;
 use ymir_core::utils::http_client;
 use ymir_module_loader::service_module::ServiceModuleTrait;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use crate::support::fixtures::{gateway_config, serve};
+use crate::support::fixtures::{gateway_config, gateway_config_private_egress, serve};
 use crate::support::mocks::StubTokenValidator;
 
 /// Authenticated discovery calls targeting loopback, private, IPv6, NAT64, or metadata hosts return 403.
@@ -125,4 +127,35 @@ async fn discovery_routes_require_authentication() {
             .unwrap();
         assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "{route}");
     }
+}
+
+/// With `discovery_allow_private_egress` on, the federated catalog of a loopback peer is fetched.
+#[tokio::test]
+async fn private_egress_allows_loopback_federated_catalog() {
+    let peer = Router::new().route(
+        "/.well-known/federated-catalog",
+        get(|| async { Json(serde_json::json!({ "@type": "Catalog" })) }),
+    );
+    let peer_port = serve(peer).await;
+
+    let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
+    let app_ctx = Arc::new(AppContext::new(
+        gateway_config_private_egress(8080),
+        Some(validator),
+    ));
+    let (_, router) = BffModule::new(app_ctx).http().expect("http routes");
+    let port = serve(router).await;
+
+    let mut headers = HeaderMap::new();
+    headers.insert("Authorization", "Bearer valid-jwt-token".parse().unwrap());
+    let resp = http_client()
+        .get(
+            &format!(
+                "http://127.0.0.1:{port}/admin/api/federated-catalog/http%3A%2F%2F127.0.0.1%3A{peer_port}"
+            ),
+            Some(headers),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
 }

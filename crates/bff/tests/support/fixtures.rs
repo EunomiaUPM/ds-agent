@@ -65,6 +65,13 @@ pub fn gateway_config_with(
     serde_json::from_value(raw).expect("valid config")
 }
 
+/// Gateway config like `gateway_config` whose discovery may reach loopback and private peers.
+pub fn gateway_config_private_egress(upstream_port: u16) -> GatewayConfig {
+    let mut raw = serde_json::to_value(gateway_config(upstream_port)).expect("serializable");
+    raw["discovery_allow_private_egress"] = json!(true);
+    serde_json::from_value(raw).expect("valid config")
+}
+
 /// Serves `router` on a random local port and returns that port.
 pub async fn serve(router: Router) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

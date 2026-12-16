@@ -173,6 +173,7 @@ impl MonolithModule {
         let catalog_facade = catalog.catalog_facade();
         let connector_facade = catalog.local_connector_instances();
         let agreement_facade = negotiation.agreement_facade();
+        let policy_groups = negotiation.policy_groups();
 
         let mut modules = ModuleGroup::new("monolith").register(catalog);
         if let Some(auth) = auth_module {
@@ -189,6 +190,7 @@ impl MonolithModule {
                 &points,
                 auth_ports.clone(),
                 agreement_facade,
+                policy_groups,
                 catalog_facade,
                 connector_facade,
                 Some((parameters.clone(), secrets.clone())),

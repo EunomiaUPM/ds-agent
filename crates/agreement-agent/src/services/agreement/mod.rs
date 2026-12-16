@@ -24,6 +24,7 @@ use crate::entities::agreement::{EditAgreementDto, NewAgreementDto};
 use crate::entities::filters::AgreementFilter;
 use crate::services::agreement::views::AgreementView;
 use chrono::{DateTime, Utc};
+use policy_api::entities::CompiledPolicyGroup;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::Outcome;
@@ -48,6 +49,9 @@ pub trait AgreementServiceTrait: Send + Sync + 'static {
     async fn get_one(&self, user: &UserInfo, id: &Urn) -> Outcome<AgreementView>;
     /// The agreement's ODRL document with its `@context`, to anyone: agreements are always public.
     async fn public(&self, id: &Urn) -> Outcome<Option<Value>>;
+
+    /// Persisted compiled policy group of `id`, when active or previously compiled.
+    async fn compiled_group(&self, id: &Urn) -> Outcome<Option<CompiledPolicyGroup>>;
 
     /// Agreement reached in the process.
     async fn get_by_process(&self, user: &UserInfo, process_id: &Urn) -> Outcome<AgreementView>;

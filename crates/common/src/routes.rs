@@ -291,6 +291,7 @@ pub mod negotiation {
         pub const PREFIX: &str = "/agreements";
         pub const BY_ASSIGNEE: &str = "/assignee/{assignee}";
         pub const BY_ASSIGNER: &str = "/assigner/{assigner}";
+        pub const COMPILED_GROUP: &str = "/{id}/compiled-group";
     }
 
     /// DSP negotiation protocol (external: peers), under `dsp_common::paths::NEGOTIATIONS`.

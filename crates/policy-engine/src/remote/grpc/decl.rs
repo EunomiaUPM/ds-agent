@@ -101,6 +101,10 @@ impl GrpcLeftOperandDecl {
 
 impl DeclTrait<dyn LeftOperandTrait> for GrpcLeftOperandDecl {
     fn meta(&self) -> DeclMeta {
+        let needs: Vec<String> = self
+            .needs()
+            .map(|parts| parts.iter().map(|p| format!("{p:?}")).collect())
+            .unwrap_or_default();
         DeclMeta {
             key: self.info.key.clone(),
             crate_name: self.name,
@@ -109,8 +113,8 @@ impl DeclTrait<dyn LeftOperandTrait> for GrpcLeftOperandDecl {
             replaces: self.replaces,
             description: Box::leak(self.info.description.clone().into_boxed_str()),
             details: json!({
-                "kind": format!("{:?}", self.kind().ok()),
-                "needs": self.info.needs.len(),
+                "kind": self.kind().ok(),
+                "needs": needs,
                 "cache_ttl_ms": self.info.cache_ttl_ms,
             }),
         }

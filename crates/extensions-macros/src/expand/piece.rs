@@ -127,14 +127,15 @@ impl Piece {
     fn operator(args: &mut Args) -> syn::Result<(Vec<ImplItem>, TokenStream)> {
         let accepts = Args::idents(&args.require("accepts", "accepts = Ordered")?)?;
         let consts = accepts.iter().map(Names::screaming);
-        let list = Names::json_list(&accepts);
-        let method: ImplItem = parse_quote! {
-            fn accepts(&self) -> ::policy_api::entities::ValueKinds {
-                ::policy_api::entities::ValueKinds::EMPTY
-                    #(.union(::policy_api::entities::ValueKinds::#consts))*
-            }
+        let set = quote! {
+            ::policy_api::entities::ValueKinds::EMPTY
+                #(.union(::policy_api::entities::ValueKinds::#consts))*
         };
-        Ok((vec![method], quote!({ "accepts": #list })))
+        let method: ImplItem = parse_quote! {
+            fn accepts(&self) -> ::policy_api::entities::ValueKinds { #set }
+        };
+        // The concrete kinds, so readers match them against a left operand's `kind`.
+        Ok((vec![method], quote!({ "accepts": (#set).kinds() })))
     }
 
     /// `type Value = T;` (or `kind = DateTime`) fills `kind()`; `needs = [Clock]` fills `needs()`.

@@ -28,6 +28,7 @@ import {
   Link2,
   Plus,
   Puzzle,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -56,7 +57,9 @@ import {
   LISTS,
   PolicyTreeOps,
   type AtomicNode,
+  type BlockKind,
   type BuilderMode,
+  type ClaimNode,
   type ConstraintNode,
   type Dragged,
   type ListKey,
@@ -141,6 +144,7 @@ interface BuilderContext {
   mode: BuilderMode;
   tree: PolicyTree;
   library: Library;
+  vocabulary: PolicyVocabulary | undefined;
   /** The pieces that fit what the canvas is for. */
   pieces: PolicyTemplateDto[];
   suggestions: ReturnType<typeof useOperandSuggestions>;
@@ -157,15 +161,25 @@ export interface PolicyBuilderProps {
   templates: PolicyTemplateDto[];
   /** Template being edited, left out of the palette so it cannot use itself. */
   self?: string;
+  /** Override for the agent's vocabulary (used in tests). */
+  vocabulary?: PolicyVocabulary;
 }
 
 /** Drag library pieces and blank blocks onto the canvas, nest them and fill in their values. */
-export function PolicyBuilder({ mode, tree, onChange, templates, self }: PolicyBuilderProps) {
+export function PolicyBuilder({
+  mode,
+  tree,
+  onChange,
+  templates,
+  self,
+  vocabulary: givenVocabulary,
+}: PolicyBuilderProps) {
   const library: Library = useMemo(
     () => new Map(templates.map((t) => [PolicyTemplateApi.reference(t), t])),
     [templates],
   );
-  const vocabulary = usePolicyVocabulary();
+  const loadedVocabulary = usePolicyVocabulary();
+  const vocabulary = givenVocabulary ?? loadedVocabulary;
   const pieces = useMemo(
     () => templates.filter((t) => t.id !== self && PolicyBuilder.fits(t, mode, vocabulary)),
     [templates, self, mode, vocabulary],
@@ -195,7 +209,7 @@ export function PolicyBuilder({ mode, tree, onChange, templates, self }: PolicyB
       [base, node] = PolicyTreeOps.remove(tree, dragged.id);
     }
     if (!node) return;
-    const refused = PolicyTreeOps.refusal(zone, node);
+    const refused = PolicyTreeOps.refusal(zone, node, { tree: base, mode, vocabulary });
     if (refused) return toast.error(refused);
     onChange(PolicyTreeOps.insert(base, zone, node));
   };
@@ -210,7 +224,7 @@ export function PolicyBuilder({ mode, tree, onChange, templates, self }: PolicyB
   };
 
   return (
-    <Ctx.Provider value={{ mode, tree, library, pieces, suggestions, set: onChange }}>
+    <Ctx.Provider value={{ mode, tree, library, vocabulary, pieces, suggestions, set: onChange }}>
       <DndContext
         sensors={sensors}
         collisionDetection={innermost}
@@ -242,9 +256,10 @@ PolicyBuilder.fits = (
 ): boolean => {
   const kind = PolicyTreeOps.kind(template);
   if (mode === "clauses") {
+    const list = PolicyTreeOps.ruleList(template);
     return (
       kind === "constraint" ||
-      (kind === "rule" && PolicyTreeOps.ruleList(template) === "prohibition")
+      (kind === "rule" && (list === "prohibition" || list === "obligation"))
     );
   }
   if (mode !== "governance") return true;
@@ -259,7 +274,7 @@ PolicyBuilder.Palette = function Palette({
 }: {
   onAdd: (dragged: Dragged, zone: Zone) => void;
 }) {
-  const { mode, tree, pieces: templates } = useBuilder();
+  const { mode, tree, vocabulary, pieces: templates } = useBuilder();
   const governance = mode === "governance";
   const clauses = mode === "clauses";
   const [kind, setKind] = useState<PolicyTemplateKind>(
@@ -275,7 +290,6 @@ PolicyBuilder.Palette = function Palette({
           .includes(search.trim().toLowerCase())),
   );
   const firstRule = LISTS.flatMap((l) => tree[l]).find((r): r is RuleNode => r.type === "rule");
-  // Where the + button puts a condition: the root in constraint mode, else the first written rule.
   const negotiate: Zone = {
     kind: "lane",
     list: "permission",
@@ -287,18 +301,19 @@ PolicyBuilder.Palette = function Palette({
       : firstRule && { kind: "constraints", owner: firstRule.id };
   const quickZone = (dragged: Dragged): Zone | undefined => {
     if (governance) {
-      // "Every participant" makes any other alternative pointless, so it is the one narrowed.
       const everyone = GovernanceDocument.rules(tree, GovernanceDocument.NEGOTIATE).find(
         (r) => r.constraints.length === 0,
       );
-      return everyone && dragged.source === "library"
-        ? { kind: "constraints", owner: everyone.id }
-        : negotiate;
+      const narrows =
+        dragged.source === "library" || (dragged.source === "block" && dragged.block === "claim");
+      return everyone && narrows ? { kind: "constraints", owner: everyone.id } : negotiate;
     }
-    if (dragged.source === "block")
-      return dragged.block === "rule"
-        ? { kind: "lane", list: clauses ? "prohibition" : "permission" }
-        : conditionZone;
+    if (dragged.source === "block") {
+      if (dragged.block === "commitment") return { kind: "lane", list: "obligation" };
+      if (dragged.block === "rule")
+        return { kind: "lane", list: clauses ? "prohibition" : "permission" };
+      return conditionZone;
+    }
     if (dragged.source !== "library") return undefined;
     const t = templates.find((x) => PolicyTemplateApi.reference(x) === dragged.reference);
     const k = PolicyTreeOps.kind(t);
@@ -312,8 +327,11 @@ PolicyBuilder.Palette = function Palette({
     else toast.info("Add a rule first, or drag the condition into one.");
   };
 
+  const hasCommitments = vocabulary ? vocabulary.hasCommitments : true;
+  const hasOvc = Boolean(vocabulary?.hasOvc);
+
   // No groups: conditions inside a rule all hold, and another rule is another way to be allowed.
-  const blocks: { block: "rule" | "atomic"; label: string; hint: string; Icon: typeof Plus }[] = [
+  const blocks: { block: BlockKind; label: string; hint: string; Icon: typeof Plus }[] = [
     ...(mode === "constraint"
       ? []
       : [
@@ -326,6 +344,16 @@ PolicyBuilder.Palette = function Palette({
             Icon: clauses ? Ban : CheckCircle2,
           },
         ]),
+    ...(mode === "constraint" || governance || !hasCommitments
+      ? []
+      : [
+          {
+            block: "commitment" as const,
+            label: "Commitment",
+            hint: "Published and signed, not checked",
+            Icon: ClipboardList,
+          },
+        ]),
     ...(governance
       ? []
       : [
@@ -334,6 +362,16 @@ PolicyBuilder.Palette = function Palette({
             label: "Condition",
             hint: "leftOperand, operator, value",
             Icon: Braces,
+          },
+        ]),
+    ...(mode === "constraint" || !hasOvc
+      ? []
+      : [
+          {
+            block: "claim" as const,
+            label: "Credential claim",
+            hint: "Credential type, JSONPath, value",
+            Icon: ShieldCheck,
           },
         ]),
   ];
@@ -459,8 +497,7 @@ PolicyBuilder.PaletteItem = function PaletteItem({
   );
 };
 
-/** The canvas of the mode: included policies and the three rule lists, the two capabilities of a
- * governance, the conditions and prohibitions of clauses, or a single condition. */
+/** Canvas of the active builder mode. */
 PolicyBuilder.Canvas = function Canvas() {
   const { mode, tree } = useBuilder();
   if (mode === "governance") return <PolicyBuilder.GovernanceCanvas />;
@@ -506,14 +543,18 @@ PolicyBuilder.Canvas = function Canvas() {
               key={list}
               label={meta.label}
               hint={
-                list === "permission" ? "Each one is an alternative way to be allowed" : undefined
+                list === "permission"
+                  ? "Each one is an alternative way to be allowed"
+                  : list === "obligation"
+                    ? "Commitments: published and signed, not checked"
+                    : undefined
               }
               Icon={meta.Icon}
               tone={meta.tone}
             >
               <PolicyBuilder.Zone
                 zone={{ kind: "lane", list }}
-                empty={`Drop a Rule block or ${/^[aeiou]/i.test(meta.one) ? "an" : "a"} ${meta.one.toLowerCase()} here.`}
+                empty={`Drop a ${list === "obligation" ? "Commitment" : "Rule"} block or ${/^[aeiou]/i.test(meta.one) ? "an" : "a"} ${meta.one.toLowerCase()} here.`}
               >
                 {tree[list].map((r) => (
                   <PolicyBuilder.RuleItemCard key={r.id} node={r} list={list} />
@@ -590,11 +631,19 @@ PolicyBuilder.AlternativeCard = function AlternativeCard({
   node: RuleNode;
   lane: string;
 }) {
-  const { tree, pieces, set } = useBuilder();
+  const { tree, vocabulary, pieces, set } = useBuilder();
   const drag = PolicyBuilder.useCardDrag(node, `${lane}: alternative`);
-  const add = (piece: PolicyTemplateDto) =>
+  const addPiece = (piece: PolicyTemplateDto) =>
     set(
       PolicyTreeOps.insert(tree, { kind: "constraints", owner: node.id }, PolicyTreeOps.ref(piece)),
+    );
+  const addClaim = () =>
+    set(
+      PolicyTreeOps.insert(
+        tree,
+        { kind: "constraints", owner: node.id },
+        PolicyTreeOps.block("claim"),
+      ),
     );
   return (
     <div
@@ -622,11 +671,14 @@ PolicyBuilder.AlternativeCard = function AlternativeCard({
               {pieces.map((piece) => (
                 <DropdownMenuItem
                   key={PolicyTemplateApi.reference(piece)}
-                  onSelect={() => add(piece)}
+                  onSelect={() => addPiece(piece)}
                 >
                   {PolicyTemplateApi.title(piece)}
                 </DropdownMenuItem>
               ))}
+              {vocabulary?.hasOvc && (
+                <DropdownMenuItem onSelect={addClaim}>Credential claim</DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           <PolicyBuilder.RemoveButton id={node.id} label="alternative" />
@@ -639,7 +691,7 @@ PolicyBuilder.AlternativeCard = function AlternativeCard({
           empty="No conditions: drop one here to narrow it."
         >
           {node.constraints.map((c) => (
-            <PolicyBuilder.ConstraintCard key={c.id} node={c} />
+            <PolicyBuilder.ConstraintCard key={c.id} node={c} list="permission" />
           ))}
         </PolicyBuilder.Zone>
       </div>
@@ -647,7 +699,7 @@ PolicyBuilder.AlternativeCard = function AlternativeCard({
   );
 };
 
-/** What a catalog adds to every offer below it: conditions on its permissions, and prohibitions. */
+/** Catalog clauses: permission conditions, prohibitions and declarative commitments. */
 PolicyBuilder.ClausesCanvas = function ClausesCanvas() {
   const { tree } = useBuilder();
   return (
@@ -676,6 +728,21 @@ PolicyBuilder.ClausesCanvas = function ClausesCanvas() {
         >
           {tree.prohibition.map((r) => (
             <PolicyBuilder.RuleItemCard key={r.id} node={r} list="prohibition" />
+          ))}
+        </PolicyBuilder.Zone>
+      </PolicyBuilder.Lane>
+      <PolicyBuilder.Lane
+        label="Commitments"
+        hint="Published and signed on every offer below; not checked"
+        Icon={LIST_META.obligation.Icon}
+        tone={LIST_META.obligation.tone}
+      >
+        <PolicyBuilder.Zone
+          zone={{ kind: "lane", list: "obligation" }}
+          empty="Drop a Commitment block here."
+        >
+          {tree.obligation.map((r) => (
+            <PolicyBuilder.RuleItemCard key={r.id} node={r} list="obligation" />
           ))}
         </PolicyBuilder.Zone>
       </PolicyBuilder.Lane>
@@ -722,7 +789,7 @@ PolicyBuilder.Zone = function Zone({
   compact?: boolean;
   children: React.ReactNode;
 }) {
-  const { tree, library } = useBuilder();
+  const { mode, tree, library, vocabulary } = useBuilder();
   const id = `zone:${zone.kind}:${"list" in zone ? zone.list : ""}:${"action" in zone ? (zone.action ?? "") : ""}:${"owner" in zone ? (zone.owner ?? "root") : ""}`;
   const { setNodeRef, isOver } = useDroppable({ id, data: { zone } });
   const { active } = useDndContext();
@@ -735,7 +802,8 @@ PolicyBuilder.Zone = function Zone({
         : dragged?.source === "node"
           ? PolicyTreeOps.find(tree, dragged.id)
           : undefined;
-  const fits = probe && !PolicyTreeOps.refusal(zone, probe);
+  const baseTree = dragged?.source === "node" ? PolicyTreeOps.remove(tree, dragged.id)[0] : tree;
+  const fits = probe && !PolicyTreeOps.refusal(zone, probe, { tree: baseTree, mode, vocabulary });
   const count = React.Children.count(children);
 
   return (
@@ -812,31 +880,42 @@ PolicyBuilder.RuleItemCard = function RuleItemCard({
   );
 };
 
-/** A rule written here: its action and a zone for its conditions. */
+/** A rule written here: its action, commitment badge when declarative, and conditions zone. */
 PolicyBuilder.RuleCard = function RuleCard({ node, list }: { node: RuleNode; list: ListKey }) {
-  const { tree, set } = useBuilder();
+  const { mode, tree, vocabulary, set } = useBuilder();
   const meta = LIST_META[list];
-  const vocabulary = usePolicyVocabulary();
-  const drag = PolicyBuilder.useCardDrag(node, `${meta.one}: ${node.action || "…"}`);
+  const commits = list === "prohibition" || list === "obligation";
+  const notChecked = list === "obligation" || PolicyTreeOps.hasDeclarative(node, vocabulary);
+  const title = mode === "clauses" && list === "obligation" ? "Commitment" : meta.one;
+  const drag = PolicyBuilder.useCardDrag(node, `${title}: ${node.action || "…"}`);
   return (
     <div
       ref={drag.ref}
       style={drag.style}
       className={cn("border border-line bg-surface-2 p-2.5", drag.className)}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {drag.handle}
         <meta.Icon className={cn("h-4 w-4 shrink-0", meta.tone)} />
-        <span className="text-sm font-medium">{meta.one}</span>
+        <span className="text-sm font-medium">{title}</span>
         <PolicyTermSelect
-          terms={vocabulary?.actionsFor("offer")}
+          terms={vocabulary?.actionsFor(commits ? "commitment" : "offer")}
           value={node.action}
           onChange={(action) =>
             set(PolicyTreeOps.update<RuleNode>(tree, node.id, (r) => ({ ...r, action })))
           }
           placeholder="Action"
-          className="h-7 w-40 text-xs"
+          className="h-7 w-48 text-xs"
         />
+        {notChecked && (
+          <Badge
+            variant="outline"
+            size="xs"
+            title="Published and signed as a commitment; not evaluated by the policy engine"
+          >
+            Not checked
+          </Badge>
+        )}
         <span className="ml-auto">
           <PolicyBuilder.RemoveButton id={node.id} label="rule" />
         </span>
@@ -848,7 +927,7 @@ PolicyBuilder.RuleCard = function RuleCard({ node, list }: { node: RuleNode; lis
           empty="Drop conditions here."
         >
           {node.constraints.map((c) => (
-            <PolicyBuilder.ConstraintCard key={c.id} node={c} />
+            <PolicyBuilder.ConstraintCard key={c.id} node={c} list={list} />
           ))}
         </PolicyBuilder.Zone>
       </div>
@@ -856,14 +935,27 @@ PolicyBuilder.RuleCard = function RuleCard({ node, list }: { node: RuleNode; lis
   );
 };
 
-PolicyBuilder.ConstraintCard = function ConstraintCard({ node }: { node: ConstraintNode }) {
+PolicyBuilder.ConstraintCard = function ConstraintCard({
+  node,
+  list,
+}: {
+  node: ConstraintNode;
+  list?: ListKey;
+}) {
   if (node.type === "ref") return <PolicyBuilder.RefCard node={node} />;
-  if (node.type === "logical") return <PolicyBuilder.LogicalCard node={node} />;
-  return <PolicyBuilder.AtomicCard node={node} />;
+  if (node.type === "logical") return <PolicyBuilder.LogicalCard node={node} list={list} />;
+  if (node.type === "claim") return <PolicyBuilder.ClaimCard node={node} />;
+  return <PolicyBuilder.AtomicCard node={node} list={list} />;
 };
 
-/** A group of conditions combined with and, or or exactly one. */
-PolicyBuilder.LogicalCard = function LogicalCard({ node }: { node: LogicalNode }) {
+/** A group of conditions combined with and, or or exactly one (only for reading legacy templates). */
+PolicyBuilder.LogicalCard = function LogicalCard({
+  node,
+  list,
+}: {
+  node: LogicalNode;
+  list?: ListKey;
+}) {
   const { tree, set } = useBuilder();
   const drag = PolicyBuilder.useCardDrag(node, LOGICAL_LABEL[node.op]);
   return (
@@ -903,12 +995,12 @@ PolicyBuilder.LogicalCard = function LogicalCard({ node }: { node: LogicalNode }
       </div>
       <div className="mt-2 pl-6">
         <PolicyBuilder.Zone
-          zone={{ kind: "constraints", owner: node.id }}
+          zone={{ kind: "constraints", owner: node.id, group: true }}
           compact
           empty="Drop conditions here."
         >
           {node.children.map((c) => (
-            <PolicyBuilder.ConstraintCard key={c.id} node={c} />
+            <PolicyBuilder.ConstraintCard key={c.id} node={c} list={list} />
           ))}
         </PolicyBuilder.Zone>
       </div>
@@ -916,25 +1008,48 @@ PolicyBuilder.LogicalCard = function LogicalCard({ node }: { node: LogicalNode }
   );
 };
 
-/** Derives a safe `$param` identifier from an operand name (e.g. `odrl:spatial` → `spatial`). */
+/** Derives a safe `$param` identifier from an operand name (e.g. `odrl:spatial` -> `spatial`). */
 function suggestParamName(leftOperand: string): string {
   const local = leftOperand.split(/[:/]/).pop() ?? "";
   const cleaned = local.replace(/[^A-Za-z0-9_-]/g, "");
   return /^[A-Za-z]/.test(cleaned) ? cleaned : "value";
 }
 
-/** A condition written by hand; a value like `$region` becomes a parameter of the template. */
-PolicyBuilder.AtomicCard = function AtomicCard({ node }: { node: AtomicNode }) {
-  const { mode, tree, set } = useBuilder();
+/** A condition written by hand; operands with profile `values` render a dropdown. */
+PolicyBuilder.AtomicCard = function AtomicCard({
+  node,
+  list,
+}: {
+  node: AtomicNode;
+  list?: ListKey;
+}) {
+  const { mode, tree, vocabulary, set } = useBuilder();
   const drag = PolicyBuilder.useCardDrag(node, node.leftOperand || "Condition");
   const change = (c: Partial<AtomicNode>) =>
     set(PolicyTreeOps.update<AtomicNode>(tree, node.id, (a) => ({ ...a, ...c })));
   const authoring = PolicyTreeOps.authoring(mode);
   const asked = /^\$[A-Za-z][\w-]*$/.test(node.rightOperand);
-  const vocabulary = usePolicyVocabulary();
+  const commits = list === "prohibition" || list === "obligation" || mode === "constraint";
   const measured = vocabulary?.leftOperand(node.leftOperand);
+  const choices = measured?.values;
   const operatorFits = (leftOperand: string) =>
     !vocabulary || PolicyVocabulary.knows(vocabulary.operatorsFor(leftOperand), node.operator);
+
+  const onLeftChange = (leftOperand: string) => {
+    const nextChoices = vocabulary?.leftOperand(leftOperand)?.values;
+    const fitsChoice =
+      !nextChoices?.length ||
+      asked ||
+      !node.rightOperand ||
+      nextChoices.some(
+        (v) => v.value === node.rightOperand || v.key === PolicyVocabulary.key(node.rightOperand),
+      );
+    change({
+      leftOperand,
+      ...(!operatorFits(leftOperand) && { operator: "" }),
+      ...(!fitsChoice && { rightOperand: "" }),
+    });
+  };
 
   return (
     <div
@@ -947,11 +1062,9 @@ PolicyBuilder.AtomicCard = function AtomicCard({ node }: { node: AtomicNode }) {
     >
       {drag.handle}
       <PolicyTermSelect
-        terms={vocabulary?.leftOperands}
+        terms={vocabulary?.leftOperandsFor(commits ? "commitment" : "decided")}
         value={node.leftOperand}
-        onChange={(leftOperand) =>
-          change(operatorFits(leftOperand) ? { leftOperand } : { leftOperand, operator: "" })
-        }
+        onChange={onLeftChange}
         placeholder="Condition on…"
         className="h-7 w-44 shrink-0 font-mono text-xs"
       />
@@ -963,20 +1076,37 @@ PolicyBuilder.AtomicCard = function AtomicCard({ node }: { node: AtomicNode }) {
         operator
         className="h-7 w-36 shrink-0 text-xs"
       />
-      <Input
-        containerClassName="min-w-0 flex-1"
-        className={cn(
-          "h-7 text-xs",
-          asked && "border-brand-sky/40 bg-brand-sky/[0.04] font-mono text-brand-sky",
-        )}
-        placeholder={
-          authoring
-            ? `${PolicyVocabulary.placeholder(measured?.kind)} or $parameter`
-            : PolicyVocabulary.placeholder(measured?.kind)
-        }
-        value={node.rightOperand}
-        onChange={(e) => change({ rightOperand: e.target.value })}
-      />
+      {choices?.length && !asked ? (
+        <PolicyTermSelect
+          terms={choices}
+          value={node.rightOperand}
+          onChange={(rightOperand) => change({ rightOperand })}
+          placeholder="Value"
+          ariaLabel="Right operand"
+          choice
+          className="h-7 min-w-0 flex-1 text-xs"
+        />
+      ) : (
+        <Input
+          containerClassName="min-w-0 flex-1"
+          className={cn(
+            "h-7 text-xs",
+            asked && "border-brand-sky/40 bg-brand-sky/[0.04] font-mono text-brand-sky",
+          )}
+          placeholder={
+            authoring
+              ? `${PolicyVocabulary.placeholder(measured?.kind)} or $parameter`
+              : PolicyVocabulary.placeholder(measured?.kind)
+          }
+          value={node.rightOperand}
+          onChange={(e) => change({ rightOperand: e.target.value })}
+        />
+      )}
+      {measured?.declarative && !list && (
+        <Badge variant="outline" size="xs" className="shrink-0">
+          Not checked
+        </Badge>
+      )}
       {authoring && (
         <button
           type="button"
@@ -999,6 +1129,100 @@ PolicyBuilder.AtomicCard = function AtomicCard({ node }: { node: AtomicNode }) {
         </button>
       )}
       <PolicyBuilder.RemoveButton id={node.id} label="condition" />
+    </div>
+  );
+};
+
+/** An OVC credential claim condition: credential type, JSONPath, operator and expected value. */
+PolicyBuilder.ClaimCard = function ClaimCard({ node }: { node: ClaimNode }) {
+  const { mode, tree, vocabulary, suggestions, set } = useBuilder();
+  const drag = PolicyBuilder.useCardDrag(node, node.credentialType || "Credential claim");
+  const change = (c: Partial<ClaimNode>) =>
+    set(PolicyTreeOps.update<ClaimNode>(tree, node.id, (a) => ({ ...a, ...c })));
+  const authoring = PolicyTreeOps.authoring(mode);
+  const asked = /^\$[A-Za-z][\w-]*$/.test(node.rightOperand);
+  const knownTypes = suggestions("eunomia:credentialType");
+  const listId = `claim-types-${node.id}`;
+
+  return (
+    <div
+      ref={drag.ref}
+      style={drag.style}
+      className={cn(
+        "flex flex-wrap items-center gap-1.5 border border-line bg-surface-2 p-1.5",
+        drag.className,
+      )}
+    >
+      {drag.handle}
+      <Badge variant="outline" size="xs" className="shrink-0">
+        Claim
+      </Badge>
+      <Input
+        aria-label="Credential type"
+        list={knownTypes.length > 0 ? listId : undefined}
+        containerClassName="w-40 shrink-0"
+        className="h-7 font-mono text-xs"
+        placeholder="gx:LegalParticipant"
+        value={node.credentialType}
+        onChange={(e) => change({ credentialType: e.target.value })}
+      />
+      {knownTypes.length > 0 && (
+        <datalist id={listId}>
+          {knownTypes.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </datalist>
+      )}
+      <Input
+        aria-label="Claim path"
+        containerClassName="min-w-[11rem] flex-1"
+        className="h-7 font-mono text-xs"
+        placeholder="$.credentialSubject.field"
+        value={node.path}
+        onChange={(e) => change({ path: e.target.value })}
+      />
+      <PolicyTermSelect
+        terms={vocabulary?.operators}
+        value={node.operator}
+        onChange={(operator) => change({ operator })}
+        placeholder="Operator"
+        ariaLabel="Claim operator"
+        operator
+        className="h-7 w-32 shrink-0 text-xs"
+      />
+      <Input
+        aria-label="Claim value"
+        containerClassName="min-w-[8rem] flex-1"
+        className={cn(
+          "h-7 text-xs",
+          asked && "border-brand-sky/40 bg-brand-sky/[0.04] font-mono text-brand-sky",
+        )}
+        placeholder={authoring ? "value or $parameter" : "value"}
+        value={node.rightOperand}
+        onChange={(e) => change({ rightOperand: e.target.value })}
+      />
+      {authoring && (
+        <button
+          type="button"
+          title={
+            asked ? "Switch back to a fixed value" : "Mark value as a template parameter ($name)"
+          }
+          onClick={() =>
+            change({
+              rightOperand: asked ? node.rightOperand.slice(1) : `$${suggestParamName(node.path)}`,
+            })
+          }
+          className={cn(
+            "flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-2xs font-medium",
+            asked ? "bg-brand-sky/15 text-brand-sky" : "text-muted-foreground hover:bg-surface-2",
+          )}
+        >
+          <Link2 className="h-3 w-3" /> {asked ? "asked" : "ask"}
+        </button>
+      )}
+      <PolicyBuilder.RemoveButton id={node.id} label="credential claim" />
     </div>
   );
 };
@@ -1029,7 +1253,6 @@ PolicyBuilder.RefCard = function RefCard({ node }: { node: RefNode }) {
         {drag.handle}
         <Puzzle className="h-4 w-4 shrink-0 text-brand-sky" />
         <span className="min-w-0 truncate text-sm font-medium">{title}</span>
-        {/* Governance takes only conditions, so a piece needs no more than its name. */}
         {mode !== "governance" && (
           <>
             <Badge variant="outline" size="xs">

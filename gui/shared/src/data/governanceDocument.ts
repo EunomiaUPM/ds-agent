@@ -1,12 +1,11 @@
 /**
- * governanceDocument.ts
- *
- * The governance of a resource as the policy canvas shows it: every rule grants one capability,
- * and meeting any rule of a capability is enough.
+ * Governance of a resource on the policy canvas: every rule grants one capability,
+ * meeting any rule of a capability is enough, and OVC claims may narrow a rule.
  */
 
 import {
   PolicyTreeOps,
+  type ClaimNode,
   type ConstraintNode,
   type PolicyTree,
   type RuleNode,
@@ -25,7 +24,7 @@ export class GovernanceDocument {
   /** Whoever may negotiate also sees the resource. */
   static readonly NEGOTIATE = "eunomia:negotiate";
 
-  /** What no governance grants: everyone sees it and may negotiate it. */
+  /** Default open governance: everyone sees the resource and may negotiate it. */
   static open(): PolicyTree {
     return PolicyTreeOps.insert(
       PolicyTreeOps.empty(),
@@ -34,7 +33,7 @@ export class GovernanceDocument {
     );
   }
 
-  /** The canvas of a stored policy; none when it says what no library piece does. */
+  /** Reads stored governance onto the canvas; `null` when it uses forms the canvas cannot edit. */
   static read(content: unknown, templates: PolicyTemplateDto[]): PolicyTree | null {
     const doc = (content ?? {}) as Json;
     if ([doc.prohibition, doc.obligation].some((l) => GovernanceDocument.list(l).length > 0)) {
@@ -44,45 +43,72 @@ export class GovernanceDocument {
     for (const rule of GovernanceDocument.list(doc.permission) as Json[]) {
       const action = PolicyVocabulary.key(PolicyTreeOps.text(rule.action) ?? "");
       const known = [GovernanceDocument.SEE, GovernanceDocument.NEGOTIATE].includes(action);
-      const plain = Object.keys(rule).every((k) => ["action", "constraint", "@type"].includes(k));
+      const claims: ClaimNode[] = [];
+      let plain = true;
+      for (const [k, v] of Object.entries(rule)) {
+        if (["action", "constraint", "@type"].includes(k)) continue;
+        if (PolicyVocabulary.key(k) === "ovc:constraint") {
+          const parsed = GovernanceDocument.list(v).map(PolicyTreeOps.readClaim);
+          if (parsed.some((c) => !c)) {
+            plain = false;
+            break;
+          }
+          claims.push(...(parsed as ClaimNode[]));
+        } else {
+          plain = false;
+          break;
+        }
+      }
       const pieces = GovernanceDocument.list(rule.constraint).map((c) =>
         PolicyTreeOps.recognise(c, templates),
       );
       if (!known || !plain || pieces.some((p) => !p)) return null;
-      const node = { ...PolicyTreeOps.block("rule"), constraints: pieces } as RuleNode;
+      const constraints: ConstraintNode[] = [...(pieces as ConstraintNode[]), ...claims];
+      const node = { ...PolicyTreeOps.block("rule"), constraints } as RuleNode;
       tree = PolicyTreeOps.insert(tree, { kind: "lane", list: "permission", action }, node);
     }
     return tree;
   }
 
-  /** The document to store, from the ODRL the agent composed. */
+  /** Document to store, from the ODRL the agent composed. */
   static write(odrl?: unknown): Json {
     return { permission: GovernanceDocument.list((odrl as Json | undefined)?.permission) };
   }
 
-  /** The rules that grant a capability. */
+  /** Rules that grant `action`. */
   static rules(tree: PolicyTree, action: string): RuleNode[] {
     return tree.permission.filter((r): r is RuleNode => r.type === "rule" && r.action === action);
   }
 
-  /** The credential types any ODRL document names, to suggest them again. */
+  /** Credential types any ODRL document names (`eunomia:credentialType` and OVC claims). */
   static credentialTypes(document: unknown): string[] {
     const named = new Set<string>();
+    const add = (raw: unknown) => {
+      const text = PolicyTreeOps.text(raw);
+      if (text && !text.startsWith("$")) named.add(text);
+    };
     const walk = (value: unknown) => {
       if (!value || typeof value !== "object") return;
-      const { leftOperand, rightOperand } = value as Json;
-      if (PolicyVocabulary.key(PolicyTreeOps.text(leftOperand) ?? "") === CREDENTIAL) {
-        for (const type of GovernanceDocument.list(rightOperand).map(PolicyTreeOps.text)) {
-          if (type && !type.startsWith("$")) named.add(type);
-        }
+      if (Array.isArray(value)) {
+        value.forEach(walk);
+        return;
       }
-      Object.values(value).forEach(walk);
+      const obj = value as Json;
+      if (PolicyVocabulary.key(PolicyTreeOps.text(obj.leftOperand) ?? "") === CREDENTIAL) {
+        GovernanceDocument.list(obj.rightOperand).forEach(add);
+      }
+      for (const [k, v] of Object.entries(obj)) {
+        if (PolicyVocabulary.key(k) === "ovc:credentialSubjectType") {
+          GovernanceDocument.list(v).forEach(add);
+        }
+        walk(v);
+      }
     };
     walk(document);
     return [...named].sort();
   }
 
-  /** What the canvas grants, in one or two sentences. */
+  /** Summary of what the canvas grants, in one or two sentences. */
   static summary(tree: PolicyTree): string {
     const see = GovernanceDocument.rules(tree, GovernanceDocument.SEE);
     const negotiate = GovernanceDocument.rules(tree, GovernanceDocument.NEGOTIATE);
@@ -110,12 +136,20 @@ export class GovernanceDocument {
       const ids = GovernanceDocument.values(c);
       return ids.length > 2 ? `${ids.length} named participants` : ids.join(" or ");
     });
-    const held = about(CREDENTIAL).map((c) => {
-      const types = GovernanceDocument.values(c);
-      return types.length > 1 ? `one of ${types.join(" or ")}` : (types[0] ?? "a credential");
-    });
+    const held = [
+      ...about(CREDENTIAL).map((c) => {
+        const types = GovernanceDocument.values(c);
+        return types.length > 1 ? `one of ${types.join(" or ")}` : (types[0] ?? "a credential");
+      }),
+      ...rule.constraints
+        .filter((c): c is ClaimNode => c.type === "claim")
+        .map((c) => `${c.credentialType || "a credential"} (${c.path || "claim"})`),
+    ];
     const others = rule.constraints
-      .filter((c) => ![PARTICIPANT, CREDENTIAL].includes(GovernanceDocument.operand(c)))
+      .filter(
+        (c) =>
+          c.type !== "claim" && ![PARTICIPANT, CREDENTIAL].includes(GovernanceDocument.operand(c)),
+      )
       .map((c) =>
         c.type === "ref" && c.template
           ? `“${PolicyTemplateApi.title(c.template)}”`

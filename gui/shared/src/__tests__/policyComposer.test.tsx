@@ -2,11 +2,22 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { PolicyTreeOps } from "shared/src/components/policy/builder/policyTree";
+import {
+  OVC_CONSTRAINT,
+  OVC_LEFT_OPERAND,
+  OVC_SUBJECT_TYPE,
+  PolicyTreeOps,
+} from "shared/src/components/policy/builder/policyTree";
 import { PolicyBuilder } from "shared/src/components/policy/builder/PolicyBuilder";
 import { PolicyComposer } from "shared/src/components/policy/PolicyComposer";
+import { OdrlRulesView } from "shared/src/components/policy/OdrlRulesView";
+import { ClausesView } from "shared/src/components/policy/ClausesView";
+import { TemplateContentView } from "shared/src/components/policy/TemplateContentView";
 import { PolicyTemplateApi } from "shared/src/data/policyTemplateApi";
-import type { PolicyTemplateDto } from "shared/src/data/orval/model";
+import { PolicyVocabulary } from "shared/src/data/policyVocabulary";
+import type { ExtensionEntry, PolicyTemplateDto } from "shared/src/data/orval/model";
+
+const ETH = "https://w3id.org/hegel-odrl/ns/ethics/";
 
 const sampleConstraintTpl: PolicyTemplateDto = {
   id: "eu-spatial",
@@ -48,6 +59,65 @@ const samplePolicyTpl: PolicyTemplateDto = {
   },
 };
 
+const testVocabulary = new PolicyVocabulary([
+  {
+    point: "policy.action",
+    key: "odrl:use",
+    origin: "core",
+    modality: "native",
+    description: "use",
+    details: { family: "contract" },
+  },
+  {
+    point: "policy.operator",
+    key: "odrl:eq",
+    origin: "core",
+    modality: "native",
+    description: "eq",
+    details: { accepts: ["concept", "text", "number"] },
+  },
+  {
+    point: "policy.constraint_form",
+    key: "ovc:constraint",
+    origin: "odrl-ovc@0.1.0",
+    modality: "native",
+    description: "OVC claim",
+  },
+  {
+    point: "policy.vocabulary",
+    key: "eth",
+    origin: "odrl-ethics@0.1.0",
+    modality: "native",
+    description: "Ethics",
+    details: {
+      namespaces: { eth: ETH },
+      terms: [
+        {
+          key: "eth:publishModelCard",
+          kind: "action",
+          enforcement: "declarative",
+          label: "Publish a model card",
+        },
+        {
+          key: "eth:humanOversight",
+          kind: "left_operand",
+          enforcement: "declarative",
+          label: "Human oversight",
+          valueKind: "concept",
+          operators: ["odrl:eq"],
+          values: ["eth:humanInTheLoop"],
+        },
+        {
+          key: "eth:humanInTheLoop",
+          kind: "right_operand",
+          enforcement: "technical",
+          label: "A person takes each decision",
+        },
+      ],
+    },
+  },
+] as ExtensionEntry[]);
+
 describe("PolicyComposer tree, PolicyTemplateApi & PolicyBuilder", () => {
   it("enforces drop-zone refusals and composes offer parts with joined constraints", () => {
     let tree = PolicyTreeOps.empty();
@@ -57,6 +127,9 @@ describe("PolicyComposer tree, PolicyTemplateApi & PolicyBuilder", () => {
 
     const rule = PolicyTreeOps.block("rule");
     const atomic = PolicyTreeOps.block("atomic");
+    const claim = PolicyTreeOps.block("claim");
+    const commitment = PolicyTreeOps.block("commitment");
+    const logical = PolicyTreeOps.block("and");
     const constraintRef = PolicyTreeOps.ref(sampleConstraintTpl);
     const policyRef = PolicyTreeOps.ref(samplePolicyTpl);
 
@@ -70,6 +143,21 @@ describe("PolicyComposer tree, PolicyTemplateApi & PolicyBuilder", () => {
     );
     assert.ok(PolicyTreeOps.refusal({ kind: "lane", list: "permission" }, atomic));
     assert.equal(PolicyTreeOps.refusal({ kind: "lane", list: "permission" }, rule), undefined);
+
+    // Commitments cannot go in permissions; claims cannot go in groups or constraint templates.
+    assert.ok(PolicyTreeOps.refusal({ kind: "lane", list: "permission" }, commitment));
+    assert.equal(
+      PolicyTreeOps.refusal({ kind: "lane", list: "obligation" }, commitment),
+      undefined,
+    );
+    assert.ok(
+      PolicyTreeOps.refusal({ kind: "constraints", owner: logical.id, group: true }, claim),
+    );
+    assert.ok(PolicyTreeOps.refusal({ kind: "constraints" }, claim, { mode: "constraint" }));
+    assert.equal(
+      PolicyTreeOps.refusal({ kind: "constraints" }, claim, { mode: "clauses" }),
+      undefined,
+    );
 
     // Insert rule + atomic condition + joined constraint
     tree = PolicyTreeOps.insert(tree, { kind: "lane", list: "permission" }, rule);
@@ -106,13 +194,27 @@ describe("PolicyComposer tree, PolicyTemplateApi & PolicyBuilder", () => {
     });
   });
 
-  it("round-trips template content through PolicyTreeOps.parse with exposed parameters", () => {
+  it("round-trips template content with OVC claims, obligations and unknown rule members", () => {
     const library = new Map<string, PolicyTemplateDto>([
       ["eu-spatial@1.0.0", sampleConstraintTpl],
       ["base-read@2.0.0", samplePolicyTpl],
     ]);
     const rawContent = {
       "@include": [{ "@ref": "base-read@2.0.0", with: { $purpose: "$allowedPurpose" } }],
+      permission: [
+        {
+          assignee: { "https://w3id.org/gaia-x/ovc/1/refinement": [{ "@value": "kept" }] },
+          action: "use",
+          [OVC_CONSTRAINT]: [
+            {
+              [OVC_LEFT_OPERAND]: "$$.credentialSubject.region",
+              [OVC_SUBJECT_TYPE]: "gx:LegalParticipant",
+              operator: "eq",
+              rightOperand: "$region",
+            },
+          ],
+        },
+      ],
       prohibition: [
         {
           action: "distribute",
@@ -126,12 +228,27 @@ describe("PolicyComposer tree, PolicyTemplateApi & PolicyBuilder", () => {
           ],
         },
       ],
+      obligation: [{ action: `${ETH}publishModelCard` }],
     };
 
     const parsed = PolicyTreeOps.parse(rawContent, "policy", library);
-    assert.deepEqual(PolicyTreeOps.problems(parsed, "policy"), []);
-    assert.deepEqual(Object.keys(PolicyTreeOps.parameters(parsed)), ["$allowedPurpose"]);
+    assert.deepEqual(PolicyTreeOps.problems(parsed, "policy", testVocabulary), []);
+    assert.deepEqual(Object.keys(PolicyTreeOps.parameters(parsed)).sort(), [
+      "$allowedPurpose",
+      "$region",
+    ]);
     assert.deepEqual(PolicyTreeOps.content(parsed, "policy"), rawContent);
+  });
+
+  it("requires a declarative term on obligations when vocabulary is loaded", () => {
+    let tree = PolicyTreeOps.empty();
+    const plainObligation = PolicyTreeOps.block("rule");
+    tree = PolicyTreeOps.insert(tree, { kind: "lane", list: "obligation" }, plainObligation);
+    assert.ok(
+      PolicyTreeOps.problems(tree, "offer", testVocabulary).includes(
+        "An obligation needs a commitment term (marked Not checked).",
+      ),
+    );
   });
 
   it("groups template versions and extracts references in PolicyTemplateApi", () => {
@@ -153,29 +270,98 @@ describe("PolicyComposer tree, PolicyTemplateApi & PolicyBuilder", () => {
     );
   });
 
-  it("renders PolicyBuilder canvas and PolicyComposer dialog markup with library pieces", () => {
+  it("renders OVC claims, commitment blocks, value dropdowns and Not checked badges", () => {
     const rule = PolicyTreeOps.block("rule");
+    const claim = {
+      ...PolicyTreeOps.block("claim"),
+      type: "claim" as const,
+      credentialType: "gx:LegalParticipant",
+      path: "$.credentialSubject.region",
+      operator: "eq",
+      rightOperand: "ES-MD",
+    };
+    const commitment = {
+      ...PolicyTreeOps.block("commitment"),
+      type: "rule" as const,
+      action: "use",
+      constraints: [
+        {
+          id: "c-eth",
+          type: "atomic" as const,
+          leftOperand: `${ETH}humanOversight`,
+          operator: "eq",
+          rightOperand: `${ETH}humanInTheLoop`,
+        },
+      ],
+    };
     let tree = PolicyTreeOps.empty();
     tree = PolicyTreeOps.insert(tree, { kind: "lane", list: "permission" }, rule);
-    tree = PolicyTreeOps.insert(
-      tree,
-      { kind: "constraints", owner: rule.id },
-      PolicyTreeOps.ref(sampleConstraintTpl),
-    );
+    tree = PolicyTreeOps.insert(tree, { kind: "constraints", owner: rule.id }, claim);
+    tree = PolicyTreeOps.insert(tree, { kind: "lane", list: "obligation" }, commitment);
+
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const html = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <PolicyBuilder
-          mode="offer"
+          mode="clauses"
           tree={tree}
           onChange={() => {}}
           templates={[sampleConstraintTpl, samplePolicyTpl]}
+          vocabulary={testVocabulary}
         />
       </QueryClientProvider>,
     );
-    assert.ok(html.includes("EU Member State"));
-    assert.ok(html.includes("Base Read Policy"));
-    assert.ok(html.includes("Permissions"));
+    assert.ok(html.includes("Commitments"));
+    assert.ok(html.includes("Commitment"));
+    assert.ok(html.includes("Credential claim"));
+    assert.ok(html.includes("Not checked"));
+    assert.ok(html.includes("A person takes each decision"));
+
+    const samplePolicy = {
+      permission: [
+        {
+          action: "use",
+          [OVC_CONSTRAINT]: [
+            {
+              [OVC_LEFT_OPERAND]: "$.credentialSubject.region",
+              [OVC_SUBJECT_TYPE]: "gx:LegalParticipant",
+              operator: "eq",
+              rightOperand: "ES-MD",
+            },
+          ],
+        },
+      ],
+      obligation: [{ action: `${ETH}publishModelCard` }],
+    };
+
+    const rulesHtml = renderToStaticMarkup(
+      <OdrlRulesView policy={samplePolicy} vocabulary={testVocabulary} />,
+    );
+    assert.ok(rulesHtml.includes("gx:LegalParticipant"));
+    assert.ok(rulesHtml.includes("$.credentialSubject.region"));
+    assert.ok(rulesHtml.includes("Publish a model card"));
+    assert.ok(rulesHtml.includes("Not checked"));
+
+    const clausesHtml = renderToStaticMarkup(
+      <ClausesView
+        clauses={{
+          [OVC_CONSTRAINT]: samplePolicy.permission[0][OVC_CONSTRAINT],
+          obligation: samplePolicy.obligation,
+        }}
+        vocabulary={testVocabulary}
+      />,
+    );
+    assert.ok(clausesHtml.includes("Every permission also asks for"));
+    assert.ok(clausesHtml.includes("gx:LegalParticipant"));
+    assert.ok(clausesHtml.includes("Publish a model card"));
+    assert.ok(clausesHtml.includes("Not checked"));
+
+    const templateHtml = renderToStaticMarkup(
+      <TemplateContentView kind="policy" content={samplePolicy} vocabulary={testVocabulary} />,
+    );
+    assert.ok(templateHtml.includes("gx:LegalParticipant"));
+    assert.ok(templateHtml.includes("Publish a model card"));
+    assert.ok(templateHtml.includes("Not checked"));
 
     const composerHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>

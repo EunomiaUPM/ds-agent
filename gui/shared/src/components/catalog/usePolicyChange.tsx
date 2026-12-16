@@ -21,6 +21,7 @@ interface Asked {
   change: PolicyChange;
   dependents: PaginatedPolicyDependent;
   answer: (done: boolean) => void;
+  fail: (error: unknown) => void;
 }
 
 /** `change` runs a change over a resource's policies, asking first if datasets depend on them; it
@@ -42,8 +43,8 @@ export function usePolicyChange(resourceId: string) {
       await next.run();
       return true;
     }
-    return new Promise((answer) => {
-      setAsked({ change: next, dependents, answer });
+    return new Promise((answer, fail) => {
+      setAsked({ change: next, dependents, answer, fail });
       setOpen(true);
     });
   };
@@ -62,8 +63,13 @@ export function usePolicyChange(resourceId: string) {
       confirmLabel={asked?.change.confirmLabel}
       destructive={asked?.change.destructive ?? false}
       onConfirm={async () => {
-        await asked?.change.run();
-        close(true);
+        try {
+          await asked?.change.run();
+          close(true);
+        } catch (error) {
+          setOpen(false);
+          asked?.fail(error);
+        }
       }}
     >
       {asked && <AffectedDatasets dependents={asked.dependents} />}

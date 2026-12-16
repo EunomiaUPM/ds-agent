@@ -1,8 +1,6 @@
 /**
- * PolicyTermSelect.tsx
- *
- * Picks an action, left operand or operator among those the policy engine evaluates. A term the
- * engine does not know stays visible, marked, so an old policy shows what has to change.
+ * Picks an action, operand, right-operand concept or operator among those the agent admits.
+ * Unknown terms stay visible and marked so legacy policies show what has to change.
  */
 
 import { cn, formatOperator } from "@eunomia/ui";
@@ -15,25 +13,33 @@ export function PolicyTermSelect({
   onChange,
   placeholder,
   operator = false,
+  choice = false,
   className,
   ariaLabel,
   toValue = (t) => t.value,
 }: {
-  /** The admitted terms; `undefined` while the vocabulary loads. */
+  /** Admitted terms; `undefined` while the vocabulary loads. */
   terms: PolicyTerm[] | undefined;
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
-  /** Shows operators with their symbol. */
+  /** Formats operators with their symbol. */
   operator?: boolean;
+  /** Formats right-operand choices using their profile label when present. */
+  choice?: boolean;
   className?: string;
   ariaLabel?: string;
   /** How the chosen term is written; editors that use full IRIs pass `PolicyVocabulary.iri`. */
   toValue?: (term: PolicyTerm) => string;
 }) {
-  const known = terms?.find((t) => t.key === PolicyVocabulary.key(value));
+  const known = terms?.find((t) => t.key === PolicyVocabulary.key(value) || t.value === value);
   const unknown = Boolean(value) && terms !== undefined && !known;
-  const label = (t: PolicyTerm) => (operator ? formatOperator(t.value) : t.value);
+  const label = (t: PolicyTerm) =>
+    operator
+      ? formatOperator(t.value)
+      : choice
+        ? (t.label ?? t.value)
+        : PolicyVocabulary.display(t);
 
   return (
     <Select
@@ -59,6 +65,9 @@ export function PolicyTermSelect({
         {(terms ?? []).map((t) => (
           <SelectItem key={t.key} value={toValue(t)} title={t.description}>
             {label(t)}
+            {t.declarative && (
+              <span className="ml-2 text-2xs text-warn-600 dark:text-warn-400">Not checked</span>
+            )}
             {t.kind && <span className="ml-2 text-2xs text-muted-foreground">{t.kind}</span>}
           </SelectItem>
         ))}

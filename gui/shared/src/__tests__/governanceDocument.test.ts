@@ -1,8 +1,14 @@
-// Governance on the policy canvas: one rule per alternative, library pieces read back from the
-// flat policy the agent stores, and what it grants in a sentence.
+// Governance on the policy canvas: one rule per alternative, library pieces and OVC claims read
+// back from the flat policy the agent stores, and what it grants in a sentence.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { PolicyTreeOps, type PolicyTree } from "shared/src/components/policy/builder/policyTree";
+import {
+  OVC_CONSTRAINT,
+  OVC_LEFT_OPERAND,
+  OVC_SUBJECT_TYPE,
+  PolicyTreeOps,
+  type PolicyTree,
+} from "shared/src/components/policy/builder/policyTree";
 import type { PolicyTemplateDto } from "shared/src/data/orval/model";
 import { GovernanceDocument } from "shared/src/data/governanceDocument";
 
@@ -11,6 +17,7 @@ const UPM = "did:web:upm";
 const MEMBER = "gx:LegalParticipant";
 const ISO = "eunomia:Iso27001";
 const ENS = "eunomia:ENS";
+const ETH = "https://w3id.org/hegel-odrl/ns/ethics/";
 
 const piece = (
   id: string,
@@ -143,6 +150,33 @@ describe("GovernanceDocument", () => {
     ]);
   });
 
+  it("reads OVC claim constraints on governance rules and refuses obligations", () => {
+    const ovcClaim = {
+      [OVC_LEFT_OPERAND]: "$.credentialSubject.gx:legalAddress.gx:countrySubdivisionCode",
+      [OVC_SUBJECT_TYPE]: "gx:Issuer",
+      operator: "eq",
+      rightOperand: "ES-MD",
+    };
+    const withOvc = GovernanceDocument.read(
+      {
+        permission: [{ action: "eunomia:negotiate", [OVC_CONSTRAINT]: [ovcClaim] }],
+      },
+      LIBRARY,
+    );
+    assert.ok(withOvc);
+    assert.equal(
+      GovernanceDocument.summary(withOvc),
+      "Negotiated by holders of gx:Issuer ($.credentialSubject.gx:legalAddress.gx:countrySubdivisionCode). To anyone else it does not exist.",
+    );
+    assert.deepEqual(PolicyTreeOps.content(withOvc, "governance"), {
+      permission: [{ action: "eunomia:negotiate", [OVC_CONSTRAINT]: [ovcClaim] }],
+    });
+    assert.equal(
+      GovernanceDocument.read({ obligation: [{ action: `${ETH}publishModelCard` }] }, LIBRARY),
+      null,
+    );
+  });
+
   it("leaves what no piece says to the JSON editor", () => {
     const grouped = { and: [eq(MEMBER)] };
     const unknown = { leftOperand: "eunomia:dataspace", operator: "eq", rightOperand: "x" };
@@ -153,11 +187,14 @@ describe("GovernanceDocument", () => {
     assert.equal(GovernanceDocument.read({ prohibition: [rule("negotiate")] }, LIBRARY), null);
   });
 
-  it("makes a condition dropped on a lane an alternative of its own", () => {
+  it("makes a condition or OVC claim dropped on a lane an alternative of its own", () => {
     const lane = { kind: "lane", list: "permission", action: GovernanceDocument.SEE } as const;
     const condition = PolicyTreeOps.ref(LIBRARY[1]);
+    const claim = PolicyTreeOps.block("claim");
     assert.equal(PolicyTreeOps.refusal(lane, condition), undefined);
+    assert.equal(PolicyTreeOps.refusal(lane, claim), undefined);
     assert.ok(PolicyTreeOps.refusal(lane, PolicyTreeOps.block("atomic")));
+    assert.ok(PolicyTreeOps.refusal(lane, PolicyTreeOps.block("commitment")));
     const tree = PolicyTreeOps.insert(PolicyTreeOps.empty(), lane, condition);
     const [made] = GovernanceDocument.rules(tree, GovernanceDocument.SEE);
     assert.deepEqual(made.constraints, [condition]);
@@ -170,11 +207,21 @@ describe("GovernanceDocument", () => {
     assert.equal(GovernanceDocument.rules(tree, GovernanceDocument.SEE).length, 1);
   });
 
-  it("collects the credential types any document names", () => {
-    assert.deepEqual(GovernanceDocument.credentialTypes([AGREED, { data: eq("$type") }]), [
+  it("collects the credential types any document names, including OVC claims", () => {
+    const ovcDoc = {
+      permission: [
+        {
+          action: "use",
+          [OVC_CONSTRAINT]: [{ [OVC_SUBJECT_TYPE]: "gx:ServiceOffering" }],
+          "ovc:constraint": [{ "ovc:credentialSubjectType": "$param" }],
+        },
+      ],
+    };
+    assert.deepEqual(GovernanceDocument.credentialTypes([AGREED, ovcDoc, { data: eq("$type") }]), [
       ENS,
       ISO,
       MEMBER,
+      "gx:ServiceOffering",
     ]);
   });
 
@@ -201,44 +248,68 @@ describe("GovernanceDocument", () => {
 });
 
 describe("Clauses on the canvas", () => {
+  const ovcClaim = {
+    [OVC_LEFT_OPERAND]: "$.credentialSubject.id",
+    [OVC_SUBJECT_TYPE]: MEMBER,
+    operator: "eq",
+    rightOperand: LAB,
+  };
   const clauses = {
     constraint: [
       { leftOperand: "count", operator: "lt", rightOperand: "10" },
       { leftOperand: "purpose", operator: "isAnyOf", rightOperand: ["a", "b"] },
     ],
-    prohibition: [{ action: "sell" }],
+    [OVC_CONSTRAINT]: [ovcClaim],
+    "https://example.org/pkg#custom": [{ "@value": "kept" }],
+    prohibition: [{ action: "sell", "https://example.org/pkg#ruleNote": "kept" }],
+    obligation: [{ action: `${ETH}publishModelCard` }],
   };
 
-  it("reads them back as pieces where the library has one", () => {
+  it("reads them back as pieces, OVC claims, commitments and preserved package members", () => {
     const tree = PolicyTreeOps.readClauses(clauses, LIBRARY);
     assert.deepEqual(
       tree.constraints.map((c) => c.type),
-      ["ref", "atomic"],
+      ["ref", "atomic", "claim"],
     );
-    assert.deepEqual(PolicyTreeOps.content(tree, "clauses"), {
+    const content = PolicyTreeOps.content(tree, "clauses");
+    assert.deepEqual(content, {
       permission: [
         {
+          "https://example.org/pkg#custom": [{ "@value": "kept" }],
           action: "use",
           constraint: [
             { "@ref": "max-transfers@1.0", with: { $count: 10 } },
             clauses.constraint[1],
           ],
+          [OVC_CONSTRAINT]: [ovcClaim],
         },
       ],
       prohibition: clauses.prohibition,
+      obligation: clauses.obligation,
     });
   });
 
-  it("stores only the clauses, not the permission that carried them", () => {
-    const { constraint, prohibition } = clauses;
+  it("stores obligations and package members, without the carrier permission", () => {
+    const { constraint, prohibition, obligation } = clauses;
     assert.deepEqual(
-      PolicyTreeOps.clausesOf({ permission: [{ action: "use", constraint }], prohibition }),
+      PolicyTreeOps.clausesOf({
+        permission: [
+          {
+            action: "use",
+            constraint,
+            [OVC_CONSTRAINT]: [ovcClaim],
+            "https://example.org/pkg#custom": [{ "@value": "kept" }],
+          },
+        ],
+        prohibition,
+        obligation,
+      }),
       clauses,
     );
     assert.deepEqual(PolicyTreeOps.clausesOf({ permission: [{ action: "use" }] }), {});
   });
 
-  it("needs a condition or a prohibition", () => {
+  it("needs a condition, a prohibition or a commitment", () => {
     assert.equal(PolicyTreeOps.problems(PolicyTreeOps.empty(), "clauses").length, 1);
   });
 });

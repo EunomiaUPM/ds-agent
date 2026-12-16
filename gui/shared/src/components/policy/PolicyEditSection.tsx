@@ -173,7 +173,7 @@ export const PolicyEditSection: React.FC<PolicyEditSectionProps> = ({
 
                 {/* Action selector */}
                 <PolicyTermSelect
-                  terms={vocabulary?.actionsFor("offer")}
+                  terms={vocabulary?.actionsFor(type === "permission" ? "offer" : "commitment")}
                   value={item.action}
                   onChange={(value: string) => onActionChange(type, i, value)}
                   placeholder="Select action"
@@ -194,7 +194,9 @@ export const PolicyEditSection: React.FC<PolicyEditSectionProps> = ({
                           Left Operand:
                         </p>
                         <PolicyTermSelect
-                          terms={vocabulary?.leftOperands}
+                          terms={vocabulary?.leftOperandsFor(
+                            type === "permission" ? "decided" : "commitment",
+                          )}
                           value={constraint.leftOperand}
                           onChange={(value: string) =>
                             onOperandChange(type, i, j, "leftOperand", value)

@@ -17,6 +17,7 @@ import { ControlPointChips } from "./ControlPointChips";
 import { PolicyBuilder } from "./builder/PolicyBuilder";
 import { PolicyTreeOps, type PolicyTree } from "./builder/policyTree";
 import { PolicyTemplateApi } from "shared/src/data/policyTemplateApi";
+import { usePolicyVocabulary } from "shared/src/data/policyVocabulary";
 import { usePolicyLibrary } from "shared/src/data/usePolicyLibrary";
 import type { ClauseRules, PolicyPart, PolicyPreviewDto } from "shared/src/data/orval/model";
 
@@ -29,7 +30,7 @@ const WORDS = {
   },
   clauses: {
     title: "Clauses",
-    help: "Every offer below carries these conditions and prohibitions besides its own.",
+    help: "Every offer below carries these conditions, prohibitions and commitments besides its own.",
     submit: "Save clauses",
   },
 } as const;
@@ -72,6 +73,7 @@ export function PolicyComposer({
   const [refused, setRefused] = useState<string | null>(null);
 
   const { templates, pending } = usePolicyLibrary(open);
+  const vocabulary = usePolicyVocabulary();
   useEffect(() => {
     setRefused(null);
     if (open && mode === "clauses" && !pending) {
@@ -80,7 +82,7 @@ export function PolicyComposer({
   }, [open, mode, pending, clauses, templates]);
 
   const parts = useMemo(() => PolicyTreeOps.parts(tree, mode), [tree, mode]);
-  const problem = PolicyTreeOps.problems(tree, mode)[0];
+  const problem = PolicyTreeOps.problems(tree, mode, vocabulary)[0];
 
   // The agent flattens the parts; ask again a moment after the last change.
   useEffect(() => {

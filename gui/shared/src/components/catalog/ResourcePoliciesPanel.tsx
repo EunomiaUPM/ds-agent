@@ -262,8 +262,8 @@ function ContractView({ kind, resourceId, title, policies, change, offerActions 
         </Heading>
         <p className="text-sm text-foreground-300">
           {catalog
-            ? "Conditions and prohibitions that every offer below carries, besides its own."
-            : "Conditions and prohibitions the catalogs above add to every offer here."}
+            ? "Conditions, prohibitions and commitments that every offer below carries, besides its own."
+            : "Conditions, prohibitions and commitments the catalogs above add to every offer here."}
         </p>
         {policies.clauses.length === 0 && <Nothing>No clauses.</Nothing>}
         {ownClauses && (

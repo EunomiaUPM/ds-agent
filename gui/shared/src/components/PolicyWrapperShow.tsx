@@ -22,7 +22,7 @@
  */
 
 import { Heading } from "@eunomia/ui";
-import PolicyComponent from "shared/src/components/PolicyComponent";
+import { OdrlRulesView } from "shared/src/components/policy/OdrlRulesView";
 import { Trash, Shield } from "lucide-react";
 import { Button } from "@eunomia/ui";
 import { useRouterState } from "@tanstack/react-router";
@@ -172,20 +172,7 @@ export const PolicyWrapperShow = ({
                   Permissions, Obligations, Prohibitions
                 </AccordionTrigger>
                 <AccordionContent className="p-0 m-2">
-                  <div className="flex flex-col gap-2 w-full">
-                    <PolicyComponent
-                      policyItem={odrlOffer?.permission || (policy as any).permission}
-                      variant="permission"
-                    />
-                    <PolicyComponent
-                      policyItem={odrlOffer?.obligation || (policy as any).obligation}
-                      variant="obligation"
-                    />
-                    <PolicyComponent
-                      policyItem={odrlOffer?.prohibition || (policy as any).prohibition}
-                      variant="prohibition"
-                    />
-                  </div>
+                  <OdrlRulesView policy={odrlOffer ?? policy} />
                 </AccordionContent>
               </AccordionItem>
             </Accordion>
@@ -199,19 +186,8 @@ export const PolicyWrapperShow = ({
                   Permissions, Obligations and Prohibitions
                 </Heading>
               </div>
-              <div className="flex flex-col w-full bg-transparent">
-                <PolicyComponent
-                  policyItem={odrlOffer?.permission || (policy as any).permission}
-                  variant="permission"
-                />
-                <PolicyComponent
-                  policyItem={odrlOffer?.obligation || (policy as any).obligation}
-                  variant="obligation"
-                />
-                <PolicyComponent
-                  policyItem={odrlOffer?.prohibition || (policy as any).prohibition}
-                  variant="prohibition"
-                />
+              <div className="p-3 bg-transparent">
+                <OdrlRulesView policy={odrlOffer ?? policy} />
               </div>
             </div>
           )}

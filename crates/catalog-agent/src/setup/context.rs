@@ -28,6 +28,7 @@ use common::db::{
 use common::flow::CheckpointExtensions;
 use events::EventSinkTrait;
 use policy_api::compiled::{CompiledCache, CompiledGovernance, PolicyCompiler};
+use policy_api::services::credentials::CredentialSource;
 use policy_api::services::decision::PolicyDecisionPointTrait;
 use policy_api::setup::FrozenExtensions;
 use ymir_module_loader::root_context::RootContext;
@@ -95,6 +96,8 @@ pub struct CatalogPolicy {
     /// Governance compiled, kept apart from contracts.
     pub governance: Arc<CompiledCache<CompiledGovernance>>,
     pub checkpoints: Arc<CheckpointExtensions>,
+    /// What a peer holds, for the governance that asks credentials.
+    pub credentials: CredentialSource,
 }
 
 impl CatalogPolicy {
@@ -105,6 +108,7 @@ impl CatalogPolicy {
             compiled: extensions.compiled.clone(),
             governance: Arc::new(CompiledCache::new(1024)),
             checkpoints: extensions.checkpoints.clone(),
+            credentials: extensions.credentials.clone(),
         }
     }
 }

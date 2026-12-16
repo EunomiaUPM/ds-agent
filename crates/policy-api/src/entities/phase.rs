@@ -53,12 +53,12 @@ impl PolicyPhase {
         }
     }
 
-    /// What governance may read here: who asks and their grant, never the offer.
+    /// What governance may read here: who asks and their credentials, never the offer.
     pub fn governance_provides(self) -> &'static [ContextPart] {
         use ContextPart::*;
         match self {
             Self::CatalogDiscovery => &[Clock, Peer, Credentials, Dataspace],
-            Self::ContractNegotiation => &[Clock, Peer, Grant, Credentials, Dataspace],
+            Self::ContractNegotiation => &[Clock, Peer, Credentials, Dataspace],
             _ => &[],
         }
     }
@@ -88,7 +88,7 @@ impl PolicyPhase {
             Self::CatalogDiscovery => &[Clock, Peer, Credentials, Dataspace],
             Self::ContractNegotiation => &[Clock, Peer, Grant, Offer, Credentials, Dataspace],
             Self::TransferStart => &[Clock, Peer, Grant, Agreement, Credentials, Dataspace],
-            Self::DataAccess => &[Clock, Peer, Agreement, Request, Usage],
+            Self::DataAccess => &[Clock, Peer, Agreement, Request, Usage, Credentials],
             Self::AgreementLifetime => &[Clock, Peer, Agreement],
         }
     }

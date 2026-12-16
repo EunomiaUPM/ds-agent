@@ -29,8 +29,8 @@ pub mod value;
 pub mod vocabulary;
 
 pub use context::{
-    AgreementContext, ContextPart, EvalContext, EvalContextBuilder, PeerContext, RequestContext,
-    UsageContext,
+    AgreementContext, ContextPart, EvalContext, EvalContextBuilder, HeldCredentials, PeerContext,
+    RequestContext, UsageContext,
 };
 pub use decision::{Decision, Effect, Reason};
 pub use family::{Capability, PolicyFamily};

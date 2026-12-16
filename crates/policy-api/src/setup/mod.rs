@@ -30,6 +30,7 @@ use ymir_core::errors::{Errors, Outcome};
 use crate::compiled::{CompiledCache, PolicyCompiler};
 use crate::entities::{ContextPart, Value, Vocabulary};
 use crate::extensions::{LeftOperandTrait, PolicyExtensions};
+use crate::services::credentials::{CredentialSource, PeerCredentialsTrait};
 use crate::services::decision::PolicyDecisionPointTrait;
 use crate::services::vocabulary::service::CoreVocabulary;
 use crate::services::vocabulary::VocabularySourceTrait;
@@ -46,6 +47,8 @@ pub struct FrozenExtensions {
     pub compiler: Arc<PolicyCompiler>,
     pub compiled: Arc<CompiledCache>,
     pub catalogue: Arc<Catalogue>,
+    /// Where checkpoints ask what a peer holds; empty until `with_credentials`.
+    pub credentials: CredentialSource,
 }
 
 impl FrozenExtensions {
@@ -98,8 +101,15 @@ impl FrozenExtensions {
             compiled: Arc::new(CompiledCache::new(COMPILED_CACHE_CAPACITY)),
             policy,
             catalogue: Arc::new(catalogue),
+            credentials: CredentialSource::default(),
         };
         Ok((frozen, more))
+    }
+
+    /// Every checkpoint asks `source` for the peer's credentials, so policies may read them.
+    pub fn with_credentials(mut self, source: Arc<dyn PeerCredentialsTrait>) -> Self {
+        self.credentials = CredentialSource::new(source);
+        self.knowing(ContextPart::Credentials)
     }
 
     /// Policies may read `part`: this connector fills it, such as credentials from a source.

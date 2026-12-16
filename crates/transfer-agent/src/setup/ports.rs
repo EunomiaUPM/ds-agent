@@ -20,23 +20,23 @@
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
-use common::config::services::TransferConfig;
 use common::config::services::traits::TransferConfigTrait;
+use common::config::services::TransferConfig;
 use common::config::types::traits::CacheConfigTrait;
-use common::facades::AuthPorts;
-use common::facades::agreement::AgreementFacadeTrait;
 use common::facades::agreement::notices::{
     AgreementNoticesTrait, NoAgreementNotices, RedisAgreementNotices,
 };
 use common::facades::agreement::remote::AgreementRemoteFacade;
+use common::facades::agreement::AgreementFacadeTrait;
 use common::facades::catalog::remote::CatalogRemoteFacade;
 use common::facades::catalog::{CatalogDistribution, CatalogFacadeTrait};
+use common::facades::AuthPorts;
 use connector::{
     ConnectorInstanceDto, ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade,
 };
 use dataplane::facade::DataPlaneLocalFacade;
 use dataplane::setup::{DataplaneModule, DataplanePorts, SharedKeystoreStores};
-use dataplane::{DEFAULT_SIGNAL_CHANNEL_CAPACITY, DataplaneSignalReceiver, DataplaneSignalSender};
+use dataplane::{DataplaneSignalReceiver, DataplaneSignalSender, DEFAULT_SIGNAL_CHANNEL_CAPACITY};
 use dataplane_api::entities::TransferProfile;
 use dataplane_api::extensions::DataPlanes;
 use dataplane_remote::dps::DpsControlPlane;
@@ -175,7 +175,13 @@ impl TransferPorts {
             extensions.compiled.clone(),
         ));
         let processes = SeaOrmDataFactory::new(root.db.clone()).transfer_process_repo();
-        let gated = DataAccessAgreements::new(processes, agreements.clone(), store, flows);
+        let gated = DataAccessAgreements::new(
+            processes,
+            agreements.clone(),
+            store,
+            flows,
+            extensions.credentials.clone(),
+        );
         (Arc::new(gated), extensions.pdp.clone())
     }
 

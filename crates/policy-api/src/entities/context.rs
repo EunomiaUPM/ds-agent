@@ -48,6 +48,15 @@ impl ContextPart {
     }
 }
 
+/// What is known of the credentials a participant holds.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub enum HeldCredentials {
+    /// The types verified for it that still hold; none held is an empty list.
+    Types(Vec<String>),
+    /// Their source failed: a term that reads them is unknown, which denies.
+    Unknown,
+}
+
 /// Who asks.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PeerContext {
@@ -96,7 +105,7 @@ pub struct EvalContext {
     until: Option<DateTime<Utc>>,
     peer: Option<PeerContext>,
     grant: Option<serde_json::Value>,
-    credentials: Option<Vec<String>>,
+    credentials: Option<HeldCredentials>,
     agreement: Option<AgreementContext>,
     request: Option<RequestContext>,
     usage: Option<UsageContext>,
@@ -135,9 +144,13 @@ impl EvalContext {
 
     /// The peer's verified credential types; none held is an empty list, not a missing part.
     pub fn credentials(&self) -> Outcome<&[String]> {
-        self.credentials
-            .as_deref()
-            .ok_or_else(|| Self::missing("credentials"))
+        match &self.credentials {
+            Some(HeldCredentials::Types(types)) => Ok(types),
+            Some(HeldCredentials::Unknown) => {
+                Err(Errors::crazy("the peer's credentials could not be asked"))
+            }
+            None => Err(Self::missing("credentials")),
+        }
     }
 
     pub fn agreement(&self) -> Outcome<&AgreementContext> {
@@ -169,7 +182,7 @@ impl EvalContext {
                 ContextPart::Request => ("request", serde_json::to_value(&self.request)),
                 ContextPart::Usage => ("usage", serde_json::to_value(self.usage)),
                 ContextPart::Credentials => {
-                    ("credentials", serde_json::to_value(&self.credentials))
+                    ("credentials", serde_json::to_value(self.credentials().ok()))
                 }
                 ContextPart::Dataspace => (
                     "dataspace",
@@ -223,8 +236,17 @@ impl EvalContextBuilder {
     }
 
     pub fn credentials(&mut self, types: Vec<String>) -> &mut Self {
-        self.cx.credentials = Some(types);
+        self.held(HeldCredentials::Types(types))
+    }
+
+    pub fn held(&mut self, credentials: HeldCredentials) -> &mut Self {
+        self.cx.credentials = Some(credentials);
         self
+    }
+
+    /// Who asks, once the subject said it.
+    pub fn peer_id(&self) -> Option<&str> {
+        self.cx.peer.as_ref().map(|p| p.id.as_str())
     }
 
     /// Whoever evaluates it, an agreement is exercised by its assignee: the peer from here on.

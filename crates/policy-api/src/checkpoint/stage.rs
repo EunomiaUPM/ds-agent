@@ -30,7 +30,8 @@ use ymir_core::errors::{Errors, Outcome};
 
 use crate::checkpoint::subject::PolicySubjectTrait;
 use crate::entities::codes::PolicyCodes;
-use crate::entities::{Capability, EvalContextBuilder, PolicyPhase};
+use crate::entities::{Capability, EvalContextBuilder, PolicyFamily, PolicyPhase};
+use crate::services::credentials::CredentialSource;
 use crate::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
 use crate::services::governance::GovernanceGateTrait;
 use crate::services::store::PolicyStoreTrait;
@@ -41,6 +42,7 @@ pub struct PolicyStage<F: FlowTrait> {
     /// Contracts; a flow that decides none (the catalog) has no store.
     store: Option<Arc<dyn PolicyStoreTrait>>,
     governance: Option<Arc<dyn GovernanceGateTrait>>,
+    credentials: CredentialSource,
     phases: HashMap<F::Key, (&'static str, PolicyPhase)>,
     /// How far a decision taken ahead of the use reaches: the longest an agreement holds.
     horizon: Option<TimeDelta>,
@@ -57,6 +59,7 @@ impl<F: FlowTrait> PolicyStage<F> {
             pdp,
             store: Some(store),
             governance: None,
+            credentials: CredentialSource::default(),
             phases: Self::phases(checkpoints)?,
             horizon: None,
         })
@@ -72,6 +75,7 @@ impl<F: FlowTrait> PolicyStage<F> {
             pdp,
             store: None,
             governance: Some(gate),
+            credentials: CredentialSource::default(),
             phases: Self::phases(checkpoints)?,
             horizon: None,
         })
@@ -102,6 +106,12 @@ impl<F: FlowTrait> PolicyStage<F> {
     /// Governance is asked before the contract wherever the phase has a capability.
     pub fn governed_by(mut self, gate: Arc<dyn GovernanceGateTrait>) -> Self {
         self.governance = Some(gate);
+        self
+    }
+
+    /// Contracts know the credentials of whoever asks, from `source`.
+    pub fn knowing_credentials(mut self, source: CredentialSource) -> Self {
+        self.credentials = source;
         self
     }
 
@@ -192,7 +202,9 @@ where
             return Ok(());
         };
         let Some(store) = &self.store else {
-            return Err(Self::unavailable(format!("no contract store for {target:?}")));
+            return Err(Self::unavailable(format!(
+                "no contract store for {target:?}"
+            )));
         };
         let policies = match store.policies(&target).await {
             Ok(policies) if !policies.is_empty() => policies,
@@ -214,8 +226,10 @@ where
             cx.until(now + horizon);
         }
         facts.context(&mut cx);
+        self.credentials.fill(&mut cx).await;
         let request = DecisionRequest {
             phase,
+            family: PolicyFamily::Contract,
             action: phase.action().to_string(),
             policies,
             context: cx.build(),
@@ -246,4 +260,3 @@ where
         Err(violations)
     }
 }
-

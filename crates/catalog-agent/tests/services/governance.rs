@@ -24,6 +24,7 @@ use catalog_agent::entities::governance::GovernancePolicy;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use common::facades::catalog::Capability;
 use common::test_utils::scopes::TestUsers;
+use policy_api::services::credentials::MockPeerCredentialsTrait;
 use serde_json::{json, Value};
 
 use crate::support::builders::{catalog, dataset, id, main_catalog, urn};
@@ -253,4 +254,89 @@ async fn prohibitions_and_contract_actions_are_refused() {
 
         assert_eq!(refused.info().status_code.as_u16(), 400, "{content}");
     }
+}
+
+/// Members discover it; only certified members negotiate it.
+fn by_credentials() -> Value {
+    let holds = |credential: &str| json!({"leftOperand": "eunomia:credentialType", "operator": "eq", "rightOperand": credential});
+    json!({"permission": [
+        {"action": "eunomia:discover", "constraint": [holds("gx:Member")]},
+        {"action": "eunomia:negotiate", "constraint": [holds("gx:Member"), holds("Iso27001")]}
+    ]})
+}
+
+/// Auth verified a membership for `did:web:member` and nothing for anyone else.
+fn one_member() -> MockPeerCredentialsTrait {
+    let mut source = MockPeerCredentialsTrait::new();
+    source.expect_credentials().returning(|peer| {
+        Ok(if peer == "did:web:member" {
+            vec!["gx:Member".to_string()]
+        } else {
+            Vec::new()
+        })
+    });
+    source
+}
+
+/// With a source, governance by credentials is stored and decides on what each peer holds.
+#[tokio::test]
+async fn credentials_decide_each_capability() {
+    let mut repo = MockGovernanceRepoTrait::new();
+    repo.expect_put()
+        .returning(|resource, content| Ok(policy(resource, content.clone())));
+    repo.expect_of_resources()
+        .returning(|ids| Ok(vec![policy(&ids[0], by_credentials())]));
+    repo.expect_all().returning(|| {
+        Ok(vec![policy(
+            &id(ResourceKind::Dataset, 3),
+            by_credentials(),
+        )])
+    });
+    let mut resources = seen_dataset();
+    resources.expect_get_main().returning(|_| Ok(None));
+    let ctx = TestContext::new()
+        .resource_repo(resources)
+        .governance_repo(repo)
+        .credentials(one_member())
+        .build();
+    let admin = ymir_core::types::oauth::UserInfo::system();
+    let dataset_urn = urn(ResourceKind::Dataset, 3);
+
+    let governance = ctx.governance();
+    governance
+        .put(&admin, &dataset_urn, &by_credentials())
+        .await
+        .unwrap();
+    let hidden_from_stranger = governance.hidden("did:web:stranger").await.unwrap();
+    let hidden_from_member = governance.hidden("did:web:member").await.unwrap();
+
+    assert!(hidden_from_stranger.contains(dataset_urn.as_str()));
+    assert!(hidden_from_member.is_empty());
+}
+
+/// The check of a member without the certificate grants seeing and says why not negotiating.
+#[tokio::test]
+async fn the_check_reads_the_credentials_of_the_peer() {
+    let mut resources = MockResourceRepoTrait::new();
+    resources
+        .expect_get_by_id()
+        .returning(|_, _| Ok(Some(catalog(1))));
+    resources.expect_get_main().returning(|_| Ok(None));
+    let mut repo = MockGovernanceRepoTrait::new();
+    repo.expect_of_resources()
+        .returning(|ids| Ok(vec![policy(&ids[0], by_credentials())]));
+    let ctx = TestContext::new()
+        .resource_repo(resources)
+        .governance_repo(repo)
+        .credentials(one_member())
+        .build();
+
+    let answer = ctx
+        .governance()
+        .peer_grants(&urn(ResourceKind::Catalog, 1), "did:web:member")
+        .await
+        .unwrap();
+
+    assert_eq!(answer.capabilities, vec![Capability::Discover]);
+    assert!(answer.reasons.iter().any(|r| r.contains("Iso27001")));
 }

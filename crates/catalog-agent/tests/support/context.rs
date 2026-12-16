@@ -54,6 +54,7 @@ use common::facades::AuthPorts;
 use common::test_utils::config_fixtures::catalog_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
+use policy_api::services::credentials::PeerCredentialsTrait;
 
 use crate::support::extensions::TestExtensions;
 
@@ -116,6 +117,7 @@ pub struct TestContext {
     projections: Option<Arc<dyn ProjectionServiceTrait>>,
     imports: Option<Arc<dyn CatalogImportServiceTrait>>,
     schemas: Option<Arc<dyn SchemaServiceTrait>>,
+    credentials: Option<Arc<dyn PeerCredentialsTrait>>,
 }
 
 impl TestContext {
@@ -143,7 +145,14 @@ impl TestContext {
             projections: None,
             imports: None,
             schemas: None,
+            credentials: None,
         }
+    }
+
+    /// Where governance asks what a peer holds; without it, credentials are refused.
+    pub fn credentials(mut self, source: impl PeerCredentialsTrait + 'static) -> Self {
+        self.credentials = Some(Arc::new(source));
+        self
     }
 
     pub fn resource_repo(mut self, repo: impl ResourceRepoTrait + 'static) -> Self {
@@ -282,13 +291,17 @@ impl TestContext {
                 .auth_registry
                 .unwrap_or_else(|| Arc::new(MockRegistryFacadeTrait::new())),
         });
+        let mut extensions = TestExtensions::frozen();
+        if let Some(source) = self.credentials {
+            extensions = extensions.with_credentials(source);
+        }
         let ctx = AppContext::with_units(
             catalog_config_fixture(),
             Arc::new(self.repos),
             self.cache,
             Arc::new(NoopEventSink),
             ports,
-            CatalogPolicy::of(&TestExtensions::frozen()),
+            CatalogPolicy::of(&extensions),
             Arc::new(StubTokenValidator),
             self.units,
         );

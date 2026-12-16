@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use common::extensions::{ExtensionContext, ExtensionsConfig};
 use dataplane::proxy::{DataAccessGate, GatedAgreement, MockTransferAgreementsTrait, UsageCounter};
-use policy_api::entities::AgreementContext;
+use policy_api::entities::{AgreementContext, ContextPart, HeldCredentials};
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy};
 use policy_api::setup::FrozenExtensions;
 use policy_engine::PolicyEngine;
@@ -38,7 +38,15 @@ pub fn frozen() -> FrozenExtensions {
 
 /// A gate over an agreement `c` signed, whose one permission holds under `constraints`.
 pub fn gate_over(constraints: Vec<OdrlConstraint>) -> (DataAccessGate, Arc<UsageCounter>) {
-    let ext = frozen();
+    gate_holding(constraints, None)
+}
+
+/// The same gate, when `c` holds `credentials`.
+pub fn gate_holding(
+    constraints: Vec<OdrlConstraint>,
+    credentials: Option<HeldCredentials>,
+) -> (DataAccessGate, Arc<UsageCounter>) {
+    let ext = frozen().knowing(ContextPart::Credentials);
     let policy = OdrlPolicy::agreement("urn:agreement:gold", "urn:dataset:1", "did:p", "did:c")
         .permit("odrl:use", constraints);
     let compiled = Arc::new(ext.compiler.compile(&policy).expect("compiles"));
@@ -54,6 +62,7 @@ pub fn gate_over(constraints: Vec<OdrlConstraint>) -> (DataAccessGate, Arc<Usage
                 valid_until: None,
             },
             policies: vec![compiled.clone()],
+            credentials: credentials.clone(),
         })
     });
     let usage = Arc::new(UsageCounter::in_memory());

@@ -123,7 +123,8 @@ impl DspContext {
             extensions.pdp.clone(),
             Arc::new(store),
             &extensions.checkpoints,
-        )?;
+        )?
+        .knowing_credentials(extensions.credentials.clone());
         let mut runner = FlowRunner::from_checkpoints(
             Arc::new(TransferDspFlow::new(app.clone())),
             app.units.clone(),

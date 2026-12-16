@@ -10,12 +10,12 @@ use chrono::{DateTime, TimeDelta, Utc};
 use dataplane::proxy::{
     Admission, DataAccessGate, GatedAgreement, MockTransferAgreementsTrait, UsageCounter,
 };
-use policy_api::entities::{AgreementContext, RequestContext};
+use policy_api::entities::{AgreementContext, HeldCredentials, RequestContext};
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy};
 use urn::Urn;
 use ymir_core::errors::Errors;
 
-use crate::support::gates::{frozen, gate_over};
+use crate::support::gates::{frozen, gate_holding, gate_over};
 
 fn tp() -> Urn {
     Urn::from_str("urn:transfer-process:gate-1").unwrap()
@@ -63,6 +63,7 @@ fn gate_until(
                 valid_until,
             },
             policies: vec![compiled.clone()],
+            credentials: None,
         })
     });
     let usage = Arc::new(UsageCounter::in_memory());
@@ -210,4 +211,26 @@ async fn a_count_with_an_alternative_is_no_hard_limit() {
     }
     let third = closed.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
     assert!(matches!(third, Admission::Denied(_)), "{third:?}");
+}
+
+/// An agreement that asks for a credential serves only while its assignee holds it.
+#[tokio::test]
+async fn a_credential_of_the_agreement_is_asked_at_each_access() {
+    let asks = || {
+        vec![OdrlConstraint::atomic(
+            "eunomia:credentialType",
+            "odrl:eq",
+            "Iso27001",
+        )]
+    };
+    for (held, served) in [
+        (Some(HeldCredentials::Types(vec!["Iso27001".into()])), true),
+        (Some(HeldCredentials::Types(Vec::new())), false),
+        (Some(HeldCredentials::Unknown), false),
+        (None, false),
+    ] {
+        let (gate, _) = gate_holding(asks(), held.clone());
+        let admission = gate.admit(DataAccessGate::HTTP_PULL, &tp(), get()).await;
+        assert_eq!(admission == Admission::Admitted(None), served, "{held:?}");
+    }
 }

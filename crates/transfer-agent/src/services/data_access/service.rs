@@ -23,6 +23,7 @@ use std::sync::Arc;
 use common::facades::agreement::{AgreementFacadeTrait, HeldAgreement};
 use dataplane::proxy::{GatedAgreement, TransferAgreementsTrait};
 use policy_api::entities::{AgreementContext, PolicyTarget, Value};
+use policy_api::services::credentials::CredentialSource;
 use policy_api::services::store::PolicyStoreTrait;
 use urn::Urn;
 use ymir_core::errors::{Errors, NotFoundExt, Outcome};
@@ -38,6 +39,7 @@ pub struct DataAccessAgreements {
     store: Arc<dyn PolicyStoreTrait>,
     /// Set when other control planes drive our data plane: their agreements are theirs.
     flows: Option<Arc<ExternalFlows>>,
+    credentials: CredentialSource,
 }
 
 impl DataAccessAgreements {
@@ -46,12 +48,14 @@ impl DataAccessAgreements {
         agreements: Arc<dyn AgreementFacadeTrait>,
         store: Arc<dyn PolicyStoreTrait>,
         flows: Option<Arc<ExternalFlows>>,
+        credentials: CredentialSource,
     ) -> Self {
         Self {
             processes,
             agreements,
             store,
             flows,
+            credentials,
         }
     }
 
@@ -63,7 +67,9 @@ impl DataAccessAgreements {
         let Some(flow) = flows.stored(id).await?.as_ref().and_then(ExternalFlow::of) else {
             return Ok(None);
         };
-        Ok(Some(flows.agreement(&flow).await?.1))
+        let (_, mut gated) = flows.agreement(&flow).await?;
+        gated.credentials = self.credentials.of(&gated.agreement.assignee).await;
+        Ok(Some(gated))
     }
 
     /// What a policy reads of an agreement the facade handed over, so one that holds.
@@ -106,8 +112,10 @@ impl TransferAgreementsTrait for DataAccessAgreements {
             .store
             .policies(&PolicyTarget::Agreement(agreement_id.to_string()))
             .await?;
+        let agreement = Self::context_of(&agreement);
         Ok(GatedAgreement {
-            agreement: Self::context_of(&agreement),
+            credentials: self.credentials.of(&agreement.assignee).await,
+            agreement,
             policies,
         })
     }

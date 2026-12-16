@@ -6,7 +6,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use policy_api::compiled::{CompiledPolicy, PolicyCompiler};
 use policy_api::entities::Vocabulary;
-use policy_api::entities::{AgreementContext, EvalContextBuilder, PolicyPhase};
+use policy_api::entities::{AgreementContext, EvalContextBuilder, PolicyFamily, PolicyPhase};
 use policy_api::extensions::PolicyExtensions;
 use policy_api::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, Vocab};
 use policy_api::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
@@ -56,6 +56,7 @@ impl Fixture {
         }
         let request = DecisionRequest {
             phase,
+            family: PolicyFamily::Contract,
             action: phase.action().to_string(),
             policies,
             context: cx.build(),
@@ -76,6 +77,7 @@ impl Fixture {
         cx.until(Self::at(until));
         let request = DecisionRequest {
             phase: PolicyPhase::ContractNegotiation,
+            family: PolicyFamily::Contract,
             action: PolicyPhase::ContractNegotiation.action().to_string(),
             policies,
             context: cx.build(),

@@ -25,7 +25,8 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use policy_api::compiled::CompiledPolicy;
 use policy_api::entities::{
-    AgreementContext, EvalContextBuilder, PolicyPhase, RequestContext, UsageContext,
+    AgreementContext, EvalContextBuilder, HeldCredentials, PolicyFamily, PolicyPhase,
+    RequestContext, UsageContext,
 };
 use policy_api::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
 use urn::Urn;
@@ -38,6 +39,8 @@ use crate::proxy::usage::UsageCounter;
 pub struct GatedAgreement {
     pub agreement: AgreementContext,
     pub policies: Vec<Arc<CompiledPolicy>>,
+    /// What its assignee held when it was loaded; none without a source of credentials.
+    pub credentials: Option<HeldCredentials>,
 }
 
 /// What the gate asks the control plane; transfer implements it.
@@ -67,7 +70,8 @@ pub struct DataAccessGate {
     agreements: Arc<dyn TransferAgreementsTrait>,
     pdp: Arc<dyn PolicyDecisionPointTrait>,
     usage: Arc<UsageCounter>,
-    /// Agreements by transfer; a short life bounds how long an ended agreement still serves.
+    /// Agreements by transfer; a short life bounds how long an ended agreement, or a credential
+    /// that no longer holds, still serves.
     l1: RwLock<HashMap<String, (Instant, GatedAgreement)>>,
 }
 
@@ -126,6 +130,9 @@ impl DataAccessGate {
 
         let mut cx = EvalContextBuilder::new(now);
         cx.agreement(gated.agreement.clone());
+        if let Some(held) = gated.credentials.clone() {
+            cx.held(held);
+        }
         if let Some(request) = request {
             cx.request(request);
         }
@@ -137,6 +144,7 @@ impl DataAccessGate {
             .pdp
             .decide(&DecisionRequest {
                 phase,
+                family: PolicyFamily::Contract,
                 action: phase.action().to_string(),
                 policies: gated.policies.clone(),
                 context: cx.build(),

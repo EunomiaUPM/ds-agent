@@ -25,6 +25,7 @@ mod support;
 mod bff_gateway;
 mod catalog;
 mod composed_policies;
+mod credentials;
 mod dataflows;
 mod dataplane_auth;
 mod events_and_keystore;

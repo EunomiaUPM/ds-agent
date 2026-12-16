@@ -29,3 +29,7 @@ policy-api = { path = "../policy-api", features = ["builder"] }
 [[test]]
 name = "services"
 path = "tests/services/main.rs"
+
+[[test]]
+name = "conformance"
+path = "tests/conformance/main.rs"

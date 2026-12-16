@@ -53,7 +53,7 @@ impl<'a> Evaluation<'a> {
 
     /// `None` if the policy permits the action, else why not.
     pub(crate) async fn policy(&mut self, policy: &CompiledPolicy) -> Option<Reason> {
-        let pending_allowed = self.request.phase.allows_pending();
+        let pending_allowed = self.request.allows_pending();
         self.failed.clear();
         let permitted = self
             .rules(policy.permissions())

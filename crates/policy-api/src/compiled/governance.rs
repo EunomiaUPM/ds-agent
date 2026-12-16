@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use crate::compiled::policy::CompiledPolicy;
-use crate::entities::{Capability, EvalContext, PolicyPhase};
+use crate::entities::{Capability, EvalContext, PolicyFamily, PolicyPhase};
 use crate::services::decision::DecisionRequest;
 
 #[derive(Debug, Clone)]
@@ -48,6 +48,7 @@ impl CompiledGovernance {
         };
         DecisionRequest {
             phase,
+            family: PolicyFamily::Governance,
             action: capability.key().to_string(),
             policies: chain.iter().map(|g| g.rules.clone()).collect(),
             context,

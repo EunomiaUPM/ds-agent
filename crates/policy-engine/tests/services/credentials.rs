@@ -47,12 +47,25 @@ impl Fixture {
     }
 
     async fn decide(&self, governance: Arc<CompiledGovernance>, held: &[&str]) -> Decision {
+        let mut cx = Self::peer();
+        cx.credentials(held.iter().map(|t| t.to_string()).collect());
+        self.decide_with(governance, cx).await
+    }
+
+    fn peer() -> EvalContextBuilder {
         let mut cx = EvalContextBuilder::new(chrono::Utc::now());
         cx.peer(PeerContext {
             id: "did:web:c".into(),
             dataspace: None,
         });
-        cx.credentials(held.iter().map(|t| t.to_string()).collect());
+        cx
+    }
+
+    async fn decide_with(
+        &self,
+        governance: Arc<CompiledGovernance>,
+        cx: EvalContextBuilder,
+    ) -> Decision {
         let request = CompiledGovernance::request(&[governance], Capability::Negotiate, cx.build());
         PolicyEngine::new(self.extensions.clone())
             .decide(&request)
@@ -122,4 +135,15 @@ async fn any_of_the_listed_credentials_is_enough() {
     let any = fx.negotiate(vec![holds_any(&[MEMBER, ISO])]);
     assert!(fx.decide(any.clone(), &[ISO]).await.is_permit());
     assert!(!fx.decide(any, &["gx:Other"]).await.is_permit());
+}
+
+/// Governance nobody filled the credentials for denies at negotiation: no later phase asks it.
+#[tokio::test]
+async fn governance_never_leaves_a_term_pending() {
+    let fx = Fixture::new();
+    let d = fx
+        .decide_with(fx.negotiate(vec![holds(MEMBER)]), Fixture::peer())
+        .await;
+    assert!(!d.is_permit());
+    assert_eq!(d.pending, ["eunomia:credentialType"]);
 }

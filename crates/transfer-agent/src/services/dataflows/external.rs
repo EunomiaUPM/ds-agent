@@ -20,9 +20,9 @@
 
 use std::sync::{Arc, OnceLock};
 
-use dataplane::DataplaneTransferServiceTrait;
 use dataplane::entities::dataplane_transfers::DataplaneTransferDto;
 use dataplane::proxy::GatedAgreement;
+use dataplane::DataplaneTransferServiceTrait;
 use dataplane_remote::dps::ControlPlaneTrait;
 use policy_api::compiled::PolicyCompiler;
 use policy_api::entities::{AgreementContext, Value};
@@ -112,6 +112,7 @@ impl ExternalFlows {
             GatedAgreement {
                 agreement,
                 policies,
+                credentials: None,
             },
         ))
     }

@@ -77,14 +77,14 @@ echo "Distribution ID: $DISTRIBUTION_ID"
   src="/screenshots/06c-dataset-detail.png"
   title="Dataset Detail — Policies, Distributions, Schema & Conformance"
   route="http://localhost:1200/admin/catalog/.../dataset/..."
-  caption="Clicking any dataset opens its full detail view with tabs for Details, Access policies, Distributions, Conformance (Catalog Doctor), and raw JSON-LD Metadata."
+  caption="Clicking any dataset opens its full detail view with tabs for Details, Policies, Distributions, Conformance (Catalog Doctor), and raw JSON-LD Metadata."
 />
 
 ---
 
 ## Step 2: Compose & Attach W3C ODRL Access Policies
 
-DS-Agent seeds a rich **Policy Library** from `static/policy_templates` (`use`, `spatial`, `research-30-days`, `purpose`, `participant-allowlist`, `no-redistribution`, `members-only`, `max-transfers`, `expires-at`, `expires-after`). You can attach a raw ODRL `Offer`, instantiate a single template, or **compose** multiple templates into one offer.
+DS-Agent seeds a rich **Policy Library** from `static/policy_templates` (`use`, `members-only`, `participant-allowlist`, `credential-type`, `credential-any-of`, `max-transfers`, `expires-at`, `expires-after`). You can attach a raw ODRL `Offer`, instantiate a single template, or **compose** multiple templates into one offer.
 
 <Callout type="info" title="An offer only promises what the agent can check">
   Offers are compiled when they are saved. One with a term this release cannot evaluate (`purpose`, `spatial`, `elapsedTime`, duties) is refused with `400` and the reason. These evaluate today: action `use` (what a negotiation and a transfer ask for); operands `dateTime`, `count` (uses already made, so `lt 10` allows ten), `eunomia:sinceAgreement`, `eunomia:httpMethod`, `eunomia:agreementActive` and `eunomia:participant` (who may negotiate, and later transfer: the agreement's assignee is the participant checked). Templates with other terms stay in the library but cannot be published as they are.
@@ -134,6 +134,35 @@ curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies/compose" \
 curl -s "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies/entity/$DATASET_ID" | jq
 ```
 
+### Offers and clauses for a whole catalog
+
+What is written on a catalog comes down to every dataset below it. A dataset takes it from its
+own catalog and from the main one:
+
+| Written on the catalog | Each dataset below publishes |
+|---|---|
+| an **offer** (`entityType: "Catalog"`) | one more offer, with an id of its own (`urn:uuid:…`) that it is negotiated by |
+| **clauses**: conditions and prohibitions | all its offers, own and inherited, with the clauses added to every permission |
+
+A dataset cannot take out what it inherits, and distributions carry no policies. A clause that
+would leave an offer below impossible to grant is refused with `400`, naming the offer.
+
+```bash
+# A base clause for everything the connector publishes
+curl -s -X PUT "$PROVIDER_URL/api/v1/catalog-agent/clauses/$MAIN_CATALOG_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"constraint": [{"leftOperand": "dateTime", "operator": "lteq", "rightOperand": "2035-12-31T23:59:59Z"}]}' | jq
+
+# What applies to the dataset and where it comes from; `effective` is what DSP publishes
+curl -s "$PROVIDER_URL/api/v1/catalog-agent/resource-policies/$DATASET_ID" | jq
+
+# The datasets a policy of the catalog reaches
+curl -s "$PROVIDER_URL/api/v1/catalog-agent/resource-policies/$MAIN_CATALOG_ID/dependents" | jq
+
+# Take the clause out
+curl -s -X DELETE "$PROVIDER_URL/api/v1/catalog-agent/clauses/$MAIN_CATALOG_ID"
+```
+
 ### Who may discover and negotiate the dataset: governance
 
 An offer is published and negotiated. A **governance** policy is internal: it grants
@@ -149,6 +178,11 @@ Governance only grants: it has permissions, never prohibitions, and an offer act
 and those of the catalogs it hangs from all grant it; with no policy anywhere the dataset is
 open (set `catalog.governance.default: closed` to start closed). It is checked at every step of
 a negotiation where you provide, so withdrawing a grant stops a negotiation already under way.
+
+Several rules for the same capability are **alternatives**, and one is enough; the constraints
+inside a rule must **all** hold. Conditions on a peer's credentials (`eunomia:credentialType`)
+are refused with `POLICY_OPERAND_UNAVAILABLE` while the agent has no source of verified
+credentials.
 
 ```bash
 curl -s -X PUT "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID" \
@@ -168,8 +202,11 @@ curl -s "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID/peers/$PEER" 
 curl -s -X DELETE "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID"
 ```
 
-In the Admin Console the dataset's **Governance** tab edits the same policy and checks what a
-participant holds; offering to a peer that may not negotiate is warned about before sending.
+In the Admin Console the **Policies** tab of a dataset or a catalog has both families. Offers and
+governance are composed on the same canvas, each policy is marked as its own or inherited from a
+catalog, *As published* shows the offers as consumers find them, and a change on a catalog first
+lists the datasets it affects. *Governance* also checks what a participant holds; offering to a
+peer that may not negotiate is warned about before sending.
 
 ### In the Admin Console (`/admin/my-catalog/policies`)
 

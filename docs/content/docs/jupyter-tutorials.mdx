@@ -73,7 +73,7 @@ DS-Agent ships a tutorial of **nine Jupyter notebooks** in `static/tutorial/` th
 | :--- | :--- | :--- |
 | 1 | **`01_onboarding.ipynb`** | Wallets and DIDs (`/api/v1/wallet/*`, `/.well-known/did.json`), a `DataSpaceParticipant` credential from the Authority (`/api/v1/vc-request/*`), Consumer and Provider connected both ways with tokens (`/api/v1/peer-connection/*`), and their DSP addresses. |
 | 2 | **`02_catalog.ipynb`** | The Provider's dataset with an `http+pull` and an `http+push` distribution (`/api/v1/catalog-agent/*`), checked by the doctor against DSP, DCAT 3 and DCAT-AP. |
-| 3 | **`03_offers.ipynb`** | ODRL offers from a policy template, composed from several, and written by hand; an offer with a term nothing can evaluate refused with `400`. |
+| 3 | **`03_offers.ipynb`** | ODRL offers from a policy template, composed from several, and written by hand; an offer with a term nothing can evaluate refused with `400`; an offer and a clause of the main catalog coming down to the dataset (`/resource-policies`). |
 | 4 | **`04_connectors.ipynb`** | A backend secret in the Keystore (`/api/v1/keystore/secrets`), a `BEARER_TOKEN` PULL connector that uses it and a `NO_AUTH` PUSH connector that subscribes to a backend (`/api/v1/connector/*`). |
 | 5 | **`05_discovery.ipynb`** | The Consumer reads the Provider's catalog and one dataset over DSP (`/dsp/current/catalog/rpc/*`), and the RPC pattern every later step follows. |
 | 6 | **`06_negotiation.ipynb`** | The negotiation state machine (`/dsp/current/negotiations/rpc/*`) walked four ways: haggling with counter-offers, straight agreement, Provider-initiated offer and termination; the records on both sides. |

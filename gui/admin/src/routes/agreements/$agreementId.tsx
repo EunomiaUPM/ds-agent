@@ -1,3 +1,4 @@
+import { PublicAgreementLink } from "shared/src/components/catalog/PublishedDocument";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import {
@@ -63,7 +64,12 @@ function RouteComponent() {
             Agreed <FormatDate date={agreement.createdAt} />
           </>
         }
-        actions={<AgreementActions agreement={agreement} />}
+        actions={
+          <>
+            <PublicAgreementLink agreement={agreement} />
+            <AgreementActions agreement={agreement} />
+          </>
+        }
       />
 
       <PageSection title="Summary">

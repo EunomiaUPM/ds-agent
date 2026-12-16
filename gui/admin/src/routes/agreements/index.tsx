@@ -1,3 +1,4 @@
+import { PublicAgreementLink } from "shared/src/components/catalog/PublishedDocument";
 import { firstPage, pageCache, preparePage } from "@eunomia/ui";
 import { getGetAgreementsQueryOptions } from "shared/src/data/orval/negotiations/negotiations";
 import { RecordFilters } from "shared/src/components/RecordFilters";
@@ -151,7 +152,12 @@ function RouteComponent() {
           },
           {
             header: "Agreement",
-            cell: (a) => <ProcessId open={() => open(a.id)} id={a.id} items={page?.items} />,
+            cell: (a) => (
+              <span className="flex min-w-0 items-center gap-1">
+                <ProcessId open={() => open(a.id)} id={a.id} items={page?.items} />
+                <PublicAgreementLink agreement={a} compact />
+              </span>
+            ),
           },
           {
             header: "Agreed",

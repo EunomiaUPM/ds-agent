@@ -1,3 +1,4 @@
+import { ResourceLink } from "shared/src/components/catalog/PublishedDocument";
 /*
  * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
  *
@@ -191,6 +192,9 @@ function DistributionConnectorPage() {
         }
         actions={
           <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {!distribution.draft && !datasetDraft && datasetData?.status === 200 && (
+              <ResourceLink href={ownSchema || datasetSchema} label="Open schema" />
+            )}
             <VisibilitySelect kind="distribution" id={distributionId} visibility={visibility} />
             <PublicationToggle
               kind="distribution"

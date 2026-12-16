@@ -1,3 +1,4 @@
+import { PublishedCatalogLink } from "shared/src/components/catalog/PublishedDocument";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { PageLayout } from "@eunomia/ui";
@@ -45,12 +46,15 @@ const CatalogPage = () => {
         description={catalog.description || undefined}
         actions={
           own && (
-            <Link to="/my-catalog/new">
-              <Button>
-                <Plus />
-                New dataset
-              </Button>
-            </Link>
+            <>
+              <PublishedCatalogLink id={catalog.id} />
+              <Link to="/my-catalog/new">
+                <Button>
+                  <Plus />
+                  New dataset
+                </Button>
+              </Link>
+            </>
           )
         }
       />

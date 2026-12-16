@@ -274,17 +274,19 @@ export const PolicyWrapperEdit = ({ policy, onChange }: PolicyWrapperEditProps) 
               onOperandChange={handleOperandChange}
             />
 
-            {/* Obligation Section */}
-            <PolicyEditSection
-              type="obligation"
-              items={editedPolicy.obligation || []}
-              onAdd={handleAddComponent}
-              onRemove={handleRemoveComponent}
-              onActionChange={handleActionChange}
-              onAddConstraint={handleAddConstraint}
-              onRemoveConstraint={handleRemoveConstraint}
-              onOperandChange={handleOperandChange}
-            />
+            {/* Obligations (duties) are not evaluated: shown only to remove those a policy brings */}
+            {(editedPolicy.obligation?.length ?? 0) > 0 && (
+              <PolicyEditSection
+                type="obligation"
+                items={editedPolicy.obligation || []}
+                onAdd={handleAddComponent}
+                onRemove={handleRemoveComponent}
+                onActionChange={handleActionChange}
+                onAddConstraint={handleAddConstraint}
+                onRemoveConstraint={handleRemoveConstraint}
+                onOperandChange={handleOperandChange}
+              />
+            )}
 
             {/* Prohibition Section */}
             <PolicyEditSection

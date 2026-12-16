@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { PolicyVocabulary } from "shared/src/data/policyVocabulary";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -136,20 +137,20 @@ function PublishPage() {
       setPolicyAction(`${ODRL}use`);
       setPolicyDescription("Use of the dataset");
       setConstraints([]);
-    } else if (preset === "non-commercial") {
+    } else if (preset === "thirty-days") {
       setPolicyAction(`${ODRL}use`);
-      setPolicyDescription("Use for research only");
+      setPolicyDescription("Use for 30 days after the agreement");
       setConstraints([
         {
           id: "c1",
-          leftOperand: `${ODRL}purpose`,
-          operator: `${ODRL}eq`,
-          rightOperand: "research",
+          leftOperand: PolicyVocabulary.iri("eunomia:sinceAgreement"),
+          operator: `${ODRL}lteq`,
+          rightOperand: "P30D",
         },
       ]);
     } else if (preset === "read-only") {
       setPolicyAction(`${ODRL}read`);
-      setPolicyDescription("Read without redistribution");
+      setPolicyDescription("Read the dataset");
       setConstraints([]);
     }
   };

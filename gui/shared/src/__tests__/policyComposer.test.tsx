@@ -162,19 +162,21 @@ describe("PolicyComposer tree, PolicyTemplateApi & PolicyBuilder", () => {
       { kind: "constraints", owner: rule.id },
       PolicyTreeOps.ref(sampleConstraintTpl),
     );
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const html = renderToStaticMarkup(
-      <PolicyBuilder
-        mode="offer"
-        tree={tree}
-        onChange={() => {}}
-        templates={[sampleConstraintTpl, samplePolicyTpl]}
-      />,
+      <QueryClientProvider client={qc}>
+        <PolicyBuilder
+          mode="offer"
+          tree={tree}
+          onChange={() => {}}
+          templates={[sampleConstraintTpl, samplePolicyTpl]}
+        />
+      </QueryClientProvider>,
     );
     assert.ok(html.includes("EU Member State"));
     assert.ok(html.includes("Base Read Policy"));
     assert.ok(html.includes("Permissions"));
 
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const composerHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <PolicyComposer open={false} onOpenChange={() => {}} onSubmit={() => {}} />

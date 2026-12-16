@@ -38,8 +38,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ControlPointChips } from "../ControlPointChips";
 import { ControlPointTrack } from "../ControlPointTrack";
 import { TemplateParameterFields } from "../TemplateParameterFields";
-import { leftOperands, odrlActions, operators } from "shared/src/odrl_actions";
-import { formatOperator } from "@eunomia/ui";
+import { PolicyVocabulary, usePolicyVocabulary } from "shared/src/data/policyVocabulary";
+import { PolicyTermSelect } from "../PolicyTermSelect";
 import { PolicyTemplateApi } from "shared/src/data/policyTemplateApi";
 import type { PolicyTemplateDto, PolicyTemplateKind } from "shared/src/data/orval/model";
 import {
@@ -598,6 +598,7 @@ PolicyBuilder.RuleItemCard = function RuleItemCard({
 PolicyBuilder.RuleCard = function RuleCard({ node, list }: { node: RuleNode; list: ListKey }) {
   const { tree, set } = useBuilder();
   const meta = LIST_META[list];
+  const vocabulary = usePolicyVocabulary();
   const drag = PolicyBuilder.useCardDrag(node, `${meta.one}: ${node.action || "…"}`);
   return (
     <div
@@ -609,23 +610,15 @@ PolicyBuilder.RuleCard = function RuleCard({ node, list }: { node: RuleNode; lis
         {drag.handle}
         <meta.Icon className={cn("h-4 w-4 shrink-0", meta.tone)} />
         <span className="text-sm font-medium">{meta.one}</span>
-        <Select
+        <PolicyTermSelect
+          terms={vocabulary?.actionsFor("offer")}
           value={node.action}
-          onValueChange={(action) =>
+          onChange={(action) =>
             set(PolicyTreeOps.update<RuleNode>(tree, node.id, (r) => ({ ...r, action })))
           }
-        >
-          <SelectTrigger className="h-7 w-40 text-xs">
-            <SelectValue placeholder="Action" />
-          </SelectTrigger>
-          <SelectContent>
-            {odrlActions.map((a) => (
-              <SelectItem key={a} value={a}>
-                {a}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          placeholder="Action"
+          className="h-7 w-40 text-xs"
+        />
         <span className="ml-auto">
           <PolicyBuilder.RemoveButton id={node.id} label="rule" />
         </span>
@@ -720,6 +713,10 @@ PolicyBuilder.AtomicCard = function AtomicCard({ node }: { node: AtomicNode }) {
     set(PolicyTreeOps.update<AtomicNode>(tree, node.id, (a) => ({ ...a, ...c })));
   const authoring = mode !== "offer";
   const asked = /^\$[A-Za-z][\w-]*$/.test(node.rightOperand);
+  const vocabulary = usePolicyVocabulary();
+  const measured = vocabulary?.leftOperand(node.leftOperand);
+  const operatorFits = (leftOperand: string) =>
+    !vocabulary || PolicyVocabulary.knows(vocabulary.operatorsFor(leftOperand), node.operator);
 
   return (
     <div
@@ -731,38 +728,34 @@ PolicyBuilder.AtomicCard = function AtomicCard({ node }: { node: AtomicNode }) {
       )}
     >
       {drag.handle}
-      <Input
-        list="policy-builder-operands"
-        containerClassName="w-40 shrink-0"
-        className="h-7 font-mono text-xs"
-        placeholder="leftOperand"
+      <PolicyTermSelect
+        terms={vocabulary?.leftOperands}
         value={node.leftOperand}
-        onChange={(e) => change({ leftOperand: e.target.value })}
+        onChange={(leftOperand) =>
+          change(operatorFits(leftOperand) ? { leftOperand } : { leftOperand, operator: "" })
+        }
+        placeholder="Condition on…"
+        className="h-7 w-44 shrink-0 font-mono text-xs"
       />
-      <datalist id="policy-builder-operands">
-        {leftOperands.map((o) => (
-          <option key={o} value={o} />
-        ))}
-      </datalist>
-      <Select value={node.operator} onValueChange={(operator) => change({ operator })}>
-        <SelectTrigger className="h-7 w-36 shrink-0 text-xs">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {operators.map((o) => (
-            <SelectItem key={o} value={o}>
-              {formatOperator(o)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <PolicyTermSelect
+        terms={vocabulary?.operatorsFor(node.leftOperand)}
+        value={node.operator}
+        onChange={(operator) => change({ operator })}
+        placeholder="Operator"
+        operator
+        className="h-7 w-36 shrink-0 text-xs"
+      />
       <Input
         containerClassName="min-w-0 flex-1"
         className={cn(
           "h-7 text-xs",
           asked && "border-brand-sky/40 bg-brand-sky/[0.04] font-mono text-brand-sky",
         )}
-        placeholder={authoring ? "value or $parameter" : "value"}
+        placeholder={
+          authoring
+            ? `${PolicyVocabulary.placeholder(measured?.kind)} or $parameter`
+            : PolicyVocabulary.placeholder(measured?.kind)
+        }
         value={node.rightOperand}
         onChange={(e) => change({ rightOperand: e.target.value })}
       />

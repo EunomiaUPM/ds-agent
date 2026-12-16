@@ -1,6 +1,6 @@
-// Governance of a catalog resource: which participants may discover it and which may negotiate.
+// Governance of a catalog resource: which participants may negotiate it and which only see it.
 
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Eye, Handshake, Search, Trash2 } from "lucide-react";
@@ -27,106 +27,17 @@ import {
 import type { CatalogGovernance } from "shared/src/data/orval/model";
 import { useParticipantDirectory } from "shared/src/data/useParticipantDirectory";
 import { FormField } from "shared/src/components/catalog/DcatFields";
+import {
+  GovernanceDocument,
+  type GovernanceForm,
+  type Grant,
+  type Grantee,
+} from "shared/src/data/governanceDocument";
 
-/** Who a capability is granted to. */
-type Grantee = "everyone" | "listed" | "nobody";
-
-interface Grant {
-  who: Grantee;
-  participants: string[];
-}
-
-interface GovernanceForm {
-  discover: Grant;
-  negotiate: Grant;
-}
-
-type Capability = keyof GovernanceForm;
-
-const CAPABILITIES: { key: Capability; action: string; label: string; help: string }[] = [
-  {
-    key: "discover",
-    action: "eunomia:discover",
-    label: "Discover",
-    help: "Sees the resource in the catalog. Anyone else gets a 404, as if it did not exist.",
-  },
-  {
-    key: "negotiate",
-    action: "eunomia:negotiate",
-    label: "Negotiate",
-    help: "May ask for an agreement over it. Negotiating includes discovering.",
-  },
-];
-
-/** The ODRL a governance form writes, and the form an ODRL document reads as, when it can. */
-class GovernanceDocument {
-  static readonly OPEN: GovernanceForm = {
-    discover: { who: "everyone", participants: [] },
-    negotiate: { who: "everyone", participants: [] },
-  };
-
-  static write(form: GovernanceForm): Record<string, unknown> {
-    const permission = CAPABILITIES.flatMap(({ key, action }) => {
-      const grant = form[key];
-      if (grant.who === "nobody") return [];
-      if (grant.who === "everyone") return [{ action }];
-      return [
-        {
-          action,
-          constraint: [
-            {
-              leftOperand: "eunomia:participant",
-              operator: "isAnyOf",
-              rightOperand: grant.participants.map((id) => ({ "@id": id })),
-            },
-          ],
-        },
-      ];
-    });
-    return { permission };
-  }
-
-  /** None when the document says more than this form can show; it is edited as JSON then. */
-  static read(content: unknown): GovernanceForm | null {
-    const doc = (content ?? {}) as Record<string, unknown>;
-    if (doc.prohibition) return null;
-    const rules = Array.isArray(doc.permission) ? doc.permission : [];
-    const form: GovernanceForm = {
-      discover: { who: "nobody", participants: [] },
-      negotiate: { who: "nobody", participants: [] },
-    };
-    for (const rule of rules as Record<string, unknown>[]) {
-      const key = CAPABILITIES.find((c) => GovernanceDocument.same(rule.action, c.action))?.key;
-      if (!key || form[key].who !== "nobody") return null;
-      const constraints = Array.isArray(rule.constraint) ? rule.constraint : [];
-      if (constraints.length === 0) {
-        form[key] = { who: "everyone", participants: [] };
-        continue;
-      }
-      const ids = GovernanceDocument.participants(constraints as Record<string, unknown>[]);
-      if (!ids) return null;
-      form[key] = { who: "listed", participants: ids };
-    }
-    // A negotiate grant also lets its holders discover; the form shows what was written.
-    return form;
-  }
-
-  private static same(action: unknown, key: string): boolean {
-    const name = key.split(":")[1];
-    return action === key || (typeof action === "string" && action.endsWith(`/${name}`));
-  }
-
-  private static participants(constraints: Record<string, unknown>[]): string[] | null {
-    if (constraints.length !== 1) return null;
-    const [c] = constraints;
-    if (!String(c.leftOperand ?? "").endsWith("participant")) return null;
-    const values = Array.isArray(c.rightOperand) ? c.rightOperand : [c.rightOperand];
-    const ids = values.map((v) =>
-      typeof v === "string" ? v : ((v as Record<string, unknown>)?.["@id"] as string | undefined),
-    );
-    return ids.every((id): id is string => !!id) ? ids : null;
-  }
-}
+const CAPABILITIES = [
+  { key: "discover", label: "See" },
+  { key: "negotiate", label: "Negotiate" },
+] as const;
 
 interface Props {
   /** The catalog, dataset or distribution governed. */
@@ -159,6 +70,11 @@ export function GovernancePanel({ resourceId, noun }: Props) {
     queryClient.invalidateQueries({ queryKey: getGetGovernancePolicyQueryKey(resourceId) });
 
   const save = async () => {
+    const empty = (g: Grant) => g.who === "listed" && g.participants.length === 0;
+    if (!asJson && (empty(form.negotiate) || empty(form.seeAlso))) {
+      toast.error("Add at least one participant, or choose another option.");
+      return;
+    }
     let content: Record<string, unknown>;
     try {
       content = asJson ? JSON.parse(json) : GovernanceDocument.write(form);
@@ -185,24 +101,31 @@ export function GovernancePanel({ resourceId, noun }: Props) {
     }
   };
 
-  const set = (key: Capability, grant: Partial<Grant>) =>
+  const set = (key: keyof GovernanceForm, grant: Partial<Grant>) =>
     setForm((f) => ({ ...f, [key]: { ...f[key], ...grant } }));
 
   return (
     <QueryPanel pending={isPending} failed={!stored && !missing} retry={refetch}>
       <div className="space-y-6">
-        <div className="rounded-lg border border-line p-4 text-sm text-foreground-300">
-          {stored ? (
-            <>
-              This {noun} has its own governance (version {stored.version}). A participant needs a
-              capability from it <em>and</em> from every catalog it hangs from.
-            </>
-          ) : (
-            <>
-              No governance of its own: the {noun} grants what the catalogs it hangs from grant.
-              With none anywhere, every participant may discover and negotiate.
-            </>
-          )}
+        <div className="space-y-2 rounded-lg border border-line p-4 text-sm text-foreground-300">
+          <p>
+            Governance is internal: it decides which participants see this {noun} and which may
+            negotiate it, and is never published. The terms of use are its offers, under{" "}
+            <em>Access policies</em>.
+          </p>
+          <p>
+            {stored ? (
+              <>
+                This {noun} has its own governance (version {stored.version}). A participant needs a
+                capability from it <em>and</em> from every catalog it hangs from.
+              </>
+            ) : (
+              <>
+                No governance of its own: the {noun} grants what the catalogs it hangs from grant.
+                With none anywhere, every participant may see and negotiate it.
+              </>
+            )}
+          </p>
         </div>
 
         <div className="flex justify-end">
@@ -223,16 +146,44 @@ export function GovernancePanel({ resourceId, noun }: Props) {
             />
           </FormField>
         ) : (
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            {CAPABILITIES.map(({ key, label, help }) => (
-              <CapabilityCard
-                key={key}
-                label={label}
-                help={help}
-                grant={form[key]}
-                onChange={(grant) => set(key, grant)}
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <GrantCard
+                icon={<Handshake className="h-4 w-4" />}
+                label="Who may negotiate"
+                help="They see the dataset and may ask for an agreement over it."
+                grant={form.negotiate}
+                choices={{ everyone: "Every participant", listed: "Only these", nobody: "Nobody" }}
+                onChange={(grant) => set("negotiate", grant)}
               />
-            ))}
+              {form.negotiate.who === "everyone" ? (
+                <div className="space-y-3 rounded-lg border border-dashed border-line p-4">
+                  <div className="flex items-center gap-2 font-medium">
+                    <Eye className="h-4 w-4" /> Who else may see it
+                  </div>
+                  <p className="text-sm text-foreground-300">
+                    Nobody else: every participant may negotiate, so every participant sees it.
+                  </p>
+                </div>
+              ) : (
+                <GrantCard
+                  icon={<Eye className="h-4 w-4" />}
+                  label="Who else may see it"
+                  help="They see it in the catalog, but a contract request from them is refused (403). To anyone else it does not exist (404)."
+                  grant={form.seeAlso}
+                  choices={{
+                    everyone: "Every other participant",
+                    listed: "Also these",
+                    nobody: "Nobody else",
+                  }}
+                  onChange={(grant) => set("seeAlso", grant)}
+                />
+              )}
+            </div>
+            <p className="text-sm">
+              <span className="text-foreground-300">Result: </span>
+              {GovernanceDocument.summary(form)}
+            </p>
           </div>
         )}
 
@@ -254,22 +205,24 @@ export function GovernancePanel({ resourceId, noun }: Props) {
 }
 
 interface CardProps {
+  icon: React.ReactNode;
   label: string;
   help: string;
   grant: Grant;
+  choices: Record<Grantee, string>;
   onChange: (grant: Partial<Grant>) => void;
 }
 
-function CapabilityCard({ label, help, grant, onChange }: CardProps) {
+function GrantCard({ icon, label, help, grant, choices, onChange }: CardProps) {
   const { byId } = useParticipantDirectory();
   const options = [...byId.values()].map((p) => ({
     value: p.participant_id,
-    label: p.participant_id,
+    label: p.participant_nick ? `${p.participant_nick} (${p.participant_id})` : p.participant_id,
   }));
   return (
     <div className="space-y-3 rounded-lg border border-line p-4">
       <div className="flex items-center gap-2 font-medium">
-        {label === "Discover" ? <Eye className="h-4 w-4" /> : <Handshake className="h-4 w-4" />}
+        {icon}
         {label}
       </div>
       <p className="text-sm text-foreground-300">{help}</p>
@@ -278,9 +231,11 @@ function CapabilityCard({ label, help, grant, onChange }: CardProps) {
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="everyone">Every participant</SelectItem>
-          <SelectItem value="listed">Only these participants</SelectItem>
-          <SelectItem value="nobody">Nobody</SelectItem>
+          {(Object.keys(choices) as Grantee[]).map((who) => (
+            <SelectItem key={who} value={who}>
+              {choices[who]}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
       {grant.who === "listed" && (
@@ -303,7 +258,7 @@ function GrantsCheck({ resourceId }: { resourceId: string }) {
   const { byId } = useParticipantDirectory();
   const options = [...byId.values()].map((p) => ({
     value: p.participant_id,
-    label: p.participant_id,
+    label: p.participant_nick ? `${p.participant_nick} (${p.participant_id})` : p.participant_id,
   }));
 
   const check = async () => {

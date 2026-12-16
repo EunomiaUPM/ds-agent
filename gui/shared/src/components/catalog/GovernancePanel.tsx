@@ -1,22 +1,10 @@
-// Governance of a catalog resource: which participants may negotiate it and which only see it.
+// Governance of a catalog resource: who sees it and who may negotiate it, by credentials or DID.
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Eye, Handshake, Search, Trash2 } from "lucide-react";
-import {
-  Badge,
-  Button,
-  encodePathId,
-  QueryPanel,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  TagInput,
-  Textarea,
-} from "@eunomia/ui";
+import { Eye, Handshake, Info, Plus, Search, Trash2, X } from "lucide-react";
+import { Badge, Button, encodePathId, QueryPanel, TagInput, Textarea } from "@eunomia/ui";
 import {
   getGetGovernancePolicyQueryKey,
   getGovernanceGrants,
@@ -24,20 +12,35 @@ import {
   useGetGovernancePolicy,
   usePutGovernancePolicy,
 } from "shared/src/data/orval/governance/governance";
-import type { CatalogGovernance } from "shared/src/data/orval/model";
+import type { CatalogGovernance, GovernancePolicy } from "shared/src/data/orval/model";
+import { reasonsOf } from "shared/src/data/orval-mutator";
 import { useParticipantDirectory } from "shared/src/data/useParticipantDirectory";
 import { FormField } from "shared/src/components/catalog/DcatFields";
 import {
   GovernanceDocument,
+  type Alternative,
   type GovernanceForm,
-  type Grant,
-  type Grantee,
 } from "shared/src/data/governanceDocument";
 
 const CAPABILITIES = [
   { key: "discover", label: "See" },
   { key: "negotiate", label: "Negotiate" },
 ] as const;
+
+/** What each kind of alternative starts as, and the button that adds it. */
+const KINDS: { label: string; title: string; empty: Alternative }[] = [
+  {
+    label: "Credentials",
+    title: "Holders of credentials",
+    empty: { kind: "credentials", all: [], any: [] },
+  },
+  {
+    label: "Participants",
+    title: "These participants",
+    empty: { kind: "participants", participants: [] },
+  },
+  { label: "Everyone", title: "Every participant", empty: { kind: "everyone" } },
+];
 
 interface Props {
   /** The catalog, dataset or distribution governed. */
@@ -49,7 +52,12 @@ interface Props {
 export function GovernancePanel({ resourceId, noun }: Props) {
   const queryClient = useQueryClient();
   const { data, isPending, refetch } = useGetGovernancePolicy(resourceId);
-  const put = usePutGovernancePolicy();
+  /** Why the agent refused the last save, each reason led by its policy code. */
+  const [refused, setRefused] = useState<string[]>([]);
+  // Reported in the panel, so the global toast stays quiet.
+  const put = usePutGovernancePolicy({
+    mutation: { onError: (error) => setRefused(reasonsOf(error)) },
+  });
   const remove = useDeleteGovernancePolicy();
   const stored = data?.status === 200 ? data.data : undefined;
   const missing = data?.status === 404;
@@ -64,17 +72,18 @@ export function GovernancePanel({ resourceId, noun }: Props) {
     setForm(next);
     setJson(JSON.stringify(stored?.content ?? GovernanceDocument.write(next), null, 2));
     setAsJson(!!stored && !read);
+    setRefused([]);
   }, [stored, read]);
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: getGetGovernancePolicyQueryKey(resourceId) });
 
   const save = async () => {
-    const empty = (g: Grant) => g.who === "listed" && g.participants.length === 0;
-    if (!asJson && (empty(form.negotiate) || empty(form.seeAlso))) {
-      toast.error("Add at least one participant, or choose another option.");
+    if (!asJson && [...form.see, ...form.negotiate].some(GovernanceDocument.incomplete)) {
+      toast.error("An alternative names nothing yet: add its values with Enter, or remove it.");
       return;
     }
+    setRefused([]);
     let content: Record<string, unknown>;
     try {
       content = asJson ? JSON.parse(json) : GovernanceDocument.write(form);
@@ -86,8 +95,8 @@ export function GovernancePanel({ resourceId, noun }: Props) {
       await put.mutateAsync({ id: resourceId, data: content });
       toast.success(`Governance of the ${noun} saved.`);
       await refresh();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+    } catch {
+      // Shown by the mutation's onError.
     }
   };
 
@@ -101,8 +110,37 @@ export function GovernancePanel({ resourceId, noun }: Props) {
     }
   };
 
-  const set = (key: keyof GovernanceForm, grant: Partial<Grant>) =>
-    setForm((f) => ({ ...f, [key]: { ...f[key], ...grant } }));
+  /** Credential types named in this form and in the governance already loaded in this session. */
+  const credentialTypes = useMemo(() => {
+    const loaded = queryClient
+      .getQueriesData<{ status: number; data: GovernancePolicy }>({
+        predicate: ({ queryKey }) => String(queryKey[0]).includes("/governance/"),
+      })
+      .map(([, res]) => (res?.status === 200 ? GovernanceDocument.read(res.data.content) : null))
+      .flatMap((other) => (other ? GovernanceDocument.credentials(other) : []));
+    return [...new Set([...GovernanceDocument.credentials(form), ...loaded])].sort();
+  }, [queryClient, form]);
+
+  const switchMode = () => {
+    if (!asJson) {
+      setJson(JSON.stringify(GovernanceDocument.write(form), null, 2));
+      setAsJson(true);
+      return;
+    }
+    try {
+      const next = GovernanceDocument.read(JSON.parse(json));
+      if (!next) {
+        toast.error("This policy says more than the form can show: keep editing it as JSON.");
+        return;
+      }
+      setForm(next);
+      setAsJson(false);
+    } catch {
+      toast.error("The JSON does not parse.");
+    }
+  };
+
+  const openToAll = form.negotiate.some((a) => a.kind === "everyone");
 
   return (
     <QueryPanel pending={isPending} failed={!stored && !missing} retry={refetch}>
@@ -129,7 +167,7 @@ export function GovernancePanel({ resourceId, noun }: Props) {
         </div>
 
         <div className="flex justify-end">
-          <Button size="sm" variant="ghost" onClick={() => setAsJson((v) => !v)}>
+          <Button size="sm" variant="ghost" onClick={switchMode}>
             {asJson ? "Edit as form" : "Edit as JSON"}
           </Button>
         </div>
@@ -147,43 +185,52 @@ export function GovernancePanel({ resourceId, noun }: Props) {
           </FormField>
         ) : (
           <div className="space-y-4">
+            <p className="flex items-start gap-2 text-sm text-foreground-300">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              Meeting one alternative is enough. Whoever may negotiate also sees the {noun}, so
+              there is no need to repeat them under See.
+            </p>
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <GrantCard
-                icon={<Handshake className="h-4 w-4" />}
-                label="Who may negotiate"
-                help="They see the dataset and may ask for an agreement over it."
-                grant={form.negotiate}
-                choices={{ everyone: "Every participant", listed: "Only these", nobody: "Nobody" }}
-                onChange={(grant) => set("negotiate", grant)}
+              <Section
+                icon={<Eye className="h-4 w-4" />}
+                label="See"
+                help="They find it in the catalog. To anyone else it does not exist (404)."
+                alternatives={form.see}
+                nobody={
+                  openToAll
+                    ? "Every participant may negotiate it, so every participant sees it."
+                    : "Nobody else: only those who may negotiate it see it."
+                }
+                credentialTypes={credentialTypes}
+                onChange={(see) => setForm((f) => ({ ...f, see }))}
               />
-              {form.negotiate.who === "everyone" ? (
-                <div className="space-y-3 rounded-lg border border-dashed border-line p-4">
-                  <div className="flex items-center gap-2 font-medium">
-                    <Eye className="h-4 w-4" /> Who else may see it
-                  </div>
-                  <p className="text-sm text-foreground-300">
-                    Nobody else: every participant may negotiate, so every participant sees it.
-                  </p>
-                </div>
-              ) : (
-                <GrantCard
-                  icon={<Eye className="h-4 w-4" />}
-                  label="Who else may see it"
-                  help="They see it in the catalog, but a contract request from them is refused (403). To anyone else it does not exist (404)."
-                  grant={form.seeAlso}
-                  choices={{
-                    everyone: "Every other participant",
-                    listed: "Also these",
-                    nobody: "Nobody else",
-                  }}
-                  onChange={(grant) => set("seeAlso", grant)}
-                />
-              )}
+              <Section
+                icon={<Handshake className="h-4 w-4" />}
+                label="Negotiate"
+                help="They may ask for an agreement over it. Those who only see it are refused (403)."
+                alternatives={form.negotiate}
+                nobody="Nobody may negotiate it."
+                credentialTypes={credentialTypes}
+                onChange={(negotiate) => setForm((f) => ({ ...f, negotiate }))}
+              />
             </div>
             <p className="text-sm">
               <span className="text-foreground-300">Result: </span>
               {GovernanceDocument.summary(form)}
             </p>
+          </div>
+        )}
+
+        {refused.length > 0 && (
+          <div role="alert" className="space-y-1 rounded-lg border border-danger-500 p-4 text-sm">
+            <p className="font-medium text-danger-700 dark:text-danger-300">
+              The agent did not save it
+            </p>
+            <ul className="list-disc pl-5">
+              {refused.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -198,51 +245,115 @@ export function GovernancePanel({ resourceId, noun }: Props) {
           </Button>
         </div>
 
-        <GrantsCheck resourceId={resourceId} />
+        <GrantsCheck key={stored?.version ?? 0} resourceId={resourceId} />
       </div>
     </QueryPanel>
   );
 }
 
-interface CardProps {
+interface SectionProps {
   icon: React.ReactNode;
   label: string;
   help: string;
-  grant: Grant;
-  choices: Record<Grantee, string>;
-  onChange: (grant: Partial<Grant>) => void;
+  alternatives: Alternative[];
+  /** What it means to have no alternatives. */
+  nobody: string;
+  credentialTypes: string[];
+  onChange: (alternatives: Alternative[]) => void;
 }
 
-function GrantCard({ icon, label, help, grant, choices, onChange }: CardProps) {
-  const { byId } = useParticipantDirectory();
-  const options = [...byId.values()].map((p) => ({
-    value: p.participant_id,
-    label: p.participant_nick ? `${p.participant_nick} (${p.participant_id})` : p.participant_id,
-  }));
+/** Who a capability is granted to: a list of alternatives, each of them enough. */
+function Section({
+  icon,
+  label,
+  help,
+  alternatives,
+  nobody,
+  credentialTypes,
+  onChange,
+}: SectionProps) {
   return (
-    <div className="space-y-3 rounded-lg border border-line p-4">
+    <section aria-label={label} className="space-y-3 rounded-lg border border-line p-4">
       <div className="flex items-center gap-2 font-medium">
         {icon}
         {label}
       </div>
       <p className="text-sm text-foreground-300">{help}</p>
-      <Select value={grant.who} onValueChange={(who) => onChange({ who: who as Grantee })}>
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {(Object.keys(choices) as Grantee[]).map((who) => (
-            <SelectItem key={who} value={who}>
-              {choices[who]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {grant.who === "listed" && (
+      {alternatives.length === 0 && (
+        <p className="rounded-md border border-dashed border-line p-3 text-sm">{nobody}</p>
+      )}
+      {alternatives.map((alternative, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && <p className="text-center text-xs uppercase text-foreground-300">or</p>}
+          <AlternativeCard
+            alternative={alternative}
+            credentialTypes={credentialTypes}
+            onChange={(next) => onChange(alternatives.map((a, j) => (j === i ? next : a)))}
+            onRemove={() => onChange(alternatives.filter((_, j) => j !== i))}
+          />
+        </React.Fragment>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        {KINDS.map(({ label: kind, empty }) => (
+          <Button
+            key={kind}
+            size="sm"
+            variant="outline"
+            disabled={empty.kind === "everyone" && alternatives.some((a) => a.kind === "everyone")}
+            onClick={() => onChange([...alternatives, empty])}
+          >
+            <Plus /> {kind}
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+interface AlternativeProps {
+  alternative: Alternative;
+  credentialTypes: string[];
+  onChange: (alternative: Alternative) => void;
+  onRemove: () => void;
+}
+
+function AlternativeCard({ alternative, credentialTypes, onChange, onRemove }: AlternativeProps) {
+  const participants = useParticipantOptions();
+  const types = credentialTypes.map((type) => ({ value: type, label: type }));
+  const title = KINDS.find((k) => k.empty.kind === alternative.kind)?.title;
+  return (
+    <div className="space-y-3 rounded-md border border-line p-3">
+      <div className="flex items-center justify-between text-sm font-medium">
+        {title}
+        <Button size="icon" variant="ghost" aria-label={`Remove: ${title}`} onClick={onRemove}>
+          <X />
+        </Button>
+      </div>
+      {alternative.kind === "credentials" && (
+        <>
+          <FormField label="All of these" hint="Types of verified credentials, one per chip.">
+            <TagInput
+              value={alternative.all}
+              onChange={(all) => onChange({ ...alternative, all })}
+              options={types}
+              placeholder="gx:LegalParticipant"
+            />
+          </FormField>
+          <FormField label="And any of these" hint="Optional: one of them is enough.">
+            <TagInput
+              value={alternative.any}
+              onChange={(any) => onChange({ ...alternative, any })}
+              options={types}
+              placeholder="eunomia:Iso27001"
+            />
+          </FormField>
+        </>
+      )}
+      {alternative.kind === "participants" && (
         <TagInput
-          value={grant.participants}
-          onChange={(participants) => onChange({ participants })}
-          options={options}
+          value={alternative.participants}
+          onChange={(ids) => onChange({ ...alternative, participants: ids })}
+          options={participants}
           placeholder="did:web:…"
         />
       )}
@@ -250,16 +361,21 @@ function GrantCard({ icon, label, help, grant, choices, onChange }: CardProps) {
   );
 }
 
+/** The participants this agent knows, to pick by nickname. */
+function useParticipantOptions() {
+  const { byId } = useParticipantDirectory();
+  return [...byId.values()].map((p) => ({
+    value: p.participant_id,
+    label: p.participant_nick ?? p.participant_id,
+  }));
+}
+
 /** What governance grants one participant, with the reasons for what it does not. */
 function GrantsCheck({ resourceId }: { resourceId: string }) {
   const [peer, setPeer] = useState<string[]>([]);
   const [result, setResult] = useState<CatalogGovernance | null>(null);
   const [busy, setBusy] = useState(false);
-  const { byId } = useParticipantDirectory();
-  const options = [...byId.values()].map((p) => ({
-    value: p.participant_id,
-    label: p.participant_nick ? `${p.participant_nick} (${p.participant_id})` : p.participant_id,
-  }));
+  const options = useParticipantOptions();
 
   const check = async () => {
     const id = peer[0];

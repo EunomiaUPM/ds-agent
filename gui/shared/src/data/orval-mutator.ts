@@ -37,6 +37,16 @@ function reasonOf(data: unknown): string | undefined {
   return reason;
 }
 
+/** Every reason of a refused action, once each; its message when it lists none. */
+export function reasonsOf(error: unknown): string[] {
+  const body = (error instanceof HttpError ? error.data : {}) as {
+    reasons?: { message?: string }[];
+  };
+  const messages = (body?.reasons ?? []).flatMap((r) => (r.message ? [r.message] : []));
+  if (messages.length > 0) return [...new Set(messages)];
+  return [error instanceof Error ? error.message : String(error)];
+}
+
 /** The client that answers errors too, for callers that read the failure themselves. */
 export const customInstanceRaw = answering;
 

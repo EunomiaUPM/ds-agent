@@ -120,6 +120,19 @@ impl PolicyCodes {
         }
     }
 
+    /// `found` with the name of its code leading each message, so a reader of reasons sees it.
+    pub fn named(found: Violations) -> Violations {
+        let mut named = Violations::new();
+        for violation in found.iter() {
+            let mut violation = violation.clone();
+            if let Some(name) = Self::name(violation.code) {
+                violation.message = format!("{name}: {}", violation.message).into();
+            }
+            named.push(violation);
+        }
+        named
+    }
+
     pub fn name(code: ViolationCode) -> Option<&'static str> {
         Self::NAMES
             .iter()

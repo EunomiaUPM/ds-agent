@@ -81,6 +81,10 @@ impl PolicyCompiler {
 
     /// A contract (offer or agreement) compiled, or every violation found.
     pub fn compile(&self, policy: &OdrlPolicy) -> Result<CompiledPolicy, Violations> {
+        self.read_contract(policy).map_err(PolicyCodes::named)
+    }
+
+    fn read_contract(&self, policy: &OdrlPolicy) -> Result<CompiledPolicy, Violations> {
         let mut found = Violations::new();
         if let Some(why) = Coherence::too_large(policy) {
             found.push(Violation::new("policy", PolicyCodes::POLICY_TOO_LARGE, why));
@@ -213,6 +217,15 @@ impl PolicyCompiler {
     /// The governance of `resource`: it only grants capabilities, so a prohibition or a contract
     /// action is refused, and its constraints may read only what governance knows.
     pub fn governance(
+        &self,
+        resource: &str,
+        policy: &OdrlPolicy,
+    ) -> Result<CompiledGovernance, Violations> {
+        self.read_governance(resource, policy)
+            .map_err(PolicyCodes::named)
+    }
+
+    fn read_governance(
         &self,
         resource: &str,
         policy: &OdrlPolicy,

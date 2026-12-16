@@ -35,17 +35,15 @@ adopted:
 terms:
   - id: discover
     kind: action
-    included_in: odrl:use
+    included_in: eunomia:negotiate
     label: { en: Discover }
-    definition: { en: See the resource in a catalog. }
+    definition: { en: "Governance capability: see the resource in a catalog." }
   - id: negotiate
     kind: action
-    included_in: odrl:use
     label: { en: Negotiate }
-    definition: { en: Ask for an agreement over the resource. }
+    definition: { en: "Governance capability: ask for an agreement over the resource; includes discover." }
   - id: federate
     kind: action
-    included_in: odrl:use
     label: { en: Federate }
     definition: { en: List the resource in a federated catalog. }
   - id: refederate

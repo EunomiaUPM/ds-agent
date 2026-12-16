@@ -197,20 +197,43 @@ impl Piece {
         Ok((filled, quote!({ "kind": #kind, "needs": #list })))
     }
 
-    /// `included_in = "odrl:use"` fills `included_in()`.
+    /// `included_in = "odrl:use"` fills `included_in()`; `family = "governance"` marks a
+    /// capability, any other action is a contract one.
     fn action(args: &mut Args) -> syn::Result<(Vec<ImplItem>, TokenStream)> {
         let parent = match args.take("included_in") {
             Some(expr) => Some(Args::string(&expr)?),
             None => None,
         };
+        let family = match args.take("family") {
+            Some(expr) => Args::string(&expr)?.value(),
+            None => "contract".to_string(),
+        };
+        let variant = match family.as_str() {
+            "governance" => quote!(Governance),
+            "contract" => quote!(Contract),
+            other => {
+                return Err(syn::Error::new(
+                    proc_macro2::Span::call_site(),
+                    format!("family is governance or contract, not {other}"),
+                ))
+            }
+        };
         let (value, detail) = match &parent {
             Some(p) => (quote!(::core::option::Option::Some(#p)), quote!(#p)),
             None => (quote!(::core::option::Option::None), quote!(null)),
         };
-        let method: ImplItem = parse_quote! {
+        let included: ImplItem = parse_quote! {
             fn included_in(&self) -> ::core::option::Option<&'static str> { #value }
         };
-        Ok((vec![method], quote!({ "includedIn": #detail })))
+        let kind: ImplItem = parse_quote! {
+            fn family(&self) -> ::policy_api::entities::PolicyFamily {
+                ::policy_api::entities::PolicyFamily::#variant
+            }
+        };
+        Ok((
+            vec![included, kind],
+            quote!({ "includedIn": #detail, "family": #family }),
+        ))
     }
 
     fn expand(self) -> TokenStream {

@@ -9,9 +9,9 @@ use common::extensions::{
     ExtensionContext, ExtensionsConfig, FindingCode, GrpcExtensionConfig, Modality, Origin,
 };
 use policy_api::entities::codes::PolicyCodes;
-use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyPhase};
+use policy_api::compiled::CompiledGovernance;
+use policy_api::entities::{Capability, EvalContextBuilder, PeerContext};
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
-use policy_api::services::decision::DecisionRequest;
 use policy_api::setup::FrozenExtensions;
 use policy_engine::remote::grpc::proto::measure_reply::Result as Reply;
 use policy_engine::remote::grpc::proto::policy_extension_server::{
@@ -126,19 +126,17 @@ fn must_have_paid() -> OdrlPolicy {
 }
 
 async fn discovers(frozen: &FrozenExtensions, peer: &str) -> bool {
-    let compiled = Arc::new(frozen.compiler.compile(&must_have_paid()).unwrap());
+    let governance = frozen
+        .compiler
+        .governance("urn:dataset:1", &must_have_paid())
+        .unwrap();
     let mut cx = EvalContextBuilder::new(Utc::now());
     cx.peer(PeerContext {
         id: peer.into(),
         dataspace: None,
     });
-    let phase = PolicyPhase::CatalogDiscovery;
-    let request = DecisionRequest {
-        phase,
-        action: phase.action().to_string(),
-        policies: vec![compiled],
-        context: cx.build(),
-    };
+    let request =
+        CompiledGovernance::request(&[Arc::new(governance)], Capability::Discover, cx.build());
     frozen.pdp.decide(&request).await.is_permit()
 }
 

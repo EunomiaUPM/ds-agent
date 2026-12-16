@@ -29,7 +29,7 @@ use common::flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
 };
 use common::rdf::RdfProtocolTrait;
-use policy_api::checkpoint::PolicySubjectTrait;
+use policy_api::checkpoint::{Governed, PolicySubjectTrait};
 use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -252,9 +252,25 @@ impl OwnedProcessTrait for NegotiationDspDomain {
 }
 
 impl PolicySubjectTrait for NegotiationDspDomain {
+    /// Where we provide, every request needs negotiation granted over the dataset it is about,
+    /// new or not: a grant withdrawn halfway stops the next step.
+    fn governed(&self) -> Option<Governed> {
+        if self.role != NegotiationRole::Provider {
+            return None;
+        }
+        let resource = match self.process.existing() {
+            Some(_) => self.opening_target.clone()?,
+            None => self.catalog_offer.as_ref()?.entity.clone(),
+        };
+        Some(Governed {
+            resource,
+            peer: self.typed.peer().participant_id.clone(),
+        })
+    }
+
     /// The published offer a new process opens on; a counteroffer, on a new process or not,
     /// waits for a person, not for a policy.
-    fn target(&self) -> Option<PolicyTarget> {
+    fn contract(&self) -> Option<PolicyTarget> {
         if self.process.existing().is_some() || self.counteroffer {
             return None;
         }

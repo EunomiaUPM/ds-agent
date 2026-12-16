@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Core actions: `use` covers everything, `read` and `discover` are included in it.
+//! Core actions. Contract: `use` covers everything and `read` is included in it. Governance:
+//! `negotiate` includes `discover`, so granting negotiation also lets the peer see the resource.
 
 use policy_api::action;
 use policy_api::extensions::ActionTrait;
@@ -38,5 +39,12 @@ impl ActionTrait for Read {}
 #[derive(Default)]
 pub struct Discover;
 
-#[action("eunomia:discover", included_in = "odrl:use")]
+#[action("eunomia:discover", included_in = "eunomia:negotiate", family = "governance")]
 impl ActionTrait for Discover {}
+
+/// Asking for an agreement over the asset.
+#[derive(Default)]
+pub struct Negotiate;
+
+#[action("eunomia:negotiate", family = "governance")]
+impl ActionTrait for Negotiate {}

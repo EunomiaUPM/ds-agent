@@ -16,7 +16,8 @@
  */
 
 //! The inbound flow's HTTP adapter: the request through its extraction stages in, the
-//! `ContractNegotiation` ACK or a `ContractNegotiationError` out.
+//! `ContractNegotiation` ACK or a `ContractNegotiationError` out. A governance denial tells the
+//! peer only what it may know: a 404 as for a missing offer, or a 403 without the policy.
 
 use axum::Json;
 use axum::extract::Request;
@@ -24,6 +25,7 @@ use axum::response::{IntoResponse, Response};
 use common::access::Caller;
 use common::flow::{FlowAdapterTrait, FlowError};
 use http::StatusCode;
+use policy_api::entities::codes::PolicyCodes;
 
 use crate::protocols::dsp::entities::context_dsp::{
     NegotiationDspOutcome, NegotiationDspParsed, NegotiationDspRaw, NegotiationDspRdf,
@@ -87,13 +89,26 @@ impl FlowAdapterTrait<NegotiationDspFlow> for NegotiationDspAdapter {
         pids: NegotiationErrorPids,
         error: FlowError,
     ) -> Response {
-        let status =
-            StatusCode::from_u16(error.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        let governed = match &error {
+            FlowError::Denied(found) => PolicyCodes::peer_view(found),
+            _ => None,
+        };
+        let (status, reasons) = match governed {
+            Some((404, _)) => (StatusCode::NOT_FOUND, vec!["offer not found".to_string()]),
+            Some((code, message)) => (
+                StatusCode::from_u16(code).unwrap_or(StatusCode::FORBIDDEN),
+                vec![message.to_string()],
+            ),
+            None => (
+                StatusCode::from_u16(error.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+                error.reasons(),
+            ),
+        };
         let body = NegotiationErrorDto::new(
             pids.consumer_pid,
             pids.provider_pid,
             status.as_u16().to_string(),
-            error.reasons(),
+            reasons,
         );
         (status, Json(body)).into_response()
     }

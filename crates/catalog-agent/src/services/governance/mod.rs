@@ -15,14 +15,15 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Governance policies: who may see a resource and what hangs from it. They never leave in DSP;
-//! a peer they deny sees nothing, as if the resource did not exist.
+//! Governance policies: which capabilities (discover, negotiate) a resource grants to whom.
+//! They never leave in DSP; a peer that may not discover a resource sees nothing, as if it did
+//! not exist. The catalog is the one place they are decided.
 
 pub mod service;
-pub mod store;
 
 use std::collections::HashSet;
 
+use common::facades::catalog::CatalogGovernance;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::Outcome;
@@ -35,8 +36,8 @@ use crate::entities::resource::CatalogResource;
 #[async_trait::async_trait]
 pub trait GovernanceServiceTrait: Send + Sync {
     async fn get(&self, user: &UserInfo, resource: &Urn) -> Outcome<GovernancePolicy>;
-    /// Compiles the rules as a `Set` over the resource and stores them; a policy that does not
-    /// compile is refused with its `POLICY_*` violations.
+    /// Compiles the grants as governance of the resource and stores them; a policy that does not
+    /// compile (a prohibition, a contract action) is refused with its `POLICY_*` violations.
     async fn put(
         &self,
         user: &UserInfo,
@@ -46,8 +47,19 @@ pub trait GovernanceServiceTrait: Send + Sync {
     async fn delete(&self, user: &UserInfo, resource: &Urn) -> Outcome<()>;
     /// The policies over `resource` and every resource it hangs from, up to the main catalog.
     async fn chain(&self, resource: &CatalogResource) -> Outcome<Vec<GovernancePolicy>>;
-    /// Whether `peer` may discover `resource`: every policy of its chain has to let it.
-    async fn visible(&self, user: &UserInfo, resource: &Urn, peer: &str) -> Outcome<bool>;
+    /// What the chain of `resource`, as `user` reaches it, grants `peer`, with the reasons.
+    async fn grants(
+        &self,
+        user: &UserInfo,
+        resource: &Urn,
+        peer: &str,
+    ) -> Outcome<CatalogGovernance>;
+    /// What the chain of `resource` grants `peer`: every policy of it has to grant a capability.
+    async fn grants_of(&self, resource: &CatalogResource, peer: &str)
+        -> Outcome<CatalogGovernance>;
+    /// What `peer` is granted over `resource` for a checkpoint; a resource the catalog does not
+    /// hold is governed by the main catalog alone.
+    async fn peer_grants(&self, resource: &Urn, peer: &str) -> Outcome<CatalogGovernance>;
     /// The resources whose own policy does not let `peer` discover them.
     async fn hidden(&self, peer: &str) -> Outcome<HashSet<String>>;
 }

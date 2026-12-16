@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The checkpoints of the outbound RPC flow: one per message a user makes us send.
+//! The checkpoints of the outbound RPC flow: one per message a user makes us send. Offering
+//! and agreeing as provider need negotiation granted by governance.
 
 use common::extensions::checkpoint;
 
@@ -38,12 +39,14 @@ checkpoint!(
     "negotiation.rpc.offer_init",
     flow = NegotiationRpcFlow,
     key = NegotiationRpcMessage::OfferInit,
+    policy = ContractNegotiation,
     owned
 );
 checkpoint!(
     "negotiation.rpc.offer",
     flow = NegotiationRpcFlow,
     key = NegotiationRpcMessage::Offer,
+    policy = ContractNegotiation,
     owned
 );
 checkpoint!(
@@ -56,6 +59,7 @@ checkpoint!(
     "negotiation.rpc.agreement",
     flow = NegotiationRpcFlow,
     key = NegotiationRpcMessage::Agreement,
+    policy = ContractNegotiation,
     owned
 );
 checkpoint!(

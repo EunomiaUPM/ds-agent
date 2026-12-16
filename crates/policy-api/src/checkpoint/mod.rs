@@ -21,4 +21,4 @@ pub mod stage;
 pub mod subject;
 
 pub use stage::PolicyStage;
-pub use subject::PolicySubjectTrait;
+pub use subject::{Governed, PolicySubjectTrait};

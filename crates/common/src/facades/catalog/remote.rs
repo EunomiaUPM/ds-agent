@@ -36,7 +36,7 @@ use crate::config::types::traits::MinKnownConfigTrait;
 use crate::dsp_common::odrl::OdrlPolicyInfo;
 use crate::eunomia::EunomiaProfile;
 use crate::facades::catalog::{
-    CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogOffer, CatalogVisibility,
+    CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogGovernance, CatalogOffer,
 };
 use crate::rdf::JsonLd;
 
@@ -209,9 +209,8 @@ impl CatalogFacadeTrait for CatalogRemoteFacade {
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]
-    async fn is_visible(&self, resource: &Urn, peer: &str) -> Outcome<bool> {
+    async fn governance(&self, resource: &Urn, peer: &str) -> Outcome<CatalogGovernance> {
         let path = format!("governance/{resource}/peers/{}", PathId::encode(peer));
-        let answer: CatalogVisibility = self.get(&path, "Resource").await?;
-        Ok(answer.visible)
+        self.get(&path, "Resource").await
     }
 }

@@ -27,7 +27,9 @@ use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
 use chrono::Utc;
-use common::facades::catalog::{CatalogOffer, MockCatalogFacadeTrait};
+use common::facades::catalog::{
+    Capability, CatalogGovernance, CatalogOffer, MockCatalogFacadeTrait,
+};
 use common::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
 use common::facades::mates_facade::MockMatesFacadeTrait;
 use http::StatusCode;
@@ -201,12 +203,16 @@ fn peer(id: &str) -> VerifiedPeer {
 /// The DSP routes over `store`, with `OFFER` published on `DATASET`; a token is `as_peer`, or
 /// rejected when there is none.
 fn router(store: &Store, as_peer: Option<&str>) -> Router {
-    router_hiding(store, as_peer, None)
+    router_governed(store, as_peer, None)
 }
 
-/// The same routes, with `DATASET` governed so `hidden_from` does not see it.
-fn router_hiding(store: &Store, as_peer: Option<&str>, hidden_from: Option<&str>) -> Router {
-    let hidden_from = hidden_from.map(str::to_string);
+/// The same routes, with governance granting `limited.0` only `limited.1` over `DATASET`.
+fn router_governed(
+    store: &Store,
+    as_peer: Option<&str>,
+    limited: Option<(&str, Vec<Capability>)>,
+) -> Router {
+    let limited = limited.map(|(peer, caps)| (peer.to_string(), caps));
     let mut catalog = MockCatalogFacadeTrait::new();
     catalog.expect_get_offer().returning(|id| {
         if id.to_string() == OFFER {
@@ -220,9 +226,15 @@ fn router_hiding(store: &Store, as_peer: Option<&str>, hidden_from: Option<&str>
             Err(Errors::missing_resource(id.to_string(), "no such offer"))
         }
     });
-    catalog
-        .expect_is_visible()
-        .returning(move |_, peer| Ok(hidden_from.as_deref() != Some(peer)));
+    catalog.expect_governance().returning(move |_, peer| {
+        Ok(match &limited {
+            Some((who, caps)) if who == peer => CatalogGovernance {
+                capabilities: caps.clone(),
+                reasons: vec!["only for someone else".into()],
+            },
+            _ => CatalogGovernance::open(),
+        })
+    });
     let mut grants = MockGrantsFacadeTrait::new();
     match as_peer.map(str::to_string) {
         Some(id) => {
@@ -251,7 +263,7 @@ fn router_hiding(store: &Store, as_peer: Option<&str>, hidden_from: Option<&str>
     let mut offer_repo = MockOfferRepoTrait::new();
     offer_repo
         .expect_get_offers_by_negotiation_process()
-        .returning(|_, _| Ok(vec![offer_row(1)]));
+        .returning(|_, _| Ok(vec![opening_offer()]));
     let (processes, identifiers) = store.repos();
     let app = TestContext::new()
         .process_repo(processes)
@@ -267,6 +279,13 @@ fn router_hiding(store: &Store, as_peer: Option<&str>, hidden_from: Option<&str>
         .build();
     let (ctx, _) = DspContext::build(app, &TestExtensions::frozen()).unwrap();
     DspRouter::new(ctx).router()
+}
+
+/// The offer a seeded process opened on, over `DATASET`.
+fn opening_offer() -> negotiation_agent::data::sea_orm::orm::offer::Model {
+    let mut offer = offer_row(1);
+    offer.offer_content = json!({"permission": [], "target": DATASET});
+    offer
 }
 
 fn post(uri: &str, body: Value) -> Request {
@@ -357,21 +376,58 @@ async fn a_request_for_an_unpublished_offer_is_refused() {
     assert!(store.processes.lock().unwrap().is_empty());
 }
 
-/// An offer on a dataset hidden from the peer is refused like one nobody publishes.
+/// A peer that may not discover the dataset gets the 404 of an offer that does not exist.
 #[tokio::test]
-async fn a_request_for_an_offer_on_a_hidden_dataset_is_refused() {
+async fn a_request_on_a_dataset_hidden_from_the_peer_is_404() {
     let store = Store::default();
-    let ask = |hidden_from| {
-        send(
-            router_hiding(&store, Some(PEER), hidden_from),
-            post("/request", request(OFFER, DATASET)),
-        )
-    };
-    let (status, error) = ask(Some(PEER)).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    let router = router_governed(&store, Some(PEER), Some((PEER, vec![])));
+    let (status, error) = send(router, post("/request", request(OFFER, DATASET))).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{error}");
+    assert_eq!(error["@type"], "ContractNegotiationError");
+    assert_eq!(error["reason"], json!(["offer not found"]));
     assert!(store.processes.lock().unwrap().is_empty());
-    let (status, _) = ask(Some("did:web:someone-else")).await;
-    assert_eq!(status, StatusCode::CREATED);
+}
+
+/// A peer that sees the dataset but may not negotiate it gets a 403 without the policy.
+#[tokio::test]
+async fn a_request_without_negotiate_is_403_without_reasons() {
+    let store = Store::default();
+    let limited = Some((PEER, vec![Capability::Discover]));
+    let router = router_governed(&store, Some(PEER), limited);
+    let (status, error) = send(router, post("/request", request(OFFER, DATASET))).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{error}");
+    let reasons = error["reason"].to_string();
+    assert!(reasons.contains("POLICY_NOT_GRANTED"), "{error}");
+    assert!(!reasons.contains("someone else"), "{error}");
+    assert!(store.processes.lock().unwrap().is_empty());
+}
+
+/// Another peer's limits do not touch this one.
+#[tokio::test]
+async fn a_grant_limited_for_another_peer_lets_this_one_negotiate() {
+    let store = Store::default();
+    let limited = Some(("did:web:someone-else", vec![]));
+    let router = router_governed(&store, Some(PEER), limited);
+    let (status, ack) = send(router, post("/request", request(OFFER, DATASET))).await;
+    assert_eq!(status, StatusCode::CREATED, "{ack}");
+}
+
+/// A grant withdrawn halfway stops the next request of a negotiation under way.
+#[tokio::test]
+async fn a_counter_request_after_the_grant_is_withdrawn_is_refused() {
+    let store = Store::default();
+    let (consumer, provider) = store.seed("Provider", "OFFERED", PEER);
+    let mut body = request(OFFER, DATASET);
+    body["consumerPid"] = json!(consumer);
+    body["providerPid"] = json!(provider);
+    let limited = Some((PEER, vec![Capability::Discover]));
+    let (status, error) = send(
+        router_governed(&store, Some(PEER), limited),
+        post(&format!("/{provider}/request"), body),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{error}");
+    assert_eq!(store.state_of(&provider), "OFFERED");
 }
 
 /// P1: a peer whose token is refused gets the 404 of a missing negotiation.

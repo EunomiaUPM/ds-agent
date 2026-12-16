@@ -15,8 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! `OdrlPolicy` to `CompiledPolicy`: what can be stored is decided here, so evaluation has no
-//! surprises. Every problem is reported at once, each with its `POLICY_*` code.
+//! `OdrlPolicy` to `CompiledPolicy` (contracts) or `CompiledGovernance`: what can be stored is
+//! decided here, so evaluation has no surprises. Every problem is reported at once, each with its
+//! `POLICY_*` code.
 
 use std::sync::Arc;
 
@@ -26,9 +27,12 @@ use common::validation::{Violation, Violations};
 
 use crate::compiled::coherence::Coherence;
 
+use crate::compiled::governance::CompiledGovernance;
 use crate::compiled::policy::{CompiledConstraint, CompiledPolicy, CompiledRule};
 use crate::entities::codes::PolicyCodes;
-use crate::entities::{ContextPart, PolicyPhase, Value, ValueKinds, Vocabulary};
+use crate::entities::{
+    Capability, ContextPart, PolicyFamily, PolicyPhase, Value, ValueKinds, Vocabulary,
+};
 use crate::extensions::PolicyExtensions;
 use crate::odrl::{
     ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand, Vocab,
@@ -66,19 +70,29 @@ impl PolicyCompiler {
         self.vocabulary.current().version().to_string()
     }
 
-    /// The compiled policy, or every violation found.
+    /// A contract (offer or agreement) compiled, or every violation found.
     pub fn compile(&self, policy: &OdrlPolicy) -> Result<CompiledPolicy, Violations> {
         let mut found = Violations::new();
         if let Some(why) = Coherence::too_large(policy) {
             found.push(Violation::new("policy", PolicyCodes::POLICY_TOO_LARGE, why));
             return Err(found);
         }
+        if policy.kind == PolicyKind::Set {
+            found.push(Violation::new(
+                "@type",
+                PolicyCodes::POLICY_WRONG_FAMILY,
+                "a Set is governance: store it as the governance of its resource",
+            ));
+            return Err(found);
+        }
         for term in &policy.unsupported {
             found.push(Self::unsupported("policy", term));
         }
         let vocabulary = self.vocabulary.current();
-        let permissions = self.rules(&policy.permissions, "permission", &vocabulary, &mut found);
-        let prohibitions = self.rules(&policy.prohibitions, "prohibition", &vocabulary, &mut found);
+        let family = PolicyFamily::Contract;
+        let permissions = self.rules(&policy.permissions, "permission", family, &vocabulary, &mut found);
+        let prohibitions =
+            self.rules(&policy.prohibitions, "prohibition", family, &vocabulary, &mut found);
         if !found.is_empty() {
             return Err(found);
         }
@@ -146,9 +160,6 @@ impl PolicyCompiler {
 
     /// Offers and agreements are decided at the dataplane too, where no piece may call out.
     fn local_in_data_access(&self, policy: &CompiledPolicy) -> Result<(), Violations> {
-        if policy.kind == PolicyKind::Set {
-            return Ok(());
-        }
         let mut operands = Vec::new();
         for rule in policy.permissions.iter().chain(&policy.prohibitions) {
             rule.constraint.left_operands(&mut operands);
@@ -177,6 +188,54 @@ impl PolicyCompiler {
         } else {
             Err(found)
         }
+    }
+
+    /// The governance of `resource`: it only grants capabilities, so a prohibition or a contract
+    /// action is refused, and its constraints may read only what governance knows.
+    pub fn governance(
+        &self,
+        resource: &str,
+        policy: &OdrlPolicy,
+    ) -> Result<CompiledGovernance, Violations> {
+        let mut found = Violations::new();
+        if let Some(why) = Coherence::too_large(policy) {
+            found.push(Violation::new("policy", PolicyCodes::POLICY_TOO_LARGE, why));
+            return Err(found);
+        }
+        for term in &policy.unsupported {
+            found.push(Self::unsupported("policy", term));
+        }
+        if !policy.prohibitions.is_empty() {
+            found.push(Violation::new(
+                "prohibition",
+                PolicyCodes::POLICY_UNSUPPORTED,
+                "governance only grants: write whom a capability is granted to",
+            ));
+        }
+        let vocabulary = self.vocabulary.current();
+        let permissions = self.rules(
+            &policy.permissions,
+            "permission",
+            PolicyFamily::Governance,
+            &vocabulary,
+            &mut found,
+        );
+        if !found.is_empty() {
+            return Err(found);
+        }
+        let rules = CompiledPolicy {
+            id: policy.id.clone().unwrap_or_default(),
+            kind: PolicyKind::Set,
+            conflict: ConflictStrategy::Invalid,
+            per_access: false,
+            permissions,
+            prohibitions: Vec::new(),
+        };
+        Self::coherent(&rules)?;
+        Ok(CompiledGovernance {
+            resource: resource.to_string(),
+            rules: Arc::new(rules),
+        })
     }
 
     /// Rules that cannot hold and offers that open more than one window.
@@ -215,6 +274,7 @@ impl PolicyCompiler {
         &self,
         rules: &[OdrlRule],
         what: &str,
+        family: PolicyFamily,
         vocabulary: &Vocabulary,
         found: &mut Violations,
     ) -> Vec<CompiledRule> {
@@ -233,11 +293,23 @@ impl PolicyCompiler {
                 ));
                 continue;
             }
-            if self.extensions.actions.get(&action).is_none() {
+            let Some(piece) = self.extensions.actions.get(&action) else {
                 found.push(Violation::new(
                     format!("{path}.action"),
                     PolicyCodes::POLICY_TERM_NOT_COVERED,
                     format!("this release cannot evaluate the action {action}"),
+                ));
+                continue;
+            };
+            if piece.family() != family {
+                found.push(Violation::new(
+                    format!("{path}.action"),
+                    PolicyCodes::POLICY_WRONG_FAMILY,
+                    format!(
+                        "{action} is a {} action; a {} policy cannot use it",
+                        piece.family().name(),
+                        family.name()
+                    ),
                 ));
                 continue;
             }
@@ -253,7 +325,9 @@ impl PolicyCompiler {
                 .enumerate()
                 .map(|(j, c)| (format!("{path}.constraint[{j}]"), c))
                 .chain(refinements)
-                .filter_map(|(path, c)| self.constraint(c, &action, &path, vocabulary, found))
+                .filter_map(|(path, c)| {
+                    self.constraint(c, &action, family, &path, vocabulary, found)
+                })
                 .collect();
             compiled.push(CompiledRule {
                 action,
@@ -267,6 +341,7 @@ impl PolicyCompiler {
         &self,
         constraint: &OdrlConstraint,
         action: &str,
+        family: PolicyFamily,
         path: &str,
         vocabulary: &Vocabulary,
         found: &mut Violations,
@@ -279,7 +354,8 @@ impl PolicyCompiler {
                     .iter()
                     .enumerate()
                     .filter_map(|(i, c)| {
-                        self.constraint(c, action, &format!("{path}[{i}]"), vocabulary, found)
+                        let path = format!("{path}[{i}]");
+                        self.constraint(c, action, family, &path, vocabulary, found)
                     })
                     .collect();
                 return Some(match constraint {
@@ -321,7 +397,7 @@ impl PolicyCompiler {
             ));
             return None;
         }
-        if !self.placeable(action, left.needs()) {
+        if !self.placeable(action, family, left.needs()) {
             found.push(Violation::new(
                 path.to_string(),
                 PolicyCodes::POLICY_OPERAND_NOT_PLACEABLE,
@@ -347,11 +423,18 @@ impl PolicyCompiler {
         })
     }
 
-    /// Some phase that decides an action this rule covers knows every part the operand needs.
-    fn placeable(&self, action: &str, needs: &[ContextPart]) -> bool {
-        PolicyPhase::ALL.into_iter().any(|phase| {
-            self.extensions.includes(action, phase.action())
-                && needs.iter().all(|n| phase.provides().contains(n))
+    /// Some phase that decides an action this rule covers knows every part the operand needs;
+    /// governance is decided over its capability with what governance may read.
+    fn placeable(&self, action: &str, family: PolicyFamily, needs: &[ContextPart]) -> bool {
+        PolicyPhase::ALL.into_iter().any(|phase| match family {
+            PolicyFamily::Contract => {
+                self.extensions.includes(action, phase.action())
+                    && needs.iter().all(|n| phase.provides().contains(n))
+            }
+            PolicyFamily::Governance => phase.capability().is_some_and(|c: Capability| {
+                self.extensions.includes(action, c.key())
+                    && needs.iter().all(|n| phase.governance_provides().contains(n))
+            }),
         })
     }
 

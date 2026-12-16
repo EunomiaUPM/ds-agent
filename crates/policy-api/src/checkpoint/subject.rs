@@ -16,14 +16,27 @@
  */
 
 //! What a flow contributes to its checkpoints: the facts it already validates say what governs
-//! them and what they know.
+//! them, in each family, and what they know.
 
 use crate::entities::{EvalContextBuilder, PolicyTarget};
 
+/// The resource governance decides over, and the participant it decides for.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Governed {
+    pub resource: String,
+    pub peer: String,
+}
+
 pub trait PolicySubjectTrait {
-    /// Which policies govern this message; none when it is not for a policy to decide, such as
+    /// The resource whose governance rules this message; none when it touches no resource we
+    /// provide, such as a message where we consume.
+    fn governed(&self) -> Option<Governed> {
+        None
+    }
+
+    /// The offer or agreement that rules the use; none when no contract decides here, such as
     /// a counteroffer, which a person reviews.
-    fn target(&self) -> Option<PolicyTarget>;
+    fn contract(&self) -> Option<PolicyTarget>;
 
     /// What this checkpoint already knows.
     fn context(&self, cx: &mut EvalContextBuilder);

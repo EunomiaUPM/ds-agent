@@ -25,6 +25,18 @@ pub struct Read;
 impl ActionTrait for Read {}
 
 #[derive(Default)]
+pub struct Discover;
+
+#[action("eunomia:discover", included_in = "eunomia:negotiate", family = "governance")]
+impl ActionTrait for Discover {}
+
+#[derive(Default)]
+pub struct Negotiate;
+
+#[action("eunomia:negotiate", family = "governance")]
+impl ActionTrait for Negotiate {}
+
+#[derive(Default)]
 pub struct Now;
 
 #[left_operand("odrl:dateTime", needs = [Clock])]

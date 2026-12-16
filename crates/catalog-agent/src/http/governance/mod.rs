@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The governance API: the one policy that says who may discover a resource.
+//! The governance API: the one policy that says which capabilities a resource grants to whom,
+//! and what a participant is granted over it.
 
 use std::sync::Arc;
 
@@ -25,7 +26,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use common::facades::catalog::CatalogVisibility;
 use common::routes::catalog as routes;
 use serde_json::Value;
 use ymir_core::types::oauth::UserInfo;
@@ -104,9 +104,8 @@ impl GovernanceRouter {
             Ok(peer) => peer,
             Err(e) => return e.into_response(),
         };
-        let governance = state.ctx.governance();
-        match governance.visible(&user, &resource, &peer).await {
-            Ok(visible) => Json(CatalogVisibility { visible }).into_response(),
+        match state.ctx.governance().grants(&user, &resource, &peer).await {
+            Ok(granted) => Json(granted).into_response(),
             Err(e) => e.into_response(),
         }
     }

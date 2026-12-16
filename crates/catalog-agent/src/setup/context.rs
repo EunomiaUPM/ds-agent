@@ -27,7 +27,7 @@ use common::db::{
 };
 use common::flow::CheckpointExtensions;
 use events::EventSinkTrait;
-use policy_api::compiled::{CompiledCache, PolicyCompiler};
+use policy_api::compiled::{CompiledCache, CompiledGovernance, PolicyCompiler};
 use policy_api::services::decision::PolicyDecisionPointTrait;
 use policy_api::setup::FrozenExtensions;
 use ymir_module_loader::root_context::RootContext;
@@ -92,6 +92,8 @@ pub struct CatalogPolicy {
     pub pdp: Arc<dyn PolicyDecisionPointTrait>,
     pub compiler: Arc<PolicyCompiler>,
     pub compiled: Arc<CompiledCache>,
+    /// Governance compiled, kept apart from contracts.
+    pub governance: Arc<CompiledCache<CompiledGovernance>>,
     pub checkpoints: Arc<CheckpointExtensions>,
 }
 
@@ -101,6 +103,7 @@ impl CatalogPolicy {
             pdp: extensions.pdp.clone(),
             compiler: extensions.compiler.clone(),
             compiled: extensions.compiled.clone(),
+            governance: Arc::new(CompiledCache::new(1024)),
             checkpoints: extensions.checkpoints.clone(),
         }
     }

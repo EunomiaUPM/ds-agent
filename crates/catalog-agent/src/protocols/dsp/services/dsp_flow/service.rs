@@ -72,8 +72,7 @@ impl FlowTrait for CatalogDspFlow {
                     .await?
                     .filter(|r| r.kind() == ResourceKind::Dataset && r.catalog_id().is_some())
                     .ok_or_else(|| Errors::missing_resource(id.to_string(), "dataset not found"))?;
-                let governed = !self.ctx.governance().chain(&dataset).await?.is_empty();
-                Some((id, governed))
+                Some(dataset.id().clone())
             }
         };
         Ok(CatalogDspFacts {
@@ -90,7 +89,7 @@ impl FlowTrait for CatalogDspFlow {
         _reply: Option<Value>,
     ) -> Outcome<Value> {
         match &facts.dataset {
-            Some((id, _)) => self.catalog.dataset(id, &facts.hidden).await,
+            Some(id) => self.catalog.dataset(id, &facts.hidden).await,
             None => self.catalog.catalog(&facts.hidden).await,
         }
     }

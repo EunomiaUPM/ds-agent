@@ -15,8 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The PEP of the flows: for checkpoints that name a phase, loads the target's policies, asks
-//! the decision point and turns a Deny into `POLICY_DENIED` violations.
+//! The PEP of the flows: for checkpoints that name a phase, asks governance first (only
+//! discovery and negotiation have it), then loads the contract and asks the decision point.
+//! Governance denies with `POLICY_HIDDEN` or `POLICY_NOT_GRANTED`, a contract with
+//! `POLICY_DENIED`; `PolicyCodes::peer_view` says what a peer may learn of each.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,14 +30,17 @@ use ymir_core::errors::{Errors, Outcome};
 
 use crate::checkpoint::subject::PolicySubjectTrait;
 use crate::entities::codes::PolicyCodes;
-use crate::entities::{EvalContextBuilder, PolicyPhase};
+use crate::entities::{Capability, EvalContextBuilder, PolicyPhase};
 use crate::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
+use crate::services::governance::GovernanceGateTrait;
 use crate::services::store::PolicyStoreTrait;
 
 /// The policy stage of flow `F`, built from its frozen checkpoints.
 pub struct PolicyStage<F: FlowTrait> {
     pdp: Arc<dyn PolicyDecisionPointTrait>,
-    store: Arc<dyn PolicyStoreTrait>,
+    /// Contracts; a flow that decides none (the catalog) has no store.
+    store: Option<Arc<dyn PolicyStoreTrait>>,
+    governance: Option<Arc<dyn GovernanceGateTrait>>,
     phases: HashMap<F::Key, (&'static str, PolicyPhase)>,
     /// How far a decision taken ahead of the use reaches: the longest an agreement holds.
     horizon: Option<TimeDelta>,
@@ -48,6 +53,34 @@ impl<F: FlowTrait> PolicyStage<F> {
         store: Arc<dyn PolicyStoreTrait>,
         checkpoints: &CheckpointExtensions,
     ) -> Outcome<Self> {
+        Ok(Self {
+            pdp,
+            store: Some(store),
+            governance: None,
+            phases: Self::phases(checkpoints)?,
+            horizon: None,
+        })
+    }
+
+    /// A stage that only asks governance, for a flow with no contract to decide.
+    pub fn governance_only(
+        pdp: Arc<dyn PolicyDecisionPointTrait>,
+        gate: Arc<dyn GovernanceGateTrait>,
+        checkpoints: &CheckpointExtensions,
+    ) -> Outcome<Self> {
+        Ok(Self {
+            pdp,
+            store: None,
+            governance: Some(gate),
+            phases: Self::phases(checkpoints)?,
+            horizon: None,
+        })
+    }
+
+    /// The phase of each checkpoint of the flow that names one.
+    fn phases(
+        checkpoints: &CheckpointExtensions,
+    ) -> Outcome<HashMap<F::Key, (&'static str, PolicyPhase)>> {
         let mut phases = HashMap::new();
         for checkpoint in checkpoints.of_flow::<F>() {
             let Some(name) = checkpoint.policy else {
@@ -63,18 +96,69 @@ impl<F: FlowTrait> PolicyStage<F> {
                 .ok_or_else(|| Errors::crazy(format!("checkpoint {}: key", checkpoint.name)))?;
             phases.insert(key, (checkpoint.name, phase));
         }
-        Ok(Self {
-            pdp,
-            store,
-            phases,
-            horizon: None,
-        })
+        Ok(phases)
+    }
+
+    /// Governance is asked before the contract wherever the phase has a capability.
+    pub fn governed_by(mut self, gate: Arc<dyn GovernanceGateTrait>) -> Self {
+        self.governance = Some(gate);
+        self
     }
 
     /// Phases that span time judge time constraints from now to `now + horizon`.
     pub fn spanning(mut self, horizon: TimeDelta) -> Self {
         self.horizon = Some(horizon);
         self
+    }
+
+    /// Whether governance grants the phase's capability; the denial names what is missing, and
+    /// the adapter decides how much of it a peer sees.
+    async fn governance(
+        &self,
+        checkpoint: &str,
+        phase: PolicyPhase,
+        facts: &impl PolicySubjectTrait,
+    ) -> Result<(), Violations> {
+        let (Some(capability), Some(governed), Some(gate)) =
+            (phase.capability(), facts.governed(), &self.governance)
+        else {
+            return Ok(());
+        };
+        let granted = match gate.grants(&governed.resource, &governed.peer).await {
+            Ok(granted) => granted,
+            Err(e) => {
+                tracing::warn!(checkpoint, error = %e, "governance could not be decided");
+                return Err(Self::unavailable("governance could not be decided".into()));
+            }
+        };
+        tracing::info!(
+            checkpoint,
+            resource = governed.resource,
+            peer = governed.peer,
+            capabilities = ?granted.capabilities,
+            "governance decision"
+        );
+        if granted.grants(capability) {
+            return Ok(());
+        }
+        let code = if granted.grants(Capability::Discover) {
+            PolicyCodes::POLICY_NOT_GRANTED
+        } else {
+            PolicyCodes::POLICY_HIDDEN
+        };
+        let mut found = Violations::one(Self::violation(
+            code,
+            &format!(
+                "governance of {} does not grant {} to {}",
+                governed.resource,
+                capability.key(),
+                governed.peer
+            ),
+        ));
+        for reason in &granted.reasons {
+            found.push(Self::violation(code, reason));
+        }
+        Err(found)
     }
 
     fn unavailable(message: String) -> Violations {
@@ -103,10 +187,14 @@ where
         let Some((checkpoint, phase)) = self.phases.get(key).copied() else {
             return Ok(());
         };
-        let Some(target) = facts.target() else {
+        self.governance(checkpoint, phase, facts).await?;
+        let Some(target) = facts.contract() else {
             return Ok(());
         };
-        let policies = match self.store.policies(&target).await {
+        let Some(store) = &self.store else {
+            return Err(Self::unavailable(format!("no contract store for {target:?}")));
+        };
+        let policies = match store.policies(&target).await {
             Ok(policies) if !policies.is_empty() => policies,
             Ok(_) => return Err(Self::unavailable(format!("no policy governs {target:?}"))),
             Err(e) => {
@@ -158,3 +246,4 @@ where
         Err(violations)
     }
 }
+

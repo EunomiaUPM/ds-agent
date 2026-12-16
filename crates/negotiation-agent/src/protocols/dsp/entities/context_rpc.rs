@@ -22,6 +22,8 @@ use axum::extract::Request;
 use common::dsp_common::DspActor;
 use common::flow::{OwnedProcess, OwnedProcessTrait};
 use common::rdf::{RdfMessage, RdfProtocolTrait};
+use policy_api::checkpoint::{Governed, PolicySubjectTrait};
+use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use serde::Serialize;
 use serde_json::{Value, json};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -163,6 +165,32 @@ pub struct NegotiationRpcDomain {
     pub opening_target: Option<String>,
     /// Who sends it, for the ownership rule.
     pub actor: DspActor,
+}
+
+impl PolicySubjectTrait for NegotiationRpcDomain {
+    /// Where we provide, offering or agreeing needs negotiation granted to the peer over the
+    /// dataset the process is about; our own users see why it is not.
+    fn governed(&self) -> Option<Governed> {
+        if self.role != NegotiationRole::Provider {
+            return None;
+        }
+        Some(Governed {
+            resource: self.opening_target.clone()?,
+            peer: self.peer_id.clone(),
+        })
+    }
+
+    /// Our own messages carry the offer a person wrote; no contract decides them here.
+    fn contract(&self) -> Option<PolicyTarget> {
+        None
+    }
+
+    fn context(&self, cx: &mut EvalContextBuilder) {
+        cx.peer(PeerContext {
+            id: self.peer_id.clone(),
+            dataspace: None,
+        });
+    }
 }
 
 impl OwnedProcessTrait for NegotiationRpcDomain {

@@ -15,13 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! GovernanceService over mocked repositories and the real engine: what compiles is stored,
-//! the chain climbs to the main catalog, and a denying policy hides its resource.
+//! GovernanceService over mocked repositories and the real engine: what compiles as governance
+//! is stored, the chain climbs to the main catalog, and each capability is decided over it.
 
 use catalog_agent::data::repo::governance::MockGovernanceRepoTrait;
 use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::governance::GovernancePolicy;
 use catalog_agent::entities::resource_kind::ResourceKind;
+use common::facades::catalog::Capability;
 use common::test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 
@@ -31,6 +32,13 @@ use crate::support::context::TestContext;
 /// Only `did:web:lab` may discover.
 fn lab_only() -> Value {
     json!({"permission": [{"action": "eunomia:discover", "constraint": [
+        {"leftOperand": "eunomia:participant", "operator": "eq", "rightOperand": "did:web:lab"}
+    ]}]})
+}
+
+/// Only `did:web:lab` may negotiate, which includes discovering.
+fn lab_negotiates() -> Value {
+    json!({"permission": [{"action": "eunomia:negotiate", "constraint": [
         {"leftOperand": "eunomia:participant", "operator": "eq", "rightOperand": "did:web:lab"}
     ]}]})
 }
@@ -146,9 +154,8 @@ async fn a_denying_policy_hides_its_resource() {
     assert!(from_lab.is_empty());
 }
 
-/// A resource is visible only to who its policy, and those above it, let discover it.
-#[tokio::test]
-async fn a_resource_is_visible_to_whom_its_chain_permits() {
+/// The capabilities `peer` holds over dataset 3 when catalog 1 holds `content`.
+async fn granted(content: Value, peer: &str) -> (Vec<Capability>, Vec<String>) {
     let mut resources = MockResourceRepoTrait::new();
     resources.expect_get_by_id().returning(|_, asked| {
         Ok(Some(if *asked == urn(ResourceKind::Dataset, 3) {
@@ -159,24 +166,91 @@ async fn a_resource_is_visible_to_whom_its_chain_permits() {
     });
     resources.expect_get_main().returning(|_| Ok(None));
     let mut repo = MockGovernanceRepoTrait::new();
-    repo.expect_of_resources().returning(|ids| {
+    repo.expect_of_resources().returning(move |ids| {
         assert_eq!(ids[1], id(ResourceKind::Catalog, 1));
-        Ok(vec![policy(&ids[1], lab_only())])
+        Ok(vec![policy(&ids[1], content.clone())])
     });
     let ctx = TestContext::new()
         .resource_repo(resources)
         .governance_repo(repo)
         .build();
-    let dataset = urn(ResourceKind::Dataset, 3);
     let admin = ymir_core::types::oauth::UserInfo::system();
-    let governance = ctx.governance();
+    let answer = ctx
+        .governance()
+        .grants(&admin, &urn(ResourceKind::Dataset, 3), peer)
+        .await
+        .unwrap();
+    (answer.capabilities, answer.reasons)
+}
 
-    assert!(governance
-        .visible(&admin, &dataset, "did:web:lab")
+/// A capability is granted only to who the policies of the chain grant it.
+#[tokio::test]
+async fn discover_is_granted_to_whom_the_chain_permits() {
+    let (lab, _) = granted(lab_only(), "did:web:lab").await;
+    let (other, reasons) = granted(lab_only(), "did:web:other").await;
+
+    assert_eq!(lab, vec![Capability::Discover]);
+    assert!(other.is_empty());
+    assert!(!reasons.is_empty());
+}
+
+/// Granting negotiation also lets discover: negotiate includes discover.
+#[tokio::test]
+async fn negotiate_includes_discover() {
+    let (lab, _) = granted(lab_negotiates(), "did:web:lab").await;
+
+    assert_eq!(lab, vec![Capability::Discover, Capability::Negotiate]);
+}
+
+/// With no policy anywhere every capability is granted.
+#[tokio::test]
+async fn an_ungoverned_resource_grants_everything() {
+    let mut resources = MockResourceRepoTrait::new();
+    resources.expect_get_by_id().returning(|_, asked| {
+        Ok(Some(if *asked == urn(ResourceKind::Dataset, 3) {
+            dataset(3, 1)
+        } else {
+            catalog(1)
+        }))
+    });
+    resources.expect_get_main().returning(|_| Ok(None));
+    let mut repo = MockGovernanceRepoTrait::new();
+    repo.expect_of_resources().returning(|_| Ok(Vec::new()));
+    let ctx = TestContext::new()
+        .resource_repo(resources)
+        .governance_repo(repo)
+        .build();
+
+    let answer = ctx
+        .governance()
+        .peer_grants(&urn(ResourceKind::Dataset, 3), "did:web:anyone")
         .await
-        .unwrap());
-    assert!(!governance
-        .visible(&admin, &dataset, "did:web:other")
-        .await
-        .unwrap());
+        .unwrap();
+
+    assert_eq!(answer.capabilities, Capability::ALL.to_vec());
+}
+
+/// Governance only grants: a prohibition or a contract action is refused unstored.
+#[tokio::test]
+async fn prohibitions_and_contract_actions_are_refused() {
+    for content in [
+        json!({"permission": [{"action": "use"}]}),
+        json!({"prohibition": [{"action": "eunomia:discover"}]}),
+    ] {
+        let ctx = TestContext::new()
+            .resource_repo(seen_dataset())
+            .governance_repo(MockGovernanceRepoTrait::new())
+            .build();
+        let refused = ctx
+            .governance()
+            .put(
+                &TestUsers::alone("ana"),
+                &urn(ResourceKind::Dataset, 3),
+                &content,
+            )
+            .await
+            .unwrap_err();
+
+        assert_eq!(refused.info().status_code.as_u16(), 400, "{content}");
+    }
 }

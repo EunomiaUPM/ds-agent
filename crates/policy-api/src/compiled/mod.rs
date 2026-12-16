@@ -21,8 +21,10 @@
 pub mod cache;
 mod coherence;
 pub mod compiler;
+pub mod governance;
 pub mod policy;
 
 pub use cache::{CacheKey, CompiledCache};
 pub use compiler::PolicyCompiler;
+pub use governance::CompiledGovernance;
 pub use policy::{CompiledConstraint, CompiledPolicy, CompiledRule};

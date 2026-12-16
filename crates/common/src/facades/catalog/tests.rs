@@ -31,6 +31,7 @@ use ymir_http::PathId;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::facades::catalog::remote::CatalogRemoteFacade;
+use crate::facades::catalog::Capability;
 use crate::facades::catalog::CatalogFacadeTrait;
 
 const CATALOG: &str = "urn:catalog:49570cc3-600c-4e1c-9d60-06896f2293df";
@@ -121,7 +122,7 @@ async fn facade() -> CatalogRemoteFacade {
         )
         .route(
             &format!("{base}/governance/{DATASET}/peers/{}", PathId::encode(PEER)),
-            get(|| async { Json(json!({"visible": false})) }),
+            get(|| async { Json(json!({"capabilities": ["discover"], "reasons": ["not granted"]})) }),
         )
         .fallback(missing);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -138,11 +139,14 @@ async fn facade() -> CatalogRemoteFacade {
     CatalogRemoteFacade::new(&config)
 }
 
-/// Visibility is asked with the participant in base64url.
+/// Governance is asked with the participant in base64url and answers its capabilities.
 #[tokio::test]
-async fn visibility_comes_from_the_governance_api() {
+async fn capabilities_come_from_the_governance_api() {
     let remote = facade().await;
-    assert!(!remote.is_visible(&urn(DATASET), PEER).await.unwrap());
+    let granted = remote.governance(&urn(DATASET), PEER).await.unwrap();
+    assert!(granted.grants(Capability::Discover));
+    assert!(!granted.grants(Capability::Negotiate));
+    assert_eq!(granted.reasons, vec!["not granted".to_string()]);
 }
 
 fn urn(id: &str) -> Urn {

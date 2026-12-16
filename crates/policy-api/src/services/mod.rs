@@ -15,9 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The ports: the decision point an engine implements, the store each agent implements and
-//! the source of the vocabulary in force.
+//! The ports: the decision point an engine implements, the store each agent implements, the
+//! governance gate the catalog answers and the source of the vocabulary in force.
 
 pub mod decision;
+pub mod governance;
 pub mod store;
 pub mod vocabulary;

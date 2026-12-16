@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use common::facades::catalog::{
-    CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogOffer,
+    CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogGovernance, CatalogOffer,
 };
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
@@ -161,10 +161,10 @@ impl CatalogFacadeTrait for CatalogLocalFacade {
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]
-    async fn is_visible(&self, resource: &Urn, peer: &str) -> Outcome<bool> {
+    async fn governance(&self, resource: &Urn, peer: &str) -> Outcome<CatalogGovernance> {
         self.ctx
             .governance()
-            .visible(&UserInfo::system(), resource, peer)
+            .peer_grants(resource, peer)
             .await
     }
 }

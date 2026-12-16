@@ -72,7 +72,7 @@ async fn usages_route_answers_templates_and_offers() {
         .withf(|_, id, version| id == "expires-after" && version == "1.0")
         .returning(|_, _, _| {
             Ok(TemplateUsagesView {
-                templates: vec!["research-30-days@1.0".into()],
+                templates: vec!["members-only@1.0".into()],
                 offers: vec![],
             })
         });
@@ -88,7 +88,7 @@ async fn usages_route_answers_templates_and_offers() {
     assert_eq!(status, StatusCode::OK, "{answer}");
     assert_eq!(
         answer,
-        json!({"templates": ["research-30-days@1.0"], "offers": []})
+        json!({"templates": ["members-only@1.0"], "offers": []})
     );
 }
 

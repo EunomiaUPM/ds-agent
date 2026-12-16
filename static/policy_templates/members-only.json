@@ -7,7 +7,7 @@
     "transfer"
   ],
   "title": "Members only",
-  "description": "Use for peers holding a credential of the given type.",
+  "description": "Use for peers holding a credential of the given type; grants nobody until auth reports verified credentials.",
   "author": "Eunomia connector",
   "visibility": "Public",
   "content": {

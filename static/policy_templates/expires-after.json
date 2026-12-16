@@ -11,7 +11,7 @@
   "author": "Eunomia connector",
   "visibility": "Public",
   "content": {
-    "leftOperand": "odrl:elapsedTime",
+    "leftOperand": "eunomia:sinceAgreement",
     "operator": "lteq",
     "rightOperand": "$duration"
   },

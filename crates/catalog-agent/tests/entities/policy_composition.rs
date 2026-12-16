@@ -27,6 +27,7 @@ use catalog_agent::entities::policy_composition::{OfferPart, Slot, TemplateLibra
 use catalog_agent::entities::policy_templates::{
     ControlPoint, PolicyTemplateDto, PolicyTemplateKind,
 };
+use policy_api::entities::Vocabulary;
 use serde_json::{json, Value};
 use urn::Urn;
 
@@ -38,14 +39,14 @@ fn library() -> TemplateLibrary {
         piece(
             "expires-after",
             "constraint",
-            json!({"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "$duration"}),
+            json!({"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "$duration"}),
             json!({"$duration": {"dataType": "duration", "defaultValue": "P30D"}}),
             json!(["transfer", "validity"]),
         ),
         piece(
             "credential-type",
             "constraint",
-            json!({"leftOperand": "ovc:credentialSubjectType", "operator": "eq", "rightOperand": "$type"}),
+            json!({"leftOperand": "eunomia:credentialType", "operator": "eq", "rightOperand": "$type"}),
             json!({"$type": {"dataType": "iri"}}),
             json!(["negotiation"]),
         ),
@@ -167,10 +168,10 @@ fn composed_policy_flattens_like_handwritten_odrl() {
             "permission": [
                 {"action": "use", "constraint": [
                     {"leftOperand": "odrl:purpose", "operator": "eq", "rightOperand": "research"},
-                    {"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "P7D"}
+                    {"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "P7D"}
                 ]},
                 {"action": "use", "constraint": [
-                    {"leftOperand": "ovc:credentialSubjectType", "operator": "eq", "rightOperand": "gx:LegalParticipant"}
+                    {"leftOperand": "eunomia:credentialType", "operator": "eq", "rightOperand": "gx:LegalParticipant"}
                 ]}
             ],
             "prohibition": [{"action": "distribute"}]
@@ -297,13 +298,13 @@ fn offer_parts_add_up() {
         json!({"permission": [{"action": "read"}]}),
     ]);
     let expiry =
-        json!({"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "P1M"});
+        json!({"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "P1M"});
     assert_eq!(
         composer.compose(&parts).unwrap(),
         json!({
             "permission": [
                 {"action": "use", "constraint": [
-                    {"leftOperand": "ovc:credentialSubjectType", "operator": "eq", "rightOperand": "gx:Member"},
+                    {"leftOperand": "eunomia:credentialType", "operator": "eq", "rightOperand": "gx:Member"},
                     expiry
                 ]},
                 {"action": "read", "constraint": [expiry]}
@@ -395,7 +396,7 @@ fn seeded_library_is_consistent() {
     let templates = seeded_library();
     let library = TemplateLibrary::new(templates.clone());
     let resolver = CompositionResolver::new(&library);
-    assert_eq!(templates.len(), 13);
+    assert_eq!(templates.len(), 7);
     for template in &templates {
         resolver
             .check(template.kind, &template.content, &template.parameters)
@@ -403,32 +404,73 @@ fn seeded_library_is_consistent() {
     }
 }
 
-/// The seeded research policy flattens with its defaults to purpose, expiry and no redistribution.
+/// Every action and left operand of a seeded piece is in the core vocabulary; whether a piece
+/// evaluates it depends on the crates an agent links, so it is not checked here.
 #[test]
-fn seeded_research_policy_flattens() {
+fn seeded_library_uses_only_core_vocabulary() {
+    let vocabulary = Vocabulary::core();
+    let key = |term: &str| {
+        if term.contains(':') {
+            term.to_string()
+        } else {
+            format!("odrl:{term}")
+        }
+    };
+    for template in seeded_library() {
+        let mut terms = Vec::new();
+        collect_terms(&template.content, &mut terms);
+        for (field, term) in terms {
+            let admitted = match field {
+                "action" => vocabulary.admits_action(&key(&term)),
+                _ => vocabulary.admits_left_operand(&key(&term)),
+            };
+            assert!(admitted, "{}: {field} {term}", template.reference());
+        }
+    }
+}
+
+/// The actions and left operands written in a piece, parameters aside.
+fn collect_terms(value: &Value, found: &mut Vec<(&'static str, String)>) {
+    match value {
+        Value::Object(map) => {
+            for (field, child) in map {
+                let field = match field.as_str() {
+                    "action" => Some("action"),
+                    "leftOperand" => Some("leftOperand"),
+                    _ => None,
+                };
+                match (field, child.as_str()) {
+                    (Some(field), Some(term)) if !term.starts_with('$') => {
+                        found.push((field, term.to_string()))
+                    }
+                    _ => collect_terms(child, found),
+                }
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| collect_terms(item, found)),
+        _ => {}
+    }
+}
+
+/// The seeded members-only policy flattens with its defaults to a credential type condition.
+#[test]
+fn seeded_members_only_policy_flattens() {
     let library = TemplateLibrary::new(seeded_library());
-    let research = get(&library, "research-30-days@1.0");
-    let values = research.resolve_values(&HashMap::new()).unwrap();
+    let members = get(&library, "members-only@1.0");
+    let values = members.resolve_values(&HashMap::new()).unwrap();
     assert_eq!(
         CompositionResolver::new(&library)
-            .expand(&research, &values)
+            .expand(&members, &values)
             .unwrap(),
         json!({
             "permission": [{"action": "use", "constraint": [
-                {"leftOperand": "odrl:purpose", "operator": "eq", "rightOperand": "research"},
-                {"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "P30D"}
-            ]}],
-            "prohibition": [{"action": "distribute"}]
+                {"leftOperand": "eunomia:credentialType", "operator": "eq", "rightOperand": "gx:LegalParticipant"}
+            ]}]
         })
     );
-    let points: Vec<ControlPoint> = library.control_points(&research).into_iter().collect();
+    let points: Vec<ControlPoint> = library.control_points(&members).into_iter().collect();
     assert_eq!(
         points,
-        vec![
-            ControlPoint::Negotiation,
-            ControlPoint::Transfer,
-            ControlPoint::Validity,
-            ControlPoint::Duties
-        ]
+        vec![ControlPoint::Negotiation, ControlPoint::Transfer]
     );
 }

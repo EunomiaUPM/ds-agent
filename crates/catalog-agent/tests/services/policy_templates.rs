@@ -35,7 +35,7 @@ fn expiry() -> PolicyTemplateDto {
     piece(
         "expires-after",
         "constraint",
-        json!({"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "$duration"}),
+        json!({"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "$duration"}),
         json!({"$duration": {"dataType": "duration"}}),
         json!(["validity"]),
     )
@@ -199,7 +199,7 @@ async fn draft_previews_without_storing() {
     assert_eq!(
         preview.odrl,
         json!({"permission": [{"action": "use", "constraint": [
-            {"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "P1Y"}
+            {"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "P1Y"}
         ]}]})
     );
     assert_eq!(

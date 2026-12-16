@@ -79,7 +79,7 @@ DS-Agent ships a tutorial of **nine Jupyter notebooks** in `static/tutorial/` th
 | 6 | **`06_negotiation.ipynb`** | The negotiation state machine (`/dsp/current/negotiations/rpc/*`) walked four ways: haggling with counter-offers, straight agreement, Provider-initiated offer and termination; the records on both sides. |
 | 7 | **`07_pull_transfer.ipynb`** | `http+pull`: request, start, reading through both dataplanes (`401` without credential), suspend (`403`), resume, role and shape refusals, termination, logs and events. |
 | 8 | **`08_push_transfer.ipynb`** | `http+push`: the backend's events reach the Consumer's sink, suspend unsubscribes, completion; then a request the Provider starts on its own (`/dsp/current/transfers/bff-rpc/setup-request`, `autoStart`). |
-| 9 | **`09_policies.ipynb`** | Governance hiding a dataset (`404`), an offer for another participant (`403 POLICY_DENIED`), three `GET` uses (`403` for `HEAD`, `410` once spent, `FULFILLED`), revocation, expiry, and the extensions registered at boot. |
+| 9 | **`09_policies.ipynb`** | Governance: a dataset hidden (`404`), seen but not negotiable (`403 POLICY_NOT_GRANTED`); an offer for another participant (`403 POLICY_DENIED`), three `GET` uses (`403` for `HEAD`, `410` once spent, `FULFILLED`), revocation, expiry, and the extensions registered at boot. |
 
 ## Annexes (Provider only)
 

@@ -28,7 +28,7 @@ flowchart LR
 | 6 | [`06_negotiation`](06_negotiation.ipynb) | The negotiation state machine walked four ways: haggling, straight agreement, Provider first, termination | An agreement |
 | 7 | [`07_pull_transfer`](07_pull_transfer.ipynb) | The Consumer reads the data through both dataplanes; suspend, resume, refusals, termination | |
 | 8 | [`08_push_transfer`](08_push_transfer.ipynb) | The backend's events reach the Consumer's sink; suspend, resume, completion, and a transfer the Provider starts on its own | |
-| 9 | [`09_policies`](09_policies.ipynb) | Governance hiding a dataset, an offer refused, counted uses, revocation and expiry | |
+| 9 | [`09_policies`](09_policies.ipynb) | Governance hiding a dataset or refusing to negotiate it, an offer refused, counted uses, revocation and expiry | |
 
 Two annexes go deeper into the catalog. They need only the Provider and none of the steps above:
 

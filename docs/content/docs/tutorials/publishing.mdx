@@ -134,23 +134,42 @@ curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies/compose" \
 curl -s "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies/entity/$DATASET_ID" | jq
 ```
 
-### Who may discover the dataset: governance
+### Who may discover and negotiate the dataset: governance
 
-An offer is published and negotiated. A **governance** policy is internal: it says which participants see the dataset. Anyone else gets `404`, as if it did not exist. Without one the dataset is open.
+An offer is published and negotiated. A **governance** policy is internal: it grants
+**capabilities** over the dataset and never leaves the Provider. There are two:
+
+| Capability | Lets the participant | Without it |
+|---|---|---|
+| `eunomia:discover` | see the dataset in the catalog | `404`, as if it did not exist |
+| `eunomia:negotiate` | ask for an agreement over it (includes `discover`) | `403` `POLICY_NOT_GRANTED` on the contract request |
+
+Governance only grants: it has permissions, never prohibitions, and an offer action such as
+`use` is refused with `POLICY_WRONG_FAMILY`. A capability is granted when the dataset's policy
+and those of the catalogs it hangs from all grant it; with no policy anywhere the dataset is
+open (set `catalog.governance.default: closed` to start closed). It is checked at every step of
+a negotiation where you provide, so withdrawing a grant stops a negotiation already under way.
 
 ```bash
 curl -s -X PUT "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID" \
   -H "Content-Type: application/json" \
   -d "$(jq -n --arg peer "$CONSUMER_DID" '{
       "permission": [{
-        "action": "eunomia:discover",
+        "action": "eunomia:negotiate",
         "constraint": [{"leftOperand": "eunomia:participant", "operator": "eq", "rightOperand": {"@id": $peer}}]
       }]
     }')" | jq
 
+# What a participant holds, and why it lacks the rest (its id in base64url)
+PEER=$(printf %s "$CONSUMER_DID" | base64 | tr '+/' '-_' | tr -d '=')
+curl -s "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID/peers/$PEER" | jq
+
 # Open it again
 curl -s -X DELETE "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID"
 ```
+
+In the Admin Console the dataset's **Governance** tab edits the same policy and checks what a
+participant holds; offering to a peer that may not negotiate is warned about before sending.
 
 ### In the Admin Console (`/admin/my-catalog/policies`)
 

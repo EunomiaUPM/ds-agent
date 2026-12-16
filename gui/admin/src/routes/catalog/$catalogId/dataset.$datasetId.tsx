@@ -55,6 +55,7 @@ import { PolicyComposer } from "shared/src/components/policy/PolicyComposer";
 import { PolicyDetailDialog } from "shared/src/components/policy/PolicyDetailDialog";
 import { PolicyTemplateApi } from "shared/src/data/policyTemplateApi";
 import { DoctorPanel } from "shared/src/components/catalog/DoctorPanel";
+import { GovernancePanel } from "shared/src/components/catalog/GovernancePanel";
 import { ContractNegotiationNewOfferDialog } from "shared/src/components/dialogs/ContractNegotiationNewOfferDialog";
 import {
   CatalogResourceEditor,
@@ -245,6 +246,7 @@ function DatasetPage() {
               "—"
             )}
           </TabsTrigger>
+          <TabsTrigger value="governance">Governance</TabsTrigger>
           <TabsTrigger value="distributions">
             Distributions{" "}
             {distributionsData?.status === 200 ? (
@@ -337,6 +339,10 @@ function DatasetPage() {
               </>
             )}
           </QueryPanel>
+        </TabsContent>
+
+        <TabsContent value="governance" className="pt-3">
+          <GovernancePanel resourceId={datasetId} noun="dataset" />
         </TabsContent>
 
         <TabsContent value="distributions" className="pt-3">

@@ -22,6 +22,8 @@ export interface PolicyTerm {
   accepts?: string[];
   /** Actions: the action that includes this one. */
   includedIn?: string | null;
+  /** Actions: `governance` for capabilities (discover, negotiate), `contract` for the rest. */
+  family?: "governance" | "contract";
 }
 
 export class PolicyVocabulary {
@@ -33,8 +35,8 @@ export class PolicyVocabulary {
     Listable: ["number", "text", "concept"],
     Any: ["number", "dateTime", "duration", "text", "bool", "concept"],
   };
-  /** Actions only governance uses; offers never carry them. */
-  static readonly GOVERNANCE_ACTIONS = ["eunomia:discover"];
+  /** Capabilities, for an agent built before actions publish their family. */
+  static readonly GOVERNANCE_ACTIONS = ["eunomia:discover", "eunomia:negotiate"];
 
   readonly actions: PolicyTerm[];
   readonly leftOperands: PolicyTerm[];
@@ -44,7 +46,7 @@ export class PolicyVocabulary {
     const terms = (point: string) =>
       entries
         .filter((e) => e.point === point)
-        .map((e) => {
+        .map((e): PolicyTerm => {
           const details = (e.details ?? {}) as Record<string, unknown>;
           return {
             key: e.key,
@@ -55,6 +57,10 @@ export class PolicyVocabulary {
               ? (details.accepts as string[]).flatMap((k) => PolicyVocabulary.kinds(k))
               : undefined,
             includedIn: details.includedIn as string | null | undefined,
+            family:
+              details.family === "governance" || details.family === "contract"
+                ? details.family
+                : undefined,
           };
         })
         .sort((a, b) => a.value.localeCompare(b.value));
@@ -91,10 +97,17 @@ export class PolicyVocabulary {
     return key;
   }
 
+  /** Whether an action is a governance capability rather than a contract action. */
+  static isCapability(term: PolicyTerm): boolean {
+    return term.family
+      ? term.family === "governance"
+      : PolicyVocabulary.GOVERNANCE_ACTIONS.includes(term.key);
+  }
+
   /** Actions an offer (or, with `governance`, a governance policy) may grant. */
   actionsFor(scope: "offer" | "governance"): PolicyTerm[] {
-    const governance = (t: PolicyTerm) => PolicyVocabulary.GOVERNANCE_ACTIONS.includes(t.key);
-    return this.actions.filter((t) => (scope === "governance" ? governance(t) : !governance(t)));
+    const capability = PolicyVocabulary.isCapability;
+    return this.actions.filter((t) => (scope === "governance" ? capability(t) : !capability(t)));
   }
 
   leftOperand(term: string): PolicyTerm | undefined {

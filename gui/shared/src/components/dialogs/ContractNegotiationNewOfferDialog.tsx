@@ -13,7 +13,8 @@ import { useRpcSetupOfferInit } from "shared/src/data/orval/negotiation-rp-c/neg
 import { EUNOMIA_CONTEXT } from "shared/src/data/eunomia";
 import { BaseProcessDialog } from "./base";
 import { urnInfoItem } from "./base/infoItemMappers";
-import { Heading } from "@eunomia/ui";
+import { encodePathId, Heading } from "@eunomia/ui";
+import { useGetGovernanceGrants } from "shared/src/data/orval/governance/governance";
 import { useNavigate } from "@tanstack/react-router";
 import { PolicyWrapperShow } from "../PolicyWrapperShow";
 import { InfoItemProps } from "@eunomia/ui";
@@ -69,6 +70,15 @@ export const ContractNegotiationNewOfferDialog = ({
   const { mutateAsync: setupOffer } = useRpcSetupOfferInit();
   const { data: participants, refetch: refetchParticipants } = useGetAllParticipants();
   const [selectedParticipant, setSelectedParticipant] = useState<ParticipantDto | null>(null);
+  const peerId = selectedParticipant?.participant_id ?? "";
+  // Governance must grant the peer negotiation over the dataset, or the offer is refused.
+  const { data: grants } = useGetGovernanceGrants(datasetId, encodePathId(peerId), {
+    query: { enabled: !!peerId },
+  });
+  const notGranted =
+    grants?.status === 200 && !grants.data.capabilities.includes("negotiate")
+      ? grants.data.reasons
+      : null;
   const myDspPath = useMyWellKnownDSPPath();
   const { resolve: resolveProviderDspPath } = useParticipantDSPPath(undefined);
 
@@ -160,6 +170,19 @@ export const ContractNegotiationNewOfferDialog = ({
                 ))}
           </SelectContent>
         </Select>
+        {notGranted && (
+          <div className="mt-2 rounded-md border border-warn-700 bg-warn-700/20 p-3 text-sm">
+            Governance of this dataset does not let this peer negotiate, so the offer would be
+            refused. Grant it in the dataset's Governance tab.
+            {notGranted.length > 0 && (
+              <ul className="mt-1 list-disc pl-5 text-foreground-300">
+                {notGranted.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="pt-4">
@@ -190,7 +213,7 @@ export const ContractNegotiationNewOfferDialog = ({
       submitVariant="outline"
       onSubmit={handleSubmit}
       scrollable
-      disabledSubmit={!selectedParticipant}
+      disabledSubmit={!selectedParticipant || !!notGranted}
     />
   );
 };

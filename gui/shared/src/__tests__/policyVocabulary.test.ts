@@ -10,7 +10,11 @@ const entry = (point: string, key: string, details: Record<string, unknown> = {}
 const vocabulary = new PolicyVocabulary([
   entry("policy.action", "odrl:use", { includedIn: null }),
   entry("policy.action", "odrl:read", { includedIn: "odrl:use" }),
-  entry("policy.action", "eunomia:discover", { includedIn: "odrl:use" }),
+  entry("policy.action", "eunomia:discover", {
+    includedIn: "eunomia:negotiate",
+    family: "governance",
+  }),
+  entry("policy.action", "eunomia:negotiate", { includedIn: null, family: "governance" }),
   entry("policy.left_operand", "odrl:count", { kind: "number" }),
   entry("policy.left_operand", "eunomia:participant", { kind: "concept" }),
   entry("policy.operator", "odrl:eq", { accepts: ["number", "concept"] }),
@@ -29,14 +33,14 @@ describe("PolicyVocabulary", () => {
     );
   });
 
-  it("offers offers only use and read, governance only discover", () => {
+  it("offers offers only contract actions, governance only capabilities", () => {
     assert.deepEqual(
       vocabulary.actionsFor("offer").map((t) => t.value),
       ["read", "use"],
     );
     assert.deepEqual(
       vocabulary.actionsFor("governance").map((t) => t.key),
-      ["eunomia:discover"],
+      ["eunomia:discover", "eunomia:negotiate"],
     );
   });
 

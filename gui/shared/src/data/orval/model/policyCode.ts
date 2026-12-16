@@ -53,4 +53,10 @@ export const PolicyCode = {
   POLICY_REMOTE_IN_DATA_ACCESS: 'POLICY_REMOTE_IN_DATA_ACCESS',
   /** Decided at each data access, over a data plane that does not enforce it. */
   POLICY_PHASE_UNENFORCED: 'POLICY_PHASE_UNENFORCED',
+  /** Governance does not let the participant discover the resource; a peer sees a 404, as if it did not exist. */
+  POLICY_HIDDEN: 'POLICY_HIDDEN',
+  /** The participant sees the resource but governance does not grant what it asks, such as negotiating; a peer sees a 403 without the policy. */
+  POLICY_NOT_GRANTED: 'POLICY_NOT_GRANTED',
+  /** A rule of the other family, such as a governance capability in an offer or odrl:use in a governance policy. */
+  POLICY_WRONG_FAMILY: 'POLICY_WRONG_FAMILY',
 } as const;

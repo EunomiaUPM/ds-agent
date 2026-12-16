@@ -18,6 +18,7 @@ dependencies = [
  "common",
  "mockall",
  "policy-api",
+ "policy-store",
  "sea-orm",
  "sea-orm-migration",
  "serde",
@@ -1322,6 +1323,7 @@ dependencies = [
  "mockall",
  "policy-api",
  "policy-engine",
+ "policy-store",
  "rdkafka",
  "redis",
  "regex",
@@ -4088,6 +4090,29 @@ dependencies = [
  "tonic-prost",
  "tonic-prost-build",
  "tracing",
+ "ymir-core",
+]
+
+[[package]]
+name = "policy-store"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "common",
+ "mockall",
+ "policy-api",
+ "redis",
+ "sea-orm",
+ "sea-orm-migration",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "urn",
+ "uuid",
+ "ymir-boot",
  "ymir-core",
 ]
 
@@ -6914,6 +6939,7 @@ dependencies = [
  "odrl-ovc",
  "policy-api",
  "policy-engine",
+ "policy-store",
  "prost",
  "prost-types",
  "sea-orm",

@@ -17,6 +17,7 @@ members = [
     "crates/extensions-macros",
     "crates/policy-api",
     "crates/policy-engine",
+    "crates/policy-store",
     "crates/extensions/odrl-ovc",
     "crates/extensions/odrl-ethics",
 ]

@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What auth must know of a dataset to grant it: the credentials its governance asks of a peer.
-//! Delivered through an outbox, so a lost notice is retried, and versioned, so a stale one loses.
+//! What auth must know of a dataset to grant it: the credentials its governance may look at, which
+//! auth asks a peer for. Delivered through an outbox, so a lost notice is retried, and versioned.
 
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -26,7 +26,7 @@ use crate::entities::governance::GovernancePolicy;
 #[derive(Debug, Clone, PartialEq)]
 pub struct AuthProjection {
     pub resource_id: String,
-    /// Credential types a peer must hold, all of them (T5 will say whether auth wants more).
+    /// Credential types worth asking a peer for; auth asks them optionally and the PDP decides.
     pub requirements: Vec<String>,
     pub version: i64,
     pub attempts: i32,
@@ -35,16 +35,20 @@ pub struct AuthProjection {
 }
 
 impl AuthProjection {
-    /// The left operand of a credential requirement.
+    /// The left operand of a credential constraint.
     const CREDENTIAL_TYPE: &'static str = "credentialType";
+    /// Operators that hold when the peer has a credential; `neq` and `isNoneOf` ask for none.
+    const ASKING: [&'static str; 3] = ["eq", "isAnyOf", "isAllOf"];
 
-    /// The credential types the permissions of `chain` ask for with `eq` or `isAnyOf`/`isAllOf`.
+    /// The credential types any permission of `chain` may look at, for discovering or
+    /// negotiating, in constraints and refinements at any depth.
     pub fn requirements_of(chain: &[GovernancePolicy]) -> Vec<String> {
         let mut found = Vec::new();
         for policy in chain {
             if let Some(Value::Array(rules)) = policy.content.get("permission") {
                 for rule in rules {
                     Self::collect(rule.get("constraint"), &mut found);
+                    Self::collect(rule.pointer("/action/refinement"), &mut found);
                 }
             }
         }
@@ -54,22 +58,45 @@ impl AuthProjection {
     }
 
     fn collect(constraints: Option<&Value>, found: &mut Vec<String>) {
-        let Some(Value::Array(constraints)) = constraints else {
-            return;
+        let items = match constraints {
+            Some(Value::Array(items)) => items.as_slice(),
+            Some(one @ Value::Object(_)) => std::slice::from_ref(one),
+            _ => return,
         };
-        for constraint in constraints {
-            Self::collect(constraint.get("and"), found);
-            let left = constraint.get("leftOperand").and_then(Value::as_str);
-            if !left.is_some_and(|l| l.ends_with(Self::CREDENTIAL_TYPE)) {
+        for constraint in items {
+            for logical in ["and", "or", "xone"] {
+                Self::collect(constraint.get(logical), found);
+            }
+            if !Self::ends_with(constraint.get("leftOperand"), Self::CREDENTIAL_TYPE) {
+                continue;
+            }
+            let operator = constraint.get("operator");
+            if !Self::ASKING.iter().any(|op| Self::ends_with(operator, op)) {
                 continue;
             }
             match constraint.get("rightOperand") {
-                Some(Value::String(one)) => found.push(one.clone()),
-                Some(Value::Array(many)) => {
-                    found.extend(many.iter().filter_map(Value::as_str).map(String::from))
-                }
-                _ => {}
+                Some(Value::Array(many)) => found.extend(many.iter().filter_map(Self::term)),
+                Some(one) => found.extend(Self::term(one)),
+                None => {}
             }
         }
+    }
+
+    /// A term written as text, or as an object with its `@id`.
+    fn term(value: &Value) -> Option<String> {
+        match value {
+            Value::String(text) => Some(text.clone()),
+            other => other.get("@id")?.as_str().map(String::from),
+        }
+    }
+
+    /// A key such as `eq`, written short, prefixed (`odrl:eq`) or as a full IRI (`/` or `#`).
+    fn ends_with(value: Option<&Value>, key: &str) -> bool {
+        value.and_then(Value::as_str).is_some_and(|v| {
+            v == key
+                || [':', '/', '#']
+                    .iter()
+                    .any(|sep| v.ends_with(&format!("{sep}{key}")))
+        })
     }
 }

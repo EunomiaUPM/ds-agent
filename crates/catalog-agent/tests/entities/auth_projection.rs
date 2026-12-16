@@ -1,4 +1,4 @@
-//! AuthProjection: the credential types a governance chain asks of a peer.
+//! AuthProjection: the credential types a governance chain may look at, which auth asks a peer for.
 
 use catalog_agent::entities::auth_projection::AuthProjection;
 use catalog_agent::entities::governance::GovernancePolicy;
@@ -44,4 +44,39 @@ fn a_chain_without_credentials_projects_nothing() {
         ]}]}),
     );
     assert!(AuthProjection::requirements_of(&[only_peer]).is_empty());
+}
+
+/// Alternatives under `or` and `xone`, and refinements, are asked too: the peer may hold either.
+#[test]
+fn alternatives_and_refinements_are_asked_too() {
+    let policy = policy(json!({"permission": [{
+        "action": {"rdf:value": "eunomia:negotiate", "refinement": [
+            {"leftOperand": "eunomia:credentialType", "operator": "odrl:eq", "rightOperand": "Researcher"}
+        ]},
+        "constraint": [{"or": [
+            {"leftOperand": "eunomia:credentialType", "operator": "eq", "rightOperand": {"@id": "gx:Member"}},
+            {"xone": [{"leftOperand": "https://w3id.org/eunomia#credentialType", "operator": "eq",
+                       "rightOperand": "Iso27001"}]}
+        ]}]
+    }]}));
+    assert_eq!(
+        AuthProjection::requirements_of(&[policy]),
+        vec![
+            "Iso27001".to_string(),
+            "Researcher".to_string(),
+            "gx:Member".to_string()
+        ]
+    );
+}
+
+/// A credential the peer must not hold is nothing to ask for.
+#[test]
+fn credentials_ruled_out_are_not_asked() {
+    let policy = policy(
+        json!({"permission": [{"action": "eunomia:negotiate", "constraint": [
+            {"leftOperand": "eunomia:credentialType", "operator": "neq", "rightOperand": "Revoked"},
+            {"leftOperand": "eunomia:credentialType", "operator": "isNoneOf", "rightOperand": ["Banned"]}
+        ]}]}),
+    );
+    assert!(AuthProjection::requirements_of(&[policy]).is_empty());
 }

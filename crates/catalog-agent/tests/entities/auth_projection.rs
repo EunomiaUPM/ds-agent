@@ -80,3 +80,25 @@ fn credentials_ruled_out_are_not_asked() {
     );
     assert!(AuthProjection::requirements_of(&[policy]).is_empty());
 }
+
+/// Credentials whose claims are looked into (OVC) are asked too, on a rule or on its assignee.
+#[test]
+fn credentials_of_claim_conditions_are_asked() {
+    let claim = |subject_type: &str| {
+        json!([{"ovc:leftOperand": "$.credentialSubject.id", "operator": "eq",
+                "rightOperand": "x", "ovc:credentialSubjectType": subject_type}])
+    };
+    let policy = policy(json!({"permission": [
+        {"action": "eunomia:discover", "ovc:constraint": claim("gx:LegalParticipant")},
+        {"action": "eunomia:discover", "assignee": {
+            "https://w3id.org/gaia-x/ovc/1/refinement": [{
+                "https://w3id.org/gaia-x/ovc/1/credentialSubjectType": "gx:ServiceOffering"}]}}
+    ]}));
+    assert_eq!(
+        AuthProjection::requirements_of(&[policy]),
+        vec![
+            "gx:LegalParticipant".to_string(),
+            "gx:ServiceOffering".to_string()
+        ]
+    );
+}

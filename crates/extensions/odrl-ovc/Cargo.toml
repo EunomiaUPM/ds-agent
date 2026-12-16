@@ -1,0 +1,25 @@
+[package]
+name = "odrl-ovc"
+version = "0.1.0"
+edition = "2021"
+description = "Gaia-X ODRL profile for conditions on the claims of verifiable credentials"
+
+[lib]
+name = "odrl_ovc"
+path = "src/lib.rs"
+
+[dependencies]
+policy-api = { version = "0.4.0", path = "../../policy-api" }
+async-trait = { workspace = true }
+serde_json = { workspace = true }
+ymir-core = { workspace = true }
+
+[dev-dependencies]
+common = { version = "0.4.0", path = "../../common", default-features = false }
+policy-engine = { version = "0.4.0", path = "../../policy-engine" }
+chrono = { workspace = true }
+tokio = { workspace = true }
+
+[[test]]
+name = "services"
+path = "tests/services/main.rs"

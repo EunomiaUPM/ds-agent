@@ -78,9 +78,12 @@ impl ClauseService {
         }
         let rules: ClauseRules = serde_json::from_value(content)
             .map_err(|e| Self::malformed(format!("not a list of clauses: {e}")))?;
+        if let Some(stray) = rules.other.keys().find(|member| !member.contains(':')) {
+            return Err(Self::malformed(format!("clauses have no {stray}")));
+        }
         if rules.is_empty() {
             return Err(Self::malformed(
-                "clauses need a constraint or a prohibition; delete them to have none".into(),
+                "clauses need a constraint, a prohibition or an obligation; delete them to have none".into(),
             ));
         }
         Ok(rules)

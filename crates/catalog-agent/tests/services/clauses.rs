@@ -72,6 +72,19 @@ async fn clauses_that_break_nothing_are_stored() {
     assert_eq!(stored.content.prohibition.len(), 1);
 }
 
+/// Commitments are clauses too: a term the profile marks as declarative, in an obligation.
+#[tokio::test]
+async fn commitments_are_stored() {
+    let tree = Tree::new().offer(1, ResourceKind::Dataset, 6, &[]);
+    let purpose = json!({"leftOperand": "purpose", "operator": "eq",
+                         "rightOperand": "eunomia:ResearchPurpose"});
+    let content = json!({"obligation": [{"action": "use", "constraint": [purpose]}]});
+
+    let stored = put(tree, 5, content.clone()).await.unwrap();
+
+    assert_eq!(serde_json::to_value(stored.content).unwrap(), content);
+}
+
 /// A clause that contradicts an offer below is refused, naming the offer and its resource.
 #[tokio::test]
 async fn clause_that_breaks_an_offer_names_it() {
@@ -117,6 +130,14 @@ async fn malformed_clauses_are_refused() {
         (
             json!({"permission": [{"action": "use"}]}),
             "POLICY_MALFORMED",
+        ),
+        (
+            json!({"https://example.org/limit": [{"@value": "x"}]}),
+            "POLICY_UNSUPPORTED",
+        ),
+        (
+            json!({"obligation": [{"action": "use"}]}),
+            "POLICY_UNSUPPORTED",
         ),
     ] {
         let refused = put(Tree::new(), 5, content).await.unwrap_err();

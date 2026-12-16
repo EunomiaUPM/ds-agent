@@ -15,27 +15,35 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What a catalog adds to every offer below it: constraints each permission has to meet too, and
-//! prohibitions. The main catalog's are the connector's base clauses.
+//! What a catalog adds to every offer below it: constraints each permission has to meet too,
+//! prohibitions and commitments. The main catalog's are the connector's base clauses.
 
 use chrono::{DateTime, Utc};
 use common::dsp_common::odrl::{OdrlConstraint, OdrlObligation, OdrlPermission, OdrlPolicyInfo};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use ymir_core::errors::Outcome;
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ClauseRules {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub constraint: Vec<OdrlConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prohibition: Vec<OdrlObligation>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub obligation: Vec<OdrlObligation>,
+    /// Constraints written with another vocabulary (`ovc:constraint`), also for each permission;
+    /// what nothing understands is refused when the clauses are judged.
+    #[serde(flatten)]
+    pub other: Map<String, Value>,
 }
 
 impl ClauseRules {
     pub fn is_empty(&self) -> bool {
-        self.constraint.is_empty() && self.prohibition.is_empty()
+        self.constraint.is_empty()
+            && self.prohibition.is_empty()
+            && self.obligation.is_empty()
+            && self.other.is_empty()
     }
 
     /// Adds them to an offer's rules; what the offer already says is not repeated.
@@ -50,13 +58,36 @@ impl ClauseRules {
             if constraints.is_empty() {
                 permission.constraint = None;
             }
-        }
-        for prohibition in &self.prohibition {
-            let prohibitions = rules.prohibition.get_or_insert_with(Vec::new);
-            if !prohibitions.contains(prohibition) {
-                prohibitions.push(prohibition.clone());
+            for (member, value) in &self.other {
+                Self::join(&mut permission.other, member, value);
             }
         }
+        for (list, own) in [
+            (&mut rules.prohibition, &self.prohibition),
+            (&mut rules.obligation, &self.obligation),
+        ] {
+            for rule in own {
+                let list = list.get_or_insert_with(Vec::new);
+                if !list.contains(rule) {
+                    list.push(rule.clone());
+                }
+            }
+        }
+    }
+
+    /// Adds the values of `member` to those the permission has.
+    fn join(members: &mut Map<String, Value>, member: &str, value: &Value) {
+        let items = |v: Value| match v {
+            Value::Array(items) => items,
+            one => vec![one],
+        };
+        let mut all = members.remove(member).map(items).unwrap_or_default();
+        for item in items(value.clone()) {
+            if !all.contains(&item) {
+                all.push(item);
+            }
+        }
+        members.insert(member.to_string(), Value::Array(all));
     }
 }
 
@@ -74,15 +105,11 @@ impl CatalogClauses {
     /// The plainest offer under these clauses: if it does not compile, neither do they.
     pub fn document(&self) -> Outcome<Value> {
         let mut rules = OdrlPolicyInfo {
-            profile: None,
             permission: Some(vec![OdrlPermission {
                 action: "use".into(),
-                constraint: None,
-                duty: None,
+                ..OdrlPermission::default()
             }]),
-            obligation: None,
-            prohibition: None,
-            description: None,
+            ..OdrlPolicyInfo::default()
         };
         self.content.add_to(&mut rules);
         let mut document = serde_json::to_value(rules)?;

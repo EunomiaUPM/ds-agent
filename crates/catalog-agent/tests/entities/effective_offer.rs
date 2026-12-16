@@ -17,8 +17,10 @@
 
 //! What a dataset inherits: the id an inherited offer takes and how clauses join its rules.
 
+use catalog_agent::entities::clauses::ClauseRules;
 use catalog_agent::entities::effective_offer::{EffectiveOffer, Inheritance};
 use catalog_agent::entities::resource_kind::ResourceKind;
+use common::dsp_common::odrl::OdrlPolicyInfo;
 use serde_json::json;
 
 use crate::support::builders::{id, offer, urn};
@@ -107,6 +109,36 @@ fn clauses_of_every_catalog_above_join_the_rules() {
     assert_eq!(
         effective.clauses_from,
         [id(ResourceKind::Catalog, 5), id(ResourceKind::Catalog, 1)]
+    );
+}
+
+/// Conditions of an extension package join each permission, and commitments the policy, once.
+#[test]
+fn package_conditions_and_commitments_join_too() {
+    let member = |path: &str| json!({"ovc:leftOperand": path});
+    let clauses: ClauseRules = serde_json::from_value(json!({
+        "ovc:constraint": [member("$.a"), member("$.b")],
+        "obligation": [{"action": "eth:publishModelCard"}]
+    }))
+    .unwrap();
+    let mut rules: OdrlPolicyInfo = serde_json::from_value(json!({
+        "permission": [{"action": "use", "ovc:constraint": [member("$.a")]}, {"action": "read"}]
+    }))
+    .unwrap();
+
+    clauses.add_to(&mut rules);
+    clauses.add_to(&mut rules);
+
+    let both = json!([member("$.a"), member("$.b")]);
+    assert_eq!(
+        serde_json::to_value(rules).unwrap(),
+        json!({
+            "permission": [
+                {"action": "use", "ovc:constraint": both},
+                {"action": "read", "ovc:constraint": both}
+            ],
+            "obligation": [{"action": "eth:publishModelCard"}]
+        })
     );
 }
 

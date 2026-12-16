@@ -329,6 +329,17 @@ fn offer_parts_add_up() {
     );
 }
 
+/// What a part says besides its rules is kept for the compiler, never dropped.
+#[test]
+fn other_members_of_a_part_are_kept() {
+    let (library, offers) = (library(), HashMap::new());
+    let part = json!({"permission": [{"action": "use"}], "prohibitions": [{"action": "read"}]});
+    let composed = OfferComposer::new(&library, &offers)
+        .compose(&parts(vec![part.clone()]))
+        .unwrap();
+    assert_eq!(composed, part);
+}
+
 /// A constraint part needs `into` and rules to join; `into` is only for constraints.
 #[test]
 fn constraint_parts_need_into_and_rules() {

@@ -24,6 +24,7 @@ use catalog_agent::entities::governance::GovernancePolicy;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use common::facades::catalog::Capability;
 use common::test_utils::scopes::TestUsers;
+use policy_api::entities::VerifiedCredential;
 use policy_api::services::credentials::MockPeerCredentialsTrait;
 use serde_json::{json, Value};
 
@@ -295,7 +296,7 @@ fn one_member() -> MockPeerCredentialsTrait {
     let mut source = MockPeerCredentialsTrait::new();
     source.expect_credentials().returning(|peer| {
         Ok(if peer == "did:web:member" {
-            vec!["gx:Member".to_string()]
+            vec![VerifiedCredential::of_type("gx:Member")]
         } else {
             Vec::new()
         })

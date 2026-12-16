@@ -140,6 +140,7 @@ impl<'a> OfferComposer<'a> {
     }
 
     /// Adds a policy's rule lists, or a single rule (`{"permission": {...}}`), to the composition.
+    /// What else it says is kept, for the compiler to refuse what it does not understand.
     fn merge(policy: &mut Map<String, Value>, piece: &Value) {
         for list in RULE_LISTS {
             let incoming: Vec<Value> = match piece.get(list) {
@@ -152,6 +153,14 @@ impl<'a> OfferComposer<'a> {
                 .or_insert_with(|| Value::Array(Vec::new()));
             if let Value::Array(existing) = target {
                 existing.extend(incoming);
+            }
+        }
+        for (member, said) in piece.as_object().into_iter().flatten() {
+            let known = member.starts_with('@')
+                || RULE_LISTS.contains(&member.as_str())
+                || matches!(member.as_str(), "profile" | "description");
+            if !known {
+                policy.insert(member.clone(), said.clone());
             }
         }
     }

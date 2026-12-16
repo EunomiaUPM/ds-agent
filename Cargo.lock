@@ -680,6 +680,8 @@ dependencies = [
  "hex",
  "log",
  "mockall",
+ "odrl-ethics",
+ "odrl-ovc",
  "oxrdf",
  "policy-api",
  "policy-engine",
@@ -3279,6 +3281,8 @@ dependencies = [
  "futures-util",
  "keystore",
  "negotiation_agent",
+ "odrl-ethics",
+ "odrl-ovc",
  "policy-api",
  "policy-engine",
  "rdkafka",
@@ -3343,6 +3347,8 @@ dependencies = [
  "http",
  "log",
  "mockall",
+ "odrl-ethics",
+ "odrl-ovc",
  "policy-api",
  "policy-engine",
  "prost",
@@ -3529,6 +3535,32 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.118",
+]
+
+[[package]]
+name = "odrl-ethics"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "common",
+ "policy-api",
+ "policy-engine",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "odrl-ovc"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "common",
+ "policy-api",
+ "policy-engine",
+ "serde_json",
+ "tokio",
+ "ymir-core",
 ]
 
 [[package]]
@@ -6878,6 +6910,8 @@ dependencies = [
  "hex",
  "http",
  "mockall",
+ "odrl-ethics",
+ "odrl-ovc",
  "policy-api",
  "policy-engine",
  "prost",

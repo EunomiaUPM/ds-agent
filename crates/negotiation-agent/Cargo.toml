@@ -11,7 +11,15 @@ path = "src/lib.rs"
 name = "negotiation_agent"
 path = "src/main.rs"
 
+[features]
+# Extension packages in the image: one `ext_*` feature each, linked by build.rs.
+default = ["ext_odrl_ovc", "ext_odrl_ethics"]
+ext_odrl_ovc = ["dep:ext_odrl_ovc"]
+ext_odrl_ethics = ["dep:ext_odrl_ethics"]
+
 [dependencies]
+ext_odrl_ovc = { package = "odrl-ovc", version = "0.1.0", path = "../extensions/odrl-ovc", optional = true }
+ext_odrl_ethics = { package = "odrl-ethics", version = "0.1.0", path = "../extensions/odrl-ethics", optional = true }
 common = { version = "0.4.0", path = "../common", default-features = false }
 agreement_agent = { version = "0.4.0", path = "../agreement-agent" }
 policy-api = { version = "0.4.0", path = "../policy-api" }

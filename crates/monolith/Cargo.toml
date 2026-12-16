@@ -11,13 +11,21 @@ path = "src/lib.rs"
 name = "monolith"
 path = "src/main.rs"
 
+[features]
+# Extension packages in the image: one `ext_*` feature each, linked by build.rs.
+default = ["ext_odrl_ovc", "ext_odrl_ethics"]
+ext_odrl_ovc = ["dep:ext_odrl_ovc"]
+ext_odrl_ethics = ["dep:ext_odrl_ethics"]
+
 [dependencies]
+ext_odrl_ovc = { package = "odrl-ovc", version = "0.1.0", path = "../extensions/odrl-ovc", optional = true }
+ext_odrl_ethics = { package = "odrl-ethics", version = "0.1.0", path = "../extensions/odrl-ethics", optional = true }
 common = { version = "0.4.0", path = "../common", default-features = false }
 dataplane = { version = "0.4.0", path = "../dataplane", default-features = false }
 dataplane-remote = { version = "0.4.0", path = "../dataplane-remote" }
 auth = { version = "0.4.0", path = "../auth", default-features = false }
 events = { workspace = true }
-transfer_agent = { version = "0.4.0", path = "../transfer-agent" }
+transfer_agent = { version = "0.4.0", path = "../transfer-agent", default-features = false }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 catalog_agent = { version = "0.4.0", path = "../catalog-agent", default-features = false }
 connector = { version = "0.4.0", path = "../connector", default-features = false }

@@ -37,6 +37,8 @@ pub struct AuthProjection {
 impl AuthProjection {
     /// The left operand of a credential constraint.
     const CREDENTIAL_TYPE: &'static str = "credentialType";
+    /// The member of a claim constraint (OVC) that names the credential it looks into.
+    const SUBJECT_TYPE: &'static str = "credentialSubjectType";
     /// Operators that hold when the peer has a credential; `neq` and `isNoneOf` ask for none.
     const ASKING: [&'static str; 3] = ["eq", "isAnyOf", "isAllOf"];
 
@@ -49,6 +51,8 @@ impl AuthProjection {
                 for rule in rules {
                     Self::collect(rule.get("constraint"), &mut found);
                     Self::collect(rule.pointer("/action/refinement"), &mut found);
+                    Self::collect_claims(rule, &mut found);
+                    Self::collect_claims(rule.get("assignee").unwrap_or(&Value::Null), &mut found);
                 }
             }
         }
@@ -82,6 +86,24 @@ impl AuthProjection {
         }
     }
 
+    /// The credentials whose claims `stated`, a rule or its assignee, has conditions on.
+    fn collect_claims(stated: &Value, found: &mut Vec<String>) {
+        let conditions = stated
+            .as_object()
+            .into_iter()
+            .flat_map(|members| members.values())
+            .filter_map(Value::as_array)
+            .flatten()
+            .filter_map(Value::as_object);
+        for condition in conditions {
+            let types = condition
+                .iter()
+                .filter(|(member, _)| Self::is_term(member, Self::SUBJECT_TYPE))
+                .filter_map(|(_, subject_type)| Self::term(subject_type));
+            found.extend(types);
+        }
+    }
+
     /// A term written as text, or as an object with its `@id`.
     fn term(value: &Value) -> Option<String> {
         match value {
@@ -92,11 +114,15 @@ impl AuthProjection {
 
     /// A key such as `eq`, written short, prefixed (`odrl:eq`) or as a full IRI (`/` or `#`).
     fn ends_with(value: Option<&Value>, key: &str) -> bool {
-        value.and_then(Value::as_str).is_some_and(|v| {
-            v == key
-                || [':', '/', '#']
-                    .iter()
-                    .any(|sep| v.ends_with(&format!("{sep}{key}")))
-        })
+        value
+            .and_then(Value::as_str)
+            .is_some_and(|v| Self::is_term(v, key))
+    }
+
+    fn is_term(written: &str, key: &str) -> bool {
+        written == key
+            || [':', '/', '#']
+                .iter()
+                .any(|sep| written.ends_with(&format!("{sep}{key}")))
     }
 }

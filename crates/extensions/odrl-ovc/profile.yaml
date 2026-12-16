@@ -1,0 +1,22 @@
+# Gaia-X's ODRL profile for verifiable credential claims, as the terms this package brings.
+# Source: https://gitlab.com/gaia-x/lab/policy-reasoning/odrl-vc-profile (ovc-1.ttl, 0.1).
+# It adds no action or left operand: its constraints are read by the package's forms.
+dsl: alexandria.profiles/v1
+kind: OdrlProfile
+profile:
+  id: https://w3id.org/gaia-x/ovc/1/
+  version: 0.1.0
+  title:
+    en: ODRL profile for verifiable credential claims
+    es: Perfil ODRL para atributos de credenciales verificables
+  publisher: Gaia-X AISBL
+  license: https://www.apache.org/licenses/LICENSE-2.0
+  base_url: https://w3id.org/gaia-x/ovc/1/
+namespaces:
+  ovc: https://w3id.org/gaia-x/ovc/1/
+terms:
+  - id: Constraint
+    kind: constraint_subclass
+    subclass_of: odrl:Constraint
+    label: { en: Credential claim }
+    definition: { en: A constraint on a claim of a verifiable credential the assignee holds. }

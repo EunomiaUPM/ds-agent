@@ -6247,8 +6247,8 @@
       },
       "ClauseRules": {
         "type": "object",
-        "additionalProperties": false,
-        "description": "At least one constraint or prohibition.",
+        "additionalProperties": true,
+        "description": "At least one constraint, prohibition or obligation. Any other member is a constraint of an\nextension package (`ovc:constraint`), added to each permission; one nothing understands is\na 400.\n",
         "properties": {
           "@context": {
             "type": "string",
@@ -6263,6 +6263,13 @@
           },
           "prohibition": {
             "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OdrlDuty"
+            }
+          },
+          "obligation": {
+            "type": "array",
+            "description": "Commitments, of terms their profile marks as declarative. Nothing checks them.",
             "items": {
               "$ref": "#/components/schemas/OdrlDuty"
             }
@@ -8390,7 +8397,9 @@
           "duty": {
             "$ref": "#/components/schemas/OdrlDuty"
           }
-        }
+        },
+        "additionalProperties": true,
+        "description": "Other members belong to extension packages: `ovc:constraint` is a list of conditions on\nthe claims of credentials. One nothing understands is refused when the offer is created.\n"
       },
       "OdrlPolicyDto": {
         "type": "object",

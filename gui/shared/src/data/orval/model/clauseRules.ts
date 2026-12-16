@@ -16,11 +16,16 @@ import type { OdrlConstraint } from './odrlConstraint';
 import type { OdrlDuty } from './odrlDuty';
 
 /**
- * At least one constraint or prohibition.
+ * At least one constraint, prohibition or obligation. Any other member is a constraint of an
+ * extension package (`ovc:constraint`), added to each permission; one nothing understands is
+ * a 400.
  */
 export interface ClauseRules {
   /** Optional on input, where it is assumed. */
   '@context'?: 'http://www.w3.org/ns/odrl.jsonld';
   constraint?: OdrlConstraint[];
   prohibition?: OdrlDuty[];
-}
+  /** Commitments, of terms their profile marks as declarative. Nothing checks them. */
+  obligation?: OdrlDuty[];
+  [key: string]: unknown;
+ }

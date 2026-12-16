@@ -61,4 +61,6 @@ export const PolicyCode = {
   POLICY_WRONG_FAMILY: 'POLICY_WRONG_FAMILY',
   /** A term this connector cannot know yet, such as eunomia:credentialType before auth reports verified credentials, or eunomia:dataspace. */
   POLICY_OPERAND_UNAVAILABLE: 'POLICY_OPERAND_UNAVAILABLE',
+  /** A term its profile says nothing checks, as the condition of a permission or in governance; it goes in an obligation or a prohibition. */
+  POLICY_TERM_DECLARATIVE: 'POLICY_TERM_DECLARATIVE',
 } as const;

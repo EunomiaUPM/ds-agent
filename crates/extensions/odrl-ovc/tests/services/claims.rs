@@ -242,3 +242,31 @@ async fn a_badly_written_constraint_is_refused() {
         assert_eq!(found[0].0, PolicyCodes::POLICY_MALFORMED, "{bad}");
     }
 }
+
+/// A compiled OVC constraint round-trips through JSONB and reconstructs its evaluator via `bind`.
+#[tokio::test]
+async fn compiled_ovc_plan_round_trips_through_json_and_evaluates() {
+    let frozen = knowing_claims();
+    let offer = permit(json!({
+        "ovc:constraint": [claim(REGION, "isAnyOf", json!(["BE-BRU", "ES-MD"]))]
+    }));
+    let compiled = compile(&frozen, offer).await.expect("compiles");
+    let raw = serde_json::to_value(&compiled).expect("serializes");
+    let restored: CompiledPolicy = serde_json::from_value(raw).expect("deserializes");
+
+    let mut cx = EvalContextBuilder::new(chrono::Utc::now());
+    cx.peer(PeerContext {
+        id: "did:web:peer".into(),
+        dataspace: None,
+    });
+    cx.credentials(vec![participant("ES-MD")]);
+    let request = DecisionRequest {
+        phase: PolicyPhase::DataAccess,
+        family: PolicyFamily::Contract,
+        action: PolicyPhase::DataAccess.action().to_string(),
+        policies: vec![Arc::new(restored)],
+        context: cx.build(),
+    };
+    let decision = frozen.pdp.decide(&request).await;
+    assert!(decision.is_permit(), "{decision:?}");
+}

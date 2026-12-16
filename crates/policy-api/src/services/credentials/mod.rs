@@ -18,8 +18,10 @@
 //! Where the peer's verified credentials come from: auth verifies them when the peer connects and
 //! answers which of them still hold, by participant (T2).
 
+pub mod cached;
 pub mod source;
 
+pub use cached::{CachedCredentialSource, CachedPeerCredentials};
 pub use source::CredentialSource;
 
 use ymir_core::errors::Outcome;

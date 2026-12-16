@@ -20,23 +20,17 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use policy_api::compiled::{CompiledConstraint, CompiledPolicy, CompiledRule, OperandPiece};
+use policy_api::compiled::{CompiledConstraint, CompiledPolicy, CompiledRule, MeasureSource};
 use policy_api::entities::{Decision, Effect, Reason, Truth, Value};
 use policy_api::extensions::PolicyExtensions;
 use policy_api::odrl::ConflictStrategy;
+use policy_api::services::attributes::{AttributeMeasure, AttributeResolverTrait};
 use policy_api::services::decision::DecisionRequest;
-
-/// What was measured, so a left operand is asked once per request.
-enum Measure {
-    Value(Value),
-    Pending,
-    Unknown,
-}
 
 pub(crate) struct Evaluation<'a> {
     extensions: &'a PolicyExtensions,
     request: &'a DecisionRequest,
-    measured: HashMap<String, Measure>,
+    measured: HashMap<String, AttributeMeasure>,
     /// Atomic constraints that did not hold, for the reasons.
     failed: Vec<String>,
     /// Left operands of the rules in course that could not be measured.
@@ -149,21 +143,23 @@ impl<'a> Evaluation<'a> {
                 measure,
             } => {
                 let truth = match self.measure(left_operand, measure.as_ref()).await {
-                    Measure::Pending => Truth::Pending,
-                    Measure::Unknown => {
+                    AttributeMeasure::Pending => Truth::Pending,
+                    AttributeMeasure::Unknown => {
                         self.unmeasured.push(left_operand.clone());
                         Truth::Unknown
                     }
-                    Measure::Value(value) => match self.extensions.operators.get(operator) {
-                        Some(op) => match (&value, self.request.context.until()) {
-                            // An instant judged ahead of the use holds if it holds over its span.
-                            (Value::DateTime(_), Some(until)) => op
-                                .compare(&value, right_operand)
-                                .span(op.compare(&Value::DateTime(until), right_operand)),
-                            _ => op.compare(&value, right_operand),
-                        },
-                        None => Truth::Unknown,
-                    },
+                    AttributeMeasure::Value(value) => {
+                        match self.extensions.operators.get(operator) {
+                            Some(op) => match (&value, self.request.context.until()) {
+                                // An instant judged ahead of the use holds if it holds over its span.
+                                (Value::DateTime(_), Some(until)) => op
+                                    .compare(&value, right_operand)
+                                    .span(op.compare(&Value::DateTime(until), right_operand)),
+                                _ => op.compare(&value, right_operand),
+                            },
+                            None => Truth::Unknown,
+                        }
+                    }
                 };
                 if truth == Truth::False {
                     self.failed
@@ -174,29 +170,15 @@ impl<'a> Evaluation<'a> {
         }
     }
 
-    async fn measure(&mut self, key: &str, piece: Option<&OperandPiece>) -> Measure {
+    async fn measure(&mut self, key: &str, source: Option<&MeasureSource>) -> AttributeMeasure {
         if let Some(known) = self.measured.get(key) {
-            return match known {
-                Measure::Value(v) => Measure::Value(v.clone()),
-                Measure::Pending => Measure::Pending,
-                Measure::Unknown => Measure::Unknown,
-            };
+            return known.clone();
         }
-        let cx = &self.request.context;
-        let measure = match piece.map(OperandPiece::piece) {
-            None => Measure::Unknown,
-            Some(piece) if !piece.needs().iter().all(|n| cx.has(*n)) => Measure::Pending,
-            Some(piece) => match piece.value(cx).await {
-                Ok(value) => Measure::Value(value),
-                Err(_) => Measure::Unknown,
-            },
+        let measure = match source {
+            None => AttributeMeasure::Unknown,
+            Some(source) => self.extensions.measure(source, &self.request.context).await,
         };
-        let copy = match &measure {
-            Measure::Value(v) => Measure::Value(v.clone()),
-            Measure::Pending => Measure::Pending,
-            Measure::Unknown => Measure::Unknown,
-        };
-        self.measured.insert(key.to_string(), copy);
+        self.measured.insert(key.to_string(), measure.clone());
         measure
     }
 
@@ -209,11 +191,11 @@ impl<'a> Evaluation<'a> {
         let mut values = BTreeMap::new();
         for (key, measure) in self.measured {
             match measure {
-                Measure::Value(v) => {
+                AttributeMeasure::Value(v) => {
                     values.insert(key, v);
                 }
-                Measure::Pending => decision.pending.push(key),
-                Measure::Unknown => decision.unknown.push(key),
+                AttributeMeasure::Pending => decision.pending.push(key),
+                AttributeMeasure::Unknown => decision.unknown.push(key),
             }
         }
         decision.values = values;

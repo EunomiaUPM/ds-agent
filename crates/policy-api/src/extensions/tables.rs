@@ -17,8 +17,11 @@
 
 //! The frozen policy tables, and the checks that cross them.
 
+use std::sync::Arc;
+
 use common::extensions::{DeclTrait, Finding, FindingCode, Freezer, Table};
 
+use crate::compiled::MeasureSource;
 use crate::entities::Vocabulary;
 use crate::extensions::action::{ActionTrait, ACTIONS};
 use crate::extensions::constraint_form::{ConstraintFormTrait, CONSTRAINT_FORMS};
@@ -115,5 +118,16 @@ impl PolicyExtensions {
             }
         }
         false
+    }
+
+    /// Resolves the [`LeftOperandTrait`] PIP backing a serialized [`MeasureSource`].
+    pub fn resolve_measure(&self, source: &MeasureSource) -> Option<Arc<dyn LeftOperandTrait>> {
+        match source {
+            MeasureSource::Operand { key } => self.left_operands.get(key).cloned(),
+            MeasureSource::Form { form, spec } => self
+                .constraint_forms
+                .get(form)
+                .and_then(|f| f.bind(spec).ok()),
+        }
     }
 }

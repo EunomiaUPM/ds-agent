@@ -19,10 +19,12 @@
 
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
 /// `Set` (governance), `Offer` (a proposal) or `Agreement` (signed, immutable).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum PolicyKind {
     Set,
     Offer,
@@ -30,7 +32,8 @@ pub enum PolicyKind {
 }
 
 /// What happens when a permission and a prohibition both hold (ODRL `conflict`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ConflictStrategy {
     Perm,
     Prohibit,

@@ -87,7 +87,6 @@ impl GrpcLeftOperandDecl {
                 Ok(proto::ContextPart::Grant) => Ok(ContextPart::Grant),
                 Ok(proto::ContextPart::Offer) => Ok(ContextPart::Offer),
                 Ok(proto::ContextPart::Agreement) => Ok(ContextPart::Agreement),
-                Ok(proto::ContextPart::Request) => Ok(ContextPart::Request),
                 Ok(proto::ContextPart::Usage) => Ok(ContextPart::Usage),
                 Ok(proto::ContextPart::Credentials) => Ok(ContextPart::Credentials),
                 Ok(proto::ContextPart::Dataspace) => Ok(ContextPart::Dataspace),

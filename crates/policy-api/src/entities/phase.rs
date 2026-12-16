@@ -98,7 +98,7 @@ impl PolicyPhase {
                 Claims,
                 Dataspace,
             ],
-            Self::DataAccess => &[Clock, Peer, Agreement, Request, Usage, Credentials, Claims],
+            Self::DataAccess => &[Clock, Peer, Agreement, Usage, Credentials, Claims],
             Self::AgreementLifetime => &[Clock, Peer, Agreement],
         }
     }

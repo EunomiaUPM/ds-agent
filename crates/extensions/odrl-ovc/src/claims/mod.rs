@@ -24,9 +24,9 @@ pub mod path;
 use std::sync::Arc;
 
 use policy_api::entities::{Value, ValueKind};
-use policy_api::extensions::{FormConstraint, WrittenConstraint};
+use policy_api::extensions::{FormConstraint, LeftOperandTrait, WrittenConstraint};
 use policy_api::odrl::{RightOperand, Vocab};
-use serde_json::Value as Json;
+use serde_json::{json, Value as Json};
 
 use crate::claims::operand::ClaimOperand;
 use crate::claims::path::ClaimPath;
@@ -40,6 +40,7 @@ impl ClaimConstraint {
     /// Operators that compare an order, for which a text is read as what it looks like.
     const ORDERED: [&'static str; 4] = ["odrl:lt", "odrl:lteq", "odrl:gt", "odrl:gteq"];
 
+    /// Parses an expanded JSON-LD OVC statement and captures its serializable `spec`.
     pub(crate) fn read(written: &Json) -> Result<FormConstraint, String> {
         let written = WrittenConstraint::new(written);
         written.only(&[
@@ -53,12 +54,40 @@ impl ClaimConstraint {
         let operator = Vocab::key(written.text("odrl:operator")?);
         let right_operand = written.right_operand()?;
         let kind = Self::kind(&operator, &right_operand);
+        // Persist the inferred `ValueKind` in `spec` so `bind` reconstructs the operand offline.
+        let spec = json!({
+            "subjectType": subject_type,
+            "path": path.to_string(),
+            "kind": kind,
+        });
         Ok(FormConstraint {
             label: format!("{subject_type}:{path}"),
             operand: Arc::new(ClaimOperand::new(subject_type, path, kind)),
+            spec,
             operator,
             right_operand,
         })
+    }
+
+    /// Rebuilds a [`ClaimOperand`] from the serialized `spec` stored in a `CompiledPolicy`.
+    pub(crate) fn bind(spec: &Json) -> Result<Arc<dyn LeftOperandTrait>, String> {
+        let subject_type = spec
+            .get("subjectType")
+            .and_then(Json::as_str)
+            .ok_or_else(|| "missing subjectType in claim spec".to_string())?
+            .to_string();
+        let raw_path = spec
+            .get("path")
+            .and_then(Json::as_str)
+            .ok_or_else(|| "missing path in claim spec".to_string())?;
+        let path = ClaimPath::parse(raw_path)?;
+        let kind_val = spec
+            .get("kind")
+            .cloned()
+            .ok_or_else(|| "missing kind in claim spec".to_string())?;
+        let kind: ValueKind =
+            serde_json::from_value(kind_val).map_err(|e| format!("bad claim kind: {e}"))?;
+        Ok(Arc::new(ClaimOperand::new(subject_type, path, kind)))
     }
 
     /// A claim has no declared type: it is read as the value it is compared with.

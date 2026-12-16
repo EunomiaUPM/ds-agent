@@ -68,20 +68,6 @@ terms:
     signature:
       datatype: xsd:boolean
       operators: [eq]
-  - id: httpMethod
-    kind: left_operand
-    label: { en: HTTP method }
-    definition: { en: Method of the data request through the data plane. }
-    signature:
-      datatype: xsd:string
-      operators: [eq, neq, isAnyOf, isNoneOf]
-  - id: pathPattern
-    kind: left_operand
-    label: { en: Path pattern }
-    definition: { en: Path of the data request through the data plane. }
-    signature:
-      datatype: xsd:string
-      operators: [eq, isAnyOf]
   - id: participant
     kind: left_operand
     label: { en: Participant }

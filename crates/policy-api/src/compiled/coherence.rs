@@ -24,6 +24,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::compiled::policy::{CompiledConstraint, CompiledPolicy, CompiledRule};
 use crate::entities::Value;
+use crate::extensions::PolicyExtensions;
 use crate::odrl::vocab::Vocab;
 use crate::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind};
 
@@ -148,9 +149,12 @@ impl Coherence {
 
     /// The left operands whose bounds in this rule leave no value; one that measures a set
     /// holds several values at once and is skipped.
-    pub(crate) fn contradictions(rule: &CompiledRule) -> Vec<String> {
+    pub(crate) fn contradictions(
+        rule: &CompiledRule,
+        extensions: &PolicyExtensions,
+    ) -> Vec<String> {
         let mut atoms = Vec::new();
-        Self::conjuncts(&rule.constraint, &mut atoms);
+        Self::conjuncts(&rule.constraint, extensions, &mut atoms);
         let mut by_operand: Vec<(&str, Bounds)> = Vec::new();
         for (left, operator, value) in atoms {
             let at = match by_operand.iter().position(|(l, _)| *l == left) {
@@ -173,6 +177,7 @@ impl Coherence {
     /// an or.
     fn conjuncts<'a>(
         constraint: &'a CompiledConstraint,
+        extensions: &PolicyExtensions,
         out: &mut Vec<(&'a str, &'a str, &'a Value)>,
     ) {
         match constraint {
@@ -182,11 +187,17 @@ impl Coherence {
                 right_operand,
                 measure,
             } => {
-                if !measure.as_ref().is_some_and(|m| m.piece().measures_set()) {
+                let is_set = measure
+                    .as_ref()
+                    .and_then(|m| extensions.resolve_measure(m))
+                    .is_some_and(|piece| piece.measures_set());
+                if !is_set {
                     out.push((left_operand, operator, right_operand));
                 }
             }
-            CompiledConstraint::And(items) => items.iter().for_each(|c| Self::conjuncts(c, out)),
+            CompiledConstraint::And(items) => items
+                .iter()
+                .for_each(|c| Self::conjuncts(c, extensions, out)),
             CompiledConstraint::Or(_) | CompiledConstraint::Xone(_) => {}
         }
     }

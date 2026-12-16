@@ -30,8 +30,14 @@ pub struct CredentialSource {
 }
 
 impl CredentialSource {
+    /// Binds a live [`PeerCredentialsTrait`] port for policy checkpoints.
     pub fn new(port: Arc<dyn PeerCredentialsTrait>) -> Self {
         Self { port: Some(port) }
+    }
+
+    /// Underlying credential port when wired, allowing PEPs to attach their own TTL cache.
+    pub fn port(&self) -> Option<&Arc<dyn PeerCredentialsTrait>> {
+        self.port.as_ref()
     }
 
     /// What `participant` holds now; none without a source.

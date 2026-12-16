@@ -18,8 +18,11 @@
 //! The ports: the decision point an engine implements, the store each agent implements, the
 //! governance gate the catalog answers, the peer's credentials and the vocabulary in force.
 
+pub mod attributes;
+pub mod compiler;
 pub mod credentials;
 pub mod decision;
 pub mod governance;
+pub mod group_store;
 pub mod store;
 pub mod vocabulary;

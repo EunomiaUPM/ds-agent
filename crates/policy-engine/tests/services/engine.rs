@@ -107,12 +107,12 @@ fn until_2027() -> OdrlPolicy {
     )
 }
 
-/// The core freezes `use`, `read`, four left operands and ten operators.
+/// The core freezes `use`, `read`, seven left operands and ten operators.
 #[test]
 fn core_pieces_are_linked() {
     let fx = Fixture::new();
     assert_eq!(fx.extensions.operators.len(), 10);
-    assert_eq!(fx.extensions.left_operands.len(), 5);
+    assert_eq!(fx.extensions.left_operands.len(), 7);
     assert!(fx.extensions.includes("odrl:use", "odrl:read"));
     assert!(!fx.extensions.includes("odrl:read", "odrl:use"));
 }
@@ -387,7 +387,7 @@ fn uncovered_terms_are_reported_at_boot() {
         .map(|f| f.entry.as_str())
         .collect();
     assert!(
-        uncovered.iter().any(|e| e.contains("eunomia:pathPattern")),
+        uncovered.iter().any(|e| e.contains("eunomia:federate")),
         "{uncovered:?}"
     );
     assert!(

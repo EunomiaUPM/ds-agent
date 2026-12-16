@@ -22,14 +22,14 @@ use serde::{Deserialize, Serialize};
 use ymir_core::errors::{Errors, Outcome};
 
 /// A part of the context; a left operand needs some, a phase provides some.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ContextPart {
     Clock,
     Peer,
     Grant,
     Offer,
     Agreement,
-    Request,
     Usage,
     /// The types of the credentials auth has verified for the peer and still hold.
     Credentials,
@@ -108,12 +108,6 @@ impl AgreementContext {
     }
 }
 
-/// The data request in course at the dataplane.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct RequestContext {
-    pub method: String,
-}
-
 /// The uses of the agreement so far, before this one.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct UsageContext {
@@ -130,7 +124,6 @@ pub struct EvalContext {
     grant: Option<serde_json::Value>,
     credentials: Option<HeldCredentials>,
     agreement: Option<AgreementContext>,
-    request: Option<RequestContext>,
     usage: Option<UsageContext>,
 }
 
@@ -141,7 +134,6 @@ impl EvalContext {
             ContextPart::Peer => self.peer.is_some(),
             ContextPart::Grant => self.grant.is_some(),
             ContextPart::Agreement => self.agreement.is_some(),
-            ContextPart::Request => self.request.is_some(),
             ContextPart::Usage => self.usage.is_some(),
             ContextPart::Offer => false,
             ContextPart::Credentials | ContextPart::Claims => self.credentials.is_some(),
@@ -191,12 +183,6 @@ impl EvalContext {
             .ok_or_else(|| Self::missing("agreement"))
     }
 
-    pub fn request(&self) -> Outcome<&RequestContext> {
-        self.request
-            .as_ref()
-            .ok_or_else(|| Self::missing("request"))
-    }
-
     pub fn usage(&self) -> Outcome<&UsageContext> {
         self.usage.as_ref().ok_or_else(|| Self::missing("usage"))
     }
@@ -211,7 +197,6 @@ impl EvalContext {
                 ContextPart::Peer => ("peer", serde_json::to_value(&self.peer)),
                 ContextPart::Grant => ("grant", Ok(serde_json::json!(self.grant))),
                 ContextPart::Agreement => ("agreement", serde_json::to_value(&self.agreement)),
-                ContextPart::Request => ("request", serde_json::to_value(&self.request)),
                 ContextPart::Usage => ("usage", serde_json::to_value(self.usage)),
                 ContextPart::Credentials => (
                     "credentials",
@@ -248,7 +233,6 @@ impl EvalContextBuilder {
                 grant: None,
                 credentials: None,
                 agreement: None,
-                request: None,
                 usage: None,
             },
         }
@@ -290,11 +274,6 @@ impl EvalContextBuilder {
             dataspace: None,
         });
         self.cx.agreement = Some(agreement);
-        self
-    }
-
-    pub fn request(&mut self, request: RequestContext) -> &mut Self {
-        self.cx.request = Some(request);
         self
     }
 

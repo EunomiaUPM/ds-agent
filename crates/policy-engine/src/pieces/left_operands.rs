@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Core left operands: the current instant, the time elapsed since the agreement, and who asks.
+//! Core left operands: evaluation clock, agreement window/activity, usage count, peer DID,
+//! verified credential types, and originating dataspace.
 
 use chrono::{DateTime, TimeDelta, Utc};
 use policy_api::entities::{Concept, EvalContext, Value};
@@ -96,5 +97,31 @@ impl LeftOperandTrait for DataspaceOperand {
             .clone()
             .map(Concept)
             .ok_or_else(|| Errors::crazy("the request does not say its data space"))
+    }
+}
+
+/// Uses of the agreement before this one.
+#[derive(Default)]
+pub struct CountOperand;
+
+#[left_operand("odrl:count", needs = [Usage])]
+impl LeftOperandTrait for CountOperand {
+    type Value = u64;
+
+    async fn value(&self, cx: &EvalContext) -> Outcome<u64> {
+        Ok(cx.usage()?.count)
+    }
+}
+
+/// Whether the agreement is still active and inside its window, by this replica's clock.
+#[derive(Default)]
+pub struct AgreementActiveOperand;
+
+#[left_operand("eunomia:agreementActive", needs = [Clock, Agreement])]
+impl LeftOperandTrait for AgreementActiveOperand {
+    type Value = bool;
+
+    async fn value(&self, cx: &EvalContext) -> Outcome<bool> {
+        Ok(cx.agreement()?.holds_at(cx.now()))
     }
 }

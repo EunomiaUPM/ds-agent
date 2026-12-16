@@ -32,6 +32,8 @@ pub struct FormConstraint {
     /// Names the measure in reasons and decisions; two constraints with it measure the same.
     pub label: String,
     pub operand: Arc<dyn LeftOperandTrait>,
+    /// Serializable parameters stored in compiled plans so `bind` can reconstruct `operand`.
+    pub spec: Json,
     /// The operator, as a key or an IRI.
     pub operator: String,
     pub right_operand: RightOperand,
@@ -41,6 +43,9 @@ pub struct FormConstraint {
 pub trait ConstraintFormTrait: Send + Sync {
     /// Reads one value of the statement, as expanded JSON-LD; the error says what is wrong.
     fn read(&self, written: &Json) -> Result<FormConstraint, String>;
+
+    /// Reconstructs the left operand from the serialized `spec` of a persisted compiled plan.
+    fn bind(&self, spec: &Json) -> Result<Arc<dyn LeftOperandTrait>, String>;
 }
 
 /// A written constraint read by key, whatever prefix or IRI its document uses.

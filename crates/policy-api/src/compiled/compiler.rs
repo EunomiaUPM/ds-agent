@@ -19,6 +19,7 @@
 //! decided here, so evaluation has no surprises. Every problem is reported at once, each with its
 //! `POLICY_*` code.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use chrono::TimeDelta;
@@ -29,11 +30,13 @@ use crate::compiled::coherence::Coherence;
 
 use crate::compiled::governance::CompiledGovernance;
 use crate::compiled::policy::{
-    Commitment, CommitmentKind, CompiledConstraint, CompiledPolicy, CompiledRule, OperandPiece,
+    Commitment, CommitmentKind, CompiledConstraint, CompiledPolicy, CompiledRule, MeasureSource,
+    DEFAULT_POLICY_ENGINE_ID,
 };
 use crate::entities::codes::PolicyCodes;
 use crate::entities::{
-    Capability, ContextPart, PolicyFamily, PolicyPhase, Value, ValueKind, ValueKinds, Vocabulary,
+    Capability, CompiledPolicyGroup, ContextPart, PolicyFamily, PolicyPhase, Value, ValueKind,
+    ValueKinds, Vocabulary,
 };
 use crate::extensions::{LeftOperandTrait, PolicyExtensions};
 use crate::odrl::{
@@ -166,17 +169,25 @@ impl PolicyCompiler {
         if !found.is_empty() {
             return Err(found);
         }
+        let (required_parts, state_keys, per_access) =
+            self.inspect_rules(&permissions, &prohibitions);
+        let usage_limit = CompiledPolicy::compute_usage_limit(&permissions);
         let compiled = CompiledPolicy {
             id: policy.id.clone().unwrap_or_default(),
+            engine: DEFAULT_POLICY_ENGINE_ID.to_string(),
             kind: policy.kind,
             conflict: policy.conflict.unwrap_or(ConflictStrategy::Invalid),
-            per_access: self.per_access(&permissions, &prohibitions),
+            per_access,
+            required_parts,
+            state_keys,
+            usage_limit,
+            fixed_valid_until: None,
+            custom_payload: None,
             permissions,
             prohibitions,
             commitments,
         };
         self.coherent(&compiled)?;
-        self.local_in_data_access(&compiled)?;
         self.within_the_maximum(&compiled)?;
         self.warn_conflicts(&compiled);
         Ok(compiled)
@@ -209,55 +220,45 @@ impl PolicyCompiler {
         }
     }
 
-    /// An operand only the data request knows, or a prohibition no transfer start sees.
-    fn per_access(&self, permissions: &[CompiledRule], prohibitions: &[CompiledRule]) -> bool {
+    /// Extracts required context parts, runtime state keys, and whether data access must decide.
+    fn inspect_rules(
+        &self,
+        permissions: &[CompiledRule],
+        prohibitions: &[CompiledRule],
+    ) -> (Vec<ContextPart>, Vec<String>, bool) {
         let start = PolicyPhase::TransferStart.action();
-        let mut pieces = Vec::new();
+        let mut measures = Vec::new();
         for rule in permissions.iter().chain(prohibitions) {
-            rule.constraint.pieces(&mut pieces);
+            rule.constraint.measures(&mut measures);
         }
-        let measured_there = pieces.iter().any(|(_, piece)| {
-            piece
-                .needs()
-                .iter()
-                .any(|n| matches!(n, ContextPart::Request | ContextPart::Usage))
-        });
-        measured_there
-            || prohibitions
-                .iter()
-                .any(|r| !self.extensions.includes(&r.action, start))
-    }
-
-    /// Offers and agreements are decided at the dataplane too, where no piece may call out.
-    fn local_in_data_access(&self, policy: &CompiledPolicy) -> Result<(), Violations> {
-        let mut operands = Vec::new();
-        for rule in policy.permissions.iter().chain(&policy.prohibitions) {
-            rule.constraint.left_operands(&mut operands);
-        }
-        operands.sort();
-        operands.dedup();
-        let mut found = Violations::new();
-        for key in operands {
-            let remote = self
-                .extensions
-                .left_operands
-                .entry(key)
-                .is_some_and(|e| e.meta.modality != Modality::Native);
-            if remote {
-                found.push(Violation::new(
-                    "policy",
-                    PolicyCodes::POLICY_REMOTE_IN_DATA_ACCESS,
-                    format!(
-                        "{key} is measured by another service, which the dataplane never calls"
-                    ),
-                ));
+        let mut parts = BTreeSet::new();
+        let mut state_keys = BTreeSet::new();
+        let mut has_remote = false;
+        for (label, source) in measures {
+            if label == Vocab::COUNT {
+                state_keys.insert(CompiledPolicyGroup::USES_STATE_KEY.to_string());
+            }
+            if let MeasureSource::Operand { key } = source {
+                has_remote |= self
+                    .extensions
+                    .left_operands
+                    .entry(key)
+                    .is_some_and(|e| e.meta.modality != Modality::Native);
+            }
+            if let Some(piece) = self.extensions.resolve_measure(source) {
+                parts.extend(piece.needs().iter().copied());
             }
         }
-        if found.is_empty() {
-            Ok(())
-        } else {
-            Err(found)
-        }
+        let per_access = parts.contains(&ContextPart::Usage)
+            || has_remote
+            || prohibitions
+                .iter()
+                .any(|r| !self.extensions.includes(&r.action, start));
+        (
+            parts.into_iter().collect(),
+            state_keys.into_iter().collect(),
+            per_access,
+        )
     }
 
     /// The governance of `resource`: it only grants capabilities, so a prohibition or a contract
@@ -304,11 +305,18 @@ impl PolicyCompiler {
         if !found.is_empty() {
             return Err(found);
         }
+        let (required_parts, state_keys, _) = self.inspect_rules(&permissions, &[]);
         let rules = CompiledPolicy {
             id: policy.id.clone().unwrap_or_default(),
+            engine: DEFAULT_POLICY_ENGINE_ID.to_string(),
             kind: PolicyKind::Set,
             conflict: ConflictStrategy::Invalid,
             per_access: false,
+            required_parts,
+            state_keys,
+            usage_limit: None,
+            fixed_valid_until: None,
+            custom_payload: None,
             permissions,
             prohibitions: Vec::new(),
             commitments: Vec::new(),
@@ -329,7 +337,7 @@ impl PolicyCompiler {
         ];
         for (what, list) in rules {
             for (i, rule) in list.iter().enumerate() {
-                for left in Coherence::contradictions(rule) {
+                for left in Coherence::contradictions(rule, &self.extensions) {
                     found.push(Violation::new(
                         format!("{what}[{i}]"),
                         PolicyCodes::POLICY_CONTRADICTION,
@@ -517,6 +525,10 @@ impl PolicyCompiler {
                         &path,
                         standing,
                         (&read.label, &read.operand),
+                        MeasureSource::Form {
+                            form: key.clone(),
+                            spec: read.spec,
+                        },
                         &read.operator,
                         &read.right_operand,
                         found,
@@ -572,7 +584,17 @@ impl PolicyCompiler {
             return None;
         }
         if let Some(left) = self.extensions.left_operands.get(&left_key) {
-            return self.atomic(path, standing, (&left_key, left), operator, right, found);
+            return self.atomic(
+                path,
+                standing,
+                (&left_key, left),
+                MeasureSource::Operand {
+                    key: left_key.clone(),
+                },
+                operator,
+                right,
+                found,
+            );
         }
         if !vocabulary.is_declarative(&left_key) {
             found.push(Self::not_covered(path, "left operand", &left_key));
@@ -604,11 +626,13 @@ impl PolicyCompiler {
 
     /// A comparison with what a piece measures; in a rule that decides, the piece has to be
     /// known where it is decided.
+    #[allow(clippy::too_many_arguments)]
     fn atomic(
         &self,
         path: &str,
         standing: Standing,
         (label, operand): (&str, &Arc<dyn LeftOperandTrait>),
+        source: MeasureSource,
         operator: &str,
         right: &RightOperand,
         found: &mut Violations,
@@ -638,8 +662,7 @@ impl PolicyCompiler {
             left_operand: label.to_string(),
             operator,
             right_operand,
-            measure: matches!(standing, Standing::Decided { .. })
-                .then(|| OperandPiece(operand.clone())),
+            measure: matches!(standing, Standing::Decided { .. }).then_some(source),
         })
     }
 

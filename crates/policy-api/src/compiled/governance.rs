@@ -20,11 +20,14 @@
 
 use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
+
 use crate::compiled::policy::CompiledPolicy;
 use crate::entities::{Capability, EvalContext, PolicyFamily, PolicyPhase};
 use crate::services::decision::DecisionRequest;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CompiledGovernance {
     pub(crate) resource: String,
     /// The grants as rules the engine evaluates: one permission per granted capability.

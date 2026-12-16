@@ -18,8 +18,10 @@
 //! The two statements of the profile: `ovc:constraint` on a rule and `ovc:refinement` on its
 //! assignee. Both ask the same of whoever the rule is for.
 
+use std::sync::Arc;
+
 use policy_api::constraint_form;
-use policy_api::extensions::{ConstraintFormTrait, FormConstraint};
+use policy_api::extensions::{ConstraintFormTrait, FormConstraint, LeftOperandTrait};
 use serde_json::Value as Json;
 
 use crate::claims::ClaimConstraint;
@@ -33,6 +35,10 @@ impl ConstraintFormTrait for OvcConstraint {
     fn read(&self, written: &Json) -> Result<FormConstraint, String> {
         ClaimConstraint::read(written)
     }
+
+    fn bind(&self, spec: &Json) -> Result<Arc<dyn LeftOperandTrait>, String> {
+        ClaimConstraint::bind(spec)
+    }
 }
 
 /// The same claim, narrowing the assignee of a rule.
@@ -43,5 +49,9 @@ pub struct OvcRefinement;
 impl ConstraintFormTrait for OvcRefinement {
     fn read(&self, written: &Json) -> Result<FormConstraint, String> {
         ClaimConstraint::read(written)
+    }
+
+    fn bind(&self, spec: &Json) -> Result<Arc<dyn LeftOperandTrait>, String> {
+        ClaimConstraint::bind(spec)
     }
 }

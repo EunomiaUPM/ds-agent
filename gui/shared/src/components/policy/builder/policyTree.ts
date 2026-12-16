@@ -2,7 +2,9 @@
 // the operations the drag and drop needs, and the conversion to and from template content.
 
 import { PolicyTemplateApi, type ParameterValues } from "shared/src/data/policyTemplateApi";
+import { PolicyVocabulary } from "shared/src/data/policyVocabulary";
 import type {
+  ClauseRules,
   PolicyPart,
   PolicyTemplateDto,
   PolicyTemplateKind,
@@ -60,7 +62,8 @@ export interface PolicyTree {
 /** Where something can be dropped. */
 export type Zone =
   | { kind: "include" }
-  | { kind: "lane"; list: ListKey }
+  /** With an `action`, every rule of the lane has it: governance keeps one lane per capability. */
+  | { kind: "lane"; list: ListKey; action?: string }
   | { kind: "joins"; list: ListKey }
   | { kind: "constraints"; owner?: string };
 
@@ -70,8 +73,11 @@ export type Dragged =
   | { source: "block"; block: "rule" | "atomic" | LogicalOp }
   | { source: "node"; id: string };
 
-/** What the canvas is for: an offer, or a template of a kind. */
-export type BuilderMode = "offer" | PolicyTemplateKind;
+/** A policy of the connector: an offer, the governance of a resource or the clauses of a catalog. */
+export type PolicyMode = "offer" | "governance" | "clauses";
+const POLICY_MODES: string[] = ["offer", "governance", "clauses"] satisfies PolicyMode[];
+/** What the canvas is for: a policy, or a template of a kind. */
+export type BuilderMode = PolicyMode | PolicyTemplateKind;
 
 type Library = Map<string, PolicyTemplateDto>;
 type Json = Record<string, unknown>;
@@ -120,6 +126,11 @@ export const PolicyTreeOps = {
     return { id: nextId(), type: "logical", op: block, children: [] };
   },
 
+  /** Whether the canvas writes a template, whose values may be asked for later. */
+  authoring(mode: BuilderMode): boolean {
+    return !POLICY_MODES.includes(mode);
+  },
+
   /** Why `node` cannot go in `zone`, or nothing when it can. */
   refusal(zone: Zone, node: RuleNode | ConstraintNode): string | undefined {
     const kind = node.type === "ref" ? PolicyTreeOps.kind(node.template) : undefined;
@@ -130,6 +141,8 @@ export const PolicyTreeOps = {
         return kind === "constraint" ? undefined : "Only constraint pieces join every rule.";
       case "lane":
         if (node.type === "rule") return undefined;
+        if (zone.action)
+          return kind === "constraint" ? undefined : "Drop a condition or an alternative here.";
         if (kind === "rule")
           return PolicyTreeOps.ruleList(node.type === "ref" ? node.template : undefined) ===
             zone.list
@@ -203,7 +216,10 @@ export const PolicyTreeOps = {
           joins: { ...tree.joins, [zone.list]: [...tree.joins[zone.list], node as RefNode] },
         };
       case "lane":
-        return { ...tree, [zone.list]: [...tree[zone.list], node as RuleItem] };
+        return {
+          ...tree,
+          [zone.list]: [...tree[zone.list], PolicyTreeOps.laneItem(zone.action, node)],
+        };
       case "constraints": {
         const c = node as ConstraintNode;
         if (!zone.owner) return { ...tree, constraints: [...tree.constraints, c] };
@@ -216,6 +232,14 @@ export const PolicyTreeOps = {
         );
       }
     }
+  },
+
+  /** What a lane keeps of a node: in one with an action, a condition alone is a rule of its own. */
+  laneItem(action: string | undefined, node: RuleNode | ConstraintNode): RuleItem {
+    if (!action) return node as RuleItem;
+    return node.type === "rule"
+      ? { ...node, action }
+      : { id: nextId(), type: "rule", action, constraints: [node] };
   },
 
   /** A copy of the tree with the node `id` replaced by what `change` makes of it. */
@@ -274,6 +298,8 @@ export const PolicyTreeOps = {
       out.push("A constraint template holds exactly one condition.");
     if (mode === "rule" && (rules.length !== 1 || rules[0].type !== "rule"))
       out.push("A rule template holds exactly one rule you write.");
+    if (mode === "clauses" && tree.constraints.length + rules.length === 0)
+      out.push("Drop a condition or a prohibition on the canvas.");
     if ((mode === "policy" || mode === "offer") && rules.length + tree.include.length === 0)
       out.push("Drop a rule or a policy on the canvas.");
     if (rules.some((r) => r.type === "rule" && !r.action)) out.push("Every rule needs an action.");
@@ -283,7 +309,7 @@ export const PolicyTreeOps = {
           if (!c.leftOperand || !c.operator || !c.rightOperand) {
             out.push("Complete or remove the empty conditions.");
           } else if (c.rightOperand.startsWith("$")) {
-            if (mode === "offer") {
+            if (!PolicyTreeOps.authoring(mode)) {
               out.push(`Replace placeholder ${c.rightOperand} with a value.`);
             } else if (!/^\$[A-Za-z][\w-]*$/.test(c.rightOperand)) {
               out.push(`Invalid parameter name "${c.rightOperand}" (use $letters_and_digits).`);
@@ -326,7 +352,11 @@ export const PolicyTreeOps = {
       c.type === "ref"
         ? ref(c)
         : c.type === "atomic"
-          ? { leftOperand: c.leftOperand, operator: c.operator, rightOperand: c.rightOperand }
+          ? {
+              leftOperand: c.leftOperand,
+              operator: c.operator,
+              rightOperand: PolicyTreeOps.operand(c.rightOperand),
+            }
           : { [c.op]: c.children.map(constraint) };
     const rule = (r: RuleItem): Json =>
       r.type === "ref"
@@ -341,23 +371,34 @@ export const PolicyTreeOps = {
       return tree[list][0] ? { [list]: rule(tree[list][0]) } : {};
     }
     const out: Json = {};
+    // Clauses have no permission of their own: one carries their conditions to the agent and back.
+    if (mode === "clauses")
+      out.permission = [{ action: "use", constraint: tree.constraints.map(constraint) }];
     if (tree.include.length) out["@include"] = tree.include.map(ref);
     for (const l of LISTS) if (tree[l].length) out[l] = tree[l].map(rule);
     return out;
   },
 
-  /** An offer's parts: the canvas as one policy, then each constraint joining a list. */
-  parts(tree: PolicyTree): PolicyPart[] {
+  /** The value typed in a condition: a JSON list when it is one, else the text. */
+  operand(text: string): unknown {
+    if (!text.trim().startsWith("[")) return text;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text;
+    }
+  },
+
+  /** A policy's parts: the canvas as one policy, then each constraint joining a list. */
+  parts(tree: PolicyTree, mode: PolicyMode = "offer"): PolicyPart[] {
     const joins = LISTS.flatMap((list) =>
-      tree.joins[list].map(
-        (r): PolicyPart => ({
-          "@ref": r.reference,
-          with: PolicyTemplateApi.given(r.values),
-          into: list,
-        }),
-      ),
+      tree.joins[list].map((r): PolicyPart => ({
+        "@ref": r.reference,
+        with: PolicyTemplateApi.given(r.values),
+        into: list,
+      })),
     );
-    return [PolicyTreeOps.content(tree, "offer") as PolicyPart, ...joins];
+    return [PolicyTreeOps.content(tree, mode) as PolicyPart, ...joins];
   },
 
   /** Parameters of the template being written: each exposed parameter, defined as in its piece
@@ -391,6 +432,80 @@ export const PolicyTreeOps = {
       }
     }
     return out;
+  },
+
+  /** The library piece a plain condition says the same as, with its value; none when no piece does. */
+  recognise(constraint: unknown, templates: PolicyTemplateDto[]): RefNode | undefined {
+    const said = (constraint ?? {}) as Json;
+    const key = (term: unknown) => PolicyVocabulary.key(PolicyTreeOps.text(term) ?? "");
+    const operator = key(said.operator);
+    // `eq` to one value is `isAnyOf` a list of one: the second reading when no piece has `eq`.
+    for (const as of operator === "odrl:eq" ? [operator, "odrl:isAnyOf"] : [operator]) {
+      for (const template of templates) {
+        const piece = (template.content ?? {}) as Json;
+        if (PolicyTreeOps.kind(template) !== "constraint" || !piece.leftOperand) continue;
+        if (key(piece.leftOperand) !== key(said.leftOperand) || key(piece.operator) !== as)
+          continue;
+        const name = String(piece.rightOperand);
+        const asked = template.parameters[name];
+        const value = asked && PolicyTreeOps.valueOf(asked, said.rightOperand);
+        if (value === undefined) continue;
+        const node = PolicyTreeOps.ref(template);
+        return { ...node, values: { ...node.values, [name]: value } };
+      }
+    }
+    return undefined;
+  },
+
+  /** A right operand as the value of a parameter; none when it is not of its type. */
+  valueOf(
+    parameter: PolicyTemplateParameterDefinition,
+    operand: unknown,
+  ): ParameterValues[string] | undefined {
+    const texts = (Array.isArray(operand) ? operand : [operand]).map(PolicyTreeOps.text);
+    if (texts.length === 0 || texts.some((t) => !t)) return undefined;
+    if (parameter.dataType === "list") return texts as string[];
+    if (texts.length > 1) return undefined;
+    if (parameter.dataType === "integer" || parameter.dataType === "float") {
+      const number = Number(texts[0]);
+      return Number.isNaN(number) ? undefined : number;
+    }
+    return parameter.dataType === "boolean" ? texts[0] === "true" : texts[0];
+  },
+
+  /** The text of a term, alone or under `@id` or `@value`. */
+  text(term: unknown): string | undefined {
+    const plain =
+      term && typeof term === "object" && !Array.isArray(term)
+        ? ((term as Json)["@id"] ?? (term as Json)["@value"])
+        : term;
+    return ["string", "number", "boolean"].includes(typeof plain) ? String(plain) : undefined;
+  },
+
+  /** The clauses in the ODRL the agent composed from `content`, without the permission that
+   * carried them. */
+  clausesOf(odrl: unknown): ClauseRules {
+    const { permission, prohibition } = odrl as {
+      permission?: { constraint?: ClauseRules["constraint"] }[];
+      prohibition?: ClauseRules["prohibition"];
+    };
+    const constraint = permission?.[0]?.constraint;
+    return {
+      ...(constraint?.length && { constraint }),
+      ...(prohibition?.length && { prohibition }),
+    };
+  },
+
+  /** The canvas of stored clauses: library pieces where one says the same, else plain conditions. */
+  readClauses(clauses: unknown, templates: PolicyTemplateDto[]): PolicyTree {
+    const { constraint, prohibition } = (clauses ?? {}) as Json;
+    const tree = PolicyTreeOps.parse({ prohibition }, "clauses", new Map());
+    const plain = PolicyTreeOps.parse({ permission: [{ constraint }] }, "offer", new Map())
+      .permission[0] as RuleNode;
+    const pieces = ((constraint ?? []) as Json[]).map(
+      (c, i) => PolicyTreeOps.recognise(c, templates) ?? plain.constraints[i],
+    );
+    return { ...tree, constraints: pieces };
   },
 
   /** The tree a template's content describes, its references looked up in the library. */

@@ -18,6 +18,8 @@ export interface PolicyTerm {
   description: string;
   /** Left operands: what they measure (`number`, `dateTime`...). */
   kind?: string;
+  /** Left operands: the parts of the context they read (`Peer`, `Credentials`, `Usage`...). */
+  needs?: string[];
   /** Operators: the kinds they compare. */
   accepts?: string[];
   /** Actions: the action that includes this one. */
@@ -38,6 +40,9 @@ export class PolicyVocabulary {
   /** Capabilities, for an agent built before actions publish their family. */
   static readonly GOVERNANCE_ACTIONS = ["eunomia:discover", "eunomia:negotiate"];
 
+  /** What is known of a participant before there is an offer: all governance may read. */
+  static readonly GOVERNANCE_CONTEXT = ["Clock", "Peer", "Credentials", "Dataspace"];
+
   readonly actions: PolicyTerm[];
   readonly leftOperands: PolicyTerm[];
   readonly operators: PolicyTerm[];
@@ -53,6 +58,7 @@ export class PolicyVocabulary {
             value: PolicyVocabulary.value(e.key),
             description: e.description,
             kind: typeof details.kind === "string" ? details.kind : undefined,
+            needs: Array.isArray(details.needs) ? (details.needs as string[]) : undefined,
             accepts: Array.isArray(details.accepts)
               ? (details.accepts as string[]).flatMap((k) => PolicyVocabulary.kinds(k))
               : undefined,
@@ -113,6 +119,15 @@ export class PolicyVocabulary {
   leftOperand(term: string): PolicyTerm | undefined {
     const key = PolicyVocabulary.key(term);
     return this.leftOperands.find((t) => t.key === key);
+  }
+
+  /** Whether governance may measure a left operand; one whose needs are not told is let through. */
+  governs(term: string): boolean {
+    const operand = this.leftOperand(term);
+    if (!operand) return false;
+    return (operand.needs ?? []).every((part) =>
+      PolicyVocabulary.GOVERNANCE_CONTEXT.includes(part),
+    );
   }
 
   /** Operators that compare what `leftOperand` measures; all of them while none is chosen. */

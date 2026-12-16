@@ -396,7 +396,7 @@ fn seeded_library_is_consistent() {
     let templates = seeded_library();
     let library = TemplateLibrary::new(templates.clone());
     let resolver = CompositionResolver::new(&library);
-    assert_eq!(templates.len(), 7);
+    assert_eq!(templates.len(), 8);
     for template in &templates {
         resolver
             .check(template.kind, &template.content, &template.parameters)

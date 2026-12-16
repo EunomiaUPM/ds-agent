@@ -15,8 +15,8 @@ const vocabulary = new PolicyVocabulary([
     family: "governance",
   }),
   entry("policy.action", "eunomia:negotiate", { includedIn: null, family: "governance" }),
-  entry("policy.left_operand", "odrl:count", { kind: "number" }),
-  entry("policy.left_operand", "eunomia:participant", { kind: "concept" }),
+  entry("policy.left_operand", "odrl:count", { kind: "number", needs: ["Usage"] }),
+  entry("policy.left_operand", "eunomia:participant", { kind: "concept", needs: ["Peer"] }),
   entry("policy.operator", "odrl:eq", { accepts: ["number", "concept"] }),
   entry("policy.operator", "odrl:lt", { accepts: ["number"] }),
   entry("policy.operator", "odrl:isA", { accepts: ["concept"] }),
@@ -53,6 +53,12 @@ describe("PolicyVocabulary", () => {
       vocabulary.operatorsFor("eunomia:participant").map((t) => t.value),
       ["eq", "isA"],
     );
+  });
+
+  it("lets governance measure only what is known before there is an offer", () => {
+    assert.equal(vocabulary.governs("eunomia:participant"), true);
+    assert.equal(vocabulary.governs("odrl:count"), false);
+    assert.equal(vocabulary.governs("ovc:credentialSubjectType"), false);
   });
 
   it("does not know left operands the engine does not measure", () => {

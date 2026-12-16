@@ -28,7 +28,7 @@ use common::flow::CheckpointExtensions;
 use ymir_core::errors::{Errors, Outcome};
 
 use crate::compiled::{CompiledCache, PolicyCompiler};
-use crate::entities::{Value, Vocabulary};
+use crate::entities::{ContextPart, Value, Vocabulary};
 use crate::extensions::{LeftOperandTrait, PolicyExtensions};
 use crate::services::decision::PolicyDecisionPointTrait;
 use crate::services::vocabulary::service::CoreVocabulary;
@@ -100,6 +100,12 @@ impl FrozenExtensions {
             catalogue: Arc::new(catalogue),
         };
         Ok((frozen, more))
+    }
+
+    /// Policies may read `part`: this connector fills it, such as credentials from a source.
+    pub fn knowing(mut self, part: ContextPart) -> Self {
+        self.compiler = Arc::new((*self.compiler).clone().knowing(part));
+        self
     }
 
     /// Offers are compiled against the connector's longest agreement (ISO 8601).

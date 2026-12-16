@@ -46,6 +46,8 @@ pub struct PolicyCompiler {
     vocabulary: Arc<dyn VocabularySourceTrait>,
     /// The longest an agreement may hold; an offer asking for more is refused.
     max_duration: Option<TimeDelta>,
+    /// Context parts this connector cannot fill yet; a term that reads one is refused.
+    unknown: Vec<ContextPart>,
 }
 
 impl PolicyCompiler {
@@ -57,7 +59,14 @@ impl PolicyCompiler {
             extensions,
             vocabulary,
             max_duration: None,
+            unknown: vec![ContextPart::Credentials, ContextPart::Dataspace],
         }
+    }
+
+    /// The connector fills `part` from now on, such as credentials once a source is wired.
+    pub fn knowing(mut self, part: ContextPart) -> Self {
+        self.unknown.retain(|p| *p != part);
+        self
     }
 
     pub fn with_max_duration(mut self, max: TimeDelta) -> Self {
@@ -90,9 +99,20 @@ impl PolicyCompiler {
         }
         let vocabulary = self.vocabulary.current();
         let family = PolicyFamily::Contract;
-        let permissions = self.rules(&policy.permissions, "permission", family, &vocabulary, &mut found);
-        let prohibitions =
-            self.rules(&policy.prohibitions, "prohibition", family, &vocabulary, &mut found);
+        let permissions = self.rules(
+            &policy.permissions,
+            "permission",
+            family,
+            &vocabulary,
+            &mut found,
+        );
+        let prohibitions = self.rules(
+            &policy.prohibitions,
+            "prohibition",
+            family,
+            &vocabulary,
+            &mut found,
+        );
         if !found.is_empty() {
             return Err(found);
         }
@@ -104,7 +124,7 @@ impl PolicyCompiler {
             permissions,
             prohibitions,
         };
-        Self::coherent(&compiled)?;
+        self.coherent(&compiled)?;
         self.local_in_data_access(&compiled)?;
         self.within_the_maximum(&compiled)?;
         self.warn_conflicts(&compiled);
@@ -231,7 +251,7 @@ impl PolicyCompiler {
             permissions,
             prohibitions: Vec::new(),
         };
-        Self::coherent(&rules)?;
+        self.coherent(&rules)?;
         Ok(CompiledGovernance {
             resource: resource.to_string(),
             rules: Arc::new(rules),
@@ -239,7 +259,13 @@ impl PolicyCompiler {
     }
 
     /// Rules that cannot hold and offers that open more than one window.
-    fn coherent(policy: &CompiledPolicy) -> Result<(), Violations> {
+    fn coherent(&self, policy: &CompiledPolicy) -> Result<(), Violations> {
+        let sets = |key: &str| {
+            self.extensions
+                .left_operands
+                .get(key)
+                .is_some_and(|o| o.measures_set())
+        };
         let mut found = Violations::new();
         let rules = [
             ("permission", &policy.permissions),
@@ -247,7 +273,7 @@ impl PolicyCompiler {
         ];
         for (what, list) in rules {
             for (i, rule) in list.iter().enumerate() {
-                for left in Coherence::contradictions(rule) {
+                for left in Coherence::contradictions(rule, &sets) {
                     found.push(Violation::new(
                         format!("{what}[{i}]"),
                         PolicyCodes::POLICY_CONTRADICTION,
@@ -405,6 +431,15 @@ impl PolicyCompiler {
             ));
             return None;
         }
+        if let Some(part) = left.needs().iter().find(|n| self.unknown.contains(n)) {
+            let why = part.pending_reason().unwrap_or("nothing here fills it");
+            found.push(Violation::new(
+                path.to_string(),
+                PolicyCodes::POLICY_OPERAND_UNAVAILABLE,
+                format!("{left_key} cannot be known in this connector: {why}"),
+            ));
+            return None;
+        }
         let right_operand = match Self::read_right(kind, right) {
             Ok(value) => value,
             Err(reason) => {
@@ -433,7 +468,9 @@ impl PolicyCompiler {
             }
             PolicyFamily::Governance => phase.capability().is_some_and(|c: Capability| {
                 self.extensions.includes(action, c.key())
-                    && needs.iter().all(|n| phase.governance_provides().contains(n))
+                    && needs
+                        .iter()
+                        .all(|n| phase.governance_provides().contains(n))
             }),
         })
     }

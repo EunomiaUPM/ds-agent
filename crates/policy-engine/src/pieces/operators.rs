@@ -31,7 +31,14 @@ impl Order {
         Truth::from(left.compare(right).map(accept))
     }
 
+    /// A left list is a set measured: equal if one of its items is, and none held is not equal.
     fn equal(left: &Value, right: &Value) -> Option<bool> {
+        if let Value::List(held) = left {
+            return held
+                .iter()
+                .map(|h| Self::equal(h, right))
+                .try_fold(false, |acc, e| e.map(|e| acc || e));
+        }
         if left.kind() != right.kind() {
             return None;
         }

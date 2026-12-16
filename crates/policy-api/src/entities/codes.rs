@@ -62,8 +62,11 @@ impl PolicyCodes {
     pub const POLICY_NOT_GRANTED: ViolationCode = ViolationCode(2025);
     /// A rule of the other family: a capability in an offer, or a contract action in governance.
     pub const POLICY_WRONG_FAMILY: ViolationCode = ViolationCode(2026);
+    /// A term this connector cannot know yet, such as verified credentials before auth reports
+    /// them: stored, it would never hold.
+    pub const POLICY_OPERAND_UNAVAILABLE: ViolationCode = ViolationCode(2027);
 
-    pub const NAMES: [(ViolationCode, &'static str); 19] = [
+    pub const NAMES: [(ViolationCode, &'static str); 20] = [
         (Self::POLICY_DENIED, "POLICY_DENIED"),
         (Self::POLICY_UNAVAILABLE, "POLICY_UNAVAILABLE"),
         (Self::POLICY_UNSUPPORTED, "POLICY_UNSUPPORTED"),
@@ -98,6 +101,10 @@ impl PolicyCodes {
         (Self::POLICY_HIDDEN, "POLICY_HIDDEN"),
         (Self::POLICY_NOT_GRANTED, "POLICY_NOT_GRANTED"),
         (Self::POLICY_WRONG_FAMILY, "POLICY_WRONG_FAMILY"),
+        (
+            Self::POLICY_OPERAND_UNAVAILABLE,
+            "POLICY_OPERAND_UNAVAILABLE",
+        ),
     ];
 
     /// What a peer may learn from a governance denial: 404 when it does not see the resource,

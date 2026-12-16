@@ -16,8 +16,9 @@
  */
 
 //! The ports: the decision point an engine implements, the store each agent implements, the
-//! governance gate the catalog answers and the source of the vocabulary in force.
+//! governance gate the catalog answers, the peer's credentials and the vocabulary in force.
 
+pub mod credentials;
 pub mod decision;
 pub mod governance;
 pub mod store;

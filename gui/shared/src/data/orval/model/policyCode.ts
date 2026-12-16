@@ -59,4 +59,6 @@ export const PolicyCode = {
   POLICY_NOT_GRANTED: 'POLICY_NOT_GRANTED',
   /** A rule of the other family, such as a governance capability in an offer or odrl:use in a governance policy. */
   POLICY_WRONG_FAMILY: 'POLICY_WRONG_FAMILY',
+  /** A term this connector cannot know yet, such as eunomia:credentialType before auth reports verified credentials, or eunomia:dataspace. */
+  POLICY_OPERAND_UNAVAILABLE: 'POLICY_OPERAND_UNAVAILABLE',
 } as const;

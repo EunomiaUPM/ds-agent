@@ -140,12 +140,13 @@ impl Coherence {
         }
     }
 
-    /// The left operands whose bounds in this rule leave no value.
-    pub(crate) fn contradictions(rule: &CompiledRule) -> Vec<String> {
+    /// The left operands whose bounds in this rule leave no value; one that measures a set
+    /// (`sets`) holds several values at once and is skipped.
+    pub(crate) fn contradictions(rule: &CompiledRule, sets: &dyn Fn(&str) -> bool) -> Vec<String> {
         let mut atoms = Vec::new();
         Self::conjuncts(&rule.constraint, &mut atoms);
         let mut by_operand: Vec<(&str, Bounds)> = Vec::new();
-        for (left, operator, value) in atoms {
+        for (left, operator, value) in atoms.into_iter().filter(|(left, _, _)| !sets(left)) {
             let at = match by_operand.iter().position(|(l, _)| *l == left) {
                 Some(at) => at,
                 None => {

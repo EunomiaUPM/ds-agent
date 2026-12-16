@@ -15962,6 +15962,7 @@ components:
       - POLICY_HIDDEN
       - POLICY_NOT_GRANTED
       - POLICY_WRONG_FAMILY
+      - POLICY_OPERAND_UNAVAILABLE
       x-enum-descriptions:
         POLICY_DENIED: The decision was Deny; the reasons say which constraint did not hold.
         POLICY_UNAVAILABLE: The policies of the target could not be loaded or compiled.
@@ -15988,6 +15989,8 @@ components:
           such as negotiating; a peer sees a 403 without the policy.
         POLICY_WRONG_FAMILY: A rule of the other family, such as a governance capability in an offer or
           odrl:use in a governance policy.
+        POLICY_OPERAND_UNAVAILABLE: A term this connector cannot know yet, such as eunomia:credentialType
+          before auth reports verified credentials, or eunomia:dataspace.
     PolicyCompositionPreviewDto:
       type: object
       additionalProperties: false

@@ -31,6 +31,21 @@ pub enum ContextPart {
     Agreement,
     Request,
     Usage,
+    /// The types of the credentials auth has verified for the peer and still hold.
+    Credentials,
+    /// The data space the request comes from.
+    Dataspace,
+}
+
+impl ContextPart {
+    /// Why no checkpoint of this connector can fill it yet, for the parts that wait on others.
+    pub fn pending_reason(self) -> Option<&'static str> {
+        match self {
+            Self::Credentials => Some("auth does not report the peer's verified credentials yet"),
+            Self::Dataspace => Some("requests do not say their data space yet"),
+            _ => None,
+        }
+    }
 }
 
 /// Who asks.
@@ -81,6 +96,7 @@ pub struct EvalContext {
     until: Option<DateTime<Utc>>,
     peer: Option<PeerContext>,
     grant: Option<serde_json::Value>,
+    credentials: Option<Vec<String>>,
     agreement: Option<AgreementContext>,
     request: Option<RequestContext>,
     usage: Option<UsageContext>,
@@ -96,6 +112,8 @@ impl EvalContext {
             ContextPart::Request => self.request.is_some(),
             ContextPart::Usage => self.usage.is_some(),
             ContextPart::Offer => false,
+            ContextPart::Credentials => self.credentials.is_some(),
+            ContextPart::Dataspace => self.peer.as_ref().is_some_and(|p| p.dataspace.is_some()),
         }
     }
 
@@ -113,6 +131,13 @@ impl EvalContext {
 
     pub fn grant(&self) -> Outcome<&serde_json::Value> {
         self.grant.as_ref().ok_or_else(|| Self::missing("grant"))
+    }
+
+    /// The peer's verified credential types; none held is an empty list, not a missing part.
+    pub fn credentials(&self) -> Outcome<&[String]> {
+        self.credentials
+            .as_deref()
+            .ok_or_else(|| Self::missing("credentials"))
     }
 
     pub fn agreement(&self) -> Outcome<&AgreementContext> {
@@ -143,6 +168,13 @@ impl EvalContext {
                 ContextPart::Agreement => ("agreement", serde_json::to_value(&self.agreement)),
                 ContextPart::Request => ("request", serde_json::to_value(&self.request)),
                 ContextPart::Usage => ("usage", serde_json::to_value(self.usage)),
+                ContextPart::Credentials => {
+                    ("credentials", serde_json::to_value(&self.credentials))
+                }
+                ContextPart::Dataspace => (
+                    "dataspace",
+                    serde_json::to_value(self.peer.as_ref().and_then(|p| p.dataspace.as_ref())),
+                ),
             };
             out.insert(name.into(), value.unwrap_or_default());
         }
@@ -167,6 +199,7 @@ impl EvalContextBuilder {
                 until: None,
                 peer: None,
                 grant: None,
+                credentials: None,
                 agreement: None,
                 request: None,
                 usage: None,
@@ -186,6 +219,11 @@ impl EvalContextBuilder {
 
     pub fn grant(&mut self, grant: serde_json::Value) -> &mut Self {
         self.cx.grant = Some(grant);
+        self
+    }
+
+    pub fn credentials(&mut self, types: Vec<String>) -> &mut Self {
+        self.cx.credentials = Some(types);
         self
     }
 

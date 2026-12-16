@@ -96,7 +96,7 @@ terms:
   - id: credentialType
     kind: left_operand
     label: { en: Credential type }
-    definition: { en: A type of verifiable credential the participant must hold; auth checks it when granting. }
+    definition: { en: A type of verifiable credential the participant holds, as auth verified it; one of them is enough for eq. }
     signature:
       value_kind: iri
       operators: [eq, isAnyOf]

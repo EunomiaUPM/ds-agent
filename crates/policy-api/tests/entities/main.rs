@@ -6,5 +6,6 @@ mod support;
 mod compiler;
 mod families;
 mod odrl_round_trip;
+mod operand_availability;
 mod values;
 mod vocabulary;

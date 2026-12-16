@@ -57,8 +57,8 @@ impl PolicyPhase {
     pub fn governance_provides(self) -> &'static [ContextPart] {
         use ContextPart::*;
         match self {
-            Self::CatalogDiscovery => &[Clock, Peer],
-            Self::ContractNegotiation => &[Clock, Peer, Grant],
+            Self::CatalogDiscovery => &[Clock, Peer, Credentials, Dataspace],
+            Self::ContractNegotiation => &[Clock, Peer, Grant, Credentials, Dataspace],
             _ => &[],
         }
     }
@@ -85,9 +85,9 @@ impl PolicyPhase {
     pub fn provides(self) -> &'static [ContextPart] {
         use ContextPart::*;
         match self {
-            Self::CatalogDiscovery => &[Clock, Peer],
-            Self::ContractNegotiation => &[Clock, Peer, Grant, Offer],
-            Self::TransferStart => &[Clock, Peer, Grant, Agreement],
+            Self::CatalogDiscovery => &[Clock, Peer, Credentials, Dataspace],
+            Self::ContractNegotiation => &[Clock, Peer, Grant, Offer, Credentials, Dataspace],
+            Self::TransferStart => &[Clock, Peer, Grant, Agreement, Credentials, Dataspace],
             Self::DataAccess => &[Clock, Peer, Agreement, Request, Usage],
             Self::AgreementLifetime => &[Clock, Peer, Agreement],
         }

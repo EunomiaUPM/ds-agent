@@ -10,7 +10,7 @@ import type { ExtensionEntry } from "shared/src/data/orval/model";
 
 /** One action, left operand, right operand choice or operator the agent knows. */
 export interface PolicyTerm {
-  /** Registry key: `odrl:count`, `eunomia:httpMethod`, `eth:trainModel`. */
+  /** Registry key: `odrl:count`, `eunomia:participant`, `eth:trainModel`. */
   key: string;
   /** Written form: bare for ODRL (`count`), CURIE for core, full IRI for packages. */
   value: string;

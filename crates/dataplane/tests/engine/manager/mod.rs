@@ -114,6 +114,7 @@ fn dummy_pull_connector(urn: &Urn) -> ConnectorInstanceDto {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "http://example.com/data".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),
@@ -140,6 +141,7 @@ fn dummy_push_connector(urn: &Urn) -> ConnectorInstanceDto {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Http(HttpSpec {
                 url_template: "http://example.com/data".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),

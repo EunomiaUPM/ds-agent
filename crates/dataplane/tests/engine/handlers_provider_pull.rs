@@ -62,6 +62,7 @@ fn connector_fixture() -> ConnectorInstanceDto {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "http://data-source.internal/api".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),

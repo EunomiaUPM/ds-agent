@@ -221,6 +221,7 @@ fn kafka_connector_fixture(
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime,
             max_retries,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Kafka(KafkaSpec {
                 brokers: TemplateVecString::Value(vec!["127.0.0.1:9092".to_string()]),
                 topic: "telemetry.v1".to_string(),
@@ -338,6 +339,7 @@ async fn driver_factory_resolves_kafka_provider_push_and_rejects_kafka_pull() {
     pull_connector.interaction = InteractionConfig::Pull(PullLifecycle {
         lifetime: TransferLifetime::Infinite,
         max_retries: None,
+        policy_cache_ttl_secs: None,
         data_access: ProtocolSpec::Kafka(KafkaSpec {
             brokers: TemplateVecString::Value(vec!["127.0.0.1:9092".to_string()]),
             topic: "telemetry.v1".to_string(),
@@ -568,6 +570,7 @@ async fn kafka_relay_finite_lifetime_completes_after_single_record() {
     let policy = DeliveryPolicy {
         lifetime: TransferLifetime::Finite,
         max_retries: 2,
+        ..DeliveryPolicy::default()
     };
     let connector = kafka_connector_fixture(TransferLifetime::Finite, Some(2));
     let ctx = build_provider_context(connector, &sink_url, policy).await;
@@ -634,6 +637,7 @@ async fn kafka_relay_transient_sink_failures_retry_and_emit_failed_when_max_retr
     let policy = DeliveryPolicy {
         lifetime: TransferLifetime::Infinite,
         max_retries: 2,
+        ..DeliveryPolicy::default()
     };
     let connector = kafka_connector_fixture(TransferLifetime::Infinite, Some(2));
     let ctx = build_provider_context(connector, &sink_url, policy).await;
@@ -700,6 +704,7 @@ async fn kafka_relay_permanent_sink_rejection_emits_failed_immediately() {
     let policy = DeliveryPolicy {
         lifetime: TransferLifetime::Infinite,
         max_retries: 3,
+        ..DeliveryPolicy::default()
     };
     let connector = kafka_connector_fixture(TransferLifetime::Infinite, Some(3));
     let ctx = build_provider_context(connector, &sink_url, policy).await;
@@ -848,6 +853,7 @@ async fn kafka_pub_subscriber_fails_fast_on_unresolved_runtime_placeholder() {
     connector.interaction = InteractionConfig::Push(PushLifecycle {
         lifetime: TransferLifetime::Infinite,
         max_retries: None,
+        policy_cache_ttl_secs: None,
         subscribe: ProtocolSpec::Kafka(KafkaSpec {
             brokers: TemplateVecString::Value(vec!["127.0.0.1:9092".to_string()]),
             topic: "{{__RUNTIME_PARAMETER_{/kafka/missing_topic}__}}".to_string(),
@@ -906,6 +912,7 @@ async fn kafka_recovery_worker_skips_transfer_with_unresolved_runtime_placeholde
     connector.interaction = InteractionConfig::Push(PushLifecycle {
         lifetime: TransferLifetime::Infinite,
         max_retries: None,
+        policy_cache_ttl_secs: None,
         subscribe: ProtocolSpec::Kafka(KafkaSpec {
             brokers: TemplateVecString::Template("{{__RUNTIME_SECRET_{/kafka/brokers}__}}".into()),
             topic: "telemetry.v1".to_string(),
@@ -972,6 +979,7 @@ async fn redpanda_live_kafka_push_end_to_end() {
     connector.interaction = InteractionConfig::Push(PushLifecycle {
         lifetime: TransferLifetime::Infinite,
         max_retries: Some(2),
+        policy_cache_ttl_secs: None,
         subscribe: ProtocolSpec::Kafka(KafkaSpec {
             brokers: TemplateVecString::Value(vec![brokers]),
             topic: topic.clone(),
@@ -1482,6 +1490,7 @@ async fn kafka_relay_routes_redacted_events_through_audit_worker_and_commits_fin
     let policy = DeliveryPolicy {
         lifetime: TransferLifetime::Finite,
         max_retries: 1,
+        ..DeliveryPolicy::default()
     };
     let connector = kafka_connector_fixture(TransferLifetime::Finite, Some(1));
     let ctx = build_provider_context(connector, &secret_sink_url, policy).await;
@@ -1556,6 +1565,7 @@ async fn relay_under(constraints: Vec<OdrlConstraint>) -> (DataplaneSignal, usiz
     let policy = DeliveryPolicy {
         lifetime: TransferLifetime::Infinite,
         max_retries: 1,
+        ..DeliveryPolicy::default()
     };
     let connector = kafka_connector_fixture(TransferLifetime::Infinite, Some(1));
     let ctx = build_provider_context(connector, &sink_url, policy).await;
@@ -1592,13 +1602,12 @@ async fn kafka_relay_counts_each_record_as_a_use() {
     assert_eq!((delivered, committed), (2, Some(1)));
 }
 
-/// A denied record is never delivered nor committed; the transfer fails once out of retries. A
-/// record has no HTTP method, so a term on it denies.
+/// A denied record is never delivered nor committed; the transfer fails once out of retries.
 #[tokio::test]
 async fn kafka_relay_denies_what_the_agreement_does_not_permit() {
     for term in [
         OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2020-01-01"),
-        OdrlConstraint::atomic("eunomia:httpMethod", "odrl:eq", "GET"),
+        OdrlConstraint::atomic("eunomia:participant", "odrl:eq", "did:web:someone-else"),
     ] {
         let (signal, delivered, committed) = relay_under(vec![term]).await;
         assert!(

@@ -45,6 +45,7 @@ fn pull_http(url: &str) -> ConnectorTemplateDto {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: url.to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),
@@ -94,6 +95,7 @@ fn resolves_method_template_variant() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".to_string(),
                 method: TemplateVecString::Template("{{__METHOD__}}".to_string()),
@@ -117,6 +119,7 @@ fn resolves_body_template() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".to_string(),
                 method: TemplateVecString::Value(vec!["POST".to_string()]),
@@ -141,6 +144,7 @@ fn resolves_headers_map_value_variant() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),
@@ -168,6 +172,7 @@ fn resolves_kafka_topic() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Kafka(KafkaSpec {
                 brokers: TemplateVecString::Value(vec!["localhost:9092".to_string()]),
                 topic: "{{__TOPIC__}}".to_string(),
@@ -293,6 +298,7 @@ fn resolves_push_subscribe_and_unsubscribe() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/{{__ID__}}/subscribe".to_string(),
                 method: TemplateVecString::Value(vec!["POST".to_string()]),

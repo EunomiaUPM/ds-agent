@@ -15,6 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+//! Runtime state (`DataplaneRuntime`, `DeliveryPolicy`) persisted in `dataplane_transfers.flow_control`,
+//! and Vault secret substitution (`RuntimeSecretVault`) keeping credentials out of SQL.
+
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -24,25 +27,37 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ymir_core::errors::Outcome;
 
-/// Runtime delivery and retry policy persisted inside `dataplane_transfers.flow_control`.
+/// Runtime delivery, retry, and PEP cache policy persisted inside `dataplane_transfers.flow_control`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryPolicy {
     #[serde(default)]
     pub lifetime: TransferLifetime,
-    #[serde(default = "default_max_retries")]
+    #[serde(default = "DeliveryPolicy::default_max_retries")]
     pub max_retries: u32,
+    #[serde(default = "DeliveryPolicy::default_policy_cache_ttl_secs")]
+    pub policy_cache_ttl_secs: u64,
 }
 
-const fn default_max_retries() -> u32 {
-    3
+impl DeliveryPolicy {
+    pub const DEFAULT_MAX_RETRIES: u32 = 3;
+    pub const DEFAULT_POLICY_CACHE_TTL_SECS: u64 = 10;
+
+    const fn default_max_retries() -> u32 {
+        Self::DEFAULT_MAX_RETRIES
+    }
+
+    const fn default_policy_cache_ttl_secs() -> u64 {
+        Self::DEFAULT_POLICY_CACHE_TTL_SECS
+    }
 }
 
 impl Default for DeliveryPolicy {
     fn default() -> Self {
         Self {
             lifetime: TransferLifetime::Infinite,
-            max_retries: default_max_retries(),
+            max_retries: Self::DEFAULT_MAX_RETRIES,
+            policy_cache_ttl_secs: Self::DEFAULT_POLICY_CACHE_TTL_SECS,
         }
     }
 }
@@ -84,14 +99,7 @@ pub enum ResolvedAuthCredentials {
     },
 }
 
-/// Handles transparent vaulting of sensitive fields in a [`DataplaneRuntime`].
-///
-/// - [`export`](RuntimeSecretVault::export): writes plaintext credentials to the secret store and
-///   replaces them with `{{__RUNTIME_SECRET_{path}__}}` placeholders before DB persistence.
-/// - [`resolve`](RuntimeSecretVault::resolve): reads the stored values back and substitutes the
-///   placeholders with the real credentials before use.
-/// - [`cleanup`](RuntimeSecretVault::cleanup): deletes all vault entries for a transfer on
-///   termination.
+/// Transparently vaults and resolves sensitive credentials in a [`DataplaneRuntime`] under `/runtime/{id}/...`.
 pub struct RuntimeSecretVault<'a> {
     store: &'a dyn SecretStore,
     /// Owner of the dataplane process; runtime secrets live in its keystore.
@@ -226,12 +234,8 @@ impl<'a> RuntimeSecretVault<'a> {
         serde_json::from_value(value).unwrap_or(runtime)
     }
 
-    /// Resolves `{{__RUNTIME_SECRET_{path}__}}` placeholders using a `KeystoreLookup`.
-    ///
-    /// Identical to [`resolve`](Self::resolve) but fetches via `KeystoreLookup::get_secret`
-    /// rather than `SecretStore::read` directly.  Use this in the proxy, where the same
-    /// `KeystoreClientImpl` instance that the driver factory uses must be shared so that
-    /// static connector secrets (e.g. `/ecostars/api_key`) are reachable.
+    /// Resolves `{{__RUNTIME_SECRET_{path}__}}` placeholders through a shared [`KeystoreLookup`]
+    /// so proxy hops also see static connector secrets.
     pub async fn resolve_with_lookup(
         runtime: DataplaneRuntime,
         lookup: &Arc<dyn KeystoreLookup>,

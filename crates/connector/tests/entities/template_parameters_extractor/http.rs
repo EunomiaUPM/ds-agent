@@ -34,6 +34,7 @@ fn pull_http_url_template_extracts_parameter() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/{{__RESOURCE_ID__}}".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),
@@ -63,6 +64,7 @@ fn pull_http_url_with_multiple_parameters_extracts_all() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://{{__HOST__}}/{{__PATH__}}".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),
@@ -93,6 +95,7 @@ fn pull_http_method_as_template_extracts_parameter() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".to_string(),
                 method: TemplateVecString::Template("{{__METHOD__}}".to_string()),
@@ -122,6 +125,7 @@ fn pull_http_method_value_with_template_item_extracts_parameter() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".to_string(),
                 method: TemplateVecString::Value(vec![
@@ -154,6 +158,7 @@ fn pull_http_headers_extra_key_extracts_parameter() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),
@@ -186,6 +191,7 @@ fn pull_http_headers_fixed_entry_extracts_string_parameter() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),
@@ -216,6 +222,7 @@ fn pull_http_headers_as_template_extracts_parameter() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),
@@ -245,6 +252,7 @@ fn pull_http_body_template_extracts_parameter() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".to_string(),
                 method: TemplateVecString::Value(vec!["POST".to_string()]),
@@ -274,6 +282,7 @@ fn pull_http_no_optional_fields_extracts_nothing() {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),
@@ -301,6 +310,7 @@ fn push_http_subscribe_only_extracts_parameters() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/{{__RESOURCE_ID__}}/subscribe".to_string(),
                 method: TemplateVecString::Value(vec!["POST".to_string()]),
@@ -331,6 +341,7 @@ fn push_http_with_unsubscribe_extracts_parameters_from_both() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/{{__SUBSCRIBE_ID__}}/subscribe".to_string(),
                 method: TemplateVecString::Value(vec!["POST".to_string()]),

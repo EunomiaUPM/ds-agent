@@ -98,6 +98,7 @@ fn transfer_dto(
         delivery_policy: DeliveryPolicy {
             lifetime,
             max_retries,
+            ..DeliveryPolicy::default()
         },
     };
     DataplaneTransferDto {
@@ -446,6 +447,7 @@ async fn subscribe_hook_failure_emits_failed_and_termination_is_idempotent() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: TransferLifetime::Finite,
             max_retries: Some(0),
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Http(HttpSpec {
                 url_template: format!("http://127.0.0.1:{dead_port}/hooks"),
                 method: TemplateVecString::Value(vec!["POST".to_string()]),

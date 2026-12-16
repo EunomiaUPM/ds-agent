@@ -15,15 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Interaction lifecycle types.
-//!
-//! An interaction describes *how* a connector exchanges data with its counterpart:
-//!
-//! - **Pull** — the connector actively fetches data on a schedule or on demand. It exposes a single
-//!   `data_access` protocol spec.
-//! - **Push** — the connector registers a callback endpoint with the remote side so that data is
-//!   delivered asynchronously.  It has a `subscribe` spec for registration and an optional
-//!   `unsubscribe` spec for deregistration.
+//! Connector interaction lifecycles (`PULL` and `PUSH`), delivery retry caps, and PEP cache overrides.
 
 pub mod pull;
 pub mod push;
@@ -38,6 +30,9 @@ use ymir_core::errors::{Errors, Outcome};
 /// Maximum `maxRetries` accepted on an interaction lifecycle so misconfigurations cannot stall
 /// transfers indefinitely.
 pub const MAX_INTERACTION_RETRIES: u32 = 20;
+
+/// Maximum `policyCacheTtlSecs` accepted on an interaction lifecycle (`3600` seconds = 1 hour).
+pub const MAX_POLICY_CACHE_TTL_SECS: u64 = 3_600;
 
 /// Whether a transfer stays open indefinitely or auto-completes once fulfilled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -62,6 +57,7 @@ pub enum InteractionConfig {
 }
 
 impl InteractionConfig {
+    /// Whether transfers using this interaction stay open (`Infinite`) or self-complete (`Finite`).
     pub fn lifetime(&self) -> TransferLifetime {
         match self {
             Self::Pull(lc) => lc.lifetime,
@@ -69,6 +65,7 @@ impl InteractionConfig {
         }
     }
 
+    /// Optional per-connector override of consecutive transient delivery retries.
     pub fn max_retries(&self) -> Option<u32> {
         match self {
             Self::Pull(lc) => lc.max_retries,
@@ -76,12 +73,30 @@ impl InteractionConfig {
         }
     }
 
+    /// Optional per-connector override of the dataplane PEP L1 cache TTL in seconds (`0` = live).
+    pub fn policy_cache_ttl_secs(&self) -> Option<u64> {
+        match self {
+            Self::Pull(lc) => lc.policy_cache_ttl_secs,
+            Self::Push(lc) => lc.policy_cache_ttl_secs,
+        }
+    }
+
+    /// Validates retry/TTL bounds and protocol-mode invariants (`KAFKA` restricted to `PUSH.subscribe`).
     pub fn validate(&self) -> Outcome<()> {
         if let Some(retries) = self.max_retries() {
             if retries > MAX_INTERACTION_RETRIES {
                 return Err(Errors::validation(
                     format!(
                         "interaction maxRetries ({retries}) exceeds maximum allowed ({MAX_INTERACTION_RETRIES})"
+                    ),
+                ));
+            }
+        }
+        if let Some(ttl) = self.policy_cache_ttl_secs() {
+            if ttl > MAX_POLICY_CACHE_TTL_SECS {
+                return Err(Errors::validation(
+                    format!(
+                        "interaction policyCacheTtlSecs ({ttl}) exceeds maximum allowed ({MAX_POLICY_CACHE_TTL_SECS})"
                     ),
                 ));
             }

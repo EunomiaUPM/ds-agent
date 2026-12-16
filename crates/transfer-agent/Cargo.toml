@@ -29,6 +29,7 @@ dataplane-remote = { version = "0.4.0", path = "../dataplane-remote" }
 events = { workspace = true }
 dataplane = { version = "0.4.0", path = "../dataplane", default-features = false }
 policy-api = { version = "0.4.0", path = "../policy-api" }
+policy-store = { version = "0.4.0", path = "../policy-store" }
 # Only the composition root (setup/boot.rs) names the engine.
 policy-engine = { version = "0.4.0", path = "../policy-engine" }
 

@@ -19,7 +19,7 @@
 //! (`lifetime: INFINITE | FINITE`, `maxRetries`).
 
 use connector::entities::interaction::{
-    InteractionConfig, TransferLifetime, MAX_INTERACTION_RETRIES,
+    InteractionConfig, TransferLifetime, MAX_INTERACTION_RETRIES, MAX_POLICY_CACHE_TTL_SECS,
 };
 use serde_json::json;
 
@@ -37,11 +37,13 @@ fn pull_without_lifetime_or_max_retries_defaults_to_infinite_and_none() {
     let cfg: InteractionConfig = serde_json::from_value(raw).expect("valid pull interaction");
     assert_eq!(cfg.lifetime(), TransferLifetime::Infinite);
     assert_eq!(cfg.max_retries(), None);
+    assert_eq!(cfg.policy_cache_ttl_secs(), None);
     assert!(cfg.validate().is_ok());
 
     let serialized = serde_json::to_value(&cfg).unwrap();
     assert_eq!(serialized["lifetime"], "INFINITE");
     assert!(serialized.get("maxRetries").is_none());
+    assert!(serialized.get("policyCacheTtlSecs").is_none());
 }
 
 #[test]
@@ -111,5 +113,39 @@ fn validate_rejects_max_retries_above_cap() {
     assert!(
         format!("{err:#}").contains("maxRetries"),
         "expected maxRetries validation error, got: {err:#}"
+    );
+}
+
+#[test]
+fn policy_cache_ttl_override_round_trips_and_enforces_cap() {
+    let zero_ttl = json!({
+        "mode": "PULL",
+        "policyCacheTtlSecs": 0,
+        "dataAccess": {
+            "protocol": "HTTP",
+            "urlTemplate": "https://api.example.com/live",
+            "method": ["GET"]
+        }
+    });
+    let cfg: InteractionConfig = serde_json::from_value(zero_ttl).unwrap();
+    assert_eq!(cfg.policy_cache_ttl_secs(), Some(0));
+    assert!(cfg.validate().is_ok());
+    assert_eq!(serde_json::to_value(&cfg).unwrap()["policyCacheTtlSecs"], 0);
+
+    let above_cap = json!({
+        "mode": "PUSH",
+        "policyCacheTtlSecs": MAX_POLICY_CACHE_TTL_SECS + 1,
+        "subscribe": {
+            "protocol": "HTTP",
+            "urlTemplate": "https://producer.example.com/hooks",
+            "method": ["POST"]
+        },
+        "unsubscribe": null
+    });
+    let bad: InteractionConfig = serde_json::from_value(above_cap).unwrap();
+    let err = bad.validate().unwrap_err();
+    assert!(
+        format!("{err:#}").contains("policyCacheTtlSecs"),
+        "expected policyCacheTtlSecs validation error, got: {err:#}"
     );
 }

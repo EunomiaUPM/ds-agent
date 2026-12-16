@@ -25,15 +25,22 @@ use connector::{ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
 use keystore::{ParameterStore, SecretStore};
 use ymir_module_loader::root_context::RootContext;
 
+use policy_api::services::credentials::CredentialSource;
 use policy_api::services::decision::PolicyDecisionPointTrait;
 
 use crate::engine::bindings::Bindings;
-use crate::proxy::gate::TransferAgreementsTrait;
+use crate::proxy::gate::TransferPolicyPortTrait;
 use crate::signals::DataplaneSignalSender;
 
 pub type SharedKeystoreStores = (
     Arc<dyn ParameterStore<serde_json::Value>>,
     Arc<dyn SecretStore>,
+);
+
+pub type AccessPorts = (
+    Arc<dyn TransferPolicyPortTrait>,
+    Arc<dyn PolicyDecisionPointTrait>,
+    CredentialSource,
 );
 
 /// Ports the dataplane consumes: connector instances, control-plane signals, and optional shared keystore stores.
@@ -44,11 +51,8 @@ pub struct DataplanePorts {
     pub keystore_stores: Option<SharedKeystoreStores>,
     /// The protocols the native data plane speaks.
     pub bindings: Arc<Bindings>,
-    /// The agreements of transfers and the decision point; without them nothing is gated.
-    pub access: Option<(
-        Arc<dyn TransferAgreementsTrait>,
-        Arc<dyn PolicyDecisionPointTrait>,
-    )>,
+    /// Policy port, PDP, and optional credential PIP; without them nothing is gated.
+    pub access: Option<AccessPorts>,
 }
 
 impl DataplanePorts {
@@ -86,13 +90,14 @@ impl DataplanePorts {
         self
     }
 
-    /// Gates data access with the agreements of transfers and a decision point.
+    /// Gates data access with a policy port, a decision point, and an optional credential PIP.
     pub fn with_access(
         mut self,
-        agreements: Arc<dyn TransferAgreementsTrait>,
+        policies: Arc<dyn TransferPolicyPortTrait>,
         pdp: Arc<dyn PolicyDecisionPointTrait>,
+        credentials: CredentialSource,
     ) -> Self {
-        self.access = Some((agreements, pdp));
+        self.access = Some((policies, pdp, credentials));
         self
     }
 

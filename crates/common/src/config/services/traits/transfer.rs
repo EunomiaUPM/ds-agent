@@ -15,6 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+//! Read-only configuration port consumed by the transfer agent and its embedded dataplane.
+
 use crate::config::types::cache::CacheConfig;
 use crate::config::types::min_known_config::MinKnownConfig;
 use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
@@ -42,5 +44,10 @@ pub trait TransferConfigTrait: CommonConfigTrait + ConfigLoader {
     /// emitting a failure signal to terminate the DSP transfer (`3` by default).
     fn proxy_max_retries(&self) -> u32 {
         3
+    }
+    /// Default L1 TTL in seconds for compiled policy groups and peer credentials in the dataplane
+    /// PEP (`10` seconds by default; `0` disables L1 caching).
+    fn policy_cache_ttl_secs(&self) -> u64 {
+        10
     }
 }

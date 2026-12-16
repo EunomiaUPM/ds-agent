@@ -705,6 +705,7 @@ async fn finite_drop_before_eof_with_zero_retries_emits_failed_and_blocks_redown
             delivery_policy: DeliveryPolicy {
                 lifetime: TransferLifetime::Finite,
                 max_retries: 0,
+                ..DeliveryPolicy::default()
             },
         }),
     );
@@ -795,6 +796,7 @@ async fn finite_drop_before_eof_with_one_retry_allows_single_retry_then_fails() 
             delivery_policy: DeliveryPolicy {
                 lifetime: TransferLifetime::Finite,
                 max_retries: 1,
+                ..DeliveryPolicy::default()
             },
         }),
     );
@@ -1339,6 +1341,7 @@ async fn preserves_multivalue_headers_and_retries_once_on_upstream_oauth2_401() 
         interaction: ConnInteraction::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: format!("http://{addr}/protected"),
                 method: TemplateVecString::Value(vec!["GET".into()]),

@@ -138,6 +138,51 @@ async fn redis_kafka_lease_manager_exclusivity_renewal_and_expiry_failover() {
     replica_b.release_for(&dp_id, &tok_b1).await;
 }
 
+/// 20 concurrent `FINITE` slot claims and multi-replica Kafka leases coordinate on PostgreSQL with zero Redis.
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn postgres_delivery_tracker_and_kafka_lease_coordinate_without_redis() {
+    let test_db = crate::support::database::TestDatabase::create().await;
+    let db = test_db.connection.clone();
+
+    let dp_id = format!("urn:dataplane:pg-finite-{}", Uuid::new_v4());
+    let mut handles = Vec::with_capacity(20);
+    for _ in 0..20 {
+        let conn = db.clone();
+        let id = dp_id.clone();
+        handles.push(tokio::spawn(async move {
+            let tracker = DeliveryTracker::with_postgres(conn);
+            tracker.reserve_finite_slot(&id).await
+        }));
+    }
+    let mut reserved = 0;
+    let mut exhausted = 0;
+    for h in handles {
+        match h.await.unwrap() {
+            ReserveOutcome::Reserved => reserved += 1,
+            ReserveOutcome::Exhausted => exhausted += 1,
+        }
+    }
+    assert_eq!(reserved, 1);
+    assert_eq!(exhausted, 19);
+
+    let replica_a = KafkaLeaseManager::with_postgres(db.clone())
+        .with_replica_id("pg-a")
+        .with_ttl_ms(180);
+    let replica_b = KafkaLeaseManager::with_postgres(db)
+        .with_replica_id("pg-b")
+        .with_ttl_ms(180);
+    let lease_id = format!("urn:dataplane:pg-kafka-{}", Uuid::new_v4());
+    let tok_a = replica_a.mint_owner_token();
+    let tok_b = replica_b.mint_owner_token();
+
+    assert!(replica_a.acquire_for(&lease_id, &tok_a).await);
+    assert!(!replica_b.acquire_for(&lease_id, &tok_b).await);
+    tokio::time::sleep(Duration::from_millis(240)).await;
+    assert!(replica_b.acquire_for(&lease_id, &tok_b).await);
+    replica_b.release_for(&lease_id, &tok_b).await;
+}
+
 /// Keystore secret write -> read -> delete physically removes secret material (and exercises real Vault KV2 when `VAULT_ADDR` is set).
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]

@@ -15,6 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+//! Control-plane commands (`DataplaneCommand`) and shared state-machine transitions driving
+//! provider/consumer pull and push dataplane processes.
+
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactoryTrait;
 use crate::engine::dataplane_manager::dataplane_runtime::{
@@ -179,12 +182,11 @@ pub trait DataplaneCommandStateMachine: Send + Sync {
     async fn configure_driver(&self, context: DataplaneContext) -> Outcome<DataplaneContext> {
         let driver = self.driver_factory().get_or_create_driver(&context)?;
         let mut context = driver.proxy_configurator.configure_proxy(&context).await?;
-        // let default_retries = self.transfer_config().proxy_max_retries();
-        // The runtime value when the process installed one, else the config file's. Read here and
-        // not passed in: the four handlers are built far from the composition.
+        // Prefer hot-reloaded `AgentLive` retries when installed; fall back to `TransferConfig`.
         let default_retries = AgentLive::current()
             .map(|live| live.proxy_max_retries)
             .unwrap_or_else(|| self.transfer_config().proxy_max_retries());
+        let default_policy_ttl = self.transfer_config().policy_cache_ttl_secs();
         let delivery_policy = match context.connector_instance() {
             Some(connector) => {
                 let lifetime = connector.interaction.lifetime();
@@ -195,14 +197,20 @@ pub trait DataplaneCommandStateMachine: Send + Sync {
                         TransferLifetime::Finite => 0,
                         TransferLifetime::Infinite => default_retries,
                     });
+                let policy_cache_ttl_secs = connector
+                    .interaction
+                    .policy_cache_ttl_secs()
+                    .unwrap_or(default_policy_ttl);
                 DeliveryPolicy {
                     lifetime,
                     max_retries,
+                    policy_cache_ttl_secs,
                 }
             }
             None => DeliveryPolicy {
                 lifetime: TransferLifetime::Infinite,
                 max_retries: default_retries,
+                policy_cache_ttl_secs: default_policy_ttl,
             },
         };
         let runtime = DataplaneRuntime {

@@ -52,6 +52,7 @@ mockall = { workspace = true }
 [dev-dependencies]
 policy-engine = { version = "0.4.0", path = "../policy-engine" }
 policy-api = { version = "0.4.0", path = "../policy-api", features = ["builder"] }
+policy-store = { version = "0.4.0", path = "../policy-store" }
 tower = { workspace = true }
 http-body-util = { workspace = true }
 

@@ -29,15 +29,25 @@ pub struct PullLifecycle {
     pub lifetime: TransferLifetime,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_retries: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_cache_ttl_secs: Option<u64>,
     pub data_access: ProtocolSpec,
 }
 
 impl PullLifecycle {
+    /// Creates an infinite `PULL` lifecycle inheriting agent defaults for retries and PEP TTL.
     pub fn new(data_access: ProtocolSpec) -> Self {
         Self {
             lifetime: TransferLifetime::Infinite,
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access,
         }
+    }
+
+    /// Overrides the dataplane PEP L1 policy/credential cache TTL (`Some(0)` disables caching).
+    pub fn with_policy_cache_ttl_secs(mut self, secs: Option<u64>) -> Self {
+        self.policy_cache_ttl_secs = secs;
+        self
     }
 }

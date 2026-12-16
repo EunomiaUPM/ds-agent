@@ -62,6 +62,7 @@ fn instance() -> ConnectorInstanceDto {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://example.com/data".to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),

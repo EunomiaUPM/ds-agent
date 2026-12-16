@@ -5233,7 +5233,7 @@
         ],
         "operationId": "getGovernancePolicy",
         "summary": "The governance policy of a resource",
-        "description": "Who may discover the resource and what hangs from it. Never published in DSP.",
+        "description": "Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs\nfrom it grant, and to whom. Never published in DSP.\n",
         "responses": {
           "200": {
             "content": {
@@ -5259,7 +5259,7 @@
         ],
         "operationId": "putGovernancePolicy",
         "summary": "Create or replace the governance policy of a resource",
-        "description": "The body holds the ODRL rules (`permission`, `prohibition`); they are read as a `Set`\nover the resource, with action `eunomia:discover`. A policy that does not compile is a\n400 whose reasons start with its `PolicyCode`.\n",
+        "description": "The body holds ODRL `permission` rules, each granting a capability: `eunomia:discover`\n(see the resource) or `eunomia:negotiate` (ask for an agreement over it, which includes\ndiscover). Governance only grants: a `prohibition` is refused with `POLICY_UNSUPPORTED`,\na contract action such as `odrl:use` with `POLICY_WRONG_FAMILY`. A policy that does not\ncompile is a 400 whose reasons start with its `PolicyCode`.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -5317,9 +5317,9 @@
         "tags": [
           "Governance"
         ],
-        "operationId": "getGovernanceVisibility",
-        "summary": "Whether a participant sees a resource",
-        "description": "Decided over the policies of the resource, its catalog and the main catalog. Negotiation\nasks it before accepting a request for an offer on the resource.\n",
+        "operationId": "getGovernanceGrants",
+        "summary": "The capabilities governance grants a participant over a resource",
+        "description": "Decided over the policies of the resource, its catalog and the main catalog: a\ncapability is granted when every policy of that chain grants it. A resource no policy\ngoverns grants everything, unless `catalog.governance.default` is `closed`. Negotiation\nasks it at every provider step; `reasons` say why a capability is missing.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/StringPathId"
@@ -5339,19 +5339,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "visible"
-                  ],
-                  "properties": {
-                    "visible": {
-                      "type": "boolean"
-                    }
-                  }
+                  "$ref": "#/components/schemas/CatalogGovernance"
                 }
               }
             },
-            "description": "Visibility"
+            "description": "Granted capabilities"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -5999,6 +5991,36 @@
       }
     },
     "schemas": {
+      "Capability": {
+        "type": "string",
+        "description": "A governance capability; `negotiate` includes `discover`.",
+        "enum": [
+          "discover",
+          "negotiate"
+        ]
+      },
+      "CatalogGovernance": {
+        "type": "object",
+        "required": [
+          "capabilities",
+          "reasons"
+        ],
+        "properties": {
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            }
+          },
+          "reasons": {
+            "type": "array",
+            "description": "Why each missing capability is not granted.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "GovernancePolicy": {
         "type": "object",
         "required": [

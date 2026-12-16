@@ -184,6 +184,9 @@ components:
       - POLICY_TERM_NOT_IN_VOCABULARY
       - POLICY_REMOTE_IN_DATA_ACCESS
       - POLICY_PHASE_UNENFORCED
+      - POLICY_HIDDEN
+      - POLICY_NOT_GRANTED
+      - POLICY_WRONG_FAMILY
       x-enum-descriptions:
         POLICY_DENIED: The decision was Deny; the reasons say which constraint did not hold.
         POLICY_UNAVAILABLE: The policies of the target could not be loaded or compiled.
@@ -201,3 +204,6 @@ components:
         POLICY_TERM_NOT_IN_VOCABULARY: A term the vocabulary in force (the Hub's, or the core one) does not admit.
         POLICY_REMOTE_IN_DATA_ACCESS: A left operand measured by a gRPC service in an offer or agreement, which the dataplane decides without network calls.
         POLICY_PHASE_UNENFORCED: Decided at each data access, over a data plane that does not enforce it.
+        POLICY_HIDDEN: Governance does not let the participant discover the resource; a peer sees a 404, as if it did not exist.
+        POLICY_NOT_GRANTED: The participant sees the resource but governance does not grant what it asks, such as negotiating; a peer sees a 403 without the policy.
+        POLICY_WRONG_FAMILY: A rule of the other family, such as a governance capability in an offer or odrl:use in a governance policy.

@@ -2955,7 +2955,7 @@
         },
         {
           "name": "Governance",
-          "description": "Who may discover a resource. Internal: never published in DSP. Without a policy the resource is open; a participant it does not permit gets `404`.",
+          "description": "Which capabilities a resource grants: `eunomia:discover` (see it) and `eunomia:negotiate` (ask for an agreement, includes discover). Internal: never published in DSP. Without a policy the resource is open; a participant that may not discover it gets `404`, one that may discover but not negotiate a `403` `POLICY_NOT_GRANTED`.",
           "item": [
             {
               "name": "Put",
@@ -2970,7 +2970,7 @@
                 "url": "{{provider}}/api/v1/catalog-agent/governance/{{datasetId}}",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"permission\": [\n        {\n            \"action\": \"eunomia:discover\",\n            \"constraint\": [\n                {\n                    \"leftOperand\": \"eunomia:participant\",\n                    \"operator\": \"eq\",\n                    \"rightOperand\": {\n                        \"@id\": \"{{consumerDid}}\"\n                    }\n                }\n            ]\n        }\n    ]\n}",
+                  "raw": "{\n    \"permission\": [\n        {\n            \"action\": \"eunomia:negotiate\",\n            \"constraint\": [\n                {\n                    \"leftOperand\": \"eunomia:participant\",\n                    \"operator\": \"eq\",\n                    \"rightOperand\": {\n                        \"@id\": \"{{consumerDid}}\"\n                    }\n                }\n            ]\n        }\n    ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3004,6 +3004,36 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Grants of a participant",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/governance/{{datasetId}}/peers/{{consumerDidB64}}",
+                "description": "The capabilities the consumer holds over the dataset, and why it lacks the others. The participant id goes in base64url."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const did = pm.variables.get(\"consumerDid\") || \"\";",
+                      "pm.variables.set(\"consumerDidB64\", btoa(did).replace(/\\+/g, \"-\").replace(/\\//g, \"_\").replace(/=+$/, \"\"));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"the consumer may negotiate\", () => { pm.expect(pm.response.code).to.equal(200); pm.expect(pm.response.json().capabilities).to.include(\"negotiate\"); });"
                     ]
                   }
                 }

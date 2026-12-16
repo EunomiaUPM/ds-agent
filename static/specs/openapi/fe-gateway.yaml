@@ -7792,7 +7792,9 @@ paths:
       - Governance
       operationId: getGovernancePolicy
       summary: The governance policy of a resource
-      description: Who may discover the resource and what hangs from it. Never published in DSP.
+      description: |
+        Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+        from it grant, and to whom. Never published in DSP.
       responses:
         '200':
           content:
@@ -7810,9 +7812,11 @@ paths:
       operationId: putGovernancePolicy
       summary: Create or replace the governance policy of a resource
       description: |
-        The body holds the ODRL rules (`permission`, `prohibition`); they are read as a `Set`
-        over the resource, with action `eunomia:discover`. A policy that does not compile is a
-        400 whose reasons start with its `PolicyCode`.
+        The body holds ODRL `permission` rules, each granting a capability: `eunomia:discover`
+        (see the resource) or `eunomia:negotiate` (ask for an agreement over it, which includes
+        discover). Governance only grants: a `prohibition` is refused with `POLICY_UNSUPPORTED`,
+        a contract action such as `odrl:use` with `POLICY_WRONG_FAMILY`. A policy that does not
+        compile is a 400 whose reasons start with its `PolicyCode`.
       requestBody:
         required: true
         content:
@@ -7841,6 +7845,37 @@ paths:
       responses:
         '204':
           description: Deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/catalog-agent/governance/{id}/peers/{peer}:
+    get:
+      tags:
+      - Governance
+      operationId: getGovernanceGrants
+      summary: The capabilities governance grants a participant over a resource
+      description: |
+        Decided over the policies of the resource, its catalog and the main catalog: a
+        capability is granted when every policy of that chain grants it. `reasons` say why a
+        capability is missing.
+      parameters:
+      - $ref: '#/components/parameters/StringPathId'
+      - name: peer
+        in: path
+        required: true
+        description: Participant id (DID), in base64url without padding.
+        schema:
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogGovernance'
+          description: Granted capabilities
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
         '401':
@@ -9346,6 +9381,27 @@ components:
           schema:
             type: string
   schemas:
+    Capability:
+      type: string
+      description: A governance capability; `negotiate` includes `discover`.
+      enum:
+      - discover
+      - negotiate
+    CatalogGovernance:
+      type: object
+      required:
+      - capabilities
+      - reasons
+      properties:
+        capabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Capability'
+        reasons:
+          type: array
+          description: Why each missing capability is not granted.
+          items:
+            type: string
     GovernancePolicy:
       type: object
       required:
@@ -16200,6 +16256,9 @@ components:
       - POLICY_TERM_NOT_IN_VOCABULARY
       - POLICY_REMOTE_IN_DATA_ACCESS
       - POLICY_PHASE_UNENFORCED
+      - POLICY_HIDDEN
+      - POLICY_NOT_GRANTED
+      - POLICY_WRONG_FAMILY
       x-enum-descriptions:
         POLICY_DENIED: The decision was Deny; the reasons say which constraint did not hold.
         POLICY_UNAVAILABLE: The policies of the target could not be loaded or compiled.
@@ -16217,3 +16276,6 @@ components:
         POLICY_TERM_NOT_IN_VOCABULARY: A term the vocabulary in force (the Hub's, or the core one) does not admit.
         POLICY_REMOTE_IN_DATA_ACCESS: A left operand measured by a gRPC service in an offer or agreement, which the dataplane decides without network calls.
         POLICY_PHASE_UNENFORCED: Decided at each data access, over a data plane that does not enforce it.
+        POLICY_HIDDEN: Governance does not let the participant discover the resource; a peer sees a 404, as if it did not exist.
+        POLICY_NOT_GRANTED: The participant sees the resource but governance does not grant what it asks, such as negotiating; a peer sees a 403 without the policy.
+        POLICY_WRONG_FAMILY: A rule of the other family, such as a governance capability in an offer or odrl:use in a governance policy.

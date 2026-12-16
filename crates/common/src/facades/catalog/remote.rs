@@ -17,8 +17,6 @@
 
 //! The catalog contract over the catalog agent's management API.
 
-use std::str::FromStr;
-
 use async_trait::async_trait;
 use axum::http::StatusCode;
 use urn::Urn;
@@ -189,22 +187,18 @@ impl CatalogFacadeTrait for CatalogRemoteFacade {
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]
-    async fn get_offer(&self, offer_id: &Urn) -> Outcome<CatalogOffer> {
-        let mut offer: CatalogOffer = self
-            .get(&format!("odrl-policies/{offer_id}"), "Offer")
-            .await?;
+    async fn get_offer<'a>(
+        &self,
+        offer_id: &Urn,
+        dataset: Option<&'a Urn>,
+    ) -> Outcome<CatalogOffer> {
+        let mut path = format!("odrl-policies/published/{offer_id}");
+        if let Some(dataset) = dataset {
+            path.push_str(&format!("?dataset={dataset}"));
+        }
+        let mut offer: CatalogOffer = self.get(&path, "Offer").await?;
         offer.odrl_offer = JsonLd::<OdrlPolicyInfo>::untag(offer.odrl_offer)
             .map_err(|reason| Errors::format(BadFormat::Received, reason))?;
-        if offer.entity_type == "Dataset" {
-            let dataset = Urn::from_str(&offer.entity)
-                .map_err(|_| Errors::format(BadFormat::Received, "offer entity is no URN"))?;
-            if self.get_dataset(&dataset).await?.draft {
-                return Err(Errors::missing_resource(
-                    offer_id.to_string(),
-                    "the offer's dataset is a draft",
-                ));
-            }
-        }
         Ok(offer)
     }
 

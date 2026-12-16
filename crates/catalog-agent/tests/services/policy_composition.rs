@@ -57,13 +57,22 @@ fn resources() -> MockResourceRepoTrait {
     let mut repo = MockResourceRepoTrait::new();
     repo.expect_get_by_id()
         .returning(|_, _| Ok(Some(dataset(3, 1))));
+    repo.expect_get_main().returning(|_| Ok(None));
+    repo
+}
+
+/// An offer repo where the catalogs above pass nothing down.
+fn offers() -> MockOdrlOfferRepoTrait {
+    let mut repo = MockOdrlOfferRepoTrait::new();
+    repo.expect_get_by_entities()
+        .returning(|_, _| Ok(Vec::new()));
     repo
 }
 
 /// A composed offer stores plain ODRL, its parts, its control points and the templates used.
 #[tokio::test]
 async fn composed_offer_keeps_plain_odrl_and_its_parts() {
-    let mut offers = MockOdrlOfferRepoTrait::new();
+    let mut offers = offers();
     offers.expect_get_batch().returning(|_, ids| {
         Ok(ids
             .iter()
@@ -152,7 +161,7 @@ async fn instantiation_is_a_one_part_composition() {
             json!([]),
         )])
     });
-    let mut offers = MockOdrlOfferRepoTrait::new();
+    let mut offers = offers();
     offers.expect_insert().returning(|o, _| Ok(o.clone()));
     let ctx = TestContext::new()
         .template_repo(repo)

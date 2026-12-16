@@ -3062,6 +3062,201 @@
           ]
         },
         {
+          "name": "Inheritance",
+          "description": "What a catalog passes down to its datasets: offers (one more offer each) and clauses (constraints and prohibitions added to every offer below). The main catalog's reach every dataset. A dataset adds its own and cannot remove the inherited.",
+          "item": [
+            {
+              "name": "Offer on the catalog",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"odrlOffer\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\"\n            }\n        ]\n    },\n    \"entityId\": \"{{catalogId}}\",\n    \"entityType\": \"Catalog\",\n    \"description\": \"For every dataset below\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Every dataset below the catalog gets it as one more offer, under an id of its own."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200, 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "if (pm.response.json()[\"id\"] !== undefined) pm.collectionVariables.set(\"inheritedPolicyId\", pm.response.json()[\"id\"]);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Put clauses",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/clauses/{{catalogId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"constraint\": [\n        {\n            \"leftOperand\": \"eunomia:sinceAgreement\",\n            \"operator\": \"lteq\",\n            \"rightOperand\": \"P30D\"\n        }\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Joins every offer below: its own and the inherited. `400` naming the offers it would break."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get clauses",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/clauses/{{catalogId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Policies of the dataset",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/resource-policies/{{datasetId}}",
+                "description": "Own and inherited policies with their origin; `effective` is what the dataset publishes over DSP."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const inherited = pm.response.json().effective.find(o => o.source === pm.collectionVariables.get(\"inheritedPolicyId\"));",
+                      "pm.test(\"the catalog's offer comes down with its clauses\", () => { pm.expect(inherited.inheritedFrom).to.equal(pm.collectionVariables.get(\"catalogId\")); pm.expect(inherited.clausesFrom).to.include(pm.collectionVariables.get(\"catalogId\")); });",
+                      "if (inherited) pm.collectionVariables.set(\"derivedOfferId\", inherited.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Published offer",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies/published/{{derivedOfferId}}?dataset={{datasetId}}",
+                "description": "What a negotiation naming that id is compared with."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Datasets a policy affects",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/resource-policies/{{catalogId}}/dependents?limit=20"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "pm.test(\"counts the datasets below\", () => pm.expect(pm.response.json().total).to.be.above(0));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Delete clauses",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/clauses/{{catalogId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 204\", () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Delete the catalog's offer",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies/{{inheritedPolicyId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 202\", () => pm.expect(pm.response.code).to.be.oneOf([202]));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
           "name": "Schemas",
           "item": [
             {
@@ -11839,6 +12034,16 @@
       "value": "",
       "type": "string",
       "description": "Filled by Flows › 6"
+    },
+    {
+      "key": "inheritedPolicyId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "derivedOfferId",
+      "value": "",
+      "type": "string"
     }
   ]
 }

@@ -24,12 +24,14 @@ use sea_orm::DatabaseConnection;
 
 use crate::data::factory::DataFactory;
 use crate::data::repo::auth_outbox::AuthOutboxRepoTrait;
+use crate::data::repo::clauses::ClauseRepoTrait;
 use crate::data::repo::governance::GovernanceRepoTrait;
 use crate::data::repo::odrl_offer::OdrlOfferRepoTrait;
 use crate::data::repo::policy_template::PolicyTemplateRepoTrait;
 use crate::data::repo::resource::ResourceRepoTrait;
 use crate::data::repo::schema::SchemaRepoTrait;
 use crate::data::sea_orm::repos::auth_outbox::SeaOrmAuthOutboxRepo;
+use crate::data::sea_orm::repos::clauses::SeaOrmClauseRepo;
 use crate::data::sea_orm::repos::governance::SeaOrmGovernanceRepo;
 use crate::data::sea_orm::repos::odrl_offer::SeaOrmOdrlOfferRepo;
 use crate::data::sea_orm::repos::policy_template::SeaOrmPolicyTemplateRepo;
@@ -42,6 +44,7 @@ pub struct SeaOrmDataFactory {
     offers: Arc<dyn OdrlOfferRepoTrait>,
     templates: Arc<dyn PolicyTemplateRepoTrait>,
     schemas: Arc<dyn SchemaRepoTrait>,
+    clauses: Arc<dyn ClauseRepoTrait>,
     governance: Arc<dyn GovernanceRepoTrait>,
     outbox: Arc<dyn AuthOutboxRepoTrait>,
 }
@@ -57,6 +60,7 @@ impl SeaOrmDataFactory {
             offers: Arc::new(SeaOrmOdrlOfferRepo::new(exec.clone())),
             templates: Arc::new(SeaOrmPolicyTemplateRepo::new(exec.clone())),
             schemas: Arc::new(SeaOrmSchemaRepo::new(exec.clone())),
+            clauses: Arc::new(SeaOrmClauseRepo::new(exec.clone())),
             governance: Arc::new(SeaOrmGovernanceRepo::new(exec.clone())),
             outbox: Arc::new(SeaOrmAuthOutboxRepo::new(exec)),
         }
@@ -78,6 +82,10 @@ impl DataFactory for SeaOrmDataFactory {
 
     fn schema_repo(&self) -> Arc<dyn SchemaRepoTrait> {
         self.schemas.clone()
+    }
+
+    fn clause_repo(&self) -> Arc<dyn ClauseRepoTrait> {
+        self.clauses.clone()
     }
 
     fn governance_repo(&self) -> Arc<dyn GovernanceRepoTrait> {

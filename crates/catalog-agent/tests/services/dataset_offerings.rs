@@ -182,6 +182,9 @@ async fn failed_policy_rolls_back_unit_of_work_without_side_effects() {
 
     let mut offer_repo = MockOdrlOfferRepoTrait::new();
     offer_repo
+        .expect_get_by_entities()
+        .returning(|_, _| Ok(Vec::new()));
+    offer_repo
         .expect_insert()
         .times(1)
         .returning(|_, _| Err(Errors::db("offer table failure")));

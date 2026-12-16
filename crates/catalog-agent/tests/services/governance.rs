@@ -27,7 +27,7 @@ use common::test_utils::scopes::TestUsers;
 use policy_api::services::credentials::MockPeerCredentialsTrait;
 use serde_json::{json, Value};
 
-use crate::support::builders::{catalog, dataset, id, main_catalog, urn};
+use crate::support::builders::{catalog, dataset, distribution, id, main_catalog, urn};
 use crate::support::context::TestContext;
 
 /// Only `did:web:lab` may discover.
@@ -84,6 +84,31 @@ async fn a_compiling_policy_is_stored() {
         .unwrap();
 
     assert_eq!(stored.resource_id, id(ResourceKind::Dataset, 3));
+}
+
+/// A distribution follows its dataset: governing it is POLICY_TARGET_NOT_ALLOWED, unstored.
+#[tokio::test]
+async fn only_catalogs_and_datasets_are_governed() {
+    let mut resources = MockResourceRepoTrait::new();
+    resources
+        .expect_get_by_id()
+        .returning(|_, _| Ok(Some(distribution(4, 3, 2, "http+pull"))));
+    let ctx = TestContext::new()
+        .resource_repo(resources)
+        .governance_repo(MockGovernanceRepoTrait::new())
+        .build();
+
+    let refused = ctx
+        .governance()
+        .put(
+            &TestUsers::alone("ana"),
+            &urn(ResourceKind::Distribution, 4),
+            &lab_only(),
+        )
+        .await
+        .unwrap_err();
+
+    assert!(format!("{refused:?}").contains("POLICY_TARGET_NOT_ALLOWED"));
 }
 
 /// A policy over a term nothing evaluates is refused unstored.

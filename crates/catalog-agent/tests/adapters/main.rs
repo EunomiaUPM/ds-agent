@@ -23,9 +23,11 @@ mod support;
 
 mod grpc_resources;
 mod http_catalog_exchange;
+mod http_clauses;
 mod http_dsp;
 mod http_governance;
 mod http_odrl_policies;
 mod http_policy_templates;
+mod http_resource_policies;
 mod http_resources;
 mod http_schemas;

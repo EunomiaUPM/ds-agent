@@ -99,7 +99,7 @@ async fn facade() -> CatalogRemoteFacade {
             }),
         )
         .route(
-            &format!("{base}/odrl-policies/{OFFER}"),
+            &format!("{base}/odrl-policies/published/{OFFER}"),
             get(|| async { Json(offer()) }),
         )
         .route(
@@ -112,17 +112,10 @@ async fn facade() -> CatalogRemoteFacade {
             }),
         )
         .route(
-            &format!("{base}/odrl-policies/{DRAFT_OFFER}"),
-            get(|| async {
-                let mut on_draft = offer();
-                on_draft["id"] = json!(DRAFT_OFFER);
-                on_draft["entity"] = json!(DRAFT);
-                Json(on_draft)
-            }),
-        )
-        .route(
             &format!("{base}/governance/{DATASET}/peers/{}", PathId::encode(PEER)),
-            get(|| async { Json(json!({"capabilities": ["discover"], "reasons": ["not granted"]})) }),
+            get(|| async {
+                Json(json!({"capabilities": ["discover"], "reasons": ["not granted"]}))
+            }),
         )
         .fallback(missing);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -193,7 +186,7 @@ async fn distributions_of_a_dataset_are_read_one_by_one() {
 /// An offer keeps its entity and its ODRL rules, without the ODRL context it travels with.
 #[tokio::test]
 async fn offer_keeps_entity_and_odrl() {
-    let found = facade().await.get_offer(&urn(OFFER)).await.unwrap();
+    let found = facade().await.get_offer(&urn(OFFER), None).await.unwrap();
     assert_eq!(found.entity, DATASET);
     assert_eq!(found.entity_type, "Dataset");
     assert_eq!(found.odrl_offer["permission"][0]["action"], "use");
@@ -229,7 +222,7 @@ async fn offers_on_drafts_cannot_be_negotiated() {
     let remote = facade().await;
     assert!(remote.get_dataset(&urn(DRAFT)).await.unwrap().draft);
     assert!(!remote.get_dataset(&urn(DATASET)).await.unwrap().draft);
-    let refused = remote.get_offer(&urn(DRAFT_OFFER)).await;
+    let refused = remote.get_offer(&urn(DRAFT_OFFER), None).await;
     assert!(
         matches!(refused, Err(Errors::MissingResourceError { .. })),
         "{refused:?}"

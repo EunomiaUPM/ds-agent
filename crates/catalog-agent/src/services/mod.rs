@@ -19,9 +19,11 @@
 //! catalog, the doctor, projections and imports.
 
 pub mod catalog_import;
+pub mod clauses;
 pub mod closure;
 pub mod dataset_offerings;
 pub mod doctor;
+pub mod effective_offers;
 pub mod governance;
 pub mod main_catalog;
 pub mod odrl_policies;
@@ -30,5 +32,6 @@ pub mod policy_composition;
 pub mod policy_templates;
 pub mod projection;
 pub mod registry;
+pub mod resource_policies;
 pub mod resources;
 pub mod schemas;

@@ -25,9 +25,7 @@ use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::UserInfo;
 
-pub use views::{
-    Capability, CatalogDataset, CatalogDistribution, CatalogGovernance, CatalogOffer,
-};
+pub use views::{Capability, CatalogDataset, CatalogDistribution, CatalogGovernance, CatalogOffer};
 
 /// Datasets, distributions and offers of the catalog. Lookups without a user read whoever owns
 /// the record: an agreement or an offer shown to a peer already fixed it.
@@ -53,9 +51,14 @@ pub trait CatalogFacadeTrait: Send + Sync {
         distribution_id: &Urn,
     ) -> Outcome<CatalogDistribution>;
 
-    /// A published offer; a missing-resource error unless the catalog holds it and its dataset
-    /// is not a draft, so a draft is never negotiated.
-    async fn get_offer(&self, offer_id: &Urn) -> Outcome<CatalogOffer>;
+    /// An offer as its dataset publishes it, with the clauses of the catalogs above; `dataset`
+    /// says where to look for an inherited one. A missing-resource error when none has it or the
+    /// dataset is a draft, so a draft is never negotiated.
+    async fn get_offer<'a>(
+        &self,
+        offer_id: &Urn,
+        dataset: Option<&'a Urn>,
+    ) -> Outcome<CatalogOffer>;
 
     /// What the governance of `resource`, and of what it hangs from, grants `peer`; the catalog
     /// decides it, so private policies are evaluated in one place.

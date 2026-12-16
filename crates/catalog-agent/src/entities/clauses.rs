@@ -1,0 +1,94 @@
+/*
+ * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! What a catalog adds to every offer below it: constraints each permission has to meet too, and
+//! prohibitions. The main catalog's are the connector's base clauses.
+
+use chrono::{DateTime, Utc};
+use common::dsp_common::odrl::{OdrlConstraint, OdrlObligation, OdrlPermission, OdrlPolicyInfo};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use ymir_core::errors::Outcome;
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClauseRules {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constraint: Vec<OdrlConstraint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prohibition: Vec<OdrlObligation>,
+}
+
+impl ClauseRules {
+    pub fn is_empty(&self) -> bool {
+        self.constraint.is_empty() && self.prohibition.is_empty()
+    }
+
+    /// Adds them to an offer's rules; what the offer already says is not repeated.
+    pub fn add_to(&self, rules: &mut OdrlPolicyInfo) {
+        for permission in rules.permission.iter_mut().flatten() {
+            let constraints = permission.constraint.get_or_insert_with(Vec::new);
+            for constraint in &self.constraint {
+                if !constraints.contains(constraint) {
+                    constraints.push(constraint.clone());
+                }
+            }
+            if constraints.is_empty() {
+                permission.constraint = None;
+            }
+        }
+        for prohibition in &self.prohibition {
+            let prohibitions = rules.prohibition.get_or_insert_with(Vec::new);
+            if !prohibitions.contains(prohibition) {
+                prohibitions.push(prohibition.clone());
+            }
+        }
+    }
+}
+
+/// The clauses of one catalog, at most one document per catalog.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogClauses {
+    pub catalog_id: String,
+    pub content: ClauseRules,
+    pub version: i64,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl CatalogClauses {
+    /// The plainest offer under these clauses: if it does not compile, neither do they.
+    pub fn document(&self) -> Outcome<Value> {
+        let mut rules = OdrlPolicyInfo {
+            profile: None,
+            permission: Some(vec![OdrlPermission {
+                action: "use".into(),
+                constraint: None,
+                duty: None,
+            }]),
+            obligation: None,
+            prohibition: None,
+            description: None,
+        };
+        self.content.add_to(&mut rules);
+        let mut document = serde_json::to_value(rules)?;
+        document["@id"] = Value::String(format!("{}:clauses", self.catalog_id));
+        document["@type"] = Value::String("Offer".into());
+        document["target"] = Value::String(self.catalog_id.clone());
+        Ok(document)
+    }
+}

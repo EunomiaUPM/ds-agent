@@ -30,13 +30,13 @@ use crate::support::builders::{
 };
 use crate::support::context::TestContext;
 
-/// The main catalog loads roots, members, distributions, linked resources and offers once
-/// each, whatever the number of datasets.
+/// The main catalog loads each thing once and what the catalogs pass down, whatever the number
+/// of datasets.
 #[tokio::test]
-async fn main_catalog_closure_takes_five_queries() {
+async fn main_catalog_closure_takes_a_fixed_number_of_queries() {
     let mut repo = MockResourceRepoTrait::new();
     repo.expect_get_main()
-        .times(1)
+        .times(2)
         .returning(|_| Ok(Some(main_catalog(1))));
     repo.expect_get_all().times(1).returning(|_, f| {
         assert_eq!(f.main, Some(false));
@@ -67,7 +67,13 @@ async fn main_catalog_closure_takes_five_queries() {
     offers
         .expect_get_by_entities()
         .times(1)
+        .withf(|_, on| on.contains(&urn(ResourceKind::Dataset, 3)))
         .returning(|_, _| Ok(vec![offer(1, &urn(ResourceKind::Dataset, 3))]));
+    offers
+        .expect_get_by_entities()
+        .times(1)
+        .withf(|scope, on| *scope == OwnerScope::All && on.len() == 2)
+        .returning(|_, _| Ok(vec![offer(2, &urn(ResourceKind::Catalog, 1))]));
     let ctx = TestContext::new()
         .resource_repo(repo)
         .offer_repo(offers)
@@ -81,7 +87,9 @@ async fn main_catalog_closure_takes_five_queries() {
 
     assert_eq!(main.id(), &urn(ResourceKind::Catalog, 1));
     assert_eq!(set.len(), 7);
-    assert_eq!(set.offers_of(&id(ResourceKind::Dataset, 3)).len(), 1);
+    assert_eq!(set.offers_of(&id(ResourceKind::Dataset, 3)).len(), 2);
+    assert_eq!(set.offers_of(&id(ResourceKind::Dataset, 6)).len(), 1);
+    assert!(set.offers_of(&id(ResourceKind::Catalog, 1)).is_empty());
     assert_eq!(
         set.children_of(&id(ResourceKind::Catalog, 5), ResourceKind::Dataset)
             .len(),

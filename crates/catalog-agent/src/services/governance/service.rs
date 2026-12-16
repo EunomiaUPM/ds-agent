@@ -26,7 +26,9 @@ use std::sync::Arc;
 use chrono::Utc;
 use common::config::services::GovernanceDefault;
 use common::facades::catalog::{Capability, CatalogGovernance};
+use common::validation::{Violation, Violations};
 use policy_api::compiled::{CacheKey, CompiledGovernance};
+use policy_api::entities::codes::PolicyCodes;
 use policy_api::entities::{EvalContext, EvalContextBuilder, PeerContext};
 use policy_api::odrl::OdrlReader;
 use policy_api::services::governance::GovernanceGateTrait;
@@ -153,6 +155,19 @@ impl GovernanceService {
         }
     }
 
+    fn not_allowed(kind: ResourceKind) -> Errors {
+        let name = PolicyCodes::name(PolicyCodes::POLICY_TARGET_NOT_ALLOWED).unwrap_or_default();
+        Violations::one(Violation::new(
+            "target",
+            PolicyCodes::POLICY_TARGET_NOT_ALLOWED,
+            format!(
+                "{name}: a {} follows the governance of its dataset or catalog",
+                kind.term()
+            ),
+        ))
+        .into_errors()
+    }
+
     /// The resource, if `user` may act on it: governing it is changing it.
     async fn resource(&self, user: &UserInfo, id: &Urn) -> Outcome<CatalogResource> {
         self.ctx
@@ -185,6 +200,12 @@ impl GovernanceServiceTrait for GovernanceService {
         content: &Value,
     ) -> Outcome<GovernancePolicy> {
         let resource = self.resource(user, resource).await?;
+        if !matches!(
+            resource.kind(),
+            ResourceKind::Catalog | ResourceKind::Dataset
+        ) {
+            return Err(Self::not_allowed(resource.kind()));
+        }
         let draft = GovernancePolicy {
             resource_id: resource.id().to_string(),
             content: content.clone(),

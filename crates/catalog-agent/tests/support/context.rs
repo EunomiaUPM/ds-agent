@@ -22,6 +22,7 @@ use std::sync::Arc;
 use catalog_agent::cache::{CatalogCacheTrait, NoopCatalogCache};
 use catalog_agent::data::factory::DataFactory;
 use catalog_agent::data::repo::auth_outbox::{AuthOutboxRepoTrait, MockAuthOutboxRepoTrait};
+use catalog_agent::data::repo::clauses::{ClauseRepoTrait, MockClauseRepoTrait};
 use catalog_agent::data::repo::governance::{GovernanceRepoTrait, MockGovernanceRepoTrait};
 use catalog_agent::data::repo::odrl_offer::{MockOdrlOfferRepoTrait, OdrlOfferRepoTrait};
 use catalog_agent::data::repo::policy_template::{
@@ -66,6 +67,7 @@ struct StubRepos {
     templates: Arc<dyn PolicyTemplateRepoTrait>,
     schemas: Arc<dyn SchemaRepoTrait>,
     governance: Arc<dyn GovernanceRepoTrait>,
+    clauses: Arc<dyn ClauseRepoTrait>,
     outbox: Arc<dyn AuthOutboxRepoTrait>,
 }
 
@@ -88,6 +90,10 @@ impl DataFactory for StubRepos {
 
     fn governance_repo(&self) -> Arc<dyn GovernanceRepoTrait> {
         self.governance.clone()
+    }
+
+    fn clause_repo(&self) -> Arc<dyn ClauseRepoTrait> {
+        self.clauses.clone()
     }
 
     fn auth_outbox_repo(&self) -> Arc<dyn AuthOutboxRepoTrait> {
@@ -129,6 +135,7 @@ impl TestContext {
                 templates: Arc::new(MockPolicyTemplateRepoTrait::new()),
                 schemas: Arc::new(MockSchemaRepoTrait::new()),
                 governance: Arc::new(Self::ungoverned()),
+                clauses: Arc::new(Self::without_clauses()),
                 outbox: Arc::new(Self::unprojected()),
             },
             cache: Arc::new(NoopCatalogCache),
@@ -178,6 +185,13 @@ impl TestContext {
         repo
     }
 
+    /// No catalog adds clauses to the offers below it.
+    fn without_clauses() -> MockClauseRepoTrait {
+        let mut repo = MockClauseRepoTrait::new();
+        repo.expect_of_catalogs().returning(|_| Ok(Vec::new()));
+        repo
+    }
+
     /// Nothing projected yet; queuing a projection succeeds.
     fn unprojected() -> MockAuthOutboxRepoTrait {
         let mut repo = MockAuthOutboxRepoTrait::new();
@@ -203,6 +217,11 @@ impl TestContext {
 
     pub fn governance_repo(mut self, repo: impl GovernanceRepoTrait + 'static) -> Self {
         self.repos.governance = Arc::new(repo);
+        self
+    }
+
+    pub fn clause_repo(mut self, repo: impl ClauseRepoTrait + 'static) -> Self {
+        self.repos.clauses = Arc::new(repo);
         self
     }
 

@@ -26,6 +26,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::routes::catalog as routes;
+use serde::Deserialize;
+use urn::Urn;
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
 use ymir_data::query::QuerySpec;
@@ -36,9 +38,16 @@ use crate::entities::filters::OdrlPolicyFilter;
 use crate::entities::odrl_offer::OdrlOffer;
 use crate::entities::policy_composition::{NewPolicyCompositionDto, PolicyCompositionPreviewDto};
 use crate::services::odrl_policies::views::OdrlPolicyView;
+use crate::services::resource_policies::views::EffectiveOfferView;
 use crate::setup::context::AppContext;
 
 pub type OdrlPolicyQuery = QuerySpec<OdrlPolicyFilter>;
+
+/// The dataset to look for an inherited offer in.
+#[derive(Debug, Deserialize)]
+pub struct PublishedQuery {
+    pub dataset: Option<Urn>,
+}
 
 #[derive(Clone)]
 pub struct OdrlOfferEntityRouter {
@@ -61,6 +70,10 @@ impl OdrlOfferEntityRouter {
             .route(
                 routes::odrl_policies::COMPOSE_PREVIEW,
                 post(Self::handle_compose_preview),
+            )
+            .route(
+                routes::odrl_policies::PUBLISHED,
+                get(Self::handle_published),
             )
             .route(
                 routes::entity::BY_ID,
@@ -120,6 +133,27 @@ impl OdrlOfferEntityRouter {
             .await
         {
             Ok(offers) => Json(Self::views(offers)).into_response(),
+            Err(e) => e.into_response(),
+        }
+    }
+
+    async fn handle_published(
+        State(state): State<Self>,
+        _user: UserInfo,
+        Path(id): Path<String>,
+        Query(query): Query<PublishedQuery>,
+    ) -> Response {
+        let id = match extract_path_urn(&id) {
+            Ok(id) => id,
+            Err(resp) => return resp.into_response(),
+        };
+        match state
+            .ctx
+            .effective_offers()
+            .published(&id, query.dataset.as_ref())
+            .await
+        {
+            Ok(offer) => Json(EffectiveOfferView::assemble(offer)).into_response(),
             Err(e) => e.into_response(),
         }
     }

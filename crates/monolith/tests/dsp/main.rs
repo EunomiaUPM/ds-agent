@@ -29,6 +29,7 @@ mod credentials;
 mod dataflows;
 mod dataplane_auth;
 mod events_and_keystore;
+mod inheritance;
 mod negotiation;
 mod transfer;
 mod transfer_kafka;

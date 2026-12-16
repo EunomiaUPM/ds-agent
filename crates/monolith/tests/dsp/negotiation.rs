@@ -105,12 +105,12 @@ fn offer(policy_id: &Value, target: &Value, permission: &Value) -> Value {
 }
 
 /// What a participant's RPC answers about its own process.
-fn process_of(answer: &Value) -> &Value {
+pub(crate) fn process_of(answer: &Value) -> &Value {
     &answer["negotiationAgentModel"]
 }
 
 /// The agreement `participant` stored for its process `process_id`.
-async fn agreement_of(participant: &Participant, process_id: &Value) -> Value {
+pub(crate) async fn agreement_of(participant: &Participant, process_id: &Value) -> Value {
     let agreements = participant
         .get(&format!(
             "/api/v1/negotiation-agent/agreements/process/{}",
@@ -121,7 +121,10 @@ async fn agreement_of(participant: &Participant, process_id: &Value) -> Value {
 }
 
 /// `participant`'s own id of the negotiation whose consumer pid is `consumer_pid`.
-async fn process_id_by_consumer_pid(participant: &Participant, consumer_pid: &Value) -> Value {
+pub(crate) async fn process_id_by_consumer_pid(
+    participant: &Participant,
+    consumer_pid: &Value,
+) -> Value {
     let processes = participant
         .get("/api/v1/negotiation-agent/negotiation-processes")
         .await;
@@ -135,7 +138,7 @@ async fn process_id_by_consumer_pid(participant: &Participant, consumer_pid: &Va
 }
 
 /// An eunomia RPC body of type `RpcNegotiation{kind}Message` with `members`.
-fn rpc(kind: &str, members: Value) -> Value {
+pub(crate) fn rpc(kind: &str, members: Value) -> Value {
     let mut body = json!({
         "@context": "https://w3id.org/eunomia/v1/context.jsonld",
         "@type": format!("RpcNegotiation{kind}Message"),

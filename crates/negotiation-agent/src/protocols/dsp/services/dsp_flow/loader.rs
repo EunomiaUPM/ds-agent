@@ -77,8 +77,12 @@ impl NegotiationDspLoader {
         };
         let catalog_offer = match (&process, role) {
             (NegotiationProcessSlot::New { .. }, NegotiationRole::Provider) => {
-                let offer_id = typed.fields.offer.as_ref().and_then(|o| o.id.as_deref());
-                self.published_offer(offer_id).await?
+                let offer = typed.fields.offer.as_ref();
+                self.published_offer(
+                    offer.and_then(|o| o.id.as_deref()),
+                    offer.and_then(|o| o.target.as_deref()),
+                )
+                .await?
             }
             _ => None,
         };
@@ -157,13 +161,25 @@ impl NegotiationDspLoader {
         }
     }
 
-    /// The offer the catalog publishes under `offer_id`; none when it publishes no such offer.
+    /// The offer the catalog publishes under `offer_id`, which `dataset` may have inherited from
+    /// a catalog; none when it publishes no such offer.
     /// Whether the peer may negotiate it is governance's, at the policy stage.
-    async fn published_offer(&self, offer_id: Option<&str>) -> Outcome<Option<CatalogOffer>> {
+    async fn published_offer(
+        &self,
+        offer_id: Option<&str>,
+        dataset: Option<&str>,
+    ) -> Outcome<Option<CatalogOffer>> {
         let Some(id) = offer_id.and_then(|id| Urn::from_str(id).ok()) else {
             return Ok(None);
         };
-        match self.ctx.ports.catalog.get_offer(&id).await {
+        let dataset = dataset.and_then(|id| Urn::from_str(id).ok());
+        match self
+            .ctx
+            .ports
+            .catalog
+            .get_offer(&id, dataset.as_ref())
+            .await
+        {
             Ok(offer) => Ok(Some(offer)),
             Err(Errors::MissingResourceError { .. }) => Ok(None),
             Err(other) => Err(other),

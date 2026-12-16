@@ -16,7 +16,8 @@
  */
 
 //! ODRL offers, each on one resource through a real foreign key, on the template version it was
-//! made from, if any, and on every template version its composition used.
+//! made from, if any, and on every template version its composition used; and the clauses each
+//! catalog adds to the offers below it.
 
 use sea_orm_migration::prelude::*;
 
@@ -165,10 +166,48 @@ impl MigrationTrait for Migration {
             "CREATE INDEX ix_catalog_offer_refs_ref ON catalog_offer_refs (ref_id, ref_version)",
         )
         .await?;
-        Ok(())
+        manager
+            .create_table(
+                Table::create()
+                    .table(CatalogClauses::Table)
+                    .col(
+                        ColumnDef::new(CatalogClauses::CatalogId)
+                            .string()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogClauses::Content)
+                            .json_binary()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogClauses::Version)
+                            .big_integer()
+                            .not_null()
+                            .default(1),
+                    )
+                    .col(
+                        ColumnDef::new(CatalogClauses::UpdatedAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
+                    .foreign_key(
+                        ForeignKey::create()
+                            .name("fk_catalog_clauses_catalog")
+                            .from(CatalogClauses::Table, CatalogClauses::CatalogId)
+                            .to(CatalogResources::Table, CatalogResources::Id)
+                            .on_delete(ForeignKeyAction::Cascade),
+                    )
+                    .to_owned(),
+            )
+            .await
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        manager
+            .drop_table(Table::drop().table(CatalogClauses::Table).to_owned())
+            .await?;
         manager
             .drop_table(Table::drop().table(CatalogOfferRefs::Table).to_owned())
             .await?;
@@ -202,4 +241,13 @@ pub enum CatalogOfferRefs {
     OfferId,
     RefId,
     RefVersion,
+}
+
+#[derive(Iden)]
+pub enum CatalogClauses {
+    Table,
+    CatalogId,
+    Content,
+    Version,
+    UpdatedAt,
 }

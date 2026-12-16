@@ -37,7 +37,7 @@ impl CredentialSource {
     /// What `participant` holds now; none without a source.
     pub async fn of(&self, participant: &str) -> Option<HeldCredentials> {
         match self.port.as_ref()?.credentials(participant).await {
-            Ok(types) => Some(HeldCredentials::Types(types)),
+            Ok(held) => Some(HeldCredentials::Verified(held)),
             Err(e) => {
                 tracing::warn!(participant, error = %e, "credentials could not be asked");
                 Some(HeldCredentials::Unknown)

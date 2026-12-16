@@ -26,7 +26,7 @@ use http::StatusCode;
 use tower::ServiceExt;
 
 use crate::http_dsp::{
-    REQUEST_BODY, body_json, find_by_pid, post, router_over, router_under, store,
+    body_json, find_by_pid, post, router_over, router_under, store, REQUEST_BODY,
 };
 
 const CONSUMER_PID: &str = "urn:uuid:32541fe6-c580-409e-85a8-8a9a32fbe833";
@@ -39,8 +39,9 @@ fn use_until(until: &str) -> Vec<OdrlPermission> {
             right_operand: OdrlRightOperand::Str(until.into()),
             left_operand: "dateTime".into(),
             operator: Operator::Lt,
+            other: Default::default(),
         })]),
-        duty: None,
+        ..OdrlPermission::default()
     }]
 }
 

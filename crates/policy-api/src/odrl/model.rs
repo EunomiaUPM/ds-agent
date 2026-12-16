@@ -48,13 +48,14 @@ pub struct OdrlPolicy {
     pub conflict: Option<ConflictStrategy>,
     pub permissions: Vec<OdrlRule>,
     pub prohibitions: Vec<OdrlRule>,
+    pub obligations: Vec<OdrlRule>,
     /// ODRL terms outside the subset, by IRI.
     pub unsupported: Vec<String>,
     /// Statements from other vocabularies, expanded, kept for the way back.
     pub extra: BTreeMap<String, Json>,
 }
 
-/// A permission or a prohibition.
+/// A permission, a prohibition or an obligation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OdrlRule {
     pub action: String,
@@ -65,6 +66,9 @@ pub struct OdrlRule {
     /// Constraints refining the action; they must hold together with \`constraints\`.
     pub refinements: Vec<OdrlConstraint>,
     pub unsupported: Vec<String>,
+    /// Statements of other vocabularies on the rule or its assignee, such as `ovc:constraint`,
+    /// expanded; the compiler reads those it has a form for and refuses the rest.
+    pub extra: BTreeMap<String, Vec<Json>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -104,8 +108,21 @@ impl OdrlPolicy {
             conflict: None,
             permissions: Vec::new(),
             prohibitions: Vec::new(),
+            obligations: Vec::new(),
             unsupported: Vec::new(),
             extra: BTreeMap::new(),
+        }
+    }
+}
+
+impl OdrlConstraint {
+    /// Every left operand it names.
+    pub fn left_operands<'a>(&'a self, out: &mut Vec<&'a str>) {
+        match self {
+            Self::Atomic { left_operand, .. } => out.push(left_operand),
+            Self::And(items) | Self::Or(items) | Self::Xone(items) => {
+                items.iter().for_each(|c| c.left_operands(out))
+            }
         }
     }
 }
@@ -120,6 +137,7 @@ impl OdrlRule {
             constraints: Vec::new(),
             refinements: Vec::new(),
             unsupported: Vec::new(),
+            extra: BTreeMap::new(),
         }
     }
 }

@@ -20,7 +20,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use policy_api::compiled::{CompiledConstraint, CompiledPolicy, CompiledRule};
+use policy_api::compiled::{CompiledConstraint, CompiledPolicy, CompiledRule, OperandPiece};
 use policy_api::entities::{Decision, Effect, Reason, Truth, Value};
 use policy_api::extensions::PolicyExtensions;
 use policy_api::odrl::ConflictStrategy;
@@ -39,6 +39,8 @@ pub(crate) struct Evaluation<'a> {
     measured: HashMap<String, Measure>,
     /// Atomic constraints that did not hold, for the reasons.
     failed: Vec<String>,
+    /// Left operands of the rules in course that could not be measured.
+    unmeasured: Vec<String>,
 }
 
 impl<'a> Evaluation<'a> {
@@ -48,6 +50,7 @@ impl<'a> Evaluation<'a> {
             request,
             measured: HashMap::new(),
             failed: Vec::new(),
+            unmeasured: Vec::new(),
         }
     }
 
@@ -55,11 +58,13 @@ impl<'a> Evaluation<'a> {
     pub(crate) async fn policy(&mut self, policy: &CompiledPolicy) -> Option<Reason> {
         let pending_allowed = self.request.allows_pending();
         self.failed.clear();
+        self.unmeasured.clear();
         let permitted = self
             .rules(policy.permissions())
             .await
             .settle(pending_allowed);
         let denied_by = self.failed.clone();
+        let unmeasured = std::mem::take(&mut self.unmeasured);
         let prohibited = self
             .rules(policy.prohibitions())
             .await
@@ -74,7 +79,10 @@ impl<'a> Evaluation<'a> {
         let permits = matches!(permitted, Truth::True | Truth::Pending);
         match prohibited {
             Truth::Unknown => {
-                return reason(format!("a prohibition of {action} could not be checked"))
+                return reason(format!(
+                    "a prohibition of {action} could not be checked: {}",
+                    self.unmeasured.join(", ")
+                ))
             }
             Truth::True if !(permits && policy.conflict() == ConflictStrategy::Perm) => {
                 return reason(format!("a prohibition of {action} holds"));
@@ -83,7 +91,10 @@ impl<'a> Evaluation<'a> {
         }
         match permitted {
             Truth::True | Truth::Pending => None,
-            Truth::Unknown => reason(format!("a permission of {action} could not be checked")),
+            Truth::Unknown => reason(format!(
+                "a permission of {action} could not be checked: {}",
+                unmeasured.join(", ")
+            )),
             Truth::False if denied_by.is_empty() => {
                 reason(format!("no permission covers {action}"))
             }
@@ -135,10 +146,14 @@ impl<'a> Evaluation<'a> {
                 left_operand,
                 operator,
                 right_operand,
+                measure,
             } => {
-                let truth = match self.measure(left_operand).await {
+                let truth = match self.measure(left_operand, measure.as_ref()).await {
                     Measure::Pending => Truth::Pending,
-                    Measure::Unknown => Truth::Unknown,
+                    Measure::Unknown => {
+                        self.unmeasured.push(left_operand.clone());
+                        Truth::Unknown
+                    }
                     Measure::Value(value) => match self.extensions.operators.get(operator) {
                         Some(op) => match (&value, self.request.context.until()) {
                             // An instant judged ahead of the use holds if it holds over its span.
@@ -159,7 +174,7 @@ impl<'a> Evaluation<'a> {
         }
     }
 
-    async fn measure(&mut self, key: &str) -> Measure {
+    async fn measure(&mut self, key: &str, piece: Option<&OperandPiece>) -> Measure {
         if let Some(known) = self.measured.get(key) {
             return match known {
                 Measure::Value(v) => Measure::Value(v.clone()),
@@ -168,7 +183,7 @@ impl<'a> Evaluation<'a> {
             };
         }
         let cx = &self.request.context;
-        let measure = match self.extensions.left_operands.get(key) {
+        let measure = match piece.map(OperandPiece::piece) {
             None => Measure::Unknown,
             Some(piece) if !piece.needs().iter().all(|n| cx.has(*n)) => Measure::Pending,
             Some(piece) => match piece.value(cx).await {
@@ -202,6 +217,12 @@ impl<'a> Evaluation<'a> {
             }
         }
         decision.values = values;
+        decision.commitments = self
+            .request
+            .policies
+            .iter()
+            .flat_map(|p| p.commitments().iter().map(ToString::to_string))
+            .collect();
         decision.pending.sort();
         decision.unknown.sort();
         decision

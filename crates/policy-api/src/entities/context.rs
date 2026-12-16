@@ -18,7 +18,7 @@
 //! What a checkpoint already knows when it asks for a decision; the engine never fetches more.
 
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ymir_core::errors::{Errors, Outcome};
 
 /// A part of the context; a left operand needs some, a phase provides some.
@@ -33,6 +33,8 @@ pub enum ContextPart {
     Usage,
     /// The types of the credentials auth has verified for the peer and still hold.
     Credentials,
+    /// What those credentials say, beyond their types.
+    Claims,
     /// The data space the request comes from.
     Dataspace,
 }
@@ -42,8 +44,29 @@ impl ContextPart {
     pub fn pending_reason(self) -> Option<&'static str> {
         match self {
             Self::Credentials => Some("auth does not report the peer's verified credentials yet"),
+            Self::Claims => Some("auth does not report what the peer's credentials say yet"),
             Self::Dataspace => Some("requests do not say their data space yet"),
             _ => None,
+        }
+    }
+}
+
+/// A credential auth has verified for a participant and that still holds.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct VerifiedCredential {
+    /// Its types as policies write them (`gx:LegalParticipant`).
+    pub types: Vec<String>,
+    /// The credential itself, `credentialSubject` included; none if auth only reports types.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claims: Option<serde_json::Value>,
+}
+
+impl VerifiedCredential {
+    /// One whose type is all that is known.
+    pub fn of_type(name: impl Into<String>) -> Self {
+        Self {
+            types: vec![name.into()],
+            claims: None,
         }
     }
 }
@@ -51,8 +74,8 @@ impl ContextPart {
 /// What is known of the credentials a participant holds.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum HeldCredentials {
-    /// The types verified for it that still hold; none held is an empty list.
-    Types(Vec<String>),
+    /// Those verified for it that still hold; none held is an empty list.
+    Verified(Vec<VerifiedCredential>),
     /// Their source failed: a term that reads them is unknown, which denies.
     Unknown,
 }
@@ -121,7 +144,7 @@ impl EvalContext {
             ContextPart::Request => self.request.is_some(),
             ContextPart::Usage => self.usage.is_some(),
             ContextPart::Offer => false,
-            ContextPart::Credentials => self.credentials.is_some(),
+            ContextPart::Credentials | ContextPart::Claims => self.credentials.is_some(),
             ContextPart::Dataspace => self.peer.as_ref().is_some_and(|p| p.dataspace.is_some()),
         }
     }
@@ -142,15 +165,24 @@ impl EvalContext {
         self.grant.as_ref().ok_or_else(|| Self::missing("grant"))
     }
 
-    /// The peer's verified credential types; none held is an empty list, not a missing part.
-    pub fn credentials(&self) -> Outcome<&[String]> {
+    /// The peer's verified credentials; none held is an empty list, not a missing part.
+    pub fn credentials(&self) -> Outcome<&[VerifiedCredential]> {
         match &self.credentials {
-            Some(HeldCredentials::Types(types)) => Ok(types),
+            Some(HeldCredentials::Verified(held)) => Ok(held),
             Some(HeldCredentials::Unknown) => {
                 Err(Errors::crazy("the peer's credentials could not be asked"))
             }
             None => Err(Self::missing("credentials")),
         }
+    }
+
+    /// The types of those credentials.
+    pub fn credential_types(&self) -> Outcome<Vec<String>> {
+        Ok(self
+            .credentials()?
+            .iter()
+            .flat_map(|c| c.types.iter().cloned())
+            .collect())
     }
 
     pub fn agreement(&self) -> Outcome<&AgreementContext> {
@@ -181,9 +213,11 @@ impl EvalContext {
                 ContextPart::Agreement => ("agreement", serde_json::to_value(&self.agreement)),
                 ContextPart::Request => ("request", serde_json::to_value(&self.request)),
                 ContextPart::Usage => ("usage", serde_json::to_value(self.usage)),
-                ContextPart::Credentials => {
-                    ("credentials", serde_json::to_value(self.credentials().ok()))
-                }
+                ContextPart::Credentials => (
+                    "credentials",
+                    serde_json::to_value(self.credential_types().ok()),
+                ),
+                ContextPart::Claims => ("claims", serde_json::to_value(self.credentials().ok())),
                 ContextPart::Dataspace => (
                     "dataspace",
                     serde_json::to_value(self.peer.as_ref().and_then(|p| p.dataspace.as_ref())),
@@ -235,8 +269,8 @@ impl EvalContextBuilder {
         self
     }
 
-    pub fn credentials(&mut self, types: Vec<String>) -> &mut Self {
-        self.held(HeldCredentials::Types(types))
+    pub fn credentials(&mut self, held: Vec<VerifiedCredential>) -> &mut Self {
+        self.held(HeldCredentials::Verified(held))
     }
 
     pub fn held(&mut self, credentials: HeldCredentials) -> &mut Self {

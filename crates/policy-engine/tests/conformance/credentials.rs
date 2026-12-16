@@ -8,7 +8,7 @@ use common::extensions::{ExtensionContext, ExtensionsConfig};
 use policy_api::compiled::{CompiledGovernance, CompiledPolicy};
 use policy_api::entities::{
     AgreementContext, Capability, Decision, EvalContextBuilder, PeerContext, PolicyFamily,
-    PolicyPhase,
+    PolicyPhase, VerifiedCredential,
 };
 use policy_api::odrl::OdrlReader;
 use policy_api::services::credentials::PeerCredentialsTrait;
@@ -27,13 +27,16 @@ const STRANGER: &str = "did:web:stranger";
 /// The credentials each participant holds now; a participant marked down fails to answer.
 #[derive(Default)]
 struct TestCredentials {
-    held: Mutex<HashMap<String, Vec<String>>>,
+    held: Mutex<HashMap<String, Vec<VerifiedCredential>>>,
     down: Mutex<bool>,
 }
 
 impl TestCredentials {
     fn issue(&self, participant: &str, types: &[&str]) {
-        let types = types.iter().map(|t| t.to_string()).collect();
+        let types = types
+            .iter()
+            .map(|t| VerifiedCredential::of_type(*t))
+            .collect();
         self.held
             .lock()
             .unwrap()
@@ -47,7 +50,7 @@ impl TestCredentials {
 
 #[async_trait::async_trait]
 impl PeerCredentialsTrait for TestCredentials {
-    async fn credentials(&self, participant_id: &str) -> Outcome<Vec<String>> {
+    async fn credentials(&self, participant_id: &str) -> Outcome<Vec<VerifiedCredential>> {
         if *self.down.lock().unwrap() {
             return Err(Errors::crazy("auth does not answer"));
         }

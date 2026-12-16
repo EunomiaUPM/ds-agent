@@ -6,7 +6,7 @@ use std::sync::Arc;
 use common::extensions::{checkpoint, ExtensionContext, ExtensionsConfig};
 use common::flow::{FlowCx, FlowTrait, PolicyStageTrait};
 use policy_api::checkpoint::{PolicyStage, PolicySubjectTrait};
-use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
+use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget, VerifiedCredential};
 use policy_api::odrl::OdrlReader;
 use policy_api::services::credentials::MockPeerCredentialsTrait;
 use policy_api::services::store::MockPolicyStoreTrait;
@@ -79,7 +79,7 @@ async fn stage() -> PolicyStage<AskFlow> {
     let mut source = MockPeerCredentialsTrait::new();
     source.expect_credentials().returning(|peer| {
         Ok(if peer == HOLDER {
-            vec![ISO.to_string()]
+            vec![VerifiedCredential::of_type(ISO)]
         } else {
             Vec::new()
         })

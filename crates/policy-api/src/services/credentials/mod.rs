@@ -24,9 +24,11 @@ pub use source::CredentialSource;
 
 use ymir_core::errors::Outcome;
 
+use crate::entities::VerifiedCredential;
+
 #[mockall::automock]
 #[async_trait::async_trait]
 pub trait PeerCredentialsTrait: Send + Sync {
-    /// The types of the credentials verified for `participant_id` that still hold; none is empty.
-    async fn credentials(&self, participant_id: &str) -> Outcome<Vec<String>>;
+    /// The credentials verified for `participant_id` that still hold; none is empty.
+    async fn credentials(&self, participant_id: &str) -> Outcome<Vec<VerifiedCredential>>;
 }

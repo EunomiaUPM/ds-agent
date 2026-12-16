@@ -6,7 +6,9 @@ use std::sync::Arc;
 use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use policy_api::compiled::{CompiledGovernance, PolicyCompiler};
 use policy_api::entities::Vocabulary;
-use policy_api::entities::{Capability, ContextPart, Decision, EvalContextBuilder, PeerContext};
+use policy_api::entities::{
+    Capability, ContextPart, Decision, EvalContextBuilder, PeerContext, VerifiedCredential,
+};
 use policy_api::extensions::PolicyExtensions;
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind, RightOperand, Vocab};
 use policy_api::services::decision::PolicyDecisionPointTrait;
@@ -48,7 +50,11 @@ impl Fixture {
 
     async fn decide(&self, governance: Arc<CompiledGovernance>, held: &[&str]) -> Decision {
         let mut cx = Self::peer();
-        cx.credentials(held.iter().map(|t| t.to_string()).collect());
+        cx.credentials(
+            held.iter()
+                .map(|t| VerifiedCredential::of_type(*t))
+                .collect(),
+        );
         self.decide_with(governance, cx).await
     }
 

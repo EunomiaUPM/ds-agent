@@ -20,9 +20,9 @@
 
 use crate::support::context::TestContext;
 use crate::support::extensions::TestExtensions;
-use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
+use axum::Router;
 use chrono::Utc;
 use common::dsp_common::odrl::{OdrlAgreement, OdrlPermission};
 use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
@@ -43,17 +43,17 @@ use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;
 use transfer_agent::entities::ids::{MessageId, TransferProcessId};
 use transfer_agent::entities::message_envelope::MessageEnvelope;
 use transfer_agent::entities::protocol::{
-    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolMessageType, TransferCorrelation,
+    ProtocolId, ProtocolMessageType, TransferCorrelation, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
 };
 use transfer_agent::entities::transfer_message::Direction;
 use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::protocols::dsp::facades::dataplane_facade::MockDataPlaneFacadeTrait;
 use transfer_agent::protocols::dsp::http::dsp::DspRouter;
 use transfer_agent::protocols::dsp::setup::DspContext;
-use transfer_agent::services::transfer_message::MockTransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::views::TransferMessageView;
-use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
+use transfer_agent::services::transfer_message::MockTransferMessageServiceTrait;
 use transfer_agent::services::transfer_process::views::TransferProcessView;
+use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
 use transfer_agent::setup::context::AppContext;
 use urn::Urn;
 use ymir_core::errors::Errors;
@@ -219,8 +219,7 @@ fn connector() -> ConnectorInstanceDto {
 pub(crate) fn bare_use() -> Vec<OdrlPermission> {
     vec![OdrlPermission {
         action: "use".into(),
-        constraint: None,
-        duty: None,
+        ..OdrlPermission::default()
     }]
 }
 

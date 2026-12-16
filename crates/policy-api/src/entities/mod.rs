@@ -30,7 +30,7 @@ pub mod vocabulary;
 
 pub use context::{
     AgreementContext, ContextPart, EvalContext, EvalContextBuilder, HeldCredentials, PeerContext,
-    RequestContext, UsageContext,
+    RequestContext, UsageContext, VerifiedCredential,
 };
 pub use decision::{Decision, Effect, Reason};
 pub use family::{Capability, PolicyFamily};
@@ -38,4 +38,4 @@ pub use phase::PolicyPhase;
 pub use target::PolicyTarget;
 pub use truth::Truth;
 pub use value::{Concept, PolicyValueTrait, Value, ValueKind, ValueKinds};
-pub use vocabulary::Vocabulary;
+pub use vocabulary::{Enforcement, TermKind, Vocabulary, VocabularyTerm};

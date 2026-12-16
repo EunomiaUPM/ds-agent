@@ -73,7 +73,7 @@ pub struct CredentialTypeOperand;
 #[left_operand("eunomia:credentialType", kind = Concept, needs = [Credentials])]
 impl LeftOperandTrait for CredentialTypeOperand {
     async fn value(&self, cx: &EvalContext) -> Outcome<Value> {
-        let held = cx.credentials()?.iter().cloned().map(Value::Concept);
+        let held = cx.credential_types()?.into_iter().map(Value::Concept);
         Ok(Value::List(held.collect()))
     }
 

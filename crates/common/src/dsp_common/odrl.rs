@@ -18,7 +18,7 @@
 //! ODRL offers, agreements, rules and constraints as they travel in DSP messages.
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 
@@ -185,32 +185,35 @@ pub struct OdrlAgreement {
 }
 
 impl OdrlAgreement {
-    /// An agreement as an agent stores it: parties, target and id as recorded, and the rules
-    /// read leniently from its ODRL content, which peers and seeders often store partially.
+    /// An agreement as an agent stores it: parties, target and id as recorded, and the rules of
+    /// its content. Unreadable permissions are none; an unreadable limit is an error.
     pub fn from_stored(
         id: Urn,
         target: Urn,
         assigner: String,
         assignee: String,
         content: &Value,
-    ) -> Self {
-        Self {
+    ) -> Outcome<Self> {
+        Ok(Self {
             id,
             target,
             assigner,
             assignee,
-            permission: Self::rules(content, "permission"),
-            obligation: Self::rules(content, "obligation"),
-            prohibition: Self::rules(content, "prohibition"),
+            permission: Self::rules(content, "permission").unwrap_or_default(),
+            obligation: Self::rules(content, "obligation")?,
+            prohibition: Self::rules(content, "prohibition")?,
             ..Self::default()
-        }
+        })
     }
 
-    /// A rule list from the content, when it is there and well formed.
-    fn rules<T: serde::de::DeserializeOwned>(content: &Value, key: &str) -> Option<T> {
-        content
-            .get(key)
-            .and_then(|v| serde_json::from_value(v.clone()).ok())
+    /// A rule list from the content, if it is there.
+    fn rules<T: serde::de::DeserializeOwned>(content: &Value, key: &str) -> Outcome<Option<T>> {
+        match content.get(key) {
+            None | Some(Value::Null) => Ok(None),
+            Some(rules) => serde_json::from_value(rules.clone())
+                .map(Some)
+                .map_err(|e| Errors::parse(format!("the {key} of an agreement: {e}"))),
+        }
     }
 }
 
@@ -241,7 +244,7 @@ pub enum OdrlProfile {
 }
 
 /// Permission rule: an action, its constraints and an optional duty.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct OdrlPermission {
     #[serde(rename = "action")]
     pub action: OdrlAction,
@@ -251,16 +254,22 @@ pub struct OdrlPermission {
     #[serde(rename = "duty")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duty: Option<OdrlDuty>,
+    /// Members of other vocabularies, kept as written so the policy compiler sees them.
+    #[serde(flatten)]
+    pub other: Map<String, Value>,
 }
 
 /// Duty rule: an action the assignee must perform, with optional constraints.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct OdrlDuty {
     #[serde(rename = "action")]
     pub action: OdrlAction,
     #[serde(rename = "constraint")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub constraint: Option<Vec<OdrlConstraint>>,
+    /// Members of other vocabularies, kept as written so the policy compiler sees them.
+    #[serde(flatten)]
+    pub other: Map<String, Value>,
 }
 
 /// Obligations and prohibitions share the duty shape.
@@ -325,6 +334,9 @@ pub struct OdrlAtomicConstraint {
     pub left_operand: OdrlLeftOperand,
     #[serde(rename = "operator")]
     pub operator: Operator,
+    /// Members of other vocabularies, kept as written so the policy compiler sees them.
+    #[serde(flatten)]
+    pub other: Map<String, Value>,
 }
 
 /// ODRL comparison operators.
@@ -365,7 +377,7 @@ pub enum OdrlRightOperand {
     Str(String),
     Number(serde_json::Number),
     Bool(bool),
-    Object(serde_json::Map<String, Value>),
+    Object(Map<String, Value>),
     Array(Vec<Value>),
 }
 
@@ -403,7 +415,7 @@ pub type OdrlLeftOperand = String;
 pub const ODRL_CONTEXT_URL: &str = "http://www.w3.org/ns/odrl.jsonld";
 
 /// Rules of a policy without its identity or target, as stored in templates and offers.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 pub struct OdrlPolicyInfo {
     #[serde(rename = "profile")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -420,6 +432,9 @@ pub struct OdrlPolicyInfo {
     #[serde(rename = "description")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Members of other vocabularies, kept as written so the policy compiler sees them.
+    #[serde(flatten)]
+    pub other: Map<String, Value>,
 }
 
 /// An offer's rules travel as an ODRL `Offer` in the W3C context; they are stored without it.

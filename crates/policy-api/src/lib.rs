@@ -34,7 +34,7 @@ pub mod services;
 pub mod setup;
 
 /// The tags of the policy points.
-pub use extensions_macros::{action, left_operand, operator};
+pub use extensions_macros::{action, constraint_form, left_operand, operator};
 
 /// What the tags expand to; not for direct use.
 #[doc(hidden)]

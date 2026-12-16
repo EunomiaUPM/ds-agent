@@ -17,15 +17,17 @@
 
 //! IRIs of the terms the subset reads, and keys of the core pieces.
 
-use common::eunomia::EUNOMIA_NS;
+use crate::extensions::LinkedNamespaces;
 
-/// ODRL and eunomia terms; keys are compact (`odrl:lt`), documents carry full IRIs.
+/// ODRL and profile terms; keys are compact (`odrl:lt`), documents carry either form.
 pub struct Vocab;
 
 impl Vocab {
     pub const ODRL: &'static str = "http://www.w3.org/ns/odrl/2/";
     /// \`rdf:value\`, which names the action of a refined action.
     pub const RDF_VALUE: &'static str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#value";
+    /// Where the names no context defines are read to; their key is the name as written.
+    pub const UNDEFINED: &'static str = "urn:undefined:";
 
     pub const USE: &'static str = "odrl:use";
     pub const READ: &'static str = "odrl:read";
@@ -36,26 +38,33 @@ impl Vocab {
     pub const HTTP_METHOD: &'static str = "eunomia:httpMethod";
     pub const AGREEMENT_ACTIVE: &'static str = "eunomia:agreementActive";
 
-    /// `odrl:lt` for ODRL and `eunomia:x` for eunomia; any other IRI stays whole.
+    /// `odrl:lt` for ODRL and `eunomia:x` or `eth:x` for the linked profiles; any other IRI
+    /// stays whole.
     pub fn key(iri: &str) -> String {
         if let Some(local) = iri.strip_prefix(Self::ODRL) {
-            format!("odrl:{local}")
-        } else if let Some(local) = iri.strip_prefix(EUNOMIA_NS) {
-            format!("eunomia:{local}")
-        } else {
-            iri.to_string()
+            return format!("odrl:{local}");
         }
+        if let Some(name) = iri.strip_prefix(Self::UNDEFINED) {
+            return name.to_string();
+        }
+        LinkedNamespaces::all()
+            .iter()
+            .find_map(|(prefix, ns)| Some(format!("{prefix}:{}", iri.strip_prefix(ns.as_str())?)))
+            .unwrap_or_else(|| iri.to_string())
     }
 
     /// The full IRI of a key.
     pub fn iri(key: &str) -> String {
-        if let Some(local) = key.strip_prefix("odrl:") {
-            format!("{}{local}", Self::ODRL)
-        } else if let Some(local) = key.strip_prefix("eunomia:") {
-            format!("{EUNOMIA_NS}{local}")
-        } else {
-            key.to_string()
+        let Some((prefix, local)) = key.split_once(':') else {
+            return key.to_string();
+        };
+        if prefix == "odrl" {
+            return format!("{}{local}", Self::ODRL);
         }
+        LinkedNamespaces::all()
+            .iter()
+            .find(|(p, _)| p == prefix)
+            .map_or_else(|| key.to_string(), |(_, ns)| format!("{ns}{local}"))
     }
 
     /// The full IRI of an ODRL term.

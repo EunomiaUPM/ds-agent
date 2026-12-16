@@ -3,6 +3,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod commitments;
 mod compiler;
 mod families;
 mod odrl_round_trip;

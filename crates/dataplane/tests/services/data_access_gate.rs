@@ -10,7 +10,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use dataplane::proxy::{
     Admission, DataAccessGate, GatedAgreement, MockTransferAgreementsTrait, UsageCounter,
 };
-use policy_api::entities::{AgreementContext, HeldCredentials, RequestContext};
+use policy_api::entities::{AgreementContext, HeldCredentials, RequestContext, VerifiedCredential};
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy};
 use urn::Urn;
 use ymir_core::errors::Errors;
@@ -224,8 +224,13 @@ async fn a_credential_of_the_agreement_is_asked_at_each_access() {
         )]
     };
     for (held, served) in [
-        (Some(HeldCredentials::Types(vec!["Iso27001".into()])), true),
-        (Some(HeldCredentials::Types(Vec::new())), false),
+        (
+            Some(HeldCredentials::Verified(vec![
+                VerifiedCredential::of_type("Iso27001"),
+            ])),
+            true,
+        ),
+        (Some(HeldCredentials::Verified(Vec::new())), false),
         (Some(HeldCredentials::Unknown), false),
         (None, false),
     ] {

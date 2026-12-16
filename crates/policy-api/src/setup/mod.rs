@@ -89,7 +89,7 @@ impl FrozenExtensions {
             .iter()
             .filter(|e| e.meta.modality == Modality::Grpc)
             .map(|e| e.meta.key.clone());
-        let vocabulary = Vocabulary::core().with_left_operands(remote_keys);
+        let vocabulary = policy.vocabulary().with_left_operands(remote_keys);
         Self::coverage(&mut freezer, &vocabulary, &policy);
         let vocabulary: Arc<dyn VocabularySourceTrait> = Arc::new(CoreVocabulary::new(vocabulary));
         let more = more(&mut freezer);
@@ -112,6 +112,11 @@ impl FrozenExtensions {
         self.knowing(ContextPart::Credentials)
     }
 
+    /// Like `with_credentials`, from a source that also reports what each credential says.
+    pub fn with_claims(self, source: Arc<dyn PeerCredentialsTrait>) -> Self {
+        self.with_credentials(source).knowing(ContextPart::Claims)
+    }
+
     /// Policies may read `part`: this connector fills it, such as credentials from a source.
     pub fn knowing(mut self, part: ContextPart) -> Self {
         self.compiler = Arc::new((*self.compiler).clone().knowing(part));
@@ -127,14 +132,17 @@ impl FrozenExtensions {
     }
 
     /// Terms the vocabulary admits and nothing evaluates: a notice each, so the viewer shows them.
+    /// Declarative ones are meant not to be evaluated.
     fn coverage(freezer: &mut Freezer, vocabulary: &Vocabulary, policy: &PolicyExtensions) {
         let actions = vocabulary
             .actions()
-            .filter(|key| policy.actions.get(key).is_none())
+            .filter(|key| !vocabulary.is_declarative(key) && policy.actions.get(key).is_none())
             .map(|key| ("policy.action", key));
         let operands = vocabulary
             .left_operands()
-            .filter(|key| policy.left_operands.get(key).is_none())
+            .filter(|key| {
+                !vocabulary.is_declarative(key) && policy.left_operands.get(key).is_none()
+            })
             .map(|key| ("policy.left_operand", key));
         for (point, key) in actions.chain(operands) {
             freezer.finding(Finding::notice(

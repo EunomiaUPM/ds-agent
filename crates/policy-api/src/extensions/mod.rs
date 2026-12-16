@@ -15,15 +15,21 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The three policy points: operators, left operands and actions. Each piece registers itself
-//! with its tag; the boot freezes the three tables once.
+//! The policy points: operators, left operands, actions, constraint forms and vocabularies. Each
+//! piece registers itself with its tag; the boot freezes the tables once.
 
 pub mod action;
+pub mod constraint_form;
 pub mod left_operand;
 pub mod operator;
 pub mod tables;
+pub mod vocabulary;
 
 pub use action::{ActionDecl, ActionTrait, ACTIONS};
+pub use constraint_form::{
+    ConstraintFormDecl, ConstraintFormTrait, FormConstraint, WrittenConstraint, CONSTRAINT_FORMS,
+};
 pub use left_operand::{LeftOperandDecl, LeftOperandTrait, LEFT_OPERANDS};
 pub use operator::{OperatorDecl, OperatorTrait, OPERATORS};
 pub use tables::PolicyExtensions;
+pub use vocabulary::{LinkedNamespaces, VocabularyDecl, VOCABULARIES};

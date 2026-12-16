@@ -44,6 +44,12 @@ impl OdrlPolicy {
         self.prohibitions.push(OdrlRule::with(action, constraints));
         self
     }
+
+    /// Adds an obligation of `action` under `constraints`.
+    pub fn oblige(mut self, action: &str, constraints: Vec<OdrlConstraint>) -> Self {
+        self.obligations.push(OdrlRule::with(action, constraints));
+        self
+    }
 }
 
 impl OdrlRule {

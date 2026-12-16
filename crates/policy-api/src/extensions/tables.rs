@@ -15,19 +15,25 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The three frozen policy tables, and the checks that cross them.
+//! The frozen policy tables, and the checks that cross them.
 
 use common::extensions::{DeclTrait, Finding, FindingCode, Freezer, Table};
 
+use crate::entities::Vocabulary;
 use crate::extensions::action::{ActionTrait, ACTIONS};
+use crate::extensions::constraint_form::{ConstraintFormTrait, CONSTRAINT_FORMS};
 use crate::extensions::left_operand::{LeftOperandTrait, LEFT_OPERANDS};
 use crate::extensions::operator::{OperatorTrait, OPERATORS};
+use crate::extensions::vocabulary::VOCABULARIES;
 
-/// Operators, left operands and actions of the process; read-only after the boot.
+/// The policy pieces of the process; read-only after the boot.
 pub struct PolicyExtensions {
     pub operators: Table<dyn OperatorTrait>,
     pub left_operands: Table<dyn LeftOperandTrait>,
     pub actions: Table<dyn ActionTrait>,
+    pub constraint_forms: Table<dyn ConstraintFormTrait>,
+    /// The core profile and those of the packages.
+    pub vocabularies: Table<Vocabulary>,
 }
 
 impl PolicyExtensions {
@@ -45,6 +51,8 @@ impl PolicyExtensions {
             operators: freezer.table("policy.operator", OPERATORS.iter()),
             left_operands: freezer.table_with("policy.left_operand", LEFT_OPERANDS.iter(), remote),
             actions: freezer.table("policy.action", ACTIONS.iter()),
+            constraint_forms: freezer.table("policy.constraint_form", CONSTRAINT_FORMS.iter()),
+            vocabularies: freezer.table("policy.vocabulary", VOCABULARIES.iter()),
         };
         for entry in frozen.actions.iter() {
             if let Some(parent) = entry.piece.included_in() {
@@ -58,7 +66,39 @@ impl PolicyExtensions {
                 }
             }
         }
+        for (prefix, owner) in frozen.clashing_prefixes() {
+            freezer.finding(Finding::error(
+                FindingCode::DuplicateKey,
+                "policy.vocabulary",
+                &owner,
+                format!("the prefix {prefix} already names another namespace"),
+            ));
+        }
         frozen
+    }
+
+    /// Prefixes two profiles give to different namespaces: their keys would be confused.
+    fn clashing_prefixes(&self) -> Vec<(String, String)> {
+        let mut seen: Vec<(&String, &String)> = Vec::new();
+        let mut clashing = Vec::new();
+        for entry in self.vocabularies.iter() {
+            for (prefix, namespace) in entry.piece.namespaces() {
+                if seen.iter().any(|(p, n)| *p == prefix && *n != namespace) {
+                    clashing.push((prefix.clone(), entry.meta.key.clone()));
+                }
+                seen.push((prefix, namespace));
+            }
+        }
+        clashing
+    }
+
+    /// The vocabulary of the image: the core terms and those of every package.
+    pub fn vocabulary(&self) -> Vocabulary {
+        let core = Vocabulary::core();
+        self.vocabularies
+            .iter()
+            .filter(|entry| entry.piece.version() != core.version())
+            .fold(core.clone(), |all, entry| all.with(&entry.piece))
     }
 
     /// Whether a rule over `granted` covers the action `asked`: the same or included in it.

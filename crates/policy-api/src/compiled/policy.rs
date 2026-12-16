@@ -18,9 +18,13 @@
 //! The compiled policy (the IR an engine evaluates). Its fields are private to this crate, so
 //! a policy that was not compiled cannot reach an engine.
 
+use std::fmt::{self, Debug, Display, Formatter};
+use std::sync::Arc;
+
 use chrono::{DateTime, Utc};
 
 use crate::entities::Value;
+use crate::extensions::LeftOperandTrait;
 use crate::odrl::vocab::Vocab;
 use crate::odrl::{ConflictStrategy, PolicyKind};
 
@@ -31,7 +35,21 @@ pub struct CompiledPolicy {
     pub(crate) conflict: ConflictStrategy,
     pub(crate) permissions: Vec<CompiledRule>,
     pub(crate) prohibitions: Vec<CompiledRule>,
+    pub(crate) commitments: Vec<Commitment>,
     pub(crate) per_access: bool,
+}
+
+/// A rule nothing checks: published and signed, and told with every decision.
+#[derive(Debug, Clone)]
+pub struct Commitment {
+    pub(crate) kind: CommitmentKind,
+    pub(crate) rule: CompiledRule,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommitmentKind {
+    Obligation,
+    Prohibition,
 }
 
 /// A rule over an action key, holding when its constraint does.
@@ -48,10 +66,76 @@ pub enum CompiledConstraint {
         left_operand: String,
         operator: String,
         right_operand: Value,
+        /// What measures the left operand; none in a commitment, which nothing measures.
+        measure: Option<OperandPiece>,
     },
     And(Vec<CompiledConstraint>),
     Or(Vec<CompiledConstraint>),
     Xone(Vec<CompiledConstraint>),
+}
+
+/// The piece that measures a left operand, from the table or bound by a constraint form.
+#[derive(Clone)]
+pub struct OperandPiece(pub(crate) Arc<dyn LeftOperandTrait>);
+
+impl OperandPiece {
+    pub fn piece(&self) -> &dyn LeftOperandTrait {
+        self.0.as_ref()
+    }
+}
+
+impl Debug for OperandPiece {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}", self.0.kind())
+    }
+}
+
+impl Commitment {
+    pub fn kind(&self) -> CommitmentKind {
+        self.kind
+    }
+
+    pub fn rule(&self) -> &CompiledRule {
+        &self.rule
+    }
+}
+
+impl Display for Commitment {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let what = match self.kind {
+            CommitmentKind::Obligation => "obligation",
+            CommitmentKind::Prohibition => "prohibition",
+        };
+        write!(f, "{what} {}", self.rule.action)?;
+        match &self.rule.constraint {
+            CompiledConstraint::And(items) if items.is_empty() => Ok(()),
+            constraint => write!(f, ": {constraint}"),
+        }
+    }
+}
+
+impl Display for CompiledConstraint {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let (items, joint) = match self {
+            Self::Atomic {
+                left_operand,
+                operator,
+                right_operand,
+                ..
+            } => {
+                let right = match right_operand {
+                    Value::Concept(iri) => Vocab::key(iri),
+                    other => other.to_string(),
+                };
+                return write!(f, "{left_operand} {operator} {right}");
+            }
+            Self::And(items) => (items, " and "),
+            Self::Or(items) => (items, " or "),
+            Self::Xone(items) => (items, " xor "),
+        };
+        let items: Vec<String> = items.iter().map(Self::to_string).collect();
+        f.write_str(&items.join(joint))
+    }
 }
 
 impl CompiledPolicy {
@@ -73,6 +157,11 @@ impl CompiledPolicy {
 
     pub fn prohibitions(&self) -> &[CompiledRule] {
         &self.prohibitions
+    }
+
+    /// What it asks that nothing checks.
+    pub fn commitments(&self) -> &[Commitment] {
+        &self.commitments
     }
 
     /// Whether part of it can only be decided at each data access (a count, the method, a ban
@@ -120,6 +209,20 @@ impl CompiledConstraint {
         }
     }
 
+    /// The pieces that measure them.
+    pub(crate) fn pieces<'a>(&'a self, out: &mut Vec<(&'a str, &'a dyn LeftOperandTrait)>) {
+        match self {
+            Self::Atomic {
+                left_operand,
+                measure,
+                ..
+            } => out.extend(measure.as_ref().map(|m| (left_operand.as_str(), m.piece()))),
+            Self::And(items) | Self::Or(items) | Self::Xone(items) => {
+                items.iter().for_each(|c| c.pieces(out))
+            }
+        }
+    }
+
     /// The most uses this constraint allows, if it bounds them: the tightest of an `and`, the
     /// widest of alternatives that are all bounded.
     fn count_limit(&self) -> Option<u64> {
@@ -128,6 +231,7 @@ impl CompiledConstraint {
                 left_operand,
                 operator,
                 right_operand: Value::Number(n),
+                ..
             } if left_operand == Vocab::COUNT && *n >= 0.0 => {
                 let n = n.floor() as u64;
                 match operator.as_str() {
@@ -157,6 +261,7 @@ impl CompiledConstraint {
                 left_operand,
                 operator,
                 right_operand,
+                ..
             } if matches!(operator.as_str(), "odrl:lt" | "odrl:lteq") => {
                 match (left_operand.as_str(), right_operand) {
                     (Vocab::DATE_TIME, Value::DateTime(at)) => Some(*at),

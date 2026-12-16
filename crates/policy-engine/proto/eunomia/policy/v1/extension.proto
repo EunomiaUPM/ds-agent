@@ -32,6 +32,7 @@ enum ContextPart {
   USAGE = 7;
   CREDENTIALS = 8;
   DATASPACE = 9;
+  CLAIMS = 10;
 }
 
 message DescribeRequest {}

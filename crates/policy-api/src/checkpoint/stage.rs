@@ -242,6 +242,7 @@ where
             values = ?decision.values,
             pending = ?decision.pending,
             unknown = ?decision.unknown,
+            commitments = ?decision.commitments,
             "policy decision"
         );
         if decision.is_permit() {

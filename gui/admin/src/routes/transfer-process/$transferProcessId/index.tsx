@@ -3,7 +3,10 @@ import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { useGetTransferMessagesByProcessId } from "shared/src/data/orval/transfers/transfers";
-import { useGetAgreementByIdS } from "shared/src/data/orval/negotiations/negotiations";
+import {
+  useGetAgreementByIdS,
+  useGetAgreementCompiledGroup,
+} from "shared/src/data/orval/negotiations/negotiations";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@eunomia/ui";
 import { TransferProcessActions } from "shared/src/components/actions/TransferProcessActions";
 import { PageLayout } from "@eunomia/ui";
@@ -60,12 +63,19 @@ function TransferProcessPage() {
   const { data: agreementData } = useGetAgreementByIdS(agreementId, {
     query: { enabled: !!agreementId },
   });
+  const { data: compiledGroupData, refetch: refetchCompiledGroup } = useGetAgreementCompiledGroup(
+    agreementId,
+    {
+      query: { enabled: !!agreementId, retry: false },
+    },
+  );
 
   const messages = useMemo(
     () => (messagesData?.status === 200 ? messagesData.data.items : []),
     [messagesData],
   );
   const agreement = agreementData?.status === 200 ? agreementData.data : undefined;
+  const compiledGroup = compiledGroupData?.status === 200 ? compiledGroupData.data : undefined;
   const visited = useMemo(
     () =>
       messagesData
@@ -208,9 +218,14 @@ function TransferProcessPage() {
             logs={logs}
             events={events}
             tpState={tp.state}
+            agreementId={agreementId || undefined}
+            compiledGroup={compiledGroup}
             isLoading={isDataplaneLoading}
             isRefreshing={isFetching}
-            onRefresh={refresh}
+            onRefresh={() => {
+              refresh();
+              if (agreementId) void refetchCompiledGroup();
+            }}
           />
         </TabsContent>
 

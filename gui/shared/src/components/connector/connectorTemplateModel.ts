@@ -42,6 +42,7 @@ export interface LooseInteraction {
   mode?: Mode;
   lifetime?: "INFINITE" | "FINITE";
   maxRetries?: number | null;
+  policyCacheTtlSecs?: number | null;
   dataAccess?: StepSpec;
   subscribe?: StepSpec;
   unsubscribe?: StepSpec | null;
@@ -421,6 +422,22 @@ export const ConnectorTemplateModel = {
       (!Number.isInteger(i.maxRetries) || i.maxRetries < 0 || i.maxRetries > 20)
     ) {
       error("retries", "Max retries must be a whole number between 0 and 20.");
+    }
+    if (
+      i.policyCacheTtlSecs != null &&
+      (!Number.isInteger(i.policyCacheTtlSecs) ||
+        i.policyCacheTtlSecs < 0 ||
+        i.policyCacheTtlSecs > 3600)
+    ) {
+      error(
+        "policy-cache-ttl",
+        "Policy cache TTL must be a whole number between 0 and 3600 seconds.",
+        {
+          label: "Use default",
+          apply: (b) =>
+            ConnectorTemplateModel.withInteraction(b, { policyCacheTtlSecs: undefined }),
+        },
+      );
     }
 
     const secretContent = (v: unknown) =>

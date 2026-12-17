@@ -39,6 +39,7 @@ type AgentLive = {
   class_id: string;
   legal_person: LegalPerson | null;
   proxy_max_retries: number;
+  policy_cache_ttl_secs?: number;
 };
 
 /** What `GET /keystore/live` answers: the values in use and, once saved, their version. */
@@ -196,15 +197,36 @@ export const RuntimeSettings = () => {
         title="Dataplane"
         text="Defaults of the transfers this agent serves."
       >
-        <Field label="Proxy retries" hint="For streams; a connector can set its own.">
-          <Input
-            type="number"
-            min={0}
-            value={draft.proxy_max_retries}
-            onChange={(e) => set("proxy_max_retries", Math.max(0, Number(e.target.value) || 0))}
-            className="max-w-32"
-          />
-        </Field>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Proxy retries" hint="For streams; a connector can set its own.">
+            <Input
+              type="number"
+              min={0}
+              value={draft.proxy_max_retries}
+              onChange={(e) => set("proxy_max_retries", Math.max(0, Number(e.target.value) || 0))}
+              className="max-w-32"
+            />
+          </Field>
+          <Field
+            label="Policy L1 cache TTL (s)"
+            hint="How long the PEP reuses a non-stateful group load (0 = live; connectors can override it)."
+          >
+            <Input
+              type="number"
+              min={0}
+              max={3600}
+              value={draft.policy_cache_ttl_secs ?? 10}
+              onChange={(e) => {
+                const parsed = e.target.value === "" ? 0 : Number(e.target.value);
+                const clamped = Number.isFinite(parsed)
+                  ? Math.min(3600, Math.max(0, Math.trunc(parsed)))
+                  : 10;
+                set("policy_cache_ttl_secs", clamped);
+              }}
+              className="max-w-32 font-mono"
+            />
+          </Field>
+        </div>
       </Section>
     </div>
   );

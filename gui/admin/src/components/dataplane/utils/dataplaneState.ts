@@ -41,6 +41,7 @@ export interface ParsedAdapterConfig {
 export interface FlowControlSummary {
   lifetime?: string;
   maxRetries?: number;
+  policyCacheTtlSecs?: number;
   authType?: string;
   authDetails?: Record<string, unknown>;
   hasSubscription: boolean;
@@ -274,6 +275,8 @@ export function extractFlowControlSummary(flowControl: unknown): FlowControlSumm
   const lifetime = typeof policy?.lifetime === "string" ? policy.lifetime : undefined;
   const rawRetries = policy?.max_retries ?? policy?.maxRetries;
   const maxRetries = typeof rawRetries === "number" ? rawRetries : undefined;
+  const rawPolicyTtl = policy?.policy_cache_ttl_secs ?? policy?.policyCacheTtlSecs;
+  const policyCacheTtlSecs = typeof rawPolicyTtl === "number" ? rawPolicyTtl : undefined;
 
   const authRec = asRecord(rec.auth);
   const authType = typeof authRec?.type === "string" ? authRec.type : undefined;
@@ -283,6 +286,7 @@ export function extractFlowControlSummary(flowControl: unknown): FlowControlSumm
   return {
     lifetime,
     maxRetries,
+    policyCacheTtlSecs,
     authType,
     authDetails: authRec ?? undefined,
     hasSubscription: isNonEmptyValue(rec.subscription),

@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import {
   getGetAgreementByIdSQueryOptions,
   useGetAgreementByIdS,
+  useGetAgreementCompiledGroup,
 } from "shared/src/data/orval/negotiations/negotiations";
 import { useGetTransferProcesses } from "shared/src/data/orval/transfers/transfers";
 import { TransferProcessDto } from "shared/src/data/orval/model";
@@ -18,6 +19,7 @@ import { ParticipantLabel } from "@eunomia/ui";
 import { DatasetLabel } from "shared/src/components/identity/DatasetLabel";
 import { Identifier } from "@eunomia/ui";
 import { OdrlRulesView } from "shared/src/components/policy/OdrlRulesView";
+import { CompiledPolicyGroupSection } from "shared/src/components/policy/CompiledPolicyGroupSection";
 import { JsonViewer } from "@eunomia/ui";
 import { AgreementActions } from "shared/src/components/actions/AgreementActions";
 import { useParticipantDirectory } from "shared/src/data/useParticipantDirectory";
@@ -35,6 +37,11 @@ function RouteComponent() {
   const { isSelf } = useParticipantDirectory();
   const { data: response } = useGetAgreementByIdS(agreementId);
   const agreement = response?.status === 200 ? response.data : undefined;
+  const { data: compiledGroupResponse } = useGetAgreementCompiledGroup(agreementId, {
+    query: { enabled: !!agreement, retry: false },
+  });
+  const compiledGroup =
+    compiledGroupResponse?.status === 200 ? compiledGroupResponse.data : undefined;
   const { data: transfersResponse } = useGetTransferProcesses(
     { agreement_id: agreementId, limit: 50, sort: "created_at_desc" },
     { query: { enabled: !!agreement } },
@@ -100,6 +107,8 @@ function RouteComponent() {
           ]}
         />
       </PageSection>
+
+      <CompiledPolicyGroupSection group={compiledGroup} />
 
       <PageSection title="Policy">
         <OdrlRulesView policy={agreement.agreementContent} />

@@ -102,12 +102,22 @@ const SERVICE_REGISTRY: Record<string, ServiceMeta> = {
   },
   cache: {
     title: "Cache & State",
-    description: "In-memory Redis session storage, state caching, and message queues",
+    description:
+      "Optional L2 acceleration cache (Redis or Noop opt-out); PostgreSQL remains the source of truth",
     icon: Database,
     accentColor: "text-indigo-500 bg-indigo-500/10 border-indigo-500/20",
     tag: "Cache",
   },
 };
+
+/** Detects the configured L2 cache backend (`redis`, `noop`, etc.) from a `cache` config object. */
+function detectCacheBackend(data: unknown): string | undefined {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
+  const rec = data as Record<string, unknown>;
+  const raw = rec.cache_type ?? rec.cacheType ?? rec.type;
+  if (typeof raw === "string" && raw.trim()) return raw.trim().toLowerCase();
+  return undefined;
+}
 
 function getServiceMeta(key: string): ServiceMeta {
   if (SERVICE_REGISTRY[key]) {
@@ -619,6 +629,22 @@ function ServiceConfigCard({
               >
                 {entries.length} {entries.length === 1 ? "property" : "properties"}
               </Badge>
+              {serviceKey === "cache" && (
+                <>
+                  <Badge variant="success" size="xs">
+                    Primary: PostgreSQL
+                  </Badge>
+                  <Badge
+                    variant={detectCacheBackend(data) === "noop" ? "secondary" : "info"}
+                    size="xs"
+                    className="font-mono"
+                  >
+                    {detectCacheBackend(data) === "noop"
+                      ? "L2 Cache: Noop (Redis opt-out)"
+                      : `L2 Cache: ${(detectCacheBackend(data) ?? "redis").toUpperCase()}`}
+                  </Badge>
+                </>
+              )}
             </div>
             <p className="text-xs text-muted-foreground mt-1 line-clamp-1 max-w-xl">
               {meta.description}

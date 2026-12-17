@@ -42,11 +42,23 @@ pub struct AgentLive {
     pub legal_person: Option<LegalPersonInfo>,
     /// Default retries of the dataplane proxy (`transfer.proxy_max_retries`).
     pub proxy_max_retries: u32,
+    /// Default L1 policy cache TTL in seconds for the dataplane PEP (`transfer.policy_cache_ttl_secs`).
+    #[serde(default = "AgentLive::default_policy_cache_ttl_secs")]
+    pub policy_cache_ttl_secs: u64,
 }
 
 static LIVE: OnceLock<ArcSwap<AgentLive>> = OnceLock::new();
 
 impl AgentLive {
+    /// Fallback L1 PEP cache TTL when deserializing pre-existing saved live configs.
+    pub const DEFAULT_POLICY_CACHE_TTL_SECS: u64 = 10;
+    /// Upper bound for `policy_cache_ttl_secs` (`3600` seconds = 1 hour).
+    pub const MAX_POLICY_CACHE_TTL_SECS: u64 = 3_600;
+
+    const fn default_policy_cache_ttl_secs() -> u64 {
+        Self::DEFAULT_POLICY_CACHE_TTL_SECS
+    }
+
     /// The values of the config file.
     pub fn from_config(config: &ApplicationConfig) -> Outcome<Self> {
         let ssi = config.ssi_auth()?;
@@ -58,6 +70,10 @@ impl AgentLive {
                 .transfer()
                 .map(|t| t.proxy_max_retries())
                 .unwrap_or(0),
+            policy_cache_ttl_secs: config
+                .transfer()
+                .map(|t| t.policy_cache_ttl_secs())
+                .unwrap_or(Self::DEFAULT_POLICY_CACHE_TTL_SECS),
         })
     }
 
@@ -65,6 +81,9 @@ impl AgentLive {
         let bad = |why: &str| Err(Errors::format(BadFormat::Received, why.to_string()));
         if self.class_id.trim().is_empty() {
             return bad("class_id cannot be empty");
+        }
+        if self.policy_cache_ttl_secs > Self::MAX_POLICY_CACHE_TTL_SECS {
+            return bad("policy_cache_ttl_secs cannot exceed 3600");
         }
         if let Some(lp) = &self.legal_person {
             if lp.name.trim().is_empty() {

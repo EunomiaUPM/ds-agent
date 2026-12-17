@@ -40,8 +40,8 @@ use tower::ServiceExt;
 use ymir_config::live::Live;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
-use ymir_oauth::OauthHttpMiddleware;
 use ymir_oauth::token_validator::{MockOauthTokenValidatorTrait, OauthTokenValidatorTrait};
+use ymir_oauth::OauthHttpMiddleware;
 
 #[derive(Default)]
 pub(crate) struct MemoryParameterStore {
@@ -152,6 +152,7 @@ fn sample_live(class_id: &str, retries: u32) -> AgentLive {
         class_id: class_id.to_string(),
         legal_person: None,
         proxy_max_retries: retries,
+        policy_cache_ttl_secs: 10,
     }
 }
 

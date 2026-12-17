@@ -14507,6 +14507,49 @@
         ]
       }
     },
+    "/api/v1/negotiation-agent/agreements/{id}/compiled-group": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/UrnPathId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Agreements"
+        ],
+        "operationId": "getAgreementCompiledGroupById",
+        "summary": "Get the persisted compiled policy group and live runtime state of an agreement",
+        "responses": {
+          "200": {
+            "description": "Compiled policy group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompiledPolicyGroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/negotiation-agent/agreements/{id}/published": {
       "parameters": [
         {
@@ -19032,6 +19075,201 @@
           }
         }
       },
+      "CompiledPolicyGroupDto": {
+        "type": "object",
+        "description": "Persisted compiled policy group header, live dataplane runtime state, and ordered plans.",
+        "required": [
+          "groupId",
+          "family",
+          "status",
+          "runtimeState",
+          "version",
+          "updatedAt",
+          "policies"
+        ],
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "description": "Canonical group identifier (`agreement:{urn}`)."
+          },
+          "family": {
+            "type": "string",
+            "enum": [
+              "governance",
+              "contract"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "FULFILLED",
+              "EXPIRED",
+              "REVOKED",
+              "TERMINATED"
+            ]
+          },
+          "assigner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "validFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "runtimeState": {
+            "type": "object",
+            "description": "Mutable stateful policy counters stored in PostgreSQL (e.g. `uses`, `usage_limit`).",
+            "additionalProperties": true
+          },
+          "version": {
+            "type": "integer",
+            "description": "Optimistic concurrency / mutation counter incremented on each state update."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "policies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompiledPolicyItemDto"
+            }
+          }
+        }
+      },
+      "CompiledPolicyItemDto": {
+        "type": "object",
+        "required": [
+          "seq",
+          "sourceId",
+          "engine",
+          "plan"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/CompiledPolicyPlanDto"
+          }
+        }
+      },
+      "CompiledPolicyPlanDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "engine",
+          "kind",
+          "conflict",
+          "permissions",
+          "prohibitions",
+          "commitments",
+          "perAccess",
+          "requiredParts",
+          "stateKeys"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "conflict": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "prohibitions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "commitments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyCommitmentDto"
+            }
+          },
+          "perAccess": {
+            "type": "boolean"
+          },
+          "requiredParts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stateKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "usageLimit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "fixedValidUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "customPayload": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          }
+        }
+      },
       "ConnectorInstanceDto": {
         "description": "Instance metadata, flattened, plus its resolved configuration.",
         "allOf": [
@@ -22987,6 +23225,13 @@
             "type": "integer",
             "minimum": 0,
             "description": "Default retries of the dataplane proxy"
+          },
+          "policy_cache_ttl_secs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3600,
+            "default": 10,
+            "description": "Default L1 policy cache TTL in seconds for the dataplane PEP"
           }
         }
       },
@@ -25834,6 +26079,26 @@
           "POLICY_OPERAND_UNAVAILABLE": "A term this connector cannot know yet, such as eunomia:credentialType before auth reports verified credentials, or eunomia:dataspace."
         }
       },
+      "PolicyCommitmentDto": {
+        "type": "object",
+        "required": [
+          "kind",
+          "rule"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "obligation",
+              "prohibition"
+            ]
+          },
+          "rule": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
       "PolicyCompositionPreviewDto": {
         "type": "object",
         "additionalProperties": false,
@@ -26543,6 +26808,15 @@
             "maximum": 20,
             "description": "Consecutive transient egress failures tolerated before terminating the transfer."
           },
+          "policyCacheTtlSecs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3600,
+            "description": "Optional override in seconds for the dataplane PEP L1 policy cache TTL (`0` disables L1 caching)."
+          },
           "dataAccess": {
             "$ref": "#/components/schemas/ProtocolSpec"
           }
@@ -26571,6 +26845,15 @@
             "minimum": 0,
             "maximum": 20,
             "description": "Consecutive transient egress failures tolerated before terminating the transfer."
+          },
+          "policyCacheTtlSecs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3600,
+            "description": "Optional override in seconds for the dataplane PEP L1 policy cache TTL (`0` disables L1 caching)."
           },
           "subscribe": {
             "$ref": "#/components/schemas/ProtocolSpec"

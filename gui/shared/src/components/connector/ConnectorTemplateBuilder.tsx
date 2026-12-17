@@ -1040,6 +1040,31 @@ export function ConnectorTemplateBuilder({
               }
             />
           </Field>
+          <Field
+            label="Policy cache TTL (s)"
+            hint={
+              interaction.policyCacheTtlSecs === 0
+                ? "0s: live evaluation on every hop (L1 disabled)."
+                : "0 = live; empty = agent default (10s)."
+            }
+          >
+            <Input
+              type="number"
+              min={0}
+              max={3600}
+              aria-label="Policy cache TTL (s)"
+              className="h-8 w-28 font-mono text-xs"
+              value={interaction.policyCacheTtlSecs ?? ""}
+              placeholder="10"
+              onChange={(e) =>
+                onChange(
+                  Model.withInteraction(value, {
+                    policyCacheTtlSecs: e.target.value === "" ? undefined : Number(e.target.value),
+                  }),
+                )
+              }
+            />
+          </Field>
         </div>
       </Section>
 

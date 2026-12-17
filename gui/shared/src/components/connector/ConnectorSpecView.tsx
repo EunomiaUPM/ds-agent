@@ -284,6 +284,7 @@ export function ConnectorSpecView({
     mode?: string;
     lifetime?: string;
     maxRetries?: number | null;
+    policyCacheTtlSecs?: number | null;
     dataAccess?: AnyProtocolSpec;
     subscribe?: AnyProtocolSpec;
     unsubscribe?: AnyProtocolSpec | null;
@@ -309,7 +310,7 @@ export function ConnectorSpecView({
       <ConnectorDataPath interaction={interaction} authentication={authentication} />
       <PageSection title="Interaction & delivery policy">
         <FieldGrid
-          columns={3}
+          columns={4}
           fields={[
             {
               label: "Mode",
@@ -330,6 +331,18 @@ export function ConnectorSpecView({
                   {rawInteraction.maxRetries != null
                     ? String(rawInteraction.maxRetries)
                     : "3 (default)"}
+                </span>
+              ),
+            },
+            {
+              label: "PEP L1 cache TTL",
+              value: (
+                <span className="font-mono text-xs">
+                  {rawInteraction.policyCacheTtlSecs === 0
+                    ? "0s (live — L1 disabled)"
+                    : rawInteraction.policyCacheTtlSecs != null
+                      ? `${rawInteraction.policyCacheTtlSecs}s (override)`
+                      : "10s (agent default)"}
                 </span>
               ),
             },

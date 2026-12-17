@@ -786,6 +786,13 @@ components:
           minimum: 0
           maximum: 20
           description: Consecutive transient egress failures tolerated before terminating the transfer.
+        policyCacheTtlSecs:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 3600
+          description: Optional override in seconds for the dataplane PEP L1 policy cache TTL (`0` disables L1 caching).
         dataAccess:
           $ref: '#/components/schemas/ProtocolSpec'
     PushLifecycle:
@@ -807,6 +814,13 @@ components:
           minimum: 0
           maximum: 20
           description: Consecutive transient egress failures tolerated before terminating the transfer.
+        policyCacheTtlSecs:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 3600
+          description: Optional override in seconds for the dataplane PEP L1 policy cache TTL (`0` disables L1 caching).
         subscribe:
           $ref: '#/components/schemas/ProtocolSpec'
         unsubscribe:

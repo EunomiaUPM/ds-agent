@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import {
   ArrowDownToLine,
   ArrowRight,
   ArrowUpFromLine,
+  ArrowUpRight,
   Braces,
   CheckCircle2,
   Eye,
@@ -11,6 +13,7 @@ import {
   Lock,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import {
@@ -25,11 +28,13 @@ import {
   cn,
 } from "@eunomia/ui";
 import {
+  CompiledPolicyGroupDto,
   DataplaneInfoResponse,
   DataplaneTransferDto,
   DataplaneTransferLogDto,
   TransferEventDto,
 } from "shared/src/data/orval/model";
+import { summarizeCompiledPolicyGroup } from "shared/src/components/policy/CompiledPolicyGroupSection";
 import {
   dataplaneStateVariant,
   extractFlowControlSummary,
@@ -49,6 +54,8 @@ interface DataPlaneTabProps {
   logs?: DataplaneTransferLogDto[];
   events?: TransferEventDto[];
   tpState?: string;
+  agreementId?: string;
+  compiledGroup?: CompiledPolicyGroupDto;
   isLoading?: boolean;
   isRefreshing?: boolean;
   onRefresh?: () => void;
@@ -173,6 +180,8 @@ export function DataPlaneTab({
   logs = [],
   events = [],
   tpState,
+  agreementId,
+  compiledGroup,
   isLoading,
   isRefreshing,
   onRefresh,
@@ -183,6 +192,10 @@ export function DataPlaneTab({
   const ingressParsed = useMemo(() => parseAdapterConfig(dp?.ingressConfig), [dp?.ingressConfig]);
   const egressParsed = useMemo(() => parseAdapterConfig(dp?.egressConfig), [dp?.egressConfig]);
   const flowSummary = useMemo(() => extractFlowControlSummary(dp?.flowControl), [dp?.flowControl]);
+  const groupSummary = useMemo(
+    () => (compiledGroup ? summarizeCompiledPolicyGroup(compiledGroup) : undefined),
+    [compiledGroup],
+  );
 
   const maskedIngress = useMemo(
     () => maskSensitiveValues(dp?.ingressConfig, showSecrets),
@@ -504,12 +517,69 @@ export function DataPlaneTab({
             parsed={ingressParsed}
             showSecrets={showSecrets}
           />
-          <div className="flex flex-row items-center justify-center gap-2 py-1 text-muted-foreground lg:flex-col lg:px-2">
-            <span className="rounded-sm border border-line bg-surface-2 px-2.5 py-0.5 text-2xs font-semibold uppercase tracking-wide text-foreground-300">
-              {dp.interactionMode}
-            </span>
-            <ArrowRight className="h-4 w-4 rotate-90 lg:rotate-0" />
-          </div>
+          {roleLabel(dp.role) === "Provider" ? (
+            <div className="flex min-w-[210px] flex-col justify-between gap-2.5 rounded-lg border border-line bg-surface-2 p-3.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wide text-text">
+                  <ShieldCheck className="h-3.5 w-3.5 text-brand-sky" />
+                  PEP · Policy Gate
+                </span>
+                <span className="rounded-sm border border-line bg-surface-0 px-2 py-0.5 text-2xs font-semibold uppercase tracking-wide text-foreground-300">
+                  {dp.interactionMode}
+                </span>
+              </div>
+
+              <dl className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">Group</dt>
+                  <dd>
+                    {groupSummary ? (
+                      <Badge variant="status" state={groupSummary.status} size="xs">
+                        {groupSummary.status}
+                      </Badge>
+                    ) : (
+                      <span className="font-mono text-foreground-300">Contract check</span>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">Quota</dt>
+                  <dd className="font-mono font-semibold tabular-nums text-text">
+                    {groupSummary?.usageLimit !== undefined
+                      ? `${groupSummary.uses} / ${groupSummary.usageLimit} uses`
+                      : flowSummary.lifetime === "FINITE"
+                        ? dp.state === "Terminated" && diagnosticBanner?.tone === "success"
+                          ? "1 / 1 slot"
+                          : "0 / 1 slot"
+                        : "Unbounded"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted-foreground">L1 cache</dt>
+                  <dd className="font-mono text-text">
+                    {flowSummary.policyCacheTtlSecs === 0
+                      ? "0s (live)"
+                      : `${flowSummary.policyCacheTtlSecs ?? 10}s TTL`}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="flex items-center justify-center gap-1.5 border-t border-line pt-2 font-mono text-2xs text-muted-foreground">
+                <span>{dp.interactionMode}</span>
+                <ArrowRight className="h-3 w-3" />
+                <span>PDP / PIP</span>
+                <ArrowRight className="h-3 w-3" />
+                <span>Forward</span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-row items-center justify-center gap-2 py-1 text-muted-foreground lg:flex-col lg:px-2">
+              <span className="rounded-sm border border-line bg-surface-2 px-2.5 py-0.5 text-2xs font-semibold uppercase tracking-wide text-foreground-300">
+                {dp.interactionMode}
+              </span>
+              <ArrowRight className="h-4 w-4 rotate-90 lg:rotate-0" />
+            </div>
+          )}
           <EndpointCard
             title="Egress"
             subtitle="Where data is forwarded upstream"
@@ -520,10 +590,10 @@ export function DataPlaneTab({
         </div>
       </PageSection>
 
-      {(!!dp.flowControl || fieldEntries.length > 0) && (
+      {(!!dp.flowControl || fieldEntries.length > 0 || !!groupSummary) && (
         <PageSection title="Runtime policy & metadata">
           <FieldGrid
-            columns={3}
+            columns={4}
             fields={[
               {
                 label: "Delivery lifetime",
@@ -541,6 +611,54 @@ export function DataPlaneTab({
                   flowSummary.maxRetries !== undefined ? (
                     <span className="font-mono text-xs tabular-nums">{flowSummary.maxRetries}</span>
                   ) : undefined,
+              },
+              {
+                label: "PEP L1 cache TTL",
+                hidden:
+                  roleLabel(dp.role) !== "Provider" || flowSummary.policyCacheTtlSecs === undefined,
+                value:
+                  flowSummary.policyCacheTtlSecs !== undefined ? (
+                    <span className="font-mono text-xs tabular-nums">
+                      {flowSummary.policyCacheTtlSecs === 0
+                        ? "0s (live — L1 disabled)"
+                        : `${flowSummary.policyCacheTtlSecs}s`}
+                    </span>
+                  ) : undefined,
+              },
+              {
+                label: "Agreement quota",
+                hidden: !groupSummary?.hasUsageCounter,
+                value: groupSummary?.hasUsageCounter ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-xs tabular-nums">
+                    <span>
+                      {groupSummary.usageLimit !== undefined
+                        ? `${groupSummary.uses} / ${groupSummary.usageLimit} uses`
+                        : `${groupSummary.uses} uses`}
+                      {` · state v${groupSummary.version}`}
+                    </span>
+                    {agreementId && (
+                      <Link
+                        to="/agreements/$agreementId"
+                        params={{ agreementId }}
+                        className="inline-flex items-center gap-0.5 font-sans text-brand-sky hover:underline"
+                      >
+                        Agreement
+                        <ArrowUpRight className="h-3 w-3" />
+                      </Link>
+                    )}
+                  </span>
+                ) : undefined,
+              },
+              {
+                label: "FINITE delivery slot",
+                hidden: flowSummary.lifetime !== "FINITE",
+                value: (
+                  <span className="font-mono text-xs">
+                    {dp.state === "Terminated" && diagnosticBanner?.tone === "success"
+                      ? "Completed (1/1 in PostgreSQL)"
+                      : "Single-shot slot armed"}
+                  </span>
+                ),
               },
               {
                 label: "Backend auth",

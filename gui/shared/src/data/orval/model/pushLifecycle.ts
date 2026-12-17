@@ -26,6 +26,13 @@ export interface PushLifecycle {
      * @nullable
      */
   maxRetries?: number | null;
+  /**
+     * Optional override in seconds for the dataplane PEP L1 policy cache TTL (`0` disables L1 caching).
+     * @minimum 0
+     * @maximum 3600
+     * @nullable
+     */
+  policyCacheTtlSecs?: number | null;
   subscribe: ProtocolSpec;
   unsubscribe?: ProtocolSpec | null;
 }

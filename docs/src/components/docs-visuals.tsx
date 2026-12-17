@@ -388,7 +388,7 @@ export function FlowDiagram({
   return (
     <div className="not-prose my-6 rounded-2xl border border-border/80 bg-[#090d1b] p-5 text-slate-100">
       <div className="mb-3 font-mono text-[11px] uppercase tracking-wider text-emerald-300">
-        Jupyter Tutorial: Nine Steps in Order
+        Jupyter Tutorial: Ten Steps &amp; Four Annexes
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
@@ -401,18 +401,20 @@ export function FlowDiagram({
           </ul>
         </div>
         <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
-          <div className="font-mono text-xs font-bold text-indigo-300">Steps 5–6 · Discovery &amp; Agreement</div>
+          <div className="font-mono text-xs font-bold text-indigo-300">Steps 5–8 · DSP &amp; Transfers</div>
           <ul className="mt-2 space-y-1 font-mono text-xs text-slate-300">
             <li>• 05_discovery.ipynb</li>
             <li>• 06_negotiation.ipynb</li>
+            <li>• 07_pull_transfer.ipynb</li>
+            <li>• 08_push_transfer.ipynb</li>
           </ul>
         </div>
         <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
-          <div className="font-mono text-xs font-bold text-emerald-300">Steps 7–9 · Data &amp; Policies</div>
+          <div className="font-mono text-xs font-bold text-emerald-300">Steps 9–10 &amp; Annexes · Policies &amp; Deep-Dives</div>
           <ul className="mt-2 space-y-1 font-mono text-xs text-slate-300">
-            <li>• 07_pull_transfer.ipynb</li>
-            <li>• 08_push_transfer.ipynb</li>
-            <li>• 09_policies.ipynb</li>
+            <li>• 09_governance.ipynb</li>
+            <li>• 10_dataplane_policies.ipynb</li>
+            <li>• A1–A4 (RDF, Schemas, Negotiation, Finite PULL)</li>
           </ul>
         </div>
       </div>

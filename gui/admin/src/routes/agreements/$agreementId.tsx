@@ -37,11 +37,12 @@ function RouteComponent() {
   const { isSelf } = useParticipantDirectory();
   const { data: response } = useGetAgreementByIdS(agreementId);
   const agreement = response?.status === 200 ? response.data : undefined;
+  const isProvider = agreement ? isSelf(agreement.providerParticipantId) : false;
   const { data: compiledGroupResponse } = useGetAgreementCompiledGroup(agreementId, {
-    query: { enabled: !!agreement, retry: false },
+    query: { enabled: !!agreement && isProvider, retry: false },
   });
   const compiledGroup =
-    compiledGroupResponse?.status === 200 ? compiledGroupResponse.data : undefined;
+    isProvider && compiledGroupResponse?.status === 200 ? compiledGroupResponse.data : undefined;
   const { data: transfersResponse } = useGetTransferProcesses(
     { agreement_id: agreementId, limit: 50, sort: "created_at_desc" },
     { query: { enabled: !!agreement } },
@@ -49,7 +50,7 @@ function RouteComponent() {
   const transfers = transfersResponse?.status === 200 ? transfersResponse.data : undefined;
 
   if (!agreement) return null;
-  const myRole = isSelf(agreement.providerParticipantId) ? "Provider" : "Consumer";
+  const myRole = isProvider ? "Provider" : "Consumer";
 
   return (
     <PageLayout>
@@ -64,6 +65,14 @@ function RouteComponent() {
             <Badge variant="role" dsrole={myRole}>
               {myRole}
             </Badge>
+            {myRole === "Consumer" && (
+              <Badge
+                variant="outline"
+                title="DSP does not push post-finalization agreement changes; the provider holds authoritative enforcement state."
+              >
+                Local view
+              </Badge>
+            )}
           </>
         }
         description={
@@ -108,7 +117,11 @@ function RouteComponent() {
         />
       </PageSection>
 
-      <CompiledPolicyGroupSection group={compiledGroup} />
+      <CompiledPolicyGroupSection
+        group={compiledGroup}
+        role={myRole}
+        agreementContent={agreement.agreementContent}
+      />
 
       <PageSection title="Policy">
         <OdrlRulesView policy={agreement.agreementContent} />

@@ -97,6 +97,7 @@ impl TryFrom<PutAgreementRequest> for EditAgreementDto {
         Ok(Self {
             state,
             reason: req.reason,
+            materialize_policy_group: true,
         })
     }
 }

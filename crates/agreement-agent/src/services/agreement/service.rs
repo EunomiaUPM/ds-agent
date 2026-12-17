@@ -419,8 +419,12 @@ impl AgreementServiceTrait for AgreementService {
                         .await?
                         .or_not_found(&id, "agreement")?;
                     let (compiled, valid_until) = Self::compile_and_window(&ctx, &row, now).await;
-                    let group =
-                        compiled.map(|plan| Self::build_policy_group(&row, plan, now, valid_until));
+                    // Only the provider enforces dataplane policies and tracks stateful quotas.
+                    let group = if cmd.materialize_policy_group {
+                        compiled.map(|plan| Self::build_policy_group(&row, plan, now, valid_until))
+                    } else {
+                        None
+                    };
                     (
                         AgreementTransition::Activate {
                             signed_at: now,

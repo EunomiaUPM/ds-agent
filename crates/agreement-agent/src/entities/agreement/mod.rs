@@ -57,6 +57,15 @@ pub struct EditAgreementDto {
     /// Why it ends; recorded with the end.
     #[serde(default)]
     pub reason: Option<String>,
+    /// Whether activating this agreement materializes a PRP `CompiledPolicyGroup` (provider only).
+    #[serde(skip, default = "EditAgreementDto::default_materialize_policy_group")]
+    pub materialize_policy_group: bool,
+}
+
+impl EditAgreementDto {
+    const fn default_materialize_policy_group() -> bool {
+        true
+    }
 }
 
 /// Publishes the agreement at `/open` or withdraws it; independent of its visibility.

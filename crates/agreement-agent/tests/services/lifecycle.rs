@@ -38,6 +38,7 @@ fn edit(state: AgreementState) -> EditAgreementDto {
     EditAgreementDto {
         state,
         reason: None,
+        materialize_policy_group: true,
     }
 }
 
@@ -271,4 +272,78 @@ async fn activation_persists_compiled_policy_group_and_revocation_updates_status
         .unwrap();
     let after_revoke = group_store.get_group(&group_id).await.unwrap().unwrap();
     assert_eq!(after_revoke.status, PolicyGroupStatus::Revoked);
+}
+
+/// Consumer-side activation skips persisting a local `CompiledPolicyGroup` row so dead `uses: 0`
+/// counters are never stored outside the provider's PEP.
+#[tokio::test]
+async fn consumer_activation_skips_compiled_policy_group_materialization() {
+    use std::sync::Arc;
+
+    use policy_api::compiled::{CompiledPolicy, CustomEnginePlan};
+    use policy_api::entities::ContextPart;
+    use policy_api::odrl::PolicyKind;
+    use policy_api::services::compiler::MockPolicyCompilerTrait;
+    use serde_json::json;
+
+    use crate::support::fixtures::with_content;
+
+    let agreement_urn = id();
+    let content = json!({
+        "permission": [{ "action": "use" }]
+    });
+    let mut repo = MockAgreementRepoTrait::new();
+    let content_copy = content.clone();
+    repo.expect_get_agreement_by_id().returning(move |_, _| {
+        Ok(Some(with_content(
+            row(&urn(1), AgreementState::Requested),
+            content_copy.clone(),
+        )))
+    });
+    let content_copy = content.clone();
+    repo.expect_transition()
+        .returning(move |_, _, t| Ok(with_content(row(&urn(1), t.target()), content_copy.clone())));
+
+    let mut compiler = MockPolicyCompilerTrait::new();
+    compiler
+        .expect_vocabulary_version()
+        .returning(|| "2026.1".into());
+    compiler.expect_compile_contract().times(1).returning(|p| {
+        Ok(CompiledPolicy::for_engine(CustomEnginePlan {
+            id: p.id.clone().unwrap_or_default(),
+            engine: "eunomia-odrl/v1".into(),
+            kind: PolicyKind::Agreement,
+            per_access: true,
+            required_parts: vec![ContextPart::Usage],
+            state_keys: vec!["uses".into()],
+            usage_limit: Some(5),
+            fixed_valid_until: None,
+            commitments: Vec::new(),
+            payload: json!({"compiled": true}),
+        }))
+    });
+
+    let ctx = TestContext::new()
+        .agreement_repo(repo)
+        .compiler(Arc::new(compiler));
+    let group_store = ctx.group_store();
+    let service = ctx.service();
+
+    let consumer_activate = EditAgreementDto {
+        state: AgreementState::Active,
+        reason: None,
+        materialize_policy_group: false,
+    };
+    let view = service
+        .edit(
+            &TestUsers::alone(TENANT),
+            &agreement_urn,
+            &consumer_activate,
+        )
+        .await
+        .unwrap();
+    assert_eq!(view.inner.state, AgreementState::Active);
+
+    let group_id = format!("agreement:{agreement_urn}");
+    assert!(group_store.get_group(&group_id).await.unwrap().is_none());
 }

@@ -19,8 +19,8 @@
 
 use std::collections::HashMap;
 
-use agreement_agent::services::agreement::MockAgreementServiceTrait;
 use agreement_agent::services::agreement::views::AgreementView;
+use agreement_agent::services::agreement::MockAgreementServiceTrait;
 use common::dsp_common::persistence::INITIAL_STATE;
 use common::dsp_common::persistence::{DspPersistenceTrait, StateChange};
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
@@ -33,12 +33,12 @@ use negotiation_agent::protocols::dsp::entities::state_change::{
     AgreementRecord, MessageDirection, NegotiationAttachment, NegotiationMessageRecord, OfferRecord,
 };
 use negotiation_agent::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence;
-use negotiation_agent::services::negotiation_message::MockNegotiationMessageServiceTrait;
 use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
-use negotiation_agent::services::negotiation_process::MockNegotiationProcessServiceTrait;
+use negotiation_agent::services::negotiation_message::MockNegotiationMessageServiceTrait;
 use negotiation_agent::services::negotiation_process::views::NegotiationProcessView;
-use negotiation_agent::services::offer::MockOfferServiceTrait;
+use negotiation_agent::services::negotiation_process::MockNegotiationProcessServiceTrait;
 use negotiation_agent::services::offer::views::OfferView;
+use negotiation_agent::services::offer::MockOfferServiceTrait;
 use serde_json::json;
 
 use crate::support::context::TestContext;
@@ -272,6 +272,7 @@ async fn finalizing_activates_the_agreement() {
         .withf(|_, id, edit| {
             id.to_string() == urn(7)
                 && edit.state == common::facades::agreement::AgreementState::Active
+                && !edit.materialize_policy_group
         })
         .times(1)
         .returning(|_, _, _| Ok(AgreementView::assemble(agreement_row(7))));

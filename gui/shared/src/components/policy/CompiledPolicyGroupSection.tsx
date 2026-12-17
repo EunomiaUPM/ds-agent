@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { ShieldCheck } from "lucide-react";
 import {
   Accordion,
   AccordionContent,
@@ -51,6 +52,70 @@ export interface CompiledGroupSummary {
 function formatContextPart(part: string): string {
   if (!part) return part;
   return part.charAt(0).toUpperCase() + part.slice(1);
+}
+
+/** Extracts any declared `odrl:count` upper bound from a raw ODRL agreement JSON-LD document. */
+export function extractDeclaredUsageLimit(agreementContent: unknown): number | undefined {
+  if (!agreementContent || typeof agreementContent !== "object") return undefined;
+  const doc = agreementContent as Record<string, unknown>;
+  const rawPerms = doc.permission ?? doc["odrl:permission"];
+  const perms = Array.isArray(rawPerms) ? rawPerms : rawPerms ? [rawPerms] : [];
+  const limits: number[] = [];
+
+  const visitConstraint = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach(visitConstraint);
+      return;
+    }
+    const rec = node as Record<string, unknown>;
+    for (const logical of ["and", "odrl:and", "andSequence", "odrl:andSequence"]) {
+      if (rec[logical]) visitConstraint(rec[logical]);
+    }
+    const rawLeft = rec.leftOperand ?? rec["odrl:leftOperand"];
+    const left =
+      typeof rawLeft === "string"
+        ? rawLeft
+        : rawLeft && typeof rawLeft === "object"
+          ? String((rawLeft as Record<string, unknown>)["@id"] ?? "")
+          : "";
+    const isCount =
+      left === "count" || left === "odrl:count" || left === "http://www.w3.org/ns/odrl/2/count";
+    if (!isCount) return;
+
+    const rawOp = rec.operator ?? rec["odrl:operator"];
+    const op =
+      typeof rawOp === "string"
+        ? rawOp
+        : rawOp && typeof rawOp === "object"
+          ? String((rawOp as Record<string, unknown>)["@id"] ?? "")
+          : "";
+    const rawRight = rec.rightOperand ?? rec["odrl:rightOperand"];
+    const rightVal =
+      typeof rawRight === "number"
+        ? rawRight
+        : typeof rawRight === "string"
+          ? Number(rawRight)
+          : rawRight && typeof rawRight === "object"
+            ? Number((rawRight as Record<string, unknown>)["@value"])
+            : NaN;
+    if (!Number.isFinite(rightVal)) return;
+
+    const shortOp = op.replace(/^http:\/\/www\.w3\.org\/ns\/odrl\/2\//, "").replace(/^odrl:/, "");
+    if (shortOp === "lteq" || shortOp === "eq") {
+      limits.push(Math.max(0, Math.trunc(rightVal)));
+    } else if (shortOp === "lt") {
+      limits.push(Math.max(0, Math.trunc(rightVal) - 1));
+    }
+  };
+
+  for (const perm of perms) {
+    if (perm && typeof perm === "object") {
+      const p = perm as Record<string, unknown>;
+      visitConstraint(p.constraint ?? p["odrl:constraint"]);
+    }
+  }
+  return limits.length > 0 ? Math.min(...limits) : undefined;
 }
 
 /** Extracts live usage quota, required PIPs, and rule counts from a `CompiledPolicyGroupDto`. */
@@ -123,8 +188,55 @@ export function summarizeCompiledPolicyGroup(group: CompiledPolicyGroupDto): Com
   };
 }
 
-/** Displays the persisted PRP policy group, live PostgreSQL usage quota, and PDP/PIP requirements. */
-export function CompiledPolicyGroupSection({ group }: { group?: CompiledPolicyGroupDto }) {
+/**
+ * Displays live PRP enforcement and usage quota for the Provider, or an honest local-view
+ * explanation (with any declared ODRL usage cap) when viewing the agreement as the Consumer.
+ */
+export function CompiledPolicyGroupSection({
+  group,
+  role = "Provider",
+  agreementContent,
+}: {
+  group?: CompiledPolicyGroupDto;
+  role?: "Provider" | "Consumer";
+  agreementContent?: unknown;
+}) {
+  if (role === "Consumer") {
+    const declaredLimit = extractDeclaredUsageLimit(agreementContent);
+    return (
+      <PageSection
+        title="Runtime enforcement"
+        action={
+          <Badge variant="outline" size="sm">
+            Provider-enforced
+          </Badge>
+        }
+      >
+        <div className="flex items-start gap-3 rounded-lg border border-line bg-surface-2 p-3.5 text-xs">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-sky" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-text">
+                Authoritative runtime state and counters live on the provider
+              </span>
+              {declaredLimit !== undefined && (
+                <Badge variant="info" size="xs" className="font-mono">
+                  Agreed cap: {declaredLimit} {declaredLimit === 1 ? "use" : "uses"}
+                </Badge>
+              )}
+            </div>
+            <p className="text-muted-foreground">
+              This node holds the consumer&apos;s local copy of the signed agreement. Live delivery
+              quotas{declaredLimit !== undefined ? ` (up to ${declaredLimit} uses)` : ""}, quota
+              exhaustion, and unilateral revocations are evaluated by the provider&apos;s PEP on
+              each transfer request or data access.
+            </p>
+          </div>
+        </div>
+      </PageSection>
+    );
+  }
+
   if (!group) return null;
   const summary = summarizeCompiledPolicyGroup(group);
 

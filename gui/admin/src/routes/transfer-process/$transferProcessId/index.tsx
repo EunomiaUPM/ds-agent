@@ -60,13 +60,14 @@ function TransferProcessPage() {
     sort: "created_at_asc",
   });
   const agreementId = tp?.correlation.agreementId ?? "";
+  const isProvider = tp?.role === "provider";
   const { data: agreementData } = useGetAgreementByIdS(agreementId, {
     query: { enabled: !!agreementId },
   });
   const { data: compiledGroupData, refetch: refetchCompiledGroup } = useGetAgreementCompiledGroup(
     agreementId,
     {
-      query: { enabled: !!agreementId, retry: false },
+      query: { enabled: !!agreementId && isProvider, retry: false },
     },
   );
 
@@ -75,7 +76,8 @@ function TransferProcessPage() {
     [messagesData],
   );
   const agreement = agreementData?.status === 200 ? agreementData.data : undefined;
-  const compiledGroup = compiledGroupData?.status === 200 ? compiledGroupData.data : undefined;
+  const compiledGroup =
+    isProvider && compiledGroupData?.status === 200 ? compiledGroupData.data : undefined;
   const visited = useMemo(
     () =>
       messagesData
@@ -224,7 +226,7 @@ function TransferProcessPage() {
             isRefreshing={isFetching}
             onRefresh={() => {
               refresh();
-              if (agreementId) void refetchCompiledGroup();
+              if (agreementId && isProvider) void refetchCompiledGroup();
             }}
           />
         </TabsContent>

@@ -627,7 +627,7 @@ export function DataPlaneTab({
               },
               {
                 label: "Agreement quota",
-                hidden: !groupSummary?.hasUsageCounter,
+                hidden: roleLabel(dp.role) !== "Provider" || !groupSummary?.hasUsageCounter,
                 value: groupSummary?.hasUsageCounter ? (
                   <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-xs tabular-nums">
                     <span>

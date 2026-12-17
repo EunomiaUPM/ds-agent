@@ -4,11 +4,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { CompiledPolicyGroupDto } from "shared/src/data/orval/model";
 import {
   CompiledPolicyGroupSection,
+  extractDeclaredUsageLimit,
   summarizeCompiledPolicyGroup,
 } from "shared/src/components/policy/CompiledPolicyGroupSection";
 import { ConnectorTemplateModel } from "shared/src/components/connector/connectorTemplateModel";
 import { ConnectorSpecView } from "shared/src/components/connector/ConnectorSpecView";
-import { extractFlowControlSummary } from "@/components/dataplane/utils/dataplaneState";
+import {
+  extractFlowControlSummary,
+  parseTransferEventData,
+} from "@/components/dataplane/utils/dataplaneState";
+import { EventData } from "@/components/dataplane/EventData";
 import {
   EXTENSION_POINTS,
   formatExtensionDetailValue,
@@ -111,6 +116,27 @@ describe("PBAC & Dataplane GUI additions", () => {
     );
     assert.doesNotMatch(unboundedHtml, /Dataplane delivery quota/);
     assert.match(unboundedHtml, /Static agreement check/);
+
+    // Consumer role never renders local 0 / N counters even if a legacy group object is passed.
+    const odrlWithCount = {
+      permission: [
+        {
+          action: "use",
+          constraint: [{ leftOperand: "count", operator: "lteq", rightOperand: 5 }],
+        },
+      ],
+    };
+    assert.equal(extractDeclaredUsageLimit(odrlWithCount), 5);
+    const consumerHtml = renderToStaticMarkup(
+      <CompiledPolicyGroupSection
+        role="Consumer"
+        group={makeCompiledGroup({ runtimeState: { uses: 0, usage_limit: 5 } })}
+        agreementContent={odrlWithCount}
+      />,
+    );
+    assert.doesNotMatch(consumerHtml, /uses consumed/);
+    assert.match(consumerHtml, /Provider-enforced/);
+    assert.match(consumerHtml, /Agreed cap: 5 uses/);
   });
 
   it("validates connector policyCacheTtlSecs bounds (0..=3600) and renders SpecView labels", () => {
@@ -193,5 +219,43 @@ describe("PBAC & Dataplane GUI additions", () => {
     const formatted = formatExtensionDetailValue({ eth: "https://example.org/" });
     assert.doesNotMatch(formatted, /\[object Object\]/);
     assert.match(formatted, /eth → https:\/\/example\.org\//);
+  });
+
+  it("parses and renders semantic dataplane error fields in Consumer/Provider TransferEvents", () => {
+    const parsed = parseTransferEventData({
+      role: "Consumer",
+      mode: "Pull",
+      method: "GET",
+      status: 410,
+      code: "POLICY_QUOTA_EXHAUSTED",
+      category: "policy",
+      origin: "provider_dataplane",
+      reason: "[code=POLICY_QUOTA_EXHAUSTED] Agreement usage quota has been exhausted.",
+      retryable: false,
+      target: "http://127.0.0.1:1200/api/v1/dataplane/data/urn:uuid:1",
+    });
+    assert.equal(parsed.code, "POLICY_QUOTA_EXHAUSTED");
+    assert.equal(parsed.category, "policy");
+    assert.equal(parsed.retryable, false);
+    assert.equal(parsed.reason, "Agreement usage quota has been exhausted.");
+
+    const html = renderToStaticMarkup(
+      <EventData
+        data={{
+          role: "Consumer",
+          mode: "Pull",
+          method: "GET",
+          status: 410,
+          code: "POLICY_QUOTA_EXHAUSTED",
+          category: "policy",
+          reason: "[code=POLICY_QUOTA_EXHAUSTED] Agreement usage quota has been exhausted.",
+          retryable: false,
+        }}
+      />,
+    );
+    assert.match(html, /POLICY_QUOTA_EXHAUSTED/);
+    assert.match(html, /non-retryable/);
+    assert.match(html, /Agreement usage quota has been exhausted\./);
+    assert.doesNotMatch(html, /\[code=POLICY_QUOTA_EXHAUSTED\]/);
   });
 });

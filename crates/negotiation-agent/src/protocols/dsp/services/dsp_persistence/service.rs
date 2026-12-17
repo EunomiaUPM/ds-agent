@@ -33,6 +33,7 @@ use crate::entities::negotiation_message::NewNegotiationMessageDto;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
 use crate::entities::offer::NewOfferDto;
 use crate::protocols::dsp::entities::process::NegotiationProcess;
+use crate::protocols::dsp::entities::role::NegotiationRole;
 use crate::protocols::dsp::entities::state::NegotiationState;
 use crate::protocols::dsp::entities::state_change::{
     NegotiationAttachment, NegotiationMessageRecord, NegotiationRecordedMessage,
@@ -246,6 +247,8 @@ impl NegotiationDspPersistence {
                 let edit = EditAgreementDto {
                     state: AgreementState::Active,
                     reason: None,
+                    // Consumer agreements have no local PEP; avoid persisting dead usage counters.
+                    materialize_policy_group: process.role == NegotiationRole::Provider,
                 };
                 agreements
                     .edit(&actor, &Self::urn(&stored.inner.id)?, &edit)

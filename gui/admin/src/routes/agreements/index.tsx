@@ -143,12 +143,25 @@ function RouteComponent() {
           },
           {
             header: "State",
-            className: "w-32",
-            cell: (a) => (
-              <Badge variant="status" state={a.state} size="sm">
-                {a.state}
-              </Badge>
-            ),
+            className: "w-36",
+            cell: (a) => {
+              const consumerSide = !isSelf(a.providerParticipantId);
+              return (
+                <span
+                  className="inline-flex items-center gap-1.5"
+                  title={
+                    consumerSide
+                      ? "Local consumer record; authoritative runtime state and quotas live on the provider."
+                      : undefined
+                  }
+                >
+                  <Badge variant="status" state={a.state} size="sm">
+                    {a.state}
+                  </Badge>
+                  {consumerSide && <span className="text-2xs text-muted-foreground">local</span>}
+                </span>
+              );
+            },
           },
           {
             header: "Agreement",

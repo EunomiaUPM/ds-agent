@@ -182,11 +182,13 @@ pub trait DataplaneCommandStateMachine: Send + Sync {
     async fn configure_driver(&self, context: DataplaneContext) -> Outcome<DataplaneContext> {
         let driver = self.driver_factory().get_or_create_driver(&context)?;
         let mut context = driver.proxy_configurator.configure_proxy(&context).await?;
-        // Prefer hot-reloaded `AgentLive` retries when installed; fall back to `TransferConfig`.
+        // Prefer hot-reloaded `AgentLive` defaults when installed; fall back to `TransferConfig`.
         let default_retries = AgentLive::current()
             .map(|live| live.proxy_max_retries)
             .unwrap_or_else(|| self.transfer_config().proxy_max_retries());
-        let default_policy_ttl = self.transfer_config().policy_cache_ttl_secs();
+        let default_policy_ttl = AgentLive::current()
+            .map(|live| live.policy_cache_ttl_secs)
+            .unwrap_or_else(|| self.transfer_config().policy_cache_ttl_secs());
         let delivery_policy = match context.connector_instance() {
             Some(connector) => {
                 let lifetime = connector.interaction.lifetime();

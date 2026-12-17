@@ -171,14 +171,16 @@ impl AgreementsRouter {
         Ok((headers.response_headers(), Json(view)))
     }
 
-    /// Serves the precompiled policy group JSON so standalone `transfer-agent` skips JSON-LD parsing.
+    /// Serves the precompiled policy group JSON so standalone `transfer-agent` and the GUI can inspect it.
     async fn handle_get_compiled_group(
         State(state): State<Self>,
-        _user: UserInfo,
+        user: UserInfo,
         headers: ExtractedHeaders,
         Path(id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<CompiledPolicyGroup>)> {
         let urn = extract_path_urn(&id)?;
+        // Enforce tenant visibility before returning the compiled policy group.
+        state.agreements.get_one(&user, &urn).await?;
         let group = state
             .agreements
             .compiled_group(&urn)

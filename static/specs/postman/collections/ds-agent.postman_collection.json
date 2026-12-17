@@ -2645,6 +2645,114 @@
               ]
             },
             {
+              "name": "Create with ethical commitment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"odrlOffer\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"count\",\n                        \"operator\": \"lt\",\n                        \"rightOperand\": 10\n                    }\n                ]\n            }\n        ],\n        \"obligation\": [\n            {\n                \"action\": \"https://w3id.org/hegel-odrl/ns/ethics/auditAlgorithm\"\n            }\n        ]\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Ten uses with an ethical audit commitment\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Declarative `eth:*` terms in `obligation` or `prohibition` are published as commitments and recorded in the compiled policy plan."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200, 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create (refused: declarative in permission)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"odrlOffer\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"https://w3id.org/hegel-odrl/ns/ethics/biasMitigated\",\n                        \"operator\": \"eq\",\n                        \"rightOperand\": true\n                    }\n                ]\n            }\n        ]\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Declarative operand placed in a permission condition\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Refused with `400` (`POLICY_TERM_DECLARATIVE`): declarative terms belong only in `obligation` or `prohibition` commitments."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"refused with 400 POLICY_TERM_DECLARATIVE\", () => {",
+                      "  pm.expect(pm.response.code).to.equal(400);",
+                      "  pm.expect(pm.response.text()).to.include(\"POLICY_TERM_DECLARATIVE\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create (refused: OVC operand unavailable)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"odrlOffer\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"https://w3id.org/gaia-x/ovc/1/constraint\": [\n                    {\n                        \"https://w3id.org/gaia-x/ovc/1/leftOperand\": \"$.credentialSubject.country\",\n                        \"operator\": \"eq\",\n                        \"rightOperand\": \"ES\",\n                        \"https://w3id.org/gaia-x/ovc/1/credentialSubjectType\": \"gx:LegalPerson\"\n                    }\n                ]\n            }\n        ]\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Gaia-X OVC claim check\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Refused with `400` (`POLICY_OPERAND_UNAVAILABLE`) when the connector has no verified credential claim source wired yet."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"refused with 400 POLICY_OPERAND_UNAVAILABLE\", () => {",
+                      "  pm.expect(pm.response.code).to.equal(400);",
+                      "  pm.expect(pm.response.text()).to.include(\"POLICY_OPERAND_UNAVAILABLE\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
               "name": "Compose",
               "request": {
                 "method": "POST",
@@ -2747,7 +2855,7 @@
               }
             }
           ],
-          "description": "Offers are compiled when saved: terms this release cannot evaluate are refused with `400` and the reason. Evaluable terms: action `use`; operands `dateTime`, `count`, `eunomia:sinceAgreement`, `eunomia:httpMethod`, `eunomia:participant`, `eunomia:agreementActive`."
+          "description": "Offers are compiled when saved: unknown or unavailable technical terms are refused with `400` and the policy code. Checked technical terms: action `use`; operands `dateTime`, `count`, `eunomia:sinceAgreement`, `eunomia:participant`, `eunomia:credentialType`, `eunomia:agreementActive`, plus `ovc:constraint` / `ovc:refinement` when verified credential claims are available. Declarative terms from `odrl-ethics` (`eth:*`) are valid as commitments in `obligation` or `prohibition` (published and recorded in `commitments`, not evaluated at runtime) and refused with `POLICY_TERM_DECLARATIVE` inside `permission`."
         },
         {
           "name": "Policy templates",
@@ -3054,6 +3162,201 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"answers 204\", () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Inheritance",
+          "description": "What a catalog passes down to its datasets: offers (one more offer each) and clauses (constraints, prohibitions, obligations for declarative commitments, and extension rule members such as `ovc:constraint` added to every offer below). The main catalog's reach every dataset. A dataset adds its own and cannot remove the inherited.",
+          "item": [
+            {
+              "name": "Offer on the catalog",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"odrlOffer\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\"\n            }\n        ]\n    },\n    \"entityId\": \"{{catalogId}}\",\n    \"entityType\": \"Catalog\",\n    \"description\": \"For every dataset below\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Every dataset below the catalog gets it as one more offer, under an id of its own."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200, 201\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                      "if (pm.response.json()[\"id\"] !== undefined) pm.collectionVariables.set(\"inheritedPolicyId\", pm.response.json()[\"id\"]);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Put clauses",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{provider}}/api/v1/catalog-agent/clauses/{{catalogId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"constraint\": [\n        {\n            \"leftOperand\": \"eunomia:sinceAgreement\",\n            \"operator\": \"lteq\",\n            \"rightOperand\": \"P30D\"\n        }\n    ],\n    \"obligation\": [\n        {\n            \"action\": \"https://w3id.org/hegel-odrl/ns/ethics/anonymize\"\n        }\n    ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Joins every offer below (both technical constraints and declarative commitments). `400` naming the offers it would break."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get clauses",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/clauses/{{catalogId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Policies of the dataset",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/resource-policies/{{datasetId}}",
+                "description": "Own and inherited policies with their origin; `effective` is what the dataset publishes over DSP."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "const inherited = pm.response.json().effective.find(o => o.source === pm.collectionVariables.get(\"inheritedPolicyId\"));",
+                      "pm.test(\"the catalog's offer comes down with its clauses\", () => { pm.expect(inherited.inheritedFrom).to.equal(pm.collectionVariables.get(\"catalogId\")); pm.expect(inherited.clausesFrom).to.include(pm.collectionVariables.get(\"catalogId\")); });",
+                      "if (inherited) pm.collectionVariables.set(\"derivedOfferId\", inherited.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Published offer",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies/published/{{derivedOfferId}}?dataset={{datasetId}}",
+                "description": "What a negotiation naming that id is compared with."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Datasets a policy affects",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/resource-policies/{{catalogId}}/dependents?limit=20"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "pm.test(\"counts the datasets below\", () => pm.expect(pm.response.json().total).to.be.above(0));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Delete clauses",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/clauses/{{catalogId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 204\", () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Delete the catalog's offer",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{provider}}/api/v1/catalog-agent/odrl-policies/{{inheritedPolicyId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"answers 202\", () => pm.expect(pm.response.code).to.be.oneOf([202]));"
                     ]
                   }
                 }
@@ -3980,13 +4283,14 @@
                 "url": "{{provider}}/api/v1/connector/templates",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/connector-context.jsonld\",\n    \"@type\": \"ConnectorTemplate\",\n    \"name\": \"weather-pull\",\n    \"version\": \"1.0\",\n    \"authentication\": {\n        \"type\": \"NO_AUTH\"\n    },\n    \"interaction\": {\n        \"mode\": \"PULL\",\n        \"dataAccess\": {\n            \"protocol\": \"HTTP\",\n            \"urlTemplate\": \"{{__ACCESS_URL__}}\",\n            \"method\": \"{{__ALLOWED_METHODS__}}\",\n            \"headers\": \"{{__ALLOWED_HEADERS__}}\",\n            \"bodyTemplate\": \"\"\n        }\n    },\n    \"parameters\": [\n        {\n            \"paramType\": \"STRING\",\n            \"name\": \"ACCESS_URL\",\n            \"title\": \"Access URL\",\n            \"required\": true\n        },\n        {\n            \"paramType\": \"VEC<STRING>\",\n            \"name\": \"ALLOWED_METHODS\",\n            \"title\": \"Methods\",\n            \"required\": true\n        },\n        {\n            \"paramType\": \"MAP<STRING,STRING>\",\n            \"name\": \"ALLOWED_HEADERS\",\n            \"title\": \"Headers\",\n            \"required\": true\n        }\n    ]\n}",
+                  "raw": "{\n    \"@context\": \"https://w3id.org/eunomia/v1/connector-context.jsonld\",\n    \"@type\": \"ConnectorTemplate\",\n    \"name\": \"weather-pull\",\n    \"version\": \"1.0\",\n    \"authentication\": {\n        \"type\": \"NO_AUTH\"\n    },\n    \"interaction\": {\n        \"mode\": \"PULL\",\n        \"dataAccess\": {\n            \"protocol\": \"HTTP\",\n            \"urlTemplate\": \"{{__ACCESS_URL__}}\",\n            \"method\": \"{{__ALLOWED_METHODS__}}\",\n            \"headers\": \"{{__ALLOWED_HEADERS__}}\",\n            \"bodyTemplate\": \"\"\n        },\n        \"policyCacheTtlSecs\": 10\n    },\n    \"parameters\": [\n        {\n            \"paramType\": \"STRING\",\n            \"name\": \"ACCESS_URL\",\n            \"title\": \"Access URL\",\n            \"required\": true\n        },\n        {\n            \"paramType\": \"VEC<STRING>\",\n            \"name\": \"ALLOWED_METHODS\",\n            \"title\": \"Methods\",\n            \"required\": true\n        },\n        {\n            \"paramType\": \"MAP<STRING,STRING>\",\n            \"name\": \"ALLOWED_HEADERS\",\n            \"title\": \"Headers\",\n            \"required\": true\n        }\n    ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
                     }
                   }
-                }
+                },
+                "description": "Registers a PULL connector template. Optional `interaction.policyCacheTtlSecs` overrides `transfer.policy_cache_ttl_secs` (default `10` seconds) for the dataplane PEP's L1 policy group cache on processes spawned from this template."
               },
               "event": [
                 {
@@ -5689,6 +5993,30 @@
                         "type": "text/javascript",
                         "exec": [
                           "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Compiled policy group",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": "{{provider}}/api/v1/negotiation-agent/agreements/{{agreementId}}/compiled-group",
+                    "description": "Reads the persisted `CompiledPolicyGroup` (`compiled_policy_groups` + `compiled_policies`) materialized when the agreement became `ACTIVE`: group `status`, `runtimeState` (such as atomic `uses` and `usage_limit`), and serializable `CompiledPolicy` plans."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"answers 200 with compiled plans\", () => {",
+                          "  pm.expect(pm.response.code).to.equal(200);",
+                          "  const body = pm.response.json();",
+                          "  pm.expect(body.policies).to.be.an(\"array\").that.is.not.empty;",
+                          "});"
                         ]
                       }
                     }
@@ -10036,7 +10364,7 @@
                 "url": "{{provider}}/api/v1/catalog-agent/odrl-policies",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"odrlOffer\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"count\",\n                        \"operator\": \"lt\",\n                        \"rightOperand\": 2\n                    }\n                ]\n            }\n        ]\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Two reads\"\n}",
+                  "raw": "{\n    \"odrlOffer\": {\n        \"@context\": \"http://www.w3.org/ns/odrl.jsonld\",\n        \"@type\": \"Offer\",\n        \"permission\": [\n            {\n                \"action\": \"use\",\n                \"constraint\": [\n                    {\n                        \"leftOperand\": \"count\",\n                        \"operator\": \"lt\",\n                        \"rightOperand\": 2\n                    }\n                ]\n            }\n        ],\n        \"obligation\": [\n            {\n                \"action\": \"https://w3id.org/hegel-odrl/ns/ethics/auditAlgorithm\"\n            }\n        ]\n    },\n    \"entityId\": \"{{datasetId}}\",\n    \"entityType\": \"Dataset\",\n    \"description\": \"Two uses with an ethical audit commitment\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10246,6 +10574,33 @@
                       "pm.test(\"answers 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
                       "const items = pm.response.json().items || [];",
                       "if (items.length) pm.collectionVariables.set(\"agreementId\", items[items.length - 1].id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Inspect compiled policy group (ACTIVE)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/negotiation-agent/agreements/{{agreementId}}/compiled-group",
+                "description": "Confirms the compiled policy group is persisted in PostgreSQL as `ACTIVE` with `uses: 0`, `usage_limit: 2`, and the ethical commitment."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"compiled group is ACTIVE with 0/2 uses and commitment\", () => {",
+                      "  pm.expect(pm.response.code).to.equal(200);",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.status).to.equal(\"ACTIVE\");",
+                      "  pm.expect(body.runtimeState.uses).to.equal(0);",
+                      "  pm.expect(body.runtimeState.usage_limit).to.equal(2);",
+                      "  pm.expect(body.policies[0].plan.commitments).to.be.an(\"array\").that.is.not.empty;",
+                      "});"
                     ]
                   }
                 }
@@ -10498,6 +10853,31 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"answers 410\", () => pm.expect(pm.response.code).to.be.oneOf([410]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Inspect compiled policy group (FULFILLED)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{provider}}/api/v1/negotiation-agent/agreements/{{agreementId}}/compiled-group",
+                "description": "Confirms the atomic PostgreSQL reservation marked the group `FULFILLED` once `runtimeState.uses` reached `2`."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"compiled group is FULFILLED with 2/2 uses\", () => {",
+                      "  pm.expect(pm.response.code).to.equal(200);",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.status).to.equal(\"FULFILLED\");",
+                      "  pm.expect(body.runtimeState.uses).to.equal(2);",
+                      "});"
                     ]
                   }
                 }
@@ -11839,6 +12219,16 @@
       "value": "",
       "type": "string",
       "description": "Filled by Flows › 6"
+    },
+    {
+      "key": "inheritedPolicyId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "derivedOfferId",
+      "value": "",
+      "type": "string"
     }
   ]
 }

@@ -23,7 +23,7 @@ src/
 │   ├── connector_instance/  ConnectorInstantiationDto (request) and ConnectorInstanceDto (resolved)
 │   ├── auth_config/         AuthenticationConfig: none, basic, bearer, API key, OAuth 2.0
 │   ├── interaction/         InteractionConfig: PULL (dataAccess) or PUSH (subscribe/unsubscribe),
-│   │                        with lifetime (INFINITE | FINITE) and optional maxRetries
+│   │                        with lifetime (INFINITE | FINITE), optional maxRetries and policyCacheTtlSecs
 │   ├── resource/            ProtocolSpec: HTTP or Kafka
 │   ├── common/              SecretString and SecretSource
 │   ├── parameters/          Placeholder extraction, validation and resolution
@@ -84,8 +84,9 @@ When a template is created, every `{{__NAME__}}` it uses must be declared in `pa
 every declaration must be used, with a type that fits where it appears (`STRING`, `INT`,
 `BOOLEAN`, `VEC<STRING>`, `MAP<STRING,STRING>`). Both `PULL` and `PUSH` interactions optionally
 declare `"lifetime": "INFINITE"` (default) or `"FINITE"` (single-shot transfer that completes
-after one `2xx` delivery) and `"maxRetries"` (`0..=20` consecutive transient failures before
-signalling termination).
+after one `2xx` delivery), `"maxRetries"` (`0..=20` consecutive transient failures before
+signalling termination), and `"policyCacheTtlSecs"` (`0..=3600` seconds overriding the data-plane
+PEP's default `10 s` L1 policy/credential cache TTL; `0` forces live evaluation on every access).
 
 `ProtocolSpec` supports both `HTTP` (`PULL.dataAccess`, `PUSH.subscribe`, `PUSH.unsubscribe`) and
 `KAFKA` (`PUSH.subscribe` only; rejected in `PULL` and `PUSH.unsubscribe`). `KafkaSpec` validates

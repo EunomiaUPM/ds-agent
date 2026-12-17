@@ -17,17 +17,18 @@
 
 //! OdrlPolicyService over mocked repositories: an offer sits on a seen resource of its kind.
 
-use catalog_agent::data::repo::odrl_offer::MockOdrlOfferRepoTrait;
 use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::commands::NewOdrlOfferCommand;
-use catalog_agent::entities::odrl_offer::CatalogEntityTypes;
+use catalog_agent::entities::odrl_offer::{CatalogEntityTypes, OdrlOffer};
 use catalog_agent::entities::resource_kind::ResourceKind;
 use common::dsp_common::odrl::ODRL_CONTEXT_URL;
 use common::test_utils::scopes::TestUsers;
-use serde_json::json;
+use serde_json::{json, Value};
+use ymir_core::errors::Outcome;
 
-use crate::support::builders::{data_service, dataset, urn};
+use crate::support::builders::{data_service, dataset, id, urn};
 use crate::support::context::TestContext;
+use crate::support::tree::{only, Tree};
 
 fn command(entity_type: CatalogEntityTypes) -> NewOdrlOfferCommand {
     serde_json::from_value(json!({
@@ -38,32 +39,85 @@ fn command(entity_type: CatalogEntityTypes) -> NewOdrlOfferCommand {
     .unwrap()
 }
 
+/// Creates an offer permitting `use` under `constraints` over `tree`, storing it as given.
+async fn create(
+    tree: Tree,
+    kind: ResourceKind,
+    n: u32,
+    constraints: &[Value],
+) -> Outcome<OdrlOffer> {
+    let (resources, mut offers, clauses) = tree.repos();
+    offers.expect_insert().returning(|o, _| Ok(o.clone()));
+    let mut permission = json!({"action": "use"});
+    if !constraints.is_empty() {
+        permission["constraint"] = json!(constraints);
+    }
+    let command: NewOdrlOfferCommand = serde_json::from_value(json!({
+        "odrlOffer": {"@context": ODRL_CONTEXT_URL, "@type": "Offer", "permission": [permission]},
+        "entityId": urn(kind, n).to_string(),
+        "entityType": kind.term(),
+    }))
+    .unwrap();
+    TestContext::new()
+        .resource_repo(resources)
+        .offer_repo(offers)
+        .clause_repo(clauses)
+        .build()
+        .offers()
+        .create(&TestUsers::alone("ana"), &command)
+        .await
+}
+
 /// An offer on a dataset the user sees is stored as the user's.
 #[tokio::test]
 async fn offer_on_a_seen_dataset_is_stored() {
-    let mut resources = MockResourceRepoTrait::new();
-    resources
-        .expect_get_by_id()
-        .returning(|_, _| Ok(Some(dataset(3, 1))));
-    let mut offers = MockOdrlOfferRepoTrait::new();
-    offers.expect_insert().returning(|o, _| Ok(o.clone()));
-    let ctx = TestContext::new()
-        .resource_repo(resources)
-        .offer_repo(offers)
-        .build();
-
-    let stored = ctx
-        .offers()
-        .create(
-            &TestUsers::alone("ana"),
-            &command(CatalogEntityTypes::Dataset),
-        )
+    let stored = create(Tree::new(), ResourceKind::Dataset, 3, &[])
         .await
         .unwrap();
 
     assert_eq!(stored.owner.user_id, "ana");
     assert_eq!(stored.entity_type, "Dataset");
     assert!(stored.id.to_string().starts_with("urn:odrl-policy:"));
+}
+
+/// An offer on a catalog is stored as written: each dataset below gets it on read.
+#[tokio::test]
+async fn offer_on_a_catalog_is_stored() {
+    let stored = create(Tree::new(), ResourceKind::Catalog, 5, &[])
+        .await
+        .unwrap();
+
+    assert_eq!(stored.entity, urn(ResourceKind::Catalog, 5));
+    assert_eq!(stored.entity_type, "Catalog");
+}
+
+/// An offer the clauses above it contradict is refused, saying whose clauses they are.
+#[tokio::test]
+async fn offer_the_clauses_contradict_is_refused() {
+    let tree = Tree::new().clauses(1, json!({"constraint": [only("did:web:lab")]}));
+
+    let refused = create(tree, ResourceKind::Dataset, 6, &[only("did:web:other")])
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.info().status_code.as_u16(), 400);
+    let message = &refused.info().reasons[0].message;
+    assert!(message.contains("POLICY_CONTRADICTION"), "{message}");
+    assert!(message.contains(&id(ResourceKind::Catalog, 1)), "{message}");
+}
+
+/// An offer on the main catalog has to hold in every catalog that inherits it.
+#[tokio::test]
+async fn main_catalog_offer_holds_in_every_catalog() {
+    let tree = Tree::new().clauses(5, json!({"constraint": [only("did:web:lab")]}));
+
+    let refused = create(tree, ResourceKind::Catalog, 1, &[only("did:web:other")])
+        .await
+        .unwrap_err();
+
+    assert!(refused.info().reasons[0]
+        .message
+        .contains(&id(ResourceKind::Catalog, 5)));
 }
 
 /// An offer naming the wrong kind, or a resource the user cannot see, is refused unstored.
@@ -87,22 +141,23 @@ async fn offer_on_the_wrong_resource_is_refused() {
     assert_eq!(refused.info().status_code.as_u16(), 400);
 }
 
-/// Offers never sit on a catalog: POLICY_TARGET_NOT_ALLOWED, before anything is read.
+/// Distributions and data services carry no offer: POLICY_TARGET_NOT_ALLOWED, before any read.
 #[tokio::test]
-async fn offer_on_a_catalog_is_refused() {
+async fn offer_below_a_dataset_is_refused() {
     let ctx = TestContext::new().build();
+    for kind in [
+        CatalogEntityTypes::Distribution,
+        CatalogEntityTypes::DataService,
+    ] {
+        let refused = ctx
+            .offers()
+            .create(&TestUsers::alone("ana"), &command(kind))
+            .await
+            .unwrap_err();
 
-    let refused = ctx
-        .offers()
-        .create(
-            &TestUsers::alone("ana"),
-            &command(CatalogEntityTypes::Catalog),
-        )
-        .await
-        .unwrap_err();
-
-    assert_eq!(refused.info().status_code.as_u16(), 400);
-    assert!(format!("{refused:?}").contains("POLICY_TARGET_NOT_ALLOWED"));
+        assert_eq!(refused.info().status_code.as_u16(), 400);
+        assert!(format!("{refused:?}").contains("POLICY_TARGET_NOT_ALLOWED"));
+    }
 }
 
 /// An offer over a term nothing evaluates is refused unstored.

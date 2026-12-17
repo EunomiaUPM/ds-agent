@@ -222,7 +222,7 @@ gateway:
   </Accordion>
 
   <Accordion title="catalog (Policy Templates & RDF Caching)">
-    - **`policy_templates_folder`**: Filesystem path (`/app/static/policy_templates` in Docker, `./../../static/policy_templates` in local dev) seeded at boot into the ODRL Policy Library (`use`, `spatial`, `research-30-days`, `purpose`, `participant-allowlist`, `no-redistribution`, `members-only`, `max-transfers`, `expires-at`, `expires-after`). Only offers whose terms the agent can evaluate can be published.
+    - **`policy_templates_folder`**: Filesystem path (`/app/static/policy_templates` in Docker, `./../../static/policy_templates` in local dev) seeded at boot into the ODRL Policy Library (`use`, `members-only`, `participant-allowlist`, `credential-type`, `credential-any-of`, `max-transfers`, `expires-at`, `expires-after`). Only offers whose terms the agent can evaluate can be published.
     - **`cache`**: Redis configuration accelerating repeated DSP & DCAT-AP catalog profile serializations.
   </Accordion>
 

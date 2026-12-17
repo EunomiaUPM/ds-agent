@@ -24,18 +24,18 @@ use std::sync::{Arc, Mutex};
 use common::facades::agreement::MockAgreementFacadeTrait;
 use common::facades::catalog::{CatalogDistribution, MockCatalogFacadeTrait};
 use connector::{ConnectorInstanceDto, MockConnectorInstanceFacadeTrait};
-use dataplane::DataplaneSignal;
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, EditDataplaneTransferDto, TransferState,
 };
-use dataplane::proxy::TransferAgreementsTrait;
+use dataplane::proxy::TransferPolicyPortTrait;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
+use dataplane::DataplaneSignal;
 use dataplane_api::entities::{DataAddressDto, TransferContextConnectorRole, TransferRole};
 use dataplane_remote::dps::MockControlPlaneTrait;
 use dataplane_remote::signaling::messages::{
     DataFlowMessage, DataFlowTransition, FlowMove, FlowNotice, FlowOpening,
 };
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;
 use transfer_agent::entities::dataflow::ExternalFlow;
 use transfer_agent::protocols::dsp::facades::dataplane_facade::MockDataPlaneFacadeTrait;
@@ -368,12 +368,12 @@ async fn the_gate_asks_the_control_plane() {
             Arc::new(store),
             Some(flows(&opened("Started"), control_plane(answered))),
         )
-        .agreement_of(&Urn::from_str("urn:dataflow:flow-1").unwrap())
+        .resolve_group(&Urn::from_str("urn:dataflow:flow-1").unwrap())
         .await;
         assert_eq!(gated.is_ok(), admitted);
         if let Ok(gated) = gated {
-            assert_eq!(gated.agreement.assignee, "did:web:them");
-            assert_eq!(gated.policies.len(), 1);
+            assert_eq!(gated.group.assignee.as_deref(), Some("did:web:them"));
+            assert_eq!(gated.group.policies.len(), 1);
         }
     }
 }

@@ -22,13 +22,13 @@ use agreement_agent::data::repo::agreement::MockAgreementRepoTrait;
 use agreement_agent::data::sea_orm::orm::agreement::AgreementTransition;
 use agreement_agent::entities::agreement::EditAgreementDto;
 use chrono::TimeDelta;
-use common::facades::agreement::AgreementState;
 use common::facades::agreement::notices::MockAgreementNoticesTrait;
+use common::facades::agreement::AgreementState;
 use common::test_utils::scopes::TestUsers;
 use urn::Urn;
 
 use crate::support::context::TestContext;
-use crate::support::fixtures::{TENANT, row, urn};
+use crate::support::fixtures::{row, urn, TENANT};
 
 fn id() -> Urn {
     urn(1).parse().unwrap()
@@ -166,4 +166,109 @@ async fn expired_agreements_are_each_published() {
         service.expire_due(chrono::Utc::now(), 100).await.unwrap(),
         2
     );
+}
+
+/// Activating an agreement persists its `CompiledPolicyGroup` and revoking it updates group status.
+#[tokio::test]
+async fn activation_persists_compiled_policy_group_and_revocation_updates_status() {
+    use std::sync::Arc;
+
+    use agreement_agent::facades::AgreementLocalFacade;
+    use common::facades::agreement::AgreementFacadeTrait;
+    use policy_api::compiled::{CompiledPolicy, CustomEnginePlan};
+    use policy_api::entities::{ContextPart, PolicyGroupStatus};
+    use policy_api::odrl::PolicyKind;
+    use policy_api::services::compiler::MockPolicyCompilerTrait;
+    use serde_json::json;
+
+    use crate::support::fixtures::with_content;
+
+    let agreement_urn = id();
+    let content = json!({
+        "permission": [{ "action": "use" }]
+    });
+    let mut repo = MockAgreementRepoTrait::new();
+    let content_copy = content.clone();
+    repo.expect_get_agreement_by_id().returning(move |_, _| {
+        Ok(Some(with_content(
+            row(&urn(1), AgreementState::Requested),
+            content_copy.clone(),
+        )))
+    });
+    let content_copy = content.clone();
+    repo.expect_transition().returning(move |_, _, t| {
+        let mut model = with_content(row(&urn(1), t.target()), content_copy.clone());
+        if let AgreementTransition::Activate {
+            signed_at,
+            valid_until,
+            ..
+        } = t
+        {
+            model.signed_at = Some((*signed_at).into());
+            model.valid_until = Some((*valid_until).into());
+        }
+        Ok(model)
+    });
+
+    let mut compiler = MockPolicyCompilerTrait::new();
+    compiler
+        .expect_vocabulary_version()
+        .returning(|| "2026.1".into());
+    compiler.expect_compile_contract().times(1).returning(|p| {
+        Ok(CompiledPolicy::for_engine(CustomEnginePlan {
+            id: p.id.clone().unwrap_or_default(),
+            engine: "eunomia-odrl/v1".into(),
+            kind: PolicyKind::Agreement,
+            per_access: true,
+            required_parts: vec![ContextPart::Usage],
+            state_keys: vec!["uses".into()],
+            usage_limit: Some(7),
+            fixed_valid_until: None,
+            commitments: Vec::new(),
+            payload: json!({"compiled": true}),
+        }))
+    });
+
+    let mut notices = MockAgreementNoticesTrait::new();
+    notices.expect_publish().returning(|_| ());
+
+    let ctx = TestContext::new()
+        .agreement_repo(repo)
+        .compiler(Arc::new(compiler))
+        .notices(notices);
+    let group_store = ctx.group_store();
+    let service = ctx.service();
+
+    service
+        .edit(
+            &TestUsers::alone(TENANT),
+            &agreement_urn,
+            &edit(AgreementState::Active),
+        )
+        .await
+        .unwrap();
+
+    let group_id = format!("agreement:{agreement_urn}");
+    let stored = group_store.get_group(&group_id).await.unwrap().unwrap();
+    assert_eq!(stored.status, PolicyGroupStatus::Active);
+    assert_eq!(stored.usage_limit(), Some(7));
+    assert_eq!(stored.current_uses(), 0);
+    assert_eq!(stored.assignee.as_deref(), Some("did:web:consumer"));
+
+    // Exposed over AgreementFacadeTrait without re-parsing ODRL.
+    let facade = AgreementLocalFacade::new(service.clone());
+    let via_facade = facade.get_compiled_group(&agreement_urn).await.unwrap();
+    assert!(via_facade.is_some());
+
+    // Revoking updates compiled_policy_groups status in lockstep.
+    service
+        .edit(
+            &TestUsers::alone(TENANT),
+            &agreement_urn,
+            &edit(AgreementState::Revoked),
+        )
+        .await
+        .unwrap();
+    let after_revoke = group_store.get_group(&group_id).await.unwrap().unwrap();
+    assert_eq!(after_revoke.status, PolicyGroupStatus::Revoked);
 }

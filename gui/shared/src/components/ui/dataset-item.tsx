@@ -6,7 +6,7 @@ import { Badge } from "@eunomia/ui";
 import { FormatDate } from "@eunomia/ui";
 import { Link } from "@tanstack/react-router";
 import { useGetDistributionsByDatasetId } from "shared/src/data/orval/distributions/distributions";
-import { useGetPoliciesByEntityId } from "../../data/orval/odrl-policies/odrl-policies";
+import { useGetResourcePolicies } from "../../data/orval/resource-policies/resource-policies";
 import { Card, CardHeader, CardContent, CardFooter } from "@eunomia/ui";
 import {
   ArrowUpRight,
@@ -49,7 +49,10 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
 }) => {
   const { data: distributionsData, isPending: distributionsPending } =
     useGetDistributionsByDatasetId(datasetId);
-  const { data: policiesData, isPending: policiesPending } = useGetPoliciesByEntityId(datasetId);
+  // A peer's dataset brings its offers; an own one publishes also those of its catalogs.
+  const { data: policiesData, isPending: policiesPending } = useGetResourcePolicies(datasetId, {
+    query: { enabled: ownDataset && !dataset?.hasPolicy },
+  });
 
   const distributions: any[] = dataset?.distribution
     ? dataset.distribution
@@ -60,7 +63,7 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
   const policies: any[] = dataset?.hasPolicy
     ? dataset.hasPolicy
     : policiesData?.status === 200
-      ? policiesData.data
+      ? (policiesData.data.effective ?? [])
       : [];
 
   const [showMore, setShowMore] = useState(false);
@@ -122,7 +125,7 @@ const DatasetItem: React.FC<DatasetItemProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={policies.length > 0 ? "secondary" : "outline"}>
             <ShieldCheck className="h-3 w-3" />
-            {dataset?.hasPolicy || policiesData?.status === 200 ? (
+            {!ownDataset || dataset?.hasPolicy || policiesData?.status === 200 ? (
               <>
                 {policies.length} {policies.length === 1 ? "Policy" : "Policies"}
               </>

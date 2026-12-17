@@ -1,15 +1,15 @@
 ---
 title: "Interactive Jupyter Tutorials"
-description: "A dataspace in nine steps: the JupyterLab notebooks in static/tutorial/ take one dataset from a Provider to a Consumer through DSP 2025-1, plus two catalog annexes."
+description: "Ten focused JupyterLab notebooks in static/tutorial/ taking one dataset from Provider publication to Consumer delivery and XACML enforcement over DSP 2025-1, plus four annexes."
 ---
 
 <LevelBadge
   level="Level 4 · Interactive Python & JupyterLab"
   audience="Developers, Researchers & Workshop Participants"
-  time="9 Steps + 2 Annexes"
+  time="10 Steps + 4 Annexes"
 />
 
-DS-Agent ships a tutorial of **nine Jupyter notebooks** in `static/tutorial/` that take one dataset from a Provider to a Consumer through the Dataspace Protocol (DSP 2025-1), one idea per step: onboarding, catalog, offers, connectors, discovery, negotiation, PULL and PUSH transfers, and policies being enforced. Two annexes go deeper into the catalog and need only a Provider. `static/tutorial/README.md` is the map.
+DS-Agent ships a tutorial of **ten focused Jupyter notebooks** in `static/tutorial/` that walk one dataset from a Provider to a Consumer through the Dataspace Protocol (DSP 2025-1), one topic per notebook: onboarding, catalog, offers, connectors, discovery, negotiation, PULL and PUSH transfers, control-plane governance, and dataplane XACML enforcement. Four annexes cover catalog RDF import/export, JSON Schemas, alternative negotiation patterns, and single-shot `FINITE` PULL transfers.
 
 ---
 
@@ -17,8 +17,8 @@ DS-Agent ships a tutorial of **nine Jupyter notebooks** in `static/tutorial/` th
 
 1. **Python `3.10+`** (`python3 --version`) with `venv` and `pip`.
 2. **Running DS-Agent Node(s):**
-   - **The annexes** (`A1_catalog_import_export.ipynb` and `A2_catalog_schemas.ipynb`) only need a **Provider** listening on `http://127.0.0.1:1200` (e.g. `task deployment:mini:provider` or `task deployment:dev:provider`)—no Consumer or Authority required!
-   - **Steps 1 to 9** (`01_onboarding.ipynb` … `09_policies.ipynb`) expect **Heimdall Authority (`:1500`)**, **Consumer (`:1100`)**, and **Provider (`:1200`)** running and reachable.
+   - **Catalog annexes** (`A1_catalog_import_export.ipynb` and `A2_catalog_schemas.ipynb`) only need a **Provider** listening on `http://127.0.0.1:1200` (e.g. `task deployment:mini:provider` or `task deployment:dev:provider`).
+   - **Steps 1 to 10** and **Annexes A3–A4** expect **Heimdall Authority (`:1500`)**, **Consumer (`:1100`)**, and **Provider (`:1200`)** running and reachable.
 
 ---
 
@@ -26,7 +26,7 @@ DS-Agent ships a tutorial of **nine Jupyter notebooks** in `static/tutorial/` th
 
 <Tabs items={["One-Command Launcher (run.sh)", "Manual venv + JupyterLab Setup", "VS Code / Cursor Jupyter Extension"]}>
   <Tab value="One-Command Launcher (run.sh)">
-    `static/tutorial/run.sh` automatically creates `static/tutorial/venv` if missing, installs `requirements.txt`, and opens **JupyterLab** in your browser:
+    `static/tutorial/run.sh` automatically creates `static/tutorial/venv` if missing, installs `requirements.txt`, starts `mock_backend.py` (`:8081` PULL source, `:8082` PUSH backend, `:1112` Consumer sink), and opens **JupyterLab** in your browser:
 
     ```bash
     ./static/tutorial/run.sh
@@ -44,19 +44,21 @@ DS-Agent ships a tutorial of **nine Jupyter notebooks** in `static/tutorial/` th
     # 2. Install JupyterLab 4.2, requests, httpx, Flask, jsonschema, pandas, PyYAML...
     pip install -r requirements.txt
 
-    # 3. Launch JupyterLab (opens http://localhost:8888/lab)
+    # 3. Start local mock HTTP backends (:8081 PULL, :8082 PUSH, :1112 sink) and JupyterLab
+    python3 mock_backend.py &
     jupyter lab
     ```
   </Tab>
 
   <Tab value="VS Code / Cursor Jupyter Extension">
     1. Run `cd static/tutorial && python3 -m venv venv && ./venv/bin/pip install -r requirements.txt` once.
-    2. Open any `static/tutorial/*.ipynb` file in your IDE and select `./static/tutorial/venv/bin/python` as the notebook kernel.
+    2. Start `python3 static/tutorial/mock_backend.py` in a terminal when running Steps 7, 8, 10, or Annex A4.
+    3. Open any `static/tutorial/*.ipynb` file in your IDE and select `./static/tutorial/venv/bin/python` as the notebook kernel.
   </Tab>
 </Tabs>
 
-<Callout type="tip" title="One kernel per step, state on disk">
-  Run the steps in order. Each one saves what the next ones need in `static/tutorial/.tutorial-state.json` and reads what earlier ones left, so every notebook runs in its own kernel and a restart loses nothing. A step whose prerequisites are missing says which notebook to run first. Nothing else may answer for the Provider during step 6 (stop any negotiation autopilot).
+<Callout type="tip" title="Plain requests and %run chaining">
+  Every cell uses standard `requests` and `json.dumps(..., indent=2)` without custom wrapper helpers. Each step chains its prerequisite notebook with `%run ./0X_...ipynb`, so you can open any notebook in a fresh kernel and run all cells top to bottom. Stop any external negotiation autopilot during Step 6 and Annex A3.
 </Callout>
 
 ---
@@ -67,23 +69,26 @@ DS-Agent ships a tutorial of **nine Jupyter notebooks** in `static/tutorial/` th
 
 ---
 
-## The Nine Steps
+## The Ten Steps
 
 | Step | Notebook | What it shows |
 | :--- | :--- | :--- |
-| 1 | **`01_onboarding.ipynb`** | Wallets and DIDs (`/api/v1/wallet/*`, `/.well-known/did.json`), a `DataSpaceParticipant` credential from the Authority (`/api/v1/vc-request/*`), Consumer and Provider connected both ways with tokens (`/api/v1/peer-connection/*`), and their DSP addresses. |
-| 2 | **`02_catalog.ipynb`** | The Provider's dataset with an `http+pull` and an `http+push` distribution (`/api/v1/catalog-agent/*`), checked by the doctor against DSP, DCAT 3 and DCAT-AP. |
-| 3 | **`03_offers.ipynb`** | ODRL offers from a policy template, composed from several, and written by hand; an offer with a term nothing can evaluate refused with `400`. |
-| 4 | **`04_connectors.ipynb`** | A backend secret in the Keystore (`/api/v1/keystore/secrets`), a `BEARER_TOKEN` PULL connector that uses it and a `NO_AUTH` PUSH connector that subscribes to a backend (`/api/v1/connector/*`). |
-| 5 | **`05_discovery.ipynb`** | The Consumer reads the Provider's catalog and one dataset over DSP (`/dsp/current/catalog/rpc/*`), and the RPC pattern every later step follows. |
-| 6 | **`06_negotiation.ipynb`** | The negotiation state machine (`/dsp/current/negotiations/rpc/*`) walked four ways: haggling with counter-offers, straight agreement, Provider-initiated offer and termination; the records on both sides. |
-| 7 | **`07_pull_transfer.ipynb`** | `http+pull`: request, start, reading through both dataplanes (`401` without credential), suspend (`403`), resume, role and shape refusals, termination, logs and events. |
-| 8 | **`08_push_transfer.ipynb`** | `http+push`: the backend's events reach the Consumer's sink, suspend unsubscribes, completion; then a request the Provider starts on its own (`/dsp/current/transfers/bff-rpc/setup-request`, `autoStart`). |
-| 9 | **`09_policies.ipynb`** | Governance: a dataset hidden (`404`), seen but not negotiable (`403 POLICY_NOT_GRANTED`); an offer for another participant (`403 POLICY_DENIED`), three `GET` uses (`403` for `HEAD`, `410` once spent, `FULFILLED`), revocation, expiry, and the extensions registered at boot. |
+| 1 | **`01_onboarding.ipynb`** | Wallets and DIDs (`/api/v1/wallet/*`, `/.well-known/did.json`), `DataSpaceParticipant` credentials (`/api/v1/vc-request/*`), bidirectional GNAP grants (`/api/v1/peer-connection/*`, `/api/v1/gate/request/all`, `/api/v1/mates/all`), and DSP base URLs. |
+| 2 | **`02_catalog.ipynb`** | Provider dataset creation, `draft` → `publish` lifecycle, `http+pull` and `http+push` distributions (`/api/v1/catalog-agent/*`), and profile doctor diagnostics (`dsp`, `dcat3`, `dcat-ap`). |
+| 3 | **`03_offers.ipynb`** | ODRL offers from a policy template, composed from several, and plain ODRL with declarative `eth:*` commitments; save-time validation errors (`POLICY_TERM_NOT_IN_VOCABULARY`, `POLICY_TERM_DECLARATIVE`, `POLICY_OPERAND_UNAVAILABLE`); catalog offers and clauses inherited by datasets (`/clauses`, `/resource-policies`). |
+| 4 | **`04_connectors.ipynb`** | A backend secret in the Keystore (`/api/v1/keystore/secrets`), a `BEARER_TOKEN` PULL connector (`policyCacheTtlSecs`) and a `NO_AUTH` PUSH connector (`/api/v1/connector/*`). |
+| 5 | **`05_discovery.ipynb`** | Consumer DSP catalog query, cached `/peer-catalogs`, `403` before grant step-up, widening the GNAP grant (`/peer-connection/request/{id}/access`), and selecting the offer. |
+| 6 | **`06_negotiation.ipynb`** | DSP 2025-1 contract negotiation (`/dsp/current/negotiations/rpc/*`) with counter-offers signing a 500-use + `eth:auditAlgorithm` agreement, message trail, and `/compiled-group`. |
+| 7 | **`07_pull_transfer.ipynb`** | Continuous `http+pull`: request, start, reading through both dataplanes (`401` without credential) with `runtimeState.uses` tracking, suspend (`403`), resume, role/shape guards, termination, logs, and events. |
+| 8 | **`08_push_transfer.ipynb`** | `http+push`: backend events forwarded to the Consumer sink with `runtimeState.uses` tracking, suspend/unsubscribe, completion, and `autoStart` (`/dsp/current/transfers/bff-rpc/setup-request`). |
+| 9 | **`09_governance.ipynb`** | Registered extensions and checkpoints (`/api/v1/admin/extensions`), resource governance (`eunomia:discover` `404`, `eunomia:negotiate` `POLICY_NOT_GRANTED`, `/governance/{id}/peers/{peer}`), and participant-restricted offers (`POLICY_DENIED`). |
+| 10 | **`10_dataplane_policies.ipynb`** | Dataplane XACML PEP enforcement: counted uses in PostgreSQL (`200`, `200`, `410` → `FULFILLED`), agreement revocation (`REVOKED`), and time expiry (`PT5S`), verified with `GET :8081/_demo/reads` (`0` backend hits on denials). |
 
-## Annexes (Provider only)
+## Annexes
 
 | Annex | Notebook | What it shows |
 | :--- | :--- | :--- |
-| A1 | **`A1_catalog_import_export.ipynb`** | The catalog projected in `dsp`, `dcat3` and `dcat-ap`, downloaded as JSON-LD, Turtle, N-Triples or RDF/XML; DCAT-AP 3.0.1 documents validated with SEMIC's SHACL shapes and imported (`dryRun`, `mode=upsert\|create`, `422` reports). |
-| A2 | **`A2_catalog_schemas.ipynb`** | JSON Schemas inferred from samples, validated, hosted as immutable versions at open URLs, published as `dct:conformsTo`, with `409` deletion guards and `If-Match` updates. |
+| A1 | **`A1_catalog_import_export.ipynb`** | *(Provider only)* Catalog projections in `dsp`, `dcat3`, and `dcat-ap`, downloaded as JSON-LD, Turtle, N-Triples, or RDF/XML; DCAT-AP 3.0.1 documents validated with SEMIC SHACL shapes and imported (`dryRun`, `mode=upsert\|create`, `422` reports). |
+| A2 | **`A2_catalog_schemas.ipynb`** | *(Provider only)* JSON Schemas inferred from samples, validated, hosted as immutable versions at open URLs, published as `dct:conformsTo`, external URL checks, `409` deletion guards, and `If-Match` updates. |
+| A3 | **`A3_negotiation_patterns.ipynb`** | Direct agreement without counter-offers, Provider-initiated offers (`setup-offer-init`), and termination (`setup-termination` + `ContractNegotiationError`). |
+| A4 | **`A4_finite_pull_transfer.ipynb`** | Single-shot `FINITE` HTTP PULL (`lifetime: "FINITE"`) persisted in `dataplane_delivery_state` and auto-completing over DSP (`COMPLETED`) on stream EOF. |

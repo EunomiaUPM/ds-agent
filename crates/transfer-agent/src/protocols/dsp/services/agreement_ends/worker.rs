@@ -22,8 +22,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::facades::agreement::{AgreementChange, AgreementNoticesTrait};
-use dataplane::DataplaneSignal;
 use dataplane::proxy::DataAccessGate;
+use dataplane::DataplaneSignal;
 use futures_util::StreamExt;
 use tokio_util::sync::CancellationToken;
 use urn::Urn;
@@ -74,7 +74,6 @@ impl AgreementEndsWorker {
         }
         if let Some(gate) = &self.gate {
             gate.forget_agreement(&change.agreement_id);
-            gate.usage().consolidate_one(&change.agreement_id).await;
         }
         let Ok(agreement_id) = change.agreement_id.parse::<Urn>() else {
             return;

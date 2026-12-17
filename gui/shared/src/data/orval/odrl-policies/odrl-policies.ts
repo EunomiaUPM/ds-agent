@@ -39,8 +39,10 @@ import type {
 import type {
   BadRequestResponse,
   BatchRequests,
+  EffectiveOfferDto,
   ForbiddenResponse,
   GetAllOdrlPoliciesParams,
+  GetPublishedOdrlPolicyParams,
   NewOdrlPolicyDto,
   NewPolicyCompositionDto,
   NotFoundResponse,
@@ -1033,7 +1035,282 @@ export const useDeleteOdrlPoliciesByEntity = <TError = BadRequestResponse | Unau
       > => {
       return useMutation(getDeleteOdrlPoliciesByEntityMutationOptions(options), queryClient);
     }
-    export type getOdrlPolicyByIdResponse200 = {
+    export type getPublishedOdrlPolicyResponse200 = {
+  data: EffectiveOfferDto
+  status: 200
+}
+
+export type getPublishedOdrlPolicyResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
+export type getPublishedOdrlPolicyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getPublishedOdrlPolicyResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getPublishedOdrlPolicyResponseSuccess = (getPublishedOdrlPolicyResponse200) & {
+  headers: Headers;
+};
+export type getPublishedOdrlPolicyResponseError = (getPublishedOdrlPolicyResponse400 | getPublishedOdrlPolicyResponse401 | getPublishedOdrlPolicyResponse404) & {
+  headers: Headers;
+};
+
+export type getPublishedOdrlPolicyResponse = (getPublishedOdrlPolicyResponseSuccess | getPublishedOdrlPolicyResponseError)
+
+export const getGetPublishedOdrlPolicyUrl = (id: string,
+    params?: GetPublishedOdrlPolicyParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/odrl-policies/published/${id}?${stringifiedParams}` : `/odrl-policies/published/${id}`
+}
+
+/**
+ * The rules a peer reads in `hasPolicy` and a negotiation is compared with (DSP 8.2.1): the
+ * offer with the clauses of every catalog above. An inherited offer is asked by the id it has
+ * in the dataset, which is always the same. 404 when no published dataset has the offer; the
+ * id of an offer written on a catalog is not published itself.
+ * @summary An offer as its dataset publishes it over DSP
+ */
+export const getPublishedOdrlPolicy = async (id: string,
+    params?: GetPublishedOdrlPolicyParams, options?: Parameters<typeof customInstance>[1]): Promise<getPublishedOdrlPolicyResponse> => {
+
+  return customInstance<getPublishedOdrlPolicyResponse>(getGetPublishedOdrlPolicyUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublishedOdrlPolicyInfiniteQueryKey = (id: string,
+    params?: GetPublishedOdrlPolicyParams,) => {
+    return [
+    'infinite', `/odrl-policies/published/${id}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getGetPublishedOdrlPolicyQueryKey = (id: string,
+    params?: GetPublishedOdrlPolicyParams,) => {
+    return [
+    `/odrl-policies/published/${id}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPublishedOdrlPolicyInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(id: string,
+    params?: GetPublishedOdrlPolicyParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublishedOdrlPolicyInfiniteQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>> = ({ signal }) => getPublishedOdrlPolicy(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublishedOdrlPolicyInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>>
+export type GetPublishedOdrlPolicyInfiniteQueryError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse
+
+
+/**
+ * The rules a peer reads in `hasPolicy` and a negotiation is compared with (DSP 8.2.1): the
+ * offer with the clauses of every catalog above. An inherited offer is asked by the id it has
+ * in the dataset, which is always the same. 404 when no published dataset has the offer; the
+ * id of an offer written on a catalog is not published itself.
+ * @summary An offer as its dataset publishes it over DSP
+ */
+export function useGetPublishedOdrlPolicyInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    params: undefined |  GetPublishedOdrlPolicyParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublishedOdrlPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getPublishedOdrlPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The rules a peer reads in `hasPolicy` and a negotiation is compared with (DSP 8.2.1): the
+ * offer with the clauses of every catalog above. An inherited offer is asked by the id it has
+ * in the dataset, which is always the same. 404 when no published dataset has the offer; the
+ * id of an offer written on a catalog is not published itself.
+ * @summary An offer as its dataset publishes it over DSP
+ */
+export function useGetPublishedOdrlPolicyInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    params?: GetPublishedOdrlPolicyParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublishedOdrlPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getPublishedOdrlPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The rules a peer reads in `hasPolicy` and a negotiation is compared with (DSP 8.2.1): the
+ * offer with the clauses of every catalog above. An inherited offer is asked by the id it has
+ * in the dataset, which is always the same. 404 when no published dataset has the offer; the
+ * id of an offer written on a catalog is not published itself.
+ * @summary An offer as its dataset publishes it over DSP
+ */
+export function useGetPublishedOdrlPolicyInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    params?: GetPublishedOdrlPolicyParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The rules a peer reads in `hasPolicy` and a negotiation is compared with (DSP 8.2.1): the
+ * offer with the clauses of every catalog above. An inherited offer is asked by the id it has
+ * in the dataset, which is always the same. 404 when no published dataset has the offer; the
+ * id of an offer written on a catalog is not published itself.
+ * @summary An offer as its dataset publishes it over DSP
+ */
+export function useGetPublishedOdrlPolicyInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    params?: GetPublishedOdrlPolicyParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublishedOdrlPolicyInfiniteQueryOptions(id,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublishedOdrlPolicyQueryOptions = <TData = Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(id: string,
+    params?: GetPublishedOdrlPolicyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublishedOdrlPolicyQueryKey(id,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>> = ({ signal }) => getPublishedOdrlPolicy(id,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublishedOdrlPolicyQueryResult = NonNullable<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>>
+export type GetPublishedOdrlPolicyQueryError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse
+
+
+/**
+ * The rules a peer reads in `hasPolicy` and a negotiation is compared with (DSP 8.2.1): the
+ * offer with the clauses of every catalog above. An inherited offer is asked by the id it has
+ * in the dataset, which is always the same. 404 when no published dataset has the offer; the
+ * id of an offer written on a catalog is not published itself.
+ * @summary An offer as its dataset publishes it over DSP
+ */
+export function useGetPublishedOdrlPolicy<TData = Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    params: undefined |  GetPublishedOdrlPolicyParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublishedOdrlPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getPublishedOdrlPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The rules a peer reads in `hasPolicy` and a negotiation is compared with (DSP 8.2.1): the
+ * offer with the clauses of every catalog above. An inherited offer is asked by the id it has
+ * in the dataset, which is always the same. 404 when no published dataset has the offer; the
+ * id of an offer written on a catalog is not published itself.
+ * @summary An offer as its dataset publishes it over DSP
+ */
+export function useGetPublishedOdrlPolicy<TData = Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    params?: GetPublishedOdrlPolicyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublishedOdrlPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getPublishedOdrlPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The rules a peer reads in `hasPolicy` and a negotiation is compared with (DSP 8.2.1): the
+ * offer with the clauses of every catalog above. An inherited offer is asked by the id it has
+ * in the dataset, which is always the same. 404 when no published dataset has the offer; the
+ * id of an offer written on a catalog is not published itself.
+ * @summary An offer as its dataset publishes it over DSP
+ */
+export function useGetPublishedOdrlPolicy<TData = Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    params?: GetPublishedOdrlPolicyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The rules a peer reads in `hasPolicy` and a negotiation is compared with (DSP 8.2.1): the
+ * offer with the clauses of every catalog above. An inherited offer is asked by the id it has
+ * in the dataset, which is always the same. 404 when no published dataset has the offer; the
+ * id of an offer written on a catalog is not published itself.
+ * @summary An offer as its dataset publishes it over DSP
+ */
+export function useGetPublishedOdrlPolicy<TData = Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    params?: GetPublishedOdrlPolicyParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublishedOdrlPolicy>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublishedOdrlPolicyQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getOdrlPolicyByIdResponse200 = {
   data: OdrlPolicyDto
   status: 200
 }

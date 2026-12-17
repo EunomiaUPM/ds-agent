@@ -29,8 +29,8 @@ pub use consumer::{
     OAuthBearerConsumerContext, RdkafkaConsumerFactory,
 };
 pub use lease::{
-    KafkaLeaseManager, LeaseBackendTrait, LeaseRenewOutcome, DEFAULT_KAFKA_LEASE_RENEW_MS,
-    DEFAULT_KAFKA_LEASE_TTL_MS,
+    KafkaLeaseManager, LeaseBackendTrait, LeaseRenewOutcome, MockLeaseBackendTrait,
+    DEFAULT_KAFKA_LEASE_RENEW_MS, DEFAULT_KAFKA_LEASE_TTL_MS,
 };
 pub use recovery::KafkaRecoveryWorker;
 pub use supervisor::KafkaRelaySupervisor;

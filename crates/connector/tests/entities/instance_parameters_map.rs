@@ -56,6 +56,7 @@ fn template_with_url(url: &str) -> ConnectorTemplateDto {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: url.to_string(),
                 method: TemplateVecString::Value(vec!["GET".to_string()]),
@@ -72,6 +73,7 @@ fn template_with_body(body: &str) -> ConnectorTemplateDto {
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/resource".to_string(),
                 method: TemplateVecString::Value(vec!["POST".to_string()]),

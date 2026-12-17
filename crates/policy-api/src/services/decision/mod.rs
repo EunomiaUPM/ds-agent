@@ -20,14 +20,23 @@
 use std::sync::Arc;
 
 use crate::compiled::CompiledPolicy;
-use crate::entities::{Decision, EvalContext, PolicyPhase};
+use crate::entities::{Decision, EvalContext, PolicyFamily, PolicyPhase};
 
 /// What to decide: the action of the phase under every policy, combined with AND.
 pub struct DecisionRequest {
     pub phase: PolicyPhase,
+    pub family: PolicyFamily,
     pub action: String,
     pub policies: Vec<Arc<CompiledPolicy>>,
     pub context: EvalContext,
+}
+
+impl DecisionRequest {
+    /// A contract may leave terms for a later phase; governance is never asked again, so a term
+    /// it cannot measure denies.
+    pub fn allows_pending(&self) -> bool {
+        self.family == PolicyFamily::Contract && self.phase.allows_pending()
+    }
 }
 
 /// Decides; an unknown value at the root is Deny, never an error.

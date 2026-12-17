@@ -32,7 +32,6 @@ pub mod entities;
 pub mod errors;
 pub mod facade;
 pub mod http;
-pub mod policy;
 pub mod proxy;
 pub mod relay;
 pub mod services;

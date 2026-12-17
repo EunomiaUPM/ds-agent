@@ -19,11 +19,13 @@
 //! templates, offerings, the catalogs fetched from peers and catalog import and export.
 
 pub mod catalog_exchange;
+pub mod clauses;
 pub mod common;
 pub mod dataset_offerings;
 pub mod governance;
 pub mod odrl_policies;
 pub mod peer_catalogs;
 pub mod policy_templates;
+pub mod resource_policies;
 pub mod resources;
 pub mod schemas;

@@ -24,6 +24,7 @@ mod agreement_ends;
 mod dataflows;
 mod dataplane_router;
 mod dataplane_signals;
+mod policy_store;
 mod tck_scenarios;
 mod transfer_messages;
 mod transfer_processes;

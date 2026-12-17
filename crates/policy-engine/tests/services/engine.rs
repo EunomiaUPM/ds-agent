@@ -6,7 +6,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use policy_api::compiled::{CompiledPolicy, PolicyCompiler};
 use policy_api::entities::Vocabulary;
-use policy_api::entities::{AgreementContext, EvalContextBuilder, PolicyPhase};
+use policy_api::entities::{AgreementContext, EvalContextBuilder, PolicyFamily, PolicyPhase};
 use policy_api::extensions::PolicyExtensions;
 use policy_api::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, Vocab};
 use policy_api::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
@@ -56,6 +56,7 @@ impl Fixture {
         }
         let request = DecisionRequest {
             phase,
+            family: PolicyFamily::Contract,
             action: phase.action().to_string(),
             policies,
             context: cx.build(),
@@ -76,6 +77,7 @@ impl Fixture {
         cx.until(Self::at(until));
         let request = DecisionRequest {
             phase: PolicyPhase::ContractNegotiation,
+            family: PolicyFamily::Contract,
             action: PolicyPhase::ContractNegotiation.action().to_string(),
             policies,
             context: cx.build(),
@@ -105,12 +107,12 @@ fn until_2027() -> OdrlPolicy {
     )
 }
 
-/// The core freezes `use`, `read`, four left operands and ten operators.
+/// The core freezes `use`, `read`, seven left operands and ten operators.
 #[test]
 fn core_pieces_are_linked() {
     let fx = Fixture::new();
     assert_eq!(fx.extensions.operators.len(), 10);
-    assert_eq!(fx.extensions.left_operands.len(), 5);
+    assert_eq!(fx.extensions.left_operands.len(), 7);
     assert!(fx.extensions.includes("odrl:use", "odrl:read"));
     assert!(!fx.extensions.includes("odrl:read", "odrl:use"));
 }
@@ -385,7 +387,7 @@ fn uncovered_terms_are_reported_at_boot() {
         .map(|f| f.entry.as_str())
         .collect();
     assert!(
-        uncovered.iter().any(|e| e.contains("eunomia:pathPattern")),
+        uncovered.iter().any(|e| e.contains("eunomia:federate")),
         "{uncovered:?}"
     );
     assert!(

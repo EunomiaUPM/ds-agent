@@ -48,6 +48,8 @@ pub struct Decision {
     pub pending: Vec<String>,
     /// Left operands whose measure failed.
     pub unknown: Vec<String>,
+    /// What the policies ask and nothing checks, so nobody reads a permit as their keeping.
+    pub commitments: Vec<String>,
 }
 
 impl Decision {
@@ -66,6 +68,7 @@ impl Decision {
             values: BTreeMap::new(),
             pending: Vec::new(),
             unknown: Vec::new(),
+            commitments: Vec::new(),
         }
     }
 

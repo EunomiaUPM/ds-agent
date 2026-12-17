@@ -22,16 +22,18 @@ enum ValueKind {
 }
 
 enum ContextPart {
+  reserved 6;
+  reserved "REQUEST";
   CONTEXT_PART_UNSPECIFIED = 0;
   CLOCK = 1;
   PEER = 2;
   GRANT = 3;
   OFFER = 4;
   AGREEMENT = 5;
-  REQUEST = 6;
   USAGE = 7;
   CREDENTIALS = 8;
   DATASPACE = 9;
+  CLAIMS = 10;
 }
 
 message DescribeRequest {}

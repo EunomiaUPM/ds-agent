@@ -20,6 +20,7 @@
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::StatusCode;
+use catalog_agent::entities::effective_offer::EffectiveOffer;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::http::odrl_policies::OdrlOfferEntityRouter;
 use catalog_agent::services::odrl_policies::MockOdrlPolicyServiceTrait;
@@ -28,8 +29,9 @@ use common::test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
-use crate::support::builders::{id, offer};
+use crate::support::builders::{id, offer, urn};
 use crate::support::context::TestContext;
+use crate::support::tree::Tree;
 
 async fn post(router: axum::Router, body: Value) -> (StatusCode, Value) {
     let mut request = Request::post("/")
@@ -95,4 +97,37 @@ async fn offer_rules_in_another_context_are_refused() {
     )
     .await;
     assert!(status.is_client_error(), "{status}");
+}
+
+/// A peer's offer is asked by id and dataset, and comes as the dataset publishes it.
+#[tokio::test]
+async fn published_offer_says_where_it_comes_from() {
+    let dataset = urn(ResourceKind::Dataset, 6);
+    let on_catalog = offer(1, &urn(ResourceKind::Catalog, 5)).id;
+    let derived = EffectiveOffer::derived_id(&on_catalog, &dataset);
+    let ctx = Tree::new()
+        .offer(1, ResourceKind::Catalog, 5, &[])
+        .context()
+        .build();
+    let mut request = Request::get(format!("/published/{derived}?dataset={dataset}"))
+        .body(Body::empty())
+        .unwrap();
+    request.extensions_mut().insert(TestUsers::alone("ana"));
+
+    let response = OdrlOfferEntityRouter::new(ctx)
+        .router()
+        .oneshot(request)
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    let found: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(found["id"], json!(derived.to_string()));
+    assert_eq!(found["entity"], json!(dataset.to_string()));
+    assert_eq!(found["source"], json!(on_catalog.to_string()));
+    assert_eq!(found["inheritedFrom"], json!(id(ResourceKind::Catalog, 5)));
+    assert_eq!(found["odrlOffer"]["@type"], "Offer");
 }

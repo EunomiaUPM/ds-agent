@@ -9,9 +9,12 @@ import { ControlPointChips } from "./ControlPointChips";
 /** A catalog offer: what it says, its rules as a table, and whatever actions the page adds. */
 export function PolicyCard({
   policy,
+  badge,
   actions,
 }: {
   policy: OdrlPolicyDto;
+  /** Where it was written. */
+  badge?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
   return (
@@ -19,7 +22,10 @@ export function PolicyCard({
       <header className="flex items-start gap-3 border-b border-line px-4 py-3">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-sky" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{policy.description || "Untitled offer"}</p>
+          <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            {policy.description || "Untitled offer"}
+            {badge}
+          </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <Identifier value={policy.id} />
             <span>·</span>

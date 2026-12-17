@@ -124,13 +124,13 @@ impl StoredAgreement {
     pub fn into_odrl(self, agreement_id: &Urn) -> Outcome<OdrlAgreement> {
         let target = Urn::from_str(&self.target)
             .map_err(|_| Errors::parse(format!("agreement {agreement_id} has no URN target")))?;
-        Ok(OdrlAgreement::from_stored(
+        OdrlAgreement::from_stored(
             agreement_id.clone(),
             target,
             self.provider_participant_id,
             self.consumer_participant_id,
             &self.agreement_content,
-        ))
+        )
     }
 
     /// The agreement only while it is ACTIVE and its window is open.

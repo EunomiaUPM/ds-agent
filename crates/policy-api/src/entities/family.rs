@@ -18,11 +18,11 @@
 //! The two families of policies: governance grants capabilities over a resource and never leaves
 //! the provider; a contract (offer, agreement) rules the use of the data and travels in DSP.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub use common::facades::catalog::Capability;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PolicyFamily {
     Governance,

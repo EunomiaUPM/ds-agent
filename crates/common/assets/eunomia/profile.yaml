@@ -1,5 +1,6 @@
 # The core vocabulary the connector ships: the terms a policy may use when no Vocabulary Hub
-# serves one. Same language as the Hub's profiles (alexandria.profiles/v1).
+# serves one. Same language as the Hub's profiles (alexandria.profiles/v1), plus `enforcement`:
+# `technical` (the default, a piece evaluates the term) or `declarative` (nothing checks it).
 dsl: alexandria.profiles/v1
 kind: OdrlProfile
 profile:
@@ -28,7 +29,9 @@ adopted:
       signature:
         datatype: xsd:integer
         operators: [lt, lteq, gt, gteq, eq]
+    # Nobody can check what the data is used for once delivered: a commitment.
     - term: odrl:purpose
+      enforcement: declarative
       signature:
         value_kind: iri
         operators: [eq, neq, isA, isAnyOf, isNoneOf]
@@ -65,20 +68,6 @@ terms:
     signature:
       datatype: xsd:boolean
       operators: [eq]
-  - id: httpMethod
-    kind: left_operand
-    label: { en: HTTP method }
-    definition: { en: Method of the data request through the data plane. }
-    signature:
-      datatype: xsd:string
-      operators: [eq, neq, isAnyOf, isNoneOf]
-  - id: pathPattern
-    kind: left_operand
-    label: { en: Path pattern }
-    definition: { en: Path of the data request through the data plane. }
-    signature:
-      datatype: xsd:string
-      operators: [eq, isAnyOf]
   - id: participant
     kind: left_operand
     label: { en: Participant }

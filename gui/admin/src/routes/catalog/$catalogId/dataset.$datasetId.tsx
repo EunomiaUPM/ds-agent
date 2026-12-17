@@ -29,10 +29,9 @@ import {
   getGetDistributionsByDatasetIdQueryOptions,
 } from "shared/src/data/orval/distributions/distributions";
 import { useGetConnectorInstanceByDistribution } from "shared/src/data/orval/connector/connector";
-import { useGetPoliciesByEntityId } from "shared/src/data/orval/odrl-policies/odrl-policies";
+import { useGetResourcePolicies } from "shared/src/data/orval/resource-policies/resource-policies";
 import { useGetCatalogById } from "shared/src/data/orval/catalogs/catalogs";
 import { useDoctorDataset } from "shared/src/data/orval/doctor/doctor";
-import { OdrlPolicyDto } from "shared/src/data/orval/model";
 import { Badge, PageLayout } from "@eunomia/ui";
 import { PageHeader } from "@eunomia/ui";
 import { FieldGrid } from "@eunomia/ui";
@@ -50,12 +49,8 @@ import {
   extractPrimaryProtocol,
 } from "shared/src/components/connector/ConnectorSpecView";
 import { InstantiateConnectorDialog } from "shared/src/components/connector/InstantiateConnectorDialog";
-import { PolicyCard } from "shared/src/components/policy/PolicyCard";
-import { PolicyComposer } from "shared/src/components/policy/PolicyComposer";
-import { PolicyDetailDialog } from "shared/src/components/policy/PolicyDetailDialog";
-import { PolicyTemplateApi } from "shared/src/data/policyTemplateApi";
 import { DoctorPanel } from "shared/src/components/catalog/DoctorPanel";
-import { GovernancePanel } from "shared/src/components/catalog/GovernancePanel";
+import { ResourcePoliciesPanel } from "shared/src/components/catalog/ResourcePoliciesPanel";
 import { ContractNegotiationNewOfferDialog } from "shared/src/components/dialogs/ContractNegotiationNewOfferDialog";
 import {
   CatalogResourceEditor,
@@ -145,7 +140,6 @@ function DatasetPage() {
   const { catalogId, datasetId } = Route.useParams();
   const navigate = useNavigate();
   const { self } = useParticipantDirectory();
-  const [composerOpen, setComposerOpen] = useState(false);
   const [editing, setEditing] = useState<EditorTarget | null>(null);
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const [instantiating, setInstantiating] = useState<InstantiateTarget | null>(null);
@@ -157,11 +151,7 @@ function DatasetPage() {
     isPending: distributionsPending,
     refetch: refetchDistributions,
   } = useGetDistributionsByDatasetId(datasetId);
-  const {
-    data: policiesData,
-    isPending: policiesPending,
-    refetch: refetchPolicies,
-  } = useGetPoliciesByEntityId(datasetId);
+  const { data: policiesData, isPending: policiesPending } = useGetResourcePolicies(datasetId);
   const { data: doctorData } = useDoctorDataset(datasetId, { deep: true });
 
   const dataset =
@@ -172,7 +162,7 @@ function DatasetPage() {
     distributionsData?.status === 200
       ? CatalogViews.list(distributionsData.data, CatalogViews.distribution)
       : [];
-  const policies = policiesData?.status === 200 ? policiesData.data : [];
+  const offers = policiesData?.status === 200 ? (policiesData.data.effective ?? []) : [];
   const doctor = doctorData?.status === 200 ? doctorData.data : undefined;
 
   if (!dataset) return null;
@@ -237,16 +227,15 @@ function DatasetPage() {
         <TabsList>
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="policies">
-            Access policies{" "}
+            Policies{" "}
             {policiesData?.status === 200 ? (
-              <CountBadge n={policies.length} showZero />
+              <CountBadge n={offers.length} showZero />
             ) : policiesPending ? (
               "…"
             ) : (
               "—"
             )}
           </TabsTrigger>
-          <TabsTrigger value="governance">Governance</TabsTrigger>
           <TabsTrigger value="distributions">
             Distributions{" "}
             {distributionsData?.status === 200 ? (
@@ -277,72 +266,25 @@ function DatasetPage() {
         </TabsContent>
 
         <TabsContent value="policies" className="pt-3">
-          <QueryPanel
-            pending={policiesPending}
-            failed={policiesData?.status !== 200}
-            retry={refetchPolicies}
-          >
-            {policies.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-line py-10 text-center">
-                <p className="text-sm text-foreground-300">
-                  No offer is attached yet, so consumers cannot negotiate this dataset.
-                </p>
-                <Button size="sm" className="mt-4" onClick={() => setComposerOpen(true)}>
-                  <Plus /> Add policy
-                </Button>
-              </div>
-            ) : (
-              <>
-                <div className="mb-3 flex justify-end">
-                  <Button size="sm" onClick={() => setComposerOpen(true)}>
-                    <Plus /> Add policy
+          <ResourcePoliciesPanel
+            kind="dataset"
+            resourceId={datasetId}
+            title={dataset.title}
+            offerActions={(offer) => (
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button size="sm" variant="outline">
+                    Offer to a participant
                   </Button>
-                </div>
-                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                  {policies.map((policy: OdrlPolicyDto) => (
-                    <PolicyCard
-                      key={policy.id}
-                      policy={policy}
-                      actions={
-                        <>
-                          <PolicyDetailDialog policy={policy} />
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              setDeleting({
-                                kind: "policy",
-                                id: policy.id,
-                                title: policy.description ?? undefined,
-                              })
-                            }
-                          >
-                            <Trash2 /> Delete
-                          </Button>
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button size="sm" variant="outline">
-                                Offer to a participant
-                              </Button>
-                            </DialogTrigger>
-                            <ContractNegotiationNewOfferDialog
-                              policy={policy}
-                              catalogId={catalogId}
-                              datasetId={dataset.id}
-                            />
-                          </Dialog>
-                        </>
-                      }
-                    />
-                  ))}
-                </div>
-              </>
+                </DialogTrigger>
+                <ContractNegotiationNewOfferDialog
+                  policy={offer}
+                  catalogId={catalogId}
+                  datasetId={dataset.id}
+                />
+              </Dialog>
             )}
-          </QueryPanel>
-        </TabsContent>
-
-        <TabsContent value="governance" className="pt-3">
-          <GovernancePanel resourceId={datasetId} noun="dataset" />
+          />
         </TabsContent>
 
         <TabsContent value="distributions" className="pt-3">
@@ -487,21 +429,6 @@ function DatasetPage() {
           <JsonTable value={dataset} expandDepth={1} />
         </TabsContent>
       </Tabs>
-
-      <PolicyComposer
-        open={composerOpen}
-        onOpenChange={setComposerOpen}
-        targetLabel={dataset.title ?? dataset.id}
-        onSubmit={async (parts, description) => {
-          await PolicyTemplateApi.compose({
-            entityId: datasetId,
-            entityType: "Dataset",
-            parts,
-            description,
-          });
-          await refetchPolicies();
-        }}
-      />
 
       <InstantiateConnectorDialog
         open={!!instantiating}

@@ -1,8 +1,9 @@
 import React from "react";
 import { Ban, CheckCircle2, ClipboardList, GitMerge, Layers, Puzzle } from "lucide-react";
-import { cn } from "@eunomia/ui";
-import { formatOperator } from "@eunomia/ui";
+import { Badge, cn, formatOperator } from "@eunomia/ui";
 import type { PolicyTemplateKind } from "shared/src/data/orval/model";
+import { PolicyVocabulary, usePolicyVocabulary } from "shared/src/data/policyVocabulary";
+import { OdrlRulesView } from "./OdrlRulesView";
 
 type Json = Record<string, unknown>;
 
@@ -40,24 +41,35 @@ export interface TemplateContentViewProps {
   /** How a reference `id@version` is shown; a link on pages that have one. */
   renderRef?: (reference: string) => React.ReactNode;
   className?: string;
+  vocabulary?: PolicyVocabulary;
 }
 
-/** A template's content read as structure: included policies, rules and their conditions, with
- * references to other templates and `$parameters` marked out. */
+/** A template's content read as structure: included policies, rules, OVC claims and commitments. */
 export function TemplateContentView({
   kind,
   content,
   renderRef,
   className,
+  vocabulary: givenVocabulary,
 }: TemplateContentViewProps) {
+  const loaded = usePolicyVocabulary();
+  const vocabulary = givenVocabulary ?? loaded;
   const ref = renderRef ?? ((r: string) => <span className="font-mono">{r}</span>);
   const c = (content ?? {}) as Json;
   return (
     <div className={cn("space-y-3 text-sm", className)}>
-      {kind === "constraint" && <TemplateContentView.Constraint value={c} renderRef={ref} />}
+      {kind === "constraint" && (
+        <TemplateContentView.Constraint value={c} renderRef={ref} vocabulary={vocabulary} />
+      )}
       {kind === "rule" &&
         LISTS.filter((l) => l.key in c).map((l) => (
-          <TemplateContentView.Rule key={l.key} list={l} rule={c[l.key] as Json} renderRef={ref} />
+          <TemplateContentView.Rule
+            key={l.key}
+            list={l}
+            rule={c[l.key] as Json}
+            renderRef={ref}
+            vocabulary={vocabulary}
+          />
         ))}
       {kind === "policy" && (
         <>
@@ -80,6 +92,7 @@ export function TemplateContentView({
                 list={l}
                 rule={rule}
                 renderRef={ref}
+                vocabulary={vocabulary}
               />
             )),
           )}
@@ -91,15 +104,30 @@ export function TemplateContentView({
 
 type RenderRef = (reference: string) => React.ReactNode;
 
-/** A `$parameter` stands out; anything else is shown as its value. */
-TemplateContentView.Value = function Value({ value }: { value: unknown }) {
+/** A `$parameter` stands out; known vocabulary terms use their label. */
+TemplateContentView.Value = function Value({
+  value,
+  vocabulary,
+}: {
+  value: unknown;
+  vocabulary?: PolicyVocabulary;
+}) {
   if (typeof value === "string" && /^\$[A-Za-z]/.test(value))
     return (
       <span className="rounded bg-brand-sky/10 px-1 font-mono text-2xs text-brand-sky">
         {value}
       </span>
     );
-  const text = typeof value === "string" ? value : JSON.stringify(value);
+  const text =
+    value == null
+      ? ""
+      : Array.isArray(value)
+        ? OdrlRulesView.label(value, vocabulary)
+        : typeof value === "string"
+          ? vocabulary
+            ? vocabulary.labelOf(value)
+            : PolicyVocabulary.short(value)
+          : JSON.stringify(value);
   return <span className="font-mono text-2xs text-text">{text}</span>;
 };
 
@@ -129,9 +157,11 @@ TemplateContentView.Ref = function Ref({
 TemplateContentView.Constraint = function Constraint({
   value,
   renderRef,
+  vocabulary,
 }: {
   value: Json;
   renderRef: RenderRef;
+  vocabulary?: PolicyVocabulary;
 }) {
   if ("@ref" in value) return <TemplateContentView.Ref value={value} renderRef={renderRef} />;
   const op = Object.keys(LOGICAL).find((k) => Array.isArray(value[k]));
@@ -143,28 +173,64 @@ TemplateContentView.Constraint = function Constraint({
         </span>
         <div className="space-y-1.5 border-l-2 border-line pl-3">
           {(value[op] as Json[]).map((c, i) => (
-            <TemplateContentView.Constraint key={i} value={c} renderRef={renderRef} />
+            <TemplateContentView.Constraint
+              key={i}
+              value={c}
+              renderRef={renderRef}
+              vocabulary={vocabulary}
+            />
           ))}
         </div>
       </div>
     );
-  const left = value.leftOperand ?? value["ovc:leftOperand"];
+
+  let ovcLeft: unknown;
+  let ovcSubject: unknown;
+  let operator: unknown;
+  let rightOperand: unknown;
+  for (const [k, v] of Object.entries(value)) {
+    const key = PolicyVocabulary.key(k);
+    if (key === "ovc:leftOperand") ovcLeft = v;
+    else if (key === "ovc:credentialSubjectType") ovcSubject = v;
+    else if (key === "odrl:operator") operator = v;
+    else if (key === "odrl:rightOperand") rightOperand = v;
+  }
+  const leftRaw = value.leftOperand ?? ovcLeft;
+  const left =
+    ovcSubject !== undefined && typeof leftRaw === "string" && leftRaw.startsWith("$$")
+      ? leftRaw.slice(1)
+      : leftRaw;
+  const opRaw = operator ?? value.operator;
+  const right = rightOperand ?? value.rightOperand;
+  const opText =
+    typeof opRaw === "string" && !opRaw.startsWith("$")
+      ? PolicyVocabulary.value(PolicyVocabulary.key(opRaw))
+      : undefined;
+  const declarative =
+    ovcSubject === undefined &&
+    typeof left === "string" &&
+    Boolean(vocabulary?.isDeclarative(left));
+
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {"ovc:credentialSubjectType" in value && (
-        <span className="text-xs text-muted-foreground">
-          claim of <TemplateContentView.Value value={value["ovc:credentialSubjectType"]} />
+      {ovcSubject !== undefined && (
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Badge variant="outline" size="xs">
+            Claim
+          </Badge>
+          <TemplateContentView.Value value={ovcSubject} />
         </span>
       )}
-      <TemplateContentView.Value value={left} />
+      <TemplateContentView.Value value={left} vocabulary={ovcSubject ? undefined : vocabulary} />
       <span className="text-xs text-muted-foreground">
-        {typeof value.operator === "string" && !value.operator.startsWith("$") ? (
-          formatOperator(value.operator)
-        ) : (
-          <TemplateContentView.Value value={value.operator} />
-        )}
+        {opText ? formatOperator(opText) : <TemplateContentView.Value value={opRaw} />}
       </span>
-      <TemplateContentView.Value value={value.rightOperand} />
+      <TemplateContentView.Value value={right} vocabulary={vocabulary} />
+      {declarative && (
+        <Badge variant="outline" size="xs">
+          Not checked
+        </Badge>
+      )}
     </div>
   );
 };
@@ -173,32 +239,55 @@ TemplateContentView.Rule = function Rule({
   list,
   rule,
   renderRef,
+  vocabulary,
 }: {
   list: (typeof LISTS)[number];
   rule: Json;
   renderRef: RenderRef;
+  vocabulary?: PolicyVocabulary;
 }) {
-  const constraints = (
-    Array.isArray(rule.constraint) ? rule.constraint : rule.constraint ? [rule.constraint] : []
-  ) as Json[];
+  const std = OdrlRulesView.list<Json>(rule.constraint);
+  const ovc: Json[] = [];
+  for (const [k, v] of Object.entries(rule)) {
+    if (PolicyVocabulary.key(k) === "ovc:constraint") ovc.push(...OdrlRulesView.list<Json>(v));
+  }
+  if (rule.assignee && typeof rule.assignee === "object" && !Array.isArray(rule.assignee)) {
+    for (const [k, v] of Object.entries(rule.assignee as Json)) {
+      if (PolicyVocabulary.key(k) === "ovc:refinement") ovc.push(...OdrlRulesView.list<Json>(v));
+    }
+  }
+  const constraints = [...std, ...ovc];
+  const rawAction = String(rule.action ?? "");
+  const notChecked = !("@ref" in rule) && OdrlRulesView.isNotChecked(list.key, rule, vocabulary);
+
   return (
     <div className="rounded-lg border border-line p-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <list.Icon className={cn("h-4 w-4", list.tone)} />
         <span className="font-medium">{list.label}</span>
         {"@ref" in rule ? (
           <TemplateContentView.Ref value={rule} renderRef={renderRef} />
         ) : (
-          <span className="rounded bg-surface-2 px-1.5 py-px font-mono text-xs">
-            {String(rule.action ?? "")}
+          <span className="rounded bg-surface-2 px-1.5 py-px font-mono text-xs" title={rawAction}>
+            {vocabulary ? vocabulary.labelOf(rawAction) : PolicyVocabulary.short(rawAction)}
           </span>
+        )}
+        {notChecked && (
+          <Badge variant="outline" size="xs">
+            Not checked
+          </Badge>
         )}
       </div>
       {constraints.length > 0 && (
         <div className="mt-2.5 space-y-1.5 border-l-2 border-line pl-3">
           <span className="text-2xs uppercase tracking-wide text-muted-foreground">when</span>
           {constraints.map((c, i) => (
-            <TemplateContentView.Constraint key={i} value={c} renderRef={renderRef} />
+            <TemplateContentView.Constraint
+              key={i}
+              value={c}
+              renderRef={renderRef}
+              vocabulary={vocabulary}
+            />
           ))}
         </div>
       )}

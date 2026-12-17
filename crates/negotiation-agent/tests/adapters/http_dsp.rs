@@ -214,7 +214,7 @@ fn router_governed(
 ) -> Router {
     let limited = limited.map(|(peer, caps)| (peer.to_string(), caps));
     let mut catalog = MockCatalogFacadeTrait::new();
-    catalog.expect_get_offer().returning(|id| {
+    catalog.expect_get_offer().returning(|id, _| {
         if id.to_string() == OFFER {
             Ok(CatalogOffer {
                 id: OFFER.into(),

@@ -17,7 +17,12 @@ src/
 ├── lib.rs           Constants: SERVICE_NAME (`transfer-agent`), EVENT_PREFIX
 ├── main.rs          AgentCli::<TransferBoot>
 ├── entities/        Transfer processes and their identifiers, messages and envelopes, filters
-├── services/        Transfer process and transfer message use cases
+├── services/
+│   ├── transfer_process/  Transfer process CRUD and identifier assembly
+│   ├── transfer_message/  DSP message envelope persistence
+│   ├── policy_store/      `AgreementPolicyStore` reading persisted `CompiledPolicyGroup`s without JSON-LD parsing
+│   ├── data_access/       `DataAccessAgreements` implementing `dataplane::proxy::TransferPolicyPortTrait`
+│   └── dataflows/         External Data Plane Signaling flows driving the native data plane
 ├── data/            Repository traits, SeaORM repositories and migrations
 ├── http/            Management routers
 ├── grpc/            gRPC mirror of the management API
@@ -93,10 +98,11 @@ each TCK scenario and `/tck/transfers/requests` is mounted.
 | Port | `local` (monolith) | `remote` (standalone) |
 |---|---|---|
 | Auth | The auth module's adapters | Auth agent API (`ssi_auth`) |
-| Negotiation | `common::facades::negotiation`, served by the negotiation module | Negotiation agent API (`contracts`) |
+| Agreements | `AgreementLocalFacade` + shared `PolicyGroupStoreTrait` | Agreement API (`contracts`, incl. `GET /{id}/compiled-group` materialized locally) |
+| Notices | `RedisAgreementNotices` (`CacheType::Redis`) or `NoAgreementNotices` (`CacheType::Noop`) | Same |
 | Catalog | `common::facades::catalog`, served by the catalog module | Catalog agent API (`catalog`) |
 | Connectors | The catalog module's connector instances | Connector instances over the catalog API |
-| Dataplane | Always in-process | Same |
+| Dataplane | Always in-process (`DataplaneModule`, gated via `TransferPolicyPortTrait`) | Same |
 
 The agent depends on neither the negotiation nor the catalog crate: it reads them through the
 contracts they publish in `common`. `TransferPorts::connector_for` resolves the connector
@@ -119,11 +125,11 @@ and groups three modules:
 | `TransferAdminModule` | `{api}/transfer-agent`, plus the gRPC services |
 | The dataplane's `DataplaneModule` | `{api}/transfer-agent/dataplane` and `/dataplane/proxy` |
 
-`migrations()` lists the transfer tables, then the dataplane's. The dataplane needs Redis at the
-`cache` URL.
+`migrations()` lists the transfer tables, then the dataplane's (and `PolicyStoreMigrations` in
+`TransferBoot` when running standalone). Redis is optional (`cache_type: Noop` runs over PostgreSQL
+and in-process L1 caches; `cache_type: Redis` enables L2 caching and pub/sub agreement notices).
 
-Standalone, `TransferBoot` also registers `OAuthModule` and its `AdminSeeder`, and migrates
-the OAuth tables:
+Standalone, `TransferBoot` composes the agent over `RootContext`'s external OIDC token validator:
 
 ```
 cargo run -p transfer_agent -- setup -e <config.yaml>   # vault secrets and migrations

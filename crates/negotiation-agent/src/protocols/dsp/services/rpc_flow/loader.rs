@@ -22,10 +22,10 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use common::access::Caller;
-use common::dsp_common::DspActor;
 use common::dsp_common::paths;
+use common::dsp_common::DspActor;
 use common::rdf::RdfMessage;
-use serde_json::{Map, Value, json};
+use serde_json::{json, Map, Value};
 use urn::Urn;
 use ymir_config::traits::CommonConfigTrait;
 use ymir_config::traits::HostsConfigTrait;
@@ -265,7 +265,7 @@ impl NegotiationRpcLoader {
                 format!("offer {offer_id} has no target and is not a URN"),
             )
         })?;
-        let published = self.ctx.ports.catalog.get_offer(&id).await?;
+        let published = self.ctx.ports.catalog.get_offer(&id, None).await?;
         Ok((published.odrl_offer, Value::String(published.entity)))
     }
 

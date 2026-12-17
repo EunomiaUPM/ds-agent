@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Input } from "@eunomia/ui";
 import { Checkbox } from "@eunomia/ui";
 import { TagInput } from "@eunomia/ui";
@@ -59,12 +60,16 @@ export function TemplateParameterFields({
 TemplateParameterFields.Field = function Field({
   def,
   value,
+  suggestions = [],
   onChange,
 }: {
   def: Definition;
   value: ParameterValues[string];
+  /** Known values offered besides the ones the definition allows. */
+  suggestions?: { value: string; label: string }[];
   onChange: (value: ParameterValues[string]) => void;
 }) {
+  const listId = useId();
   const placeholder = PolicyTemplateApi.text(def.ui?.placeholder) ?? FORMAT[def.dataType];
   const allowed = (def.restrictions?.values ?? []) as (
     string | { value: string; label?: unknown }
@@ -115,7 +120,7 @@ TemplateParameterFields.Field = function Field({
         <TagInput
           value={Array.isArray(value) ? value : []}
           onChange={onChange}
-          options={options}
+          options={options.length > 0 ? options : suggestions}
           placeholder={placeholder ?? "Type and press Enter"}
         />
       );
@@ -131,12 +136,22 @@ TemplateParameterFields.Field = function Field({
       );
     default:
       return (
-        <Input
-          className="h-8"
-          placeholder={placeholder}
-          value={typeof value === "string" ? value : ""}
-          onChange={(e) => onChange(e.target.value || undefined)}
-        />
+        <>
+          <Input
+            className="h-8"
+            placeholder={placeholder}
+            list={suggestions.length > 0 ? listId : undefined}
+            value={typeof value === "string" ? value : ""}
+            onChange={(e) => onChange(e.target.value || undefined)}
+          />
+          {suggestions.length > 0 && (
+            <datalist id={listId}>
+              {suggestions.map((s) => (
+                <option key={s.value} value={s.value} label={s.label} />
+              ))}
+            </datalist>
+          )}
+        </>
       );
   }
 };

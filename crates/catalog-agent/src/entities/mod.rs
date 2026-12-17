@@ -20,8 +20,10 @@
 
 pub mod admin_document;
 pub mod auth_projection;
+pub mod clauses;
 pub mod commands;
 pub mod dataset_offering;
+pub mod effective_offer;
 pub mod errors;
 pub mod filters;
 pub mod findings;

@@ -15,9 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Closures in five queries at most: the roots, their members, the distributions, the linked
-//! resources and the offers.
+//! Closures in a fixed number of queries: the roots, their members, the distributions, the
+//! linked resources, the offers and what the catalogs above pass down.
 
+use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 use std::sync::Arc;
 
@@ -26,6 +27,7 @@ use ymir_core::errors::{Errors, Outcome};
 use ymir_oauth::OwnerScope;
 
 use crate::entities::filters::ResourceFilter;
+use crate::entities::odrl_offer::OdrlOffer;
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::ResourceKind;
 use crate::entities::resource_set::ResourceSet;
@@ -82,7 +84,7 @@ impl ClosureService {
             .flat_map(|r| r.description().local_links())
             .map(|(_, id)| id)
             .filter(|id| !set.contains(id))
-            .collect::<std::collections::HashSet<_>>()
+            .collect::<HashSet<_>>()
             .into_iter()
             .filter_map(|id| Urn::from_str(&id).ok())
             .collect();
@@ -95,14 +97,47 @@ impl ClosureService {
                 .await?;
             set.extend(linked);
         }
-        let ids: Vec<Urn> = set.iter().map(|r| r.id().clone()).collect();
-        let offers = self
+        self.offers(scope, set).await
+    }
+
+    /// The offers each dataset of the set has: the own ones `scope` sees and every inherited one.
+    async fn offers(&self, scope: &OwnerScope, set: &mut ResourceSet) -> Outcome<()> {
+        let datasets: Vec<CatalogResource> = set
+            .iter()
+            .filter(|r| r.kind() == ResourceKind::Dataset)
+            .cloned()
+            .collect();
+        if datasets.is_empty() {
+            return Ok(());
+        }
+        let ids: Vec<Urn> = datasets.iter().map(|d| d.id().clone()).collect();
+        let mut own: HashMap<String, Vec<OdrlOffer>> = HashMap::new();
+        for offer in self
             .ctx
             .repos
             .odrl_offer_repo()
             .get_by_entities(scope, &ids)
-            .await?;
-        set.insert_offers(offers);
+            .await?
+        {
+            own.entry(offer.entity.to_string()).or_default().push(offer);
+        }
+        let catalogs: Vec<Urn> = datasets
+            .iter()
+            .filter_map(|d| d.catalog_id().cloned())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        let inheritance = self.ctx.effective_offers().inheritance(&catalogs).await?;
+        for dataset in &datasets {
+            let id = dataset.id();
+            let catalog = dataset.catalog_id().map(ToString::to_string);
+            let effective = inheritance.effective(
+                own.get(&id.to_string()).into_iter().flatten(),
+                id,
+                catalog.as_deref().unwrap_or_default(),
+            )?;
+            set.insert_offers(effective.into_iter().map(|e| e.offer));
+        }
         Ok(())
     }
 }

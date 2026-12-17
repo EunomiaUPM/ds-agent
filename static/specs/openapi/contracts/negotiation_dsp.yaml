@@ -1377,6 +1377,10 @@ components:
             $ref: '#/components/schemas/OdrlConstraint'
         duty:
           $ref: '#/components/schemas/OdrlDuty'
+      additionalProperties: true
+      description: |
+        Other members belong to extension packages: `ovc:constraint` is a list of conditions on
+        the claims of credentials. One nothing understands is refused when the offer is created.
     OdrlProfile:
       oneOf:
       - type: string

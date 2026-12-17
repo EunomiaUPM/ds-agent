@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! `#[operator]`, `#[left_operand]` and `#[action]`: the impl, the methods the tag fills and the
+//! `#[operator]`, `#[left_operand]`, `#[action]` and `#[constraint_form]`: the impl, the methods the tag fills and the
 //! declaration in the point's list.
 //!
 //! A left operand may say `type Value = Duration;` and measure a `Duration`: the tag turns it
@@ -27,12 +27,13 @@ use syn::{parse_quote, ImplItem, ImplItemFn, ItemImpl, LitStr, Type};
 
 use crate::decl::{Args, Names};
 
-/// The three policy points; they only differ in what the tag fills in.
+/// The policy points a tag registers in; they only differ in what the tag fills in.
 #[derive(Clone, Copy)]
 pub(crate) enum PieceKind {
     Operator,
     LeftOperand,
     Action,
+    ConstraintForm,
 }
 
 /// One tagged impl, parsed.
@@ -55,6 +56,7 @@ impl PieceKind {
             Self::Operator => "operator",
             Self::LeftOperand => "left_operand",
             Self::Action => "action",
+            Self::ConstraintForm => "constraint_form",
         }
     }
 
@@ -63,6 +65,7 @@ impl PieceKind {
             Self::Operator => quote!(::policy_api::extensions::OPERATORS),
             Self::LeftOperand => quote!(::policy_api::extensions::LEFT_OPERANDS),
             Self::Action => quote!(::policy_api::extensions::ACTIONS),
+            Self::ConstraintForm => quote!(::policy_api::extensions::CONSTRAINT_FORMS),
         }
     }
 
@@ -71,12 +74,13 @@ impl PieceKind {
             Self::Operator => quote!(dyn ::policy_api::extensions::OperatorTrait),
             Self::LeftOperand => quote!(dyn ::policy_api::extensions::LeftOperandTrait),
             Self::Action => quote!(dyn ::policy_api::extensions::ActionTrait),
+            Self::ConstraintForm => quote!(dyn ::policy_api::extensions::ConstraintFormTrait),
         }
     }
 }
 
 impl Piece {
-    /// Shared body of the three policy tags.
+    /// Shared body of the policy tags.
     pub(crate) fn run(kind: PieceKind, args: TokenStream, item: TokenStream) -> TokenStream {
         let parsed = syn::parse2::<Args>(args)
             .and_then(|args| Ok((args, syn::parse2::<ItemImpl>(item)?)))
@@ -109,6 +113,7 @@ impl Piece {
             PieceKind::Operator => Self::operator(&mut args)?,
             PieceKind::LeftOperand => Self::left_operand(&mut args, &mut item, &mut moved)?,
             PieceKind::Action => Self::action(&mut args)?,
+            PieceKind::ConstraintForm => (Vec::new(), quote!(null)),
         };
         args.finish()?;
         Ok(Self {

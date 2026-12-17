@@ -77,17 +77,19 @@ echo "Distribution ID: $DISTRIBUTION_ID"
   src="/screenshots/06c-dataset-detail.png"
   title="Dataset Detail — Policies, Distributions, Schema & Conformance"
   route="http://localhost:1200/admin/catalog/.../dataset/..."
-  caption="Clicking any dataset opens its full detail view with tabs for Details, Access policies, Distributions, Conformance (Catalog Doctor), and raw JSON-LD Metadata."
+  caption="Clicking any dataset opens its full detail view with tabs for Details, Policies, Distributions, Conformance (Catalog Doctor), and raw JSON-LD Metadata."
 />
 
 ---
 
 ## Step 2: Compose & Attach W3C ODRL Access Policies
 
-DS-Agent seeds a rich **Policy Library** from `static/policy_templates` (`use`, `spatial`, `research-30-days`, `purpose`, `participant-allowlist`, `no-redistribution`, `members-only`, `max-transfers`, `expires-at`, `expires-after`). You can attach a raw ODRL `Offer`, instantiate a single template, or **compose** multiple templates into one offer.
+DS-Agent seeds a rich **Policy Library** from `static/policy_templates` (`use`, `members-only`, `participant-allowlist`, `credential-type`, `credential-any-of`, `max-transfers`, `expires-at`, `expires-after`). You can attach a raw ODRL `Offer`, instantiate a single template, or **compose** multiple templates into one offer.
 
-<Callout type="info" title="An offer only promises what the agent can check">
-  Offers are compiled when they are saved. One with a term this release cannot evaluate (`purpose`, `spatial`, `elapsedTime`, duties) is refused with `400` and the reason. These evaluate today: action `use` (what a negotiation and a transfer ask for); operands `dateTime`, `count` (uses already made, so `lt 10` allows ten), `eunomia:sinceAgreement`, `eunomia:httpMethod`, `eunomia:agreementActive` and `eunomia:participant` (who may negotiate, and later transfer: the agreement's assignee is the participant checked). Templates with other terms stay in the library but cannot be published as they are.
+<Callout type="info" title="Checked conditions vs. declarative commitments">
+  Offers are compiled when they are saved. Every term must belong to a loaded profile, and an unknown statement is refused (`POLICY_UNSUPPORTED`) rather than dropped.
+  - **Checked terms** have an evaluator in the engine: actions `use` and `read`; operands `dateTime`, `count` (uses already made, so `lt 10` allows ten), `eunomia:sinceAgreement`, `eunomia:agreementActive`, `eunomia:participant`, plus `eunomia:credentialType` and OVC credential claims once auth supplies verified credentials, as well as any external gRPC policy operand registered in `extensions.grpc`.
+  - **Declarative terms (commitments)** are marked `enforcement: declarative` in their profile (`odrl:purpose` in the core profile, and the `eth:` terms of the `odrl-ethics` package) with no engine piece evaluating them. They are published, signed into the agreement, marked *Not checked* in the Admin Console, and listed under `commitments` in every decision—so they are only admitted in `prohibition` and `obligation` rules. Using a declarative term in a `permission` or in governance is refused with `POLICY_TERM_DECLARATIVE` (`2028`), and an `obligation` without any declarative term is refused with `POLICY_UNSUPPORTED`.
 </Callout>
 
 ### Via `curl`
@@ -134,6 +136,103 @@ curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies/compose" \
 curl -s "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies/entity/$DATASET_ID" | jq
 ```
 
+### Offers and clauses for a whole catalog
+
+What is written on a catalog comes down to every dataset below it. A dataset takes it from its
+own catalog and from the main one:
+
+| Written on the catalog | Each dataset below publishes |
+|---|---|
+| an **offer** (`entityType: "Catalog"`) | one more offer, with an id of its own (`urn:uuid:…`) that it is negotiated by |
+| **clauses**: conditions, prohibitions and commitments | all its offers, own and inherited, with the conditions added to every permission and the prohibitions and commitments added to the offer |
+
+A dataset cannot take out what it inherits, and distributions carry no policies. A clause that
+would leave an offer below impossible to grant is refused with `400`, naming the offer.
+
+```bash
+# A base clause for everything the connector publishes
+curl -s -X PUT "$PROVIDER_URL/api/v1/catalog-agent/clauses/$MAIN_CATALOG_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"constraint": [{"leftOperand": "dateTime", "operator": "lteq", "rightOperand": "2035-12-31T23:59:59Z"}]}' | jq
+
+# What applies to the dataset and where it comes from; `effective` is what DSP publishes
+curl -s "$PROVIDER_URL/api/v1/catalog-agent/resource-policies/$DATASET_ID" | jq
+
+# The datasets a policy of the catalog reaches
+curl -s "$PROVIDER_URL/api/v1/catalog-agent/resource-policies/$MAIN_CATALOG_ID/dependents" | jq
+
+# Take the clause out
+curl -s -X DELETE "$PROVIDER_URL/api/v1/catalog-agent/clauses/$MAIN_CATALOG_ID"
+```
+
+### Extension packages: ethical commitments and OVC credential claims
+
+Two optional policy capabilities ship as **extension packages** (linked by default through Cargo
+features `ext_odrl_ethics` and `ext_odrl_ovc`, and listed by `GET /api/v1/admin/extensions`):
+
+- **`odrl-ethics`** (`https://w3id.org/hegel-odrl/ns/ethics/`): 14 actions and 18 left operands
+  from the W3C ODRL Ethical Profile (`trainModel`, `publishModelCard`, `anonymizationLevel`,
+  `humanOversight`, `carbonIntensity`…), all marked `declarative`. Write them in `prohibition` or
+  `obligation` rules (in offers or catalog clauses) as signed commitments; placing them on a
+  `permission` or in governance fails with `POLICY_TERM_DECLARATIVE`.
+- **`odrl-ovc`** (`https://w3id.org/gaia-x/ovc/1/`): Gaia-X's ODRL Verifiable Credential profile.
+  Adds constraint forms `ovc:constraint` (on a rule or in catalog clauses) and `ovc:refinement` (on
+  a rule's `assignee`) comparing a JSONPath claim inside a verifiable credential of a given
+  `credentialSubjectType`. If the peer does not present a matching credential, evaluation denies—even
+  for `neq` and inside prohibitions. Until the connector wires a source of verified credential
+  claims from auth, saving an OVC condition returns `POLICY_OPERAND_UNAVAILABLE`.
+
+<Callout type="warn" title="Agents without the package reject its terms">
+  An agent built without an extension package does not register its vocabulary or constraint forms:
+  it refuses policies naming those terms (`POLICY_TERM_NOT_IN_VOCABULARY`) or statements
+  (`POLICY_UNSUPPORTED`). Always write package terms with their **full IRIs** so JSON-LD expansion
+  under the standard ODRL `@context` does not depend on local prefixes.
+</Callout>
+
+```bash
+# 1. Save an ethical commitment as a catalog clause (published & signed, not evaluated)
+curl -s -X PUT "$PROVIDER_URL/api/v1/catalog-agent/clauses/$MAIN_CATALOG_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prohibition": [
+      { "action": "https://w3id.org/hegel-odrl/ns/ethics/trainModel" }
+    ],
+    "obligation": [
+      { "action": "https://w3id.org/hegel-odrl/ns/ethics/publishModelCard" },
+      {
+        "action": "use",
+        "constraint": [{
+          "leftOperand": "https://w3id.org/hegel-odrl/ns/ethics/humanOversight",
+          "operator": "eq",
+          "rightOperand": "https://w3id.org/hegel-odrl/ns/ethics/humanInTheLoop"
+        }]
+      }
+    ]
+  }' | jq
+
+# 2. OVC credential claim on a permission (requires verified claims from auth)
+curl -s -X POST "$PROVIDER_URL/api/v1/catalog-agent/odrl-policies" \
+  -H "Content-Type: application/json" \
+  -d "$(jq -n --arg ctx "$ODRL_CTX" --arg ds "$DATASET_ID" '{
+    "entityId": $ds,
+    "entityType": "Dataset",
+    "description": "Legal participants established in Brussels or Hauts-de-France",
+    "odrlOffer": {
+      "@context": $ctx,
+      "@type": "Offer",
+      "permission": [{
+        "action": "use",
+        "https://w3id.org/gaia-x/ovc/1/constraint": [{
+          "https://w3id.org/gaia-x/ovc/1/credentialSubjectType": "gx:LegalParticipant",
+          "https://w3id.org/gaia-x/ovc/1/leftOperand": "$.credentialSubject.gx:legalAddress.gx:countrySubdivisionCode",
+          "operator": "isAnyOf",
+          "rightOperand": ["BE-BRU", "FR-HDF"]
+        }]
+      }]
+    }
+  }')" | jq
+```
+
 ### Who may discover and negotiate the dataset: governance
 
 An offer is published and negotiated. A **governance** policy is internal: it grants
@@ -149,6 +248,12 @@ Governance only grants: it has permissions, never prohibitions, and an offer act
 and those of the catalogs it hangs from all grant it; with no policy anywhere the dataset is
 open (set `catalog.governance.default: closed` to start closed). It is checked at every step of
 a negotiation where you provide, so withdrawing a grant stops a negotiation already under way.
+
+Several rules for the same capability are **alternatives**, and one is enough; the constraints
+inside a rule must **all** hold. Governance admits OVC credential claims (`ovc:constraint`) as well
+as `eunomia:credentialType`, both of which return `POLICY_OPERAND_UNAVAILABLE` while the agent has
+no source of verified credentials (or claims), and never admits commitments
+(`POLICY_TERM_DECLARATIVE`).
 
 ```bash
 curl -s -X PUT "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID" \
@@ -168,8 +273,11 @@ curl -s "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID/peers/$PEER" 
 curl -s -X DELETE "$PROVIDER_URL/api/v1/catalog-agent/governance/$DATASET_ID"
 ```
 
-In the Admin Console the dataset's **Governance** tab edits the same policy and checks what a
-participant holds; offering to a peer that may not negotiate is warned about before sending.
+In the Admin Console the **Policies** tab of a dataset or a catalog has both families. Offers and
+governance are composed on the same canvas, each policy is marked as its own or inherited from a
+catalog, *As published* shows the offers as consumers find them, and a change on a catalog first
+lists the datasets it affects. *Governance* also checks what a participant holds; offering to a
+peer that may not negotiate is warned about before sending.
 
 ### In the Admin Console (`/admin/my-catalog/policies`)
 

@@ -24,8 +24,8 @@ use common::config::services::traits::ContractsConfigTrait;
 use common::flow::{FlowRunner, IdempotencyGuard};
 use common::tck::{TckMapping, TckQueue, TckWorker};
 use policy_api::checkpoint::PolicyStage;
-use policy_api::services::governance::CatalogGovernanceGate;
 use policy_api::entities::Value as PolicyValue;
+use policy_api::services::governance::CatalogGovernanceGate;
 use policy_api::setup::FrozenExtensions;
 use ymir_core::errors::Outcome;
 
@@ -103,7 +103,10 @@ impl DspContext {
             &extensions.checkpoints,
         )?
         .spanning(horizon)
-        .governed_by(Arc::new(CatalogGovernanceGate::new(app.ports.catalog.clone())));
+        .knowing_credentials(extensions.credentials.clone())
+        .governed_by(Arc::new(CatalogGovernanceGate::new(
+            app.ports.catalog.clone(),
+        )));
         let mut runner = FlowRunner::from_checkpoints(
             Arc::new(NegotiationDspFlow::new(app.clone())),
             app.units.clone(),

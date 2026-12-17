@@ -21,11 +21,7 @@ use crate::entities::interaction::TransferLifetime;
 use crate::entities::resource::ProtocolSpec;
 use serde::{Deserialize, Serialize};
 
-/// Push lifecycle: a subscribe spec plus an optional unsubscribe spec.
-///
-/// After a successful subscribe call the remote side will push data to the
-/// registered callback URL.  The `unsubscribe` spec, when present, is called
-/// to deregister the callback.
+/// Push lifecycle: registers an upstream subscription and optionally tears it down on termination.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PushLifecycle {
@@ -33,17 +29,27 @@ pub struct PushLifecycle {
     pub lifetime: TransferLifetime,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_retries: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_cache_ttl_secs: Option<u64>,
     pub subscribe: ProtocolSpec,
     pub unsubscribe: Option<ProtocolSpec>,
 }
 
 impl PushLifecycle {
+    /// Creates an infinite `PUSH` lifecycle inheriting agent defaults for retries and PEP TTL.
     pub fn new(subscribe: ProtocolSpec, unsubscribe: Option<ProtocolSpec>) -> Self {
         Self {
             lifetime: TransferLifetime::Infinite,
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe,
             unsubscribe,
         }
+    }
+
+    /// Overrides the dataplane PEP L1 policy/credential cache TTL (`Some(0)` disables caching).
+    pub fn with_policy_cache_ttl_secs(mut self, secs: Option<u64>) -> Self {
+        self.policy_cache_ttl_secs = secs;
+        self
     }
 }

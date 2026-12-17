@@ -107,8 +107,9 @@ the connector's part of each CN and CN_C test, keyed by the offer seeded for it.
 
 ## Integration
 
-- `NegotiationAgentModule::negotiation_facade()` serves the published contract
-  (`common::facades::negotiation`: agreements as ODRL) in-process to the transfer agent.
+- `NegotiationAgentModule::agreement_facade()` and `NegotiationAgentModule::policy_groups()` serve
+  finalized ODRL agreements and their persisted `CompiledPolicyGroup`s in-process to the transfer
+  agent.
 - `NegotiationPorts::local(auth, catalog)` takes the auth module and the catalog module's
   contract in-process; `NegotiationPorts::remote` calls the auth and catalog agents' APIs
   (`ssi_auth` and `catalog` in the config). The agent does not depend on the catalog crate.
@@ -146,7 +147,7 @@ lists are paged with `limit` and `cursor`; `/batch` takes `{ "ids": [...] }`.
 | `/negotiation-processes` | `GET /`, `POST /`, `POST /batch`, `GET\|PUT\|DELETE /{id}`, `GET /{id}/key/{key_id}` (by one of its identifiers) |
 | `/negotiation-messages` | `GET /`, `POST /`, `POST /batch`, `GET\|DELETE /{id}`, `GET /process/{process_id}` |
 | `/offers` | `GET /`, `POST /`, `POST /batch`, `GET\|DELETE /{id}`, `GET /process/{process_id}`, `GET /offer-id/{offer_id}` |
-| `/agreements` | `GET /`, `POST /`, `POST /batch`, `GET\|PUT\|DELETE /{id}`, `GET /process/{process_id}`, `GET /assignee/{assignee}`, `GET /assigner/{assigner}` |
+| `/agreements` | `GET /`, `POST /`, `POST /batch`, `GET\|PUT\|DELETE /{id}`, `GET /{id}/compiled-group`, `GET /process/{process_id}`, `GET /assignee/{assignee}`, `GET /assigner/{assigner}` |
 
 The gRPC services mirror the four resources, with the bearer token in the metadata.
 

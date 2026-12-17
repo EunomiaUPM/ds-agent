@@ -249,17 +249,6 @@ impl DspProfileAdapter {
             message: "the root catalog needs participantId".to_string(),
         })
     }
-
-    /// Offers belong to datasets in DSP, never to a catalog.
-    fn catalog_offer_finding(set: &ResourceSet, catalog: &CatalogResource) -> Option<Finding> {
-        let id = catalog.id().to_string();
-        (!set.offers_of(&id).is_empty()).then(|| Finding {
-            severity: Severity::Violation,
-            resource: id,
-            property: Some(Vocab::ODRL_HAS_POLICY.to_string()),
-            message: "a DSP catalog carries no hasPolicy; offers go on its datasets".to_string(),
-        })
-    }
 }
 
 impl Default for DspProfileAdapter {
@@ -329,7 +318,6 @@ impl ProfileAdapterTrait for DspProfileAdapter {
             );
             if resource.kind() == ResourceKind::Catalog {
                 findings.extend(Self::participant_finding(resource));
-                findings.extend(Self::catalog_offer_finding(set, resource));
             }
         }
         // The schema covers what the peer receives: the whole projection of the root.

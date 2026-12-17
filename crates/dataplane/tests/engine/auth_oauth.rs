@@ -419,6 +419,7 @@ async fn oauth_keystore_resolution_refresh_preservation_singleflight_and_kafka_c
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             data_access: ProtocolSpec::Http(HttpSpec {
                 url_template: "https://api.example.com/data".into(),
                 method: TemplateVecString::Value(vec!["GET".into()]),

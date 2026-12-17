@@ -254,7 +254,8 @@
           "POLICY_HIDDEN",
           "POLICY_NOT_GRANTED",
           "POLICY_WRONG_FAMILY",
-          "POLICY_OPERAND_UNAVAILABLE"
+          "POLICY_OPERAND_UNAVAILABLE",
+          "POLICY_TERM_DECLARATIVE"
         ],
         "x-enum-descriptions": {
           "POLICY_DENIED": "The decision was Deny; the reasons say which constraint did not hold.",
@@ -276,6 +277,7 @@
           "POLICY_HIDDEN": "Governance does not let the participant discover the resource; a peer sees a 404, as if it did not exist.",
           "POLICY_NOT_GRANTED": "The participant sees the resource but governance does not grant what it asks, such as negotiating; a peer sees a 403 without the policy.",
           "POLICY_WRONG_FAMILY": "A rule of the other family, such as a governance capability in an offer or odrl:use in a governance policy.",
+          "POLICY_TERM_DECLARATIVE": "A term its profile says nothing checks, as the condition of a permission or in governance; it goes in an obligation or a prohibition.",
           "POLICY_OPERAND_UNAVAILABLE": "A term this connector cannot know yet, such as eunomia:credentialType before auth reports verified credentials, or eunomia:dataspace."
         }
       }

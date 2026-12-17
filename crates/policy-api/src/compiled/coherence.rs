@@ -24,8 +24,9 @@ use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::compiled::policy::{CompiledConstraint, CompiledPolicy, CompiledRule};
 use crate::entities::Value;
+use crate::extensions::PolicyExtensions;
 use crate::odrl::vocab::Vocab;
-use crate::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
+use crate::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind};
 
 /// Lower and upper bounds a rule puts on one left operand; `true` marks a strict bound.
 #[derive(Default)]
@@ -101,14 +102,20 @@ impl Coherence {
 
     /// Why the policy is too large to evaluate, if it is.
     pub(crate) fn too_large(policy: &OdrlPolicy) -> Option<String> {
-        let rules = policy.permissions.iter().chain(&policy.prohibitions);
-        let count = policy.permissions.len() + policy.prohibitions.len();
+        let rules: Vec<&OdrlRule> = policy
+            .permissions
+            .iter()
+            .chain(&policy.prohibitions)
+            .chain(&policy.obligations)
+            .collect();
+        let count = rules.len();
         if count > Self::MAX_RULES {
             return Some(format!("{count} rules, more than {}", Self::MAX_RULES));
         }
         let (mut atoms, mut depth) = (0, 0);
         for rule in rules {
-            for constraint in &rule.constraints {
+            atoms += rule.extra.values().map(Vec::len).sum::<usize>();
+            for constraint in rule.constraints.iter().chain(&rule.refinements) {
                 let (a, d) = Self::measure(constraint);
                 atoms += a;
                 depth = depth.max(d);
@@ -141,12 +148,15 @@ impl Coherence {
     }
 
     /// The left operands whose bounds in this rule leave no value; one that measures a set
-    /// (`sets`) holds several values at once and is skipped.
-    pub(crate) fn contradictions(rule: &CompiledRule, sets: &dyn Fn(&str) -> bool) -> Vec<String> {
+    /// holds several values at once and is skipped.
+    pub(crate) fn contradictions(
+        rule: &CompiledRule,
+        extensions: &PolicyExtensions,
+    ) -> Vec<String> {
         let mut atoms = Vec::new();
-        Self::conjuncts(&rule.constraint, &mut atoms);
+        Self::conjuncts(&rule.constraint, extensions, &mut atoms);
         let mut by_operand: Vec<(&str, Bounds)> = Vec::new();
-        for (left, operator, value) in atoms.into_iter().filter(|(left, _, _)| !sets(left)) {
+        for (left, operator, value) in atoms {
             let at = match by_operand.iter().position(|(l, _)| *l == left) {
                 Some(at) => at,
                 None => {
@@ -163,9 +173,11 @@ impl Coherence {
             .collect()
     }
 
-    /// Atomic constraints that must all hold: those under nested ands, not under an or.
+    /// Atomic constraints over one value that must all hold: those under nested ands, not under
+    /// an or.
     fn conjuncts<'a>(
         constraint: &'a CompiledConstraint,
+        extensions: &PolicyExtensions,
         out: &mut Vec<(&'a str, &'a str, &'a Value)>,
     ) {
         match constraint {
@@ -173,8 +185,19 @@ impl Coherence {
                 left_operand,
                 operator,
                 right_operand,
-            } => out.push((left_operand, operator, right_operand)),
-            CompiledConstraint::And(items) => items.iter().for_each(|c| Self::conjuncts(c, out)),
+                measure,
+            } => {
+                let is_set = measure
+                    .as_ref()
+                    .and_then(|m| extensions.resolve_measure(m))
+                    .is_some_and(|piece| piece.measures_set());
+                if !is_set {
+                    out.push((left_operand, operator, right_operand));
+                }
+            }
+            CompiledConstraint::And(items) => items
+                .iter()
+                .for_each(|c| Self::conjuncts(c, extensions, out)),
             CompiledConstraint::Or(_) | CompiledConstraint::Xone(_) => {}
         }
     }

@@ -18,6 +18,7 @@
 //! SeaORM implementations of the repository ports.
 
 pub mod auth_outbox;
+pub mod clauses;
 pub mod governance;
 pub mod odrl_offer;
 pub mod policy_template;

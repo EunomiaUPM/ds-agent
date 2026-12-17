@@ -32,7 +32,7 @@ const DATASET: &str = "urn:dataset:1";
 
 fn store(odrl: Value) -> OfferPolicyStore {
     let mut catalog = MockCatalogFacadeTrait::new();
-    catalog.expect_get_offer().returning(move |id| {
+    catalog.expect_get_offer().returning(move |id, _| {
         Ok(CatalogOffer {
             id: id.to_string(),
             entity: DATASET.into(),

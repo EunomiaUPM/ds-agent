@@ -49,6 +49,12 @@ pub fn action(args: TokenStream, item: TokenStream) -> TokenStream {
     Piece::run(PieceKind::Action, args.into(), item.into()).into()
 }
 
+/// `#[constraint_form("ovc:constraint")]` on `impl ConstraintFormTrait for ..`.
+#[proc_macro_attribute]
+pub fn constraint_form(args: TokenStream, item: TokenStream) -> TokenStream {
+    Piece::run(PieceKind::ConstraintForm, args.into(), item.into()).into()
+}
+
 /// `#[dataplane("eunomia-native", profiles = [HTTP_PULL], enforces_data_access)]` on
 /// `impl DataPlaneFacadeTrait for ..`; a data plane with state writes `fn build(cx)` in its impl.
 #[proc_macro_attribute]

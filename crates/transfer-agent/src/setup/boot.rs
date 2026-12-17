@@ -22,8 +22,8 @@ use common::extensions::{ExtensionContext, ExtensionsModule};
 use common::well_known::WellKnownModule;
 use dataplane_remote::configured::ConfiguredDataPlanes;
 use policy_api::setup::FrozenExtensions;
-use policy_engine::PolicyEngine;
 use policy_engine::remote::grpc::GrpcExtensions;
+use policy_engine::PolicyEngine;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
 use ymir_module_loader::root_context::RootContext;
@@ -67,11 +67,9 @@ impl BootstrapServiceTrait for TransferBoot {
     }
 
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        // [OAuthModule::migrations(), TransferAgentModule::migrations()]
-        //     .into_iter()
-        //     .flatten()
-        //     .collect()
-        TransferAgentModule::migrations()
+        let mut migrations = TransferAgentModule::migrations();
+        migrations.extend(policy_store::PolicyStoreMigrations::all());
+        migrations
     }
 
     async fn compose(config: &TransferConfig, root: &RootContext) -> Outcome<ServiceComposer> {

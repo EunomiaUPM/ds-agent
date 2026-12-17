@@ -28,7 +28,18 @@ struct Order;
 
 impl Order {
     fn holds(left: &Value, right: &Value, accept: fn(Ordering) -> bool) -> Truth {
-        Truth::from(left.compare(right).map(accept))
+        Truth::from(Self::ordered(left, right, accept))
+    }
+
+    /// A left list is a set measured: it holds if one of its items does.
+    fn ordered(left: &Value, right: &Value, accept: fn(Ordering) -> bool) -> Option<bool> {
+        match left {
+            Value::List(held) => held
+                .iter()
+                .map(|h| Self::ordered(h, right, accept))
+                .try_fold(false, |acc, h| h.map(|h| acc || h)),
+            one => one.compare(right).map(accept),
+        }
     }
 
     /// A left list is a set measured: equal if one of its items is, and none held is not equal.

@@ -94,7 +94,7 @@ pub struct OdrlOffer {
 }
 
 impl OdrlOffer {
-    /// The document the compiler reads: the rules as an \`Offer\` with its id and target.
+    /// The document the compiler reads: the rules as an `Offer` with its id and target.
     pub fn document(&self) -> Value {
         let mut document = match &self.odrl_offer {
             Value::Object(members) => members.clone(),

@@ -66,7 +66,11 @@ impl PolicyCodes {
     /// them: stored, it would never hold.
     pub const POLICY_OPERAND_UNAVAILABLE: ViolationCode = ViolationCode(2027);
 
-    pub const NAMES: [(ViolationCode, &'static str); 20] = [
+    /// A term its profile says nothing checks, where the policy decides: a commitment goes in an
+    /// obligation or a prohibition.
+    pub const POLICY_TERM_DECLARATIVE: ViolationCode = ViolationCode(2028);
+
+    pub const NAMES: [(ViolationCode, &'static str); 21] = [
         (Self::POLICY_DENIED, "POLICY_DENIED"),
         (Self::POLICY_UNAVAILABLE, "POLICY_UNAVAILABLE"),
         (Self::POLICY_UNSUPPORTED, "POLICY_UNSUPPORTED"),
@@ -105,6 +109,7 @@ impl PolicyCodes {
             Self::POLICY_OPERAND_UNAVAILABLE,
             "POLICY_OPERAND_UNAVAILABLE",
         ),
+        (Self::POLICY_TERM_DECLARATIVE, "POLICY_TERM_DECLARATIVE"),
     ];
 
     /// What a peer may learn from a governance denial: 404 when it does not see the resource,
@@ -118,6 +123,19 @@ impl PolicyCodes {
         } else {
             None
         }
+    }
+
+    /// `found` with the name of its code leading each message, so a reader of reasons sees it.
+    pub fn named(found: Violations) -> Violations {
+        let mut named = Violations::new();
+        for violation in found.iter() {
+            let mut violation = violation.clone();
+            if let Some(name) = Self::name(violation.code) {
+                violation.message = format!("{name}: {}", violation.message).into();
+            }
+            named.push(violation);
+        }
+        named
     }
 
     pub fn name(code: ViolationCode) -> Option<&'static str> {

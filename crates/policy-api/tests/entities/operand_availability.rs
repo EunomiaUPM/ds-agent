@@ -35,7 +35,7 @@ fn credentials_are_refused_until_the_connector_knows_them() {
     assert_eq!(codes(result), vec![PolicyCodes::POLICY_OPERAND_UNAVAILABLE]);
 }
 
-/// The refusal says what the term waits on.
+/// The refusal leads with the code's name and says what the term waits on.
 #[test]
 fn the_refusal_says_why() {
     let policy = negotiate_if(vec![holds("gx:Member")]);
@@ -43,7 +43,10 @@ fn the_refusal_says_why() {
         .governance(DATASET, &policy)
         .unwrap_err();
     let message = &found.iter().next().unwrap().message;
-    assert!(message.contains("eunomia:credentialType"), "{message}");
+    assert!(
+        message.starts_with("POLICY_OPERAND_UNAVAILABLE: eunomia:credentialType"),
+        "{message}"
+    );
     assert!(message.contains("verified credentials"), "{message}");
 }
 

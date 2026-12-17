@@ -54,7 +54,6 @@ use events::schemas::dataspace::PolicyDecisionOutcome;
 use events::{EventSinkTrait, NoopEventSink};
 use futures_util::{Stream, StreamExt};
 use hyper::Method;
-use policy_api::entities::RequestContext;
 use reqwest::redirect::Policy as RedirectPolicy;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -839,14 +838,17 @@ impl HttpDataProxy {
         }
         let tp = get_urn_from_string(&dataplane.inner.transfer_process_id)
             .map_err(|_| ProxyError::NoTransferDoor)?;
-        let request = RequestContext {
-            method: method.to_string(),
-        };
         let checkpoint = match dataplane.inner.interaction_mode {
             InteractionMode::Pull => DataAccessGate::HTTP_PULL,
             InteractionMode::Push => DataAccessGate::PUSH_DELIVERY,
         };
-        match gate.admit(checkpoint, &tp, Some(request)).await {
+        let ttl = Duration::from_secs(
+            self.caches
+                .get_or_compile_route(&dataplane)
+                .delivery_policy
+                .policy_cache_ttl_secs,
+        );
+        match gate.admit_with_ttl(checkpoint, &tp, ttl).await {
             Admission::Admitted(reservation) => Ok(reservation),
             Admission::Denied(reason) => {
                 self.record_rejection_event(

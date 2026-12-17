@@ -28,6 +28,7 @@ use common::db::{
 use common::flow::CheckpointExtensions;
 use events::EventSinkTrait;
 use policy_api::compiled::{CompiledCache, CompiledGovernance, PolicyCompiler};
+use policy_api::services::credentials::CredentialSource;
 use policy_api::services::decision::PolicyDecisionPointTrait;
 use policy_api::setup::FrozenExtensions;
 use ymir_module_loader::root_context::RootContext;
@@ -39,12 +40,16 @@ use crate::data::sea_orm::factory::SeaOrmDataFactory;
 use crate::profiles::ProfileRegistry;
 use crate::services::catalog_import::service::CatalogImportService;
 use crate::services::catalog_import::CatalogImportServiceTrait;
+use crate::services::clauses::service::ClauseService;
+use crate::services::clauses::ClauseServiceTrait;
 use crate::services::closure::service::ClosureService;
 use crate::services::closure::ClosureServiceTrait;
 use crate::services::dataset_offerings::service::DatasetOfferingService;
 use crate::services::dataset_offerings::DatasetOfferingServiceTrait;
 use crate::services::doctor::service::DoctorService;
 use crate::services::doctor::DoctorServiceTrait;
+use crate::services::effective_offers::service::EffectiveOffersService;
+use crate::services::effective_offers::EffectiveOffersServiceTrait;
 use crate::services::governance::service::GovernanceService;
 use crate::services::governance::GovernanceServiceTrait;
 use crate::services::main_catalog::service::MainCatalogService;
@@ -61,6 +66,8 @@ use crate::services::projection::service::ProjectionService;
 use crate::services::projection::ProjectionServiceTrait;
 use crate::services::registry::service::RegistryService;
 use crate::services::registry::RegistryServiceTrait;
+use crate::services::resource_policies::service::ResourcePoliciesService;
+use crate::services::resource_policies::ResourcePoliciesServiceTrait;
 use crate::services::resources::service::ResourceService;
 use crate::services::resources::ResourceServiceTrait;
 use crate::services::schemas::service::SchemaService;
@@ -95,6 +102,8 @@ pub struct CatalogPolicy {
     /// Governance compiled, kept apart from contracts.
     pub governance: Arc<CompiledCache<CompiledGovernance>>,
     pub checkpoints: Arc<CheckpointExtensions>,
+    /// What a peer holds, for the governance that asks credentials.
+    pub credentials: CredentialSource,
 }
 
 impl CatalogPolicy {
@@ -105,6 +114,7 @@ impl CatalogPolicy {
             compiled: extensions.compiled.clone(),
             governance: Arc::new(CompiledCache::new(1024)),
             checkpoints: extensions.checkpoints.clone(),
+            credentials: extensions.credentials.clone(),
         }
     }
 }
@@ -138,6 +148,9 @@ pub struct CatalogServices {
     pub main_catalog: Arc<dyn MainCatalogServiceTrait>,
     pub doctor: Arc<dyn DoctorServiceTrait>,
     pub governance: Arc<dyn GovernanceServiceTrait>,
+    pub effective_offers: Arc<dyn EffectiveOffersServiceTrait>,
+    pub clauses: Arc<dyn ClauseServiceTrait>,
+    pub resource_policies: Arc<dyn ResourcePoliciesServiceTrait>,
     pub projections: Arc<dyn ProjectionServiceTrait>,
     pub imports: Arc<dyn CatalogImportServiceTrait>,
     pub schemas: Arc<dyn SchemaServiceTrait>,
@@ -162,6 +175,9 @@ impl CatalogServices {
             main_catalog: Arc::new(MainCatalogService::new(ctx.clone())),
             doctor: Arc::new(DoctorService::new(ctx.clone())),
             governance: Arc::new(GovernanceService::new(ctx.clone())),
+            effective_offers: Arc::new(EffectiveOffersService::new(ctx.clone())),
+            clauses: Arc::new(ClauseService::new(ctx.clone())),
+            resource_policies: Arc::new(ResourcePoliciesService::new(ctx.clone())),
             projections: Arc::new(ProjectionService::new(ctx.clone())),
             imports: Arc::new(CatalogImportService::new(ctx.clone())),
             schemas: Arc::new(SchemaService::new(ctx.clone())),
@@ -217,6 +233,9 @@ impl CatalogServices {
             main_catalog: self.main_catalog.clone(),
             doctor: self.doctor.clone(),
             governance: self.governance.clone(),
+            effective_offers: Arc::new(EffectiveOffersService::new_scoped(ctx)),
+            clauses: self.clauses.clone(),
+            resource_policies: self.resource_policies.clone(),
             projections: self.projections.clone(),
             imports: self.imports.clone(),
             registry: self.registry.clone(),
@@ -326,6 +345,18 @@ impl AppContext {
 
     pub fn governance(&self) -> &Arc<dyn GovernanceServiceTrait> {
         &self.services().governance
+    }
+
+    pub fn effective_offers(&self) -> &Arc<dyn EffectiveOffersServiceTrait> {
+        &self.services().effective_offers
+    }
+
+    pub fn clauses(&self) -> &Arc<dyn ClauseServiceTrait> {
+        &self.services().clauses
+    }
+
+    pub fn resource_policies(&self) -> &Arc<dyn ResourcePoliciesServiceTrait> {
+        &self.services().resource_policies
     }
 
     pub fn projections(&self) -> &Arc<dyn ProjectionServiceTrait> {

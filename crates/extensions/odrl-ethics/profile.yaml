@@ -1,0 +1,338 @@
+# The substantive ethics vocabulary (`eth:`) of the dialectical ethical profile for ODRL 1.0-draft.
+# Source: https://w3c.github.io/odrl/profile-dataspaces/EthicsProfile.html, section 4.
+#
+# Every term is `declarative`: an offer publishes it and its signer commits to it, but nothing
+# here checks it, so it only goes in obligations and prohibitions. A package that brings a piece
+# for one of them makes it checked, with no change here. The asynchronous half of the profile
+# (`hegel:`: oracles, audit states, remedies) is not read.
+dsl: alexandria.profiles/v1
+kind: OdrlProfile
+profile:
+  id: https://w3id.org/hegel-odrl/profile/v1/
+  version: 1.0.0-draft
+  title:
+    en: Ethical commitments
+    es: Compromisos éticos
+  description:
+    en: Ethical commitments on the data, the platform and the algorithms that use it.
+  publisher: Gaia-X Hub España
+  license: https://www.w3.org/copyright/document-license/
+  base_url: https://w3id.org/hegel-odrl/profile/v1/
+  term_prefix: eth
+namespaces:
+  eth: https://w3id.org/hegel-odrl/ns/ethics/
+terms:
+  - id: trainModel
+    kind: action
+    included_in: odrl:use
+    enforcement: declarative
+    label: { en: Train a model }
+    definition: { en: "Run training that adjusts the parameters of a model with the data." }
+  - id: fineTuneModel
+    kind: action
+    included_in: eth:trainModel
+    enforcement: declarative
+    label: { en: Fine-tune a model }
+    definition: { en: "Adapt the weights of a model already trained with the data." }
+  - id: runInference
+    kind: action
+    included_in: odrl:use
+    enforcement: declarative
+    label: { en: Run inference }
+    definition: { en: "Produce predictions or generated output with a model derived from the data." }
+  - id: anonymize
+    kind: action
+    included_in: odrl:anonymize
+    enforcement: declarative
+    label: { en: Anonymise }
+    definition: { en: "Apply a privacy transformation to the data before processing it." }
+  - id: auditAlgorithm
+    kind: action
+    included_in: odrl:reviewPolicy
+    enforcement: declarative
+    label: { en: Audit the algorithm }
+    definition: { en: "Submit the derived model, pipeline or logs to independent inspection." }
+  - id: evaluateFairness
+    kind: action
+    included_in: eth:auditAlgorithm
+    enforcement: declarative
+    label: { en: Evaluate fairness }
+    definition: { en: "Compute and report fairness metrics across protected groups." }
+  - id: machineUnlearning
+    kind: action
+    included_in: odrl:delete
+    enforcement: declarative
+    label: { en: Unlearn the data }
+    definition: { en: "Remove the influence of the data from the trained model." }
+  - id: revokeDerivedArtifacts
+    kind: action
+    included_in: odrl:delete
+    enforcement: declarative
+    label: { en: Revoke derived artifacts }
+    definition: { en: "Withdraw the models, stores and datasets derived from the data." }
+  - id: attestAdherence
+    kind: action
+    included_in: odrl:acceptTracking
+    enforcement: declarative
+    label: { en: Attest adherence }
+    definition: { en: "Sign and present a credential that accepts these commitments before the use." }
+  - id: emitProvenance
+    kind: action
+    included_in: odrl:inform
+    enforcement: declarative
+    label: { en: Report provenance }
+    definition: { en: "Send signed provenance records (PROV-O) of what is done with the data." }
+  - id: verifyEnclave
+    kind: action
+    included_in: odrl:ensureExclusivity
+    enforcement: declarative
+    label: { en: Prove the enclave }
+    definition: { en: "Give proof that the computation runs inside a trusted execution environment." }
+  - id: quarantineArtifact
+    kind: action
+    included_in: odrl:ensureExclusivity
+    enforcement: declarative
+    label: { en: Quarantine artifacts }
+    definition: { en: "Keep derived artifacts from leaving until they are audited." }
+  - id: escalateDeliberation
+    kind: action
+    included_in: odrl:inform
+    enforcement: declarative
+    label: { en: Escalate to the committee }
+    definition: { en: "Stop and refer a conflict to the ethics committee." }
+  - id: publishModelCard
+    kind: action
+    included_in: odrl:attribute
+    enforcement: declarative
+    label: { en: Publish a model card }
+    definition: { en: "Publish where the model comes from, what it is for and its known limits." }
+  - id: anonymizationLevel
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Anonymisation }
+    definition: { en: "The privacy guarantee asked of the data." }
+    signature:
+      value_kind: iri
+      operators: [eq, neq, isAnyOf, isNoneOf]
+      scheme: eth:privacyGuarantees
+  - id: biasMitigated
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Bias mitigated }
+    definition: { en: "Whether the data went through a certified bias mitigation." }
+    signature:
+      datatype: xsd:boolean
+      operators: [eq]
+  - id: consentOrigin
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Origin of consent }
+    definition: { en: "The lawful and ethical basis of the data subjects' consent." }
+    signature:
+      value_kind: iri
+      operators: [eq, neq, isAnyOf, isNoneOf]
+      scheme: eth:consentOrigins
+  - id: dataLineageVerified
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Lineage verified }
+    definition: { en: "Whether the chain of custody is verified before training." }
+    signature:
+      datatype: xsd:boolean
+      operators: [eq]
+  - id: carbonIntensity
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Carbon intensity }
+    definition: { en: "Most carbon the infrastructure may emit, in gCO2 per kWh." }
+    signature:
+      datatype: xsd:decimal
+      operators: [eq, lt, lteq, gt, gteq]
+  - id: executionEnclave
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Execution enclave }
+    definition: { en: "The isolated environment the processing runs in." }
+    signature:
+      value_kind: iri
+      operators: [eq, neq, isAnyOf, isNoneOf]
+      scheme: eth:enclaves
+  - id: platformSovereignty
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Platform jurisdiction }
+    definition: { en: "The jurisdiction of the compute and storage (EU, ES)." }
+    signature:
+      datatype: xsd:string
+      operators: [eq, neq, isAnyOf, isNoneOf]
+  - id: openSourceEngine
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Open source engine }
+    definition: { en: "Whether the processing engines are open source." }
+    signature:
+      datatype: xsd:boolean
+      operators: [eq]
+  - id: renewableEnergyShare
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Renewable energy }
+    definition: { en: "Least percentage of renewable energy of the data centre." }
+    signature:
+      datatype: xsd:decimal
+      operators: [eq, lt, lteq, gt, gteq]
+  - id: explainabilityLevel
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Explainability }
+    definition: { en: "How the model can be explained to whom it affects." }
+    signature:
+      value_kind: iri
+      operators: [eq, neq, isAnyOf, isNoneOf]
+      scheme: eth:explanations
+  - id: humanOversight
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Human oversight }
+    definition: { en: "The part people have in the decisions of the model." }
+    signature:
+      value_kind: iri
+      operators: [eq, neq, isAnyOf, isNoneOf]
+      scheme: eth:oversights
+  - id: fairnessMetric
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Fairness criterion }
+    definition: { en: "The formal criterion the model is evaluated with." }
+    signature:
+      value_kind: iri
+      operators: [eq, neq, isAnyOf, isNoneOf]
+      scheme: eth:fairnessCriteria
+  - id: disparateImpactRatio
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Disparate impact ratio }
+    definition: { en: "Least ratio of favourable outcomes between protected groups (0.80)." }
+    signature:
+      datatype: xsd:decimal
+      operators: [eq, lt, lteq, gt, gteq]
+  - id: demographicParityDiff
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Demographic parity difference }
+    definition: { en: "Most difference in positive rates between protected groups." }
+    signature:
+      datatype: xsd:decimal
+      operators: [eq, lt, lteq, gt, gteq]
+  - id: unlearningEpsilon
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Unlearning epsilon }
+    definition: { en: "The bound that proves the data was unlearnt." }
+    signature:
+      datatype: xsd:decimal
+      operators: [eq, lt, lteq, gt, gteq]
+  - id: unlearningDelta
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Unlearning delta }
+    definition: { en: "The probability the proof of unlearning may fail with." }
+    signature:
+      datatype: xsd:decimal
+      operators: [eq, lt, lteq, gt, gteq]
+  - id: dualUseProhibition
+    kind: left_operand
+    enforcement: declarative
+    label: { en: No dual use }
+    definition: { en: "Rules out weapons, mass surveillance and social scoring." }
+    signature:
+      datatype: xsd:boolean
+      operators: [eq]
+  - id: socialImpactThreshold
+    kind: left_operand
+    enforcement: declarative
+    label: { en: Social impact }
+    definition: { en: "Most negative impact an accredited assessment may give." }
+    signature:
+      datatype: xsd:decimal
+      operators: [eq, lt, lteq, gt, gteq]
+  - id: k-anonymity
+    kind: right_operand
+    label: { en: k-anonymity }
+    in_scheme: [eth:privacyGuarantees]
+  - id: l-diversity
+    kind: right_operand
+    label: { en: l-diversity }
+    in_scheme: [eth:privacyGuarantees]
+  - id: differentialPrivacy
+    kind: right_operand
+    label: { en: Differential privacy }
+    in_scheme: [eth:privacyGuarantees]
+  - id: syntheticData
+    kind: right_operand
+    label: { en: Synthetic data }
+    in_scheme: [eth:privacyGuarantees]
+  - id: explicitOptIn
+    kind: right_operand
+    label: { en: Explicit opt-in }
+    in_scheme: [eth:consentOrigins]
+  - id: altruisticDonation
+    kind: right_operand
+    label: { en: Altruistic donation }
+    in_scheme: [eth:consentOrigins]
+  - id: publicInterestMandate
+    kind: right_operand
+    label: { en: Public interest mandate }
+    in_scheme: [eth:consentOrigins]
+  - id: TEE
+    kind: right_operand
+    label: { en: Trusted execution environment }
+    in_scheme: [eth:enclaves]
+  - id: confidentialComputing
+    kind: right_operand
+    label: { en: Confidential computing }
+    in_scheme: [eth:enclaves]
+  - id: federatedSecureAggregation
+    kind: right_operand
+    label: { en: Federated secure aggregation }
+    in_scheme: [eth:enclaves]
+  - id: transparent
+    kind: right_operand
+    label: { en: Interpretable by itself }
+    in_scheme: [eth:explanations]
+  - id: postHocShapley
+    kind: right_operand
+    label: { en: Shapley values afterwards }
+    in_scheme: [eth:explanations]
+  - id: counterfactual
+    kind: right_operand
+    label: { en: Counterfactual }
+    in_scheme: [eth:explanations]
+  - id: humanInTheLoop
+    kind: right_operand
+    label: { en: A person takes each decision }
+    in_scheme: [eth:oversights]
+  - id: humanOnTheLoop
+    kind: right_operand
+    label: { en: A person watches and can stop it }
+    in_scheme: [eth:oversights]
+  - id: humanInCommand
+    kind: right_operand
+    label: { en: A person decides when it is used }
+    in_scheme: [eth:oversights]
+  - id: statisticalParity
+    kind: right_operand
+    label: { en: Statistical parity }
+    in_scheme: [eth:fairnessCriteria]
+  - id: equalizedOdds
+    kind: right_operand
+    label: { en: Equalised odds }
+    in_scheme: [eth:fairnessCriteria]
+  - id: equalOpportunity
+    kind: right_operand
+    label: { en: Equal opportunity }
+    in_scheme: [eth:fairnessCriteria]
+  - id: calibration
+    kind: right_operand
+    label: { en: Calibration }
+    in_scheme: [eth:fairnessCriteria]

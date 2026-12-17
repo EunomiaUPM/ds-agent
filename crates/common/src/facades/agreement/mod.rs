@@ -36,6 +36,9 @@ pub trait AgreementFacadeTrait: Send + Sync {
     /// The agreement while it holds, with the window it holds in; an error once it ended.
     async fn get_agreement(&self, agreement_id: &Urn) -> Outcome<HeldAgreement>;
 
+    /// Persisted compiled policy group JSON for `agreement_id`, avoiding JSON-LD re-parsing.
+    async fn get_compiled_group(&self, agreement_id: &Urn) -> Outcome<Option<serde_json::Value>>;
+
     /// Ends the agreement because its uses ran out; it permits nothing more.
     async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()>;
 }

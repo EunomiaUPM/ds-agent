@@ -27,4 +27,7 @@ pub mod policy;
 pub use cache::{CacheKey, CompiledCache};
 pub use compiler::PolicyCompiler;
 pub use governance::CompiledGovernance;
-pub use policy::{CompiledConstraint, CompiledPolicy, CompiledRule};
+pub use policy::{
+    Commitment, CommitmentKind, CompiledConstraint, CompiledPolicy, CompiledRule, CustomEnginePlan,
+    DEFAULT_POLICY_ENGINE_ID, MeasureSource,
+};

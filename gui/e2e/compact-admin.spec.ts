@@ -8,6 +8,32 @@ test.describe("Compact administration", () => {
     !process.env.COMPACT_AUDIT,
     "Requires a QA provider with participants, datasets and ten negotiations",
   );
+  test("dialogs and selectors keep the agreements table in place", async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openAdmin(page, request, "http://localhost:5184", "/agreements");
+    const table = page.locator(".admin-workspace table").first();
+    await expect(table.locator("tbody tr").first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const edges = () => table.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return [left, right];
+    });
+    const initial = await edges();
+    for (const [trigger, overlay] of [
+      [page.getByRole("combobox", { name: /State/i }), page.getByRole("listbox")],
+      [page.getByRole("button", { name: "Quick navigation" }), page.getByRole("dialog")],
+    ]) {
+      await trigger.press("Enter");
+      await expect(overlay).toBeVisible();
+      await expect(page.locator("body[data-scroll-locked]")).toHaveCount(1);
+      expect(await edges()).toEqual(initial);
+      await page.keyboard.press("Escape");
+      await expect(overlay).toBeHidden();
+      await expect(page.locator("body[data-scroll-locked]")).toHaveCount(0);
+      expect(await edges()).toEqual(initial);
+    }
+  });
+
   for (const theme of ["dark", "light"]) {
     for (const [width, height] of [
       [1280, 720],

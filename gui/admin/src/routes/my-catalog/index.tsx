@@ -1,3 +1,4 @@
+import { PublishedCatalogLink } from "shared/src/components/catalog/PublishedDocument";
 import { pageCache, preparePage } from "@eunomia/ui";
 import {
   getGetCatalogByIdQueryOptions,
@@ -85,6 +86,7 @@ export const Route = createFileRoute("/my-catalog/")({
     ),
   component: RouteComponent,
   validateSearch: (q: Record<string, unknown>) => ({
+    tab: q.tab === "specification" || q.tab === "dataservices" ? q.tab : undefined,
     view: q.view === "table" ? ("table" as const) : undefined,
     q: typeof q.q === "string" ? q.q : undefined,
     gridPage: positivePage(q.gridPage),
@@ -93,7 +95,6 @@ export const Route = createFileRoute("/my-catalog/")({
   }),
 });
 
-type CatalogTab = "datasets" | "dataservices" | "specification";
 type ViewMode = "grid" | "table";
 
 const VIEW_MODES: { mode: ViewMode; icon: typeof LayoutGrid; title: string }[] = [
@@ -103,7 +104,7 @@ const VIEW_MODES: { mode: ViewMode; icon: typeof LayoutGrid; title: string }[] =
 
 function RouteComponent() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<CatalogTab>("datasets");
+
   const search = Route.useSearch();
   const viewMode = search.view ?? "grid";
   const searchQuery = search.q ?? "";
@@ -365,6 +366,7 @@ function RouteComponent() {
         description={catalog.description}
         actions={
           <>
+            <PublishedCatalogLink id={catalog.id!} label="DSP JSON-LD" />
             <Link to="/catalog/$catalogId" params={{ catalogId: catalog.id! }}>
               <Button size="sm" variant="outline">
                 <Eye /> View as consumer
@@ -415,7 +417,10 @@ function RouteComponent() {
         ]}
       />
 
-      <Tabs value={activeTab} onValueChange={(tab) => setActiveTab(tab as CatalogTab)}>
+      <Tabs
+        value={search.tab ?? "datasets"}
+        onValueChange={(tab) => updateView({ tab: tab === "datasets" ? undefined : tab })}
+      >
         <TabsList>
           <TabsTrigger value="datasets">
             Datasets{" "}
@@ -437,7 +442,7 @@ function RouteComponent() {
               "—"
             )}
           </TabsTrigger>
-          <TabsTrigger value="specification">Specification</TabsTrigger>
+          <TabsTrigger value="specification">Published profiles</TabsTrigger>
         </TabsList>
 
         <TabsContent value="datasets" className="catalog-results space-y-3 pt-3">

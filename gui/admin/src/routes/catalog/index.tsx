@@ -16,6 +16,19 @@ const DESCRIPTION =
   "Public catalogs of the dataspace and the catalogs of the participants you have access to.";
 
 const RouteComponent = () => {
+  const header = (
+    <PageHeader
+      title={TITLE}
+      description={DESCRIPTION}
+      actions={
+        <Button asChild variant="outline" size="sm">
+          <Link to="/my-catalog" search={{ tab: "specification" }}>
+            My published catalog
+          </Link>
+        </Button>
+      }
+    />
+  );
   const [query, setQuery] = useState("");
   const [access, setAccess] = useState("all");
   const federated = useFederatedCatalog();
@@ -28,7 +41,7 @@ const RouteComponent = () => {
   if (federated.state === "loading" || connections.isLoading || myself.isLoading) {
     return (
       <PageLayout>
-        <PageHeader title={TITLE} description={DESCRIPTION} />
+        {header}
         <p className="text-sm text-muted-foreground">Loading catalog…</p>
       </PageLayout>
     );
@@ -37,7 +50,7 @@ const RouteComponent = () => {
   if (federated.state === "no-authority") {
     return (
       <PageLayout>
-        <PageHeader title={TITLE} description={DESCRIPTION} />
+        {header}
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-line px-6 py-10 text-center">
           <Network className="h-8 w-8 text-muted-foreground" />
           <h2 className="text-sm font-semibold text-text">You haven't joined a dataspace yet</h2>
@@ -67,7 +80,7 @@ const RouteComponent = () => {
             : "Could not load the federated catalog.";
     return (
       <PageLayout>
-        <PageHeader title={TITLE} description={DESCRIPTION} />
+        {header}
         <div
           role="alert"
           className="flex flex-wrap items-center gap-3 rounded-md border border-line p-4 text-sm"
@@ -96,7 +109,7 @@ const RouteComponent = () => {
   if (!myAgent || connections.failed)
     return (
       <PageLayout>
-        <PageHeader title={TITLE} description={DESCRIPTION} />
+        {header}
         <div role="alert">
           Unable to verify your catalog access.{" "}
           <Button
@@ -136,7 +149,7 @@ const RouteComponent = () => {
 
   return (
     <PageLayout>
-      <PageHeader title={TITLE} description={DESCRIPTION} />
+      {header}
       {federated.stale && <p role="alert">Refresh failed. Showing the previous catalog.</p>}
       {agents.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">

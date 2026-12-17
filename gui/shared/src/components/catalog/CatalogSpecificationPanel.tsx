@@ -1,3 +1,4 @@
+import { PublishedCatalogLink } from "./PublishedDocument";
 import { useMemo, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import { Download, FileCode, Loader2 } from "lucide-react";
@@ -93,6 +94,7 @@ export function CatalogSpecificationPanel({ catalogId }: { catalogId: string }) 
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          <PublishedCatalogLink id={catalogId} profile={profile} />
           <Download className="h-3.5 w-3.5 opacity-60" />
           {RDF_FORMATS.map((format) => (
             <Button

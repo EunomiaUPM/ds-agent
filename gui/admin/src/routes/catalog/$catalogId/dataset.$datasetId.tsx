@@ -1,3 +1,4 @@
+import { ResourceLink } from "shared/src/components/catalog/PublishedDocument";
 /*
  * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
  *
@@ -64,6 +65,7 @@ import {
   DeleteResourceDialog,
   type DeleteTarget,
 } from "shared/src/components/catalog/DeleteResourceDialog";
+import { DcatForms } from "shared/src/data/dcat";
 import { DatasetDcatSummary } from "shared/src/components/catalog/DcatSummary";
 import { PublicationBadge, PublicationToggle } from "shared/src/components/catalog/Publication";
 import { VisibilitySelect } from "shared/src/components/catalog/Visibility";
@@ -176,6 +178,7 @@ function DatasetPage() {
 
   if (!dataset) return null;
   const visibility = CatalogResources.visibilityOf(datasetData?.headers);
+  const metadata = DcatForms.readDataset(datasetData?.data as Record<string, unknown>);
 
   return (
     <PageLayout>
@@ -186,6 +189,8 @@ function DatasetPage() {
         description={dataset.description || "No description."}
         actions={
           <>
+            {!dataset.draft && <ResourceLink href={metadata.landingPage} label="Landing page" />}
+            {!dataset.draft && <ResourceLink href={metadata.schema} label="Open schema" />}
             <VisibilitySelect kind="dataset" id={datasetId} visibility={visibility} />
             <PublicationToggle
               kind="dataset"

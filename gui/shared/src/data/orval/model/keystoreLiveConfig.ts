@@ -32,4 +32,10 @@ export interface KeystoreLiveConfig {
      * @minimum 0
      */
   proxy_max_retries: number;
+  /**
+     * Default L1 policy cache TTL in seconds for the dataplane PEP
+     * @minimum 0
+     * @maximum 3600
+     */
+  policy_cache_ttl_secs?: number;
 }

@@ -870,6 +870,29 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/v1/negotiation-agent/agreements/{id}/compiled-group:
+    parameters:
+    - $ref: '#/components/parameters/UrnPathId'
+    get:
+      tags:
+      - Agreements
+      operationId: getAgreementCompiledGroupById
+      summary: Get the persisted compiled policy group and live runtime state of an agreement
+      responses:
+        '200':
+          description: Compiled policy group
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompiledPolicyGroupDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/negotiation-agent/agreements/{id}/published:
     parameters:
     - $ref: '#/components/parameters/UrnPathId'
@@ -1079,6 +1102,161 @@ components:
           description: URNs to look up.
           items:
             type: string
+    CompiledPolicyGroupDto:
+      type: object
+      description: Persisted compiled policy group header, live dataplane runtime state, and ordered plans.
+      required:
+      - groupId
+      - family
+      - status
+      - runtimeState
+      - version
+      - updatedAt
+      - policies
+      properties:
+        groupId:
+          type: string
+          description: Canonical group identifier (`agreement:{urn}`).
+        family:
+          type: string
+          enum:
+          - governance
+          - contract
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FULFILLED
+          - EXPIRED
+          - REVOKED
+          - TERMINATED
+        assigner:
+          type:
+          - string
+          - 'null'
+        assignee:
+          type:
+          - string
+          - 'null'
+        signedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        validFrom:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        validUntil:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        runtimeState:
+          type: object
+          description: Mutable stateful policy counters stored in PostgreSQL (e.g. `uses`, `usage_limit`).
+          additionalProperties: true
+        version:
+          type: integer
+          description: Optimistic concurrency / mutation counter incremented on each state update.
+        updatedAt:
+          type: string
+          format: date-time
+        policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompiledPolicyItemDto'
+    CompiledPolicyItemDto:
+      type: object
+      required:
+      - seq
+      - sourceId
+      - engine
+      - plan
+      properties:
+        seq:
+          type: integer
+        sourceId:
+          type: string
+        engine:
+          type: string
+        plan:
+          $ref: '#/components/schemas/CompiledPolicyPlanDto'
+    CompiledPolicyPlanDto:
+      type: object
+      required:
+      - id
+      - engine
+      - kind
+      - conflict
+      - permissions
+      - prohibitions
+      - commitments
+      - perAccess
+      - requiredParts
+      - stateKeys
+      properties:
+        id:
+          type: string
+        engine:
+          type: string
+        kind:
+          type: string
+        conflict:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        prohibitions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        commitments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicyCommitmentDto'
+        perAccess:
+          type: boolean
+        requiredParts:
+          type: array
+          items:
+            type: string
+        stateKeys:
+          type: array
+          items:
+            type: string
+        usageLimit:
+          type:
+          - integer
+          - 'null'
+        fixedValidUntil:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        customPayload:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+    PolicyCommitmentDto:
+      type: object
+      required:
+      - kind
+      - rule
+      properties:
+        kind:
+          type: string
+          enum:
+          - obligation
+          - prohibition
+        rule:
+          type: object
+          additionalProperties: true
     EditAgreementDto:
       type: object
       additionalProperties: false

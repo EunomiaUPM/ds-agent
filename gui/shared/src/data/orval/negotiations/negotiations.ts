@@ -40,6 +40,7 @@ import type {
   AgreementDto,
   BadRequestResponse,
   BatchRequests,
+  CompiledPolicyGroupDto,
   EditAgreementDto,
   EditNegotiationProcessDto,
   ForbiddenResponse,
@@ -1594,7 +1595,214 @@ export const useDeleteAgreement = <TError = BadRequestResponse | UnauthorizedRes
       > => {
       return useMutation(getDeleteAgreementMutationOptions(options), queryClient);
     }
-    export type publishAgreementResponse200 = {
+    export type getAgreementCompiledGroupResponse200 = {
+  data: CompiledPolicyGroupDto
+  status: 200
+}
+
+export type getAgreementCompiledGroupResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
+export type getAgreementCompiledGroupResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAgreementCompiledGroupResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type getAgreementCompiledGroupResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getAgreementCompiledGroupResponseSuccess = (getAgreementCompiledGroupResponse200) & {
+  headers: Headers;
+};
+export type getAgreementCompiledGroupResponseError = (getAgreementCompiledGroupResponse400 | getAgreementCompiledGroupResponse401 | getAgreementCompiledGroupResponse403 | getAgreementCompiledGroupResponse404) & {
+  headers: Headers;
+};
+
+export type getAgreementCompiledGroupResponse = (getAgreementCompiledGroupResponseSuccess | getAgreementCompiledGroupResponseError)
+
+export const getGetAgreementCompiledGroupUrl = (id: string,) => {
+
+
+
+
+  return `/negotiations/agreements/${id}/compiled-group`
+}
+
+/**
+ * @summary Get the persisted compiled policy group and live runtime state of an agreement
+ */
+export const getAgreementCompiledGroup = async (id: string, options?: Parameters<typeof customInstance>[1]): Promise<getAgreementCompiledGroupResponse> => {
+
+  return customInstance<getAgreementCompiledGroupResponse>(getGetAgreementCompiledGroupUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgreementCompiledGroupInfiniteQueryKey = (id: string,) => {
+    return [
+    'infinite', `/negotiations/agreements/${id}/compiled-group`
+    ] as const;
+    }
+
+export const getGetAgreementCompiledGroupQueryKey = (id: string,) => {
+    return [
+    `/negotiations/agreements/${id}/compiled-group`
+    ] as const;
+    }
+
+
+export const getGetAgreementCompiledGroupInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getAgreementCompiledGroup>>>, TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgreementCompiledGroupInfiniteQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgreementCompiledGroup>>> = ({ signal }) => getAgreementCompiledGroup(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAgreementCompiledGroupInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getAgreementCompiledGroup>>>
+export type GetAgreementCompiledGroupInfiniteQueryError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+
+/** @summary Get the persisted compiled policy group and live runtime state of an agreement */
+export function useGetAgreementCompiledGroupInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getAgreementCompiledGroup>>>, TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAgreementCompiledGroup>>,
+          TError,
+          Awaited<ReturnType<typeof getAgreementCompiledGroup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the persisted compiled policy group and live runtime state of an agreement */
+export function useGetAgreementCompiledGroupInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getAgreementCompiledGroup>>>, TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAgreementCompiledGroup>>,
+          TError,
+          Awaited<ReturnType<typeof getAgreementCompiledGroup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the persisted compiled policy group and live runtime state of an agreement */
+export function useGetAgreementCompiledGroupInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getAgreementCompiledGroup>>>, TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the persisted compiled policy group and live runtime state of an agreement */
+export function useGetAgreementCompiledGroupInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getAgreementCompiledGroup>>>, TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAgreementCompiledGroupInfiniteQueryOptions(id,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetAgreementCompiledGroupQueryOptions = <TData = Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgreementCompiledGroupQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgreementCompiledGroup>>> = ({ signal }) => getAgreementCompiledGroup(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAgreementCompiledGroupQueryResult = NonNullable<Awaited<ReturnType<typeof getAgreementCompiledGroup>>>
+export type GetAgreementCompiledGroupQueryError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse
+
+
+/** @summary Get the persisted compiled policy group and live runtime state of an agreement */
+export function useGetAgreementCompiledGroup<TData = Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAgreementCompiledGroup>>,
+          TError,
+          Awaited<ReturnType<typeof getAgreementCompiledGroup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the persisted compiled policy group and live runtime state of an agreement */
+export function useGetAgreementCompiledGroup<TData = Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAgreementCompiledGroup>>,
+          TError,
+          Awaited<ReturnType<typeof getAgreementCompiledGroup>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the persisted compiled policy group and live runtime state of an agreement */
+export function useGetAgreementCompiledGroup<TData = Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get the persisted compiled policy group and live runtime state of an agreement */
+export function useGetAgreementCompiledGroup<TData = Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAgreementCompiledGroup>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAgreementCompiledGroupQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type publishAgreementResponse200 = {
   data: AgreementDto
   status: 200
 }

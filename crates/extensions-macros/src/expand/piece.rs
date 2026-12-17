@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! `#[operator]`, `#[left_operand]` and `#[action]`: the impl, the methods the tag fills and the
+//! `#[operator]`, `#[left_operand]`, `#[action]` and `#[constraint_form]`: the impl, the methods the tag fills and the
 //! declaration in the point's list.
 //!
 //! A left operand may say `type Value = Duration;` and measure a `Duration`: the tag turns it
@@ -27,12 +27,13 @@ use syn::{parse_quote, ImplItem, ImplItemFn, ItemImpl, LitStr, Type};
 
 use crate::decl::{Args, Names};
 
-/// The three policy points; they only differ in what the tag fills in.
+/// The policy points a tag registers in; they only differ in what the tag fills in.
 #[derive(Clone, Copy)]
 pub(crate) enum PieceKind {
     Operator,
     LeftOperand,
     Action,
+    ConstraintForm,
 }
 
 /// One tagged impl, parsed.
@@ -55,6 +56,7 @@ impl PieceKind {
             Self::Operator => "operator",
             Self::LeftOperand => "left_operand",
             Self::Action => "action",
+            Self::ConstraintForm => "constraint_form",
         }
     }
 
@@ -63,6 +65,7 @@ impl PieceKind {
             Self::Operator => quote!(::policy_api::extensions::OPERATORS),
             Self::LeftOperand => quote!(::policy_api::extensions::LEFT_OPERANDS),
             Self::Action => quote!(::policy_api::extensions::ACTIONS),
+            Self::ConstraintForm => quote!(::policy_api::extensions::CONSTRAINT_FORMS),
         }
     }
 
@@ -71,12 +74,13 @@ impl PieceKind {
             Self::Operator => quote!(dyn ::policy_api::extensions::OperatorTrait),
             Self::LeftOperand => quote!(dyn ::policy_api::extensions::LeftOperandTrait),
             Self::Action => quote!(dyn ::policy_api::extensions::ActionTrait),
+            Self::ConstraintForm => quote!(dyn ::policy_api::extensions::ConstraintFormTrait),
         }
     }
 }
 
 impl Piece {
-    /// Shared body of the three policy tags.
+    /// Shared body of the policy tags.
     pub(crate) fn run(kind: PieceKind, args: TokenStream, item: TokenStream) -> TokenStream {
         let parsed = syn::parse2::<Args>(args)
             .and_then(|args| Ok((args, syn::parse2::<ItemImpl>(item)?)))
@@ -109,6 +113,7 @@ impl Piece {
             PieceKind::Operator => Self::operator(&mut args)?,
             PieceKind::LeftOperand => Self::left_operand(&mut args, &mut item, &mut moved)?,
             PieceKind::Action => Self::action(&mut args)?,
+            PieceKind::ConstraintForm => (Vec::new(), quote!(null)),
         };
         args.finish()?;
         Ok(Self {
@@ -127,14 +132,15 @@ impl Piece {
     fn operator(args: &mut Args) -> syn::Result<(Vec<ImplItem>, TokenStream)> {
         let accepts = Args::idents(&args.require("accepts", "accepts = Ordered")?)?;
         let consts = accepts.iter().map(Names::screaming);
-        let list = Names::json_list(&accepts);
-        let method: ImplItem = parse_quote! {
-            fn accepts(&self) -> ::policy_api::entities::ValueKinds {
-                ::policy_api::entities::ValueKinds::EMPTY
-                    #(.union(::policy_api::entities::ValueKinds::#consts))*
-            }
+        let set = quote! {
+            ::policy_api::entities::ValueKinds::EMPTY
+                #(.union(::policy_api::entities::ValueKinds::#consts))*
         };
-        Ok((vec![method], quote!({ "accepts": #list })))
+        let method: ImplItem = parse_quote! {
+            fn accepts(&self) -> ::policy_api::entities::ValueKinds { #set }
+        };
+        // The concrete kinds, so readers match them against a left operand's `kind`.
+        Ok((vec![method], quote!({ "accepts": (#set).kinds() })))
     }
 
     /// `type Value = T;` (or `kind = DateTime`) fills `kind()`; `needs = [Clock]` fills `needs()`.
@@ -196,20 +202,43 @@ impl Piece {
         Ok((filled, quote!({ "kind": #kind, "needs": #list })))
     }
 
-    /// `included_in = "odrl:use"` fills `included_in()`.
+    /// `included_in = "odrl:use"` fills `included_in()`; `family = "governance"` marks a
+    /// capability, any other action is a contract one.
     fn action(args: &mut Args) -> syn::Result<(Vec<ImplItem>, TokenStream)> {
         let parent = match args.take("included_in") {
             Some(expr) => Some(Args::string(&expr)?),
             None => None,
         };
+        let family = match args.take("family") {
+            Some(expr) => Args::string(&expr)?.value(),
+            None => "contract".to_string(),
+        };
+        let variant = match family.as_str() {
+            "governance" => quote!(Governance),
+            "contract" => quote!(Contract),
+            other => {
+                return Err(syn::Error::new(
+                    proc_macro2::Span::call_site(),
+                    format!("family is governance or contract, not {other}"),
+                ))
+            }
+        };
         let (value, detail) = match &parent {
             Some(p) => (quote!(::core::option::Option::Some(#p)), quote!(#p)),
             None => (quote!(::core::option::Option::None), quote!(null)),
         };
-        let method: ImplItem = parse_quote! {
+        let included: ImplItem = parse_quote! {
             fn included_in(&self) -> ::core::option::Option<&'static str> { #value }
         };
-        Ok((vec![method], quote!({ "includedIn": #detail })))
+        let kind: ImplItem = parse_quote! {
+            fn family(&self) -> ::policy_api::entities::PolicyFamily {
+                ::policy_api::entities::PolicyFamily::#variant
+            }
+        };
+        Ok((
+            vec![included, kind],
+            quote!({ "includedIn": #detail, "family": #family }),
+        ))
     }
 
     fn expand(self) -> TokenStream {

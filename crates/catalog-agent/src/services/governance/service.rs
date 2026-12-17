@@ -15,16 +15,23 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Governance over the repos and the policy pieces the composition hands the catalog.
+//! Governance over the repos and the policy pieces the composition hands the catalog: each
+//! capability is decided over the resource's chain. With `catalog.governance.default: closed`
+//! the main catalog without a policy grants nothing, so only what a policy grants is reachable.
 
 use std::collections::HashSet;
+use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::Utc;
-use policy_api::compiled::{CacheKey, CompiledPolicy};
-use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyPhase};
+use common::config::services::GovernanceDefault;
+use common::facades::catalog::{Capability, CatalogGovernance};
+use common::validation::{Violation, Violations};
+use policy_api::compiled::{CacheKey, CompiledGovernance};
+use policy_api::entities::codes::PolicyCodes;
+use policy_api::entities::{EvalContext, EvalContextBuilder, PeerContext};
 use policy_api::odrl::OdrlReader;
-use policy_api::services::decision::DecisionRequest;
+use policy_api::services::governance::GovernanceGateTrait;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
@@ -47,51 +54,118 @@ impl GovernanceService {
     }
 
     /// The compiled form, cached by resource and version.
-    pub async fn compiled(&self, policy: &GovernancePolicy) -> Outcome<Arc<CompiledPolicy>> {
+    pub async fn compiled(&self, policy: &GovernancePolicy) -> Outcome<Arc<CompiledGovernance>> {
         let key = CacheKey {
             kind: "governance",
             id: policy.resource_id.clone(),
             version: policy.version.to_string(),
         };
-        if let Some(compiled) = self.ctx.policy.compiled.get(&key) {
+        if let Some(compiled) = self.ctx.policy.governance.get(&key) {
             return Ok(compiled);
         }
-        let compiled = Arc::new(self.compile(&policy.document()).await?);
-        self.ctx.policy.compiled.insert(key, compiled.clone());
+        let compiled = Arc::new(
+            self.compile(&policy.resource_id, &policy.document())
+                .await?,
+        );
+        self.ctx.policy.governance.insert(key, compiled.clone());
         Ok(compiled)
     }
 
-    async fn compile(&self, document: &Value) -> Outcome<CompiledPolicy> {
+    async fn compile(&self, resource: &str, document: &Value) -> Outcome<CompiledGovernance> {
         let policy = OdrlReader::read(document).await?;
         self.ctx
             .policy
             .compiler
-            .compile(&policy)
+            .governance(resource, &policy)
             .map_err(|found| found.into_errors())
     }
 
-    /// Whether `peer` may discover what `policies` govern; a policy that cannot be read hides.
-    async fn permits(&self, peer: &str, policy: &GovernancePolicy) -> bool {
-        let compiled = match self.compiled(policy).await {
-            Ok(compiled) => compiled,
-            Err(e) => {
-                tracing::warn!(resource = %policy.resource_id, error = %e, "governance does not compile");
-                return false;
-            }
+    /// The main catalog's id when the connector is closed and that catalog has no policy: then
+    /// nothing is granted anywhere.
+    async fn closed_root(&self) -> Outcome<Option<String>> {
+        if self.ctx.config.governance().default == GovernanceDefault::Open {
+            return Ok(None);
+        }
+        let Some(main) = self
+            .ctx
+            .repos
+            .resource_repo()
+            .get_main(ResourceKind::Catalog)
+            .await?
+        else {
+            return Ok(None);
         };
+        let id = main.id().to_string();
+        let governed = self.ctx.repos.governance_repo().get(&id).await?.is_some();
+        Ok((!governed).then_some(id))
+    }
+
+    /// What governance knows of `peer`: who it is and the credentials it holds now.
+    async fn context(&self, peer: &str) -> EvalContext {
         let mut cx = EvalContextBuilder::new(Utc::now());
         cx.peer(PeerContext {
             id: peer.to_string(),
             dataspace: None,
         });
-        let phase = PolicyPhase::CatalogDiscovery;
-        let request = DecisionRequest {
-            phase,
-            action: phase.action().to_string(),
-            policies: vec![compiled],
-            context: cx.build(),
-        };
-        self.ctx.policy.pdp.decide(&request).await.is_permit()
+        self.ctx.policy.credentials.fill(&mut cx).await;
+        cx.build()
+    }
+
+    /// Each capability every policy of `chain` grants in `context`; a policy that cannot be read
+    /// grants nothing.
+    async fn decide(&self, chain: &[GovernancePolicy], context: &EvalContext) -> CatalogGovernance {
+        let mut compiled = Vec::new();
+        let mut reasons = Vec::new();
+        for policy in chain {
+            match self.compiled(policy).await {
+                Ok(c) => compiled.push(c),
+                Err(e) => {
+                    tracing::warn!(resource = %policy.resource_id, error = %e, "governance does not compile");
+                    reasons.push(format!(
+                        "governance of {} does not compile",
+                        policy.resource_id
+                    ));
+                }
+            }
+        }
+        if !reasons.is_empty() {
+            return CatalogGovernance {
+                capabilities: Vec::new(),
+                reasons,
+            };
+        }
+        let mut capabilities = Vec::new();
+        for capability in Capability::ALL {
+            let request = CompiledGovernance::request(&compiled, capability, context.clone());
+            let decision = self.ctx.policy.pdp.decide(&request).await;
+            if decision.is_permit() {
+                capabilities.push(capability);
+            } else {
+                reasons.extend(
+                    decision
+                        .reasons
+                        .into_iter()
+                        .map(|r| format!("{}: {}", capability.key(), r.message)),
+                );
+            }
+        }
+        CatalogGovernance {
+            capabilities,
+            reasons,
+        }
+    }
+
+    fn not_allowed(kind: ResourceKind) -> Errors {
+        let name = PolicyCodes::name(PolicyCodes::POLICY_TARGET_NOT_ALLOWED).unwrap_or_default();
+        Violations::one(Violation::new(
+            "target",
+            PolicyCodes::POLICY_TARGET_NOT_ALLOWED,
+            format!(
+                "{name}: a {} follows the governance of its dataset or catalog",
+                kind.term()
+            ),
+        ))
+        .into_errors()
     }
 
     /// The resource, if `user` may act on it: governing it is changing it.
@@ -126,13 +200,19 @@ impl GovernanceServiceTrait for GovernanceService {
         content: &Value,
     ) -> Outcome<GovernancePolicy> {
         let resource = self.resource(user, resource).await?;
+        if !matches!(
+            resource.kind(),
+            ResourceKind::Catalog | ResourceKind::Dataset
+        ) {
+            return Err(Self::not_allowed(resource.kind()));
+        }
         let draft = GovernancePolicy {
             resource_id: resource.id().to_string(),
             content: content.clone(),
             version: 0,
             updated_at: Utc::now(),
         };
-        self.compile(&draft.document()).await?;
+        self.compile(&draft.resource_id, &draft.document()).await?;
         let stored = self
             .ctx
             .repos
@@ -181,23 +261,75 @@ impl GovernanceServiceTrait for GovernanceService {
         self.ctx.repos.governance_repo().of_resources(&ids).await
     }
 
-    async fn visible(&self, user: &UserInfo, resource: &Urn, peer: &str) -> Outcome<bool> {
+    async fn grants(
+        &self,
+        user: &UserInfo,
+        resource: &Urn,
+        peer: &str,
+    ) -> Outcome<CatalogGovernance> {
         let resource = self.resource(user, resource).await?;
-        for policy in self.chain(&resource).await? {
-            if !self.permits(peer, &policy).await {
-                return Ok(false);
-            }
+        self.grants_of(&resource, peer).await
+    }
+
+    async fn grants_of(
+        &self,
+        resource: &CatalogResource,
+        peer: &str,
+    ) -> Outcome<CatalogGovernance> {
+        if let Some(root) = self.closed_root().await? {
+            return Ok(CatalogGovernance {
+                capabilities: Vec::new(),
+                reasons: vec![format!(
+                    "the connector is closed and the main catalog {root} grants nothing"
+                )],
+            });
         }
-        Ok(true)
+        let chain = self.chain(resource).await?;
+        if chain.is_empty() {
+            return Ok(CatalogGovernance::open());
+        }
+        Ok(self.decide(&chain, &self.context(peer).await).await)
+    }
+
+    async fn peer_grants(&self, resource: &Urn, peer: &str) -> Outcome<CatalogGovernance> {
+        let repo = self.ctx.repos.resource_repo();
+        let found = match repo.get_by_id(&OwnerScope::All, resource).await? {
+            Some(found) => Some(found),
+            None => repo.get_main(ResourceKind::Catalog).await?,
+        };
+        match found {
+            Some(resource) => self.grants_of(&resource, peer).await,
+            None => Ok(CatalogGovernance::open()),
+        }
     }
 
     async fn hidden(&self, peer: &str) -> Outcome<HashSet<String>> {
         let mut hidden = HashSet::new();
-        for policy in self.ctx.repos.governance_repo().all().await? {
-            if !self.permits(peer, &policy).await {
-                hidden.insert(policy.resource_id);
+        let policies = self.ctx.repos.governance_repo().all().await?;
+        let context = self.context(peer).await;
+        for policy in policies {
+            let resource_id = policy.resource_id.clone();
+            if !self
+                .decide(std::slice::from_ref(&policy), &context)
+                .await
+                .grants(Capability::Discover)
+            {
+                hidden.insert(resource_id);
             }
         }
+        if let Some(root) = self.closed_root().await? {
+            hidden.insert(root);
+        }
         Ok(hidden)
+    }
+}
+
+/// The catalog's own gate: the checkpoints of its flows ask it in-process.
+#[async_trait::async_trait]
+impl GovernanceGateTrait for GovernanceService {
+    async fn grants(&self, resource: &str, peer: &str) -> Outcome<CatalogGovernance> {
+        let id = Urn::from_str(resource)
+            .map_err(|_| Errors::parse(format!("{resource} is not a URN")))?;
+        self.peer_grants(&id, peer).await
     }
 }

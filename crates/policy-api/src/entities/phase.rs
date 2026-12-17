@@ -23,6 +23,7 @@ use std::str::FromStr;
 use serde::Serialize;
 
 use crate::entities::context::ContextPart;
+use crate::entities::family::Capability;
 use crate::odrl::vocab::Vocab;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -43,7 +44,26 @@ impl PolicyPhase {
         Self::AgreementLifetime,
     ];
 
-    /// The action decided here, as a key of the action table.
+    /// The capability governance must grant here; only discovery and negotiation are governed.
+    pub fn capability(self) -> Option<Capability> {
+        match self {
+            Self::CatalogDiscovery => Some(Capability::Discover),
+            Self::ContractNegotiation => Some(Capability::Negotiate),
+            _ => None,
+        }
+    }
+
+    /// What governance may read here: who asks and their credentials, never the offer.
+    pub fn governance_provides(self) -> &'static [ContextPart] {
+        use ContextPart::*;
+        match self {
+            Self::CatalogDiscovery => &[Clock, Peer, Credentials, Claims, Dataspace],
+            Self::ContractNegotiation => &[Clock, Peer, Credentials, Claims, Dataspace],
+            _ => &[],
+        }
+    }
+
+    /// The contract action decided here, as a key of the action table.
     pub fn action(self) -> &'static str {
         match self {
             Self::CatalogDiscovery => Vocab::DISCOVER,
@@ -65,10 +85,20 @@ impl PolicyPhase {
     pub fn provides(self) -> &'static [ContextPart] {
         use ContextPart::*;
         match self {
-            Self::CatalogDiscovery => &[Clock, Peer],
-            Self::ContractNegotiation => &[Clock, Peer, Grant, Offer],
-            Self::TransferStart => &[Clock, Peer, Grant, Agreement],
-            Self::DataAccess => &[Clock, Peer, Agreement, Request, Usage],
+            Self::CatalogDiscovery => &[Clock, Peer, Credentials, Claims, Dataspace],
+            Self::ContractNegotiation => {
+                &[Clock, Peer, Grant, Offer, Credentials, Claims, Dataspace]
+            }
+            Self::TransferStart => &[
+                Clock,
+                Peer,
+                Grant,
+                Agreement,
+                Credentials,
+                Claims,
+                Dataspace,
+            ],
+            Self::DataAccess => &[Clock, Peer, Agreement, Usage, Credentials, Claims],
             Self::AgreementLifetime => &[Clock, Peer, Agreement],
         }
     }

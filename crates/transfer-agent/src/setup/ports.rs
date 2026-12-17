@@ -20,27 +20,33 @@
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
-use common::config::services::TransferConfig;
 use common::config::services::traits::TransferConfigTrait;
+use common::config::services::TransferConfig;
+use common::config::types::cache::CacheType;
 use common::config::types::traits::CacheConfigTrait;
-use common::facades::AuthPorts;
-use common::facades::agreement::AgreementFacadeTrait;
 use common::facades::agreement::notices::{
     AgreementNoticesTrait, NoAgreementNotices, RedisAgreementNotices,
 };
 use common::facades::agreement::remote::AgreementRemoteFacade;
+use common::facades::agreement::AgreementFacadeTrait;
 use common::facades::catalog::remote::CatalogRemoteFacade;
 use common::facades::catalog::{CatalogDistribution, CatalogFacadeTrait};
+use common::facades::AuthPorts;
 use connector::{
     ConnectorInstanceDto, ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade,
 };
 use dataplane::facade::DataPlaneLocalFacade;
 use dataplane::setup::{DataplaneModule, DataplanePorts, SharedKeystoreStores};
-use dataplane::{DEFAULT_SIGNAL_CHANNEL_CAPACITY, DataplaneSignalReceiver, DataplaneSignalSender};
+use dataplane::{DataplaneSignalReceiver, DataplaneSignalSender, DEFAULT_SIGNAL_CHANNEL_CAPACITY};
 use dataplane_api::entities::TransferProfile;
 use dataplane_api::extensions::DataPlanes;
 use dataplane_remote::dps::DpsControlPlane;
+use policy_api::services::group_store::PolicyGroupStoreTrait;
 use policy_api::setup::FrozenExtensions;
+use policy_store::{
+    InMemoryPolicyGroupStore, PolicyGroupCacheBuilder, PolicyStoreFactoryTrait,
+    SeaOrmPolicyStoreFactory,
+};
 use urn::Urn;
 use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
 use ymir_core::errors::{Errors, Outcome};
@@ -53,7 +59,8 @@ use crate::services::data_access::DataAccessAgreements;
 use crate::services::dataflows::ExternalFlows;
 use crate::services::policy_store::AgreementPolicyStore;
 use crate::setup::points::TransferPoints;
-use dataplane::proxy::{DataAccessGate, TransferAgreementsTrait};
+use dataplane::proxy::{DataAccessGate, TransferPolicyPortTrait};
+use policy_api::services::credentials::CredentialSource;
 use policy_api::services::decision::PolicyDecisionPointTrait;
 
 /// Ports the transfer agent consumes: auth, the agreement and catalog contracts, the
@@ -62,6 +69,8 @@ use policy_api::services::decision::PolicyDecisionPointTrait;
 pub struct TransferPorts {
     pub auth: AuthPorts,
     pub agreements: Arc<dyn AgreementFacadeTrait>,
+    pub policy_groups: Arc<dyn PolicyGroupStoreTrait>,
+    pub remote_agreements: bool,
     /// Where the ends of agreements are heard.
     pub notices: Arc<dyn AgreementNoticesTrait>,
     pub catalog: Arc<dyn CatalogFacadeTrait>,
@@ -91,18 +100,29 @@ impl TransferPorts {
     ) -> Outcome<Self> {
         let agreements: Arc<dyn AgreementFacadeTrait> =
             Arc::new(AgreementRemoteFacade::new(config.contracts()));
+        let primary = SeaOrmPolicyStoreFactory::new(root.db.clone()).group_store();
+        let policy_groups = PolicyGroupCacheBuilder::wrap(primary, config).await?;
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
         let flows = Self::external_flows(extensions, points);
-        let (gated, pdp) = Self::access(root, &agreements, extensions, flows.clone());
+        let (gated, pdp, credentials) = Self::access(
+            root,
+            &agreements,
+            &policy_groups,
+            true,
+            extensions,
+            flows.clone(),
+        );
         let ports = DataplanePorts::remote(config, root)
             .with_bindings(points.bindings.clone())
             .with_signals(signal_tx.clone())
-            .with_access(gated, pdp);
+            .with_access(gated, pdp, credentials);
         let module = DataplaneModule::compose(config, root, events, &ports).await?;
         let dataflows = flows.map(|flows| Self::serve_dataflows(flows, &module));
         Ok(Self {
             auth: AuthPorts::remote(config.ssi_auth()).with_tck(config.common().is_prod()),
             agreements,
+            policy_groups,
+            remote_agreements: true,
             notices: Self::notices(config)?,
             catalog: Arc::new(CatalogRemoteFacade::new(config.catalog())),
             connectors: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),
@@ -126,6 +146,7 @@ impl TransferPorts {
         points: &TransferPoints,
         auth: AuthPorts,
         agreements: Arc<dyn AgreementFacadeTrait>,
+        policy_groups: Arc<dyn PolicyGroupStoreTrait>,
         catalog: Arc<dyn CatalogFacadeTrait>,
         connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
         keystore_stores: Option<SharedKeystoreStores>,
@@ -133,11 +154,18 @@ impl TransferPorts {
         // The dataplane always runs inside transfer; only its connector lookups follow the mode.
         let (signal_tx, signal_rx) = DataplaneSignalSender::open(DEFAULT_SIGNAL_CHANNEL_CAPACITY);
         let flows = Self::external_flows(extensions, points);
-        let (gated, pdp) = Self::access(root, &agreements, extensions, flows.clone());
+        let (gated, pdp, credentials) = Self::access(
+            root,
+            &agreements,
+            &policy_groups,
+            false,
+            extensions,
+            flows.clone(),
+        );
         let mut ports = DataplanePorts::local(connectors.clone())
             .with_bindings(points.bindings.clone())
             .with_signals(signal_tx.clone())
-            .with_access(gated, pdp);
+            .with_access(gated, pdp, credentials);
         if let Some(stores) = keystore_stores {
             ports = ports.with_keystore_stores(stores);
         }
@@ -146,6 +174,8 @@ impl TransferPorts {
         Ok(Self {
             auth,
             agreements,
+            policy_groups,
+            remote_agreements: false,
             notices: Self::notices(config)?,
             catalog,
             connectors,
@@ -158,25 +188,35 @@ impl TransferPorts {
         })
     }
 
-    /// What the dataplane's gate decides with: the agreements of transfers, read from the
-    /// process table, and the frozen decision point.
+    /// What the dataplane's gate decides with: the persisted policy groups of transfers, the
+    /// frozen decision point, and the peer credentials PIP.
     fn access(
         root: &RootContext,
         agreements: &Arc<dyn AgreementFacadeTrait>,
+        policy_groups: &Arc<dyn PolicyGroupStoreTrait>,
+        remote_agreements: bool,
         extensions: &FrozenExtensions,
         flows: Option<Arc<ExternalFlows>>,
     ) -> (
-        Arc<dyn TransferAgreementsTrait>,
+        Arc<dyn TransferPolicyPortTrait>,
         Arc<dyn PolicyDecisionPointTrait>,
+        CredentialSource,
     ) {
-        let store = Arc::new(AgreementPolicyStore::new(
-            agreements.clone(),
-            extensions.compiler.clone(),
-            extensions.compiled.clone(),
-        ));
+        let store = Arc::new(
+            AgreementPolicyStore::new(
+                agreements.clone(),
+                extensions.compiler.clone(),
+                extensions.compiled.clone(),
+            )
+            .with_groups(policy_groups.clone(), remote_agreements),
+        );
         let processes = SeaOrmDataFactory::new(root.db.clone()).transfer_process_repo();
         let gated = DataAccessAgreements::new(processes, agreements.clone(), store, flows);
-        (Arc::new(gated), extensions.pdp.clone())
+        (
+            Arc::new(gated),
+            extensions.pdp.clone(),
+            extensions.credentials.clone(),
+        )
     }
 
     /// The flows of other control planes, when the configuration serves them.
@@ -222,6 +262,8 @@ impl TransferPorts {
         Self {
             auth,
             agreements,
+            policy_groups: Arc::new(InMemoryPolicyGroupStore::new()),
+            remote_agreements: false,
             notices: Arc::new(NoAgreementNotices),
             catalog,
             connectors,
@@ -232,6 +274,12 @@ impl TransferPorts {
             unenforced: Vec::new(),
             dataflows: None,
         }
+    }
+
+    /// Injects a custom [`PolicyGroupStoreTrait`] into stubbed ports for tests.
+    pub fn with_policy_groups(mut self, groups: Arc<dyn PolicyGroupStoreTrait>) -> Self {
+        self.policy_groups = groups;
+        self
     }
 
     /// Injects a dataplane signal receiver (useful in tests with stubbed ports).
@@ -294,11 +342,14 @@ impl TransferPorts {
             .and_then(DataplaneModule::gate)
     }
 
-    /// Agreement notices over the transfer's Redis, which the dataplane already needs.
+    /// Agreement notices over Redis pub/sub when `CacheType::Redis` is configured, else no-op.
     fn notices(config: &TransferConfig) -> Outcome<Arc<dyn AgreementNoticesTrait>> {
-        Ok(Arc::new(RedisAgreementNotices::open(
-            &config.get_full_cache_url()?,
-        )?))
+        match config.cache_config().cache_type {
+            CacheType::Redis => Ok(Arc::new(RedisAgreementNotices::open(
+                &config.get_full_cache_url()?,
+            )?)),
+            _ => Ok(Arc::new(NoAgreementNotices)),
+        }
     }
 
     /// The connector instance serving `target` in `format`: its dataset and distribution

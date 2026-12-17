@@ -157,6 +157,7 @@ async fn set_subscribing_persists_subscription_and_unsubscribe_resolves_runtime_
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Http(HttpSpec {
                 url_template: format!("{base_url}/hooks"),
                 method: TemplateVecString::Value(vec!["POST".to_string()]),
@@ -415,6 +416,7 @@ fn push_connector_with_specs(
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Http(subscribe),
             unsubscribe: unsubscribe.map(ProtocolSpec::Http),
         }),

@@ -56,6 +56,7 @@ impl OdrlWriter {
         for (name, rules) in [
             ("permission", &policy.permissions),
             ("prohibition", &policy.prohibitions),
+            ("obligation", &policy.obligations),
         ] {
             if !rules.is_empty() {
                 out.insert(
@@ -104,6 +105,9 @@ impl OdrlWriter {
                 "constraint".into(),
                 Json::Array(rule.constraints.iter().map(Self::constraint).collect()),
             );
+        }
+        for (predicate, values) in &rule.extra {
+            out.insert(predicate.clone(), Json::Array(values.clone()));
         }
         Json::Object(out)
     }

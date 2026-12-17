@@ -47,7 +47,7 @@ export REQ_RESP=$(curl -s -X POST "$CONSUMER_URL/dsp/current/transfers/rpc/setup
 
 export CONSUMER_TP_ID=$(echo "$REQ_RESP" | jq -r '.transferAgentModel.id')
 export PROVIDER_PID=$(echo "$REQ_RESP" | jq -r '.transferAgentModel.correlation.providerPid')
-export PROVIDER_TP_ID=$(curl -s "$PROVIDER_URL/api/v1/transfer-agent-ref/transfer-processes" \
+export PROVIDER_TP_ID=$(curl -s "$PROVIDER_URL/api/v1/transfer-agent/transfer-processes" \
   | jq -r --arg ppid "$PROVIDER_PID" '.items[] | select(.correlation.providerPid == $ppid) | .id')
 
 # 2. Provider starts the transfer (REQUESTED -> STARTED) and provisions both dataplanes
@@ -130,7 +130,7 @@ In `http+push`, the Consumer supplies a destination sink `dataAddress` in its tr
 
     export CONSUMER_PUSH_TP=$(echo "$PUSH_REQ" | jq -r '.transferAgentModel.id')
     export PROVIDER_PUSH_PID=$(echo "$PUSH_REQ" | jq -r '.transferAgentModel.correlation.providerPid')
-    export PROVIDER_PUSH_TP=$(curl -s "$PROVIDER_URL/api/v1/transfer-agent-ref/transfer-processes" \
+    export PROVIDER_PUSH_TP=$(curl -s "$PROVIDER_URL/api/v1/transfer-agent/transfer-processes" \
       | jq -r --arg ppid "$PROVIDER_PUSH_PID" '.items[] | select(.correlation.providerPid == $ppid) | .id')
 
     # 2. Provider starts the transfer -> automatically executes upstream webhook POST subscribe

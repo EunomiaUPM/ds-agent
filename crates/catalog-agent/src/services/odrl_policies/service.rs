@@ -21,7 +21,6 @@ use std::sync::Arc;
 
 use common::validation::{Violation, Violations};
 use policy_api::entities::codes::PolicyCodes;
-use policy_api::odrl::OdrlReader;
 
 use urn::{Urn, UrnBuilder};
 use ymir_core::errors::NotFoundExt;
@@ -66,16 +65,6 @@ impl OdrlPolicyService {
             format!("{name}: {message}"),
         ))
         .into_errors()
-    }
-
-    /// An offer is stored only if it compiles: what cannot be judged is never published.
-    async fn compiles(ctx: &AppContext, offer: &OdrlOffer) -> Outcome<()> {
-        let policy = OdrlReader::read(&offer.document()).await?;
-        ctx.policy
-            .compiler
-            .compile(&policy)
-            .map(|_| ())
-            .map_err(|found| found.into_errors())
     }
 
     fn mint() -> Urn {
@@ -147,9 +136,12 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn create(&self, user: &UserInfo, command: &NewOdrlOfferCommand) -> Outcome<OdrlOffer> {
-        if command.entity_type == CatalogEntityTypes::Catalog {
+        if !matches!(
+            command.entity_type,
+            CatalogEntityTypes::Catalog | CatalogEntityTypes::Dataset
+        ) {
             return Err(Self::not_allowed(
-                "an offer goes on a dataset, distribution or data service, never on a catalog",
+                "an offer goes on a dataset, or on a catalog for every dataset below it",
             ));
         }
         let ctx = self.ctx();
@@ -159,7 +151,7 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
             .get_by_id(&OwnerScope::seeing(user), &command.entity_id)
             .await?;
         let expected = command.entity_type.kind();
-        if target.as_ref().map(|t| t.kind()) != Some(expected) {
+        let Some(target) = target.filter(|t| t.kind() == expected) else {
             return Err(Errors::validation_with(vec![ErrorReason {
                 path: "entityId".into(),
                 code: 1001,
@@ -169,7 +161,7 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
                     expected.term()
                 ),
             }]));
-        }
+        };
         let offer = OdrlOffer {
             id: command.id.clone().unwrap_or_else(Self::mint),
             owner: Owner::for_new(user, command.owner.clone(), command.visibility.clone()),
@@ -183,7 +175,8 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
             description: command.description.clone(),
             composition: command.composition.clone(),
         };
-        Self::compiles(&ctx, &offer).await?;
+        // What cannot be judged is never published, neither alone nor with the clauses above it.
+        ctx.effective_offers().admits_offer(&offer, &target).await?;
         let stored = ctx
             .repos
             .odrl_offer_repo()

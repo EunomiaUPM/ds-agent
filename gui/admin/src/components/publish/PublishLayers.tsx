@@ -1,18 +1,9 @@
 import React from "react";
+import { PolicyVocabulary, usePolicyVocabulary } from "shared/src/data/policyVocabulary";
+import { PolicyTermSelect } from "shared/src/components/policy/PolicyTermSelect";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, CheckCircle2, Layers, Plug, Plus, Scale, Trash2 } from "lucide-react";
-import {
-  Badge,
-  Button,
-  cn,
-  Input,
-  SegmentedControl,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eunomia/ui";
+import { Badge, Button, cn, Input, SegmentedControl } from "@eunomia/ui";
 import type { DatasetForm, DistributionForm } from "shared/src/data/dcat";
 import { PolicyTemplateApi, type ParameterValues } from "shared/src/data/policyTemplateApi";
 import { TemplateParameterFields } from "shared/src/components/policy/TemplateParameterFields";
@@ -23,7 +14,7 @@ import type { PolicyTemplateDto } from "shared/src/data/orval/model";
 
 export type LayerId = 1 | 2 | 3 | 4;
 export type TermsMode = "library" | "quick" | "none";
-export type QuickPreset = "permissive" | "non-commercial" | "read-only" | "custom";
+export type QuickPreset = "permissive" | "thirty-days" | "read-only" | "custom";
 
 export interface ConstraintRow {
   id: string;
@@ -38,11 +29,10 @@ export interface CreatedOffering {
   policy?: { id?: string };
 }
 
-export const ODRL = "http://www.w3.org/ns/odrl/2/";
-const OPERATORS = ["eq", "neq", "lt", "lteq", "gt", "gteq"];
+export const ODRL = PolicyVocabulary.ODRL;
 const QUICK: { value: QuickPreset; label: string; hint: string }[] = [
   { value: "permissive", label: "Use", hint: "odrl:use with no conditions" },
-  { value: "non-commercial", label: "Research only", hint: "odrl:use for research" },
+  { value: "thirty-days", label: "30 days", hint: "odrl:use for 30 days after the agreement" },
   { value: "read-only", label: "Read only", hint: "odrl:read" },
   { value: "custom", label: "Custom", hint: "Your own action and conditions" },
 ];
@@ -249,6 +239,7 @@ export function PublishQuickTerms({
   constraints: ConstraintRow[];
   onConstraints: (rows: ConstraintRow[]) => void;
 }) {
+  const vocabulary = usePolicyVocabulary();
   const update = (id: string, field: keyof ConstraintRow, value: string) =>
     onConstraints(constraints.map((c) => (c.id === id ? { ...c, [field]: value } : c)));
   return (
@@ -266,7 +257,14 @@ export function PublishQuickTerms({
         </label>
         <label className="space-y-1.5">
           <span className="text-xs text-foreground-300">Action</span>
-          <Input value={action} onChange={(e) => onAction(e.target.value)} className="font-mono" />
+          <PolicyTermSelect
+            terms={vocabulary?.actionsFor("offer")}
+            value={action}
+            onChange={onAction}
+            toValue={(t) => PolicyVocabulary.iri(t.key)}
+            placeholder="Action"
+            className="font-mono"
+          />
         </label>
       </div>
       <div className="space-y-2">
@@ -280,7 +278,7 @@ export function PublishQuickTerms({
                 ...constraints,
                 {
                   id: Math.random().toString(36).slice(2, 9),
-                  leftOperand: `${ODRL}spatial`,
+                  leftOperand: "",
                   operator: `${ODRL}eq`,
                   rightOperand: "",
                 },
@@ -297,26 +295,30 @@ export function PublishQuickTerms({
         )}
         {constraints.map((c) => (
           <div key={c.id} className="flex items-center gap-2">
-            <Input
+            <PolicyTermSelect
+              terms={vocabulary?.leftOperands}
               value={c.leftOperand}
-              onChange={(e) => update(c.id, "leftOperand", e.target.value)}
-              aria-label="Left operand"
+              onChange={(v) => update(c.id, "leftOperand", v)}
+              toValue={(t) => PolicyVocabulary.iri(t.key)}
+              placeholder="Condition on…"
+              ariaLabel="Left operand"
               className="flex-1 font-mono"
             />
-            <Select value={c.operator} onValueChange={(v) => update(c.id, "operator", v)}>
-              <SelectTrigger className="w-28 font-mono" aria-label="Operator">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {OPERATORS.map((o) => (
-                  <SelectItem key={o} value={`${ODRL}${o}`}>
-                    odrl:{o}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <PolicyTermSelect
+              terms={vocabulary?.operatorsFor(c.leftOperand)}
+              value={c.operator}
+              onChange={(v) => update(c.id, "operator", v)}
+              toValue={(t) => PolicyVocabulary.iri(t.key)}
+              placeholder="Operator"
+              ariaLabel="Operator"
+              operator
+              className="w-32 font-mono"
+            />
             <Input
               value={c.rightOperand}
+              placeholder={PolicyVocabulary.placeholder(
+                vocabulary?.leftOperand(c.leftOperand)?.kind,
+              )}
               onChange={(e) => update(c.id, "rightOperand", e.target.value)}
               aria-label="Right operand"
               className="flex-1 font-mono"

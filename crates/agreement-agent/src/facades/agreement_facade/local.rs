@@ -24,7 +24,7 @@ use common::facades::agreement::{
     AgreementFacadeTrait, AgreementState, HeldAgreement, StoredAgreement,
 };
 use urn::Urn;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 
 use crate::entities::agreement::EditAgreementDto;
@@ -61,6 +61,16 @@ impl AgreementFacadeTrait for AgreementLocalFacade {
             valid_until: row.valid_until.map(|t| t.to_utc()),
         }
         .into_held(agreement_id, Utc::now())
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]
+    async fn get_compiled_group(&self, agreement_id: &Urn) -> Outcome<Option<serde_json::Value>> {
+        let Some(group) = self.agreements.compiled_group(agreement_id).await? else {
+            return Ok(None);
+        };
+        serde_json::to_value(group)
+            .map(Some)
+            .map_err(|e| Errors::crazy(format!("compiled group serialization failed: {e}")))
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]

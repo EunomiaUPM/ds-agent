@@ -45,9 +45,32 @@ pub struct CatalogConfig {
     /// The contracts agent's limits, for a catalog of its own: offers are checked when saved.
     #[serde(default)]
     agreements: AgreementLimits,
+    /// What governance grants over a resource no policy governs.
+    #[serde(default)]
+    governance: GovernanceConfig,
+}
+
+/// `catalog.governance`: open (default) grants every capability where no policy says otherwise;
+/// closed grants nothing there, so only what a policy grants is reachable.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GovernanceConfig {
+    #[serde(default)]
+    pub default: GovernanceDefault,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GovernanceDefault {
+    #[default]
+    Open,
+    Closed,
 }
 
 impl CatalogConfig {
+    pub fn governance(&self) -> &GovernanceConfig {
+        &self.governance
+    }
+
     pub fn agreement_limits(&self) -> &AgreementLimits {
         &self.agreements
     }

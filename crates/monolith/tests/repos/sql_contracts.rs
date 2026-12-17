@@ -98,7 +98,7 @@ async fn catalog_gin_filters_if_match_412_fk_409_and_atomic_import_rollback() {
             "version": "1.0",
             "kind": "constraint",
             "controlPoints": ["validity"],
-            "content": {"leftOperand": "odrl:elapsedTime", "operator": "lteq", "rightOperand": "P7D"},
+            "content": {"leftOperand": "eunomia:sinceAgreement", "operator": "lteq", "rightOperand": "P7D"},
             "parameters": {}
         }),
     )

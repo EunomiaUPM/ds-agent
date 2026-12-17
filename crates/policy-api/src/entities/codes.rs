@@ -18,7 +18,7 @@
 //! Violation codes of policies, 2000 to 2099; the number never changes, the name is what the API
 //! and the GUI show.
 
-use common::validation::ViolationCode;
+use common::validation::{ViolationCode, Violations};
 
 /// The codes and their names.
 pub struct PolicyCodes;
@@ -56,8 +56,21 @@ impl PolicyCodes {
     pub const POLICY_REMOTE_IN_DATA_ACCESS: ViolationCode = ViolationCode(2022);
     /// Decided at each data access, over a data plane that does not decide it.
     pub const POLICY_PHASE_UNENFORCED: ViolationCode = ViolationCode(2023);
+    /// Governance does not let the peer discover the resource: to the peer, it does not exist.
+    pub const POLICY_HIDDEN: ViolationCode = ViolationCode(2024);
+    /// The peer sees the resource but governance does not grant what it asks, such as negotiating.
+    pub const POLICY_NOT_GRANTED: ViolationCode = ViolationCode(2025);
+    /// A rule of the other family: a capability in an offer, or a contract action in governance.
+    pub const POLICY_WRONG_FAMILY: ViolationCode = ViolationCode(2026);
+    /// A term this connector cannot know yet, such as verified credentials before auth reports
+    /// them: stored, it would never hold.
+    pub const POLICY_OPERAND_UNAVAILABLE: ViolationCode = ViolationCode(2027);
 
-    pub const NAMES: [(ViolationCode, &'static str); 16] = [
+    /// A term its profile says nothing checks, where the policy decides: a commitment goes in an
+    /// obligation or a prohibition.
+    pub const POLICY_TERM_DECLARATIVE: ViolationCode = ViolationCode(2028);
+
+    pub const NAMES: [(ViolationCode, &'static str); 21] = [
         (Self::POLICY_DENIED, "POLICY_DENIED"),
         (Self::POLICY_UNAVAILABLE, "POLICY_UNAVAILABLE"),
         (Self::POLICY_UNSUPPORTED, "POLICY_UNSUPPORTED"),
@@ -89,7 +102,41 @@ impl PolicyCodes {
             "POLICY_REMOTE_IN_DATA_ACCESS",
         ),
         (Self::POLICY_PHASE_UNENFORCED, "POLICY_PHASE_UNENFORCED"),
+        (Self::POLICY_HIDDEN, "POLICY_HIDDEN"),
+        (Self::POLICY_NOT_GRANTED, "POLICY_NOT_GRANTED"),
+        (Self::POLICY_WRONG_FAMILY, "POLICY_WRONG_FAMILY"),
+        (
+            Self::POLICY_OPERAND_UNAVAILABLE,
+            "POLICY_OPERAND_UNAVAILABLE",
+        ),
+        (Self::POLICY_TERM_DECLARATIVE, "POLICY_TERM_DECLARATIVE"),
     ];
+
+    /// What a peer may learn from a governance denial: 404 when it does not see the resource,
+    /// 403 with a fixed message when it sees it; none for any other denial.
+    pub fn peer_view(found: &Violations) -> Option<(u16, &'static str)> {
+        let codes: Vec<ViolationCode> = found.iter().map(|v| v.code).collect();
+        if codes.contains(&Self::POLICY_HIDDEN) {
+            Some((404, "not found"))
+        } else if codes.contains(&Self::POLICY_NOT_GRANTED) {
+            Some((403, "POLICY_NOT_GRANTED: this is not granted to you"))
+        } else {
+            None
+        }
+    }
+
+    /// `found` with the name of its code leading each message, so a reader of reasons sees it.
+    pub fn named(found: Violations) -> Violations {
+        let mut named = Violations::new();
+        for violation in found.iter() {
+            let mut violation = violation.clone();
+            if let Some(name) = Self::name(violation.code) {
+                violation.message = format!("{name}: {}", violation.message).into();
+            }
+            named.push(violation);
+        }
+        named
+    }
 
     pub fn name(code: ViolationCode) -> Option<&'static str> {
         Self::NAMES

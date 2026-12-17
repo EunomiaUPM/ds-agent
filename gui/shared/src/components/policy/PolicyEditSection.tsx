@@ -24,9 +24,9 @@ import React from "react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
 import { Plus, Trash } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import { Input } from "@eunomia/ui";
-import { leftOperands, odrlActions, operators } from "shared/src/odrl_actions";
+import { PolicyVocabulary, usePolicyVocabulary } from "shared/src/data/policyVocabulary";
+import { PolicyTermSelect } from "./PolicyTermSelect";
 
 // =============================================================================
 // TYPES
@@ -123,6 +123,7 @@ export const PolicyEditSection: React.FC<PolicyEditSectionProps> = ({
   onRemoveConstraint,
   onOperandChange,
 }) => {
+  const vocabulary = usePolicyVocabulary();
   const currentStyle = SECTION_STYLES[type];
 
   return (
@@ -171,21 +172,13 @@ export const PolicyEditSection: React.FC<PolicyEditSectionProps> = ({
                 </div>
 
                 {/* Action selector */}
-                <Select
-                  onValueChange={(value: string) => onActionChange(type, i, value)}
+                <PolicyTermSelect
+                  terms={vocabulary?.actionsFor(type === "permission" ? "offer" : "commitment")}
                   value={item.action}
-                >
-                  <SelectTrigger className="w-[240px]">
-                    <SelectValue placeholder="Select action" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {odrlActions.map((odrlAction) => (
-                      <SelectItem value={odrlAction} key={odrlAction}>
-                        {odrlAction}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  onChange={(value: string) => onActionChange(type, i, value)}
+                  placeholder="Select action"
+                  className="w-[240px]"
+                />
 
                 {/* Constraints section */}
                 <div className="h-6" />
@@ -196,52 +189,39 @@ export const PolicyEditSection: React.FC<PolicyEditSectionProps> = ({
                   <div className="flex flex-col gap-2" key={j}>
                     <div className="constraint-create flex gap-3 items-end">
                       {/* Left operand selector */}
-                      <Select
-                        onValueChange={(value: string) =>
-                          onOperandChange(type, i, j, "leftOperand", value)
-                        }
-                        value={constraint.leftOperand}
-                      >
-                        <div className="flex flex-col">
-                          <p className="text-xs text-gray-700 dark:text-muted-foreground mb-1">
-                            Left Operand:
-                          </p>
-                          <SelectTrigger className="w-[180px]">
-                            <SelectValue placeholder="Select item" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {leftOperands.map((leftOperand) => (
-                              <SelectItem value={leftOperand} key={leftOperand}>
-                                {leftOperand}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </div>
-                      </Select>
+                      <div className="flex flex-col">
+                        <p className="text-xs text-gray-700 dark:text-muted-foreground mb-1">
+                          Left Operand:
+                        </p>
+                        <PolicyTermSelect
+                          terms={vocabulary?.leftOperandsFor(
+                            type === "permission" ? "decided" : "commitment",
+                          )}
+                          value={constraint.leftOperand}
+                          onChange={(value: string) =>
+                            onOperandChange(type, i, j, "leftOperand", value)
+                          }
+                          placeholder="Select item"
+                          className="w-[200px] font-mono"
+                        />
+                      </div>
 
                       {/* Operator selector */}
-                      <Select
-                        onValueChange={(value: string) =>
-                          onOperandChange(type, i, j, "operator", value)
-                        }
-                        value={constraint.operator}
-                      >
-                        <div className="flex flex-col">
-                          <p className="text-xs text-gray-700 dark:text-muted-foreground mb-1">
-                            Operator:
-                          </p>
-                          <SelectTrigger className="w-[140px]">
-                            <SelectValue placeholder="Select operator" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {operators.map((operator) => (
-                              <SelectItem value={operator} key={operator}>
-                                {operator}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </div>
-                      </Select>
+                      <div className="flex flex-col">
+                        <p className="text-xs text-gray-700 dark:text-muted-foreground mb-1">
+                          Operator:
+                        </p>
+                        <PolicyTermSelect
+                          terms={vocabulary?.operatorsFor(constraint.leftOperand ?? "")}
+                          value={constraint.operator}
+                          onChange={(value: string) =>
+                            onOperandChange(type, i, j, "operator", value)
+                          }
+                          placeholder="Select operator"
+                          operator
+                          className="w-[140px]"
+                        />
+                      </div>
 
                       {/* Right operand input */}
                       <div className="flex flex-col">
@@ -249,7 +229,9 @@ export const PolicyEditSection: React.FC<PolicyEditSectionProps> = ({
                           Right Operand:
                         </p>
                         <Input
-                          placeholder="Type value"
+                          placeholder={PolicyVocabulary.placeholder(
+                            vocabulary?.leftOperand(constraint.leftOperand ?? "")?.kind,
+                          )}
                           value={constraint.rightOperand}
                           onChange={(ev) =>
                             onOperandChange(type, i, j, "rightOperand", ev.currentTarget.value)

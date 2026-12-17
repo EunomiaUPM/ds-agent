@@ -25,6 +25,7 @@ use common::flow::{FlowRunner, IdempotencyGuard};
 use common::tck::{TckMapping, TckQueue, TckWorker};
 use policy_api::checkpoint::PolicyStage;
 use policy_api::entities::Value as PolicyValue;
+use policy_api::services::governance::CatalogGovernanceGate;
 use policy_api::setup::FrozenExtensions;
 use ymir_core::errors::Outcome;
 
@@ -101,7 +102,11 @@ impl DspContext {
             Arc::new(store),
             &extensions.checkpoints,
         )?
-        .spanning(horizon);
+        .spanning(horizon)
+        .knowing_credentials(extensions.credentials.clone())
+        .governed_by(Arc::new(CatalogGovernanceGate::new(
+            app.ports.catalog.clone(),
+        )));
         let mut runner = FlowRunner::from_checkpoints(
             Arc::new(NegotiationDspFlow::new(app.clone())),
             app.units.clone(),
@@ -121,11 +126,17 @@ impl DspContext {
         extensions: &FrozenExtensions,
         tck: Option<&TckGuard>,
     ) -> Outcome<Arc<FlowRunner<NegotiationRpcFlow>>> {
+        let stage = PolicyStage::<NegotiationRpcFlow>::governance_only(
+            extensions.pdp.clone(),
+            Arc::new(CatalogGovernanceGate::new(app.ports.catalog.clone())),
+            &extensions.checkpoints,
+        )?;
         let mut runner = FlowRunner::from_checkpoints(
             Arc::new(NegotiationRpcFlow::new(app.clone())),
             app.units.clone(),
             &extensions.checkpoints,
-        )?;
+        )?
+        .policy(Arc::new(stage));
         if let Some(guard) = tck {
             runner = runner.guard(Arc::new(guard.clone()));
         }

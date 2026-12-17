@@ -27,8 +27,9 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use common::routes::negotiation as routes;
+use policy_api::entities::CompiledPolicyGroup;
 use std::sync::Arc;
-use ymir_core::errors::AppResult;
+use ymir_core::errors::{AppResult, NotFoundExt};
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
 use ymir_data::query::{Paginated, QuerySpec, Sort};
@@ -71,6 +72,10 @@ impl AgreementsRouter {
             .route(
                 routes::agreements::BY_ASSIGNER,
                 get(Self::handle_get_by_assigner),
+            )
+            .route(
+                routes::agreements::COMPILED_GROUP,
+                get(Self::handle_get_compiled_group),
             )
             .with_state(self)
     }
@@ -164,6 +169,22 @@ impl AgreementsRouter {
         let urn = extract_path_urn(&id)?;
         let view = state.agreements.get_one(&user, &urn).await?;
         Ok((headers.response_headers(), Json(view)))
+    }
+
+    /// Serves the precompiled policy group JSON so standalone `transfer-agent` skips JSON-LD parsing.
+    async fn handle_get_compiled_group(
+        State(state): State<Self>,
+        _user: UserInfo,
+        headers: ExtractedHeaders,
+        Path(id): Path<String>,
+    ) -> AppResult<(HeaderMap, Json<CompiledPolicyGroup>)> {
+        let urn = extract_path_urn(&id)?;
+        let group = state
+            .agreements
+            .compiled_group(&urn)
+            .await?
+            .or_not_found(&urn, "compiled_policy_group")?;
+        Ok((headers.response_headers(), Json(group)))
     }
 
     async fn handle_create(

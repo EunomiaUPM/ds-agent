@@ -15,14 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! `policy.action`: actions and which action includes them (`read` is included in `use`).
+//! `policy.action`: actions, which action includes them (`read` is included in `use`) and the
+//! family they belong to (`discover` and `negotiate` are governance capabilities).
 
 use common::extensions::linkme::distributed_slice;
 use common::extensions::NativeDecl;
 
-/// An action such as `odrl:read`; tag its impl with `#[action("odrl:read", included_in = ..)]`.
+use crate::entities::PolicyFamily;
+
+/// An action such as `odrl:read`; tag its impl with
+/// `#[action("odrl:read", included_in = .., family = "governance")]`.
 pub trait ActionTrait: Send + Sync {
     fn included_in(&self) -> Option<&'static str>;
+    fn family(&self) -> PolicyFamily;
 }
 
 pub type ActionDecl = NativeDecl<dyn ActionTrait>;

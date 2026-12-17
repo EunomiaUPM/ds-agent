@@ -66,6 +66,7 @@ fn connector_fixture() -> ConnectorInstanceDto {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Http(HttpSpec {
                 url_template: "http://consumer-webhook.example.com/events".to_string(),
                 method: TemplateVecString::Value(vec!["POST".to_string()]),

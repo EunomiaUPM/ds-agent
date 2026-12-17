@@ -15,8 +15,13 @@
 import type { OdrlConstraint } from './odrlConstraint';
 import type { OdrlDuty } from './odrlDuty';
 
+/**
+ * Other members belong to extension packages: `ovc:constraint` is a list of conditions on
+ * the claims of credentials. One nothing understands is refused when the offer is created.
+ */
 export interface OdrlPermission {
   action: string;
   constraint?: OdrlConstraint[];
   duty?: OdrlDuty;
-}
+  [key: string]: unknown;
+ }

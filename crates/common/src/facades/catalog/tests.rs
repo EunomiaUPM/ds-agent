@@ -31,6 +31,7 @@ use ymir_http::PathId;
 
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::facades::catalog::remote::CatalogRemoteFacade;
+use crate::facades::catalog::Capability;
 use crate::facades::catalog::CatalogFacadeTrait;
 
 const CATALOG: &str = "urn:catalog:49570cc3-600c-4e1c-9d60-06896f2293df";
@@ -98,7 +99,7 @@ async fn facade() -> CatalogRemoteFacade {
             }),
         )
         .route(
-            &format!("{base}/odrl-policies/{OFFER}"),
+            &format!("{base}/odrl-policies/published/{OFFER}"),
             get(|| async { Json(offer()) }),
         )
         .route(
@@ -111,17 +112,10 @@ async fn facade() -> CatalogRemoteFacade {
             }),
         )
         .route(
-            &format!("{base}/odrl-policies/{DRAFT_OFFER}"),
-            get(|| async {
-                let mut on_draft = offer();
-                on_draft["id"] = json!(DRAFT_OFFER);
-                on_draft["entity"] = json!(DRAFT);
-                Json(on_draft)
-            }),
-        )
-        .route(
             &format!("{base}/governance/{DATASET}/peers/{}", PathId::encode(PEER)),
-            get(|| async { Json(json!({"visible": false})) }),
+            get(|| async {
+                Json(json!({"capabilities": ["discover"], "reasons": ["not granted"]}))
+            }),
         )
         .fallback(missing);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -138,11 +132,14 @@ async fn facade() -> CatalogRemoteFacade {
     CatalogRemoteFacade::new(&config)
 }
 
-/// Visibility is asked with the participant in base64url.
+/// Governance is asked with the participant in base64url and answers its capabilities.
 #[tokio::test]
-async fn visibility_comes_from_the_governance_api() {
+async fn capabilities_come_from_the_governance_api() {
     let remote = facade().await;
-    assert!(!remote.is_visible(&urn(DATASET), PEER).await.unwrap());
+    let granted = remote.governance(&urn(DATASET), PEER).await.unwrap();
+    assert!(granted.grants(Capability::Discover));
+    assert!(!granted.grants(Capability::Negotiate));
+    assert_eq!(granted.reasons, vec!["not granted".to_string()]);
 }
 
 fn urn(id: &str) -> Urn {
@@ -189,7 +186,7 @@ async fn distributions_of_a_dataset_are_read_one_by_one() {
 /// An offer keeps its entity and its ODRL rules, without the ODRL context it travels with.
 #[tokio::test]
 async fn offer_keeps_entity_and_odrl() {
-    let found = facade().await.get_offer(&urn(OFFER)).await.unwrap();
+    let found = facade().await.get_offer(&urn(OFFER), None).await.unwrap();
     assert_eq!(found.entity, DATASET);
     assert_eq!(found.entity_type, "Dataset");
     assert_eq!(found.odrl_offer["permission"][0]["action"], "use");
@@ -225,7 +222,7 @@ async fn offers_on_drafts_cannot_be_negotiated() {
     let remote = facade().await;
     assert!(remote.get_dataset(&urn(DRAFT)).await.unwrap().draft);
     assert!(!remote.get_dataset(&urn(DATASET)).await.unwrap().draft);
-    let refused = remote.get_offer(&urn(DRAFT_OFFER)).await;
+    let refused = remote.get_offer(&urn(DRAFT_OFFER), None).await;
     assert!(
         matches!(refused, Err(Errors::MissingResourceError { .. })),
         "{refused:?}"

@@ -30,7 +30,7 @@ use crate::protocols::dsp::services::dsp_catalog::DspCatalogServiceTrait;
 use crate::protocols::dsp::services::dsp_flow::service::CatalogDspFlow;
 use crate::protocols::dsp::services::rpc_catalog::service::RpcCatalogService;
 use crate::protocols::dsp::services::rpc_catalog::RpcCatalogServiceTrait;
-use crate::services::governance::store::GovernancePolicyStore;
+use crate::services::governance::service::GovernanceService;
 use crate::setup::context::AppContext;
 
 pub struct DspContext {
@@ -60,9 +60,9 @@ impl DspContext {
         rpc: Arc<dyn RpcCatalogServiceTrait>,
     ) -> Outcome<Arc<Self>> {
         let checkpoints = &app.policy.checkpoints;
-        let stage = PolicyStage::<CatalogDspFlow>::new(
+        let stage = PolicyStage::<CatalogDspFlow>::governance_only(
             app.policy.pdp.clone(),
-            Arc::new(GovernancePolicyStore::new(app.clone())),
+            Arc::new(GovernanceService::new(app.clone())),
             checkpoints,
         )?;
         let flow = FlowRunner::from_checkpoints(

@@ -25,7 +25,13 @@ use chrono::{DateTime, Utc};
 use common::dsp_common::context_field::CONTEXT;
 use common::facades::agreement::{AgreementChange, AgreementState, StoredAgreement};
 use common::rdf::RdfCanonicalizer;
+use policy_api::compiled::CompiledPolicy;
+use policy_api::entities::{
+    CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup, PolicyFamily,
+    PolicyGroupStatus,
+};
 use policy_api::odrl::OdrlReader;
+use policy_api::services::compiler::PolicyCompilerTrait;
 use serde_json::{Map, Value};
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
@@ -33,15 +39,15 @@ use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
 use ymir_data::batch_requests::BatchRequests;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
+use ymir_data::query::{Page, Paginated, QueryFilter, Sort, MAX_BATCH_IDS};
 use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::agreement::AgreementRepoTrait;
 use crate::data::sea_orm::orm::agreement::{AgreementTransition, Model, NewAgreementModel};
 use crate::entities::agreement::{EditAgreementDto, NewAgreementDto, PublishAgreementDto};
 use crate::entities::filters::AgreementFilter;
-use crate::services::agreement::AgreementServiceTrait;
 use crate::services::agreement::views::AgreementView;
+use crate::services::agreement::AgreementServiceTrait;
 use crate::setup::context::AppContext;
 use crate::setup::events::AgreementEvents;
 use common::db::ScopedContextTrait;
@@ -86,20 +92,22 @@ impl AgreementService {
         }
     }
 
-    /// The end of the window for an agreement signed now: its policy's, capped, or the default.
-    async fn window(ctx: &AppContext, row: &Model, signed_at: DateTime<Utc>) -> DateTime<Utc> {
+    /// Compiles the agreement policy and computes its effective `valid_until`.
+    async fn compile_and_window(
+        ctx: &AppContext,
+        row: &Model,
+        signed_at: DateTime<Utc>,
+    ) -> (Option<Arc<CompiledPolicy>>, DateTime<Utc>) {
         let compiled = match &ctx.compiler {
-            Some(compiler) => Self::compile(compiler, row).await,
+            Some(compiler) => Self::compile(compiler.as_ref(), row).await.map(Arc::new),
             None => None,
         };
-        ctx.validity.valid_until(compiled.as_ref(), signed_at)
+        let valid_until = ctx.validity.valid_until(compiled.as_deref(), signed_at);
+        (compiled, valid_until)
     }
 
     /// The agreement's policy compiled; none, with a warning, when it does not compile.
-    async fn compile(
-        compiler: &policy_api::compiled::PolicyCompiler,
-        row: &Model,
-    ) -> Option<policy_api::compiled::CompiledPolicy> {
+    async fn compile(compiler: &dyn PolicyCompilerTrait, row: &Model) -> Option<CompiledPolicy> {
         let id: Urn = row.id.parse().ok()?;
         let stored = StoredAgreement {
             id: row.id.clone(),
@@ -113,12 +121,69 @@ impl AgreementService {
         };
         let document = serde_json::to_value(stored.into_odrl(&id).ok()?).ok()?;
         let policy = OdrlReader::read(&document).await.ok()?;
-        match compiler.compile(&policy) {
+        match compiler.compile_contract(&policy) {
             Ok(compiled) => Some(compiled),
             Err(found) => {
                 tracing::warn!(agreement = %id, violations = %found, "agreement does not compile");
                 None
             }
+        }
+    }
+
+    /// Maps an [`AgreementState`] into its corresponding persisted [`PolicyGroupStatus`].
+    fn group_status_of(state: AgreementState) -> Option<PolicyGroupStatus> {
+        match state {
+            AgreementState::Requested => None,
+            AgreementState::Active => Some(PolicyGroupStatus::Active),
+            AgreementState::Fulfilled => Some(PolicyGroupStatus::Fulfilled),
+            AgreementState::Expired => Some(PolicyGroupStatus::Expired),
+            AgreementState::Revoked => Some(PolicyGroupStatus::Revoked),
+        }
+    }
+
+    /// Assembles the [`NewCompiledPolicyGroup`] persisted alongside an activated agreement.
+    fn build_policy_group(
+        row: &Model,
+        plan: Arc<CompiledPolicy>,
+        signed_at: DateTime<Utc>,
+        valid_until: DateTime<Utc>,
+    ) -> NewCompiledPolicyGroup {
+        let runtime_state =
+            NewCompiledPolicyGroup::initial_runtime_state(std::slice::from_ref(&plan));
+        NewCompiledPolicyGroup {
+            group_id: CompiledPolicyGroup::agreement_group_id(&row.id),
+            family: PolicyFamily::Contract,
+            status: PolicyGroupStatus::Active,
+            assigner: Some(row.provider_participant_id.clone()),
+            assignee: Some(row.consumer_participant_id.clone()),
+            signed_at: Some(signed_at),
+            valid_from: Some(signed_at),
+            valid_until: Some(valid_until),
+            runtime_state,
+            policies: vec![CompiledPolicyItem {
+                seq: 0,
+                source_id: row.id.clone(),
+                engine: plan.engine().to_string(),
+                plan,
+            }],
+        }
+    }
+
+    /// Updates the persisted group status inside the active transaction, tolerating uncompiled rows.
+    async fn sync_group_status(
+        ctx: &AppContext,
+        agreement_id: &str,
+        status: PolicyGroupStatus,
+    ) -> Outcome<()> {
+        let group_id = CompiledPolicyGroup::agreement_group_id(agreement_id);
+        match ctx
+            .policy_groups
+            .group_store()
+            .set_group_status(&group_id, status)
+            .await
+        {
+            Ok(()) | Err(Errors::MissingResourceError { .. }) => Ok(()),
+            Err(err) => Err(err),
         }
     }
 
@@ -204,6 +269,12 @@ impl AgreementServiceTrait for AgreementService {
         Ok(agreement
             .filter(|a| a.published && a.state == AgreementState::Active)
             .map(|a| Self::with_context(a.agreement_content)))
+    }
+
+    #[tracing::instrument(level = "debug", skip_all, err, fields(id = %id))]
+    async fn compiled_group(&self, id: &Urn) -> Outcome<Option<CompiledPolicyGroup>> {
+        let group_id = CompiledPolicyGroup::agreement_group_id(id.as_str());
+        self.ctx.group_store.get_group(&group_id).await
     }
 
     #[tracing::instrument(
@@ -337,35 +408,68 @@ impl AgreementServiceTrait for AgreementService {
         let actor = EventActor::human(user);
         let id = id.clone();
         let cmd = cmd.clone();
-        let view = self
+        let (view, activated_group, final_status) = self
             .ctx()
             .atomically(|ctx| async move {
                 let repo = ctx.repos.agreement_repo();
                 let now = Utc::now();
-                let transition = if cmd.state == AgreementState::Active {
+                let (transition, new_group, status_sync) = if cmd.state == AgreementState::Active {
                     let row = repo
                         .get_agreement_by_id(&scope, &id)
                         .await?
                         .or_not_found(&id, "agreement")?;
-                    AgreementTransition::Activate {
-                        signed_at: now,
-                        valid_until: Self::window(&ctx, &row, now).await,
-                        vocabulary_version: ctx.compiler.as_ref().map(|c| c.vocabulary_version()),
-                    }
+                    let (compiled, valid_until) = Self::compile_and_window(&ctx, &row, now).await;
+                    let group =
+                        compiled.map(|plan| Self::build_policy_group(&row, plan, now, valid_until));
+                    (
+                        AgreementTransition::Activate {
+                            signed_at: now,
+                            valid_until,
+                            vocabulary_version: ctx
+                                .compiler
+                                .as_ref()
+                                .map(|c| c.vocabulary_version()),
+                        },
+                        group,
+                        None,
+                    )
                 } else {
-                    AgreementTransition::End {
-                        state: cmd.state,
-                        reason: cmd.reason.unwrap_or_else(|| cmd.state.to_string()),
-                        at: now,
-                    }
+                    let next = cmd.state;
+                    (
+                        AgreementTransition::End {
+                            state: next,
+                            reason: cmd.reason.unwrap_or_else(|| next.to_string()),
+                            at: now,
+                        },
+                        None,
+                        Self::group_status_of(next),
+                    )
                 };
                 let updated = repo.transition(&scope, &id, &transition).await?;
+                if let Some(ref group) = new_group {
+                    ctx.policy_groups.group_store().put_group(group).await?;
+                }
+                if let Some(status) = status_sync {
+                    Self::sync_group_status(&ctx, &updated.id, status).await?;
+                }
                 let view = AgreementView::assemble(updated);
                 AgreementEvents::agreement(ctx.events.as_ref(), &view, "updated", Some(actor))
                     .await;
-                Ok(view)
+                Ok((view, new_group, status_sync))
             })
             .await?;
+        // Keep any L2 cache wrapper in sync after the database transaction commits.
+        if let Some(ref group) = activated_group {
+            let _ = self.ctx.group_store.put_group(group).await;
+        }
+        if let Some(status) = final_status {
+            let group_id = CompiledPolicyGroup::agreement_group_id(&view.inner.id);
+            let _ = self
+                .ctx
+                .group_store
+                .set_group_status(&group_id, status)
+                .await;
+        }
         if view.inner.state.is_final() {
             Self::notify(&self.ctx, &view.inner).await;
         }
@@ -405,6 +509,7 @@ impl AgreementServiceTrait for AgreementService {
             .atomically(|ctx| async move {
                 let expired = ctx.repos.agreement_repo().expire_due(now, limit).await?;
                 for row in &expired {
+                    Self::sync_group_status(&ctx, &row.id, PolicyGroupStatus::Expired).await?;
                     let view = AgreementView::assemble(row.clone());
                     AgreementEvents::agreement(ctx.events.as_ref(), &view, "expired", None).await;
                 }
@@ -412,6 +517,12 @@ impl AgreementServiceTrait for AgreementService {
             })
             .await?;
         for row in &expired {
+            let group_id = CompiledPolicyGroup::agreement_group_id(&row.id);
+            let _ = self
+                .ctx
+                .group_store
+                .set_group_status(&group_id, PolicyGroupStatus::Expired)
+                .await;
             Self::notify(&self.ctx, row).await;
         }
         Ok(expired.len())
@@ -427,6 +538,8 @@ impl AgreementServiceTrait for AgreementService {
         let scope = OwnerScope::acting(user);
         let actor = EventActor::human(user);
         let id = id.clone();
+        let group_id = CompiledPolicyGroup::agreement_group_id(id.as_str());
+        let group_id_tx = group_id.clone();
         self.ctx()
             .atomically(|ctx| async move {
                 let owner = ctx
@@ -434,10 +547,16 @@ impl AgreementServiceTrait for AgreementService {
                     .agreement_repo()
                     .delete_agreement(&scope, &id)
                     .await?;
+                ctx.policy_groups
+                    .group_store()
+                    .delete_group(&group_id_tx)
+                    .await?;
                 AgreementEvents::agreement_deleted(ctx.events.as_ref(), owner, &id, Some(actor))
                     .await;
                 Ok(())
             })
-            .await
+            .await?;
+        let _ = self.ctx.group_store.delete_group(&group_id).await;
+        Ok(())
     }
 }

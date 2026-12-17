@@ -22,6 +22,7 @@ use std::sync::Arc;
 use catalog_agent::cache::{CatalogCacheTrait, NoopCatalogCache};
 use catalog_agent::data::factory::DataFactory;
 use catalog_agent::data::repo::auth_outbox::{AuthOutboxRepoTrait, MockAuthOutboxRepoTrait};
+use catalog_agent::data::repo::clauses::{ClauseRepoTrait, MockClauseRepoTrait};
 use catalog_agent::data::repo::governance::{GovernanceRepoTrait, MockGovernanceRepoTrait};
 use catalog_agent::data::repo::odrl_offer::{MockOdrlOfferRepoTrait, OdrlOfferRepoTrait};
 use catalog_agent::data::repo::policy_template::{
@@ -54,6 +55,7 @@ use common::facades::AuthPorts;
 use common::test_utils::config_fixtures::catalog_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
+use policy_api::services::credentials::PeerCredentialsTrait;
 
 use crate::support::extensions::TestExtensions;
 
@@ -65,6 +67,7 @@ struct StubRepos {
     templates: Arc<dyn PolicyTemplateRepoTrait>,
     schemas: Arc<dyn SchemaRepoTrait>,
     governance: Arc<dyn GovernanceRepoTrait>,
+    clauses: Arc<dyn ClauseRepoTrait>,
     outbox: Arc<dyn AuthOutboxRepoTrait>,
 }
 
@@ -87,6 +90,10 @@ impl DataFactory for StubRepos {
 
     fn governance_repo(&self) -> Arc<dyn GovernanceRepoTrait> {
         self.governance.clone()
+    }
+
+    fn clause_repo(&self) -> Arc<dyn ClauseRepoTrait> {
+        self.clauses.clone()
     }
 
     fn auth_outbox_repo(&self) -> Arc<dyn AuthOutboxRepoTrait> {
@@ -116,6 +123,7 @@ pub struct TestContext {
     projections: Option<Arc<dyn ProjectionServiceTrait>>,
     imports: Option<Arc<dyn CatalogImportServiceTrait>>,
     schemas: Option<Arc<dyn SchemaServiceTrait>>,
+    credentials: Option<Arc<dyn PeerCredentialsTrait>>,
 }
 
 impl TestContext {
@@ -127,6 +135,7 @@ impl TestContext {
                 templates: Arc::new(MockPolicyTemplateRepoTrait::new()),
                 schemas: Arc::new(MockSchemaRepoTrait::new()),
                 governance: Arc::new(Self::ungoverned()),
+                clauses: Arc::new(Self::without_clauses()),
                 outbox: Arc::new(Self::unprojected()),
             },
             cache: Arc::new(NoopCatalogCache),
@@ -143,7 +152,14 @@ impl TestContext {
             projections: None,
             imports: None,
             schemas: None,
+            credentials: None,
         }
+    }
+
+    /// Where governance asks what a peer holds; without it, credentials are refused.
+    pub fn credentials(mut self, source: impl PeerCredentialsTrait + 'static) -> Self {
+        self.credentials = Some(Arc::new(source));
+        self
     }
 
     pub fn resource_repo(mut self, repo: impl ResourceRepoTrait + 'static) -> Self {
@@ -166,6 +182,13 @@ impl TestContext {
         let mut repo = MockGovernanceRepoTrait::new();
         repo.expect_all().returning(|| Ok(Vec::new()));
         repo.expect_of_resources().returning(|_| Ok(Vec::new()));
+        repo
+    }
+
+    /// No catalog adds clauses to the offers below it.
+    fn without_clauses() -> MockClauseRepoTrait {
+        let mut repo = MockClauseRepoTrait::new();
+        repo.expect_of_catalogs().returning(|_| Ok(Vec::new()));
         repo
     }
 
@@ -194,6 +217,11 @@ impl TestContext {
 
     pub fn governance_repo(mut self, repo: impl GovernanceRepoTrait + 'static) -> Self {
         self.repos.governance = Arc::new(repo);
+        self
+    }
+
+    pub fn clause_repo(mut self, repo: impl ClauseRepoTrait + 'static) -> Self {
+        self.repos.clauses = Arc::new(repo);
         self
     }
 
@@ -282,13 +310,17 @@ impl TestContext {
                 .auth_registry
                 .unwrap_or_else(|| Arc::new(MockRegistryFacadeTrait::new())),
         });
+        let mut extensions = TestExtensions::frozen();
+        if let Some(source) = self.credentials {
+            extensions = extensions.with_credentials(source);
+        }
         let ctx = AppContext::with_units(
             catalog_config_fixture(),
             Arc::new(self.repos),
             self.cache,
             Arc::new(NoopEventSink),
             ports,
-            CatalogPolicy::of(&TestExtensions::frozen()),
+            CatalogPolicy::of(&extensions),
             Arc::new(StubTokenValidator),
             self.units,
         );

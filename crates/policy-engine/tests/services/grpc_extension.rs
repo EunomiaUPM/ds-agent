@@ -8,8 +8,11 @@ use chrono::Utc;
 use common::extensions::{
     ExtensionContext, ExtensionsConfig, FindingCode, GrpcExtensionConfig, Modality, Origin,
 };
-use policy_api::entities::codes::PolicyCodes;
-use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyPhase};
+use policy_api::compiled::CompiledGovernance;
+use policy_api::entities::{
+    AgreementContext, Capability, Effect, EvalContextBuilder, PeerContext, PolicyFamily,
+    PolicyPhase,
+};
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
 use policy_api::services::decision::DecisionRequest;
 use policy_api::setup::FrozenExtensions;
@@ -126,19 +129,17 @@ fn must_have_paid() -> OdrlPolicy {
 }
 
 async fn discovers(frozen: &FrozenExtensions, peer: &str) -> bool {
-    let compiled = Arc::new(frozen.compiler.compile(&must_have_paid()).unwrap());
+    let governance = frozen
+        .compiler
+        .governance("urn:dataset:1", &must_have_paid())
+        .unwrap();
     let mut cx = EvalContextBuilder::new(Utc::now());
     cx.peer(PeerContext {
         id: peer.into(),
         dataspace: None,
     });
-    let phase = PolicyPhase::CatalogDiscovery;
-    let request = DecisionRequest {
-        phase,
-        action: phase.action().to_string(),
-        policies: vec![compiled],
-        context: cx.build(),
-    };
+    let request =
+        CompiledGovernance::request(&[Arc::new(governance)], Capability::Discover, cx.build());
     frozen.pdp.decide(&request).await.is_permit()
 }
 
@@ -180,21 +181,46 @@ async fn a_silent_service_stops_the_boot() {
     assert!(format!("{:?}", refused.err()).contains("EXT_GRPC_DESCRIBE"));
 }
 
-/// An offer may not read a gRPC operand: the dataplane decides it without calling out.
+/// An offer and agreement may read a gRPC oracle PIP (`ex:hasPaid`), decided at `DataAccess`.
 #[tokio::test]
-async fn an_offer_cannot_read_a_remote_operand() {
+async fn an_agreement_evaluates_a_remote_oracle_pip_at_data_access() {
     let frozen = frozen(vec![service(serve(HAS_PAID).await, vec![])])
         .await
         .unwrap();
-    let offer = policy(PolicyKind::Offer).permit(
+    let agreement = policy(PolicyKind::Agreement).permit(
         "odrl:use",
         vec![OdrlConstraint::atomic(HAS_PAID, "odrl:eq", true)],
     );
-    let found = frozen.compiler.compile(&offer).unwrap_err();
-    assert_eq!(
-        found.iter().map(|v| v.code).collect::<Vec<_>>(),
-        vec![PolicyCodes::POLICY_REMOTE_IN_DATA_ACCESS]
-    );
+    let compiled = Arc::new(frozen.compiler.compile(&agreement).expect("compiles"));
+    assert!(compiled.per_access());
+
+    // Round-trip through JSONB plan serialization before evaluating at DataAccess.
+    let plan_json = serde_json::to_value(&*compiled).unwrap();
+    let restored: Arc<policy_api::compiled::CompiledPolicy> =
+        Arc::new(serde_json::from_value(plan_json).unwrap());
+
+    let decide_for = |assignee: &str| {
+        let mut cx = EvalContextBuilder::new(Utc::now());
+        cx.agreement(AgreementContext {
+            id: "urn:agreement:1".into(),
+            assigner: "did:web:provider".into(),
+            assignee: assignee.into(),
+            signed_at: None,
+            valid_until: None,
+            active: true,
+        });
+        DecisionRequest {
+            phase: PolicyPhase::DataAccess,
+            family: PolicyFamily::Contract,
+            action: PolicyPhase::DataAccess.action().to_string(),
+            policies: vec![restored.clone()],
+            context: cx.build(),
+        }
+    };
+    let payer = frozen.pdp.decide(&decide_for("did:web:payer")).await;
+    assert_eq!(payer.effect, Effect::Permit);
+    let unpaid = frozen.pdp.decide(&decide_for("did:web:stranger")).await;
+    assert_eq!(unpaid.effect, Effect::Deny);
 }
 
 /// Taking a core key needs `replaces`: without it the boot fails, with it it is a notice.

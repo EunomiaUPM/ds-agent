@@ -48,6 +48,7 @@ fn push_instance(subscribe_url: &str, unsubscribe_url: Option<&str>) -> Connecto
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Http(HttpSpec {
                 url_template: subscribe_url.to_string(),
                 method: TemplateVecString::Value(vec!["POST".to_string()]),

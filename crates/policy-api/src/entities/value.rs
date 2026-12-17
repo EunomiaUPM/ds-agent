@@ -22,10 +22,10 @@ use std::cmp::Ordering;
 use std::fmt::{self, Display, Formatter};
 
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// What a left operand measures; an operator says which kinds it accepts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ValueKind {
     Number,
@@ -219,13 +219,67 @@ impl Display for Value {
 }
 
 impl Serialize for Value {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::Number(n) => serializer.serialize_f64(*n),
             Self::Bool(b) => serializer.serialize_bool(*b),
             Self::List(items) => items.serialize(serializer),
             other => serializer.serialize_str(&other.to_string()),
         }
+    }
+}
+
+/// Lossless tagged JSON representation of [`Value`] for persisted compiled plans.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
+pub enum TypedValue {
+    Number(f64),
+    DateTime(DateTime<Utc>),
+    DurationNanos(i64),
+    DurationSeconds(i64),
+    Text(String),
+    Bool(bool),
+    Concept(String),
+    List(Vec<TypedValue>),
+}
+
+impl TypedValue {
+    pub fn from_value(value: &Value) -> Self {
+        match value {
+            Value::Number(n) => Self::Number(*n),
+            Value::DateTime(at) => Self::DateTime(*at),
+            Value::Duration(d) => match d.num_nanoseconds() {
+                Some(ns) => Self::DurationNanos(ns),
+                None => Self::DurationSeconds(d.num_seconds()),
+            },
+            Value::Text(s) => Self::Text(s.clone()),
+            Value::Bool(b) => Self::Bool(*b),
+            Value::Concept(c) => Self::Concept(c.clone()),
+            Value::List(items) => Self::List(items.iter().map(Self::from_value).collect()),
+        }
+    }
+
+    pub fn into_value(self) -> Value {
+        match self {
+            Self::Number(n) => Value::Number(n),
+            Self::DateTime(at) => Value::DateTime(at),
+            Self::DurationNanos(ns) => Value::Duration(TimeDelta::nanoseconds(ns)),
+            Self::DurationSeconds(s) => Value::Duration(TimeDelta::seconds(s)),
+            Self::Text(s) => Value::Text(s),
+            Self::Bool(b) => Value::Bool(b),
+            Self::Concept(c) => Value::Concept(c),
+            Self::List(items) => Value::List(items.into_iter().map(Self::into_value).collect()),
+        }
+    }
+
+    pub fn serialize_value<S: Serializer>(value: &Value, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::from_value(value).serialize(serializer)
+    }
+
+    pub fn deserialize_value<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Value, D::Error> {
+        Self::deserialize(deserializer).map(Self::into_value)
     }
 }
 

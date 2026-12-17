@@ -17,7 +17,6 @@
 
 //! Table models.
 
-pub mod agreement_uses;
 pub mod dataplane_field;
 pub mod dataplane_transfer_logs;
 pub mod dataplane_transfers;

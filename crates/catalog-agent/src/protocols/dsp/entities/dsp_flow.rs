@@ -19,7 +19,7 @@
 
 use std::collections::HashSet;
 
-use policy_api::checkpoint::PolicySubjectTrait;
+use policy_api::checkpoint::{Governed, PolicySubjectTrait};
 use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use urn::Urn;
 
@@ -42,19 +42,25 @@ impl CatalogDspInput {
 
 pub struct CatalogDspFacts {
     pub peer: String,
-    /// The dataset asked for, if any, and whether some governance policy rules over it.
-    pub dataset: Option<(Urn, bool)>,
+    /// The dataset asked for, if any.
+    pub dataset: Option<Urn>,
     /// Resources whose own governance hides them from this peer.
     pub hidden: HashSet<String>,
 }
 
 impl PolicySubjectTrait for CatalogDspFacts {
-    /// A dataset no policy governs is open to every peer the auth layer let in.
-    fn target(&self) -> Option<PolicyTarget> {
-        match &self.dataset {
-            Some((id, true)) => Some(PolicyTarget::Resource(id.to_string())),
-            _ => None,
-        }
+    /// A dataset request asks governance whether the peer may discover it; the catalog listing
+    /// already left out what the peer may not.
+    fn governed(&self) -> Option<Governed> {
+        self.dataset.as_ref().map(|id| Governed {
+            resource: id.to_string(),
+            peer: self.peer.clone(),
+        })
+    }
+
+    /// The catalog decides no contract.
+    fn contract(&self) -> Option<PolicyTarget> {
+        None
     }
 
     fn context(&self, cx: &mut EvalContextBuilder) {

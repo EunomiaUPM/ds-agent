@@ -18,12 +18,15 @@
 //! Wires the dataplane's cache, repository, keystore lookup, services and manager once.
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use common::config::services::traits::TransferConfigTrait;
 use common::config::services::TransferConfig;
+use common::config::types::cache::CacheType;
 use common::config::types::traits::CacheConfigTrait;
 use connector::{ConnectorInstanceFacadeTrait, KeystoreLookup};
 use keystore::KeystoreModule;
+use ymir_boot::cache::{EntityCacheTrait, NoopCache};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_module_loader::root_context::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
@@ -36,9 +39,8 @@ use crate::engine::dataplane_drivers::authentication::OAuthTokenRefresher;
 use crate::engine::dataplane_drivers::keystore_lookup::KeystoreClientImpl;
 use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactory;
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
-use crate::proxy::{
-    DataAccessGate, DeliveryTracker, ProxyAuditSender, ProxyAuditWorker, UsageCounter,
-};
+use crate::entities::dataplane_transfers::DataplaneTransferDto;
+use crate::proxy::{DataAccessGate, DeliveryTracker, ProxyAuditSender, ProxyAuditWorker};
 use crate::relay::{KafkaLeaseManager, KafkaRelaySupervisor, RdkafkaConsumerFactory};
 use crate::services::dataplane_transfer_logs::service::DataplaneTransferLogsService;
 use crate::services::dataplane_transfers::service::DataplaneTransferService;
@@ -84,20 +86,22 @@ impl AppContext {
     ) -> Outcome<Self> {
         let repo: Arc<dyn DataplaneRepoTrait> =
             Arc::new(SeaOrmDataFactory::create_repo(root.db.clone()));
-        let redis_conn = Self::redis_connection(config).await?;
-        let tracker = Arc::new(DeliveryTracker::with_redis(redis_conn.clone()));
-        let kafka_lease = Arc::new(KafkaLeaseManager::with_redis(redis_conn.clone()));
-        let usage = Arc::new(
-            UsageCounter::with_redis(redis_conn.clone())
-                .with_snapshot(repo.get_agreement_uses_repo()),
-        );
-        let gate = ports
-            .access
-            .clone()
-            .map(|(agreements, pdp)| Arc::new(DataAccessGate::new(agreements, pdp, usage)));
-        let cache = Arc::new(L1DataplaneTransferCache::new(
-            DataplaneTransferCacheForRedis::new(redis_conn),
-        ));
+        let tracker = Arc::new(DeliveryTracker::with_postgres(root.db.clone()));
+        let kafka_lease = Arc::new(KafkaLeaseManager::with_postgres(root.db.clone()));
+        let default_ttl = Duration::from_secs(config.policy_cache_ttl_secs());
+        let gate = ports.access.clone().map(|(policies, pdp, credentials)| {
+            Arc::new(DataAccessGate::new(policies, pdp, credentials).with_default_ttl(default_ttl))
+        });
+        let cache: Arc<dyn EntityCacheTrait<DataplaneTransferDto>> =
+            match config.cache_config().cache_type {
+                CacheType::Redis => {
+                    let redis_conn = Self::redis_connection(config).await?;
+                    Arc::new(L1DataplaneTransferCache::new(
+                        DataplaneTransferCacheForRedis::new(redis_conn),
+                    ))
+                }
+                _ => Arc::new(L1DataplaneTransferCache::new(NoopCache::new())),
+            };
         let (audit_tx, audit_worker) =
             ProxyAuditWorker::open(repo.clone(), ProxyAuditWorker::DEFAULT_CAPACITY);
         let audit_worker = audit_worker.with_events(events.clone());

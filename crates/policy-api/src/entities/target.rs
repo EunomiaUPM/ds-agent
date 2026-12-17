@@ -15,14 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What a checkpoint is governed by; the policy store finds its policies.
+//! The contract a checkpoint is ruled by; the policy store finds its policies. Governance is
+//! not a target: the stage asks the governance gate for it.
 
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub enum PolicyTarget {
-    /// The governance chain of a catalog, dataset or distribution.
-    Resource(String),
     Offer {
         offer: String,
         dataset: String,

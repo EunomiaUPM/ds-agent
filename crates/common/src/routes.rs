@@ -178,6 +178,8 @@ pub mod catalog {
     pub mod odrl_policies {
         pub const PREFIX: &str = "/odrl-policies";
         pub const BY_ENTITY: &str = "/entity/{entity_id}";
+        /// An offer as its dataset publishes it: own or inherited, with every clause.
+        pub const PUBLISHED: &str = "/published/{id}";
         pub const COMPOSE: &str = "/compose";
         pub const COMPOSE_PREVIEW: &str = "/compose/preview";
     }
@@ -219,6 +221,19 @@ pub mod catalog {
         pub const BY_RESOURCE: &str = "/{id}";
         /// Whether one participant sees the resource; its id comes in base64url.
         pub const BY_PEER: &str = "/{id}/peers/{peer}";
+    }
+
+    /// The clauses a catalog adds to every offer below it.
+    pub mod clauses {
+        pub const PREFIX: &str = "/clauses";
+        pub const BY_CATALOG: &str = "/{id}";
+    }
+
+    /// The policies over a catalog or dataset, own and inherited, and who inherits from it.
+    pub mod resource_policies {
+        pub const PREFIX: &str = "/resource-policies";
+        pub const BY_RESOURCE: &str = "/{id}";
+        pub const DEPENDENTS: &str = "/{id}/dependents";
     }
 
     /// Read-only routes of each profile (open), relative to `{api}/catalog-agent`.
@@ -278,6 +293,7 @@ pub mod negotiation {
         pub const BY_ASSIGNER: &str = "/assigner/{assigner}";
         /// Whether `/open` serves the agreement.
         pub const PUBLISHED: &str = "/{id}/published";
+        pub const COMPILED_GROUP: &str = "/{id}/compiled-group";
     }
 
     /// DSP negotiation protocol (external: peers), under `dsp_common::paths::NEGOTIATIONS`.

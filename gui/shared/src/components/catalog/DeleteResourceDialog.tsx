@@ -7,7 +7,7 @@ import { useGetMainDataService } from "shared/src/data/orval/data-services/data-
 
 /** The resource to delete, as the dialog names it. */
 export interface DeleteTarget {
-  kind: CatalogResourceKind | "policy";
+  kind: CatalogResourceKind;
   id: string;
   title?: string;
 }
@@ -19,12 +19,6 @@ const CONSEQUENCES: Record<DeleteTarget["kind"], string> = {
   distribution: "Consumers can no longer ask for a transfer in this distribution's format.",
   dataService:
     "The agent refuses while a distribution is still served by it; move or delete those first.",
-  policy: "Consumers can no longer negotiate the dataset under this offer.",
-};
-
-const NOUNS: Record<DeleteTarget["kind"], string> = {
-  ...CatalogResources.noun,
-  policy: "policy",
 };
 
 export function DeleteResourceDialog({
@@ -37,7 +31,7 @@ export function DeleteResourceDialog({
   onDeleted?: (target: DeleteTarget) => void;
 }) {
   const queryClient = useQueryClient();
-  const noun = target ? NOUNS[target.kind] : "";
+  const noun = target ? CatalogResources.noun[target.kind] : "";
   const { data: mainData } = useGetMainDataService();
   const mainServiceId =
     mainData?.status === 200 ? CatalogViews.dataService(mainData.data as CatalogDoc).id : "";
@@ -48,8 +42,7 @@ export function DeleteResourceDialog({
     if (target.kind === "dataService" && target.id === mainServiceId) {
       throw new Error("The main data service cannot be deleted.");
     }
-    if (target.kind === "policy") await CatalogResources.removePolicy(target.id);
-    else await CatalogResources.remove(target.kind, target.id);
+    await CatalogResources.remove(target.kind, target.id);
     toast.success(`Deleted the ${noun}.`);
     onDeleted?.(target);
     await CatalogResources.invalidate(queryClient);

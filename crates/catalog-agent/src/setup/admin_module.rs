@@ -36,11 +36,13 @@ use crate::grpc::odrl_offers::OdrlOfferGrpc;
 use crate::grpc::policy_templates::PolicyTemplateGrpc;
 use crate::grpc::resources::CatalogResourceGrpc;
 use crate::http::catalog_exchange::CatalogExchangeRouter;
+use crate::http::clauses::ClauseRouter;
 use crate::http::dataset_offerings::DatasetOfferingRouter;
 use crate::http::governance::GovernanceRouter;
 use crate::http::odrl_policies::OdrlOfferEntityRouter;
 use crate::http::peer_catalogs::PeerCatalogRouter;
 use crate::http::policy_templates::PolicyTemplateEntityRouter;
+use crate::http::resource_policies::ResourcePoliciesRouter;
 use crate::http::resources::ResourceRouter;
 use crate::http::schemas::{PublicSchemaRouter, SchemaRouter};
 use crate::setup::context::AppContext;
@@ -118,6 +120,14 @@ impl ServiceModuleTrait for CatalogAdminModule {
             .nest(
                 routes::governance::PREFIX,
                 GovernanceRouter::new(ctx.clone()).router(),
+            )
+            .nest(
+                routes::clauses::PREFIX,
+                ClauseRouter::new(ctx.clone()).router(),
+            )
+            .nest(
+                routes::resource_policies::PREFIX,
+                ResourcePoliciesRouter::new(ctx.clone()).router(),
             )
             .route_layer(Access::management(ctx.oauth_validator.clone()))
             // Merged after the auth layer: schema URLs are dereferenced by anyone.

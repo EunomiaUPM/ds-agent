@@ -18,11 +18,12 @@
 //! The agreement contract over the API of the process that hosts the agreements.
 
 use async_trait::async_trait;
+use axum::http::StatusCode;
 use chrono::Utc;
 use urn::Urn;
 use ymir_config::types::HostType;
 use ymir_core::client::ClientExt;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome, PetitionFailure};
 use ymir_core::utils::http_client;
 
 use crate::config::types::min_known_config::MinKnownConfig;
@@ -60,6 +61,24 @@ impl AgreementFacadeTrait for AgreementRemoteFacade {
         let url = format!("{}/{agreement_id}", self.agreements_url);
         let stored: StoredAgreement = http_client().get_json(&url, ServiceAuth::headers()).await?;
         stored.into_held(agreement_id, Utc::now())
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]
+    async fn get_compiled_group(&self, agreement_id: &Urn) -> Outcome<Option<serde_json::Value>> {
+        let url = format!("{}/{agreement_id}/compiled-group", self.agreements_url);
+        match http_client()
+            .get_json::<serde_json::Value>(&url, ServiceAuth::headers())
+            .await
+        {
+            Ok(group) => Ok(Some(group)),
+            // Unpersisted or older agreements return 404, signaled as `Ok(None)` to callers.
+            Err(Errors::PetitionError {
+                failure: PetitionFailure::HttpStatus(StatusCode::NOT_FOUND),
+                ..
+            })
+            | Err(Errors::MissingResourceError { .. }) => Ok(None),
+            Err(err) => Err(err),
+        }
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]

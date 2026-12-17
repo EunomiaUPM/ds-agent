@@ -52,8 +52,50 @@ pub struct CatalogOffer {
     pub odrl_offer: Value,
 }
 
-/// Whether a participant sees a resource.
+/// What governance grants over a resource; `Negotiate` includes `Discover`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Capability {
+    Discover,
+    Negotiate,
+}
+
+impl Capability {
+    pub const ALL: [Capability; 2] = [Self::Discover, Self::Negotiate];
+
+    /// The action key a governance policy grants it with.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Discover => "eunomia:discover",
+            Self::Negotiate => "eunomia:negotiate",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.key() == key)
+    }
+}
+
+/// What the governance of a resource, and of what it hangs from, grants one participant.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CatalogVisibility {
-    pub visible: bool,
+#[serde(rename_all = "camelCase")]
+pub struct CatalogGovernance {
+    pub capabilities: Vec<Capability>,
+    /// Why each capability missing is not granted; for the owner, never for the peer.
+    #[serde(default)]
+    pub reasons: Vec<String>,
+}
+
+impl CatalogGovernance {
+    /// Everything granted: a resource no policy governs is open.
+    pub fn open() -> Self {
+        Self {
+            capabilities: Capability::ALL.to_vec(),
+            reasons: Vec::new(),
+        }
+    }
+
+    pub fn grants(&self, capability: Capability) -> bool {
+        self.capabilities.contains(&capability)
+    }
 }

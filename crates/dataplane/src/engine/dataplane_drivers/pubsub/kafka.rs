@@ -169,7 +169,12 @@ impl DriverPubSubTrait for KafkaPubSubscriber {
             Some(rt) => rt.delivery_policy,
             None => DeliveryPolicy {
                 lifetime: push_lifecycle.lifetime,
-                max_retries: push_lifecycle.max_retries.unwrap_or(3),
+                max_retries: push_lifecycle
+                    .max_retries
+                    .unwrap_or(DeliveryPolicy::DEFAULT_MAX_RETRIES),
+                policy_cache_ttl_secs: push_lifecycle
+                    .policy_cache_ttl_secs
+                    .unwrap_or(DeliveryPolicy::DEFAULT_POLICY_CACHE_TTL_SECS),
             },
         };
 

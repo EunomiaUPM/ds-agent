@@ -268,7 +268,7 @@ impl OwnedProcessTrait for TransferDspDomain {
 }
 
 impl PolicySubjectTrait for TransferDspDomain {
-    fn target(&self) -> Option<PolicyTarget> {
+    fn contract(&self) -> Option<PolicyTarget> {
         Some(PolicyTarget::Agreement(self.agreement.odrl.id.to_string()))
     }
 

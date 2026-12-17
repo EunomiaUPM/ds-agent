@@ -177,7 +177,8 @@ fn stored_agreement_reads_rules_leniently() {
         "did:web:provider".into(),
         "did:web:consumer".into(),
         &json!({"uid": "urn:agreement:1", "permission": "not a list"}),
-    );
+    )
+    .unwrap();
     assert_eq!(partial.assigner, "did:web:provider");
     assert_eq!(partial.target, target);
     assert!(partial.permission.is_none());
@@ -188,8 +189,39 @@ fn stored_agreement_reads_rules_leniently() {
         "did:web:provider".into(),
         "did:web:consumer".into(),
         &json!({"permission": [{"action": "use"}]}),
-    );
+    )
+    .unwrap();
     assert_eq!(ruled.permission.map(|p| p.len()), Some(1));
+}
+
+/// A prohibition that cannot be read is an error: dropped, the agreement would permit more.
+#[test]
+fn an_unreadable_prohibition_of_a_stored_agreement_is_an_error() {
+    let stored = crate::dsp_common::odrl::OdrlAgreement::from_stored(
+        "urn:agreement:1".parse().unwrap(),
+        "urn:dataset:1".parse().unwrap(),
+        "did:web:provider".into(),
+        "did:web:consumer".into(),
+        &json!({"permission": [{"action": "use"}], "prohibition": [{"constraint": []}]}),
+    );
+    assert!(stored.is_err());
+}
+
+/// What a rule or a constraint says with another vocabulary survives the typed form.
+#[test]
+fn members_of_other_vocabularies_are_kept() {
+    let written = json!({
+        "permission": [{
+            "action": "use",
+            "constraint": [{"leftOperand": "count", "operator": "lt", "rightOperand": "3",
+                            "urn:ex:unit": "day"}],
+            "https://w3id.org/gaia-x/ovc/1/constraint": [{"operator": "eq"}]
+        }],
+        "urn:ex:commitment": "x"
+    });
+    let rules: crate::dsp_common::odrl::OdrlPolicyInfo =
+        serde_json::from_value(written.clone()).unwrap();
+    assert_eq!(serde_json::to_value(rules).unwrap(), written);
 }
 
 /// A numeric right operand (`odrl:count lteq 10`) stays a comparison and is written as text, as

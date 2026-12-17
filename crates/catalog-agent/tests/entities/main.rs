@@ -23,6 +23,7 @@ mod support;
 mod admin_document;
 mod auth_projection;
 mod compaction;
+mod effective_offer;
 mod graph;
 mod import_plan;
 mod policy_composition;

@@ -16,11 +16,13 @@
  */
 
 //! The vocabulary of a decision: values and their kinds, four-valued truth, the decision, the
-//! phase, what is governed, the evaluation context, the violation codes and the admitted terms.
+//! families and capabilities, the phase, what is governed, the evaluation context, the violation codes and the admitted terms.
 
 pub mod codes;
 pub mod context;
 pub mod decision;
+pub mod family;
+pub mod group;
 pub mod phase;
 pub mod target;
 pub mod truth;
@@ -28,12 +30,17 @@ pub mod value;
 pub mod vocabulary;
 
 pub use context::{
-    AgreementContext, ContextPart, EvalContext, EvalContextBuilder, PeerContext, RequestContext,
-    UsageContext,
+    AgreementContext, ContextPart, EvalContext, EvalContextBuilder, HeldCredentials, PeerContext,
+    UsageContext, VerifiedCredential,
 };
 pub use decision::{Decision, Effect, Reason};
+pub use family::{Capability, PolicyFamily};
+pub use group::{
+    CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup, PolicyGroupStatus,
+    UseReservationOutcome,
+};
 pub use phase::PolicyPhase;
 pub use target::PolicyTarget;
 pub use truth::Truth;
-pub use value::{Concept, PolicyValueTrait, Value, ValueKind, ValueKinds};
-pub use vocabulary::Vocabulary;
+pub use value::{Concept, PolicyValueTrait, TypedValue, Value, ValueKind, ValueKinds};
+pub use vocabulary::{Enforcement, TermKind, Vocabulary, VocabularyTerm};

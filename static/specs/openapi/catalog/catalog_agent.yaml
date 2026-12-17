@@ -45,6 +45,10 @@ tags:
   description: JSON Schemas hosted for `conformsTo`, versioned and immutable
 - name: Governance
   description: Who may discover a resource; never published in DSP
+- name: Clauses
+  description: What a catalog adds to every offer below it; the main catalog's are the base clauses
+- name: Resource Policies
+  description: The policies over a catalog or dataset, own and inherited, and who inherits them
 - name: Peer Catalogs
   description: Catalogs of peers, cached from DSP catalog requests
 paths:
@@ -2623,7 +2627,11 @@ paths:
       tags:
       - ODRL Policies
       operationId: createOdrlPolicy
-      summary: Attach an ODRL offer to an entity
+      summary: Attach an ODRL offer to a dataset or a catalog
+      description: |
+        An offer on a catalog is one more offer of every dataset below it; on the main catalog, of
+        every dataset. Distributions and data services carry none (`POLICY_TARGET_NOT_ALLOWED`).
+        An offer that does not hold with the clauses above it is a 400 naming whose they are.
       requestBody:
         required: true
         content:
@@ -2760,6 +2768,38 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/v1/catalog-agent/odrl-policies/published/{id}:
+    get:
+      tags:
+      - ODRL Policies
+      operationId: getPublishedOdrlPolicy
+      summary: An offer as its dataset publishes it over DSP
+      description: |
+        The rules a peer reads in `hasPolicy` and a negotiation is compared with (DSP 8.2.1): the
+        offer with the clauses of every catalog above. An inherited offer is asked by the id it has
+        in the dataset, which is always the same. 404 when no published dataset has the offer; the
+        id of an offer written on a catalog is not published itself.
+      parameters:
+      - $ref: '#/components/parameters/UrnPathId'
+      - name: dataset
+        in: query
+        required: false
+        description: URN of the dataset to look for an inherited offer in; every one when absent.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Published offer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveOfferDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/catalog-agent/odrl-policies/{id}:
     parameters:
     - $ref: '#/components/parameters/UrnPathId'
@@ -3231,7 +3271,9 @@ paths:
       - Governance
       operationId: getGovernancePolicy
       summary: The governance policy of a resource
-      description: Who may discover the resource and what hangs from it. Never published in DSP.
+      description: |
+        Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+        from it grant, and to whom. Never published in DSP.
       responses:
         '200':
           content:
@@ -3249,9 +3291,11 @@ paths:
       operationId: putGovernancePolicy
       summary: Create or replace the governance policy of a resource
       description: |
-        The body holds the ODRL rules (`permission`, `prohibition`); they are read as a `Set`
-        over the resource, with action `eunomia:discover`. A policy that does not compile is a
-        400 whose reasons start with its `PolicyCode`.
+        The body holds ODRL `permission` rules, each granting a capability: `eunomia:discover`
+        (see the resource) or `eunomia:negotiate` (ask for an agreement over it, which includes
+        discover). Governance only grants: a `prohibition` is refused with `POLICY_UNSUPPORTED`,
+        a contract action such as `odrl:use` with `POLICY_WRONG_FAMILY`. A policy that does not
+        compile is a 400 whose reasons start with its `PolicyCode`.
       requestBody:
         required: true
         content:
@@ -3288,11 +3332,13 @@ paths:
     get:
       tags:
       - Governance
-      operationId: getGovernanceVisibility
-      summary: Whether a participant sees a resource
+      operationId: getGovernanceGrants
+      summary: The capabilities governance grants a participant over a resource
       description: |
-        Decided over the policies of the resource, its catalog and the main catalog. Negotiation
-        asks it before accepting a request for an offer on the resource.
+        Decided over the policies of the resource, its catalog and the main catalog: a
+        capability is granted when every policy of that chain grants it. A resource no policy
+        governs grants everything, unless `catalog.governance.default` is `closed`. Negotiation
+        asks it at every provider step; `reasons` say why a capability is missing.
       parameters:
       - $ref: '#/components/parameters/StringPathId'
       - name: peer
@@ -3306,13 +3352,120 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                - visible
-                properties:
-                  visible:
-                    type: boolean
-          description: Visibility
+                $ref: '#/components/schemas/CatalogGovernance'
+          description: Granted capabilities
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/catalog-agent/clauses/{id}:
+    parameters:
+    - $ref: '#/components/parameters/UrnPathId'
+    get:
+      tags:
+      - Clauses
+      operationId: getCatalogClauses
+      summary: The clauses a catalog adds to every offer below it
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogClauses'
+          description: Clauses
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags:
+      - Clauses
+      operationId: putCatalogClauses
+      summary: Create or replace the clauses of a catalog
+      description: |
+        Each `constraint` joins every permission of every offer below the catalog, and each
+        `prohibition` their prohibitions; a dataset cannot remove them. Those of the main catalog
+        reach every dataset. Clauses that would break an offer are a 400 with one reason per
+        offer: its id in `path`, its resource and the `PolicyCode` in `message`. Agreements
+        already reached keep the rules they were signed with.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClauseRules'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogClauses'
+          description: Stored
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - Clauses
+      operationId: deleteCatalogClauses
+      summary: Remove the clauses of a catalog
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/catalog-agent/resource-policies/{id}:
+    get:
+      tags:
+      - Resource Policies
+      operationId: getResourcePolicies
+      summary: The policies over a catalog or dataset, with where each comes from
+      description: |
+        Governance, offers and clauses of the resource and of every catalog above it, its own
+        first. A dataset also says what it publishes: every offer with its clauses in the rules.
+      parameters:
+      - $ref: '#/components/parameters/UrnPathId'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourcePolicies'
+          description: Policies
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/catalog-agent/resource-policies/{id}/dependents:
+    get:
+      tags:
+      - Resource Policies
+      operationId: getPolicyDependents
+      summary: The datasets the policies of a catalog affect
+      description: |
+        Every policy on a catalog affects the datasets below it; on the main one, all of them.
+        `total` counts them all, `items` only those the caller sees. A dataset has none.
+      parameters:
+      - $ref: '#/components/parameters/UrnPathId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/PageNumber'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPolicyDependent'
+          description: Page of datasets
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -3757,6 +3910,187 @@ components:
       schema:
         type: string
   schemas:
+    Capability:
+      type: string
+      description: A governance capability; `negotiate` includes `discover`.
+      enum:
+      - discover
+      - negotiate
+    CatalogGovernance:
+      type: object
+      required:
+      - capabilities
+      - reasons
+      properties:
+        capabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Capability'
+        reasons:
+          type: array
+          description: Why each missing capability is not granted.
+          items:
+            type: string
+    ClauseRules:
+      type: object
+      additionalProperties: true
+      description: |
+        At least one constraint, prohibition or obligation. Any other member is a constraint of an
+        extension package (`ovc:constraint`), added to each permission; one nothing understands is
+        a 400.
+      properties:
+        '@context':
+          type: string
+          const: http://www.w3.org/ns/odrl.jsonld
+          description: Optional on input, where it is assumed.
+        constraint:
+          type: array
+          items:
+            $ref: '#/components/schemas/OdrlConstraint'
+        prohibition:
+          type: array
+          items:
+            $ref: '#/components/schemas/OdrlDuty'
+        obligation:
+          type: array
+          description: Commitments, of terms their profile marks as declarative. Nothing checks them.
+          items:
+            $ref: '#/components/schemas/OdrlDuty'
+    CatalogClauses:
+      type: object
+      required:
+      - catalogId
+      - content
+      - version
+      - updatedAt
+      properties:
+        catalogId:
+          type: string
+        content:
+          $ref: '#/components/schemas/ClauseRules'
+        version:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
+    PolicyOrigin:
+      type: object
+      description: The resource a policy is written on.
+      required:
+      - id
+      - inherited
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        inherited:
+          type: boolean
+          description: It comes down from a catalog above, the only place to change it.
+    OriginatedGovernance:
+      type: object
+      required:
+      - origin
+      - policy
+      properties:
+        origin:
+          $ref: '#/components/schemas/PolicyOrigin'
+        policy:
+          $ref: '#/components/schemas/GovernancePolicy'
+    OriginatedOffer:
+      type: object
+      required:
+      - origin
+      - policy
+      properties:
+        origin:
+          $ref: '#/components/schemas/PolicyOrigin'
+        policy:
+          $ref: '#/components/schemas/OdrlPolicyDto'
+    OriginatedClauses:
+      type: object
+      required:
+      - origin
+      - policy
+      properties:
+        origin:
+          $ref: '#/components/schemas/PolicyOrigin'
+        policy:
+          $ref: '#/components/schemas/CatalogClauses'
+    EffectiveOfferDto:
+      description: An offer as its dataset publishes it, with every clause in its rules.
+      allOf:
+      - $ref: '#/components/schemas/OdrlPolicyDto'
+      - type: object
+        required:
+        - source
+        - clausesFrom
+        properties:
+          source:
+            type: string
+            description: The stored offer it comes from; its own id unless it is inherited.
+          inheritedFrom:
+            type: string
+            description: The catalog it comes from; absent when it is the dataset's own.
+          clausesFrom:
+            type: array
+            description: The catalogs whose clauses it carries, nearest first.
+            items:
+              type: string
+    ResourcePolicies:
+      type: object
+      required:
+      - resource
+      - offers
+      - clauses
+      properties:
+        resource:
+          type: string
+        governance:
+          type: array
+          description: Absent when the caller may not change the resource.
+          items:
+            $ref: '#/components/schemas/OriginatedGovernance'
+        offers:
+          type: array
+          description: The offers as they are written.
+          items:
+            $ref: '#/components/schemas/OriginatedOffer'
+        clauses:
+          type: array
+          items:
+            $ref: '#/components/schemas/OriginatedClauses'
+        effective:
+          type: array
+          description: What a dataset publishes over DSP; absent for a catalog.
+          items:
+            $ref: '#/components/schemas/EffectiveOfferDto'
+    PolicyDependent:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        catalogId:
+          type: string
+    PaginatedPolicyDependent:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicyDependent'
+        nextCursor:
+          type: string
+          description: Absent on the last page.
+        total:
+          type: integer
     GovernancePolicy:
       type: object
       required:
@@ -5059,6 +5393,10 @@ components:
             $ref: '#/components/schemas/OdrlConstraint'
         duty:
           $ref: '#/components/schemas/OdrlDuty'
+      additionalProperties: true
+      description: |
+        Other members belong to extension packages: `ovc:constraint` is a list of conditions on
+        the claims of credentials. One nothing understands is refused when the offer is created.
     OdrlPolicyDto:
       type: object
       required:

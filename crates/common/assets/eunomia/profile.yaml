@@ -1,5 +1,6 @@
 # The core vocabulary the connector ships: the terms a policy may use when no Vocabulary Hub
-# serves one. Same language as the Hub's profiles (alexandria.profiles/v1).
+# serves one. Same language as the Hub's profiles (alexandria.profiles/v1), plus `enforcement`:
+# `technical` (the default, a piece evaluates the term) or `declarative` (nothing checks it).
 dsl: alexandria.profiles/v1
 kind: OdrlProfile
 profile:
@@ -28,24 +29,24 @@ adopted:
       signature:
         datatype: xsd:integer
         operators: [lt, lteq, gt, gteq, eq]
+    # Nobody can check what the data is used for once delivered: a commitment.
     - term: odrl:purpose
+      enforcement: declarative
       signature:
         value_kind: iri
         operators: [eq, neq, isA, isAnyOf, isNoneOf]
 terms:
   - id: discover
     kind: action
-    included_in: odrl:use
+    included_in: eunomia:negotiate
     label: { en: Discover }
-    definition: { en: See the resource in a catalog. }
+    definition: { en: "Governance capability: see the resource in a catalog." }
   - id: negotiate
     kind: action
-    included_in: odrl:use
     label: { en: Negotiate }
-    definition: { en: Ask for an agreement over the resource. }
+    definition: { en: "Governance capability: ask for an agreement over the resource; includes discover." }
   - id: federate
     kind: action
-    included_in: odrl:use
     label: { en: Federate }
     definition: { en: List the resource in a federated catalog. }
   - id: refederate
@@ -67,20 +68,6 @@ terms:
     signature:
       datatype: xsd:boolean
       operators: [eq]
-  - id: httpMethod
-    kind: left_operand
-    label: { en: HTTP method }
-    definition: { en: Method of the data request through the data plane. }
-    signature:
-      datatype: xsd:string
-      operators: [eq, neq, isAnyOf, isNoneOf]
-  - id: pathPattern
-    kind: left_operand
-    label: { en: Path pattern }
-    definition: { en: Path of the data request through the data plane. }
-    signature:
-      datatype: xsd:string
-      operators: [eq, isAnyOf]
   - id: participant
     kind: left_operand
     label: { en: Participant }
@@ -98,7 +85,7 @@ terms:
   - id: credentialType
     kind: left_operand
     label: { en: Credential type }
-    definition: { en: A type of verifiable credential the participant must hold; auth checks it when granting. }
+    definition: { en: A type of verifiable credential the participant holds, as auth verified it; one of them is enough for eq. }
     signature:
       value_kind: iri
       operators: [eq, isAnyOf]

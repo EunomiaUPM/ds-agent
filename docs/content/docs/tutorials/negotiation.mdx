@@ -57,6 +57,8 @@ curl -s -X POST "$CONSUMER_URL/dsp/current/catalog/rpc/setup-dataset-request" \
     }')" | jq
 ```
 
+An offer a dataset inherits from a catalog appears in `hasPolicy` with an id like `urn:uuid:…`; it is negotiated by that id like any other.
+
 ### In the Admin Console (`/admin/catalog`)
 
 <ConsoleScreenshot

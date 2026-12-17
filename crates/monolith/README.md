@@ -42,8 +42,10 @@ in-process adapter:
 3. `AuthModule`, whose `local_ports()` serve participants and GNAP peer tokens to the DSP modules.
 4. `CatalogAgentModule` (with `ConnectorModule` and `LateBoundTransferGuard`).
 5. `NegotiationAgentModule`, wired to the auth ports and catalog ODRL offer facade.
-6. `TransferAgentModule` (with `DataplaneModule`), wired to the auth ports, negotiation agreements,
-   catalog datasets/distributions/connectors, and shared keystore stores.
+6. `TransferAgentModule` (with `DataplaneModule`), wired to the auth ports, negotiation agreements
+   and shared `PolicyGroupStoreTrait`, catalog datasets/distributions/connectors, and shared
+   keystore stores. Redis is optional (`cache_type: Noop` boots and runs entirely over PostgreSQL +
+   in-memory L1 caches; `cache_type: Redis` enables L2 read-through caching and pub/sub notices).
 7. `BffModule` (mounted under `/admin` without overriding `/`).
 
 `CoreBoot::compose` registers `MonolithModule` alongside `PublicRefsModule` (`/open/{id}`) and
@@ -54,7 +56,7 @@ in-process adapter:
 | `/dsp/current/{catalog,negotiations,transfers}` | Catalog, negotiation and transfer DSP 2025-1 endpoints |
 | `{api}/catalog-agent`, `{api}/connector` | Catalog management and connectors |
 | `{api}/negotiation-agent` | Negotiation management |
-| `{api}/transfer-agent`, `{api}/transfer-agent-ref`, `{api}/dataplane` | Transfer and dataplane management |
+| `{api}/transfer-agent`, `{api}/dataplane` | Transfer and dataplane management |
 | `/dataplane/proxy` | Data plane HTTP proxy |
 | `{api}/mates`, `{api}/wallet`, `{api}/gate`, `{api}/vc-request`, `{api}/peer-connection`, `{api}/verifier`, `{api}/gaia` | SSI auth (GNAP, OID4VP, OID4VCI, Gaia-X) |
 | `/api/v1/events` | Event bus, SSE stream, webhook subscriptions and DLQ |
@@ -83,8 +85,8 @@ Integration targets require external infrastructure and carry `#[ignore = "needs
 
 | Target | Needs | Covers |
 |---|---|---|
-| `dsp` | `DATABASE_URL`, `REDIS_URL` (optional `KAFKA_BROKERS`) | Full in-process participants: DSP catalog, composed policies, negotiation to `FINALIZED`, HTTP Pull (`INFINITE` & `FINITE`), HTTP Push (`SUSPEND`/`RESUME`, `AutoStart`), Kafka Push relay, 5 dataplane auth strategies (incl. live OAuth2 refresh & 0 plaintext secrets), events/webhooks/DLQ/keystore live, and BFF gateway |
-| `repos` | `DATABASE_URL`, `REDIS_URL` (optional `VAULT_ADDR`) | SQL UoW/CAS/FK/cursor contracts, Redis Lua caches, `DeliveryTracker` atomic single-shot, and `KafkaLeaseManager` failover |
+| `dsp` | `DATABASE_URL` (optional `REDIS_URL`, `KAFKA_BROKERS`) | Full in-process participants: DSP catalog, composed policies, negotiation to `FINALIZED`, HTTP Pull (`INFINITE` & `FINITE`), HTTP Push (`SUSPEND`/`RESUME`, `AutoStart`), Kafka Push relay, 5 dataplane auth strategies (incl. live OAuth2 refresh & 0 plaintext secrets), events/webhooks/DLQ/keystore live, and BFF gateway |
+| `repos` | `DATABASE_URL` (optional `REDIS_URL`, `VAULT_ADDR`) | SQL UoW/CAS/FK/cursor contracts, PostgreSQL & Redis `DeliveryTracker` atomic single-shot, `KafkaLeaseManager` failover, and Redis Lua caches |
 | `security` | `DATABASE_URL`, `REDIS_URL` | Negative regressions for P0-1..P0-8 (cross-peer PID hijacking, unsigned OID4VP, verification replay, `NoOp` proxy 403, anti-SSRF matrix, `409` CAS, zero plaintext secrets) |
 | `cache` | `REDIS_URL` | Catalog agent Redis cache invalidation and stampede protection |
 | `auth` | Running dev/QA dataspace (authority, consumer, provider) | End-to-end OID4VCI + GNAP + OID4VP onboarding |

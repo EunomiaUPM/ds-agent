@@ -34,12 +34,19 @@ use crate::odrl::vocab::Vocab;
 pub struct OdrlReader;
 
 impl OdrlReader {
-    /// A policy in compact or expanded JSON-LD; without `@context`, ODRL's is assumed.
+    /// A policy in compact or expanded JSON-LD; without `@context`, ODRL's is assumed. A name its
+    /// context does not define is read as undefined, so a misspelt limit is never just dropped.
     pub async fn read(document: &Json) -> Outcome<OdrlPolicy> {
         let document = match document {
-            Json::Object(map) if !map.contains_key("@context") => {
+            Json::Object(map) => {
                 let mut map = map.clone();
-                map.insert("@context".into(), json!(ODRL_CONTEXT_URL));
+                let mut contexts = vec![json!({ "@vocab": Vocab::UNDEFINED })];
+                match map.remove("@context") {
+                    None => contexts.push(json!(ODRL_CONTEXT_URL)),
+                    Some(Json::Array(many)) => contexts.extend(many),
+                    Some(one) => contexts.push(one),
+                }
+                map.insert("@context".into(), Json::Array(contexts));
                 Json::Object(map)
             }
             other => other.clone(),
@@ -69,6 +76,7 @@ impl OdrlReader {
             .transpose()?;
         policy.permissions = Self::rules(&node, "permission")?;
         policy.prohibitions = Self::rules(&node, "prohibition")?;
+        policy.obligations = Self::rules(&node, "obligation")?;
         let known = [
             "profile",
             "target",
@@ -77,10 +85,17 @@ impl OdrlReader {
             "conflict",
             "permission",
             "prohibition",
+            "obligation",
         ];
         let (unsupported, extra) = Self::others(&node, &known);
         policy.unsupported = unsupported;
         policy.extra = extra;
+        // A refined party or target of the whole policy would narrow every rule of it.
+        for party in ["target", "assigner", "assignee"] {
+            policy
+                .unsupported
+                .extend(Self::inline(&node, party).into_iter().map(|(p, _)| p));
+        }
         Ok(policy)
     }
 
@@ -128,20 +143,61 @@ impl OdrlReader {
         rule.assigner = Self::iri(node, "assigner");
         rule.assignee = Self::iri(node, "assignee");
         rule.constraints = Self::constraints(node, "constraint")?;
-        let (unsupported, _) = Self::others(
+        let (unsupported, extra) = Self::others(
             node,
             &["action", "target", "assigner", "assignee", "constraint"],
         );
         rule.unsupported = unsupported;
+        Self::keep(&mut rule, extra);
+        // A refined assignee narrows whom the rule is for, as a constraint on it would.
+        for (predicate, value) in Self::inline(node, "assignee") {
+            if predicate.starts_with(Vocab::ODRL) {
+                rule.unsupported.push(predicate);
+            } else {
+                Self::keep(&mut rule, BTreeMap::from([(predicate, value)]));
+            }
+        }
+        for party in ["target", "assigner"] {
+            rule.unsupported
+                .extend(Self::inline(node, party).into_iter().map(|(p, _)| p));
+        }
         // A refined action admits only its refinement; any other statement of it is unsupported.
         if let Some(action) = &refined {
             rule.refinements = Self::constraints(action, "refinement")?;
             rule.unsupported
-                .extend(Self::others(action, &["refinement"]).0);
+                .extend(Self::foreign(action, &["refinement"], &[Vocab::RDF_VALUE]));
         } else if let Some(action) = node.object(&Vocab::odrl("action")) {
-            rule.unsupported.extend(Self::others(&action, &[]).0);
+            rule.unsupported.extend(Self::foreign(&action, &[], &[]));
         }
         Ok(rule)
+    }
+
+    /// What is said of a party or target written in place, such as its refinement.
+    fn inline(node: &RdfNode, local: &str) -> Vec<(String, Json)> {
+        node.values(&Vocab::odrl(local))
+            .filter_map(Json::as_object)
+            .flatten()
+            .filter(|(predicate, _)| !predicate.starts_with('@'))
+            .map(|(predicate, value)| (predicate.clone(), value.clone()))
+            .collect()
+    }
+
+    /// Adds statements of other vocabularies to the rule, value by value.
+    fn keep(rule: &mut OdrlRule, extra: BTreeMap<String, Json>) {
+        for (predicate, value) in extra {
+            let values = rule.extra.entry(predicate).or_default();
+            match value {
+                Json::Array(items) => values.extend(items),
+                one => values.push(one),
+            }
+        }
+    }
+
+    /// Every statement outside ODRL's `known` and the IRIs in `also`, whatever its vocabulary.
+    fn foreign(node: &RdfNode, known: &[&str], also: &[&str]) -> Vec<String> {
+        let (mut unsupported, extra) = Self::others(node, known);
+        unsupported.extend(extra.into_keys().filter(|p| !also.contains(&p.as_str())));
+        unsupported
     }
 
     fn constraints(node: &RdfNode, predicate: &str) -> Outcome<Vec<OdrlConstraint>> {
@@ -176,7 +232,7 @@ impl OdrlReader {
                 .unwrap_or(RightOperand::List(Vec::new())),
             _ => RightOperand::List(values),
         };
-        let (unsupported, _) = Self::others(node, &["leftOperand", "operator", "rightOperand"]);
+        let unsupported = Self::foreign(node, &["leftOperand", "operator", "rightOperand"], &[]);
         Ok(OdrlConstraint::Atomic {
             left_operand,
             operator,
@@ -185,7 +241,8 @@ impl OdrlReader {
         })
     }
 
-    fn right_operand(value: &Json) -> Outcome<RightOperand> {
+    /// One value of a right operand, as expanded JSON-LD.
+    pub fn right_operand(value: &Json) -> Outcome<RightOperand> {
         if let Some(id) = value.get("@id").and_then(Json::as_str) {
             return Ok(RightOperand::Iri(id.to_string()));
         }

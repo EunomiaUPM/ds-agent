@@ -36,6 +36,7 @@ fn push_kafka_topic_template_extracts_parameter() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Kafka(KafkaSpec {
                 brokers: TemplateVecString::Value(vec!["localhost:9092".to_string()]),
                 topic: "{{__TOPIC__}}".to_string(),
@@ -65,6 +66,7 @@ fn push_kafka_brokers_as_template_extracts_parameter() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Kafka(KafkaSpec {
                 brokers: TemplateVecString::Template("{{__BROKERS__}}".to_string()),
                 topic: "events".to_string(),
@@ -94,6 +96,7 @@ fn push_kafka_brokers_value_with_template_item_extracts_parameter() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Kafka(KafkaSpec {
                 brokers: TemplateVecString::Value(vec![
                     "localhost:9092".to_string(),
@@ -126,6 +129,7 @@ fn push_kafka_group_id_extracts_parameter() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Kafka(KafkaSpec {
                 brokers: TemplateVecString::Value(vec!["localhost:9092".to_string()]),
                 topic: "events".to_string(),
@@ -156,6 +160,7 @@ fn push_kafka_without_group_id_extracts_nothing() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Kafka(KafkaSpec {
                 brokers: TemplateVecString::Value(vec!["localhost:9092".to_string()]),
                 topic: "events".to_string(),
@@ -183,6 +188,7 @@ fn push_kafka_client_properties_extracts_parameters() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Kafka(KafkaSpec {
                 brokers: TemplateVecString::Value(vec!["localhost:9092".to_string()]),
                 topic: "events".to_string(),
@@ -209,6 +215,7 @@ fn push_kafka_client_properties_extracts_parameters() {
         interaction: InteractionConfig::Push(PushLifecycle {
             lifetime: Default::default(),
             max_retries: None,
+            policy_cache_ttl_secs: None,
             subscribe: ProtocolSpec::Kafka(KafkaSpec {
                 brokers: TemplateVecString::Value(vec!["localhost:9092".to_string()]),
                 topic: "events".to_string(),

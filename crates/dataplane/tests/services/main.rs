@@ -21,6 +21,7 @@
 mod support;
 
 mod data_access_gate;
+mod delivery_tracker;
 mod l1_cache;
 mod local_facade;
 mod transfer_events;

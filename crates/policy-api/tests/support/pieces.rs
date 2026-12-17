@@ -25,6 +25,22 @@ pub struct Read;
 impl ActionTrait for Read {}
 
 #[derive(Default)]
+pub struct Discover;
+
+#[action(
+    "eunomia:discover",
+    included_in = "eunomia:negotiate",
+    family = "governance"
+)]
+impl ActionTrait for Discover {}
+
+#[derive(Default)]
+pub struct Negotiate;
+
+#[action("eunomia:negotiate", family = "governance")]
+impl ActionTrait for Negotiate {}
+
+#[derive(Default)]
 pub struct Now;
 
 #[left_operand("odrl:dateTime", needs = [Clock])]
@@ -69,6 +85,43 @@ pub struct OfferOnly;
 impl LeftOperandTrait for OfferOnly {
     async fn value(&self, _cx: &EvalContext) -> Outcome<Value> {
         Ok(Value::Text(String::new()))
+    }
+}
+
+/// The peer's verified credential types, a set as the core piece measures them.
+#[derive(Default)]
+pub struct CredentialType;
+
+#[left_operand("eunomia:credentialType", kind = Concept, needs = [Credentials])]
+impl LeftOperandTrait for CredentialType {
+    async fn value(&self, cx: &EvalContext) -> Outcome<Value> {
+        let held = cx.credential_types()?.into_iter().map(Value::Concept);
+        Ok(Value::List(held.collect()))
+    }
+
+    fn measures_set(&self) -> bool {
+        true
+    }
+}
+
+/// The data space of the request, which no checkpoint fills yet.
+#[derive(Default)]
+pub struct Dataspace;
+
+#[left_operand("eunomia:dataspace", kind = Concept, needs = [Dataspace])]
+impl LeftOperandTrait for Dataspace {
+    async fn value(&self, _cx: &EvalContext) -> Outcome<Value> {
+        Ok(Value::Concept(String::new()))
+    }
+}
+
+#[derive(Default)]
+pub struct Eq;
+
+#[operator("odrl:eq", accepts = [Number, Text, Concept])]
+impl OperatorTrait for Eq {
+    fn compare(&self, left: &Value, right: &Value) -> Truth {
+        Truth::from(Some(left == right))
     }
 }
 

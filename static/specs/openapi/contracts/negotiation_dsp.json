@@ -2131,7 +2131,9 @@
           "duty": {
             "$ref": "#/components/schemas/OdrlDuty"
           }
-        }
+        },
+        "additionalProperties": true,
+        "description": "Other members belong to extension packages: `ovc:constraint` is a list of conditions on\nthe claims of credentials. One nothing understands is refused when the offer is created.\n"
       },
       "OdrlProfile": {
         "oneOf": [

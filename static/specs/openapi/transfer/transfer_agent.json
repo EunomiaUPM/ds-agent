@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Eunomia DS Transfer Agent API",
-    "description": "Management API of the transfer agent (`crates/transfer-agent`): the persisted record of\ntransfer processes and their messages. The same routes are also mounted under\n`/api/v1/transfer-agent-ref`. Listings send the total in `X-Total-Count`.\n",
+    "description": "Management API of the transfer agent (`crates/transfer-agent`): the persisted record of\ntransfer processes and their messages. Listings send the total in `X-Total-Count`.\n",
     "version": "1.0.0",
     "license": {
       "name": "GPL-3.0-or-later",

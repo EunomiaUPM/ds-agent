@@ -72,14 +72,16 @@ impl OfferPolicyStore {
 #[async_trait::async_trait]
 impl PolicyStoreTrait for OfferPolicyStore {
     async fn policies(&self, target: &PolicyTarget) -> Outcome<Vec<Arc<CompiledPolicy>>> {
-        let PolicyTarget::Offer { offer, .. } = target else {
+        let PolicyTarget::Offer { offer, dataset } = target else {
             return Err(Errors::crazy(format!(
                 "negotiation holds no policy for {target:?}"
             )));
         };
         let id =
             Urn::from_str(offer).map_err(|_| Errors::parse(format!("{offer} is not a URN")))?;
-        let document = Self::document(&self.catalog.get_offer(&id).await?);
+        let dataset = Urn::from_str(dataset).ok();
+        let published = self.catalog.get_offer(&id, dataset.as_ref()).await?;
+        let document = Self::document(&published);
         let key = CacheKey {
             kind: "offer",
             id: offer.clone(),

@@ -20,17 +20,18 @@
 
 use std::sync::Arc;
 
-use crate::SERVICE_NAME;
 use crate::protocols::dsp::setup::DspModule;
 use crate::setup::admin_module::NegotiationAdminModule;
 use crate::setup::context::AppContext;
 use crate::setup::ports::NegotiationPorts;
+use crate::SERVICE_NAME;
 use agreement_agent::setup::AgreementModule;
 use axum::Router;
 use common::config::services::ContractsConfig;
 use common::facades::agreement::AgreementFacadeTrait;
 use common::public_refs::PublicResolverTrait;
 use events::EventSinkTrait;
+use policy_api::services::group_store::PolicyGroupStoreTrait;
 use policy_api::setup::FrozenExtensions;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
@@ -43,6 +44,7 @@ use ymir_module_loader::service_module::ServiceModuleTrait;
 pub struct NegotiationAgentModule {
     modules: ModuleGroup,
     agreement_facade: Arc<dyn AgreementFacadeTrait>,
+    policy_groups: Arc<dyn PolicyGroupStoreTrait>,
     public_resolver: Arc<dyn PublicResolverTrait>,
 }
 
@@ -57,9 +59,11 @@ impl NegotiationAgentModule {
         extensions: &FrozenExtensions,
     ) -> Outcome<Self> {
         let agreements =
-            AgreementModule::compose(config, root, events.clone(), extensions.compiler.clone())?;
+            AgreementModule::compose(config, root, events.clone(), extensions.compiler.clone())
+                .await?;
         let ctx = AppContext::build(config, root, events, ports.clone(), agreements.context());
         let agreement_facade = agreements.facade();
+        let policy_groups = agreements.policy_groups();
         let public_resolver = agreements.public_resolver();
         let modules = ModuleGroup::new(SERVICE_NAME)
             .register(DspModule::new(ctx.clone(), extensions)?)
@@ -71,6 +75,7 @@ impl NegotiationAgentModule {
         Ok(Self {
             modules,
             agreement_facade,
+            policy_groups,
             public_resolver,
         })
     }
@@ -78,6 +83,11 @@ impl NegotiationAgentModule {
     /// The agreements' published contract, for agents that read it in-process.
     pub fn agreement_facade(&self) -> Arc<dyn AgreementFacadeTrait> {
         self.agreement_facade.clone()
+    }
+
+    /// Shared persisted compiled policy group store for in-process consumers.
+    pub fn policy_groups(&self) -> Arc<dyn PolicyGroupStoreTrait> {
+        self.policy_groups.clone()
     }
 
     /// The agreements' public references, for the process's `PublicRefsModule`.

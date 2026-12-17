@@ -38,6 +38,7 @@ import type {
 
 import type {
   BadRequestResponse,
+  CatalogGovernance,
   GovernancePolicy,
   NotFoundResponse,
   PutGovernancePolicyBody,
@@ -99,7 +100,8 @@ export const getGetGovernancePolicyUrl = (id: string,) => {
 }
 
 /**
- * Who may discover the resource and what hangs from it. Never published in DSP.
+ * Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+ * from it grant, and to whom. Never published in DSP.
  * @summary The governance policy of a resource
  */
 export const getGovernancePolicy = async (id: string, options?: Parameters<typeof customInstance>[1]): Promise<getGovernancePolicyResponse> => {
@@ -153,7 +155,8 @@ export type GetGovernancePolicyInfiniteQueryError = UnauthorizedResponse | NotFo
 
 
 /**
- * Who may discover the resource and what hangs from it. Never published in DSP.
+ * Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+ * from it grant, and to whom. Never published in DSP.
  * @summary The governance policy of a resource
  */
 export function useGetGovernancePolicyInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getGovernancePolicy>>>, TError = UnauthorizedResponse | NotFoundResponse>(
@@ -167,7 +170,8 @@ export function useGetGovernancePolicyInfinite<TData = InfiniteData<Awaited<Retu
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Who may discover the resource and what hangs from it. Never published in DSP.
+ * Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+ * from it grant, and to whom. Never published in DSP.
  * @summary The governance policy of a resource
  */
 export function useGetGovernancePolicyInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getGovernancePolicy>>>, TError = UnauthorizedResponse | NotFoundResponse>(
@@ -181,7 +185,8 @@ export function useGetGovernancePolicyInfinite<TData = InfiniteData<Awaited<Retu
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Who may discover the resource and what hangs from it. Never published in DSP.
+ * Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+ * from it grant, and to whom. Never published in DSP.
  * @summary The governance policy of a resource
  */
 export function useGetGovernancePolicyInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getGovernancePolicy>>>, TError = UnauthorizedResponse | NotFoundResponse>(
@@ -189,7 +194,8 @@ export function useGetGovernancePolicyInfinite<TData = InfiniteData<Awaited<Retu
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Who may discover the resource and what hangs from it. Never published in DSP.
+ * Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+ * from it grant, and to whom. Never published in DSP.
  * @summary The governance policy of a resource
  */
 export function useGetGovernancePolicyInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getGovernancePolicy>>>, TError = UnauthorizedResponse | NotFoundResponse>(
@@ -232,7 +238,8 @@ export type GetGovernancePolicyQueryError = UnauthorizedResponse | NotFoundRespo
 
 
 /**
- * Who may discover the resource and what hangs from it. Never published in DSP.
+ * Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+ * from it grant, and to whom. Never published in DSP.
  * @summary The governance policy of a resource
  */
 export function useGetGovernancePolicy<TData = Awaited<ReturnType<typeof getGovernancePolicy>>, TError = UnauthorizedResponse | NotFoundResponse>(
@@ -246,7 +253,8 @@ export function useGetGovernancePolicy<TData = Awaited<ReturnType<typeof getGove
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Who may discover the resource and what hangs from it. Never published in DSP.
+ * Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+ * from it grant, and to whom. Never published in DSP.
  * @summary The governance policy of a resource
  */
 export function useGetGovernancePolicy<TData = Awaited<ReturnType<typeof getGovernancePolicy>>, TError = UnauthorizedResponse | NotFoundResponse>(
@@ -260,7 +268,8 @@ export function useGetGovernancePolicy<TData = Awaited<ReturnType<typeof getGove
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Who may discover the resource and what hangs from it. Never published in DSP.
+ * Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+ * from it grant, and to whom. Never published in DSP.
  * @summary The governance policy of a resource
  */
 export function useGetGovernancePolicy<TData = Awaited<ReturnType<typeof getGovernancePolicy>>, TError = UnauthorizedResponse | NotFoundResponse>(
@@ -268,7 +277,8 @@ export function useGetGovernancePolicy<TData = Awaited<ReturnType<typeof getGove
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Who may discover the resource and what hangs from it. Never published in DSP.
+ * Which capabilities (`eunomia:discover`, `eunomia:negotiate`) the resource and what hangs
+ * from it grant, and to whom. Never published in DSP.
  * @summary The governance policy of a resource
  */
 export function useGetGovernancePolicy<TData = Awaited<ReturnType<typeof getGovernancePolicy>>, TError = UnauthorizedResponse | NotFoundResponse>(
@@ -326,9 +336,11 @@ export const getPutGovernancePolicyUrl = (id: string,) => {
 }
 
 /**
- * The body holds the ODRL rules (`permission`, `prohibition`); they are read as a `Set`
- * over the resource, with action `eunomia:discover`. A policy that does not compile is a
- * 400 whose reasons start with its `PolicyCode`.
+ * The body holds ODRL `permission` rules, each granting a capability: `eunomia:discover`
+ * (see the resource) or `eunomia:negotiate` (ask for an agreement over it, which includes
+ * discover). Governance only grants: a `prohibition` is refused with `POLICY_UNSUPPORTED`,
+ * a contract action such as `odrl:use` with `POLICY_WRONG_FAMILY`. A policy that does not
+ * compile is a 400 whose reasons start with its `PolicyCode`.
  * @summary Create or replace the governance policy of a resource
  */
 export const putGovernancePolicy = async (id: string,
@@ -396,9 +408,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PutGovernancePolicyMutationVariables = {id: string;data: PutGovernancePolicyBody}
 
     /**
- * The body holds the ODRL rules (`permission`, `prohibition`); they are read as a `Set`
- * over the resource, with action `eunomia:discover`. A policy that does not compile is a
- * 400 whose reasons start with its `PolicyCode`.
+ * The body holds ODRL `permission` rules, each granting a capability: `eunomia:discover`
+ * (see the resource) or `eunomia:negotiate` (ask for an agreement over it, which includes
+ * discover). Governance only grants: a `prohibition` is refused with `POLICY_UNSUPPORTED`,
+ * a contract action such as `odrl:use` with `POLICY_WRONG_FAMILY`. A policy that does not
+ * compile is a 400 whose reasons start with its `PolicyCode`.
  * @summary Create or replace the governance policy of a resource
  */
 export const usePutGovernancePolicy = <TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse,
@@ -506,3 +520,262 @@ export const useDeleteGovernancePolicy = <TError = UnauthorizedResponse | NotFou
       > => {
       return useMutation(getDeleteGovernancePolicyMutationOptions(options), queryClient);
     }
+    export type getGovernanceGrantsResponse200 = {
+  data: CatalogGovernance
+  status: 200
+}
+
+export type getGovernanceGrantsResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
+export type getGovernanceGrantsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getGovernanceGrantsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getGovernanceGrantsResponseSuccess = (getGovernanceGrantsResponse200) & {
+  headers: Headers;
+};
+export type getGovernanceGrantsResponseError = (getGovernanceGrantsResponse400 | getGovernanceGrantsResponse401 | getGovernanceGrantsResponse404) & {
+  headers: Headers;
+};
+
+export type getGovernanceGrantsResponse = (getGovernanceGrantsResponseSuccess | getGovernanceGrantsResponseError)
+
+export const getGetGovernanceGrantsUrl = (id: string,
+    peer: string,) => {
+
+
+
+
+  return `/v1/catalog-agent/governance/${id}/peers/${peer}`
+}
+
+/**
+ * Decided over the policies of the resource, its catalog and the main catalog: a
+ * capability is granted when every policy of that chain grants it. `reasons` say why a
+ * capability is missing.
+ * @summary The capabilities governance grants a participant over a resource
+ */
+export const getGovernanceGrants = async (id: string,
+    peer: string, options?: Parameters<typeof customInstance>[1]): Promise<getGovernanceGrantsResponse> => {
+
+  return customInstance<getGovernanceGrantsResponse>(getGetGovernanceGrantsUrl(id,peer),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGovernanceGrantsInfiniteQueryKey = (id: string,
+    peer: string,) => {
+    return [
+    'infinite', `/v1/catalog-agent/governance/${id}/peers/${peer}`
+    ] as const;
+    }
+
+export const getGetGovernanceGrantsQueryKey = (id: string,
+    peer: string,) => {
+    return [
+    `/v1/catalog-agent/governance/${id}/peers/${peer}`
+    ] as const;
+    }
+
+
+export const getGetGovernanceGrantsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getGovernanceGrants>>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(id: string,
+    peer: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGovernanceGrantsInfiniteQueryKey(id,peer);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGovernanceGrants>>> = ({ signal }) => getGovernanceGrants(id,peer, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && peer !== null && peer !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGovernanceGrantsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getGovernanceGrants>>>
+export type GetGovernanceGrantsInfiniteQueryError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse
+
+
+/**
+ * Decided over the policies of the resource, its catalog and the main catalog: a
+ * capability is granted when every policy of that chain grants it. `reasons` say why a
+ * capability is missing.
+ * @summary The capabilities governance grants a participant over a resource
+ */
+export function useGetGovernanceGrantsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getGovernanceGrants>>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    peer: string, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGovernanceGrants>>,
+          TError,
+          Awaited<ReturnType<typeof getGovernanceGrants>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Decided over the policies of the resource, its catalog and the main catalog: a
+ * capability is granted when every policy of that chain grants it. `reasons` say why a
+ * capability is missing.
+ * @summary The capabilities governance grants a participant over a resource
+ */
+export function useGetGovernanceGrantsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getGovernanceGrants>>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    peer: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGovernanceGrants>>,
+          TError,
+          Awaited<ReturnType<typeof getGovernanceGrants>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Decided over the policies of the resource, its catalog and the main catalog: a
+ * capability is granted when every policy of that chain grants it. `reasons` say why a
+ * capability is missing.
+ * @summary The capabilities governance grants a participant over a resource
+ */
+export function useGetGovernanceGrantsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getGovernanceGrants>>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    peer: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Decided over the policies of the resource, its catalog and the main catalog: a
+ * capability is granted when every policy of that chain grants it. `reasons` say why a
+ * capability is missing.
+ * @summary The capabilities governance grants a participant over a resource
+ */
+export function useGetGovernanceGrantsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getGovernanceGrants>>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    peer: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGovernanceGrantsInfiniteQueryOptions(id,peer,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetGovernanceGrantsQueryOptions = <TData = Awaited<ReturnType<typeof getGovernanceGrants>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(id: string,
+    peer: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGovernanceGrantsQueryKey(id,peer);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGovernanceGrants>>> = ({ signal }) => getGovernanceGrants(id,peer, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && peer !== null && peer !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGovernanceGrantsQueryResult = NonNullable<Awaited<ReturnType<typeof getGovernanceGrants>>>
+export type GetGovernanceGrantsQueryError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse
+
+
+/**
+ * Decided over the policies of the resource, its catalog and the main catalog: a
+ * capability is granted when every policy of that chain grants it. `reasons` say why a
+ * capability is missing.
+ * @summary The capabilities governance grants a participant over a resource
+ */
+export function useGetGovernanceGrants<TData = Awaited<ReturnType<typeof getGovernanceGrants>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    peer: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGovernanceGrants>>,
+          TError,
+          Awaited<ReturnType<typeof getGovernanceGrants>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Decided over the policies of the resource, its catalog and the main catalog: a
+ * capability is granted when every policy of that chain grants it. `reasons` say why a
+ * capability is missing.
+ * @summary The capabilities governance grants a participant over a resource
+ */
+export function useGetGovernanceGrants<TData = Awaited<ReturnType<typeof getGovernanceGrants>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    peer: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGovernanceGrants>>,
+          TError,
+          Awaited<ReturnType<typeof getGovernanceGrants>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Decided over the policies of the resource, its catalog and the main catalog: a
+ * capability is granted when every policy of that chain grants it. `reasons` say why a
+ * capability is missing.
+ * @summary The capabilities governance grants a participant over a resource
+ */
+export function useGetGovernanceGrants<TData = Awaited<ReturnType<typeof getGovernanceGrants>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    peer: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Decided over the policies of the resource, its catalog and the main catalog: a
+ * capability is granted when every policy of that chain grants it. `reasons` say why a
+ * capability is missing.
+ * @summary The capabilities governance grants a participant over a resource
+ */
+export function useGetGovernanceGrants<TData = Awaited<ReturnType<typeof getGovernanceGrants>>, TError = BadRequestResponse | UnauthorizedResponse | NotFoundResponse>(
+ id: string,
+    peer: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGovernanceGrants>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGovernanceGrantsQueryOptions(id,peer,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

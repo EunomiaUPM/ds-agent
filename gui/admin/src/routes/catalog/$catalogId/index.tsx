@@ -11,7 +11,8 @@ import { Badge } from "@eunomia/ui";
 import { Identifier } from "@eunomia/ui";
 import { ParticipantLabel } from "@eunomia/ui";
 import DatasetItem from "shared/src/components/ui/dataset-item";
-import { useGetCatalogById } from "shared/src/data/orval/catalogs/catalogs";
+import { ResourcePoliciesPanel } from "shared/src/components/catalog/ResourcePoliciesPanel";
+import { useGetCatalogById, useGetMainCatalogs } from "shared/src/data/orval/catalogs/catalogs";
 import { useGetDatasetsByCatalogId } from "shared/src/data/orval/datasets/datasets";
 import { useGetDataServicesByCatalogId } from "shared/src/data/orval/data-services/data-services";
 import { useMyself } from "shared/src/data/useMyself";
@@ -22,6 +23,7 @@ const CatalogPage = () => {
   const { catalogId } = Route.useParams();
   const myAgent = useMyself();
   const { data: catalogData } = useGetCatalogById(catalogId);
+  const { data: mainData } = useGetMainCatalogs();
   const { data: datasetsData } = useGetDatasetsByCatalogId(catalogId);
   const { data: dataservicesData } = useGetDataServicesByCatalogId(catalogId);
 
@@ -36,6 +38,10 @@ const CatalogPage = () => {
 
   if (!catalog) return null;
   const own = !catalog.participantId || catalog.participantId === myAgent?.participant_id;
+
+  // The main catalog keeps its policies in My catalog; this page shows it as a consumer sees it.
+  const main =
+    mainData?.status !== 200 || CatalogViews.catalog(mainData.data as CatalogDoc).id === catalogId;
 
   return (
     <PageLayout>
@@ -95,6 +101,14 @@ const CatalogPage = () => {
           ])}
         />
       </PageSection>
+
+      {own && !main && (
+        <div id="policies">
+          <PageSection title="Policies">
+            <ResourcePoliciesPanel kind="catalog" resourceId={catalogId} title={catalog.title} />
+          </PageSection>
+        </div>
+      )}
 
       <PageSection title={`Datasets · ${datasets.length}`}>
         {datasets.length > 0 ? (

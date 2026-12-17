@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use common::facades::catalog::{
-    CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogOffer,
+    CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogGovernance, CatalogOffer,
 };
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
@@ -141,30 +141,20 @@ impl CatalogFacadeTrait for CatalogLocalFacade {
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]
-    async fn get_offer(&self, offer_id: &Urn) -> Outcome<CatalogOffer> {
-        let found = self.ctx.offers().get(&UserInfo::system(), offer_id).await;
-        let offer = Self::not_found(found, offer_id, "Offer not found in the catalog")?;
-        if offer.entity_type == ResourceKind::Dataset.term() {
-            let dataset = self
-                .ctx
-                .resources()
-                .get(&UserInfo::system(), ResourceKind::Dataset, &offer.entity)
-                .await?;
-            if dataset.is_draft() {
-                return Err(Errors::missing_resource(
-                    offer_id.to_string(),
-                    "the offer's dataset is a draft",
-                ));
-            }
-        }
-        Ok(Self::offer(offer))
+    async fn get_offer<'a>(
+        &self,
+        offer_id: &Urn,
+        dataset: Option<&'a Urn>,
+    ) -> Outcome<CatalogOffer> {
+        self.ctx
+            .effective_offers()
+            .published(offer_id, dataset)
+            .await
+            .map(|effective| Self::offer(effective.offer))
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]
-    async fn is_visible(&self, resource: &Urn, peer: &str) -> Outcome<bool> {
-        self.ctx
-            .governance()
-            .visible(&UserInfo::system(), resource, peer)
-            .await
+    async fn governance(&self, resource: &Urn, peer: &str) -> Outcome<CatalogGovernance> {
+        self.ctx.governance().peer_grants(resource, peer).await
     }
 }

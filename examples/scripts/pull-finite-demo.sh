@@ -126,7 +126,7 @@ REQ_RESP=$(api_json POST "$CONSUMER_URL/dsp/current/transfers/rpc/setup-request"
     }')")
 CONSUMER_TP_ID=$(printf '%s' "$REQ_RESP" | jq -r '.transferAgentModel.id')
 PROVIDER_PID=$(printf '%s' "$REQ_RESP" | jq -r '.transferAgentModel.correlation.providerPid')
-PROVIDER_TP_ID=$(api_json GET "$PROVIDER_URL/api/v1/transfer-agent-ref/transfer-processes" \
+PROVIDER_TP_ID=$(api_json GET "$PROVIDER_URL/api/v1/transfer-agent/transfer-processes" \
     | jq -r --arg ppid "$PROVIDER_PID" '.items[] | select(.correlation.providerPid == $ppid) | .id')
 
 api_json POST "$PROVIDER_URL/dsp/current/transfers/rpc/setup-start" "$(jq -n \
@@ -146,8 +146,8 @@ FEATURE_COUNT=$(printf '%s' "$GEOJSON" | jq '.features | length')
 log_ok "Consumer pulled $FEATURE_COUNT GeoJSON stations via single-shot proxy"
 
 for _ in {1..40}; do
-    PROV_STATE=$(api_json GET "$PROVIDER_URL/api/v1/transfer-agent-ref/transfer-processes/$PROVIDER_TP_ID" | jq -r '.state')
-    CONS_STATE=$(api_json GET "$CONSUMER_URL/api/v1/transfer-agent-ref/transfer-processes/$CONSUMER_TP_ID" | jq -r '.state')
+    PROV_STATE=$(api_json GET "$PROVIDER_URL/api/v1/transfer-agent/transfer-processes/$PROVIDER_TP_ID" | jq -r '.state')
+    CONS_STATE=$(api_json GET "$CONSUMER_URL/api/v1/transfer-agent/transfer-processes/$CONSUMER_TP_ID" | jq -r '.state')
     if [[ "$PROV_STATE" == "COMPLETED" && "$CONS_STATE" == "COMPLETED" ]]; then
         break
     fi

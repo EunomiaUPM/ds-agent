@@ -1,31 +1,35 @@
 #!/bin/bash
+set -e
 
-# Navigate to the script's directory
 cd "$(dirname "$0")"
 
-# Define venv directory
 VENV_DIR="venv"
 
-# Check if venv exists
 if [ ! -d "$VENV_DIR" ]; then
     echo "Creating virtual environment..."
-    python3 -m venv $VENV_DIR
-else
-    echo "Virtual environment already exists."
+    python3 -m venv "$VENV_DIR"
 fi
 
-# Activate venv
-source $VENV_DIR/bin/activate
+source "$VENV_DIR/bin/activate"
 
-# Install requirements
 if [ -f "requirements.txt" ]; then
-    echo "Installing requirements..."
-    pip install -r requirements.txt
+    pip install -q -r requirements.txt
 else
     echo "requirements.txt not found!"
     exit 1
 fi
 
-# Start Jupyter Lab
+MOCK_PID=""
+cleanup() {
+    if [ -n "$MOCK_PID" ]; then
+        kill "$MOCK_PID" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT INT TERM
+
+echo "Starting mock HTTP backends (:8081 PULL, :8082 PUSH, :1112 sink)..."
+python3 mock_backend.py &
+MOCK_PID=$!
+
 echo "Starting Jupyter Lab..."
 jupyter lab

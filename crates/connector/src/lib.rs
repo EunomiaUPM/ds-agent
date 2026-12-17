@@ -41,6 +41,7 @@ pub use entities::connector_instance::{ConnectorInstanceDto, ConnectorInstantiat
 pub use entities::errors::ConnectorErrors;
 pub use entities::interaction::{
     InteractionConfig, PullLifecycle, PushLifecycle, TransferLifetime, MAX_INTERACTION_RETRIES,
+    MAX_POLICY_CACHE_TTL_SECS,
 };
 pub use entities::parameters::TemplateVecString;
 pub use entities::resource::{

@@ -32,14 +32,15 @@ pub struct CacheKey {
 }
 
 /// The entries and their order of use, oldest first.
-type Entries = (HashMap<CacheKey, Arc<CompiledPolicy>>, VecDeque<CacheKey>);
+type Entries<T> = (HashMap<CacheKey, Arc<T>>, VecDeque<CacheKey>);
 
-pub struct CompiledCache {
+/// Contracts by default; the catalog keeps its compiled governance in one of its own.
+pub struct CompiledCache<T = CompiledPolicy> {
     capacity: usize,
-    inner: Mutex<Entries>,
+    inner: Mutex<Entries<T>>,
 }
 
-impl CompiledCache {
+impl<T> CompiledCache<T> {
     pub fn new(capacity: usize) -> Self {
         Self {
             capacity: capacity.max(1),
@@ -47,14 +48,14 @@ impl CompiledCache {
         }
     }
 
-    pub fn get(&self, key: &CacheKey) -> Option<Arc<CompiledPolicy>> {
+    pub fn get(&self, key: &CacheKey) -> Option<Arc<T>> {
         let mut inner = self.inner.lock().unwrap_or_else(|p| p.into_inner());
         let found = inner.0.get(key).cloned()?;
         Self::touch(&mut inner.1, key);
         Some(found)
     }
 
-    pub fn insert(&self, key: CacheKey, policy: Arc<CompiledPolicy>) {
+    pub fn insert(&self, key: CacheKey, policy: Arc<T>) {
         let mut inner = self.inner.lock().unwrap_or_else(|p| p.into_inner());
         if inner.0.insert(key.clone(), policy).is_some() {
             Self::touch(&mut inner.1, &key);

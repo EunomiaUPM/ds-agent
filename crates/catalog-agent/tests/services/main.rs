@@ -24,9 +24,11 @@ mod support;
 
 mod catalog_facade;
 mod catalog_import;
+mod clauses;
 mod closure;
 mod dataset_offerings;
 mod doctor;
+mod effective_offers;
 mod governance;
 mod main_catalog;
 mod odrl_policies;
@@ -35,5 +37,6 @@ mod policy_templates;
 mod projection;
 mod public_refs;
 mod registry;
+mod resource_policies;
 mod resources;
 mod schemas;

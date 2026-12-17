@@ -15,6 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+//! Typed `transfer` configuration section loaded from `ApplicationConfig` or standalone YAML.
+
 use crate::extensions::ExtensionsConfig;
 use serde::{Deserialize, Serialize};
 use ymir_config::traits::ConnectionConfigTrait;
@@ -41,15 +43,13 @@ pub struct TransferConfig {
     proxy_accept_invalid_certs: bool,
     #[serde(default)]
     proxy_allow_private_egress: bool,
-    #[serde(default = "default_proxy_max_retries")]
+    #[serde(default = "TransferConfig::default_proxy_max_retries")]
     proxy_max_retries: u32,
+    #[serde(default = "TransferConfig::default_policy_cache_ttl_secs")]
+    policy_cache_ttl_secs: u64,
     /// gRPC services bringing policy left operands (block B9).
     #[serde(default)]
     extensions: ExtensionsConfig,
-}
-
-const fn default_proxy_max_retries() -> u32 {
-    3
 }
 
 impl TransferConfigTrait for TransferConfig {
@@ -77,8 +77,20 @@ impl TransferConfigTrait for TransferConfig {
     fn proxy_max_retries(&self) -> u32 {
         self.proxy_max_retries
     }
+    fn policy_cache_ttl_secs(&self) -> u64 {
+        self.policy_cache_ttl_secs
+    }
 }
 impl TransferConfig {
+    const fn default_proxy_max_retries() -> u32 {
+        3
+    }
+
+    const fn default_policy_cache_ttl_secs() -> u64 {
+        10
+    }
+
+    /// Declared gRPC policy operand extensions and external dataplanes.
     pub fn extensions(&self) -> &ExtensionsConfig {
         &self.extensions
     }

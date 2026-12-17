@@ -32,6 +32,12 @@ pub trait LeftOperandTrait: Send + Sync {
     /// The parts of the context it reads; without one of them the constraint is pending.
     fn needs(&self) -> &'static [ContextPart];
 
+    /// Whether it measures a set, such as the credentials held: `eq` then means "one of them is",
+    /// so two `eq` in a rule are no contradiction.
+    fn measures_set(&self) -> bool {
+        false
+    }
+
     /// An error makes the constraint unknown, which denies.
     async fn value(&self, cx: &EvalContext) -> Outcome<Value>;
 }

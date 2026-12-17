@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The governance API over mocked repositories: who sees a resource, for the other agents.
+//! The governance API over mocked repositories: what a participant is granted, for other agents.
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -32,9 +32,9 @@ use ymir_http::PathId;
 use crate::support::builders::{dataset, urn};
 use crate::support::context::TestContext;
 
-/// The participant comes in base64url, and the answer is whether it sees the resource.
+/// The participant comes in base64url, and the answer is the capabilities it holds.
 #[tokio::test]
-async fn visibility_is_asked_by_participant() {
+async fn capabilities_are_asked_by_participant() {
     let mut resources = MockResourceRepoTrait::new();
     resources
         .expect_get_by_id()
@@ -73,6 +73,7 @@ async fn visibility_is_asked_by_participant() {
             .await
             .unwrap();
         let answer: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(answer, json!({"visible": expected}), "{peer}");
+        let granted = answer["capabilities"] == json!(["discover"]);
+        assert_eq!(granted, expected, "{peer}: {answer}");
     }
 }

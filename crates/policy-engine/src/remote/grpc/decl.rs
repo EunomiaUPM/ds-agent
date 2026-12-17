@@ -87,8 +87,10 @@ impl GrpcLeftOperandDecl {
                 Ok(proto::ContextPart::Grant) => Ok(ContextPart::Grant),
                 Ok(proto::ContextPart::Offer) => Ok(ContextPart::Offer),
                 Ok(proto::ContextPart::Agreement) => Ok(ContextPart::Agreement),
-                Ok(proto::ContextPart::Request) => Ok(ContextPart::Request),
                 Ok(proto::ContextPart::Usage) => Ok(ContextPart::Usage),
+                Ok(proto::ContextPart::Credentials) => Ok(ContextPart::Credentials),
+                Ok(proto::ContextPart::Dataspace) => Ok(ContextPart::Dataspace),
+                Ok(proto::ContextPart::Claims) => Ok(ContextPart::Claims),
                 _ => Err(Errors::crazy(format!(
                     "grpc[{}] declares an unknown context part for {}",
                     self.name, self.info.key
@@ -101,6 +103,10 @@ impl GrpcLeftOperandDecl {
 
 impl DeclTrait<dyn LeftOperandTrait> for GrpcLeftOperandDecl {
     fn meta(&self) -> DeclMeta {
+        let needs: Vec<String> = self
+            .needs()
+            .map(|parts| parts.iter().map(|p| format!("{p:?}")).collect())
+            .unwrap_or_default();
         DeclMeta {
             key: self.info.key.clone(),
             crate_name: self.name,
@@ -109,8 +115,8 @@ impl DeclTrait<dyn LeftOperandTrait> for GrpcLeftOperandDecl {
             replaces: self.replaces,
             description: Box::leak(self.info.description.clone().into_boxed_str()),
             details: json!({
-                "kind": format!("{:?}", self.kind().ok()),
-                "needs": self.info.needs.len(),
+                "kind": self.kind().ok(),
+                "needs": needs,
                 "cache_ttl_ms": self.info.cache_ttl_ms,
             }),
         }

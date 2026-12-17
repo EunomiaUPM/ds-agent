@@ -118,12 +118,14 @@ impl DspContext {
             app.ports.agreements.clone(),
             extensions.compiler.clone(),
             extensions.compiled.clone(),
-        );
+        )
+        .with_groups(app.ports.policy_groups.clone(), app.ports.remote_agreements);
         let stage = PolicyStage::<TransferDspFlow>::new(
             extensions.pdp.clone(),
             Arc::new(store),
             &extensions.checkpoints,
-        )?;
+        )?
+        .knowing_credentials(extensions.credentials.clone());
         let mut runner = FlowRunner::from_checkpoints(
             Arc::new(TransferDspFlow::new(app.clone())),
             app.units.clone(),

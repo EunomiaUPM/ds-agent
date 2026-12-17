@@ -35,7 +35,7 @@ use crate::http::TransferHttpRouter;
 use crate::http::transfer_message_router::TransferMessageRouter;
 use crate::http::transfer_process_router::TransferProcessRouter;
 use crate::setup::context::AppContext;
-use crate::{LEGACY_SERVICE_ALIAS, SERVICE_NAME};
+use crate::SERVICE_NAME;
 use common::routes::transfer as routes;
 
 pub struct TransferAdminModule {
@@ -51,14 +51,6 @@ impl TransferAdminModule {
     fn base_path(&self) -> String {
         format!(
             "{}/{SERVICE_NAME}",
-            self.ctx.config.common().get_api_version()
-        )
-    }
-
-    /// Backwards-compatible mount prefix, e.g. `/api/v1/transfer-agent-ref`.
-    fn legacy_path(&self) -> String {
-        format!(
-            "{}/{LEGACY_SERVICE_ALIAS}",
             self.ctx.config.common().get_api_version()
         )
     }
@@ -83,10 +75,7 @@ impl ServiceModuleTrait for TransferAdminModule {
             message_router,
             self.ctx.oauth_validator.clone(),
         );
-        let combined = Router::new()
-            .nest(&self.base_path(), router.clone())
-            .nest(&self.legacy_path(), router);
-        Some((String::new(), combined))
+        Some((String::new(), Router::new().nest(&self.base_path(), router)))
     }
 
     fn grpc(&self, routes: &mut RoutesBuilder) {

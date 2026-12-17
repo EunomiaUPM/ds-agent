@@ -287,9 +287,13 @@ impl KafkaRelayWorker {
             return Ok(None);
         };
         let tp = &self.spec.transfer_process_id;
+        let ttl = Duration::from_secs(self.spec.delivery_policy.policy_cache_ttl_secs);
         let mut attempt: usize = 0;
         loop {
-            match gate.admit(DataAccessGate::PUSH_DELIVERY, tp, None).await {
+            match gate
+                .admit_with_ttl(DataAccessGate::PUSH_DELIVERY, tp, ttl)
+                .await
+            {
                 Admission::Admitted(reservation) => return Ok(reservation),
                 Admission::Exhausted { agreement_id } => {
                     gate.forget(tp);

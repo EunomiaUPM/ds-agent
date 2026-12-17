@@ -37,7 +37,7 @@ use crate::engine::dataplane_manager::dataplane_proxy::HTTP_LISTENER_PATH;
 use crate::http::dataplane_info::DataPlaneProcessesRouter;
 use crate::http::dataplane_transfer_logs::DataplaneTransferLogsRouter;
 use crate::http::transfer_events::TransferEventsRouter;
-use crate::proxy::{HttpDataProxy, UsageSnapshotWorker};
+use crate::proxy::HttpDataProxy;
 use crate::relay::KafkaRecoveryWorker;
 use crate::setup::context::AppContext;
 use crate::setup::ports::DataplanePorts;
@@ -172,9 +172,6 @@ impl ServiceModuleTrait for DataplaneModule {
             ))];
         if let Some(audit) = self.ctx.take_audit_worker() {
             workers.push(Box::new(audit));
-        }
-        if let Some(gate) = &self.ctx.gate {
-            workers.push(Box::new(UsageSnapshotWorker::new(gate.usage().clone())));
         }
         workers
     }

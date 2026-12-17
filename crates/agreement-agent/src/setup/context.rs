@@ -23,9 +23,11 @@ use common::db::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,
     SeaOrmUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait,
 };
-use common::facades::agreement::{AgreementNoticesTrait, notices::NoAgreementNotices};
+use common::facades::agreement::{notices::NoAgreementNotices, AgreementNoticesTrait};
 use events::EventSinkTrait;
-use policy_api::compiled::PolicyCompiler;
+use policy_api::services::compiler::PolicyCompilerTrait;
+use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_store::{InMemoryPolicyStoreFactory, PolicyStoreFactoryTrait, SeaOrmPolicyStoreFactory};
 use ymir_module_loader::root_context::RootContext;
 
 use crate::data::factory::DataFactory;
@@ -35,25 +37,32 @@ use crate::entities::agreement::AgreementValidity;
 /// The agreement agent's context; a negotiation transaction scopes it to join its unit of work.
 pub struct AppContext {
     pub repos: Arc<dyn DataFactory>,
+    pub policy_groups: Arc<dyn PolicyStoreFactoryTrait>,
+    pub group_store: Arc<dyn PolicyGroupStoreTrait>,
     pub events: Arc<dyn EventSinkTrait>,
     pub units: Arc<dyn UnitOfWorkFactoryTrait>,
     pub notices: Arc<dyn AgreementNoticesTrait>,
-    /// Reads the window of the agreement's policy; none leaves the default duration.
-    pub compiler: Option<Arc<PolicyCompiler>>,
+    /// Compiles the agreement policy on activation; none leaves the default duration.
+    pub compiler: Option<Arc<dyn PolicyCompilerTrait>>,
     pub validity: AgreementValidity,
 }
 
 impl AppContext {
-    /// SeaORM repos on the shared pool and transactional units of work.
+    /// SeaORM repos on the shared pool, optional L2 group store, and transactional units of work.
     pub fn build(
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         notices: Arc<dyn AgreementNoticesTrait>,
-        compiler: Arc<PolicyCompiler>,
+        compiler: Arc<dyn PolicyCompilerTrait>,
         validity: AgreementValidity,
+        group_store: Arc<dyn PolicyGroupStoreTrait>,
     ) -> Arc<Self> {
+        let policy_groups: Arc<dyn PolicyStoreFactoryTrait> =
+            Arc::new(SeaOrmPolicyStoreFactory::new(root.db.clone()));
         Arc::new(Self {
             repos: Arc::new(SeaOrmDataFactory::new(root.db.clone())),
+            policy_groups,
+            group_store,
             events,
             units: Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())),
             notices,
@@ -64,8 +73,12 @@ impl AppContext {
 
     /// Over the given repos, in autocommit, without notices or compiler: for tests.
     pub fn bare(repos: Arc<dyn DataFactory>, events: Arc<dyn EventSinkTrait>) -> Arc<Self> {
+        let policy_groups = Arc::new(InMemoryPolicyStoreFactory::new());
+        let group_store = policy_groups.group_store();
         Arc::new(Self {
             repos,
+            policy_groups,
+            group_store,
             events,
             units: Arc::new(AutocommitUnitOfWorkFactory),
             notices: Arc::new(NoAgreementNotices),
@@ -80,8 +93,12 @@ impl ScopedContextTrait for AppContext {
         let Some(exec) = uow.executor() else {
             return self.clone();
         };
+        let policy_groups = self.policy_groups.scoped(exec);
+        let group_store = policy_groups.group_store();
         Arc::new(Self {
             repos: self.repos.scoped(exec),
+            policy_groups,
+            group_store,
             events: self
                 .events
                 .within(uow)

@@ -83,6 +83,9 @@ const CATALOG_PATHS = [
   "/doctor",
   "/catalog-records",
   "/connector",
+  "/v1/catalog-agent/governance",
+  "/v1/catalog-agent/clauses",
+  "/v1/catalog-agent/resource-policies",
 ];
 
 export const CatalogResources = {

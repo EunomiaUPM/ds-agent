@@ -15,10 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Core left operands: the current instant, the time elapsed since the agreement, and who asks.
+//! Core left operands: evaluation clock, agreement window/activity, usage count, peer DID,
+//! verified credential types, and originating dataspace.
 
 use chrono::{DateTime, TimeDelta, Utc};
-use policy_api::entities::{Concept, EvalContext};
+use policy_api::entities::{Concept, EvalContext, Value};
 use policy_api::extensions::LeftOperandTrait;
 use policy_api::left_operand;
 use ymir_core::errors::{Errors, Outcome};
@@ -66,17 +67,19 @@ impl LeftOperandTrait for ParticipantOperand {
     }
 }
 
-/// A credential type the peer holds; auth enforces it at grant time and does not tell us yet
-/// which ones it verified (T2), so here it cannot be evaluated and the rule does not hold.
+/// The credential types auth verified for the peer, as a set: `eq` holds if one of them is.
 #[derive(Default)]
 pub struct CredentialTypeOperand;
 
-#[left_operand("eunomia:credentialType", needs = [Peer])]
+#[left_operand("eunomia:credentialType", kind = Concept, needs = [Credentials])]
 impl LeftOperandTrait for CredentialTypeOperand {
-    type Value = Concept;
+    async fn value(&self, cx: &EvalContext) -> Outcome<Value> {
+        let held = cx.credential_types()?.into_iter().map(Value::Concept);
+        Ok(Value::List(held.collect()))
+    }
 
-    async fn value(&self, _cx: &EvalContext) -> Outcome<Concept> {
-        Err(Errors::crazy("verified credentials are not known here yet"))
+    fn measures_set(&self) -> bool {
+        true
     }
 }
 
@@ -84,7 +87,7 @@ impl LeftOperandTrait for CredentialTypeOperand {
 #[derive(Default)]
 pub struct DataspaceOperand;
 
-#[left_operand("eunomia:dataspace", needs = [Peer])]
+#[left_operand("eunomia:dataspace", needs = [Dataspace])]
 impl LeftOperandTrait for DataspaceOperand {
     type Value = Concept;
 
@@ -94,5 +97,31 @@ impl LeftOperandTrait for DataspaceOperand {
             .clone()
             .map(Concept)
             .ok_or_else(|| Errors::crazy("the request does not say its data space"))
+    }
+}
+
+/// Uses of the agreement before this one.
+#[derive(Default)]
+pub struct CountOperand;
+
+#[left_operand("odrl:count", needs = [Usage])]
+impl LeftOperandTrait for CountOperand {
+    type Value = u64;
+
+    async fn value(&self, cx: &EvalContext) -> Outcome<u64> {
+        Ok(cx.usage()?.count)
+    }
+}
+
+/// Whether the agreement is still active and inside its window, by this replica's clock.
+#[derive(Default)]
+pub struct AgreementActiveOperand;
+
+#[left_operand("eunomia:agreementActive", needs = [Clock, Agreement])]
+impl LeftOperandTrait for AgreementActiveOperand {
+    type Value = bool;
+
+    async fn value(&self, cx: &EvalContext) -> Outcome<bool> {
+        Ok(cx.agreement()?.holds_at(cx.now()))
     }
 }

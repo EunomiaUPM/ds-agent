@@ -18,6 +18,7 @@ dependencies = [
  "common",
  "mockall",
  "policy-api",
+ "policy-store",
  "sea-orm",
  "sea-orm-migration",
  "serde",
@@ -680,6 +681,8 @@ dependencies = [
  "hex",
  "log",
  "mockall",
+ "odrl-ethics",
+ "odrl-ovc",
  "oxrdf",
  "policy-api",
  "policy-engine",
@@ -1320,6 +1323,7 @@ dependencies = [
  "mockall",
  "policy-api",
  "policy-engine",
+ "policy-store",
  "rdkafka",
  "redis",
  "regex",
@@ -3279,6 +3283,8 @@ dependencies = [
  "futures-util",
  "keystore",
  "negotiation_agent",
+ "odrl-ethics",
+ "odrl-ovc",
  "policy-api",
  "policy-engine",
  "rdkafka",
@@ -3343,6 +3349,8 @@ dependencies = [
  "http",
  "log",
  "mockall",
+ "odrl-ethics",
+ "odrl-ovc",
  "policy-api",
  "policy-engine",
  "prost",
@@ -3529,6 +3537,32 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.118",
+]
+
+[[package]]
+name = "odrl-ethics"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "common",
+ "policy-api",
+ "policy-engine",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "odrl-ovc"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "common",
+ "policy-api",
+ "policy-engine",
+ "serde_json",
+ "tokio",
+ "ymir-core",
 ]
 
 [[package]]
@@ -4037,6 +4071,7 @@ dependencies = [
  "serde_norway",
  "tokio",
  "tracing",
+ "urn",
  "ymir-core",
 ]
 
@@ -4055,6 +4090,29 @@ dependencies = [
  "tonic-prost",
  "tonic-prost-build",
  "tracing",
+ "ymir-core",
+]
+
+[[package]]
+name = "policy-store"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "common",
+ "mockall",
+ "policy-api",
+ "redis",
+ "sea-orm",
+ "sea-orm-migration",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "urn",
+ "uuid",
+ "ymir-boot",
  "ymir-core",
 ]
 
@@ -6877,8 +6935,11 @@ dependencies = [
  "hex",
  "http",
  "mockall",
+ "odrl-ethics",
+ "odrl-ovc",
  "policy-api",
  "policy-engine",
+ "policy-store",
  "prost",
  "prost-types",
  "sea-orm",

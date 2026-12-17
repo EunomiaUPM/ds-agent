@@ -47,6 +47,7 @@ import {
 } from "shared/src/data/orval/data-services/data-services";
 import { useMyself } from "shared/src/data/useMyself";
 import { CatalogSpecificationPanel } from "shared/src/components/catalog/CatalogSpecificationPanel";
+import { ResourcePoliciesPanel } from "shared/src/components/catalog/ResourcePoliciesPanel";
 import { PublicationBadge } from "shared/src/components/catalog/Publication";
 import {
   CatalogResourceEditor,
@@ -58,6 +59,9 @@ import {
 } from "shared/src/components/catalog/DeleteResourceDialog";
 
 const GRID_PAGE = 12;
+
+const TABS = ["datasets", "dataservices", "policies", "specification"] as const;
+type CatalogTab = (typeof TABS)[number];
 
 function positivePage(value: unknown) {
   const n = Number(value);
@@ -86,7 +90,7 @@ export const Route = createFileRoute("/my-catalog/")({
     ),
   component: RouteComponent,
   validateSearch: (q: Record<string, unknown>) => ({
-    tab: q.tab === "specification" || q.tab === "dataservices" ? q.tab : undefined,
+    tab: TABS.find((tab) => tab === q.tab),
     view: q.view === "table" ? ("table" as const) : undefined,
     q: typeof q.q === "string" ? q.q : undefined,
     gridPage: positivePage(q.gridPage),
@@ -104,8 +108,8 @@ const VIEW_MODES: { mode: ViewMode; icon: typeof LayoutGrid; title: string }[] =
 
 function RouteComponent() {
   const navigate = useNavigate();
-
   const search = Route.useSearch();
+  const activeTab: CatalogTab = search.tab ?? "datasets";
   const viewMode = search.view ?? "grid";
   const searchQuery = search.q ?? "";
   const gridPage = search.gridPage ?? 1;
@@ -418,8 +422,10 @@ function RouteComponent() {
       />
 
       <Tabs
-        value={search.tab ?? "datasets"}
-        onValueChange={(tab) => updateView({ tab: tab === "datasets" ? undefined : tab })}
+        value={activeTab}
+        onValueChange={(tab) =>
+          updateView({ tab: tab === "datasets" ? undefined : (tab as CatalogTab) })
+        }
       >
         <TabsList>
           <TabsTrigger value="datasets">
@@ -442,6 +448,7 @@ function RouteComponent() {
               "—"
             )}
           </TabsTrigger>
+          <TabsTrigger value="policies">Policies</TabsTrigger>
           <TabsTrigger value="specification">Published profiles</TabsTrigger>
         </TabsList>
 
@@ -589,6 +596,14 @@ function RouteComponent() {
               pageSize={10}
             />
           </QueryPanel>
+        </TabsContent>
+
+        <TabsContent value="policies" className="pt-3">
+          <ResourcePoliciesPanel
+            kind="catalog"
+            resourceId={catalog.id!}
+            title={catalog.title || "My catalog"}
+          />
         </TabsContent>
 
         <TabsContent value="specification" className="pt-3">

@@ -11,7 +11,7 @@
   "visibility": "Public",
   "content": {
     "leftOperand": "odrl:count",
-    "operator": "lt",
+    "operator": "lteq",
     "rightOperand": "$count"
   },
   "parameters": {

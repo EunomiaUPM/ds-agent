@@ -127,6 +127,17 @@ describe("PBAC & Dataplane GUI additions", () => {
       ],
     };
     assert.equal(extractDeclaredUsageLimit(odrlWithCount), 5);
+    assert.equal(
+      extractDeclaredUsageLimit({
+        permission: [
+          {
+            action: "use",
+            constraint: [{ leftOperand: "count", operator: "lt", rightOperand: 4 }],
+          },
+        ],
+      }),
+      3,
+    );
     const consumerHtml = renderToStaticMarkup(
       <CompiledPolicyGroupSection
         role="Consumer"

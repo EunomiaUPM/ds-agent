@@ -108,7 +108,7 @@ impl AgreementContext {
     }
 }
 
-/// The uses of the agreement so far, before this one.
+/// 1-based execution count of the agreement including the current access (`1` on the first use).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct UsageContext {
     pub count: u64,

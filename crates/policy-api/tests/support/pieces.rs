@@ -136,6 +136,16 @@ impl OperatorTrait for Lt {
 }
 
 #[derive(Default)]
+pub struct Lteq;
+
+#[operator("odrl:lteq", accepts = Ordered)]
+impl OperatorTrait for Lteq {
+    fn compare(&self, left: &Value, right: &Value) -> Truth {
+        Truth::from(left.compare(right).map(|o| o.is_le()))
+    }
+}
+
+#[derive(Default)]
 pub struct Gt;
 
 #[operator("odrl:gt", accepts = Ordered)]

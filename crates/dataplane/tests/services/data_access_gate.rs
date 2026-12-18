@@ -76,7 +76,7 @@ fn gate_until(
 ) {
     gate_with_window(
         vec![
-            OdrlConstraint::atomic("odrl:count", "odrl:lt", limit),
+            OdrlConstraint::atomic("odrl:count", "odrl:lteq", limit),
             OdrlConstraint::atomic("eunomia:agreementActive", "odrl:eq", true),
         ],
         None,
@@ -112,6 +112,37 @@ async fn the_use_past_the_limit_is_exhausted() {
             agreement_id: AGREEMENT_ID.into()
         }
     );
+}
+
+/// 1-based ODRL 2.2 semantics: `count lteq 4` serves 4 uses and `count lt 4` serves 3 uses.
+#[tokio::test]
+async fn count_is_one_based_for_lteq_and_lt() {
+    let (lteq_gate, lteq_store) = gate_over(vec![OdrlConstraint::atomic(
+        "odrl:count",
+        "odrl:lteq",
+        4_u64,
+    )]);
+    for _ in 0..4 {
+        let admitted = lteq_gate.admit(DataAccessGate::HTTP_PULL, &tp()).await;
+        assert!(matches!(admitted, Admission::Admitted(Some(_))));
+    }
+    assert_eq!(current_uses(&lteq_store).await, 4);
+    assert!(matches!(
+        lteq_gate.admit(DataAccessGate::HTTP_PULL, &tp()).await,
+        Admission::Exhausted { .. }
+    ));
+
+    let (lt_gate, lt_store) =
+        gate_over(vec![OdrlConstraint::atomic("odrl:count", "odrl:lt", 4_u64)]);
+    for _ in 0..3 {
+        let admitted = lt_gate.admit(DataAccessGate::HTTP_PULL, &tp()).await;
+        assert!(matches!(admitted, Admission::Admitted(Some(_))));
+    }
+    assert_eq!(current_uses(&lt_store).await, 3);
+    assert!(matches!(
+        lt_gate.admit(DataAccessGate::HTTP_PULL, &tp()).await,
+        Admission::Exhausted { .. }
+    ));
 }
 
 /// A use that was not served goes back to the agreement, reopening `FULFILLED -> ACTIVE` when needed.
@@ -195,7 +226,7 @@ async fn the_participant_is_the_assignee() {
 async fn a_count_with_an_alternative_is_no_hard_limit() {
     let until = |date: &str| {
         gate_over(vec![OdrlConstraint::Or(vec![
-            OdrlConstraint::atomic("odrl:count", "odrl:lt", 2),
+            OdrlConstraint::atomic("odrl:count", "odrl:lteq", 2),
             OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", date),
         ])])
     };

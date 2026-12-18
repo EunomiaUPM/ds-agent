@@ -100,7 +100,7 @@ impl LeftOperandTrait for DataspaceOperand {
     }
 }
 
-/// Uses of the agreement before this one.
+/// 1-based execution count of the agreement including the current access (`1` on the first use).
 #[derive(Default)]
 pub struct CountOperand;
 

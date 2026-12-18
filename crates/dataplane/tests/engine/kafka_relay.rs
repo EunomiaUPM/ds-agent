@@ -1591,7 +1591,7 @@ async fn relay_under(constraints: Vec<OdrlConstraint>) -> (DataplaneSignal, usiz
 #[tokio::test]
 async fn kafka_relay_counts_each_record_as_a_use() {
     let (signal, delivered, committed) =
-        relay_under(vec![OdrlConstraint::atomic("odrl:count", "odrl:lt", 2)]).await;
+        relay_under(vec![OdrlConstraint::atomic("odrl:count", "odrl:lteq", 2)]).await;
     assert_eq!(
         signal,
         DataplaneSignal::UsesExhausted {

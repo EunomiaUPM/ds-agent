@@ -111,8 +111,8 @@ impl DataAccessGate {
             let group_id = resolved.group.group_id.clone();
             let limit = resolved.group.usage_limit();
             match self.policies.reserve_use(&group_id, limit).await {
-                Ok(UseReservationOutcome::Reserved { previous_uses, .. }) => (
-                    Some(previous_uses),
+                Ok(UseReservationOutcome::Reserved { new_uses, .. }) => (
+                    Some(new_uses),
                     Some(UseReservation {
                         agreement_id: agreement_id.clone(),
                         group_id,

@@ -251,7 +251,7 @@ impl CompiledPolicy {
         self.per_access
     }
 
-    /// The most uses its permissions allow (`count lt 10` is 10); none if unbounded.
+    /// The most uses its permissions allow (`count lteq 10` is 10; `count lt 10` is 9); none if unbounded.
     pub fn usage_limit(&self) -> Option<u64> {
         self.usage_limit
     }
@@ -312,14 +312,11 @@ impl CompiledConstraint {
                 operator,
                 right_operand: Value::Number(n),
                 ..
-            } if left_operand == Vocab::COUNT && *n >= 0.0 => {
-                let n = n.floor() as u64;
-                match operator.as_str() {
-                    "odrl:lt" => Some(n),
-                    "odrl:lteq" | "odrl:eq" => Some(n + 1),
-                    _ => None,
-                }
-            }
+            } if left_operand == Vocab::COUNT && *n >= 0.0 => match operator.as_str() {
+                "odrl:lteq" | "odrl:eq" => Some(n.floor() as u64),
+                "odrl:lt" => Some((n.ceil() as u64).saturating_sub(1)),
+                _ => None,
+            },
             Self::Atomic { .. } => None,
             Self::And(items) => items.iter().filter_map(Self::count_limit).min(),
             Self::Or(items) | Self::Xone(items) => Self::all_limits(items.iter()),

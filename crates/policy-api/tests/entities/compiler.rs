@@ -151,15 +151,57 @@ fn codes_have_names() {
     assert_eq!(PolicyCodes::POLICY_DENIED.0, 2000);
 }
 
-/// A `count lt 10` permission is reserved against 10; without one nothing is counted.
+/// `count` is 1-based: `count lteq 10` allows 10 uses and `count lt 10` allows 9.
 #[test]
 fn usage_limit_comes_from_count_bounds() {
-    let counted = agreement().permit(
+    let lteq_ten = agreement().permit(
+        "odrl:use",
+        vec![OdrlConstraint::atomic("odrl:count", "odrl:lteq", 10)],
+    );
+    assert_eq!(
+        TestPieces::compiler()
+            .compile(&lteq_ten)
+            .unwrap()
+            .usage_limit(),
+        Some(10)
+    );
+
+    let lteq_four = agreement().permit(
+        "odrl:use",
+        vec![OdrlConstraint::atomic("odrl:count", "odrl:lteq", 4)],
+    );
+    assert_eq!(
+        TestPieces::compiler()
+            .compile(&lteq_four)
+            .unwrap()
+            .usage_limit(),
+        Some(4)
+    );
+
+    let lt_ten = agreement().permit(
         "odrl:use",
         vec![OdrlConstraint::atomic("odrl:count", "odrl:lt", 10)],
     );
-    let compiled = TestPieces::compiler().compile(&counted).unwrap();
-    assert_eq!(compiled.usage_limit(), Some(10));
+    assert_eq!(
+        TestPieces::compiler()
+            .compile(&lt_ten)
+            .unwrap()
+            .usage_limit(),
+        Some(9)
+    );
+
+    let lt_one = agreement().permit(
+        "odrl:use",
+        vec![OdrlConstraint::atomic("odrl:count", "odrl:lt", 1)],
+    );
+    assert_eq!(
+        TestPieces::compiler()
+            .compile(&lt_one)
+            .unwrap()
+            .usage_limit(),
+        Some(0)
+    );
+
     let bare = TestPieces::compiler()
         .compile(&agreement().permit("odrl:use", vec![]))
         .unwrap();
@@ -169,7 +211,7 @@ fn usage_limit_comes_from_count_bounds() {
 /// An alternative without a count leaves the uses unbounded, but they are still counted.
 #[test]
 fn usage_limit_is_none_when_an_alternative_does_not_count() {
-    let count = |n: u64| OdrlConstraint::atomic("odrl:count", "odrl:lt", n);
+    let count = |n: u64| OdrlConstraint::atomic("odrl:count", "odrl:lteq", n);
     let date = || OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2030-01-01");
     let compiled = |policy| TestPieces::compiler().compile(&policy).unwrap();
 

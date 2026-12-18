@@ -32,7 +32,7 @@ fn compiled_plan_round_trips_through_json_without_loss() {
         .permit(
             "odrl:use",
             vec![
-                OdrlConstraint::atomic("odrl:count", "odrl:lt", 5),
+                OdrlConstraint::atomic("odrl:count", "odrl:lteq", 5),
                 OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2028-06-01T00:00:00Z"),
                 OdrlConstraint::atomic("eunomia:sinceAgreement", "odrl:lt", "P30D"),
                 OdrlConstraint::atomic("eunomia:credentialType", "odrl:eq", "gx:LegalParticipant"),
@@ -102,7 +102,7 @@ fn policy_group_tracks_required_pips_and_initial_runtime_state() {
     let policy = OdrlPolicy::agreement("urn:agreement:2", "urn:dataset:1", "did:p", "did:c")
         .permit(
             "odrl:use",
-            vec![OdrlConstraint::atomic("odrl:count", "odrl:lt", 3)],
+            vec![OdrlConstraint::atomic("odrl:count", "odrl:lteq", 3)],
         );
     let plan = Arc::new(compiler.compile_contract(&policy).unwrap());
     let state = NewCompiledPolicyGroup::initial_runtime_state(std::slice::from_ref(&plan));

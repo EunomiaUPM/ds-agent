@@ -61,7 +61,7 @@ async fn the_pull_past_the_agreed_uses_is_gone_and_fulfils_the_agreement() {
         &ds,
         json!({
             "action": "use",
-            "constraint": [{"leftOperand": "count", "operator": "lt", "rightOperand": 2}]
+            "constraint": [{"leftOperand": "count", "operator": "lteq", "rightOperand": 2}]
         }),
     )
     .await;

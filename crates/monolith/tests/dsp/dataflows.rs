@@ -156,7 +156,7 @@ async fn another_control_plane_transfers_with_our_data_plane() {
         "assignee": CONSUMER_DID,
         "permission": [{
             "action": "use",
-            "constraint": [{"leftOperand": "count", "operator": "lt", "rightOperand": 2}]
+            "constraint": [{"leftOperand": "count", "operator": "lteq", "rightOperand": 2}]
         }]
     });
     let flow = format!("flow-{}", Uuid::new_v4());

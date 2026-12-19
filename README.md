@@ -126,6 +126,7 @@ Each box is a crate of this workspace:
 | Platform | [`keystore`](crates/keystore), plus external OIDC validation (`ymir-oauth` / Keycloak) and event bus (`ymir-events`) from [`ymir`](https://github.com/EunomiaUPM/ymir) |
 | Gateway and console | [`bff`](crates/bff), [`gui/`](gui) |
 | Foundation | [`common`](crates/common): boot, composition, config, auth, anti-SSRF, RDF and DSP building blocks |
+| Extensions | [`extensions/`](extensions): pluggable compile-time packages (`policy/`, `control-plane/`, `dataplane/`) linked via `ext_*` features |
 | Certified distribution | [`monolith`](crates/monolith): every agent composed in one process (`quay.io/eunomia_upm/ds-agent`) |
 
 Every crate has its own README with its structure, API and tests.
@@ -235,7 +236,8 @@ and manual `curl` commands.
 ## Repository layout
 
 ```text
-crates/         Rust workspace (10 crates)
+crates/         Core Rust crates (agents, PBAC engine, data plane, contract SDKs)
+extensions/     Pluggable compile-time extension packages (policy, control-plane, dataplane)
 gui/            Admin console (React)
 examples/       Reproducible end-to-end HTTP pull & push demonstrations (docker compose)
 deployment/     Dockerfile and docker compose stacks (mini, dev, prod, observability)

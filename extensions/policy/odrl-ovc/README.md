@@ -4,7 +4,8 @@ Extension package implementing the Gaia-X ODRL Verifiable Credentials profile (`
 `https://w3id.org/gaia-x/ovc/1/`).
 
 Linked by default through the `ext_odrl_ovc` Cargo feature in `monolith`, `catalog-agent`,
-`negotiation-agent`, and `transfer-agent`. Depends only on `policy-api`.
+`negotiation-agent`, and `transfer-agent` (see [`../../README.md`](../../README.md) for custom
+builds). Depends only on `policy-api`.
 
 ## Structure
 

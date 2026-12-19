@@ -18,6 +18,49 @@ tasks:
     cmds:
       - bash ./scripts/tools/add_license.sh .
 
+  build:monolith:
+    desc: "Build monolith binary locally (EXTENSIONS=default|none|ext_a,ext_b PROFILE=release|dev)"
+    vars:
+      EXTENSIONS: '{{.EXTENSIONS | default "default"}}'
+      PROFILE: '{{.PROFILE | default "release"}}'
+    cmds:
+      - |
+        set -e
+        case "{{.EXTENSIONS}}" in
+          default) feature_args="" ;;
+          none|"") feature_args="--no-default-features" ;;
+          *)       feature_args="--no-default-features --features {{.EXTENSIONS}}" ;;
+        esac
+        profile_arg=""
+        if [ "{{.PROFILE}}" = "release" ]; then profile_arg="--release"; fi
+        cargo build -p monolith $profile_arg $feature_args
+
+  extensions:list:
+    desc: List workspace extension packages under extensions/ and monolith ext_* features
+    silent: true
+    cmds:
+      - |
+        echo "Extension packages under extensions/:"
+        for manifest in $(find extensions -name Cargo.toml | sort); do
+          pkg=$(awk -F'"' '/^name = / {print $2; exit}' "$manifest")
+          ver=$(awk -F'"' '/^version = / {print $2; exit}' "$manifest")
+          printf "  - %-20s v%-8s (%s)\n" "$pkg" "$ver" "$(dirname "$manifest")"
+        done
+        echo ""
+        echo "Features in crates/monolith/Cargo.toml:"
+        awk '/^\[features\]/{flag=1; next} /^\[/{flag=0} flag && /^(default|ext_)/ {print "  " $0}' crates/monolith/Cargo.toml
+
+  extensions:test:
+    desc: Run unit and service tests for all extension packages under extensions/
+    cmds:
+      - |
+        pkgs=""
+        for manifest in $(find extensions -name Cargo.toml | sort); do
+          pkg=$(awk -F'"' '/^name = / {print $2; exit}' "$manifest")
+          pkgs="$pkgs -p $pkg"
+        done
+        cargo test $pkgs
+
   openapi:
     desc: Build the JSON specs and merged_openapi from static/specs/openapi/*/*.yaml
     cmds:

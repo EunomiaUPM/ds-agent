@@ -18,8 +18,9 @@ members = [
     "crates/policy-api",
     "crates/policy-engine",
     "crates/policy-store",
-    "crates/extensions/odrl-ovc",
-    "crates/extensions/odrl-ethics",
+    # Extensions
+    "extensions/policy/odrl-ovc",
+    "extensions/policy/odrl-ethics",
 ]
 exclude = [
     "static",

@@ -9,14 +9,14 @@ name = "odrl_ovc"
 path = "src/lib.rs"
 
 [dependencies]
-policy-api = { version = "0.4.0", path = "../../policy-api" }
+policy-api = { version = "0.4.0", path = "../../../crates/policy-api" }
 async-trait = { workspace = true }
 serde_json = { workspace = true }
 ymir-core = { workspace = true }
 
 [dev-dependencies]
-common = { version = "0.4.0", path = "../../common", default-features = false }
-policy-engine = { version = "0.4.0", path = "../../policy-engine" }
+common = { version = "0.4.0", path = "../../../crates/common", default-features = false }
+policy-engine = { version = "0.4.0", path = "../../../crates/policy-engine" }
 chrono = { workspace = true }
 tokio = { workspace = true }
 

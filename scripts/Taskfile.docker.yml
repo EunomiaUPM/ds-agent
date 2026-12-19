@@ -5,17 +5,19 @@
 version: '3'
 
 vars:
-  REGISTRY: '{{.REGISTRY | default "quay.io/eunomia_upm"}}'
-  IMAGE:    '{{.IMAGE    | default "ds-agent"}}'
-  VERSION:  '{{.VERSION  | default "0.4.0"}}'
+  REGISTRY:   '{{.REGISTRY   | default "quay.io/eunomia_upm"}}'
+  IMAGE:      '{{.IMAGE      | default "ds-agent"}}'
+  VERSION:    '{{.VERSION    | default "0.4.0"}}'
+  EXTENSIONS: '{{.EXTENSIONS | default "default"}}'
   DOCKERFILE: deployment/Dockerfile
   CONTEXT: .
 
 tasks:
   build:core:
-    desc: "Build certified Eunomia DS-Agent monolith image"
+    desc: "Build certified Eunomia DS-Agent monolith image (pass EXTENSIONS=... to customize extensions)"
     cmds:
       - docker build --progress plain
+          --build-arg EXTENSIONS={{.EXTENSIONS}}
           -t {{.REGISTRY}}/{{.IMAGE}}:{{.VERSION}}
           -f {{.DOCKERFILE}} {{.CONTEXT}}
 

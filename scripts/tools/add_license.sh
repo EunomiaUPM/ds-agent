@@ -9,19 +9,24 @@
 #   - Idempotent: running it twice changes nothing.
 #
 # Usage:
-#   scripts/tools/add_license.sh [dir]      # rewrite in place (default: crates)
-#   scripts/tools/add_license.sh [dir] --check    # report only, exit 1 if any drift
+#   scripts/tools/add_license.sh [dir...]      # rewrite in place (default: crates extensions)
+#   scripts/tools/add_license.sh [dir...] --check    # report only, exit 1 if any drift
 
 set -euo pipefail
 
-ROOT="crates"
+ROOTS=()
 CHECK=0
 for arg in "$@"; do
     case "$arg" in
         --check) CHECK=1 ;;
-        *) ROOT="$arg" ;;
+        *) ROOTS+=("$arg") ;;
     esac
 done
+if [ "${#ROOTS[@]}" -eq 0 ]; then
+    for candidate in crates extensions; do
+        [ -d "$candidate" ] && ROOTS+=("$candidate")
+    done
+fi
 
 read -r -d '' BANNER <<'EOF' || true
 /*
@@ -71,7 +76,7 @@ while IFS= read -r -d '' file; do
         changed=$((changed + 1))
         echo "  ~ $file"
     fi
-done < <(find "$ROOT" \( -name "*.rs" -o -name "*.proto" \) -not -path "*/target/*" -print0)
+done < <(find "${ROOTS[@]}" \( -name "*.rs" -o -name "*.proto" \) -not -path "*/target/*" -print0)
 
 echo ""
 if [ "$CHECK" -eq 1 ]; then

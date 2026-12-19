@@ -41,17 +41,30 @@ RUN apt-get update && \
 # Copy Rust workspace manifests
 COPY Cargo.toml Cargo.lock ./
 
-# Copy all crates
+# Copy core crates and pluggable extensions
 COPY crates/ ./crates/
+COPY extensions/ ./extensions/
 
 # Inject frontend build into the bff crate's static dir (rust-embed picks it up at compile time)
 COPY --from=frontend-builder /app/gui/admin/dist ./crates/bff/src/static/admin/dist/
+
+# Extensions linked into monolith:
+#   "default"               -> default [features] in crates/monolith/Cargo.toml
+#   "none"                  -> core only (--no-default-features)
+#   "ext_odrl_ovc"          -> only the listed ext_* features
+#   "default,ext_my_custom" -> default extensions plus extra optional ones
+ARG EXTENSIONS=default
 
 # Build the monolith binary (with layer caches for registry and target)
 RUN --mount=type=cache,target=/app/target/ \
     --mount=type=cache,target=/usr/local/cargo/registry/ \
     set -e; \
-    cargo build --locked --release -p monolith; \
+    case "${EXTENSIONS}" in \
+        default) feature_args="" ;; \
+        none|"") feature_args="--no-default-features" ;; \
+        *)       feature_args="--no-default-features --features ${EXTENSIONS}" ;; \
+    esac; \
+    cargo build --locked --release -p monolith ${feature_args}; \
     cp ./target/release/monolith /bin/monolith
 
 # =========================

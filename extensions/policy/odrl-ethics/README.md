@@ -4,7 +4,8 @@ Extension package providing the W3C Dataspace Dialectical Ethics profile (`eth:`
 contractual commitments.
 
 Linked by default through the `ext_odrl_ethics` Cargo feature in `monolith`, `catalog-agent`,
-`negotiation-agent`, and `transfer-agent`. Depends only on `policy-api`.
+`negotiation-agent`, and `transfer-agent` (see [`../../README.md`](../../README.md) for custom
+builds). Depends only on `policy-api`.
 
 ## Structure
 

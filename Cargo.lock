@@ -712,6 +712,8 @@ dependencies = [
  "urn",
  "uuid",
  "ymir-boot",
+ "ymir-cache",
+ "ymir-client",
  "ymir-core",
  "ymir-data",
  "ymir-events",
@@ -719,6 +721,7 @@ dependencies = [
  "ymir-http",
  "ymir-module-loader",
  "ymir-oauth",
+ "ymir-vault",
  "ymir-vc",
 ]
 
@@ -925,6 +928,7 @@ dependencies = [
  "ymir-client",
  "ymir-core",
  "ymir-data",
+ "ymir-events",
  "ymir-gnap",
  "ymir-http",
  "ymir-issuer",
@@ -3340,6 +3344,8 @@ dependencies = [
  "urn",
  "uuid",
  "ymir-boot",
+ "ymir-cache",
+ "ymir-client",
  "ymir-core",
  "ymir-data",
  "ymir-events",
@@ -3347,6 +3353,7 @@ dependencies = [
  "ymir-http",
  "ymir-module-loader",
  "ymir-oauth",
+ "ymir-vault",
 ]
 
 [[package]]
@@ -6916,13 +6923,17 @@ dependencies = [
  "urn",
  "uuid",
  "ymir-boot",
+ "ymir-cache",
+ "ymir-client",
  "ymir-core",
  "ymir-data",
  "ymir-events",
  "ymir-gnap",
  "ymir-http",
+ "ymir-keystore",
  "ymir-module-loader",
  "ymir-oauth",
+ "ymir-vault",
 ]
 
 [[package]]

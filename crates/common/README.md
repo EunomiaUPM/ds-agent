@@ -25,7 +25,7 @@ cargo doc -p common --no-deps --open
 | Agents and DSP | `facades` | `auth`: what the auth agent gives (participants, peer tokens, dataset registry) and `AuthPorts`; the catalog and agreement contracts; with their HTTP adapters |
 | | `well_known` | `/.well-known/dspace-version`, the RPC that reads it from a peer, and `WellKnownModule` |
 | | `routes` | Paths of every agent's API |
-| | `dsp_common` | DSP 2025-1 pieces shared by the agents: context, data address, ODRL, actors, namespace normalizer, rules |
+| | `dsp_common` | DSP 2025-1 pieces shared by the agents: context, data address, ODRL, actors, namespace normalizer, rules, and `ProtocolMessagePayload` (the event of a DSP message, emitted by negotiation and transfer; `ymir-events` without Kafka) |
 | | `tck` | The connector's own side of each DSP TCK scenario |
 | Linked data | `rdf` | JSON-LD expansion, RDFC-1.0 canonicalization and typed extraction (`FromRdf`) |
 | | `eunomia` | JSON-LD context of the agents' own RPC messages |

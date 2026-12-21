@@ -26,6 +26,7 @@ bytes = { workspace = true }
 serde_urlencoded = { workspace = true }
 serde_norway = { workspace = true }
 redis = { workspace = true }
+events = { workspace = true }
 ymir-client = { workspace = true }
 ymir-core = { workspace = true }
 ymir-gnap = { workspace = true }

@@ -167,8 +167,11 @@ pub mod role;
 pub mod rules;
 pub mod well_known_types;
 
+mod protocol_message;
+
 pub use actor::DspActor;
 pub use error_body::DspErrorBody;
+pub use protocol_message::{MessageDirection, ProtocolMessagePayload};
 pub use role::RoleConfig;
 pub use rules::DspRules;
 

@@ -52,7 +52,11 @@ export interface FlowControlSummary {
 export interface ParsedEventData {
   method?: string;
   status?: number;
+  code?: string;
+  category?: string;
   reason?: string;
+  detail?: string;
+  retryable?: boolean;
   target?: string;
   originPath?: string;
   role?: string;
@@ -331,13 +335,33 @@ export function parseTransferEventData(raw: unknown): ParsedEventData {
   }
 
   const method = takeStr("method");
-  const reason = takeStr("reason");
+  const rawCode = takeStr("code");
+  const category = takeStr("category");
+  const rawReason = takeStr("reason");
+  const detail = takeStr("detail");
   const target = takeStr("target");
   const originPath = takeStr("origin_path");
   const role = takeStr("role");
   const mode = takeStr("mode");
   const ingress = takeStr("ingress");
   const egress = takeStr("egress");
+  // Consume `origin` when redundant with `role` so pills stay compact, unless non-empty custom origin.
+  const origin = takeStr("origin");
+  if (origin && !role) {
+    consumed.delete("origin");
+  }
+
+  let retryable: boolean | undefined;
+  if (typeof rec.retryable === "boolean") {
+    retryable = rec.retryable;
+    consumed.add("retryable");
+  } else if (rec.retryable === null) {
+    consumed.add("retryable");
+  }
+
+  const parsedReason = rawReason ? parseReason(rawReason) : undefined;
+  const code = rawCode ?? parsedReason?.code;
+  const reason = parsedReason ? parsedReason.message : rawReason;
 
   let kafka: ParsedEventData["kafka"];
   if ("topic" in rec || "partition" in rec || "offset" in rec) {
@@ -352,5 +376,21 @@ export function parseTransferEventData(raw: unknown): ParsedEventData {
   }
 
   const rest = Object.entries(rec).filter(([k, v]) => !consumed.has(k) && v !== null);
-  return { method, status, reason, target, originPath, role, mode, ingress, egress, kafka, rest };
+  return {
+    method,
+    status,
+    code,
+    category,
+    reason,
+    detail,
+    retryable,
+    target,
+    originPath,
+    role,
+    mode,
+    ingress,
+    egress,
+    kafka,
+    rest,
+  };
 }

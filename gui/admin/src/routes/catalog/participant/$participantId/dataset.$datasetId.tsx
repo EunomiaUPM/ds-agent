@@ -29,7 +29,6 @@ import { useGetAllParticipants } from "shared/data/orval/participants/participan
 import DistributionItem from "shared/components/ui/distribution-item";
 import { Avatar } from "@eunomia/ui";
 import { grantedDatasets, usePeerConnections } from "shared/src/data/peerConnection";
-import { useFederatedCatalog } from "shared/src/data/useFederatedCatalog";
 
 function RouteComponent() {
   const { participantId, datasetId } = Route.useParams();
@@ -49,23 +48,11 @@ function RouteComponent() {
     return DspViews.datasets(response).find((d) => d["@id"] === datasetId) as DspNode | undefined;
   }, [data, byId, datasetId]);
 
-  const federated = useFederatedCatalog();
-  const participant =
-    federated.state === "ok"
-      ? federated.agents.find((p) => p.participant_id === participantId)
-      : undefined;
-  // Without access, the dataset as the Federated Catalog last crawled it.
-  const cachedDataset = DspViews.datasets(participant?.cached_catalog).find(
-    (d) => d["@id"] === datasetId,
-  ) as DspNode | undefined;
-
   const otherParticipant = Array.isArray(participants?.data)
     ? participants.data.find((p) => p.participant_type === "Agent")
     : undefined;
   const otherParticipantSlug =
-    participant?.participant_nick ||
-    otherParticipant?.participant_nick?.toString() ||
-    "Unknown Participant";
+    otherParticipant?.participant_nick?.toString() || "Unknown Participant";
 
   // Only with a grant of this user that covers it; reading never asks for more access.
   const readDataset = datasetRequest.mutate;
@@ -75,10 +62,7 @@ function RouteComponent() {
     else if (connection === "catalog") readCatalog({ data: CatalogRpc.catalog(participantId) });
   }, [participantId, datasetId, byId, connection, readDataset, readCatalog]);
 
-  const live = byId || connection === "catalog";
-  const fromCache = !connections.isLoading && !live && !!cachedDataset;
-
-  if (!connections.isLoading && !live && !cachedDataset && federated.state !== "loading") {
+  if (!connections.isLoading && !byId && connection !== "catalog") {
     return (
       <PageLayout>
         <PageHeader title="Participant Dataset" />
@@ -97,7 +81,7 @@ function RouteComponent() {
     );
   }
 
-  if (connections.isLoading || (live && isPending) || (!live && federated.state === "loading")) {
+  if (connections.isLoading || isPending) {
     return (
       <PageLayout>
         <PageHeader title="Participant Dataset" badge={<Skeleton className="h-8 w-48" />} />
@@ -106,7 +90,7 @@ function RouteComponent() {
     );
   }
 
-  if (live && error) {
+  if (error) {
     return (
       <div className="flex items-center justify-center h-full text-red-500">
         Error loading dataset: {error.message}
@@ -114,35 +98,21 @@ function RouteComponent() {
     );
   }
 
-  const dataset = fromCache ? cachedDataset : data?.status === 200 ? data.data : undefined;
-  const shown = fromCache ? cachedDataset : currentDataset;
+  const dataset = data?.status === 200 ? data.data : undefined;
 
   if (!dataset) return null;
 
   return (
     <PageLayout>
-      {fromCache && (
-        <p className="text-sm text-muted-foreground">
-          As the Federated Catalog last crawled it.{" "}
-          <Link
-            to="/catalog/participant/$participantId"
-            params={{ participantId }}
-            className="underline"
-          >
-            Request access
-          </Link>{" "}
-          to read it live and negotiate its offers.
-        </p>
-      )}
       <div className="grid grid-cols-3 gap-12 max-h-[85vh]">
         <div className="rounded-md border border-background-200/60 bg-surface-2 p-4 ">
-          <Heading level="h2">{dspTitle(shown)} Dataset</Heading>
-          <p className="text-sm mb-2"> {`Dataset with data about ${dspTitle(shown)}`} </p>
+          <Heading level="h2">{dspTitle(currentDataset)} Dataset</Heading>
+          <p className="text-sm mb-2"> {`Dataset with data about ${dspTitle(currentDataset)}`} </p>
           <InfoList
             items={[
               {
                 label: "Issued",
-                value: { type: "custom", content: <FormatDate date={dspIssued(shown)} /> },
+                value: { type: "custom", content: <FormatDate date={dspIssued(currentDataset)} /> },
               },
 
               {
@@ -195,16 +165,15 @@ function RouteComponent() {
             Policies
           </Heading>
           <div className="grid grid-cols-2 gap-3">
-            {shown?.hasPolicy &&
-              shown.hasPolicy.map((policy: DspNode) => (
+            {currentDataset?.hasPolicy &&
+              currentDataset.hasPolicy.map((policy: DspNode) => (
                 <PolicyWrapperShow
                   key={policy["@id"]}
                   policy={policy as OdrlOffer}
-                  datasetId={shown["@id"]!}
+                  datasetId={currentDataset["@id"]!}
                   catalogId={undefined}
-                  datasetName={dspTitle(shown)}
-                  // Negotiating needs access: the provider refuses a peer without a grant.
-                  showRequestAccess={!fromCache}
+                  datasetName={dspTitle(currentDataset)}
+                  showRequestAccess={true}
                   participant={participantId}
                 />
               ))}
@@ -214,8 +183,8 @@ function RouteComponent() {
             Distributions
           </Heading>
           <div className="grid grid-cols-2 gap-3">
-            {shown?.distribution &&
-              shown?.distribution.map((d: DspNode) => (
+            {currentDataset?.distribution &&
+              currentDataset?.distribution.map((d: DspNode) => (
                 <DistributionItem
                   key={d["@id"]}
                   title={dspTitle(d) || "Distribution title"}

@@ -72,7 +72,7 @@ function RouteComponent() {
   return (
     <PageLayout>
       <PageHeader
-        title="Participants"
+        title="Granted Participants"
         badge={
           participants?.status === 200 && participants.data.total != null ? (
             <CountBadge n={participants.data.total} showZero />

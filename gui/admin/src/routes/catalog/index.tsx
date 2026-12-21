@@ -10,9 +10,8 @@ import { PageLayout } from "@eunomia/ui";
 import { useFederatedCatalog } from "shared/src/data/useFederatedCatalog";
 import { usePeerConnections } from "shared/src/data/peerConnection";
 import { useGetMyself } from "shared/src/data/orval/participants/participants";
-import { DspViews, dspIssued, dspTitle } from "shared/src/data/catalog";
 
-const TITLE = "Catalog Browser";
+const TITLE = "Dataspace Catalog";
 const DESCRIPTION =
   "Public catalogs of the dataspace and the catalogs of the participants you have access to.";
 
@@ -130,12 +129,12 @@ const RouteComponent = () => {
         </div>
       </PageLayout>
     );
-  const { agents, source } = federated;
-
-  const isOwn = (participantId: string) => participantId === myAgent?.participant_id;
+  const { source } = federated;
+  // Peers only: this connector's own catalog is under "My published catalog".
+  const agents = federated.agents.filter((p) => p.participant_id !== myAgent.participant_id);
   const visibleAgents = agents.filter((p) => {
     const term = query.trim().toLowerCase();
-    const status = isOwn(p.participant_id) ? "catalog" : connections.statusOf(p.participant_id);
+    const status = connections.statusOf(p.participant_id);
     return (
       (access === "all" || access === status) &&
       [p.participant_nick, p.participant_id, p.base_url].some((v) =>
@@ -149,16 +148,14 @@ const RouteComponent = () => {
   );
   const firstPeer = onboardedWithKnownProvider
     ? undefined
-    : visibleAgents.find(
-        (p) => !isOwn(p.participant_id) && connections.statusOf(p.participant_id) === "none",
-      );
+    : visibleAgents.find((p) => connections.statusOf(p.participant_id) === "none");
 
   return (
     <PageLayout>
       {header}
       <p className="text-xs text-muted-foreground">
         {source === "federated-catalog"
-          ? "Catalogs as the Federated Catalog last crawled them. Request access to browse a participant's live catalog and negotiate."
+          ? "Participants whose catalogs the Federated Catalog crawled. Request access to browse a catalog and negotiate its offers."
           : "Participants as the authority lists them."}
       </p>
       {federated.stale && <p role="alert">Refresh failed. Showing the previous catalog.</p>}
@@ -221,18 +218,12 @@ const RouteComponent = () => {
                 className={`rounded-xl ${highlighted ? "ring-2 ring-secondary-400 " : ""}`}
               >
                 <CatalogItem
-                  title={p.cached_catalog ? dspTitle(p.cached_catalog) : undefined}
-                  date={p.cached_catalog ? dspIssued(p.cached_catalog) : undefined}
-                  datasetNumber={
-                    p.cached_catalog ? DspViews.datasets(p.cached_catalog).length : undefined
-                  }
                   organizationName={p.participant_nick ?? "Unknown"}
                   id={p.participant_id ?? null}
                   connection={connections.statusOf(p.participant_id)}
                   approvedGrant={connections.approvedGrantOf(p.participant_id)}
                   participant={p}
                   pendingGrantId={connections.pendingGrantOf(p.participant_id)?.id}
-                  ownCatalog={isOwn(p.participant_id)}
                 />
               </div>
             );

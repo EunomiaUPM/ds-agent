@@ -23,8 +23,8 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Dataspace",
     items: [
       { title: "Overview", url: "/", icon: LayoutDashboard },
-      { title: "Catalog Browser", url: "/catalog", icon: Search },
-      { title: "Participants", url: "/participants", icon: Users },
+      { title: "Dataspace Catalog", url: "/catalog", icon: Search },
+      { title: "Granted Participants", url: "/participants", icon: Users },
       { title: "Connections", url: "/connections", icon: Link2 },
       { title: "Credential Requests", url: "/authority", icon: ShieldCheck },
     ],

@@ -46,14 +46,7 @@ function RouteComponent() {
     });
   }, [participantId, connection, mutate]);
 
-  // Live with a grant that covers the catalog; otherwise the Federated Catalog's copy, if any.
-  const live = connection === "catalog";
-  const cached = participant?.cached_catalog;
-  const catalog = live
-    ? data?.status === 200
-      ? CatalogRpc.response(data.data)
-      : undefined
-    : cached;
+  const catalog = data?.status === 200 ? CatalogRpc.response(data.data) : undefined;
   const datasets = DspViews.datasets(catalog).map((node) => ({ ...DspViews.resource(node), node }));
   const service = DspViews.service(catalog);
   const dataservice = service && {
@@ -115,57 +108,53 @@ function RouteComponent() {
     );
   }
 
-  const requestNick = participant?.participant_nick || "this participant";
-  const accessCard = live ? null : (
-    <Card className="p-6 max-w-lg">
-      <CardTitle className="mb-4">Request access to {requestNick}</CardTitle>
-      {connection === "datasets" && (
-        <div className="mb-4 space-y-1">
-          <CardDescription>
-            You can open these datasets. Ask below to browse the whole catalog.
-          </CardDescription>
-          {grantedDatasets(granted).map((id) => (
-            <Link
-              key={id}
-              to={`/catalog/participant/${encodePathId(participantId)}/dataset/${id}`}
-              className="block font-mono text-xs underline"
-            >
-              {formatUrn(id)}
-            </Link>
-          ))}
-        </div>
-      )}
-      {connection === "pending" && participant && pendingGrant ? (
-        <ConnectPeerForm
-          key={pendingGrant.id}
-          participant={participant}
-          pending={pendingGrant.id}
-          onCancel={() => navigate({ to: "/catalog" })}
-        />
-      ) : connection === "pending" ? (
-        <CardDescription className="flex items-center gap-2">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Waiting for {requestNick} to accept your request; the catalog opens once it does.
-        </CardDescription>
-      ) : participant ? (
-        <ConnectPeerForm
-          participant={participant}
-          widen={grant ? { grantId: grant.id } : undefined}
-          onCancel={() => navigate({ to: "/catalog" })}
-        />
-      ) : (
-        <CardDescription>
-          This participant is not in the federated catalog of your authority.
-        </CardDescription>
-      )}
-    </Card>
-  );
-
-  if (!live && !cached) {
+  if (connection !== "catalog") {
+    const nick = participant?.participant_nick || "this participant";
     return (
       <PageLayout>
         <PageHeader title={`${participant?.participant_nick || "Participant"}'s Catalog`} />
-        {accessCard}
+        <Card className="p-6 max-w-lg">
+          <CardTitle className="mb-4">Request access to {nick}</CardTitle>
+          {connection === "datasets" && (
+            <div className="mb-4 space-y-1">
+              <CardDescription>
+                You can open these datasets. Ask below to browse the whole catalog.
+              </CardDescription>
+              {grantedDatasets(granted).map((id) => (
+                <Link
+                  key={id}
+                  to={`/catalog/participant/${encodePathId(participantId)}/dataset/${id}`}
+                  className="block font-mono text-xs underline"
+                >
+                  {formatUrn(id)}
+                </Link>
+              ))}
+            </div>
+          )}
+          {connection === "pending" && participant && pendingGrant ? (
+            <ConnectPeerForm
+              key={pendingGrant.id}
+              participant={participant}
+              pending={pendingGrant.id}
+              onCancel={() => navigate({ to: "/catalog" })}
+            />
+          ) : connection === "pending" ? (
+            <CardDescription className="flex items-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Waiting for {nick} to accept your request; the catalog opens once it does.
+            </CardDescription>
+          ) : participant ? (
+            <ConnectPeerForm
+              participant={participant}
+              widen={grant ? { grantId: grant.id } : undefined}
+              onCancel={() => navigate({ to: "/catalog" })}
+            />
+          ) : (
+            <CardDescription>
+              This participant is not in the federated catalog of your authority.
+            </CardDescription>
+          )}
+        </Card>
       </PageLayout>
     );
   }
@@ -177,18 +166,7 @@ function RouteComponent() {
 
   return (
     <PageLayout>
-      <PageHeader
-        eyebrow={live ? "Peer catalog" : "Peer catalog · Federated Catalog copy"}
-        title={dspTitle(catalog) || `${nick}'s catalog`}
-      />
-
-      {!live && (
-        <p className="text-xs text-muted-foreground">
-          As the Federated Catalog last crawled it. With access you browse the live catalog and can
-          negotiate its offers.
-        </p>
-      )}
-      {accessCard}
+      <PageHeader eyebrow="Peer catalog" title={dspTitle(catalog) || `${nick}'s catalog`} />
 
       <FieldGrid
         columns={4}
@@ -201,10 +179,8 @@ function RouteComponent() {
           },
           {
             label: "DSP endpoint",
-            value: (dataservice?.endpointURL || participant?.dsp_url) && (
-              <span className="break-all font-mono text-xs">
-                {dataservice?.endpointURL || participant?.dsp_url}
-              </span>
+            value: dataservice?.endpointURL && (
+              <span className="break-all font-mono text-xs">{dataservice.endpointURL}</span>
             ),
           },
           {
@@ -239,7 +215,6 @@ function RouteComponent() {
         />
       </div>
 
-      {/* Widening needs a grant; without one the access card above asks for the catalog. */}
       {widening && participant && grant && (
         <Card className="p-4">
           <ConnectPeerForm
@@ -264,7 +239,7 @@ function RouteComponent() {
                 ownDataset={false}
                 dataset={dataset.node}
               />
-              {grant && connection !== "pending" && !coversDataset(granted, dataset.id) && (
+              {!coversDataset(granted, dataset.id) && (
                 <Button
                   size="sm"
                   variant="outline"

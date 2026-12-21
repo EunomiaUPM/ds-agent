@@ -47,9 +47,6 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
 }) => {
   const navigate = useNavigate();
   const connected = ownCatalog || connection === "catalog";
-  // With the Federated Catalog's copy there is something to browse before asking: the card opens
-  // the participant's page, which asks for access from there.
-  const browsable = id !== null && !ownCatalog && !!participant?.cached_catalog;
   const canConnect =
     id !== null &&
     !ownCatalog &&
@@ -105,7 +102,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
   };
 
   // Kept open once the grant is sent: the form still has to show what the peer asks for.
-  if ((canConnect && !browsable) || (openForm && !!participant)) {
+  if (canConnect || (openForm && !!participant)) {
     headingLink = (
       <Popover open={openForm} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
@@ -141,7 +138,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
     );
   } else if (ownCatalog) {
     headingLink = <Link to={"/my-catalog"}>{headingNode}</Link>;
-  } else if (id !== null && (connection !== "none" || browsable)) {
+  } else if (id !== null && connection !== "none") {
     headingLink = (
       <Link to={"/catalog/participant/$participantId"} params={{ participantId: id }}>
         {headingNode}

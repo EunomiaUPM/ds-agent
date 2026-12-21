@@ -4,7 +4,7 @@ import {
   joinIndexedCatalogs,
   type FederatedParticipant,
 } from "shared/src/data/useFederatedCatalog";
-import type { DspCatalog, FederatedCatalogEntry } from "shared/src/data/orval/model";
+import type { FederatedCatalogParticipant } from "shared/src/data/orval/model";
 
 const listed = (id: string, nick: string, type = "Agent"): FederatedParticipant => ({
   participant_id: id,
@@ -13,14 +13,13 @@ const listed = (id: string, nick: string, type = "Agent"): FederatedParticipant 
   base_url: `http://${nick}:1200`,
 });
 
-const indexed = (id: string, dsp?: string): FederatedCatalogEntry => ({
+const indexed = (id: string, dsp?: string): FederatedCatalogParticipant => ({
   participant_id: id,
   dsp_url: dsp,
-  catalog: { "@id": `urn:catalog:${id}`, participantId: id } as unknown as DspCatalog,
 });
 
 describe("joinIndexedCatalogs", () => {
-  it("keeps the authority's name and base URL and adds the Federated Catalog's copy", () => {
+  it("keeps the authority's name and base URL and marks the agent as crawled", () => {
     const [agent] = joinIndexedCatalogs(
       [indexed("did:web:a", "http://10.0.0.1:1200/dsp/current")],
       [listed("did:web:a", "alpha")],
@@ -29,7 +28,8 @@ describe("joinIndexedCatalogs", () => {
     assert.equal(agent.participant_nick, "alpha");
     assert.equal(agent.base_url, "http://alpha:1200");
     assert.equal(agent.dsp_url, "http://10.0.0.1:1200/dsp/current");
-    assert.equal(agent.cached_catalog?.["@id"], "urn:catalog:did:web:a");
+    assert.equal(agent.indexed, true);
+    assert.equal("cached_catalog" in agent, false);
   });
 
   it("reaches an agent the authority does not list at the origin of its DSP endpoint", () => {
@@ -42,22 +42,20 @@ describe("joinIndexedCatalogs", () => {
     assert.ok(agent.participant_nick.includes("…"), agent.participant_nick);
   });
 
-  it("lists agents with a catalog first, leaves out non-agents and keeps uncrawled agents", () => {
+  it("lists only the crawled agents: the authority's other entries are left out", () => {
     const agents = joinIndexedCatalogs(
-      [indexed("did:web:z")],
+      [indexed("did:web:z"), indexed("did:web:a")],
       [
         listed("did:web:a", "alpha"),
         listed("did:web:z", "zulu"),
+        listed("did:web:fc", "FederatedCatalog"),
         listed("did:web:auth", "authority", "Authority"),
       ],
     );
 
     assert.deepEqual(
-      agents.map((a) => [a.participant_nick, !!a.cached_catalog]),
-      [
-        ["zulu", true],
-        ["alpha", false],
-      ],
+      agents.map((a) => a.participant_nick),
+      ["alpha", "zulu"],
     );
   });
 });

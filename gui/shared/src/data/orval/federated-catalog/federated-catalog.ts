@@ -33,9 +33,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  FederatedCatalogEntry,
   FederatedCatalogView,
-  NotFoundResponse,
   UnauthorizedResponse
 } from '../model';
 
@@ -94,10 +92,11 @@ export const getGetFederatedCatalogUrl = () => {
 }
 
 /**
- * The catalogs the Federated Catalog named in `catalog.federated_catalog` crawled, one per
- * participant. Without that config `configured` is false and `participants` empty: the
- * console then lists the participants of the authority.
- * @summary Catalogs of the dataspace in the Federated Catalog
+ * The participants whose catalogs the Federated Catalog named in `catalog.federated_catalog`
+ * crawled, one entry each, without the catalogs: a user reads a catalog live, with a grant.
+ * Without that config `configured` is false and `participants` empty: the console then lists
+ * the participants of the authority.
+ * @summary Participants of the dataspace in the Federated Catalog
  */
 export const getFederatedCatalog = async ( options?: Parameters<typeof customInstance>[1]): Promise<getFederatedCatalogResponse> => {
 
@@ -150,10 +149,11 @@ export type GetFederatedCatalogInfiniteQueryError = UnauthorizedResponse | void
 
 
 /**
- * The catalogs the Federated Catalog named in `catalog.federated_catalog` crawled, one per
- * participant. Without that config `configured` is false and `participants` empty: the
- * console then lists the participants of the authority.
- * @summary Catalogs of the dataspace in the Federated Catalog
+ * The participants whose catalogs the Federated Catalog named in `catalog.federated_catalog`
+ * crawled, one entry each, without the catalogs: a user reads a catalog live, with a grant.
+ * Without that config `configured` is false and `participants` empty: the console then lists
+ * the participants of the authority.
+ * @summary Participants of the dataspace in the Federated Catalog
  */
 export function useGetFederatedCatalogInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalog>>>, TError = UnauthorizedResponse | void>(
   options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalog>>, TError, TData>> & Pick<
@@ -166,10 +166,11 @@ export function useGetFederatedCatalogInfinite<TData = InfiniteData<Awaited<Retu
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The catalogs the Federated Catalog named in `catalog.federated_catalog` crawled, one per
- * participant. Without that config `configured` is false and `participants` empty: the
- * console then lists the participants of the authority.
- * @summary Catalogs of the dataspace in the Federated Catalog
+ * The participants whose catalogs the Federated Catalog named in `catalog.federated_catalog`
+ * crawled, one entry each, without the catalogs: a user reads a catalog live, with a grant.
+ * Without that config `configured` is false and `participants` empty: the console then lists
+ * the participants of the authority.
+ * @summary Participants of the dataspace in the Federated Catalog
  */
 export function useGetFederatedCatalogInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalog>>>, TError = UnauthorizedResponse | void>(
   options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalog>>, TError, TData>> & Pick<
@@ -182,20 +183,22 @@ export function useGetFederatedCatalogInfinite<TData = InfiniteData<Awaited<Retu
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The catalogs the Federated Catalog named in `catalog.federated_catalog` crawled, one per
- * participant. Without that config `configured` is false and `participants` empty: the
- * console then lists the participants of the authority.
- * @summary Catalogs of the dataspace in the Federated Catalog
+ * The participants whose catalogs the Federated Catalog named in `catalog.federated_catalog`
+ * crawled, one entry each, without the catalogs: a user reads a catalog live, with a grant.
+ * Without that config `configured` is false and `participants` empty: the console then lists
+ * the participants of the authority.
+ * @summary Participants of the dataspace in the Federated Catalog
  */
 export function useGetFederatedCatalogInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalog>>>, TError = UnauthorizedResponse | void>(
   options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalog>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The catalogs the Federated Catalog named in `catalog.federated_catalog` crawled, one per
- * participant. Without that config `configured` is false and `participants` empty: the
- * console then lists the participants of the authority.
- * @summary Catalogs of the dataspace in the Federated Catalog
+ * The participants whose catalogs the Federated Catalog named in `catalog.federated_catalog`
+ * crawled, one entry each, without the catalogs: a user reads a catalog live, with a grant.
+ * Without that config `configured` is false and `participants` empty: the console then lists
+ * the participants of the authority.
+ * @summary Participants of the dataspace in the Federated Catalog
  */
 export function useGetFederatedCatalogInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalog>>>, TError = UnauthorizedResponse | void>(
   options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalog>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
@@ -237,10 +240,11 @@ export type GetFederatedCatalogQueryError = UnauthorizedResponse | void
 
 
 /**
- * The catalogs the Federated Catalog named in `catalog.federated_catalog` crawled, one per
- * participant. Without that config `configured` is false and `participants` empty: the
- * console then lists the participants of the authority.
- * @summary Catalogs of the dataspace in the Federated Catalog
+ * The participants whose catalogs the Federated Catalog named in `catalog.federated_catalog`
+ * crawled, one entry each, without the catalogs: a user reads a catalog live, with a grant.
+ * Without that config `configured` is false and `participants` empty: the console then lists
+ * the participants of the authority.
+ * @summary Participants of the dataspace in the Federated Catalog
  */
 export function useGetFederatedCatalog<TData = Awaited<ReturnType<typeof getFederatedCatalog>>, TError = UnauthorizedResponse | void>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalog>>, TError, TData>> & Pick<
@@ -253,10 +257,11 @@ export function useGetFederatedCatalog<TData = Awaited<ReturnType<typeof getFede
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The catalogs the Federated Catalog named in `catalog.federated_catalog` crawled, one per
- * participant. Without that config `configured` is false and `participants` empty: the
- * console then lists the participants of the authority.
- * @summary Catalogs of the dataspace in the Federated Catalog
+ * The participants whose catalogs the Federated Catalog named in `catalog.federated_catalog`
+ * crawled, one entry each, without the catalogs: a user reads a catalog live, with a grant.
+ * Without that config `configured` is false and `participants` empty: the console then lists
+ * the participants of the authority.
+ * @summary Participants of the dataspace in the Federated Catalog
  */
 export function useGetFederatedCatalog<TData = Awaited<ReturnType<typeof getFederatedCatalog>>, TError = UnauthorizedResponse | void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalog>>, TError, TData>> & Pick<
@@ -269,20 +274,22 @@ export function useGetFederatedCatalog<TData = Awaited<ReturnType<typeof getFede
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The catalogs the Federated Catalog named in `catalog.federated_catalog` crawled, one per
- * participant. Without that config `configured` is false and `participants` empty: the
- * console then lists the participants of the authority.
- * @summary Catalogs of the dataspace in the Federated Catalog
+ * The participants whose catalogs the Federated Catalog named in `catalog.federated_catalog`
+ * crawled, one entry each, without the catalogs: a user reads a catalog live, with a grant.
+ * Without that config `configured` is false and `participants` empty: the console then lists
+ * the participants of the authority.
+ * @summary Participants of the dataspace in the Federated Catalog
  */
 export function useGetFederatedCatalog<TData = Awaited<ReturnType<typeof getFederatedCatalog>>, TError = UnauthorizedResponse | void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalog>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The catalogs the Federated Catalog named in `catalog.federated_catalog` crawled, one per
- * participant. Without that config `configured` is false and `participants` empty: the
- * console then lists the participants of the authority.
- * @summary Catalogs of the dataspace in the Federated Catalog
+ * The participants whose catalogs the Federated Catalog named in `catalog.federated_catalog`
+ * crawled, one entry each, without the catalogs: a user reads a catalog live, with a grant.
+ * Without that config `configured` is false and `participants` empty: the console then lists
+ * the participants of the authority.
+ * @summary Participants of the dataspace in the Federated Catalog
  */
 export function useGetFederatedCatalog<TData = Awaited<ReturnType<typeof getFederatedCatalog>>, TError = UnauthorizedResponse | void>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalog>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
@@ -290,208 +297,6 @@ export function useGetFederatedCatalog<TData = Awaited<ReturnType<typeof getFede
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetFederatedCatalogQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-export type getFederatedCatalogOfParticipantResponse200 = {
-  data: FederatedCatalogEntry
-  status: 200
-}
-
-export type getFederatedCatalogOfParticipantResponse401 = {
-  data: UnauthorizedResponse
-  status: 401
-}
-
-export type getFederatedCatalogOfParticipantResponse404 = {
-  data: NotFoundResponse
-  status: 404
-}
-
-export type getFederatedCatalogOfParticipantResponse502 = {
-  data: void
-  status: 502
-}
-
-export type getFederatedCatalogOfParticipantResponseSuccess = (getFederatedCatalogOfParticipantResponse200) & {
-  headers: Headers;
-};
-export type getFederatedCatalogOfParticipantResponseError = (getFederatedCatalogOfParticipantResponse401 | getFederatedCatalogOfParticipantResponse404 | getFederatedCatalogOfParticipantResponse502) & {
-  headers: Headers;
-};
-
-export type getFederatedCatalogOfParticipantResponse = (getFederatedCatalogOfParticipantResponseSuccess | getFederatedCatalogOfParticipantResponseError)
-
-export const getGetFederatedCatalogOfParticipantUrl = (peerId: string,) => {
-
-
-
-
-  return `/federated-catalog/${peerId}`
-}
-
-/**
- * @summary One participant's catalog in the Federated Catalog
- */
-export const getFederatedCatalogOfParticipant = async (peerId: string, options?: Parameters<typeof customInstance>[1]): Promise<getFederatedCatalogOfParticipantResponse> => {
-
-  return customInstance<getFederatedCatalogOfParticipantResponse>(getGetFederatedCatalogOfParticipantUrl(peerId),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetFederatedCatalogOfParticipantInfiniteQueryKey = (peerId: string,) => {
-    return [
-    'infinite', `/federated-catalog/${peerId}`
-    ] as const;
-    }
-
-export const getGetFederatedCatalogOfParticipantQueryKey = (peerId: string,) => {
-    return [
-    `/federated-catalog/${peerId}`
-    ] as const;
-    }
-
-
-export const getGetFederatedCatalogOfParticipantInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>>, TError = UnauthorizedResponse | NotFoundResponse | void>(peerId: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetFederatedCatalogOfParticipantInfiniteQueryKey(peerId);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>> = ({ signal }) => getFederatedCatalogOfParticipant(peerId, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: peerId !== null && peerId !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetFederatedCatalogOfParticipantInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>>
-export type GetFederatedCatalogOfParticipantInfiniteQueryError = UnauthorizedResponse | NotFoundResponse | void
-
-
-/** @summary One participant's catalog in the Federated Catalog */
-export function useGetFederatedCatalogOfParticipantInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>>, TError = UnauthorizedResponse | NotFoundResponse | void>(
- peerId: string, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>,
-          TError,
-          Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary One participant's catalog in the Federated Catalog */
-export function useGetFederatedCatalogOfParticipantInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>>, TError = UnauthorizedResponse | NotFoundResponse | void>(
- peerId: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>,
-          TError,
-          Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary One participant's catalog in the Federated Catalog */
-export function useGetFederatedCatalogOfParticipantInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>>, TError = UnauthorizedResponse | NotFoundResponse | void>(
- peerId: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary One participant's catalog in the Federated Catalog */
-export function useGetFederatedCatalogOfParticipantInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>>, TError = UnauthorizedResponse | NotFoundResponse | void>(
- peerId: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetFederatedCatalogOfParticipantInfiniteQueryOptions(peerId,options)
-
-  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-export const getGetFederatedCatalogOfParticipantQueryOptions = <TData = Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError = UnauthorizedResponse | NotFoundResponse | void>(peerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetFederatedCatalogOfParticipantQueryKey(peerId);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>> = ({ signal }) => getFederatedCatalogOfParticipant(peerId, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: peerId !== null && peerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetFederatedCatalogOfParticipantQueryResult = NonNullable<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>>
-export type GetFederatedCatalogOfParticipantQueryError = UnauthorizedResponse | NotFoundResponse | void
-
-
-/** @summary One participant's catalog in the Federated Catalog */
-export function useGetFederatedCatalogOfParticipant<TData = Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError = UnauthorizedResponse | NotFoundResponse | void>(
- peerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>,
-          TError,
-          Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary One participant's catalog in the Federated Catalog */
-export function useGetFederatedCatalogOfParticipant<TData = Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError = UnauthorizedResponse | NotFoundResponse | void>(
- peerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>,
-          TError,
-          Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary One participant's catalog in the Federated Catalog */
-export function useGetFederatedCatalogOfParticipant<TData = Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError = UnauthorizedResponse | NotFoundResponse | void>(
- peerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary One participant's catalog in the Federated Catalog */
-export function useGetFederatedCatalogOfParticipant<TData = Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError = UnauthorizedResponse | NotFoundResponse | void>(
- peerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogOfParticipant>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetFederatedCatalogOfParticipantQueryOptions(peerId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

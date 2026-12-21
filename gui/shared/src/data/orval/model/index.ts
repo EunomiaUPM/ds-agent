@@ -173,7 +173,7 @@ export * from './extensionFindingSeverity';
 export * from './extensionPackage';
 export * from './extensionsCatalogue';
 export * from './feConfig';
-export * from './federatedCatalogEntry';
+export * from './federatedCatalogParticipant';
 export * from './federatedCatalogView';
 export * from './finding';
 export * from './flowRefs';

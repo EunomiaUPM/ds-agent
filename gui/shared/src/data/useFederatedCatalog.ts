@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useGetAllParticipants } from "shared/src/data/orval/participants/participants";
 import { getFederatedCatalog } from "shared/src/data/orval/federated-catalog/federated-catalog";
-import type { FederatedCatalogEntry, FederatedCatalogView } from "shared/src/data/orval/model";
+import type {
+  FederatedCatalogParticipant,
+  FederatedCatalogView,
+} from "shared/src/data/orval/model";
 import { customInstance, HttpError } from "shared/src/data/orval-mutator";
 import { useMyself } from "shared/src/data/useMyself";
-import type { DspNode } from "shared/src/data/catalog";
 
 export interface FederatedParticipant {
   participant_id: string;
@@ -15,8 +17,8 @@ export interface FederatedParticipant {
   is_vc_issued?: boolean;
   saved_at?: string;
   last_interaction?: string;
-  /** The catalog the Federated Catalog crawled; only when the agent names one and it holds it. */
-  cached_catalog?: DspNode;
+  /** Crawled by the Federated Catalog (its catalog is still read live, with a grant). */
+  indexed?: boolean;
   /** The DSP endpoint the Federated Catalog crawled it from. */
   dsp_url?: string;
 }
@@ -77,34 +79,33 @@ const originOf = (url?: string | null): string | undefined => {
 };
 
 /**
- * The agents of the dataspace with what the Federated Catalog holds of each, by DID: the authority
- * gives names and base URLs, the Federated Catalog the catalogs. One the authority does not list
- * is kept under its DID, reached at the origin of its DSP endpoint. Agents with a catalog go first.
+ * The agents the Federated Catalog crawled, by DID, named by the authority: it gives their nicks
+ * and base URLs. Only the crawled ones: one the authority lists but the Federated Catalog does not
+ * (the Federated Catalog itself, an agent not crawled yet) is left out. One the authority does not
+ * list is kept under its DID, reached at the origin of its DSP endpoint. No catalog content: that
+ * needs a grant.
  */
 export const joinIndexedCatalogs = (
-  indexed: FederatedCatalogEntry[],
+  indexed: FederatedCatalogParticipant[],
   listed: FederatedParticipant[],
 ): FederatedParticipant[] => {
+  const known = new Map(
+    listed.filter((p) => p.participant_type === "Agent").map((p) => [p.participant_id, p]),
+  );
   const byId = new Map<string, FederatedParticipant>();
-  for (const p of listed) {
-    if (p.participant_type === "Agent") byId.set(p.participant_id, p);
-  }
   for (const entry of indexed) {
-    const known = byId.get(entry.participant_id);
     byId.set(entry.participant_id, {
       participant_id: entry.participant_id,
       participant_nick: shortDid(entry.participant_id),
       participant_type: "Agent",
       base_url: originOf(entry.dsp_url) ?? "",
-      ...known,
-      cached_catalog: entry.catalog as DspNode,
+      ...known.get(entry.participant_id),
+      indexed: true,
       dsp_url: entry.dsp_url ?? undefined,
     });
   }
-  return [...byId.values()].sort(
-    (a, b) =>
-      Number(!!b.cached_catalog) - Number(!!a.cached_catalog) ||
-      (a.participant_nick ?? "").localeCompare(b.participant_nick ?? ""),
+  return [...byId.values()].sort((a, b) =>
+    (a.participant_nick ?? "").localeCompare(b.participant_nick ?? ""),
   );
 };
 

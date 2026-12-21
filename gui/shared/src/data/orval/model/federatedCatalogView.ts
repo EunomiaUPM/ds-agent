@@ -12,10 +12,10 @@
  *
  * OpenAPI spec version: 1.0.0
  */
-import type { FederatedCatalogEntry } from './federatedCatalogEntry';
+import type { FederatedCatalogParticipant } from './federatedCatalogParticipant';
 
 export interface FederatedCatalogView {
   /** Whether the agent's config names a Federated Catalog. */
   configured: boolean;
-  participants: FederatedCatalogEntry[];
+  participants: FederatedCatalogParticipant[];
 }

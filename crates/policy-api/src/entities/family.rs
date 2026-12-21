@@ -20,8 +20,6 @@
 
 use serde::{Deserialize, Serialize};
 
-pub use common::facades::catalog::Capability;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PolicyFamily {

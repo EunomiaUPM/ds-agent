@@ -17,7 +17,7 @@
 
 //! Policies built in code, for tests and generators; in production they arrive as JSON-LD.
 
-use serde_json::Value as Json;
+use serde_json::Value;
 
 use crate::odrl::model::{OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand};
 use crate::odrl::vocab::Vocab;
@@ -62,7 +62,7 @@ impl OdrlRule {
 
 impl OdrlConstraint {
     /// `left operator right` with keys such as `odrl:dateTime` and `odrl:lt`.
-    pub fn atomic(left: &str, operator: &str, right: impl Into<Json>) -> Self {
+    pub fn atomic(left: &str, operator: &str, right: impl Into<Value>) -> Self {
         Self::Atomic {
             left_operand: Vocab::iri(left),
             operator: Vocab::iri(operator),

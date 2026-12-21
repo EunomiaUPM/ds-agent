@@ -24,13 +24,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chrono::{TimeDelta, Utc};
+use common::facades::catalog::Capability;
 use common::flow::{CheckpointExtensions, FlowTrait, PolicyStageTrait};
 use common::validation::{Violation, Violations};
 use ymir_core::errors::{Errors, Outcome};
 
 use crate::checkpoint::subject::PolicySubjectTrait;
 use crate::entities::codes::PolicyCodes;
-use crate::entities::{Capability, EvalContextBuilder, PolicyFamily, PolicyPhase};
+use crate::entities::{EvalContextBuilder, PolicyFamily, PolicyPhase};
 use crate::services::credentials::CredentialSource;
 use crate::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
 use crate::services::governance::GovernanceGateTrait;

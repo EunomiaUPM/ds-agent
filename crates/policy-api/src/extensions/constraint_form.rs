@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use common::extensions::linkme::distributed_slice;
 use common::extensions::NativeDecl;
-use serde_json::Value as Json;
+use serde_json::Value;
 
 use crate::extensions::LeftOperandTrait;
 use crate::odrl::{OdrlReader, RightOperand, Vocab};
@@ -33,7 +33,7 @@ pub struct FormConstraint {
     pub label: String,
     pub operand: Arc<dyn LeftOperandTrait>,
     /// Serializable parameters stored in compiled plans so `bind` can reconstruct `operand`.
-    pub spec: Json,
+    pub spec: Value,
     /// The operator, as a key or an IRI.
     pub operator: String,
     pub right_operand: RightOperand,
@@ -42,21 +42,21 @@ pub struct FormConstraint {
 /// Registered by the key of its statement; tag its impl with `#[constraint_form("ovc:constraint")]`.
 pub trait ConstraintFormTrait: Send + Sync {
     /// Reads one value of the statement, as expanded JSON-LD; the error says what is wrong.
-    fn read(&self, written: &Json) -> Result<FormConstraint, String>;
+    fn read(&self, written: &Value) -> Result<FormConstraint, String>;
 
     /// Reconstructs the left operand from the serialized `spec` of a persisted compiled plan.
-    fn bind(&self, spec: &Json) -> Result<Arc<dyn LeftOperandTrait>, String>;
+    fn bind(&self, spec: &Value) -> Result<Arc<dyn LeftOperandTrait>, String>;
 }
 
 /// A written constraint read by key, whatever prefix or IRI its document uses.
-pub struct WrittenConstraint<'a>(&'a Json);
+pub struct WrittenConstraint<'a>(&'a Value);
 
 impl<'a> WrittenConstraint<'a> {
-    pub fn new(written: &'a Json) -> Self {
+    pub fn new(written: &'a Value) -> Self {
         Self(written)
     }
 
-    fn values(&self, key: &str) -> &'a [Json] {
+    fn values(&self, key: &str) -> &'a [Value] {
         self.0
             .as_object()
             .into_iter()
@@ -71,7 +71,7 @@ impl<'a> WrittenConstraint<'a> {
         self.values(key)
             .first()
             .and_then(|v| v.get("@value").or_else(|| v.get("@id")))
-            .and_then(Json::as_str)
+            .and_then(Value::as_str)
             .ok_or_else(|| format!("{key} is missing"))
     }
 

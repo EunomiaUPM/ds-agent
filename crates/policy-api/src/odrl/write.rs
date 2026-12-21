@@ -18,7 +18,7 @@
 //! [`OdrlPolicy`] to compact JSON-LD in ODRL's context; reading it back gives the same policy.
 
 use common::dsp_common::odrl::ODRL_CONTEXT_URL;
-use serde_json::{json, Map, Value as Json};
+use serde_json::{json, Map, Value};
 
 use crate::odrl::model::{
     ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand,
@@ -29,7 +29,7 @@ use crate::odrl::vocab::Vocab;
 pub struct OdrlWriter;
 
 impl OdrlWriter {
-    pub fn write(policy: &OdrlPolicy) -> Json {
+    pub fn write(policy: &OdrlPolicy) -> Value {
         let mut out = Map::new();
         out.insert("@context".into(), json!(ODRL_CONTEXT_URL));
         if let Some(id) = &policy.id {
@@ -61,18 +61,18 @@ impl OdrlWriter {
             if !rules.is_empty() {
                 out.insert(
                     name.into(),
-                    Json::Array(rules.iter().map(Self::rule).collect()),
+                    Value::Array(rules.iter().map(Self::rule).collect()),
                 );
             }
         }
         for (predicate, value) in &policy.extra {
             out.insert(predicate.clone(), value.clone());
         }
-        Json::Object(out)
+        Value::Object(out)
     }
 
     fn parties(
-        out: &mut Map<String, Json>,
+        out: &mut Map<String, Value>,
         target: &Option<String>,
         assigner: &Option<String>,
         assignee: &Option<String>,
@@ -88,7 +88,7 @@ impl OdrlWriter {
         }
     }
 
-    fn rule(rule: &OdrlRule) -> Json {
+    fn rule(rule: &OdrlRule) -> Value {
         let mut out = Map::new();
         let action = if rule.refinements.is_empty() {
             json!(Self::term(&rule.action))
@@ -103,16 +103,16 @@ impl OdrlWriter {
         if !rule.constraints.is_empty() {
             out.insert(
                 "constraint".into(),
-                Json::Array(rule.constraints.iter().map(Self::constraint).collect()),
+                Value::Array(rule.constraints.iter().map(Self::constraint).collect()),
             );
         }
         for (predicate, values) in &rule.extra {
-            out.insert(predicate.clone(), Json::Array(values.clone()));
+            out.insert(predicate.clone(), Value::Array(values.clone()));
         }
-        Json::Object(out)
+        Value::Object(out)
     }
 
-    fn constraint(constraint: &OdrlConstraint) -> Json {
+    fn constraint(constraint: &OdrlConstraint) -> Value {
         match constraint {
             OdrlConstraint::And(items) => {
                 json!({ "and": items.iter().map(Self::constraint).collect::<Vec<_>>() })
@@ -136,7 +136,7 @@ impl OdrlWriter {
         }
     }
 
-    fn right_operand(right: &RightOperand) -> Json {
+    fn right_operand(right: &RightOperand) -> Value {
         match right {
             RightOperand::Literal {
                 value,
@@ -148,7 +148,7 @@ impl OdrlWriter {
             } => json!({ "@value": value, "@type": t }),
             RightOperand::Iri(iri) => json!({ "@id": iri }),
             RightOperand::List(items) => {
-                Json::Array(items.iter().map(Self::right_operand).collect())
+                Value::Array(items.iter().map(Self::right_operand).collect())
             }
         }
     }

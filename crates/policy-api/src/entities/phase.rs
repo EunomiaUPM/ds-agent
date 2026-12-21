@@ -20,10 +20,10 @@
 
 use std::str::FromStr;
 
+use common::facades::catalog::Capability;
 use serde::Serialize;
 
 use crate::entities::context::ContextPart;
-use crate::entities::family::Capability;
 use crate::odrl::vocab::Vocab;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]

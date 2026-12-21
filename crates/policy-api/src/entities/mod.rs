@@ -34,7 +34,7 @@ pub use context::{
     UsageContext, VerifiedCredential,
 };
 pub use decision::{Decision, Effect, Reason};
-pub use family::{Capability, PolicyFamily};
+pub use family::PolicyFamily;
 pub use group::{
     CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup, PolicyGroupStatus,
     UseReservationOutcome,

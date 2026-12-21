@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use common::dsp_common::odrl::ODRL_CONTEXT_URL;
 use common::dsp_common::rdf::DspProfile;
 use common::rdf::{ExpandedDoc, RdfNode};
-use serde_json::{json, Value as Json};
+use serde_json::{json, Value};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 
 use crate::odrl::model::{
@@ -36,18 +36,18 @@ pub struct OdrlReader;
 impl OdrlReader {
     /// A policy in compact or expanded JSON-LD; without `@context`, ODRL's is assumed. A name its
     /// context does not define is read as undefined, so a misspelt limit is never just dropped.
-    pub async fn read(document: &Json) -> Outcome<OdrlPolicy> {
+    pub async fn read(document: &Value) -> Outcome<OdrlPolicy> {
         let document = match document {
-            Json::Object(map) => {
+            Value::Object(map) => {
                 let mut map = map.clone();
                 let mut contexts = vec![json!({ "@vocab": Vocab::UNDEFINED })];
                 match map.remove("@context") {
                     None => contexts.push(json!(ODRL_CONTEXT_URL)),
-                    Some(Json::Array(many)) => contexts.extend(many),
+                    Some(Value::Array(many)) => contexts.extend(many),
                     Some(one) => contexts.push(one),
                 }
-                map.insert("@context".into(), Json::Array(contexts));
-                Json::Object(map)
+                map.insert("@context".into(), Value::Array(contexts));
+                Value::Object(map)
             }
             other => other.clone(),
         };
@@ -56,7 +56,7 @@ impl OdrlReader {
     }
 
     /// A policy already expanded.
-    pub fn read_expanded(expanded: &Json) -> Outcome<OdrlPolicy> {
+    pub fn read_expanded(expanded: &Value) -> Outcome<OdrlPolicy> {
         let doc =
             ExpandedDoc::new(expanded).ok_or_else(|| Self::bad("not an expanded document"))?;
         let (node, kind) = doc
@@ -133,7 +133,7 @@ impl OdrlReader {
         let action = match &refined {
             Some(a) => a
                 .values(Vocab::RDF_VALUE)
-                .find_map(|v| v.get("@id").and_then(Json::as_str))
+                .find_map(|v| v.get("@id").and_then(Value::as_str))
                 .map(str::to_string),
             None => Self::iri(node, "action"),
         }
@@ -173,9 +173,9 @@ impl OdrlReader {
     }
 
     /// What is said of a party or target written in place, such as its refinement.
-    fn inline(node: &RdfNode, local: &str) -> Vec<(String, Json)> {
+    fn inline(node: &RdfNode, local: &str) -> Vec<(String, Value)> {
         node.values(&Vocab::odrl(local))
-            .filter_map(Json::as_object)
+            .filter_map(Value::as_object)
             .flatten()
             .filter(|(predicate, _)| !predicate.starts_with('@'))
             .map(|(predicate, value)| (predicate.clone(), value.clone()))
@@ -183,11 +183,11 @@ impl OdrlReader {
     }
 
     /// Adds statements of other vocabularies to the rule, value by value.
-    fn keep(rule: &mut OdrlRule, extra: BTreeMap<String, Json>) {
+    fn keep(rule: &mut OdrlRule, extra: BTreeMap<String, Value>) {
         for (predicate, value) in extra {
             let values = rule.extra.entry(predicate).or_default();
             match value {
-                Json::Array(items) => values.extend(items),
+                Value::Array(items) => values.extend(items),
                 one => values.push(one),
             }
         }
@@ -242,11 +242,11 @@ impl OdrlReader {
     }
 
     /// One value of a right operand, as expanded JSON-LD.
-    pub fn right_operand(value: &Json) -> Outcome<RightOperand> {
-        if let Some(id) = value.get("@id").and_then(Json::as_str) {
+    pub fn right_operand(value: &Value) -> Outcome<RightOperand> {
+        if let Some(id) = value.get("@id").and_then(Value::as_str) {
             return Ok(RightOperand::Iri(id.to_string()));
         }
-        if let Some(list) = value.get("@list").and_then(Json::as_array) {
+        if let Some(list) = value.get("@list").and_then(Value::as_array) {
             return Ok(RightOperand::List(
                 list.iter()
                     .map(Self::right_operand)
@@ -260,26 +260,26 @@ impl OdrlReader {
             value: literal.clone(),
             datatype: value
                 .get("@type")
-                .and_then(Json::as_str)
+                .and_then(Value::as_str)
                 .map(str::to_string),
         })
     }
 
     fn iri(node: &RdfNode, local: &str) -> Option<String> {
         node.values(&Vocab::odrl(local))
-            .find_map(|v| v.get("@id").and_then(Json::as_str))
+            .find_map(|v| v.get("@id").and_then(Value::as_str))
             .map(str::to_string)
     }
 
     fn iris(node: &RdfNode, local: &str) -> Vec<String> {
         node.values(&Vocab::odrl(local))
-            .filter_map(|v| v.get("@id").and_then(Json::as_str))
+            .filter_map(|v| v.get("@id").and_then(Value::as_str))
             .map(str::to_string)
             .collect()
     }
 
     /// ODRL statements outside `known` (unsupported) and statements of other vocabularies.
-    fn others(node: &RdfNode, known: &[&str]) -> (Vec<String>, BTreeMap<String, Json>) {
+    fn others(node: &RdfNode, known: &[&str]) -> (Vec<String>, BTreeMap<String, Value>) {
         let mut unsupported = Vec::new();
         let mut extra = BTreeMap::new();
         for (predicate, value) in node.statements() {

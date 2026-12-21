@@ -22,7 +22,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value as Json};
+use serde_json::{json, Value};
 use ymir_core::errors::{Errors, Outcome};
 
 use crate::entities::ValueKind;
@@ -344,7 +344,7 @@ impl Vocabulary {
     }
 
     /// What the extensions catalogue tells an editor about this profile.
-    pub fn describe(&self) -> Json {
+    pub fn describe(&self) -> Value {
         json!({
             "version": self.version,
             "title": self.title,

@@ -20,7 +20,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value as Json;
+use serde_json::Value;
 
 /// `Set` (governance), `Offer` (a proposal) or `Agreement` (signed, immutable).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,7 +55,7 @@ pub struct OdrlPolicy {
     /// ODRL terms outside the subset, by IRI.
     pub unsupported: Vec<String>,
     /// Statements from other vocabularies, expanded, kept for the way back.
-    pub extra: BTreeMap<String, Json>,
+    pub extra: BTreeMap<String, Value>,
 }
 
 /// A permission, a prohibition or an obligation.
@@ -71,7 +71,7 @@ pub struct OdrlRule {
     pub unsupported: Vec<String>,
     /// Statements of other vocabularies on the rule or its assignee, such as `ovc:constraint`,
     /// expanded; the compiler reads those it has a form for and refuses the rest.
-    pub extra: BTreeMap<String, Vec<Json>>,
+    pub extra: BTreeMap<String, Vec<Value>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -92,7 +92,7 @@ pub enum OdrlConstraint {
 #[derive(Debug, Clone, PartialEq)]
 pub enum RightOperand {
     Literal {
-        value: Json,
+        value: Value,
         datatype: Option<String>,
     },
     Iri(String),

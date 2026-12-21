@@ -20,10 +20,11 @@
 
 use std::sync::Arc;
 
+use common::facades::catalog::Capability;
 use serde::{Deserialize, Serialize};
 
 use crate::compiled::policy::CompiledPolicy;
-use crate::entities::{Capability, EvalContext, PolicyFamily, PolicyPhase};
+use crate::entities::{EvalContext, PolicyFamily, PolicyPhase};
 use crate::services::decision::DecisionRequest;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

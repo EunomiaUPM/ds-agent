@@ -24,10 +24,10 @@ use std::sync::Arc;
 
 use chrono::TimeDelta;
 use common::extensions::Modality;
+use common::facades::catalog::Capability;
 use common::validation::{Violation, Violations};
 
 use crate::compiled::coherence::Coherence;
-
 use crate::compiled::governance::CompiledGovernance;
 use crate::compiled::policy::{
     Commitment, CommitmentKind, CompiledConstraint, CompiledPolicy, CompiledRule, MeasureSource,
@@ -35,8 +35,8 @@ use crate::compiled::policy::{
 };
 use crate::entities::codes::PolicyCodes;
 use crate::entities::{
-    Capability, CompiledPolicyGroup, ContextPart, PolicyFamily, PolicyPhase, Value, ValueKind,
-    ValueKinds, Vocabulary,
+    CompiledPolicyGroup, ContextPart, PolicyFamily, PolicyPhase, Value, ValueKind, ValueKinds,
+    Vocabulary,
 };
 use crate::extensions::{LeftOperandTrait, PolicyExtensions};
 use crate::odrl::{

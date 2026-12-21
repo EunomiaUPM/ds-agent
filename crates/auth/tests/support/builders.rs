@@ -210,6 +210,7 @@ pub fn recv_grant(role_path: &str, id: &str) -> received::grant::Model {
         role: role(role_path),
         visibility: Visibility::Public,
         participant_nick: "peer".to_string(),
+        participant_type: ParticipantType::Agent,
         participant_id: None,
         kind: GrantKind::AccessToken,
         final_token_hash: None,
@@ -230,6 +231,7 @@ pub fn recv_grant_plan(role_path: &str, id: &str) -> received::grant::Plan {
         role: role(role_path),
         visibility: Visibility::Public,
         participant_nick: "peer".to_string(),
+        participant_type: ParticipantType::Agent,
         vc_type_config: None,
         kind: GrantKind::AccessToken,
     }

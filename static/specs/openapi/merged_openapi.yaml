@@ -16410,6 +16410,7 @@ components:
       enum:
       - Agent
       - Authority
+      - Catalog
       - All
     PatRecord:
       type: object

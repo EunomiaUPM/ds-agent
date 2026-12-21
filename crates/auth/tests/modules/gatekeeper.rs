@@ -32,7 +32,7 @@ use common::test_utils::scopes::TestUsers;
 use serde_json::json;
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::participants::{ParticipantType, Visibility};
 use ymir_core::utils::{hash_token, json_headers};
 use ymir_crypto::capabilities::HttpSig;
 use ymir_crypto::keys::{DbKeySource, KeySource, PrivateKey};
@@ -52,6 +52,11 @@ use ymir_gaiax::vc_types as gx;
 
 /// The peer's continuation `cont-1` for grant `g-1`, handled by the root, verified with `holder`.
 fn continuation(d: &mut Doubles, holder: Option<&'static str>) {
+    continuation_of(d, holder, ParticipantType::Agent);
+}
+
+/// [`continuation`] of a grant whose peer claimed to be a `participant_type`.
+fn continuation_of(d: &mut Doubles, holder: Option<&'static str>, participant_type: ParticipantType) {
     d.repos
         .recv_interaction
         .expect_get_by_continuation_id()
@@ -64,7 +69,11 @@ fn continuation(d: &mut Doubles, holder: Option<&'static str>) {
         .recv_grant
         .expect_get_by_id()
         .withf(|id| id == "g-1")
-        .returning(|id| Ok(recv_grant("/admin", id)));
+        .returning(move |id| {
+            let mut grant = recv_grant("/admin", id);
+            grant.participant_type = participant_type.clone();
+            Ok(grant)
+        });
     d.repos
         .recv_verification
         .expect_get_latest_by_grant()
@@ -92,10 +101,13 @@ async fn grant_request_is_stored_and_answered_with_the_verification_uri() {
         .returning(|_, _| Ok(grant_request()));
     d.gatekeeper
         .expect_build_grant_plan()
-        .withf(|role, visibility, class| {
-            role.is_none() && visibility.is_none() && class.as_deref() == Some("agent")
+        .withf(|role, visibility, class, participant_type| {
+            role.is_none()
+                && visibility.is_none()
+                && class.as_deref() == Some("agent")
+                && *participant_type == ParticipantType::Agent
         })
-        .returning(|_, _, _| Ok(recv_grant_plan("/admin", "g-1")));
+        .returning(|_, _, _, _| Ok(recv_grant_plan("/admin", "g-1")));
     d.gatekeeper
         .expect_build_interaction_plan()
         .returning(|id, _, _| Ok(recv_interaction_plan(id)));
@@ -144,6 +156,30 @@ async fn grant_request_is_stored_and_answered_with_the_verification_uri() {
     assert_eq!(pending.instance_id.as_deref(), Some("g-1"));
 }
 
+/// A peer that claims to be a catalog in its client `display` gets a grant of a catalog.
+#[tokio::test]
+async fn a_peer_that_claims_to_be_a_catalog_gets_a_grant_of_a_catalog() {
+    let mut d = Doubles::default();
+    d.gatekeeper.expect_validate_grant_req().returning(|_, _| {
+        let mut request = grant_request();
+        request.client.display = Some(json!({ "participant_type": "Catalog" }));
+        Ok(request)
+    });
+    // the plan is all this test is about: refusing it ends the request there
+    d.gatekeeper
+        .expect_build_grant_plan()
+        .withf(|_, _, _, participant_type| *participant_type == ParticipantType::Catalog)
+        .times(1)
+        .returning(|_, _, _, _| Err(Errors::forbidden("stop")));
+
+    let response = d
+        .core()
+        .manage_grant_req(Bytes::new(), HeaderMap::new())
+        .await;
+
+    assert!(matches!(response, GrantResponse::Error(_)));
+}
+
 /// An invalid request is answered with a GNAP error and nothing is stored.
 #[tokio::test]
 async fn invalid_grant_request_is_answered_with_an_error() {
@@ -165,17 +201,37 @@ async fn invalid_grant_request_is_answered_with_an_error() {
 /// peer it belongs to.
 #[tokio::test]
 async fn continuation_approves_the_grant_with_a_token_for_the_peer() {
+    approves_the_first_continuation_of(ParticipantType::Agent).await;
+}
+
+/// A peer that claimed to be a catalog is stored as a catalog.
+#[tokio::test]
+async fn a_peer_that_claimed_to_be_a_catalog_is_stored_as_a_catalog() {
+    approves_the_first_continuation_of(ParticipantType::Catalog).await;
+}
+
+/// The first continuation of a grant whose peer claimed to be a `participant_type`.
+async fn approves_the_first_continuation_of(participant_type: ParticipantType) {
     let mut d = Doubles::default();
-    continuation(&mut d, Some("did:web:peer"));
+    continuation_of(&mut d, Some("did:web:peer"), participant_type.clone());
+    let claimed = participant_type.clone();
     d.gatekeeper
         .expect_build_mate_plan()
-        .withf(|holder, nick, url| {
-            holder == "did:web:peer" && nick == "peer" && url == "http://peer/callback"
+        .withf(move |holder, nick, url, kind| {
+            holder == "did:web:peer"
+                && nick == "peer"
+                && url == "http://peer/callback"
+                && *kind == claimed
         })
-        .returning(|holder, _, _| participant_plan(holder));
+        .returning(|holder, _, _, kind| {
+            let mut plan = participant_plan(holder);
+            plan.participant_type = kind;
+            plan
+        });
     d.repos
         .participant
         .expect_create_if_absent()
+        .withf(move |plan| plan.participant_type == participant_type)
         .times(1)
         .returning(|plan| Ok(participant(&plan.participant_id)));
     d.gatekeeper

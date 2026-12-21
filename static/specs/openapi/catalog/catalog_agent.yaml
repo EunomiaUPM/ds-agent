@@ -5580,6 +5580,7 @@ components:
       enum:
       - Agent
       - Authority
+      - Catalog
       - All
     JsonSchemaDocument:
       type: object

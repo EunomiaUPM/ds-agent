@@ -4618,6 +4618,7 @@ paths:
           enum:
           - Agent
           - Authority
+          - Catalog
           - All
       - name: participantNick
         in: query
@@ -14506,6 +14507,7 @@ components:
           enum:
           - Agent
           - Authority
+          - Catalog
           - All
         base_url:
           type: string
@@ -14534,6 +14536,7 @@ components:
           enum:
           - Agent
           - Authority
+          - Catalog
           - All
         base_url:
           type: string
@@ -14545,6 +14548,7 @@ components:
       enum:
       - Agent
       - Authority
+      - Catalog
       - All
     PatRecord:
       type: object

@@ -482,6 +482,7 @@ pub trait GateKeeperModule:
             None,
             None,
             grant_request.client.class_id.clone(),
+            grant_request.client.claimed_participant_type(),
         )?;
         let interaction = self.gatekeeper().build_interaction_plan(
             &grant.id,
@@ -555,6 +556,7 @@ pub trait GateKeeperModule:
                 &holder,
                 &grant.participant_nick,
                 &interaction.callback_uri,
+                grant.participant_type.clone(),
             );
             self.repo().participant().create_if_absent(mate).await?;
             let relation = self.gatekeeper().build_mate_rel_plan(&grant.role, &holder);

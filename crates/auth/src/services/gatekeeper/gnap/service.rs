@@ -217,6 +217,7 @@ impl GateKeeperTrait for GnapGateKeeperService {
         role: Option<RolePath>,
         visibility: Option<Visibility>,
         class_id: Option<String>,
+        participant_type: ParticipantType,
     ) -> Outcome<grant::Plan> {
         let class_id = class_id.ok_or_else(|| {
             Errors::format(
@@ -232,6 +233,7 @@ impl GateKeeperTrait for GnapGateKeeperService {
             role: role.unwrap_or_else(RolePath::root),
             visibility: visibility.unwrap_or(Visibility::Private),
             participant_nick: class_id,
+            participant_type,
             vc_type_config: None,
             kind: GrantKind::AccessToken,
         })
@@ -290,12 +292,18 @@ impl GateKeeperTrait for GnapGateKeeperService {
         )
     }
 
-    fn build_mate_plan(&self, holder: &str, nick: &str, base_url: &str) -> participant::Plan {
+    fn build_mate_plan(
+        &self,
+        holder: &str,
+        nick: &str,
+        base_url: &str,
+        participant_type: ParticipantType,
+    ) -> participant::Plan {
         let base_url = trim_4_base(base_url);
         participant::Plan {
             participant_id: holder.to_string(),
             participant_nick: nick.to_string(),
-            participant_type: ParticipantType::Agent,
+            participant_type,
             base_url,
             extra_fields: None,
         }

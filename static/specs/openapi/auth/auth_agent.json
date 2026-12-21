@@ -3538,6 +3538,7 @@
         "enum": [
           "Agent",
           "Authority",
+          "Catalog",
           "All"
         ]
       },

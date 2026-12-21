@@ -22,7 +22,7 @@ use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
 use ymir_core::errors::Outcome;
 use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::participants::{ParticipantType, Visibility};
 use ymir_data::entities::received::grant::FinalRotation;
 use ymir_data::entities::received::{grant, interaction};
 use ymir_data::entities::shared::{participant, participant_relation, resource_req};
@@ -41,11 +41,14 @@ pub trait GateKeeperTrait: Send + Sync + 'static {
     /// New received grant; `class_id` is the class the peer claims (its nick). Without a `role`
     /// the root handles it, and without a `visibility` it is public: once stored, a grant always
     /// has both.
+    /// The grant of a request; `participant_type` is what the peer claims to be in its client
+    /// `display` (an agent unless it claims to be a catalog).
     fn build_grant_plan(
         &self,
         role: Option<RolePath>,
         visibility: Option<Visibility>,
         class_id: Option<String>,
+        participant_type: ParticipantType,
     ) -> Outcome<grant::Plan>;
     fn build_resource_req_plan(
         &self,
@@ -65,7 +68,14 @@ pub trait GateKeeperTrait: Send + Sync + 'static {
         interact: Option<InteractRequest>,
     ) -> Outcome<interaction::Plan>;
     /// Participant record of the peer once verified.
-    fn build_mate_plan(&self, holder: &str, nick: &str, base_url: &str) -> participant::Plan;
+    /// The verified peer, of the type its grant claimed.
+    fn build_mate_plan(
+        &self,
+        holder: &str,
+        nick: &str,
+        base_url: &str,
+        participant_type: ParticipantType,
+    ) -> participant::Plan;
     /// Private relation of the verification with the verified peer, under `role`.
     fn build_mate_rel_plan(&self, role: &RolePath, holder: &str) -> participant_relation::Model;
     /// Parses a grant request; only HTTP signature key proofs are accepted.

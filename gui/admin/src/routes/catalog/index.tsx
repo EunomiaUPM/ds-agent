@@ -10,6 +10,7 @@ import { PageLayout } from "@eunomia/ui";
 import { useFederatedCatalog } from "shared/src/data/useFederatedCatalog";
 import { usePeerConnections } from "shared/src/data/peerConnection";
 import { useGetMyself } from "shared/src/data/orval/participants/participants";
+import { DspViews, dspIssued, dspTitle } from "shared/src/data/catalog";
 
 const TITLE = "Catalog Browser";
 const DESCRIPTION =
@@ -70,13 +71,18 @@ const RouteComponent = () => {
 
   if (federated.state === "error") {
     const status = federated.error instanceof HttpError ? federated.error.status : undefined;
+    const fromIndex = federated.source === "federated-catalog";
     const reason =
       status === 403
         ? "The gateway denied access to the federated catalog."
         : status === 502
-          ? "The gateway could not reach the catalog authority."
+          ? fromIndex
+            ? "The catalog agent could not read the Federated Catalog."
+            : "The gateway could not reach the catalog authority."
           : status === 200
-            ? "The authority returned an unexpected catalog format."
+            ? fromIndex
+              ? "The Federated Catalog answered in an unexpected format."
+              : "The authority returned an unexpected catalog format."
             : "Could not load the federated catalog.";
     return (
       <PageLayout>
@@ -124,7 +130,7 @@ const RouteComponent = () => {
         </div>
       </PageLayout>
     );
-  const { agents } = federated;
+  const { agents, source } = federated;
 
   const isOwn = (participantId: string) => participantId === myAgent?.participant_id;
   const visibleAgents = agents.filter((p) => {
@@ -150,6 +156,11 @@ const RouteComponent = () => {
   return (
     <PageLayout>
       {header}
+      <p className="text-xs text-muted-foreground">
+        {source === "federated-catalog"
+          ? "Catalogs as the Federated Catalog last crawled them. Request access to browse a participant's live catalog and negotiate."
+          : "Participants as the authority lists them."}
+      </p>
       {federated.stale && <p role="alert">Refresh failed. Showing the previous catalog.</p>}
       {agents.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -181,7 +192,9 @@ const RouteComponent = () => {
       )}
       {agents.length === 0 ? (
         <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted-foreground">
-          The authority lists no participants yet.
+          {source === "federated-catalog"
+            ? "Neither the Federated Catalog nor the authority lists any participant yet."
+            : "The authority lists no participants yet."}
         </div>
       ) : visibleAgents.length === 0 ? (
         <div role="status">
@@ -208,6 +221,11 @@ const RouteComponent = () => {
                 className={`rounded-xl ${highlighted ? "ring-2 ring-secondary-400 " : ""}`}
               >
                 <CatalogItem
+                  title={p.cached_catalog ? dspTitle(p.cached_catalog) : undefined}
+                  date={p.cached_catalog ? dspIssued(p.cached_catalog) : undefined}
+                  datasetNumber={
+                    p.cached_catalog ? DspViews.datasets(p.cached_catalog).length : undefined
+                  }
                   organizationName={p.participant_nick ?? "Unknown"}
                   id={p.participant_id ?? null}
                   connection={connections.statusOf(p.participant_id)}

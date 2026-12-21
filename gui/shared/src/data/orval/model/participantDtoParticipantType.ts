@@ -19,5 +19,6 @@ export type ParticipantDtoParticipantType = typeof ParticipantDtoParticipantType
 export const ParticipantDtoParticipantType = {
   Agent: 'Agent',
   Authority: 'Authority',
+  Catalog: 'Catalog',
   All: 'All',
 } as const;

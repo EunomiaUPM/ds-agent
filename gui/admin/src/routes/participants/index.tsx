@@ -7,7 +7,7 @@ import { getGetAllParticipantsQueryOptions } from "shared/src/data/orval/partici
  */
 
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ShieldCheck, Network, Plus } from "lucide-react";
+import { Library, ShieldCheck, Network, Plus } from "lucide-react";
 import { Button, CountBadge, FormatDate } from "@eunomia/ui";
 
 import { QueryTable } from "@eunomia/ui";
@@ -145,6 +145,7 @@ function RouteComponent() {
             options: [
               { label: "Agent", value: "Agent" },
               { label: "Authority", value: "Authority" },
+              { label: "Catalog", value: "Catalog" },
             ],
           },
         ]}
@@ -161,6 +162,8 @@ function RouteComponent() {
               >
                 {p.participant_type === "Authority" ? (
                   <ShieldCheck aria-hidden size={15} />
+                ) : p.participant_type === "Catalog" ? (
+                  <Library aria-hidden size={15} />
                 ) : (
                   <Network aria-hidden size={15} />
                 )}

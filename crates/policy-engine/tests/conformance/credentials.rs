@@ -5,10 +5,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use common::extensions::{ExtensionContext, ExtensionsConfig};
+use common::facades::catalog::Capability;
 use policy_api::compiled::{CompiledGovernance, CompiledPolicy};
 use policy_api::entities::{
-    AgreementContext, Capability, Decision, EvalContextBuilder, PeerContext, PolicyFamily,
-    PolicyPhase, VerifiedCredential,
+    AgreementContext, Decision, EvalContextBuilder, PeerContext, PolicyFamily, PolicyPhase,
+    VerifiedCredential,
 };
 use policy_api::odrl::OdrlReader;
 use policy_api::services::credentials::PeerCredentialsTrait;

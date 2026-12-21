@@ -28,10 +28,8 @@ use policy_api::extensions::LeftOperandTrait;
 use tonic::transport::Channel;
 use ymir_core::errors::{Errors, Outcome};
 
-use crate::remote::grpc::proto::measure_reply::Result as Reply;
 use crate::remote::grpc::proto::policy_extension_client::PolicyExtensionClient;
-use crate::remote::grpc::proto::typed_value::Value as Typed;
-use crate::remote::grpc::proto::{MeasureRequest, TypedValue};
+use crate::remote::grpc::proto::{measure_reply, typed_value, MeasureRequest, TypedValue};
 
 pub struct GrpcLeftOperand {
     key: String,
@@ -102,15 +100,15 @@ impl GrpcLeftOperand {
     /// The value the service sent, if it has the kind it declared.
     fn typed(&self, value: TypedValue) -> Outcome<Value> {
         let value = match value.value {
-            Some(Typed::Number(n)) => Value::Number(n),
-            Some(Typed::DateTime(raw)) => Value::DateTime(
+            Some(typed_value::Value::Number(n)) => Value::Number(n),
+            Some(typed_value::Value::DateTime(raw)) => Value::DateTime(
                 raw.parse::<DateTime<Utc>>()
                     .map_err(|e| self.unknown(&format!("bad date-time: {e}")))?,
             ),
-            Some(Typed::DurationSeconds(s)) => Value::Duration(TimeDelta::seconds(s)),
-            Some(Typed::Text(t)) => Value::Text(t),
-            Some(Typed::Bool(b)) => Value::Bool(b),
-            Some(Typed::Concept(c)) => Value::Concept(c),
+            Some(typed_value::Value::DurationSeconds(s)) => Value::Duration(TimeDelta::seconds(s)),
+            Some(typed_value::Value::Text(t)) => Value::Text(t),
+            Some(typed_value::Value::Bool(b)) => Value::Bool(b),
+            Some(typed_value::Value::Concept(c)) => Value::Concept(c),
             None => return Err(self.unknown("empty value")),
         };
         if value.kind() != Some(self.kind) {
@@ -160,12 +158,12 @@ impl LeftOperandTrait for GrpcLeftOperand {
             }
         };
         match reply.result {
-            Some(Reply::Value(value)) => {
+            Some(measure_reply::Result::Value(value)) => {
                 let value = self.typed(value)?;
                 self.remember(context, &value);
                 Ok(value)
             }
-            Some(Reply::Unknown(why)) => Err(self.unknown(&why)),
+            Some(measure_reply::Result::Unknown(why)) => Err(self.unknown(&why)),
             None => Err(self.unknown("empty reply")),
         }
     }

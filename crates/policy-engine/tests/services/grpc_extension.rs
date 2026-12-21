@@ -8,19 +8,19 @@ use chrono::Utc;
 use common::extensions::{
     ExtensionContext, ExtensionsConfig, FindingCode, GrpcExtensionConfig, Modality, Origin,
 };
+use common::facades::catalog::Capability;
 use policy_api::compiled::CompiledGovernance;
 use policy_api::entities::{
-    AgreementContext, Capability, Effect, EvalContextBuilder, PeerContext, PolicyFamily,
-    PolicyPhase,
+    AgreementContext, Effect, EvalContextBuilder, PeerContext, PolicyFamily, PolicyPhase,
 };
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
 use policy_api::services::decision::DecisionRequest;
 use policy_api::setup::FrozenExtensions;
-use policy_engine::remote::grpc::proto::measure_reply::Result as Reply;
+use policy_engine::remote::grpc::proto::measure_reply;
 use policy_engine::remote::grpc::proto::policy_extension_server::{
     PolicyExtension, PolicyExtensionServer,
 };
-use policy_engine::remote::grpc::proto::typed_value::Value as Typed;
+use policy_engine::remote::grpc::proto::typed_value;
 use policy_engine::remote::grpc::proto::{
     ContextPart, DescribeReply, DescribeRequest, LeftOperandInfo, MeasureReply, MeasureRequest,
     TypedValue, ValueKind,
@@ -46,8 +46,8 @@ impl PolicyExtension for Billing {
             version: "1.2.0".into(),
             operands: vec![LeftOperandInfo {
                 key: self.key.into(),
-                kind: ValueKind::Bool as i32,
-                needs: vec![ContextPart::Peer as i32],
+                kind: i32::from(ValueKind::Bool),
+                needs: vec![i32::from(ContextPart::Peer)],
                 cache_ttl_ms: 0,
                 description: "Whether the peer has paid".into(),
             }],
@@ -61,10 +61,10 @@ impl PolicyExtension for Billing {
         let context: serde_json::Value = serde_json::from_str(&request.into_inner().context)
             .map_err(|e| Status::invalid_argument(e.to_string()))?;
         let result = match context["peer"]["id"].as_str() {
-            Some("did:web:payer") => Reply::Value(TypedValue {
-                value: Some(Typed::Bool(true)),
+            Some("did:web:payer") => measure_reply::Result::Value(TypedValue {
+                value: Some(typed_value::Value::Bool(true)),
             }),
-            _ => Reply::Unknown("no billing record".into()),
+            _ => measure_reply::Result::Unknown("no billing record".into()),
         };
         Ok(Response::new(MeasureReply {
             result: Some(result),

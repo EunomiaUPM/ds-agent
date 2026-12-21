@@ -4,10 +4,11 @@
 use std::sync::Arc;
 
 use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use common::facades::catalog::Capability;
 use policy_api::compiled::{CompiledGovernance, PolicyCompiler};
 use policy_api::entities::Vocabulary;
 use policy_api::entities::{
-    Capability, ContextPart, Decision, EvalContextBuilder, PeerContext, VerifiedCredential,
+    ContextPart, Decision, EvalContextBuilder, PeerContext, VerifiedCredential,
 };
 use policy_api::extensions::PolicyExtensions;
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind, RightOperand, Vocab};

@@ -25,6 +25,7 @@ mod grpc_resources;
 mod http_catalog_exchange;
 mod http_clauses;
 mod http_dsp;
+mod http_federated_catalog;
 mod http_governance;
 mod http_odrl_policies;
 mod http_policy_templates;

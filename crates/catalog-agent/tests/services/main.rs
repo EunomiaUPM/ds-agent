@@ -29,6 +29,7 @@ mod closure;
 mod dataset_offerings;
 mod doctor;
 mod effective_offers;
+mod federated_catalog;
 mod governance;
 mod main_catalog;
 mod odrl_policies;

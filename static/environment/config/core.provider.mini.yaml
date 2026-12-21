@@ -80,6 +80,11 @@ catalog:
   policy_templates_folder: *policy_templates_folder
   datahub_host: null
   datahub_token: null
+  # Federated Catalog (EDC) whose cache the console browses in /admin/catalog; without it the
+  # console lists the participants of the authority. From the container, a FC on the host:
+  # federated_catalog:
+  #   url: "http://host.docker.internal:8181/api/management"
+  #   api_key: "change-me-management-key"
   ssi_auth: *min_known_config
   contracts: *min_known_config
 

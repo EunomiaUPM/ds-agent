@@ -38,6 +38,7 @@ use crate::grpc::resources::CatalogResourceGrpc;
 use crate::http::catalog_exchange::CatalogExchangeRouter;
 use crate::http::clauses::ClauseRouter;
 use crate::http::dataset_offerings::DatasetOfferingRouter;
+use crate::http::federated_catalog::FederatedCatalogRouter;
 use crate::http::governance::GovernanceRouter;
 use crate::http::odrl_policies::OdrlOfferEntityRouter;
 use crate::http::peer_catalogs::PeerCatalogRouter;
@@ -108,6 +109,10 @@ impl ServiceModuleTrait for CatalogAdminModule {
             .nest(
                 routes::peer_catalogs::PREFIX,
                 PeerCatalogRouter::new(ctx.clone()).router(),
+            )
+            .nest(
+                routes::federated_catalog::PREFIX,
+                FederatedCatalogRouter::new(ctx.clone()).router(),
             )
             .nest(
                 routes::dataset_offerings::PREFIX,

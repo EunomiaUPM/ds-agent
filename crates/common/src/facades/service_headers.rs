@@ -23,7 +23,7 @@ use ymir_oauth::token_validator::SERVICE_TOKEN;
 use ymir_vault::VaultTrait;
 
 /// Bearer headers with the service token, read from `vault` at each call; `None` without one.
-pub(crate) async fn service_headers(vault: &dyn VaultTrait) -> Option<HeaderMap> {
+pub async fn service_headers(vault: &dyn VaultTrait) -> Option<HeaderMap> {
     let token = vault.read(&SERVICE_TOKEN).await.ok()?;
     bearer_headers(token.text()).ok()
 }

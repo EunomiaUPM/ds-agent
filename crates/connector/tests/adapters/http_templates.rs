@@ -27,7 +27,7 @@ use connector::http::connector_template::ConnectorTemplateRouter;
 use connector::MockConnectorTemplateServiceTrait;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
 
 fn template(context: &str) -> Value {

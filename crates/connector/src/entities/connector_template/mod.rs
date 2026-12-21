@@ -34,17 +34,18 @@
 //! [`InteractionConfig`]: crate::entities::interaction::InteractionConfig
 //! [`ParameterDefinition`]: crate::entities::parameters::ParameterDefinition
 
-use crate::data::entities::connector_templates::NewConnectorTemplateModel;
-use crate::entities::auth_config::AuthenticationConfig;
-use crate::entities::interaction::InteractionConfig;
-use crate::entities::parameters::ParameterDefinition;
 use common::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
-use common::rdf::JsonLdType;
 use sea_orm::prelude::DateTimeWithTimeZone;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ymir_core::errors::Outcome;
+use ymir_core::types::JsonLdType;
 use ymir_oauth::Owner;
+
+use crate::data::entities::connector_templates::NewConnectorTemplateModel;
+use crate::entities::auth_config::AuthenticationConfig;
+use crate::entities::interaction::InteractionConfig;
+use crate::entities::parameters::ParameterDefinition;
 
 /// Display and versioning metadata for a connector template.
 #[derive(Debug, Clone, Serialize, Deserialize)]

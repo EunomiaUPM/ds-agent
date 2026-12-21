@@ -15,22 +15,24 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::entities::connector_instance::ConnectorInstantiationDto;
-use crate::entities::filters::ConnectorInstanceFilter;
-use crate::services::connector_instance::ConnectorInstanceServiceTrait;
+use std::sync::Arc;
+
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use common::rdf::JsonLd;
 use common::routes::connector as routes;
-use std::sync::Arc;
 use ymir_core::errors::Errors;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
+use ymir_core::types::JsonLd;
 use ymir_data::query::QuerySpec;
-use ymir_http::extract::{extract_path_urn, extract_payload};
+use ymir_http::extract::Extract;
+
+use crate::entities::connector_instance::ConnectorInstantiationDto;
+use crate::entities::filters::ConnectorInstanceFilter;
+use crate::services::connector_instance::ConnectorInstanceServiceTrait;
 
 pub use ymir_data::paginated_spec::PaginationParams;
 pub type ConnectorInstanceQuery = QuerySpec<ConnectorInstanceFilter>;
@@ -74,7 +76,7 @@ impl ConnectorInstanceRouter {
         user: UserInfo,
         input: Result<Json<JsonLd<ConnectorInstantiationDto>>, JsonRejection>,
     ) -> impl IntoResponse {
-        let mut input = match extract_payload(input) {
+        let mut input = match Extract::payload(input) {
             Ok(v) => v.into_inner(),
             Err(e) => return e.into_response(),
         };
@@ -89,7 +91,7 @@ impl ConnectorInstanceRouter {
         user: UserInfo,
         Path(id): Path<String>,
     ) -> impl IntoResponse {
-        let id = match extract_path_urn(&id) {
+        let id = match Extract::path_urn(&id) {
             Ok(urn) => urn,
             Err(err) => return err.into_response(),
         };
@@ -108,7 +110,7 @@ impl ConnectorInstanceRouter {
         user: UserInfo,
         Path(did): Path<String>,
     ) -> impl IntoResponse {
-        let did = match extract_path_urn(&did) {
+        let did = match Extract::path_urn(&did) {
             Ok(urn) => urn,
             Err(err) => return err.into_response(),
         };
@@ -131,7 +133,7 @@ impl ConnectorInstanceRouter {
         user: UserInfo,
         Path(did): Path<String>,
     ) -> impl IntoResponse {
-        let did = match extract_path_urn(&did) {
+        let did = match Extract::path_urn(&did) {
             Ok(urn) => urn,
             Err(err) => return err.into_response(),
         };

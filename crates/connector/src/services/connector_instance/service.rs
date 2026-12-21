@@ -15,6 +15,18 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use std::collections::HashMap;
+use std::str::FromStr;
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
+
+use common::facades::catalog::CatalogFacadeTrait;
+use events::ResourceAction;
+use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink, TypedEventSink};
+use urn::Urn;
+use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
+use ymir_data::repo::sea_orm::{AutocommitUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait};
+
 use crate::data::entities::connector_instances;
 use crate::data::factory_trait::ConnectorRepoTrait;
 use crate::data::repo_traits::connector_repo_errors::{
@@ -30,20 +42,11 @@ use crate::entities::interaction::InteractionConfig;
 use crate::entities::parameters::instance_parameters_map::InstanceParametersMapBuilder;
 use crate::entities::parameters::instance_parameters_resolver::InstanceParametersResolver;
 use crate::entities::parameters::instance_parameters_validator::InstanceParametersValidator;
+use crate::event_payloads::{
+    ConnectorLifecyclePayload, PolicyDecisionOutcome, PolicyDecisionPayload,
+};
 use crate::services::connector_instance::ConnectorInstanceServiceTrait;
 use crate::setup::ActiveTransferGuard;
-use common::db::{AutocommitUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait};
-use common::facades::catalog::CatalogFacadeTrait;
-use events::schemas::dataspace::{
-    ConnectorLifecyclePayload, PolicyDecisionOutcome, PolicyDecisionPayload, ResourceAction,
-};
-use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink, TypedEventSink};
-use std::collections::HashMap;
-use std::str::FromStr;
-use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
-use urn::Urn;
-use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
 
 #[derive(Default)]
 struct InstanceL1Cache {
@@ -239,7 +242,7 @@ impl ConnectorInstanceService {
     }
 }
 
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 #[async_trait::async_trait]
@@ -529,9 +532,7 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
                     Some(reason),
                 )
                 .await;
-                return Err(ConnectorErrors::conflict(format!(
-                    "connector instance {id} is referenced by {active} active transfer(s); terminate them before deleting the instance"
-                )));
+                return Err(Errors::instance_in_use(id_str, active));
             }
             true
         } else {

@@ -15,16 +15,18 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, RuntimeErr, SqlxError};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::repo::sea_orm::Executor;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+
 use crate::data::entities::connector_instances;
 use crate::data::entities::connector_instances::NewConnectorInstanceModel;
 use crate::data::repo_traits::connector_instance_repo::ConnectorInstanceRepoTrait;
 use crate::data::repo_traits::connector_repo_errors::{
     ConnectorAgentRepoErrors, ConnectorInstanceRepoErrors,
 };
-use common::db::Executor;
-use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, RuntimeErr, SqlxError};
-use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 pub struct ConnectorInstanceRepoForSql {
     db_connection: Executor,

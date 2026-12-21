@@ -18,6 +18,8 @@
 use thiserror::Error;
 use ymir_core::errors::{Errors, RepoIntoErrors};
 
+use crate::entities::errors::ConnectorErrors;
+
 #[derive(Error, Debug)]
 pub enum ConnectorAgentRepoErrors {
     #[error("Connector Template Repo error: {0}")]
@@ -85,7 +87,7 @@ impl RepoIntoErrors for ConnectorInstanceRepoErrors {
             Self::InstanceNotFound => {
                 Errors::missing_resource("connector_instance", self.to_string())
             }
-            Self::ErrorCreatingTemplateByDuplication(msg) => Errors::conflict(msg),
+            Self::ErrorCreatingTemplateByDuplication(msg) => Errors::distribution_taken(msg),
             other => Errors::db(other.to_string()).with_source(other),
         }
     }

@@ -15,21 +15,23 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::entities::connector_template::ConnectorTemplateDto;
-use crate::entities::filters::ConnectorTemplateFilter;
-use crate::services::connector_template::ConnectorTemplateServiceTrait;
+use std::sync::Arc;
+
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use common::rdf::JsonLd;
 use common::routes::connector as routes;
-use std::sync::Arc;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
+use ymir_core::types::JsonLd;
 use ymir_data::query::QuerySpec;
-use ymir_http::extract::extract_payload;
+use ymir_http::extract::Extract;
+
+use crate::entities::connector_template::ConnectorTemplateDto;
+use crate::entities::filters::ConnectorTemplateFilter;
+use crate::services::connector_template::ConnectorTemplateServiceTrait;
 
 #[derive(Clone)]
 pub struct ConnectorTemplateRouter {
@@ -89,7 +91,7 @@ impl ConnectorTemplateRouter {
         user: UserInfo,
         input: Result<Json<JsonLd<ConnectorTemplateDto>>, JsonRejection>,
     ) -> impl IntoResponse {
-        let mut input = match extract_payload(input) {
+        let mut input = match Extract::payload(input) {
             Ok(v) => v.into_inner(),
             Err(e) => return e.into_response(),
         };

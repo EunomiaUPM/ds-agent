@@ -18,6 +18,10 @@
 //! ConnectorInstanceService with mocked repositories and catalog facade: instantiation from a
 //! template, owner isolation and role checks.
 
+use std::collections::HashMap;
+use std::str::FromStr;
+use std::sync::{Arc, Mutex};
+
 use async_trait::async_trait;
 use common::facades::catalog::{CatalogDistribution, MockCatalogFacadeTrait};
 use common::test_utils::scopes::TestUsers;
@@ -39,12 +43,9 @@ use connector::{
 };
 use events::{EventCategory, EventEnvelope, EventOutcome, EventSeverity, EventSinkTrait};
 use serde_json::json;
-use std::collections::HashMap;
-use std::str::FromStr;
-use std::sync::{Arc, Mutex};
 use urn::Urn;
-use ymir_core::types::oauth::{RolePath, UserInfo};
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, UserInfo};
 use ymir_oauth::{Owner, OwnerScope};
 
 fn tenant_2() -> UserInfo {

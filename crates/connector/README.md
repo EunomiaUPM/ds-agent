@@ -27,7 +27,9 @@ src/
 │   ├── resource/            ProtocolSpec: HTTP or Kafka
 │   ├── common/              SecretString and SecretSource
 │   ├── parameters/          Placeholder extraction, validation and resolution
-│   └── filters.rs           Template and instance filters
+│   ├── filters.rs           Template and instance filters
+│   └── errors.rs            ConnectorConflict (409, codes 4950-4953) and ConnectorErrors
+├── event_payloads/     ConnectorLifecyclePayload and PolicyDecisionPayload (the dataplane emits it too)
 ├── services/           Template and instance use cases
 ├── facades/
 │   ├── connector_instance_facade/  Instances for other agents: local and remote (HTTP)
@@ -124,19 +126,21 @@ on the keystore: the dataplane implements `KeystoreLookup` and passes it in.
 
 ## Integration
 
-- `ConnectorModule::compose(config, root, bus, ports)` builds the services. `ConnectorPorts`
+- `ConnectorModule::compose(address, root, bus, ports)` builds the services on the catalog
+  agent's address. `ConnectorPorts`
   carries the catalog facade, always in-process.
 - `ConnectorModule::local_connector_instances()` serves instances in-process to agents that
   share the catalog's process (the monolith).
 - `ConnectorInstanceRemoteFacade` reads them from the catalog agent's HTTP API with the service
-  token. The dataplane and the transfer agent use it when they run apart. A 404 is reported as
+  token, read from the vault at each call (`ConnectorInstanceRemoteFacade::new(catalog, vault)`).
+  The dataplane and the transfer agent use it when they run apart. A 404 is reported as
   `None`, the same as the local facade.
 - With an event bus, the services publish `connector:template:{create,delete}` and
   `connector:instance:{create,delete}`.
 
 ## Setup
 
-`ConnectorModule` implements `ServiceModuleTrait` and mounts its routes under
+`ConnectorModule` implements `AgentModuleTrait` and mounts its routes under
 `{api}/connector` (`/api/v1/connector` by default). `ConnectorModule::migrations()` creates the
 `connector_templates`, `connector_instances` and distribution relation tables. The catalog
 agent registers both.

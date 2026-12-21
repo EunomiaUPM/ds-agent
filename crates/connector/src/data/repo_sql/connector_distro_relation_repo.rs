@@ -15,15 +15,17 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
+use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::repo::sea_orm::Executor;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
+use ymir_oauth::{Owner, OwnerScope};
+
 use crate::data::entities::connector_distro_relation;
 use crate::data::repo_traits::connector_distro_relation_repo::ConnectorDistroRelationRepoTrait;
 use crate::data::repo_traits::connector_repo_errors::{
     ConnectorAgentRepoErrors, ConnectorDistroRelationRepoErrors,
 };
-use common::db::Executor;
-use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
-use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_oauth::{Owner, OwnerScope};
 
 pub struct ConnectorDistroRelationRepoForSql {
     db_connection: Executor,

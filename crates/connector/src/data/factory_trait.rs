@@ -15,11 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use std::sync::Arc;
+
+use ymir_data::repo::sea_orm::Executor;
+
 use crate::data::repo_traits::connector_distro_relation_repo::ConnectorDistroRelationRepoTrait;
 use crate::data::repo_traits::connector_instance_repo::ConnectorInstanceRepoTrait;
 use crate::data::repo_traits::connector_template_repo::ConnectorTemplateRepoTrait;
-use common::db::Executor;
-use std::sync::Arc;
 
 #[mockall::automock]
 pub trait ConnectorRepoTrait: Send + Sync {

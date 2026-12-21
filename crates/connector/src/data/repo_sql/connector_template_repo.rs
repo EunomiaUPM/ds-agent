@@ -15,6 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Select, SqlErr};
+use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::query::FilterApplier;
+use ymir_data::repo::sea_orm::Executor;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
+use ymir_oauth::OwnerScope;
+
 use crate::data::entities::connector_templates;
 use crate::data::entities::connector_templates::NewConnectorTemplateModel;
 use crate::data::repo_traits::connector_repo_errors::{
@@ -23,12 +31,6 @@ use crate::data::repo_traits::connector_repo_errors::{
 use crate::data::repo_traits::connector_template_repo::ConnectorTemplateRepoTrait;
 use crate::entities::errors::ConnectorErrors;
 use crate::entities::filters::ConnectorTemplateFilter;
-use common::db::Executor;
-use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, Select, SqlErr};
-use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
-use ymir_data::query::FilterApplier;
-use ymir_oauth::OwnerScope;
 
 impl FilterApplier<Select<connector_templates::Entity>> for ConnectorTemplateFilter {
     fn apply_to(
@@ -84,13 +86,10 @@ impl ConnectorTemplateRepoTrait for ConnectorTemplateRepoForSql {
         match template {
             Ok(template) => Ok(template),
             Err(err) => match err.sql_err() {
-                Some(SqlErr::UniqueConstraintViolation(_)) => {
-                    Err(ConnectorErrors::conflict(format!(
-                        "connector template {}:{} already exists",
-                        new_template_model.name.as_deref().unwrap_or_default(),
-                        new_template_model.version.as_deref().unwrap_or_default(),
-                    )))
-                }
+                Some(SqlErr::UniqueConstraintViolation(_)) => Err(Errors::template_exists(
+                    new_template_model.name.as_deref().unwrap_or_default(),
+                    new_template_model.version.as_deref().unwrap_or_default(),
+                )),
                 _ => Err(ConnectorAgentRepoErrors::ConnectorTemplateRepoErrors(
                     ConnectorTemplateRepoErrors::ErrorCreatingTemplate(err.to_string()),
                 )
@@ -217,11 +216,9 @@ impl ConnectorTemplateRepoTrait for ConnectorTemplateRepoForSql {
                 _ => Ok(()),
             },
             Err(err) => match err.sql_err() {
-                Some(SqlErr::ForeignKeyConstraintViolation(_)) => Err(ConnectorErrors::conflict(
-                    format!(
-                        "connector template {name}:{version} is still referenced by one or more connector instances"
-                    ),
-                )),
+                Some(SqlErr::ForeignKeyConstraintViolation(_)) => {
+                    Err(Errors::template_in_use(name, version))
+                }
                 _ => Err(ConnectorAgentRepoErrors::ConnectorTemplateRepoErrors(
                     ConnectorTemplateRepoErrors::ErrorDeletingTemplate(err.to_string()),
                 )

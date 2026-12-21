@@ -17,19 +17,19 @@
 
 //! HTTP adapter for agents in another process.
 
+use std::sync::Arc;
+
 use axum::http::StatusCode;
-use common::config::types::min_known_config::MinKnownConfig;
-use common::config::types::traits::MinKnownConfigTrait;
-use common::rdf::JsonLd;
+use common::facades::service_headers;
 use urn::Urn;
-use ymir_config::types::HostType;
-use ymir_core::client::ClientExt;
+use ymir_client::{http_client, ClientExt};
+use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
 use ymir_core::errors::{Errors, Outcome, PetitionFailure};
-use ymir_core::utils::http_client;
+use ymir_core::types::JsonLd;
+use ymir_vault::VaultTrait;
 
 use crate::entities::connector_instance::ConnectorInstanceDto;
 use crate::facades::connector_instance_facade::ConnectorInstanceFacadeTrait;
-use common::facades::service_auth::ServiceAuth;
 
 /// Instances read from the catalog agent's connector API.
 ///
@@ -37,24 +37,27 @@ use common::facades::service_auth::ServiceAuth;
 /// provider gives. Propagating the caller is pending (as for the auth facades).
 pub struct ConnectorInstanceRemoteFacade {
     instances_url: String,
+    /// Holds the deployment's service token, read at each call.
+    vault: Arc<dyn VaultTrait>,
 }
 
 impl ConnectorInstanceRemoteFacade {
     /// `catalog` locates the agent hosting the connector.
-    pub fn new(catalog: &MinKnownConfig) -> Self {
+    pub fn new(catalog: &ApiAddress, vault: Arc<dyn VaultTrait>) -> Self {
         Self {
             instances_url: format!(
                 "{}{}/connector/instances",
-                catalog.get_host(HostType::Http),
-                catalog.get_api_version()
+                catalog.hosts().url(Transport::Http),
+                catalog.api_path()
             ),
+            vault,
         }
     }
 
     /// A 404 is an absent instance, as the local service reports it.
     async fn fetch(&self, url: &str) -> Outcome<Option<ConnectorInstanceDto>> {
         match http_client()
-            .get_json::<JsonLd<ConnectorInstanceDto>>(url, ServiceAuth::headers())
+            .get_json::<JsonLd<ConnectorInstanceDto>>(url, service_headers(&*self.vault).await)
             .await
         {
             Ok(instance) => Ok(Some(instance.into_inner())),

@@ -17,25 +17,22 @@
 
 //! Connector as a composable module, mounted by the catalog agent under `{api}/connector`.
 
-use axum::Router;
-use common::access::Access;
-use common::config::services::CatalogConfig;
-use sea_orm_migration::MigrationTrait;
-use ymir_config::traits::ApiConfigTrait;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_module::ServiceModuleTrait;
-
 use std::sync::Arc;
 
+use axum::Router;
+use common::access::Access;
+use common::routes::connector as routes;
+use events::EventSinkTrait;
+use sea_orm_migration::MigrationTrait;
+use ymir_core::config::address::{AddressConfigTrait, ApiAddress};
+use ymir_module_loader::{AgentModuleTrait, RootContext};
+
+use super::context::AppContext;
+use super::ConnectorPorts;
 use crate::facades::connector_instance_facade::local::ConnectorInstanceLocalFacade;
 use crate::facades::connector_instance_facade::ConnectorInstanceFacadeTrait;
 use crate::http::connector_instance::ConnectorInstanceRouter;
 use crate::http::connector_template::ConnectorTemplateRouter;
-use crate::setup::context::AppContext;
-use crate::setup::ports::ConnectorPorts;
-use common::routes::connector as routes;
-use events::EventSinkTrait;
 
 /// Connector as a module mounted by the catalog agent.
 pub struct ConnectorModule {
@@ -44,16 +41,16 @@ pub struct ConnectorModule {
 }
 
 impl ConnectorModule {
-    /// Builds the services on the catalog's config and root context.
+    /// Builds the services on the catalog agent's address and root context.
     pub fn compose(
-        config: &CatalogConfig,
+        address: &ApiAddress,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: &ConnectorPorts,
     ) -> Self {
         Self {
-            prefix: format!("{}/connector", config.common().get_api_version()),
-            ctx: AppContext::build(config, root, events, ports),
+            prefix: format!("{}/connector", address.api_path()),
+            ctx: AppContext::build(address, root, events, ports),
         }
     }
 
@@ -70,7 +67,7 @@ impl ConnectorModule {
     }
 }
 
-impl ServiceModuleTrait for ConnectorModule {
+impl AgentModuleTrait for ConnectorModule {
     fn name(&self) -> &'static str {
         "connector"
     }

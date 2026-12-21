@@ -19,40 +19,39 @@
 
 use std::sync::Arc;
 
+use events::EventSinkTrait;
+use ymir_core::config::address::{ApiAddress, HostSetConfigTrait, Transport};
+use ymir_data::repo::sea_orm::SeaOrmUnitOfWorkFactory;
+use ymir_module_loader::RootContext;
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
+
+use super::ConnectorPorts;
 use crate::data::factory_sql::ConnectorRepoForSql;
 use crate::services::connector_instance::service::ConnectorInstanceService;
 use crate::services::connector_instance::ConnectorInstanceServiceTrait;
 use crate::services::connector_template::service::ConnectorTemplateService;
 use crate::services::connector_template::ConnectorTemplateServiceTrait;
-use crate::setup::ports::ConnectorPorts;
-use common::config::services::CatalogConfig;
-use common::db::SeaOrmUnitOfWorkFactory;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::traits::HostsConfigTrait;
-use ymir_config::types::HostType;
-use ymir_module_loader::root_context::RootContext;
-use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 #[derive(Clone)]
 pub struct AppContext {
-    pub config: Arc<CatalogConfig>,
     pub template_svc: Arc<dyn ConnectorTemplateServiceTrait>,
     pub instance_svc: Arc<dyn ConnectorInstanceServiceTrait>,
     pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
 }
 
 impl AppContext {
+    /// `address` is the catalog agent's, which hosts the connector.
     pub fn build(
-        config: &CatalogConfig,
+        address: &ApiAddress,
         root: &RootContext,
-        events: Arc<dyn events::EventSinkTrait>,
+        events: Arc<dyn EventSinkTrait>,
         ports: &ConnectorPorts,
     ) -> Self {
         let repo = Arc::new(ConnectorRepoForSql::create_repo(root.db.clone()));
         let mut instance_svc = ConnectorInstanceService::new(
             repo.clone(),
             ports.catalog.clone(),
-            config.common().get_host(HostType::Http),
+            address.hosts.url(Transport::Http),
         )
         .with_units(Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())))
         .with_event_sink(events.clone());
@@ -62,7 +61,6 @@ impl AppContext {
         let instance_svc = Arc::new(instance_svc);
         let template_svc = Arc::new(ConnectorTemplateService::new(repo).with_event_sink(events));
         Self {
-            config: Arc::new(config.clone()),
             template_svc,
             instance_svc,
             oauth_validator: root.validator.clone(),

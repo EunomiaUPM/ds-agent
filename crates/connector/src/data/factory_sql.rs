@@ -15,6 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use std::sync::Arc;
+
+use sea_orm::DatabaseConnection;
+use ymir_data::repo::sea_orm::Executor;
+
 use crate::data::factory_trait::ConnectorRepoTrait;
 use crate::data::repo_sql::connector_distro_relation_repo::ConnectorDistroRelationRepoForSql;
 use crate::data::repo_sql::connector_instance_repo::ConnectorInstanceRepoForSql;
@@ -22,9 +27,6 @@ use crate::data::repo_sql::connector_template_repo::ConnectorTemplateRepoForSql;
 use crate::data::repo_traits::connector_distro_relation_repo::ConnectorDistroRelationRepoTrait;
 use crate::data::repo_traits::connector_instance_repo::ConnectorInstanceRepoTrait;
 use crate::data::repo_traits::connector_template_repo::ConnectorTemplateRepoTrait;
-use common::db::Executor;
-use sea_orm::DatabaseConnection;
-use std::sync::Arc;
 
 pub struct ConnectorRepoForSql {
     templates_repo: Arc<dyn ConnectorTemplateRepoTrait>,
@@ -34,7 +36,7 @@ pub struct ConnectorRepoForSql {
 
 impl ConnectorRepoForSql {
     pub fn create_repo(db_connection: DatabaseConnection) -> Self {
-        Self::from_executor(Executor::Pool(Arc::new(db_connection)))
+        Self::from_executor(Executor::Pool(db_connection))
     }
 
     pub fn from_executor(exec: Executor) -> Self {

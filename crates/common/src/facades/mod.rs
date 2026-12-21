@@ -113,3 +113,5 @@ pub mod agreement;
 pub mod auth;
 pub mod catalog;
 mod service_headers;
+
+pub use service_headers::service_headers;

@@ -28,6 +28,7 @@
 
 pub mod data;
 pub mod entities;
+pub mod event_payloads;
 pub mod facades;
 pub mod http;
 pub mod services;

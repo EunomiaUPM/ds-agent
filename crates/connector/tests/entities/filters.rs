@@ -17,11 +17,13 @@
 
 //! Connector template and instance filters: emptiness, date validation and query parsing.
 
+use std::str::FromStr;
+
 use chrono::{Duration, Utc};
 use connector::entities::filters::{ConnectorInstanceFilter, ConnectorTemplateFilter};
-use std::str::FromStr;
 use urn::Urn;
-use ymir_data::query::{QueryFilter, QuerySpec, Sort};
+use ymir_data::paginated_spec::Sort;
+use ymir_data::query::{QueryFilter, QuerySpec};
 
 /// A default template filter is empty, and a filled one is valid.
 #[test]

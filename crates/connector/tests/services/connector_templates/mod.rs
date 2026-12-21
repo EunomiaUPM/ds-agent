@@ -21,6 +21,8 @@
 mod isolation;
 mod validation;
 
+use std::sync::Arc;
+
 use common::test_utils::scopes::TestUsers;
 use connector::data::entities::connector_templates;
 use connector::data::factory_trait::MockConnectorRepoTrait;
@@ -33,9 +35,8 @@ use connector::entities::filters::ConnectorTemplateFilter;
 use connector::services::connector_template::service::ConnectorTemplateService;
 use connector::services::connector_template::ConnectorTemplateServiceTrait;
 use serde_json::json;
-use std::sync::Arc;
 use ymir_core::errors::RepoIntoErrors;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::{Page, Sort};
 use ymir_oauth::{Owner, OwnerScope};
 

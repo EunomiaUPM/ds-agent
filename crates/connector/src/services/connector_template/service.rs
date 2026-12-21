@@ -15,6 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use std::sync::Arc;
+
+use events::ResourceAction;
+use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink, TypedEventSink};
+use log::error;
+use ymir_core::errors::{Errors, Outcome};
+
 use crate::data::entities::connector_templates;
 use crate::data::factory_trait::ConnectorRepoTrait;
 use crate::entities::auth_config::AuthenticationConfig;
@@ -24,12 +31,8 @@ use crate::entities::parameters::connector_template_walker::ConnectorTemplateWal
 use crate::entities::parameters::template_parameters_extractor::TemplateParametersExtractor;
 use crate::entities::parameters::template_parameters_validator::TemplateParametersValidator;
 use crate::entities::parameters::ParameterDefinition;
+use crate::event_payloads::ConnectorLifecyclePayload;
 use crate::services::connector_template::ConnectorTemplateServiceTrait;
-use events::schemas::dataspace::{ConnectorLifecyclePayload, ResourceAction};
-use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink, TypedEventSink};
-use log::error;
-use std::sync::Arc;
-use ymir_core::errors::{Errors, Outcome};
 
 pub struct ConnectorTemplateService {
     repo: Arc<dyn ConnectorRepoTrait>,
@@ -115,7 +118,7 @@ impl ConnectorTemplateService {
 }
 
 use crate::entities::filters::ConnectorTemplateFilter;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
@@ -148,7 +151,7 @@ impl ConnectorTemplateServiceTrait for ConnectorTemplateService {
         let dtos = dtos?;
 
         Ok(Paginated::from_page(dtos, &page, total, |last| {
-            Cursor::encode_composite(
+            Cursor::encode(
                 &last
                     .metadata
                     .created_at

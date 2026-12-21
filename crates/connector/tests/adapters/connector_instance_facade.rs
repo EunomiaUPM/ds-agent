@@ -22,7 +22,6 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use axum::Router;
-use common::config::types::min_known_config::MinKnownConfig;
 use connector::http::connector_instance::ConnectorInstanceRouter;
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorInstanceFacadeTrait,
@@ -31,11 +30,13 @@ use connector::{
     PullLifecycle, TemplateVecString,
 };
 use urn::Urn;
+use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::{RolePath, UserInfo};
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, UserInfo};
 use ymir_oauth::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
 use ymir_oauth::OwnerScope;
+use ymir_vault::FileVault;
 
 const TENANT_A: &str = "tenant-a";
 
@@ -140,15 +141,16 @@ async fn remote_facade(svc: Arc<FakeInstances>) -> ConnectorInstanceRemoteFacade
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
 
-    let catalog: MinKnownConfig = serde_json::from_value(serde_json::json!({
-        "hosts": {
-            "http": { "protocol": "http", "url": "127.0.0.1", "port": port.to_string(), "internal_port": null },
-            "grpc": null, "graphql": null
-        },
-        "api_version": "v1"
-    }))
-    .unwrap();
-    ConnectorInstanceRemoteFacade::new(&catalog)
+    let http = HostConfig {
+        protocol: "http".to_string(),
+        host: "127.0.0.1".to_string(),
+        port: Some(port),
+        internal_port: None,
+    };
+    let catalog = ApiAddress::new(HostSetConfig { http, grpc: None }, "v1");
+    // A vault without the service token: the calls go without it.
+    let vault = FileVault::new(std::env::temp_dir().join("connector-tests-empty-vault"));
+    ConnectorInstanceRemoteFacade::new(&catalog, Arc::new(vault))
 }
 
 /// Finds by id and by distribution, and a missing instance is `None`.

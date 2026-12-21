@@ -34,12 +34,29 @@ pub struct FederatedCatalogEntry {
     pub catalog: Value,
 }
 
-/// What `GET /federated-catalog` answers: whether a Federated Catalog is configured and what it
-/// holds.
+/// What `GET /federated-catalog` answers: whether a Federated Catalog is configured and who it
+/// crawled. The catalogs stay behind the grants: a user reads one live, with access to it.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct FederatedCatalogView {
     pub configured: bool,
-    pub participants: Vec<FederatedCatalogEntry>,
+    pub participants: Vec<FederatedParticipantView>,
+}
+
+/// A participant the Federated Catalog crawled, without its catalog.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct FederatedParticipantView {
+    pub participant_id: String,
+    /// The DSP endpoint it was crawled from (`edc:originator`).
+    pub dsp_url: Option<String>,
+}
+
+impl From<FederatedCatalogEntry> for FederatedParticipantView {
+    fn from(entry: FederatedCatalogEntry) -> Self {
+        Self {
+            participant_id: entry.participant_id,
+            dsp_url: entry.dsp_url,
+        }
+    }
 }
 
 impl FederatedCatalogEntry {

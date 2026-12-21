@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The Federated Catalog API over a mocked service: whether one is configured, its participants
-//! and one participant's catalog by base64url DID.
+//! The Federated Catalog API over a mocked service: whether one is configured and who it crawled,
+//! never the catalogs themselves (those are read live, with a grant).
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -35,7 +35,7 @@ fn entry(did: &str) -> FederatedCatalogEntry {
     FederatedCatalogEntry {
         participant_id: did.to_string(),
         dsp_url: Some("http://peer/dsp/current".to_string()),
-        catalog: json!({"@id": "urn:catalog:1", "participantId": did}),
+        catalog: json!({"@id": "urn:catalog:1", "participantId": did, "dataset": [{"@id": "ds-1"}]}),
     }
 }
 
@@ -71,8 +71,9 @@ async fn unconfigured_list_says_so() {
     assert_eq!(body, json!({"configured": false, "participants": []}));
 }
 
+/// The list names the participants and their DSP endpoints, and nothing of their catalogs.
 #[tokio::test]
-async fn configured_list_has_the_participants() {
+async fn configured_list_has_the_participants_but_not_their_catalogs() {
     let mut service = MockFederatedCatalogServiceTrait::new();
     service
         .expect_get_all()
@@ -82,39 +83,21 @@ async fn configured_list_has_the_participants() {
     let (status, body) = get(service, "/").await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["configured"], true);
-    assert_eq!(body["participants"][1]["participant_id"], "did:web:b");
     assert_eq!(
-        body["participants"][0]["dsp_url"],
-        "http://peer/dsp/current"
+        body,
+        json!({"configured": true, "participants": [
+            {"participant_id": "did:web:a", "dsp_url": "http://peer/dsp/current"},
+            {"participant_id": "did:web:b", "dsp_url": "http://peer/dsp/current"},
+        ]})
     );
 }
 
+/// No route hands out one participant's cached catalog.
 #[tokio::test]
-async fn participant_by_base64url_did() {
-    let mut service = MockFederatedCatalogServiceTrait::new();
-    service.expect_is_configured().return_const(true);
-    service
-        .expect_get()
-        .withf(|did| did == "did:web:a")
-        .returning(|did| Ok(Some(entry(did))));
+async fn no_catalog_by_participant() {
+    let service = MockFederatedCatalogServiceTrait::new();
 
-    let (status, body) = get(service, &format!("/{}", PathId::encode("did:web:a"))).await;
+    let (status, _) = get(service, &format!("/{}", PathId::encode("did:web:a"))).await;
 
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["catalog"]["@id"], "urn:catalog:1");
-}
-
-/// A participant the cache does not hold, and any participant with no Federated Catalog, are 404.
-#[tokio::test]
-async fn missing_participant_or_catalog_is_not_found() {
-    let mut held = MockFederatedCatalogServiceTrait::new();
-    held.expect_is_configured().return_const(true);
-    held.expect_get().returning(|_| Ok(None));
-    let mut none = MockFederatedCatalogServiceTrait::new();
-    none.expect_is_configured().return_const(false);
-
-    let uri = format!("/{}", PathId::encode("did:web:a"));
-    assert_eq!(get(held, &uri).await.0, StatusCode::NOT_FOUND);
-    assert_eq!(get(none, &uri).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

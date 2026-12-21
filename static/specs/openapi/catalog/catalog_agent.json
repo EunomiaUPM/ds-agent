@@ -5742,11 +5742,11 @@
           "Federated Catalog"
         ],
         "operationId": "getFederatedCatalog",
-        "summary": "Catalogs of the dataspace in the Federated Catalog",
-        "description": "The catalogs the Federated Catalog named in `catalog.federated_catalog` crawled, one per\nparticipant. Without that config `configured` is false and `participants` empty: the\nconsole then lists the participants of the authority.\n",
+        "summary": "Participants of the dataspace in the Federated Catalog",
+        "description": "The participants whose catalogs the Federated Catalog named in `catalog.federated_catalog`\ncrawled, one entry each, without the catalogs: a user reads a catalog live, with a grant.\nWithout that config `configured` is false and `participants` empty: the console then lists\nthe participants of the authority.\n",
         "responses": {
           "200": {
-            "description": "Whether a Federated Catalog is configured, and its catalogs",
+            "description": "Whether a Federated Catalog is configured, and who it crawled",
             "content": {
               "application/json": {
                 "schema": {
@@ -5757,47 +5757,6 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
-          },
-          "502": {
-            "description": "The Federated Catalog could not be read or refused the API key"
-          }
-        }
-      }
-    },
-    "/api/v1/catalog-agent/federated-catalog/{peerId}": {
-      "get": {
-        "tags": [
-          "Federated Catalog"
-        ],
-        "operationId": "getFederatedCatalogOfParticipant",
-        "summary": "One participant's catalog in the Federated Catalog",
-        "parameters": [
-          {
-            "name": "peerId",
-            "in": "path",
-            "required": true,
-            "description": "Participant id (DID), in base64url without padding, so `:` and `%3A` survive every proxy.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The participant's cached catalog",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FederatedCatalogEntry"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           },
           "502": {
             "description": "The Federated Catalog could not be read or refused the API key"
@@ -9010,30 +8969,26 @@
           "participants": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/FederatedCatalogEntry"
+              "$ref": "#/components/schemas/FederatedCatalogParticipant"
             }
           }
         }
       },
-      "FederatedCatalogEntry": {
+      "FederatedCatalogParticipant": {
         "type": "object",
-        "description": "A participant's catalog as the Federated Catalog cached it.",
+        "description": "A participant the Federated Catalog crawled, without its catalog.",
         "required": [
-          "participant_id",
-          "catalog"
+          "participant_id"
         ],
         "properties": {
           "participant_id": {
             "type": "string",
-            "description": "The DID the catalog names as its participant."
+            "description": "The DID its catalog names as its participant."
           },
           "dsp_url": {
             "type": "string",
             "nullable": true,
             "description": "The DSP endpoint it was crawled from (`edc:originator`)."
-          },
-          "catalog": {
-            "$ref": "#/components/schemas/DspCatalog"
           }
         }
       },

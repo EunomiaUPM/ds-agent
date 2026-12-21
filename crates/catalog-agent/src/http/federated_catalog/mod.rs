@@ -15,19 +15,17 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The catalogs of the dataspace as the configured Federated Catalog crawled them.
+//! The participants of the dataspace the configured Federated Catalog crawled; their catalogs stay
+//! behind the grants.
 
 use std::sync::Arc;
 
 use axum::extract::State;
-use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use common::routes::catalog as routes;
-use ymir_core::errors::Errors;
 use ymir_core::types::oauth::UserInfo;
-use ymir_http::PathId;
 
 use crate::services::federated_catalog::FederatedCatalogView;
 use crate::setup::context::AppContext;
@@ -45,40 +43,19 @@ impl FederatedCatalogRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(routes::federated_catalog::ROOT, get(Self::handle_get_all))
-            .route(routes::federated_catalog::BY_PEER, get(Self::handle_get))
             .with_state(self)
     }
 
-    /// `{configured, participants}`: without a Federated Catalog in the config, `configured` is
+    /// `{configured, participants}`: who the Federated Catalog crawled, never their catalogs, which
+    /// a user reads live with a grant. Without a Federated Catalog in the config, `configured` is
     /// false and the list empty, so the console falls back to the authority.
     async fn handle_get_all(State(state): State<Self>, _user: UserInfo) -> Response {
         let service = state.ctx.federated_catalog();
         match service.get_all().await {
-            Ok(participants) => Json(FederatedCatalogView {
+            Ok(entries) => Json(FederatedCatalogView {
                 configured: service.is_configured(),
-                participants,
+                participants: entries.into_iter().map(Into::into).collect(),
             })
-            .into_response(),
-            Err(e) => e.into_response(),
-        }
-    }
-
-    /// The participant's DID comes in base64url ([`PathId`]).
-    async fn handle_get(
-        State(state): State<Self>,
-        _user: UserInfo,
-        PathId(peer_id): PathId,
-    ) -> Response {
-        let service = state.ctx.federated_catalog();
-        if !service.is_configured() {
-            return (StatusCode::NOT_FOUND, "no federated catalog is configured").into_response();
-        }
-        match service.get(&peer_id).await {
-            Ok(Some(entry)) => Json(entry).into_response(),
-            Ok(None) => Errors::missing_resource(
-                peer_id,
-                "the federated catalog holds no catalog of this participant",
-            )
             .into_response(),
             Err(e) => e.into_response(),
         }

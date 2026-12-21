@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
-use common::config::types::cache::CacheConfig;
 use policy_api::compiled::{CompiledPolicy, CustomEnginePlan};
 use policy_api::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, ContextPart, NewCompiledPolicyGroup, PolicyFamily,
@@ -18,7 +17,9 @@ use policy_store::{
     PolicyStoreMigrations,
 };
 use urn::Urn;
-use ymir_boot::cache::{EntityCacheTrait, LookupCacheTrait, NoopCache};
+use ymir_cache::entity::{
+    CacheBackend, CacheConfig, EntityCacheTrait, LookupCacheTrait, NoopCache,
+};
 use ymir_core::errors::{Errors, Outcome};
 
 fn sample_plan(id: &str, limit: Option<u64>, counts: bool) -> Arc<CompiledPolicy> {
@@ -295,11 +296,15 @@ async fn unbounded_count_reservations_increment_uses_without_fulfilling() {
     assert_eq!(stored.current_uses(), 3);
 }
 
-/// `CacheType::Noop` and `NoopCache` require no Redis connection and delegate directly.
+/// `backend: none` and `NoopCache` require no Redis connection and delegate directly.
 #[tokio::test]
 async fn cached_store_with_noop_cache_passes_through_without_redis() {
     let inner: Arc<dyn PolicyGroupStoreTrait> = Arc::new(InMemoryPolicyGroupStore::new());
-    let wrapped = PolicyGroupCacheBuilder::wrap(inner, &CacheConfig::default())
+    let no_cache = CacheConfig {
+        backend: CacheBackend::None,
+        ..CacheConfig::default()
+    };
+    let wrapped = PolicyGroupCacheBuilder::wrap(inner, &no_cache, None)
         .await
         .unwrap();
     let noop_decorated = CachedPolicyGroupStore::new(wrapped, NoopCache::new());

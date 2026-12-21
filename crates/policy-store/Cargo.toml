@@ -8,12 +8,10 @@ name = "policy_store"
 path = "src/lib.rs"
 
 [dependencies]
-common = { version = "0.4.0", path = "../common", default-features = false }
 policy-api = { version = "0.4.0", path = "../policy-api" }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 mockall = { workspace = true }
-redis = { workspace = true }
 sea-orm = { workspace = true }
 sea-orm-migration = { workspace = true }
 serde = { workspace = true }
@@ -22,8 +20,9 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 urn = { workspace = true }
 uuid = { workspace = true }
-ymir-boot = { workspace = true }
+ymir-cache = { workspace = true }
 ymir-core = { workspace = true }
+ymir-data = { workspace = true }
 
 [dev-dependencies]
 policy-api = { version = "0.4.0", path = "../policy-api", features = ["builder"] }

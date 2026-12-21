@@ -20,7 +20,6 @@
 use std::str::FromStr;
 
 use chrono::Utc;
-use common::db::Executor;
 use policy_api::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup, PolicyGroupStatus,
     UseReservationOutcome,
@@ -31,6 +30,7 @@ use sea_orm::{
     QueryFilter, QueryOrder, Statement, Value as SeaValue,
 };
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::repo::sea_orm::Executor;
 
 use crate::data::sea_orm::orm::{compiled_policy, compiled_policy_group};
 use crate::errors::PolicyStoreRepoErrors;

@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
-use common::db::Executor;
 use policy_api::services::group_store::PolicyGroupStoreTrait;
+use ymir_data::repo::sea_orm::Executor;
 
 /// Produces [`PolicyGroupStoreTrait`] instances bound to the root pool or a transaction [`Executor`].
 pub trait PolicyStoreFactoryTrait: Send + Sync {

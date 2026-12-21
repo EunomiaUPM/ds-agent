@@ -15,7 +15,7 @@ src/
 ├── lib.rs              Re-exports stores, factories, cache wrappers, migrations, and errors
 ├── errors.rs           `PolicyStoreRepoErrors` mapped to `ymir_core::errors::Errors`
 ├── cache/
-│   ├── mod.rs          `PolicyGroupCacheForRedis` (`ymir_boot::cache`) and `PolicyGroupCacheBuilder` (`CacheType::Noop | Redis`)
+│   ├── mod.rs          `PolicyGroupCacheBuilder` over ymir-cache's `CacheConfig` (`backend: none | memory | redis`)
 │   └── cached_store.rs `CachedPolicyGroupStore<C>`: read-through L2 decorator invalidating on status/refund mutations
 └── data/
     ├── factory.rs      `PolicyStoreFactoryTrait` (`group_store`, `scoped(&Executor)` for `UnitOfWork`)
@@ -45,9 +45,10 @@ tests/
 - **`refund_use(group_id)`:** Atomically decrements `runtime_state.uses` (floored at `0`) and
   reopens `FULFILLED -> ACTIVE` when an upstream `5xx` prevented delivery, without ever reopening
   `REVOKED` or `EXPIRED` groups.
-- **Optional Redis L2:** `PolicyGroupCacheBuilder::wrap` returns the bare primary store when
-  `cache_type: Noop` (zero Redis connections) and wraps it in `CachedPolicyGroupStore` when
-  `cache_type: Redis`.
+- **Optional L2:** `PolicyGroupCacheBuilder::wrap(inner, cache, secrets)` returns the bare primary
+  store with `backend: none` (zero Redis connections) and otherwise wraps it in
+  `CachedPolicyGroupStore` over the cache `CacheConfig::build` gives (in memory, or Redis with
+  the vault's credentials).
 
 ## Tests
 

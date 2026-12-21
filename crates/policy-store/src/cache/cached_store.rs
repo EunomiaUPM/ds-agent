@@ -26,20 +26,28 @@ use policy_api::entities::{
 use policy_api::services::group_store::PolicyGroupStoreTrait;
 use urn::Urn;
 use uuid::Uuid;
-use ymir_boot::cache::EntityCacheTrait;
+use ymir_cache::entity::EntityCacheTrait;
 use ymir_core::errors::Outcome;
 
-pub struct CachedPolicyGroupStore<C> {
+pub struct CachedPolicyGroupStore {
     inner: Arc<dyn PolicyGroupStoreTrait>,
-    cache: C,
+    cache: Arc<dyn EntityCacheTrait<CompiledPolicyGroup>>,
 }
 
-impl<C> CachedPolicyGroupStore<C>
-where
-    C: EntityCacheTrait<CompiledPolicyGroup>,
-{
+impl CachedPolicyGroupStore {
     /// Wraps `inner` with `cache` as a non-authoritative read-through L2 layer.
-    pub fn new(inner: Arc<dyn PolicyGroupStoreTrait>, cache: C) -> Self {
+    pub fn new(
+        inner: Arc<dyn PolicyGroupStoreTrait>,
+        cache: impl EntityCacheTrait<CompiledPolicyGroup> + 'static,
+    ) -> Self {
+        Self::shared(inner, Arc::new(cache))
+    }
+
+    /// Like [`new`](Self::new), with a cache already shared (as `CacheConfig::build` gives it).
+    pub fn shared(
+        inner: Arc<dyn PolicyGroupStoreTrait>,
+        cache: Arc<dyn EntityCacheTrait<CompiledPolicyGroup>>,
+    ) -> Self {
         Self { inner, cache }
     }
 
@@ -67,10 +75,7 @@ where
 }
 
 #[async_trait::async_trait]
-impl<C> PolicyGroupStoreTrait for CachedPolicyGroupStore<C>
-where
-    C: EntityCacheTrait<CompiledPolicyGroup>,
-{
+impl PolicyGroupStoreTrait for CachedPolicyGroupStore {
     async fn put_group(&self, group: &NewCompiledPolicyGroup) -> Outcome<CompiledPolicyGroup> {
         let stored = self.inner.put_group(group).await?;
         self.store_in_cache(&stored).await;

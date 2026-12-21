@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
-use common::db::Executor;
 use policy_api::services::group_store::PolicyGroupStoreTrait;
+use ymir_data::repo::sea_orm::Executor;
 
 use crate::data::factory::PolicyStoreFactoryTrait;
 use crate::data::in_memory::store::InMemoryPolicyGroupStore;

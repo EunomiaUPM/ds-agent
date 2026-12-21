@@ -26,7 +26,7 @@ use std::sync::Arc;
 use policy_api::entities::{Value, ValueKind};
 use policy_api::extensions::{FormConstraint, LeftOperandTrait, WrittenConstraint};
 use policy_api::odrl::{RightOperand, Vocab};
-use serde_json::{json, Value as Json};
+use serde_json::json;
 
 use crate::claims::operand::ClaimOperand;
 use crate::claims::path::ClaimPath;
@@ -41,7 +41,7 @@ impl ClaimConstraint {
     const ORDERED: [&'static str; 4] = ["odrl:lt", "odrl:lteq", "odrl:gt", "odrl:gteq"];
 
     /// Parses an expanded JSON-LD OVC statement and captures its serializable `spec`.
-    pub(crate) fn read(written: &Json) -> Result<FormConstraint, String> {
+    pub(crate) fn read(written: &serde_json::Value) -> Result<FormConstraint, String> {
         let written = WrittenConstraint::new(written);
         written.only(&[
             Self::LEFT,
@@ -70,15 +70,15 @@ impl ClaimConstraint {
     }
 
     /// Rebuilds a [`ClaimOperand`] from the serialized `spec` stored in a `CompiledPolicy`.
-    pub(crate) fn bind(spec: &Json) -> Result<Arc<dyn LeftOperandTrait>, String> {
+    pub(crate) fn bind(spec: &serde_json::Value) -> Result<Arc<dyn LeftOperandTrait>, String> {
         let subject_type = spec
             .get("subjectType")
-            .and_then(Json::as_str)
+            .and_then(serde_json::Value::as_str)
             .ok_or_else(|| "missing subjectType in claim spec".to_string())?
             .to_string();
         let raw_path = spec
             .get("path")
-            .and_then(Json::as_str)
+            .and_then(serde_json::Value::as_str)
             .ok_or_else(|| "missing path in claim spec".to_string())?;
         let path = ClaimPath::parse(raw_path)?;
         let kind_val = spec

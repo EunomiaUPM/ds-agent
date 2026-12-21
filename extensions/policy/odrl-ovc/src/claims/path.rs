@@ -20,7 +20,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use serde_json::Value as Json;
+use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Step {
@@ -87,7 +87,7 @@ impl ClaimPath {
 
     /// What the path names in `credential`. A member is looked for in each item of a list, and a
     /// claim with several values gives each of them.
-    pub fn select<'a>(&self, credential: &'a Json) -> Vec<&'a Json> {
+    pub fn select<'a>(&self, credential: &'a Value) -> Vec<&'a Value> {
         let mut found = vec![credential];
         for step in &self.steps {
             found = found
@@ -98,22 +98,22 @@ impl ClaimPath {
         found.into_iter().flat_map(Self::items).collect()
     }
 
-    fn follow<'a>(step: &Step, at: &'a Json) -> Vec<&'a Json> {
+    fn follow<'a>(step: &Step, at: &'a Value) -> Vec<&'a Value> {
         match (step, at) {
             (Step::Member(name), at) => Self::items(at)
                 .into_iter()
                 .filter_map(|item| item.get(name))
                 .collect(),
             (Step::Index(n), at) => at.get(*n).into_iter().collect(),
-            (Step::All, Json::Object(members)) => members.values().collect(),
+            (Step::All, Value::Object(members)) => members.values().collect(),
             (Step::All, at) => Self::items(at),
         }
     }
 
-    fn items(value: &Json) -> Vec<&Json> {
+    fn items(value: &Value) -> Vec<&Value> {
         match value {
-            Json::Array(items) => items.iter().collect(),
-            Json::Null => Vec::new(),
+            Value::Array(items) => items.iter().collect(),
+            Value::Null => Vec::new(),
             one => vec![one],
         }
     }

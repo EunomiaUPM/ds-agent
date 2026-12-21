@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use policy_api::constraint_form;
 use policy_api::extensions::{ConstraintFormTrait, FormConstraint, LeftOperandTrait};
-use serde_json::Value as Json;
+use serde_json::Value;
 
 use crate::claims::ClaimConstraint;
 
@@ -32,11 +32,11 @@ pub struct OvcConstraint;
 
 #[constraint_form("ovc:constraint")]
 impl ConstraintFormTrait for OvcConstraint {
-    fn read(&self, written: &Json) -> Result<FormConstraint, String> {
+    fn read(&self, written: &Value) -> Result<FormConstraint, String> {
         ClaimConstraint::read(written)
     }
 
-    fn bind(&self, spec: &Json) -> Result<Arc<dyn LeftOperandTrait>, String> {
+    fn bind(&self, spec: &Value) -> Result<Arc<dyn LeftOperandTrait>, String> {
         ClaimConstraint::bind(spec)
     }
 }
@@ -47,11 +47,11 @@ pub struct OvcRefinement;
 
 #[constraint_form("ovc:refinement")]
 impl ConstraintFormTrait for OvcRefinement {
-    fn read(&self, written: &Json) -> Result<FormConstraint, String> {
+    fn read(&self, written: &Value) -> Result<FormConstraint, String> {
         ClaimConstraint::read(written)
     }
 
-    fn bind(&self, spec: &Json) -> Result<Arc<dyn LeftOperandTrait>, String> {
+    fn bind(&self, spec: &Value) -> Result<Arc<dyn LeftOperandTrait>, String> {
         ClaimConstraint::bind(spec)
     }
 }

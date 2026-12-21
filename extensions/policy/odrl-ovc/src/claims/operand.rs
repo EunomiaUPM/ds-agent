@@ -19,7 +19,6 @@
 
 use policy_api::entities::{ContextPart, EvalContext, Value, ValueKind, VerifiedCredential};
 use policy_api::extensions::LeftOperandTrait;
-use serde_json::Value as Json;
 use ymir_core::errors::{Errors, Outcome};
 
 use crate::claims::path::ClaimPath;
@@ -41,13 +40,13 @@ impl ClaimOperand {
 
     /// Whether the credential, or what it is about, has the type the constraint asks for.
     fn is_asked(&self, credential: &VerifiedCredential) -> bool {
-        let asked = |t: &Json| t.as_str() == Some(self.subject_type.as_str());
+        let asked = |t: &serde_json::Value| t.as_str() == Some(self.subject_type.as_str());
         let subjects = match credential
             .claims
             .as_ref()
             .and_then(|c| c.get("credentialSubject"))
         {
-            Some(Json::Array(many)) => many.as_slice(),
+            Some(serde_json::Value::Array(many)) => many.as_slice(),
             Some(one) => std::slice::from_ref(one),
             None => &[],
         };
@@ -56,20 +55,20 @@ impl ClaimOperand {
                 .iter()
                 .filter_map(|s| s.get("type").or_else(|| s.get("@type")))
                 .any(|t| match t {
-                    Json::Array(many) => many.iter().any(asked),
+                    serde_json::Value::Array(many) => many.iter().any(asked),
                     one => asked(one),
                 })
     }
 
     /// A claim as a value of the kind it is compared with; numbers compared as text are text.
-    fn value_of(&self, claim: &Json) -> Outcome<Value> {
+    fn value_of(&self, claim: &serde_json::Value) -> Outcome<Value> {
         let plain = ["@value", "@id", "id"]
             .into_iter()
             .find_map(|member| claim.get(member))
             .unwrap_or(claim);
         let read = match (self.kind, plain) {
-            (ValueKind::Text, Json::Number(n)) => Ok(Value::Text(n.to_string())),
-            (ValueKind::Text, Json::Bool(b)) => Ok(Value::Text(b.to_string())),
+            (ValueKind::Text, serde_json::Value::Number(n)) => Ok(Value::Text(n.to_string())),
+            (ValueKind::Text, serde_json::Value::Bool(b)) => Ok(Value::Text(b.to_string())),
             (kind, plain) => Value::parse(kind, plain),
         };
         read.map_err(|e| Errors::parse(format!("the claim {}: {e}", self.path)))

@@ -21,7 +21,7 @@ use crate::entities::transfer_message::TransferMessage;
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_data::query::{Page, Sort};
+use ymir_data::paginated_spec::{Page, Sort};
 use ymir_oauth::{Owner, OwnerScope};
 
 #[mockall::automock]

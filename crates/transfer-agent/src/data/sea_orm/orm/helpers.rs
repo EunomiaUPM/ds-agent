@@ -16,7 +16,7 @@
  */
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value as Json;
+use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
 
 /// Enum and JSON column codecs shared by the ORM models and repositories.
@@ -36,12 +36,12 @@ impl OrmCodec {
             .to_string()
     }
 
-    pub(crate) fn ser_json<T: Serialize>(v: &T) -> Json {
+    pub(crate) fn ser_json<T: Serialize>(v: &T) -> Value {
         serde_json::to_value(v).expect("domain type serialization never fails")
     }
 
     pub(crate) fn deser_json<T: for<'de> Deserialize<'de>>(
-        v: Json,
+        v: Value,
         field: &'static str,
     ) -> Outcome<T> {
         serde_json::from_value(v).map_err(|e| Errors::crazy(field).with_source(e))

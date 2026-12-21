@@ -24,7 +24,7 @@ mod versions;
 use std::sync::Arc;
 
 use axum::extract::Request;
-use common::facades::grants_facade::VerifiedPeer;
+use common::facades::auth::grants::VerifiedPeer;
 use common::flow::idempotency::{IdempotencyRecord, IdempotencyVerdict};
 use common::flow::{IdempotencyGuard, IdempotencyKey, InMemoryIdempotencyStore};
 use transfer_agent::entities::protocol::ProtocolId;
@@ -33,7 +33,7 @@ use transfer_agent::protocols::dsp::entities::context_dsp::{
 };
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::RolePath;
+use ymir_core::types::access::RolePath;
 
 const CTX: &str = "https://w3id.org/dspace/2025/1/context.jsonld";
 
@@ -82,7 +82,7 @@ fn mate(participant_id: &str) -> VerifiedPeer {
     VerifiedPeer {
         participant_id: participant_id.into(),
         role: RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Public,
+        visibility: ymir_core::types::access::Visibility::Public,
     }
 }
 

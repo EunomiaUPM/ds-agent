@@ -29,16 +29,17 @@ use dataplane::entities::dataplane_transfers::{
 };
 use dataplane::proxy::TransferPolicyPortTrait;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
-use dataplane::DataplaneSignal;
+use dataplane_api::entities::DataplaneSignal;
 use dataplane_api::entities::{DataAddressDto, TransferContextConnectorRole, TransferRole};
+use dataplane_api::hooks::MockDataPlaneFacadeTrait;
 use dataplane_remote::dps::MockControlPlaneTrait;
 use dataplane_remote::signaling::messages::{
     DataFlowMessage, DataFlowTransition, FlowMove, FlowNotice, FlowOpening,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
+use transfer_agent::TransferConflict;
 use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;
 use transfer_agent::entities::dataflow::ExternalFlow;
-use transfer_agent::protocols::dsp::facades::dataplane_facade::MockDataPlaneFacadeTrait;
 use transfer_agent::services::data_access::DataAccessAgreements;
 use transfer_agent::services::dataflows::{DataflowService, DataflowServiceTrait, ExternalFlows};
 use transfer_agent::services::policy_store::AgreementPolicyStore;
@@ -301,7 +302,7 @@ async fn our_own_transfers_are_out_of_reach() {
         MockControlPlaneTrait::new(),
     );
     let opened = service.open(FlowOpening::Start, message(None)).await;
-    assert!(opened.is_err_and(|e| e.is_conflict()));
+    assert!(opened.is_err_and(|e| e.downcast::<TransferConflict>().is_some()));
     let moved = service
         .transition("flow-1", FlowMove::Terminate, DataFlowTransition::default())
         .await;

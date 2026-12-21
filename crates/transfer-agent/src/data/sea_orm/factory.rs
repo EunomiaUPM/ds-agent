@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use common::db::Executor;
+use ymir_data::repo::sea_orm::Executor;
 
 use crate::data::factory::DataFactory;
 use crate::data::repo::transfer_message::TransferMessageRepoTrait;

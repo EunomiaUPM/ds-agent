@@ -17,16 +17,15 @@
 
 use crate::entities::ids::{MessageId, ParticipantId, TransferProcessId};
 use crate::entities::message_envelope::MessageEnvelope;
-use crate::entities::protocol::{
-    ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata, TransferRole,
-};
+use crate::entities::protocol::{ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata};
 use crate::entities::transfer_message::Direction;
+use dataplane_api::entities::TransferRole;
 use serde::Deserialize;
-use serde_json::Value as Json;
+use serde_json::Value;
 use std::collections::HashMap;
 use url::Url;
 use urn::Urn;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
 use ymir_oauth::Owner;
 
 /// CommandType for creating a new `TransferProcess`
@@ -47,7 +46,7 @@ pub struct NewTransferProcessCommand {
     pub agreement_id: Urn,
     pub peer_participant_id: ParticipantId,
     pub identifiers: Option<HashMap<String, String>>,
-    pub properties: Option<Json>,
+    pub properties: Option<Value>,
 }
 
 /// CommandType for editing a new `TransferProcess`
@@ -57,8 +56,8 @@ pub struct EditTransferProcessCommand {
     pub state: Option<ProtocolState>,
     pub state_metadata: Option<StateMetadata>,
     pub identifiers: Option<HashMap<String, String>>,
-    pub properties: Option<Json>,
-    pub error_details: Option<Json>,
+    pub properties: Option<Value>,
+    pub error_details: Option<Value>,
 }
 
 /// CommandType for creating a new `TransferMessage`

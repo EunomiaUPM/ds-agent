@@ -15,23 +15,22 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
-
-use crate::data::repo::transfer_message::{TransferMessageRepoErrors, TransferMessageRepoTrait};
-use crate::data::sea_orm::orm::OrmCodec;
-use crate::data::sea_orm::orm::transfer_message as orm;
-use crate::entities::commands::NewTransferMessageCommand;
-use crate::entities::filters::TransferMessageFilter;
-use crate::entities::transfer_message::TransferMessage;
-use common::db::Executor;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
-    QuerySelect,
+    ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QuerySelect,
 };
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{Page, Sort};
+use ymir_data::paginated_spec::{Cursor, Page, SelectCursorExt, Sort};
+use ymir_data::repo::sea_orm::Executor;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
+use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+
+use crate::data::repo::transfer_message::{TransferMessageRepoErrors, TransferMessageRepoTrait};
+use crate::data::sea_orm::orm;
+use crate::data::sea_orm::orm::OrmCodec;
+use crate::entities::commands::NewTransferMessageCommand;
+use crate::entities::filters::TransferMessageFilter;
+use crate::entities::transfer_message::TransferMessage;
 
 pub struct SeaOrmTransferMessageRepo {
     db: Executor,
@@ -46,65 +45,59 @@ impl SeaOrmTransferMessageRepo {
         TransferMessageRepoErrors::ErrorFetchingTransferMessage(Box::new(e)).into_errors()
     }
 
-    fn decode_cursor(&self, cursor: &str) -> Outcome<chrono::DateTime<chrono::FixedOffset>> {
-        Cursor::decode_timestamp(cursor)
-            .map_err(|_| TransferMessageRepoErrors::InvalidCursor.into_errors())
-    }
-
     fn apply_base_filters(
-        mut q: sea_orm::Select<orm::Entity>,
+        mut q: sea_orm::Select<orm::transfer_message::Entity>,
         scope: &OwnerScope,
         filters: &TransferMessageFilter,
-    ) -> sea_orm::Select<orm::Entity> {
+    ) -> sea_orm::Select<orm::transfer_message::Entity> {
         q = q.filter(scope.condition(
-            orm::Column::UserId,
-            orm::Column::UserRole,
-            orm::Column::Visibility,
+            orm::transfer_message::Column::UserId,
+            orm::transfer_message::Column::UserRole,
+            orm::transfer_message::Column::Visibility,
         ));
         if let Some(user_id) = &filters.user_id {
-            q = q.filter(orm::Column::UserId.eq(user_id.as_str()));
+            q = q.filter(orm::transfer_message::Column::UserId.eq(user_id.as_str()));
         }
         if let Some(dir) = &filters.direction {
-            q = q.filter(orm::Column::Direction.eq(OrmCodec::ser_enum(dir)));
+            q = q.filter(orm::transfer_message::Column::Direction.eq(OrmCodec::ser_enum(dir)));
         }
         if let Some(protocol) = &filters.protocol {
-            q = q.filter(orm::Column::Protocol.eq(OrmCodec::ser_enum(protocol)));
+            q = q.filter(orm::transfer_message::Column::Protocol.eq(OrmCodec::ser_enum(protocol)));
         }
         if let Some(state) = &filters.state_transition_to {
-            q = q.filter(orm::Column::StateTransitionTo.eq(state.0.as_str()));
+            q = q.filter(orm::transfer_message::Column::StateTransitionTo.eq(state.0.as_str()));
         }
         if let Some(after) = filters.created_after {
-            q = q.filter(orm::Column::OccurredAt.gt(after));
+            q = q.filter(orm::transfer_message::Column::OccurredAt.gt(after));
         }
         if let Some(before) = filters.created_before {
-            q = q.filter(orm::Column::OccurredAt.lt(before));
+            q = q.filter(orm::transfer_message::Column::OccurredAt.lt(before));
         }
         q
     }
 
+    /// Messages are ordered by when they occurred only: ascending when asked, descending
+    /// otherwise; the cursor carries that time and the id.
     fn apply_page_and_sort(
         &self,
-        mut q: sea_orm::Select<orm::Entity>,
+        q: sea_orm::Select<orm::transfer_message::Entity>,
         page: &Page,
         sort: &Sort,
-    ) -> Outcome<sea_orm::Select<orm::Entity>> {
+    ) -> Outcome<sea_orm::Select<orm::transfer_message::Entity>> {
         if let Some(cursor) = &page.cursor {
-            let dt = self.decode_cursor(cursor)?;
-            q = match sort {
-                Sort::CreatedAtAsc => q.filter(orm::Column::OccurredAt.gt(dt)),
-                _ => q.filter(orm::Column::OccurredAt.lt(dt)),
-            };
-        } else if let Some(p) = page.page.filter(|p| *p > 1) {
-            q = q.offset(u64::from(p - 1) * u64::from(page.limit));
+            Cursor::decode(cursor)
+                .map_err(|_| TransferMessageRepoErrors::InvalidCursor.into_errors())?;
         }
-        Ok(match sort {
-            Sort::CreatedAtAsc => q
-                .order_by_asc(orm::Column::OccurredAt)
-                .order_by_asc(orm::Column::Id),
-            _ => q
-                .order_by_desc(orm::Column::OccurredAt)
-                .order_by_desc(orm::Column::Id),
-        })
+        let sort = match sort {
+            Sort::CreatedAtAsc => Sort::CreatedAtAsc,
+            _ => Sort::CreatedAtDesc,
+        };
+        Ok(q.apply_cursor_pagination_with_tie_break(
+            page,
+            sort,
+            orm::transfer_message::Column::OccurredAt,
+            orm::transfer_message::Column::Id,
+        ))
     }
 }
 
@@ -118,14 +111,14 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
         page: &Page,
         sort: &Sort,
     ) -> Outcome<Vec<TransferMessage>> {
-        let q = Self::apply_base_filters(orm::Entity::find(), scope, filters);
+        let q = Self::apply_base_filters(orm::transfer_message::Entity::find(), scope, filters);
         let q = self.apply_page_and_sort(q, page, sort)?;
-        q.limit(page.limit as u64)
+        q.limit(u64::from(page.limit))
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .into_iter()
-            .map(orm::Model::into_domain)
+            .map(orm::transfer_message::Model::into_domain)
             .collect()
     }
 
@@ -135,7 +128,7 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
         scope: &OwnerScope,
         filters: &TransferMessageFilter,
     ) -> Outcome<u64> {
-        Self::apply_base_filters(orm::Entity::find(), scope, filters)
+        Self::apply_base_filters(orm::transfer_message::Entity::find(), scope, filters)
             .count(&self.db)
             .await
             .map_err(Self::fetch_err)
@@ -150,16 +143,16 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
         page: &Page,
         sort: &Sort,
     ) -> Outcome<Vec<TransferMessage>> {
-        let q =
-            orm::Entity::find().filter(orm::Column::TransferProcessId.eq(process_id.to_string()));
+        let q = orm::transfer_message::Entity::find()
+            .filter(orm::transfer_message::Column::TransferProcessId.eq(process_id.to_string()));
         let q = Self::apply_base_filters(q, scope, filters);
         let q = self.apply_page_and_sort(q, page, sort)?;
-        q.limit(page.limit as u64)
+        q.limit(u64::from(page.limit))
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .into_iter()
-            .map(orm::Model::into_domain)
+            .map(orm::transfer_message::Model::into_domain)
             .collect()
     }
 
@@ -169,15 +162,15 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
         scope: &OwnerScope,
         id: &Urn,
     ) -> Outcome<Option<TransferMessage>> {
-        let q = orm::Entity::find_by_id(id.to_string()).filter(scope.condition(
-            orm::Column::UserId,
-            orm::Column::UserRole,
-            orm::Column::Visibility,
+        let q = orm::transfer_message::Entity::find_by_id(id.to_string()).filter(scope.condition(
+            orm::transfer_message::Column::UserId,
+            orm::transfer_message::Column::UserRole,
+            orm::transfer_message::Column::Visibility,
         ));
         q.one(&self.db)
             .await
             .map_err(Self::fetch_err)?
-            .map(orm::Model::into_domain)
+            .map(orm::transfer_message::Model::into_domain)
             .transpose()
     }
 
@@ -186,23 +179,23 @@ impl TransferMessageRepoTrait for SeaOrmTransferMessageRepo {
         &self,
         cmd: &NewTransferMessageCommand,
     ) -> Outcome<TransferMessage> {
-        orm::ActiveModel::from_domain(&TransferMessage::from_cmd(cmd)?)
+        orm::transfer_message::ActiveModel::from_domain(&TransferMessage::from_cmd(cmd)?)
             .insert(&self.db)
             .await
             .map_err(|e| {
                 TransferMessageRepoErrors::ErrorCreatingTransferMessage(Box::new(e)).into_errors()
             })
-            .and_then(orm::Model::into_domain)
+            .and_then(orm::transfer_message::Model::into_domain)
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete_transfer_message(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner> {
-        let q = orm::Entity::delete_many()
-            .filter(orm::Column::Id.eq(id.to_string()))
+        let q = orm::transfer_message::Entity::delete_many()
+            .filter(orm::transfer_message::Column::Id.eq(id.to_string()))
             .filter(scope.condition(
-                orm::Column::UserId,
-                orm::Column::UserRole,
-                orm::Column::Visibility,
+                orm::transfer_message::Column::UserId,
+                orm::transfer_message::Column::UserRole,
+                orm::transfer_message::Column::Visibility,
             ));
         let rows = q.exec_with_returning(&self.db).await.map_err(|e| {
             TransferMessageRepoErrors::ErrorDeletingTransferMessage(Box::new(e)).into_errors()

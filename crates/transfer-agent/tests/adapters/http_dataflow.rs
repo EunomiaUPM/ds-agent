@@ -26,14 +26,16 @@ use chrono::Utc;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use common::test_utils::scopes::TestUsers;
-use dataplane::{DataplaneSignal, DataplaneSignalSender};
+use dataplane::DataplaneSignalSender;
+use dataplane_api::entities::DataplaneSignal;
+use dataplane_api::entities::TransferRole;
 use http::StatusCode;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;
 use transfer_agent::entities::ids::TransferProcessId;
 use transfer_agent::entities::protocol::{
-    ProtocolId, ProtocolState, StateMetadata, TransferCorrelation, TransferRole,
+    ProtocolId, ProtocolState, StateMetadata, TransferCorrelation,
 };
 use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::protocols::dsp::http::dataflow::DataflowCallbackRouter;

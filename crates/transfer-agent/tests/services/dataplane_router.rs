@@ -8,9 +8,10 @@ use dataplane_api::entities::{
     TransferContextConnectorRole, TransferDirection, TransferProfile, TransferRole,
 };
 use dataplane_api::extensions::{BuiltDataPlane, DataPlaneSpec};
-use transfer_agent::protocols::dsp::facades::dataplane_facade::{
-    DataPlaneFacadeTrait, DataPlaneRouter, DataplaneHookContext, MockDataPlaneFacadeTrait,
-};
+use dataplane_api::hooks::DataPlaneFacadeTrait;
+use dataplane_api::hooks::DataplaneHookContext;
+use dataplane_api::hooks::MockDataPlaneFacadeTrait;
+use transfer_agent::protocols::dsp::facades::dataplane_facade::DataPlaneRouter;
 use urn::Urn;
 
 fn ctx() -> DataplaneHookContext {

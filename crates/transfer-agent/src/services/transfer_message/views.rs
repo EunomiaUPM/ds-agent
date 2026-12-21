@@ -21,8 +21,8 @@ use crate::entities::protocol::{ProtocolId, ProtocolMessageType};
 use crate::entities::transfer_message::{Direction, TransferMessage};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

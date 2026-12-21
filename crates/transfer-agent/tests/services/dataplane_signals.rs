@@ -29,11 +29,16 @@ use chrono::Utc;
 use common::dsp_common::DspActor;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
-use common::facades::grants_facade::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
-use common::facades::mates_facade::MockMatesFacadeTrait;
+use common::facades::auth::grants::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
+use common::facades::auth::participants::MockParticipantsFacadeTrait;
 use common::test_utils::scopes::TestUsers;
 use compact_str::CompactString;
-use dataplane::{DataplaneSignal, DataplaneSignalSender};
+use dataplane::DataplaneSignalSender;
+use dataplane_api::entities::DataplaneSignal;
+use dataplane_api::entities::TransferContextConnectorRole;
+use dataplane_api::entities::TransferDirection;
+use dataplane_api::entities::TransferRole;
+use dataplane_api::hooks::MockDataPlaneFacadeTrait;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
@@ -44,18 +49,17 @@ use transfer_agent::entities::ids::{MessageId, ParticipantId, TransferProcessId}
 use transfer_agent::entities::message_envelope::MessageEnvelope;
 use transfer_agent::entities::protocol::{
     CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolMessageType, ProtocolState,
-    StateMetadata, TransferCorrelation, TransferDirection, TransferRole,
+    StateMetadata, TransferCorrelation,
 };
 use transfer_agent::entities::transfer_message::Direction;
 use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::protocols::dsp::entities::context_common::{
-    DIRECTION_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
+    DIRECTION_PROPERTY, TransferContextProcessSlot,
 };
 use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspDomain, TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,
 };
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType;
-use transfer_agent::protocols::dsp::facades::dataplane_facade::MockDataPlaneFacadeTrait;
 use transfer_agent::protocols::dsp::services::dataplane_signals::DataplaneSignalWorker;
 use transfer_agent::protocols::dsp::services::dsp_flow::handlers::request::RequestHandler;
 use transfer_agent::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
@@ -66,9 +70,9 @@ use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
 use transfer_agent::services::transfer_process::views::TransferProcessView;
 use urn::Urn;
 use ymir_core::errors::Errors;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
+use ymir_module_loader::BackgroundWorker;
 
 use crate::support::context::TestContext;
 
@@ -221,9 +225,9 @@ async fn completed_signal_dispatches_transfer_completion_message_and_completes_p
         .expect_get_agreement()
         .returning(move |_| Ok(agr.clone()));
 
-    let mut mates = MockMatesFacadeTrait::new();
+    let mut mates = MockParticipantsFacadeTrait::new();
     mates
-        .expect_get_mate_by_id()
+        .expect_get_by_id()
         .returning(|_, _| Err(Errors::missing_resource("mate", "not found")));
 
     let mut grants = MockGrantsFacadeTrait::new();
@@ -362,9 +366,9 @@ async fn failed_signal_forces_local_termination_and_dataplane_cleanup_when_peer_
         .expect_get_agreement()
         .returning(move |_| Ok(agr.clone()));
 
-    let mut mates = MockMatesFacadeTrait::new();
+    let mut mates = MockParticipantsFacadeTrait::new();
     mates
-        .expect_get_mate_by_id()
+        .expect_get_by_id()
         .returning(|_, _| Err(Errors::missing_resource("mate", "not found")));
 
     let mut grants = MockGrantsFacadeTrait::new();
@@ -553,9 +557,9 @@ async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_pee
         .expect_get_agreement()
         .returning(move |_| Ok(agr.clone()));
 
-    let mut mates = MockMatesFacadeTrait::new();
+    let mut mates = MockParticipantsFacadeTrait::new();
     mates
-        .expect_get_mate_by_id()
+        .expect_get_by_id()
         .returning(|_, _| Err(Errors::missing_resource("mate", "not found")));
 
     let mut grants = MockGrantsFacadeTrait::new();
@@ -619,10 +623,10 @@ async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_pee
 #[tokio::test]
 async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
     use common::access::Caller;
+    use dataplane_api::entities::DataAddressDto;
     use transfer_agent::protocols::dsp::entities::context_rpc::{
         TransferRpcBody, TransferRpcTyped,
     };
-    use transfer_agent::protocols::dsp::entities::data_address::DataAddressDto;
 
     let agreement_urn = sample_urn(99);
     let agr = sample_agreement(agreement_urn.clone());
@@ -632,9 +636,9 @@ async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
         .expect_get_agreement()
         .returning(move |_| Ok(agr.clone()));
 
-    let mut mates = MockMatesFacadeTrait::new();
+    let mut mates = MockParticipantsFacadeTrait::new();
     mates
-        .expect_get_mate_by_id()
+        .expect_get_by_id()
         .returning(|_, _| Err(Errors::missing_resource("mate", "not found")));
 
     let mut grants = MockGrantsFacadeTrait::new();

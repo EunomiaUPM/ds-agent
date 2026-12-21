@@ -18,11 +18,8 @@
 //! The outbound flow's load step: the process, peer, agreement and target of a message, and
 //! the DSP message itself, built in JSON-LD and read back through RDF.
 
-use crate::protocols::dsp::entities::context_common::StoredProfile;
-use dataplane_api::entities::TransferProfile;
 use std::str::FromStr;
 use std::sync::Arc;
-use ymir_config::traits::CommonConfigTrait;
 
 use common::access::Caller;
 use common::dsp_common::DspActor;
@@ -30,19 +27,20 @@ use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::dsp_common::paths;
 use common::rdf::{RdfMessage, RdfProtocolTrait};
+use dataplane_api::entities::TransferProfile;
 use serde_json::{Map, Value, json};
 use url::Url;
 use urn::Urn;
-use ymir_config::traits::HostsConfigTrait;
-use ymir_config::types::HostType;
+use ymir_core::config::address::HostSetConfigTrait;
+use ymir_core::config::address::Transport;
+use ymir_core::entities::participant::Model;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::Owner;
 
 use crate::entities::ids::TransferProcessId;
-use crate::entities::protocol::{TransferDirection, TransferRole};
 use crate::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;
+use crate::protocols::dsp::entities::context_common::StoredProfile;
 use crate::protocols::dsp::entities::context_rpc::{
     HookFacts, TransferRpcDomain, TransferRpcTyped,
 };
@@ -51,6 +49,8 @@ use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::setup::context::AppContext;
+use dataplane_api::entities::TransferDirection;
+use dataplane_api::entities::TransferRole;
 
 /// Resolves what an outbound message needs before it can be checked and sent.
 pub struct TransferRpcLoader {
@@ -81,7 +81,7 @@ impl TransferRpcLoader {
 
     /// This agent's DSP base, the default callback a provider answers to.
     fn own_dsp_base(&self) -> String {
-        let host = self.ctx.config.common().get_host(HostType::Http);
+        let host = self.ctx.config.address().hosts.url(Transport::Http);
         format!("{host}{}", paths::DSP_CURRENT)
     }
 
@@ -97,12 +97,12 @@ impl TransferRpcLoader {
     }
 
     /// The peer's participant record, when `user` sees it; an unknown peer is no error here.
-    async fn peer_mate(&self, user: &UserInfo, peer_id: &str) -> Option<Mates> {
+    async fn peer_mate(&self, user: &UserInfo, peer_id: &str) -> Option<Model> {
         self.ctx
             .ports
             .auth
-            .mates
-            .get_mate_by_id(user, peer_id.to_string())
+            .participants
+            .get_by_id(user, peer_id.to_string())
             .await
             .inspect_err(
                 |e| tracing::debug!(peer = peer_id, error = %e, "peer is not a known mate"),

@@ -20,10 +20,12 @@ use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_core::types::access::UserInfo;
+use ymir_data::BatchRequests;
+use ymir_data::MAX_BATCH_IDS;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
 use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::transfer_process::TransferProcessRepoTrait;
@@ -35,8 +37,8 @@ use crate::services::transfer_process::TransferProcessServiceTrait;
 use crate::services::transfer_process::views::TransferProcessView;
 use crate::setup::TransferEvents;
 use crate::setup::context::{AppContext, CtxRef};
-use common::db::ScopedContextTrait;
 use events::EventActor;
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 pub struct TransferProcessService {
     ctx: CtxRef,
@@ -117,11 +119,9 @@ impl TransferProcessServiceTrait for TransferProcessService {
             })
             .collect();
         Ok(Paginated::from_page(items, &page, Some(total), |p| {
-            Cursor::encode_sorted_with_id(
-                &p.created_at,
-                &p.updated_at,
-                sort,
-                Some(p.id.as_urn().as_str()),
+            Cursor::encode(
+                sort.pick(&p.created_at, &p.updated_at),
+                p.id.as_urn().as_str(),
             )
         }))
     }

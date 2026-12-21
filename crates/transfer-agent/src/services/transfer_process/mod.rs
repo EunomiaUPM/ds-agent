@@ -20,9 +20,9 @@ use crate::entities::filters::TransferProcessFilter;
 use crate::services::transfer_process::views::TransferProcessView;
 use urn::Urn;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Paginated, Sort};
+use ymir_core::types::access::UserInfo;
+use ymir_data::BatchRequests;
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
 
 pub mod service;
 pub mod views;

@@ -22,10 +22,10 @@ use common::flow::FlowGuardTrait;
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use ymir_core::errors::Outcome;
 
-use crate::entities::protocol::TransferRole;
 use crate::protocols::dsp::entities::context_dsp::TransferDspOutcome;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::services::dsp_flow::service::TransferDspFlow;
+use dataplane_api::entities::TransferRole;
 
 /// Ids of provider processes waiting for their `TransferStartMessage`.
 pub struct AutoStartJobs(pub(crate) UnboundedReceiver<String>);

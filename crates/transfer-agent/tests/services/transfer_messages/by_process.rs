@@ -79,7 +79,7 @@ async fn get_all_by_process_full_page_produces_cursor() {
     let process_urn = p_urn(1);
     let msg = make_message(1);
     let expected =
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(msg.occurred_at().to_rfc3339());
+        ymir_data::paginated_spec::Cursor::encode(&msg.occurred_at(), msg.id().as_urn().as_str());
     let mc = msg.clone();
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_messages_by_process_id()

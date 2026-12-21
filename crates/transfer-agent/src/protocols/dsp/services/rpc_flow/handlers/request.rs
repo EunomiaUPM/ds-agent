@@ -26,13 +26,13 @@ use serde_json::{Value, json};
 use url::Url;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::{ParticipantId, TransferProcessId};
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{
-    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata, TransferRole,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata,
 };
 use crate::entities::transfer_message::Direction;
 use crate::protocols::dsp::entities::context_common::{DIRECTION_PROPERTY, FORMAT_PROPERTY};
@@ -42,6 +42,7 @@ use crate::protocols::dsp::entities::state_change::TransferMessageRecord;
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::setup::context::AppContext;
+use dataplane_api::entities::TransferRole;
 
 /// Creates the consumer process with the provider's pid, records the request and runs the
 /// dataplane's request hook.

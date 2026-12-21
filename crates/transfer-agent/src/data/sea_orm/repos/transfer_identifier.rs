@@ -15,15 +15,15 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::db::Executor;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::repo::sea_orm::Executor;
 
 use crate::data::repo::transfer_process_identifier::{
     TransferIdentifierRepoErrors, TransferIdentifierRepoTrait,
 };
-use crate::data::sea_orm::orm::transfer_identifier as orm;
+use crate::data::sea_orm::orm::transfer_identifier;
 use crate::entities::transfer_process_identifier::TransferProcessIdentifier;
 
 pub struct SeaOrmTransferIdentifierRepo {
@@ -47,13 +47,13 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
         &self,
         process_id: &Urn,
     ) -> Outcome<Vec<TransferProcessIdentifier>> {
-        orm::Entity::find()
-            .filter(orm::Column::TransferProcessId.eq(process_id.to_string()))
+        transfer_identifier::Entity::find()
+            .filter(transfer_identifier::Column::TransferProcessId.eq(process_id.to_string()))
             .all(&self.db)
             .await
             .map_err(Self::db_err)?
             .into_iter()
-            .map(orm::Model::into_domain)
+            .map(transfer_identifier::Model::into_domain)
             .collect()
     }
 
@@ -66,13 +66,13 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
             return Ok(vec![]);
         }
         let ids: Vec<String> = process_id_batch.iter().map(|u| u.to_string()).collect();
-        orm::Entity::find()
-            .filter(orm::Column::TransferProcessId.is_in(ids))
+        transfer_identifier::Entity::find()
+            .filter(transfer_identifier::Column::TransferProcessId.is_in(ids))
             .all(&self.db)
             .await
             .map_err(Self::db_err)?
             .into_iter()
-            .map(orm::Model::into_domain)
+            .map(transfer_identifier::Model::into_domain)
             .collect()
     }
 
@@ -82,13 +82,13 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
         process_id: &Urn,
         key: &str,
     ) -> Outcome<Option<TransferProcessIdentifier>> {
-        orm::Entity::find()
-            .filter(orm::Column::TransferProcessId.eq(process_id.to_string()))
-            .filter(orm::Column::Key.eq(key))
+        transfer_identifier::Entity::find()
+            .filter(transfer_identifier::Column::TransferProcessId.eq(process_id.to_string()))
+            .filter(transfer_identifier::Column::Key.eq(key))
             .one(&self.db)
             .await
             .map_err(Self::db_err)?
-            .map(orm::Model::into_domain)
+            .map(transfer_identifier::Model::into_domain)
             .transpose()
     }
 
@@ -98,14 +98,17 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
         process_id: &Urn,
         identifier: &TransferProcessIdentifier,
     ) -> Outcome<TransferProcessIdentifier> {
-        let active = orm::ActiveModel::from_domain(process_id, identifier);
+        let active = transfer_identifier::ActiveModel::from_domain(process_id, identifier);
         // ON CONFLICT (transfer_process_id, key) DO UPDATE SET value = excluded.value
         use sea_orm::sea_query::OnConflict;
-        orm::Entity::insert(active)
+        transfer_identifier::Entity::insert(active)
             .on_conflict(
-                OnConflict::columns([orm::Column::TransferProcessId, orm::Column::Key])
-                    .update_column(orm::Column::Value)
-                    .to_owned(),
+                OnConflict::columns([
+                    transfer_identifier::Column::TransferProcessId,
+                    transfer_identifier::Column::Key,
+                ])
+                .update_column(transfer_identifier::Column::Value)
+                .to_owned(),
             )
             .exec(&self.db)
             .await
@@ -121,9 +124,9 @@ impl TransferIdentifierRepoTrait for SeaOrmTransferIdentifierRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete_identifier(&self, process_id: &Urn, key: &str) -> Outcome<()> {
-        orm::Entity::delete_many()
-            .filter(orm::Column::TransferProcessId.eq(process_id.to_string()))
-            .filter(orm::Column::Key.eq(key))
+        transfer_identifier::Entity::delete_many()
+            .filter(transfer_identifier::Column::TransferProcessId.eq(process_id.to_string()))
+            .filter(transfer_identifier::Column::Key.eq(key))
             .exec(&self.db)
             .await
             .map_err(|e| {

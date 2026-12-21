@@ -51,7 +51,7 @@ async fn get_all_empty_result() {
 async fn get_all_full_page_produces_cursor_from_occurred_at() {
     let msg = make_message(1);
     let expected =
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(msg.occurred_at().to_rfc3339());
+        ymir_data::paginated_spec::Cursor::encode(&msg.occurred_at(), msg.id().as_urn().as_str());
     let mc = msg.clone();
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_get_all_transfer_messages()

@@ -16,7 +16,6 @@
  */
 
 use axum::Router;
-use common::config::services::TransferConfig;
 use dataplane::setup::DataplaneModule;
 use events::EventSinkTrait;
 use policy_api::setup::FrozenExtensions;
@@ -24,11 +23,12 @@ use sea_orm_migration::MigrationTrait;
 use std::sync::Arc;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::module_group::ModuleGroup;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::AgentModuleTrait;
+use ymir_module_loader::ModuleGroup;
+use ymir_module_loader::RootContext;
 
 use crate::SERVICE_NAME;
+use crate::config::TransferSettings;
 use crate::protocols::dsp::setup::DspModule;
 use crate::services::dataflows::DataflowService;
 use crate::setup::admin_module::TransferAdminModule;
@@ -44,7 +44,7 @@ pub struct TransferAgentModule {
 impl TransferAgentModule {
     /// Builds the agent on the shared root context, the given ports and the frozen extensions.
     pub fn compose(
-        config: &TransferConfig,
+        config: &TransferSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: &TransferPorts,
@@ -75,7 +75,7 @@ impl TransferAgentModule {
     }
 }
 
-impl ServiceModuleTrait for TransferAgentModule {
+impl AgentModuleTrait for TransferAgentModule {
     fn name(&self) -> &'static str {
         SERVICE_NAME
     }
@@ -96,7 +96,7 @@ impl ServiceModuleTrait for TransferAgentModule {
         self.modules.grpc_descriptors()
     }
 
-    fn workers(&self) -> Vec<Box<dyn ymir_module_loader::workers::BackgroundWorker>> {
+    fn workers(&self) -> Vec<Box<dyn ymir_module_loader::BackgroundWorker>> {
         self.modules.workers()
     }
 }

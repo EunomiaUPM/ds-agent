@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Eunomia RPC routes a local user calls to make the agent send transfer messages, and the endpoint
+//! Eunomia RPC transfer a local user calls to make the agent send transfer messages, and the endpoint
 //! the DSP TCK uses to make a consumer open a transfer (TCK mode only).
 
 pub mod adapter;
@@ -33,13 +33,13 @@ use common::dsp_common::paths;
 use http::header::HOST;
 use http::{HeaderMap, StatusCode};
 use serde::Deserialize;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::protocols::dsp::entities::context_rpc::TransferRpcBody;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::http::rpc::adapter::TransferRpcAdapter;
 use crate::protocols::dsp::setup::context::DspContext;
-use common::routes::transfer as routes;
+use common::routes::transfer;
 
 /// What the TCK posts to `dataspacetck.dsp.connector.transfer.initiate.url`.
 #[derive(Debug, Deserialize)]
@@ -63,18 +63,21 @@ impl TransferRpcRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::rpc::SETUP_REQUEST, post(Self::handle_setup_request))
-            .route(routes::rpc::SETUP_START, post(Self::handle_setup_start))
             .route(
-                routes::rpc::SETUP_COMPLETION,
+                transfer::rpc::SETUP_REQUEST,
+                post(Self::handle_setup_request),
+            )
+            .route(transfer::rpc::SETUP_START, post(Self::handle_setup_start))
+            .route(
+                transfer::rpc::SETUP_COMPLETION,
                 post(Self::handle_setup_completion),
             )
             .route(
-                routes::rpc::SETUP_SUSPENSION,
+                transfer::rpc::SETUP_SUSPENSION,
                 post(Self::handle_setup_suspension),
             )
             .route(
-                routes::rpc::SETUP_TERMINATION,
+                transfer::rpc::SETUP_TERMINATION,
                 post(Self::handle_setup_termination),
             )
             .with_state(self)
@@ -83,7 +86,7 @@ impl TransferRpcRouter {
     /// The TCK's consumer trigger; mounted only in TCK mode, and run as the agent itself.
     pub fn tck_router(self) -> Router {
         Router::new()
-            .route(routes::rpc::TCK_REQUESTS, post(Self::handle_tck_initiate))
+            .route(transfer::rpc::TCK_REQUESTS, post(Self::handle_tck_initiate))
             .with_state(self)
     }
 

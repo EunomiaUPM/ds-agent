@@ -33,6 +33,7 @@ pub const SERVICE_BIG_NAME: &str = "Transfer Agent";
 /// Domain name of the transfer events.
 pub const EVENT_DOMAIN: &str = "transfers";
 
+pub mod config;
 pub mod data;
 pub mod entities;
 pub mod grpc;
@@ -40,3 +41,9 @@ pub mod http;
 pub mod protocols;
 pub mod services;
 pub mod setup;
+
+mod errors;
+mod transfer_transition;
+
+pub use errors::{TransferConflict, TransferErrors};
+pub use transfer_transition::TransferTransitionPayload;

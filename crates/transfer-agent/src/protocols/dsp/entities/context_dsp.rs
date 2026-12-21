@@ -26,7 +26,7 @@ use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
 use common::dsp_common::DspActor;
 use common::facades::agreement::HeldAgreement;
-use common::facades::grants_facade::VerifiedPeer;
+use common::facades::auth::grants::VerifiedPeer;
 use common::flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
 };
@@ -41,18 +41,19 @@ use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_oauth::Owner;
 
 use crate::entities::message_envelope::MessageEnvelope;
-use crate::entities::protocol::{ProtocolId, TransferDirection, TransferRole};
+use crate::entities::protocol::ProtocolId;
 use crate::entities::transfer_process::TransferProcess;
 use crate::protocols::dsp::entities::ack::TransferProcessAck;
-use crate::protocols::dsp::entities::context_common::{
-    TransferContextConnectorRole, TransferContextProcessSlot,
-};
+use crate::protocols::dsp::entities::context_common::TransferContextProcessSlot;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::protocol_fields::TransferProtocolFields;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
-use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
 use crate::services::data_access::DataAccessAgreements;
+use dataplane_api::entities::TransferContextConnectorRole;
+use dataplane_api::entities::TransferDirection;
+use dataplane_api::entities::TransferRole;
+use dataplane_api::hooks::DataplaneHookContext;
 
 /// The request as it arrived: who sent it, where, and the body bytes.
 #[derive(Debug)]
@@ -200,7 +201,7 @@ impl TransferDspTyped {
         let raw = &parsed.raw;
         let mut hasher = Sha256::new();
         let mut field = |bytes: &[u8]| {
-            hasher.update((bytes.len() as u64).to_be_bytes());
+            hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_be_bytes());
             hasher.update(bytes);
         };
         field(raw.peer.participant_id.as_bytes());

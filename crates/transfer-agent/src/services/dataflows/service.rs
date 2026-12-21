@@ -20,10 +20,10 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use dataplane::DataplaneSignal;
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, EditDataplaneTransferDto, TransferState,
 };
+use dataplane_api::entities::DataplaneSignal;
 use dataplane_api::entities::{
     TransferContextConnectorRole, TransferDirection, TransferProfile, TransferRole,
 };
@@ -34,9 +34,10 @@ use dataplane_remote::signaling::messages::{
 };
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, NotFoundExt, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::entities::dataflow::ExternalFlow;
+use crate::errors::TransferErrors;
 use crate::services::dataflows::{DataflowServiceTrait, ExternalFlows};
 use crate::setup::context::AppContext;
 
@@ -216,16 +217,14 @@ impl DataflowServiceTrait for DataflowService {
         let asked = Self::flow(opening, &message)?;
         let known = match self.flows.stored(&asked.id).await? {
             None => None,
-            Some(stored) => Some(ExternalFlow::of(&stored).ok_or_else(|| {
-                Errors::conflict(format!("{} is not a flow of this control plane", asked.id))
-            })?),
+            Some(stored) => Some(
+                ExternalFlow::of(&stored)
+                    .ok_or_else(|| Errors::foreign_flow(asked.id.to_string()))?,
+            ),
         };
         match (opening, known) {
             (FlowOpening::Prepare, None) => self.prepare(&asked, message).await,
-            (FlowOpening::Prepare, Some(_)) => Err(Errors::conflict(format!(
-                "data flow {} is already open",
-                asked.id
-            ))),
+            (FlowOpening::Prepare, Some(_)) => Err(Errors::flow_open(asked.id.to_string())),
             (FlowOpening::Start, Some(flow)) if flow.role == TransferRole::Provider => {
                 self.start(&flow, false).await
             }

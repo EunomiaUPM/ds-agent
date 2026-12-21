@@ -23,17 +23,17 @@ use crate::entities::ids::TransferProcessId;
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{ProtocolId, ProtocolMessageType, ProtocolState};
 use crate::entities::transfer_message::Direction;
+use crate::grpc::api::transfer_messages;
 use crate::grpc::api::transfer_messages::{
-    CreateTransferMessageRequest, Direction as ProtoDirection,
-    ListTransferMessagesByProcessRequest, ListTransferMessagesRequest,
-    MessageEnvelope as ProtoEnvelope, TransferMessageListResponse, TransferMessageResponse,
+    CreateTransferMessageRequest, ListTransferMessagesByProcessRequest,
+    ListTransferMessagesRequest, TransferMessageListResponse, TransferMessageResponse,
 };
 use crate::services::transfer_message::views::TransferMessageView;
 use compact_str::CompactString;
-use serde_json::Value as Json;
+use serde_json::Value;
 use tonic::Status;
 use urn::Urn;
-use ymir_data::query::Paginated;
+use ymir_data::paginated_spec::Paginated;
 use ymir_http::grpc::{JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoEnum, ProtoField};
 
 impl TryFrom<ListTransferMessagesRequest> for ListParams<TransferMessageFilter> {
@@ -94,7 +94,7 @@ impl TryFrom<CreateTransferMessageRequest> for NewTransferMessageCommand {
         let payload = req
             .payload
             .map(JsonStructExt::into_json)
-            .unwrap_or(Json::Null);
+            .unwrap_or(Value::Null);
         let canonical_form = req.canonical_form.non_empty().map(str::to_owned);
         Ok(Self {
             id: None,
@@ -105,7 +105,7 @@ impl TryFrom<CreateTransferMessageRequest> for NewTransferMessageCommand {
             owner: None,
             direction: req
                 .direction
-                .proto_enum::<ProtoDirection>("direction")?
+                .proto_enum::<transfer_messages::Direction>("direction")?
                 .into(),
             protocol: req.protocol.parsed::<ProtocolId>("protocol")?,
             message_type: ProtocolMessageType(CompactString::from(req.message_type)),
@@ -124,7 +124,7 @@ impl From<TransferMessageView> for TransferMessageResponse {
             user_id: view.user_id,
             user_role: view.user_role.to_string(),
             visibility: sea_orm::ActiveEnum::to_value(&view.visibility),
-            direction: ProtoDirection::from(view.direction) as i32,
+            direction: i32::from(transfer_messages::Direction::from(view.direction)),
             protocol: view.protocol.to_string(),
             message_type: view.message_type.0.to_string(),
             state_transition_from: view.state_transition_from,
@@ -147,7 +147,7 @@ impl From<Paginated<TransferMessageView>> for TransferMessageListResponse {
 }
 
 /// A null payload is sent as an absent `Struct`; the hash travels hex-encoded.
-impl From<MessageEnvelope> for ProtoEnvelope {
+impl From<MessageEnvelope> for transfer_messages::MessageEnvelope {
     fn from(env: MessageEnvelope) -> Self {
         Self {
             payload: (!env.payload.is_null()).then(|| env.payload.into_prost_struct()),
@@ -157,20 +157,20 @@ impl From<MessageEnvelope> for ProtoEnvelope {
     }
 }
 
-impl From<ProtoDirection> for Direction {
-    fn from(dir: ProtoDirection) -> Self {
+impl From<transfer_messages::Direction> for Direction {
+    fn from(dir: transfer_messages::Direction) -> Self {
         match dir {
-            ProtoDirection::Inbound => Direction::Inbound,
-            ProtoDirection::Outbound => Direction::Outbound,
+            transfer_messages::Direction::Inbound => Direction::Inbound,
+            transfer_messages::Direction::Outbound => Direction::Outbound,
         }
     }
 }
 
-impl From<Direction> for ProtoDirection {
+impl From<Direction> for transfer_messages::Direction {
     fn from(dir: Direction) -> Self {
         match dir {
-            Direction::Inbound => ProtoDirection::Inbound,
-            Direction::Outbound => ProtoDirection::Outbound,
+            Direction::Inbound => transfer_messages::Direction::Inbound,
+            Direction::Outbound => transfer_messages::Direction::Outbound,
         }
     }
 }

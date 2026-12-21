@@ -23,7 +23,7 @@ pub mod service;
 pub use external::ExternalFlows;
 pub use service::DataflowService;
 
-use dataplane::DataplaneSignal;
+use dataplane_api::entities::DataplaneSignal;
 use dataplane_remote::signaling::messages::{
     DataFlowMessage, DataFlowResponse, DataFlowStatus, DataFlowTransition, FlowMove, FlowOpening,
 };

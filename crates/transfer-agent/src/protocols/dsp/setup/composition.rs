@@ -33,8 +33,8 @@ use common::dsp_common::paths;
 use policy_api::setup::FrozenExtensions;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::service_module::ServiceModuleTrait;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::AgentModuleTrait;
+use ymir_module_loader::BackgroundWorker;
 
 /// DSP transfer: the inbound flow peers call, the outbound flow users call over RPC and BFF,
 /// the auto-start worker and the TCK scenario worker when `DSP_TCK_MAPPING` is set.
@@ -53,7 +53,7 @@ impl DspModule {
     }
 }
 
-impl ServiceModuleTrait for DspModule {
+impl AgentModuleTrait for DspModule {
     fn name(&self) -> &'static str {
         "dsp-transfers"
     }

@@ -25,8 +25,8 @@ use common::flow::{FlowError, FlowRunner};
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_core::types::access::UserInfo;
+use ymir_module_loader::BackgroundWorker;
 
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcBody, TransferRpcTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;

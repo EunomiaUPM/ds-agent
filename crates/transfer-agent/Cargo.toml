@@ -26,7 +26,7 @@ connector = { version = "0.4.0", path = "../connector", default-features = false
 dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
 dataplane-remote = { version = "0.4.0", path = "../dataplane-remote" }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
-events = { workspace = true }
+events = { workspace = true, features = ["kafka", "sea-orm"] }
 dataplane = { version = "0.4.0", path = "../dataplane", default-features = false }
 policy-api = { version = "0.4.0", path = "../policy-api" }
 policy-store = { version = "0.4.0", path = "../policy-store" }
@@ -49,12 +49,16 @@ async-trait = { workspace = true }
 tokio-util = { workspace = true }
 uuid = { workspace = true }
 tower-http = { workspace = true }
+ymir-cache = { workspace = true }
+ymir-client = { workspace = true }
 ymir-core = { workspace = true }
 ymir-gnap = { workspace = true }
 ymir-http = { workspace = true }
 ymir-data = { workspace = true }
 futures-util = { workspace = true }
+ymir-keystore = { workspace = true }
 ymir-oauth = { workspace = true }
+ymir-vault = { workspace = true }
 ymir-module-loader = { workspace = true }
 ymir-boot = { workspace = true }
 url = { version = "2.5.7", features = ["serde"] }

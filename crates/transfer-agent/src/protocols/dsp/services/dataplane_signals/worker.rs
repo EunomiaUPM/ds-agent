@@ -26,29 +26,31 @@ use std::time::Duration;
 
 use common::access::Caller;
 use common::flow::{FlowError, FlowRunner};
-use dataplane::{DataplaneSignal, DataplaneSignalReceiver};
+use dataplane::DataplaneSignalReceiver;
+use dataplane_api::entities::DataplaneSignal;
 use serde_json::json;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_core::types::access::UserInfo;
+use ymir_module_loader::BackgroundWorker;
 
 use crate::entities::commands::EditTransferProcessCommand;
-use crate::entities::protocol::{ProtocolState, StateMetadata, TransferDirection, TransferRole};
-use crate::protocols::dsp::entities::context_common::{
-    DIRECTION_PROPERTY, StoredProfile, TransferContextConnectorRole,
-};
+use crate::entities::protocol::{ProtocolState, StateMetadata};
+use crate::protocols::dsp::entities::context_common::{DIRECTION_PROPERTY, StoredProfile};
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcBody, TransferRpcTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
-use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
 use crate::services::dataflows::{DataflowService, DataflowServiceTrait};
 use crate::setup::context::AppContext;
+use dataplane_api::entities::TransferContextConnectorRole;
+use dataplane_api::entities::TransferDirection;
+use dataplane_api::entities::TransferRole;
+use dataplane_api::hooks::DataplaneHookContext;
 
 /// Releases a `transfer_process_id` from the in-flight deduplication set when dropped.
 struct InFlightGuard {

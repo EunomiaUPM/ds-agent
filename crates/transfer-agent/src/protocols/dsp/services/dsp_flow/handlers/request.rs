@@ -27,11 +27,11 @@ use ymir_core::errors::{Errors, Outcome};
 use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::{ParticipantId, TransferProcessId};
 use crate::entities::protocol::{
-    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata, TransferRole,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata,
 };
 use crate::entities::transfer_message::Direction;
 use crate::protocols::dsp::entities::context_common::{
-    DIRECTION_PROPERTY, FORMAT_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
+    DIRECTION_PROPERTY, FORMAT_PROPERTY, TransferContextProcessSlot,
 };
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspOutcome};
 use crate::protocols::dsp::entities::state::TransferDSPState;
@@ -39,6 +39,8 @@ use crate::protocols::dsp::entities::state_change::TransferMessageRecord;
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::setup::context::AppContext;
+use dataplane_api::entities::TransferContextConnectorRole;
+use dataplane_api::entities::TransferRole;
 
 /// Creates the process with a new `providerPid`, records the message and starts the dataplane.
 pub struct RequestHandler;

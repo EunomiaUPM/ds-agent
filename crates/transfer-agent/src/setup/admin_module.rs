@@ -21,11 +21,12 @@
 use std::sync::Arc;
 
 use axum::Router;
+use common::routes;
 use tonic::service::RoutesBuilder;
-use ymir_config::traits::ApiConfigTrait;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_core::config::address::AddressConfigTrait;
+use ymir_module_loader::AgentModuleTrait;
 
+use crate::SERVICE_NAME;
 use crate::grpc::api::FILE_DESCRIPTOR_SET;
 use crate::grpc::api::transfer_messages::transfer_messages_ref_server::TransferMessagesRefServer;
 use crate::grpc::api::transfer_processes::transfer_processes_ref_server::TransferProcessesRefServer;
@@ -35,8 +36,6 @@ use crate::http::TransferHttpRouter;
 use crate::http::transfer_message_router::TransferMessageRouter;
 use crate::http::transfer_process_router::TransferProcessRouter;
 use crate::setup::context::AppContext;
-use crate::SERVICE_NAME;
-use common::routes::transfer as routes;
 
 pub struct TransferAdminModule {
     ctx: Arc<AppContext>,
@@ -49,25 +48,22 @@ impl TransferAdminModule {
 
     /// Canonical mount prefix of this agent's management API, e.g. `/api/v1/transfer-agent`.
     fn base_path(&self) -> String {
-        format!(
-            "{}/{SERVICE_NAME}",
-            self.ctx.config.common().get_api_version()
-        )
+        format!("{}/{SERVICE_NAME}", self.ctx.config.address().api_path())
     }
 }
 
-impl ServiceModuleTrait for TransferAdminModule {
+impl AgentModuleTrait for TransferAdminModule {
     fn name(&self) -> &'static str {
         "transfer-admin"
     }
 
     fn http(&self) -> Option<(String, Router)> {
         let process_router = Router::new().nest(
-            routes::transfer_processes::PREFIX,
+            routes::transfer::transfer_processes::PREFIX,
             TransferProcessRouter::new(self.ctx.clone()).router(),
         );
         let message_router = Router::new().nest(
-            routes::transfer_messages::PREFIX,
+            routes::transfer::transfer_messages::PREFIX,
             TransferMessageRouter::new(self.ctx.clone()).router(),
         );
         let router = TransferHttpRouter::build(

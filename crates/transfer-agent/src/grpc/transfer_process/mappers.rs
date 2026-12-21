@@ -22,20 +22,18 @@ use std::collections::HashMap;
 use crate::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
 use crate::entities::filters::TransferProcessFilter;
 use crate::entities::ids::ParticipantId;
-use crate::entities::protocol::{
-    ProtocolId, ProtocolState, StateMetadata, TransferCorrelation, TransferRole,
-};
+use crate::entities::protocol::{ProtocolId, ProtocolState, StateMetadata, TransferCorrelation};
+use crate::grpc::api::transfer_processes;
 use crate::grpc::api::transfer_processes::{
     BatchTransferProcessesRequest, CreateTransferProcessRequest, EditTransferProcessRequest,
-    ListTransferProcessesRequest, ProtocolId as ProtoProtocolId,
-    StateMetadata as ProtoStateMetadata, TransferCorrelation as ProtoCorrelation,
-    TransferProcessListResponse, TransferProcessResponse, TransferRole as ProtoTransferRole,
+    ListTransferProcessesRequest, TransferProcessListResponse, TransferProcessResponse,
 };
 use crate::services::transfer_process::views::TransferProcessView;
+use dataplane_api::entities::TransferRole;
 use tonic::Status;
 use url::Url;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::Paginated;
+use ymir_data::BatchRequests;
+use ymir_data::paginated_spec::Paginated;
 use ymir_http::grpc::{
     InvalidField, JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoEnum, ProtoField,
     ProtoFieldList,
@@ -82,13 +80,16 @@ impl TryFrom<CreateTransferProcessRequest> for NewTransferProcessCommand {
             id: None,
             visibility: None,
             owner: None,
-            role: req.role.proto_enum::<ProtoTransferRole>("role")?.into(),
+            role: req
+                .role
+                .proto_enum::<transfer_processes::TransferRole>("role")?
+                .into(),
             protocol: req
                 .protocol
-                .proto_enum::<ProtoProtocolId>("protocol")?
+                .proto_enum::<transfer_processes::ProtocolId>("protocol")?
                 .into(),
             initial_state: ProtocolState(req.initial_state.into()),
-            initial_state_metadata: StateMetadata::from(ProtoStateMetadata {
+            initial_state_metadata: StateMetadata::from(transfer_processes::StateMetadata {
                 attribute: req.initial_state_attribute,
                 reason: req.initial_state_reasons,
                 code: req.initial_state_code,
@@ -117,7 +118,7 @@ impl TryFrom<EditTransferProcessRequest> for EditTransferProcessCommand {
     type Error = Status;
 
     fn try_from(req: EditTransferProcessRequest) -> Result<Self, Status> {
-        let metadata = ProtoStateMetadata {
+        let metadata = transfer_processes::StateMetadata {
             attribute: req.state_attribute,
             reason: req.state_reasons,
             code: req.state_code,
@@ -142,8 +143,8 @@ impl From<TransferProcessView> for TransferProcessResponse {
             user_id: view.user_id,
             user_role: view.user_role.to_string(),
             visibility: sea_orm::ActiveEnum::to_value(&view.visibility),
-            role: ProtoTransferRole::from(view.role) as i32,
-            protocol: ProtoProtocolId::from(view.protocol) as i32,
+            role: i32::from(transfer_processes::TransferRole::from(view.role)),
+            protocol: i32::from(transfer_processes::ProtocolId::from(view.protocol)),
             state: view.state.0.to_string(),
             state_metadata: Some(view.state_metadata.into()),
             correlation: Some(view.correlation.into()),
@@ -171,15 +172,15 @@ impl From<Paginated<TransferProcessView>> for TransferProcessListResponse {
 impl From<Vec<TransferProcessView>> for TransferProcessListResponse {
     fn from(views: Vec<TransferProcessView>) -> Self {
         Self {
-            total: views.len() as u64,
+            total: u64::try_from(views.len()).unwrap_or(u64::MAX),
             items: views.into_iter().map(Into::into).collect(),
             next_cursor: String::new(),
         }
     }
 }
 
-impl From<ProtoStateMetadata> for StateMetadata {
-    fn from(meta: ProtoStateMetadata) -> Self {
+impl From<transfer_processes::StateMetadata> for StateMetadata {
+    fn from(meta: transfer_processes::StateMetadata) -> Self {
         Self {
             attribute: meta.attribute.non_empty().map(str::to_owned),
             reason: (!meta.reason.is_empty()).then_some(meta.reason),
@@ -188,7 +189,7 @@ impl From<ProtoStateMetadata> for StateMetadata {
     }
 }
 
-impl From<StateMetadata> for ProtoStateMetadata {
+impl From<StateMetadata> for transfer_processes::StateMetadata {
     fn from(meta: StateMetadata) -> Self {
         Self {
             attribute: meta.attribute.unwrap_or_default(),
@@ -198,7 +199,7 @@ impl From<StateMetadata> for ProtoStateMetadata {
     }
 }
 
-impl From<TransferCorrelation> for ProtoCorrelation {
+impl From<TransferCorrelation> for transfer_processes::TransferCorrelation {
     fn from(corr: TransferCorrelation) -> Self {
         Self {
             identifiers: corr.identifiers,
@@ -217,40 +218,40 @@ impl From<TransferCorrelation> for ProtoCorrelation {
     }
 }
 
-impl From<ProtoTransferRole> for TransferRole {
-    fn from(role: ProtoTransferRole) -> Self {
+impl From<transfer_processes::TransferRole> for TransferRole {
+    fn from(role: transfer_processes::TransferRole) -> Self {
         match role {
-            ProtoTransferRole::Provider => TransferRole::Provider,
-            ProtoTransferRole::Consumer => TransferRole::Consumer,
-            ProtoTransferRole::Relay => TransferRole::Relay,
+            transfer_processes::TransferRole::Provider => TransferRole::Provider,
+            transfer_processes::TransferRole::Consumer => TransferRole::Consumer,
+            transfer_processes::TransferRole::Relay => TransferRole::Relay,
         }
     }
 }
 
-impl From<TransferRole> for ProtoTransferRole {
+impl From<TransferRole> for transfer_processes::TransferRole {
     fn from(role: TransferRole) -> Self {
         match role {
-            TransferRole::Provider => ProtoTransferRole::Provider,
-            TransferRole::Consumer => ProtoTransferRole::Consumer,
-            TransferRole::Relay => ProtoTransferRole::Relay,
+            TransferRole::Provider => transfer_processes::TransferRole::Provider,
+            TransferRole::Consumer => transfer_processes::TransferRole::Consumer,
+            TransferRole::Relay => transfer_processes::TransferRole::Relay,
         }
     }
 }
 
-impl From<ProtoProtocolId> for ProtocolId {
-    fn from(protocol: ProtoProtocolId) -> Self {
+impl From<transfer_processes::ProtocolId> for ProtocolId {
+    fn from(protocol: transfer_processes::ProtocolId) -> Self {
         match protocol {
-            ProtoProtocolId::Dsp2024 => ProtocolId::Dsp2024,
-            ProtoProtocolId::Dsp20251 => ProtocolId::Dsp2025_1,
+            transfer_processes::ProtocolId::Dsp2024 => ProtocolId::Dsp2024,
+            transfer_processes::ProtocolId::Dsp20251 => ProtocolId::Dsp2025_1,
         }
     }
 }
 
-impl From<ProtocolId> for ProtoProtocolId {
+impl From<ProtocolId> for transfer_processes::ProtocolId {
     fn from(protocol: ProtocolId) -> Self {
         match protocol {
-            ProtocolId::Dsp2024 => ProtoProtocolId::Dsp2024,
-            ProtocolId::Dsp2025_1 => ProtoProtocolId::Dsp20251,
+            ProtocolId::Dsp2024 => transfer_processes::ProtocolId::Dsp2024,
+            ProtocolId::Dsp2025_1 => transfer_processes::ProtocolId::Dsp20251,
         }
     }
 }

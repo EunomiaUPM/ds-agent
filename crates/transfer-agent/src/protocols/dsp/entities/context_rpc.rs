@@ -31,19 +31,21 @@ use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
 use serde_json::{Value, json};
 use urn::Urn;
+use ymir_core::entities::participant::Model;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_data::entities::shared::participant::Model as Mates;
 use ymir_oauth::Owner;
 
-use crate::entities::protocol::{TransferDirection, TransferRole};
+use dataplane_api::entities::TransferDirection;
+
 use crate::entities::transfer_process::TransferProcess;
-use crate::protocols::dsp::entities::context_common::TransferContextConnectorRole;
-use crate::protocols::dsp::entities::data_address::DataAddressDto;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::rdf_extractor_rpc::EunomiaTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
-use crate::protocols::dsp::facades::dataplane_facade::DataplaneHookContext;
+use dataplane_api::entities::DataAddressDto;
+use dataplane_api::entities::TransferContextConnectorRole;
+use dataplane_api::entities::TransferRole;
+use dataplane_api::hooks::DataplaneHookContext;
 
 /// RPC body for any outbound transfer message; which fields matter depends on the message.
 #[derive(Debug, Clone, Default, Serialize)]
@@ -172,7 +174,7 @@ pub struct TransferRpcDomain {
     pub agreement: OdrlAgreement,
     pub peer_id: String,
     /// The peer's participant record, when this connector knows it.
-    pub peer_mate: Option<Mates>,
+    pub peer_mate: Option<Model>,
     pub target_url: String,
     pub outgoing: RdfMessage<DspTransfer>,
     pub is_restart: bool,

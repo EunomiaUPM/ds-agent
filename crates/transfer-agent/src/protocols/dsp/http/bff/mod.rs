@@ -25,7 +25,7 @@ use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
 use axum::response::Response;
 use axum::routing::post;
-use common::routes::transfer as routes;
+use common::routes::transfer;
 use serde_json::Value;
 
 use crate::protocols::dsp::entities::context_rpc::TransferRpcRaw;
@@ -47,7 +47,7 @@ impl TransferBffRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::bff_rpc::SETUP_REQUEST, post(Self::handle_request))
+            .route(transfer::bff_rpc::SETUP_REQUEST, post(Self::handle_request))
             .with_state(self)
     }
 

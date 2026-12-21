@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::AgentModuleTrait;
 
 use crate::http::dataflows::DataflowRouter;
 use crate::services::dataflows::{DataflowService, DataflowServiceTrait};
@@ -37,7 +37,7 @@ impl DataflowsModule {
     }
 }
 
-impl ServiceModuleTrait for DataflowsModule {
+impl AgentModuleTrait for DataflowsModule {
     fn name(&self) -> &'static str {
         "dataflows"
     }

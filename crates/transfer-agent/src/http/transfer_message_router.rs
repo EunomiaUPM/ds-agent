@@ -27,12 +27,13 @@ use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::transfer as routes;
+use common::routes::transfer;
 use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::query::{Paginated, QuerySpec, Sort};
-use ymir_http::extract::{extract_path_urn, extract_payload};
-use ymir_http::http_tracing::ExtractedHeaders;
+use ymir_core::types::access::UserInfo;
+use ymir_data::paginated_spec::{Paginated, Sort};
+use ymir_data::query::QuerySpec;
+use ymir_http::extract::Extract;
+use ymir_http::extract::ExtractedHeaders;
 
 #[derive(Clone)]
 pub struct TransferMessageRouter {
@@ -53,14 +54,17 @@ impl TransferMessageRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::entity::ROOT,
+                transfer::entity::ROOT,
                 get(Self::handle_get_all).post(Self::handle_create),
             )
             .route(
-                routes::entity::BY_ID,
+                transfer::entity::BY_ID,
                 get(Self::handle_get_one).delete(Self::handle_delete),
             )
-            .route(routes::entity::BY_PROCESS, get(Self::handle_get_by_process))
+            .route(
+                transfer::entity::BY_PROCESS,
+                get(Self::handle_get_by_process),
+            )
             .with_state(self)
     }
 
@@ -70,7 +74,7 @@ impl TransferMessageRouter {
         headers: ExtractedHeaders,
         Query(q): Query<QuerySpec<TransferMessageFilter, Sort>>,
     ) -> AppResult<(HeaderMap, Json<Paginated<TransferMessageView>>)> {
-        let (filter, page, sort) = q.into_domain();
+        let QuerySpec { filter, page, sort } = q;
         let result = state
             .ctx
             .messages()
@@ -87,8 +91,8 @@ impl TransferMessageRouter {
         Path(process_id): Path<String>,
         Query(q): Query<QuerySpec<TransferMessageFilter, Sort>>,
     ) -> AppResult<(HeaderMap, Json<Paginated<TransferMessageView>>)> {
-        let process_urn = extract_path_urn(&process_id)?;
-        let (filter, page, sort) = q.into_domain();
+        let process_urn = Extract::path_urn(&process_id)?;
+        let QuerySpec { filter, page, sort } = q;
         let result = state
             .ctx
             .messages()
@@ -104,7 +108,7 @@ impl TransferMessageRouter {
         headers: ExtractedHeaders,
         Path(id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<TransferMessageView>)> {
-        let urn = extract_path_urn(&id)?;
+        let urn = Extract::path_urn(&id)?;
         let view = state.ctx.messages().get_one(&user, &urn).await?;
         Ok((headers.response_headers(), Json(view)))
     }
@@ -115,7 +119,7 @@ impl TransferMessageRouter {
         headers: ExtractedHeaders,
         payload: Result<Json<NewTransferMessageCommand>, JsonRejection>,
     ) -> AppResult<(StatusCode, HeaderMap, Json<TransferMessageView>)> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let view = state.ctx.messages().create(&user, &payload).await?;
         let response_headers = headers.response_headers();
         Ok((StatusCode::CREATED, response_headers, Json(view)))
@@ -127,7 +131,7 @@ impl TransferMessageRouter {
         headers: ExtractedHeaders,
         Path(id): Path<String>,
     ) -> AppResult<(StatusCode, HeaderMap)> {
-        let urn = extract_path_urn(&id)?;
+        let urn = Extract::path_urn(&id)?;
         state.ctx.messages().delete(&user, &urn).await?;
         Ok((StatusCode::NO_CONTENT, headers.response_headers()))
     }

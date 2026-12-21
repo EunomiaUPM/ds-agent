@@ -20,8 +20,8 @@
 
 use std::sync::{Arc, OnceLock};
 
-use dataplane::entities::dataplane_transfers::DataplaneTransferDto;
 use dataplane::DataplaneTransferServiceTrait;
+use dataplane::entities::dataplane_transfers::DataplaneTransferDto;
 use dataplane_remote::dps::ControlPlaneTrait;
 use policy_api::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup, PolicyFamily,
@@ -31,7 +31,7 @@ use policy_api::odrl::{OdrlPolicy, OdrlReader};
 use policy_api::services::compiler::PolicyCompilerTrait;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::entities::dataflow::ExternalFlow;
 

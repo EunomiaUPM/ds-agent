@@ -42,6 +42,3 @@ pub enum TransferContextProcessSlot {
     Existing(Box<TransferProcess>),
     New { consumer_pid: String },
 }
-
-/// The connector backing this transfer is part of the dataplane contract.
-pub use dataplane_api::entities::TransferContextConnectorRole;

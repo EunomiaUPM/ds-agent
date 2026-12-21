@@ -20,8 +20,8 @@ use compact_str::CompactString;
 use sea_orm::ActiveValue::Set;
 use sea_orm::entity::prelude::*;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 use ymir_oauth::Owner;
 
 use crate::data::sea_orm::orm::helpers::OrmCodec;

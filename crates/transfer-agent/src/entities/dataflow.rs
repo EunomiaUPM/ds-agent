@@ -18,20 +18,19 @@
 //! A flow another control plane opened on our native data plane. It has no transfer process here:
 //! what is known of it lives in the fields of its dataplane process.
 
+use dataplane::entities::dataplane_transfers::{DataplaneTransferDto, TransferState};
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, TransferRole as StoredRole, TransferState,
-};
+use dataplane::entities::dataplane_transfers;
 use dataplane_api::entities::{
     DataAddressDto, TransferContextConnectorRole, TransferProfile, TransferRole,
 };
 use dataplane_api::hooks::DataplaneHookContext;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 use ymir_oauth::Owner;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -70,8 +69,8 @@ impl ExternalFlow {
         Some(Self {
             id: Urn::from_str(&stored.inner.transfer_process_id).ok()?,
             role: match stored.inner.role {
-                StoredRole::Provider => TransferRole::Provider,
-                StoredRole::Consumer => TransferRole::Consumer,
+                dataplane_transfers::TransferRole::Provider => TransferRole::Provider,
+                dataplane_transfers::TransferRole::Consumer => TransferRole::Consumer,
             },
             profile: TransferProfile::of_name(&field(Self::PROFILE)?)?,
             callback: field(Self::CALLBACK)?,

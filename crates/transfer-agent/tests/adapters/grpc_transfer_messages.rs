@@ -33,12 +33,12 @@ use transfer_agent::entities::ids::{MessageId, TransferProcessId};
 use transfer_agent::entities::message_envelope::MessageEnvelope;
 use transfer_agent::entities::protocol::{ProtocolId, ProtocolMessageType};
 use transfer_agent::entities::transfer_message::Direction;
-use transfer_agent::grpc::api::transfer_messages::Direction as ProtoDirection;
+use transfer_agent::grpc::api::transfer_messages;
 use transfer_agent::grpc::transfer_messages::TransferMessagesGrpc;
 use transfer_agent::services::transfer_message::MockTransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::views::TransferMessageView;
 use ymir_core::errors::ResourceError;
-use ymir_data::query::Paginated;
+use ymir_data::paginated_spec::Paginated;
 use ymir_http::grpc::JsonValueExt;
 
 fn grpc(service: MockTransferMessageServiceTrait) -> TransferMessagesGrpc {
@@ -50,8 +50,8 @@ fn view() -> TransferMessageView {
         id: MessageId::generate(),
         transfer_process_id: TransferProcessId::generate(),
         user_id: TENANT.to_string(),
-        user_role: ymir_core::types::oauth::RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Private,
+        user_role: ymir_core::types::access::RolePath::root(),
+        visibility: ymir_core::types::access::Visibility::Private,
         direction: Direction::Outbound,
         protocol: ProtocolId::Dsp2025_1,
         message_type: ProtocolMessageType("TransferRequestMessage".into()),
@@ -74,7 +74,7 @@ fn id_request() -> ResourceIdRequest {
 fn valid_create() -> CreateTransferMessageRequest {
     CreateTransferMessageRequest {
         transfer_process_id: "urn:transfer-process:1".into(),
-        direction: ProtoDirection::Inbound as i32,
+        direction: i32::from(transfer_messages::Direction::Inbound),
         protocol: "dsp2025_1".into(),
         message_type: "TransferStartMessage".into(),
         state_transition_from: "REQUESTED".into(),
@@ -323,7 +323,10 @@ async fn get_serializes_envelope_with_hex_hash_and_struct_payload() {
         .await
         .unwrap()
         .into_inner();
-    assert_eq!(resp.direction, ProtoDirection::Outbound as i32);
+    assert_eq!(
+        resp.direction,
+        i32::from(transfer_messages::Direction::Outbound)
+    );
     assert_eq!(resp.protocol, "dsp2025_1");
     let env = resp.envelope.unwrap();
     assert_eq!(env.canonical_hash.len(), 64);

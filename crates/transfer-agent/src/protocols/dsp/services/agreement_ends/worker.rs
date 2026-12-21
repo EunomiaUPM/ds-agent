@@ -23,22 +23,23 @@ use std::time::Duration;
 
 use common::facades::agreement::{AgreementChange, AgreementNoticesTrait};
 use dataplane::proxy::DataAccessGate;
-use dataplane::DataplaneSignal;
+use dataplane_api::entities::DataplaneSignal;
 use futures_util::StreamExt;
 use tokio_util::sync::CancellationToken;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_data::paginated_spec::{Page, Sort};
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::BackgroundWorker;
 use ymir_oauth::OwnerScope;
 
 use crate::entities::filters::TransferProcessFilter;
-use crate::entities::protocol::{ProtocolState, TransferRole};
+use crate::entities::protocol::ProtocolState;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::services::dataplane_signals::DataplaneSignalWorker;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
 use crate::setup::context::AppContext;
 use common::flow::FlowRunner;
+use dataplane_api::entities::TransferRole;
 
 pub struct AgreementEndsWorker {
     notices: Arc<dyn AgreementNoticesTrait>,

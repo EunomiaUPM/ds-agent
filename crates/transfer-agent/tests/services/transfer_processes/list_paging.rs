@@ -79,7 +79,7 @@ async fn get_all_full_page_produces_cursor() {
         .await
         .unwrap();
 
-    let expected = ymir_data::paginated_spec::Cursor::encode_composite(
+    let expected = ymir_data::paginated_spec::Cursor::encode(
         &process.created_at(),
         process.id().as_urn().as_str(),
     );
@@ -138,10 +138,8 @@ async fn get_all_cursor_uses_updated_at_for_sort_updated_at_desc() {
         serde_json::json!({}),
         None,
     );
-    let expected = ymir_data::paginated_spec::Cursor::encode_composite(
-        &updated,
-        process.id().as_urn().as_str(),
-    );
+    let expected =
+        ymir_data::paginated_spec::Cursor::encode(&updated, process.id().as_urn().as_str());
     let pc = process.clone();
     let mut proc_repo = MockTransferProcessRepoTrait::new();
     proc_repo
@@ -189,10 +187,8 @@ async fn get_all_cursor_uses_created_at_for_sort_created_at_asc() {
         serde_json::json!({}),
         None,
     );
-    let expected = ymir_data::paginated_spec::Cursor::encode_composite(
-        &created,
-        process.id().as_urn().as_str(),
-    );
+    let expected =
+        ymir_data::paginated_spec::Cursor::encode(&created, process.id().as_urn().as_str());
     let pc = process.clone();
     let mut proc_repo = MockTransferProcessRepoTrait::new();
     proc_repo
@@ -322,9 +318,9 @@ async fn get_all_cursor_includes_process_id_for_tie_breaking() {
         serde_json::json!({}),
         None,
     );
-    let c1 = ymir_data::paginated_spec::Cursor::encode_composite(&ts, p1.id().as_urn().as_str());
-    let c2 = ymir_data::paginated_spec::Cursor::encode_composite(&ts, p2.id().as_urn().as_str());
+    let c1 = ymir_data::paginated_spec::Cursor::encode(&ts, p1.id().as_urn().as_str());
+    let c2 = ymir_data::paginated_spec::Cursor::encode(&ts, p2.id().as_urn().as_str());
     assert_ne!(c1, c2);
     let decoded = ymir_data::paginated_spec::Cursor::decode(&c1).unwrap();
-    assert_eq!(decoded.id.as_deref(), Some(p1.id().as_urn().as_str()));
+    assert_eq!(decoded.id, p1.id().as_urn().as_str());
 }

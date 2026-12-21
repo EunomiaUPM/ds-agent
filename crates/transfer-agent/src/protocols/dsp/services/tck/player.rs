@@ -24,7 +24,7 @@ use common::dsp_common::persistence::DspPersistenceTrait;
 use common::flow::{FlowError, FlowRunner};
 use common::tck::TckPlayerTrait;
 use ymir_core::errors::Errors;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::protocols::dsp::entities::context_rpc::{TransferRpcBody, TransferRpcTyped};
 use crate::protocols::dsp::entities::tck::TckMessage;

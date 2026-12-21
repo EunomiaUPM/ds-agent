@@ -16,9 +16,10 @@
  */
 
 use crate::entities::ids::ParticipantId;
-use crate::entities::protocol::{ProtocolId, ProtocolState, TransferRole};
+use crate::entities::protocol::{ProtocolId, ProtocolState};
 use crate::entities::transfer_message::Direction;
 use chrono::{DateTime, Utc};
+use dataplane_api::entities::TransferRole;
 use serde::{Deserialize, Serialize};
 use urn::Urn;
 use ymir_core::errors::Outcome;

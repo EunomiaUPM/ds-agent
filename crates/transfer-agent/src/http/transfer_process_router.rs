@@ -27,13 +27,14 @@ use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use common::routes::transfer as routes;
+use common::routes::transfer;
 use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Paginated, QuerySpec, Sort};
-use ymir_http::extract::{extract_path_urn, extract_payload};
-use ymir_http::http_tracing::ExtractedHeaders;
+use ymir_core::types::access::UserInfo;
+use ymir_data::BatchRequests;
+use ymir_data::paginated_spec::{Paginated, Sort};
+use ymir_data::query::QuerySpec;
+use ymir_http::extract::Extract;
+use ymir_http::extract::ExtractedHeaders;
 
 #[derive(Clone)]
 pub struct TransferProcessRouter {
@@ -54,12 +55,12 @@ impl TransferProcessRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::entity::ROOT,
+                transfer::entity::ROOT,
                 get(Self::handle_get_all).post(Self::handle_create),
             )
-            .route(routes::entity::BATCH, post(Self::handle_batch))
+            .route(transfer::entity::BATCH, post(Self::handle_batch))
             .route(
-                routes::entity::BY_ID,
+                transfer::entity::BY_ID,
                 get(Self::handle_get_one)
                     .put(Self::handle_edit)
                     .delete(Self::handle_delete),
@@ -73,7 +74,7 @@ impl TransferProcessRouter {
         headers: ExtractedHeaders,
         Query(q): Query<QuerySpec<TransferProcessFilter, Sort>>,
     ) -> AppResult<(HeaderMap, Json<Paginated<TransferProcessView>>)> {
-        let (filter, page, sort) = q.into_domain();
+        let QuerySpec { filter, page, sort } = q;
         let result = state
             .ctx
             .processes()
@@ -89,9 +90,9 @@ impl TransferProcessRouter {
         headers: ExtractedHeaders,
         payload: Result<Json<BatchRequests>, JsonRejection>,
     ) -> AppResult<(HeaderMap, Json<Vec<TransferProcessView>>)> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let views = state.ctx.processes().batch(&user, &payload).await?;
-        let count = views.len() as u64;
+        let count = u64::try_from(views.len()).unwrap_or(u64::MAX);
         Ok((headers.response_headers_paged(Some(count)), Json(views)))
     }
 
@@ -101,7 +102,7 @@ impl TransferProcessRouter {
         headers: ExtractedHeaders,
         Path(id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<TransferProcessView>)> {
-        let urn = extract_path_urn(&id)?;
+        let urn = Extract::path_urn(&id)?;
         let view = state.ctx.processes().get_one(&user, &urn).await?;
         Ok((headers.response_headers(), Json(view)))
     }
@@ -112,7 +113,7 @@ impl TransferProcessRouter {
         headers: ExtractedHeaders,
         payload: Result<Json<NewTransferProcessCommand>, JsonRejection>,
     ) -> AppResult<(StatusCode, HeaderMap, Json<TransferProcessView>)> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let view = state.ctx.processes().create(&user, &payload).await?;
         let response_headers = headers.response_headers();
         Ok((StatusCode::CREATED, response_headers, Json(view)))
@@ -125,8 +126,8 @@ impl TransferProcessRouter {
         Path(id): Path<String>,
         payload: Result<Json<EditTransferProcessCommand>, JsonRejection>,
     ) -> AppResult<(HeaderMap, Json<TransferProcessView>)> {
-        let urn = extract_path_urn(&id)?;
-        let payload = extract_payload(payload)?;
+        let urn = Extract::path_urn(&id)?;
+        let payload = Extract::payload(payload)?;
         let view = state.ctx.processes().edit(&user, &urn, &payload).await?;
         Ok((headers.response_headers(), Json(view)))
     }
@@ -137,7 +138,7 @@ impl TransferProcessRouter {
         headers: ExtractedHeaders,
         Path(id): Path<String>,
     ) -> AppResult<(StatusCode, HeaderMap)> {
-        let urn = extract_path_urn(&id)?;
+        let urn = Extract::path_urn(&id)?;
         state.ctx.processes().delete(&user, &urn).await?;
         Ok((StatusCode::NO_CONTENT, headers.response_headers()))
     }

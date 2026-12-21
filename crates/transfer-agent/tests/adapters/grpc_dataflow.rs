@@ -17,7 +17,8 @@
 
 //! The gRPC callbacks of a data plane, straight on the service, with a real signal channel.
 
-use dataplane::{DataplaneSignal, DataplaneSignalSender};
+use dataplane::DataplaneSignalSender;
+use dataplane_api::entities::DataplaneSignal;
 use dataplane_remote::grpc::proto::data_flow_callbacks_client::DataFlowCallbacksClient;
 use dataplane_remote::grpc::proto::{DataAddress, FlowTransition};
 use transfer_agent::protocols::dsp::grpc::dataflow::DataflowCallbackService;

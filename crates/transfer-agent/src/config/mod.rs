@@ -15,6 +15,15 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Data address DTOs of RPC calls; they are the dataplane contract's.
+//! The `transfer` section, what the transfer agent runs with, and the config of the agent run on
+//! its own.
 
-pub use dataplane_api::entities::{DataAddressDto, EndpointPropertyDto};
+mod agent;
+mod peers;
+mod section;
+mod settings;
+
+pub use agent::TransferAgentConfig;
+pub use peers::TransferPeers;
+pub use section::TransferConfig;
+pub use settings::TransferSettings;

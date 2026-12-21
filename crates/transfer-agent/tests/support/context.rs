@@ -19,16 +19,18 @@
 
 use std::sync::Arc;
 
-use common::facades::AuthPorts;
 use common::facades::agreement::{AgreementFacadeTrait, MockAgreementFacadeTrait};
+use common::facades::auth::AuthPorts;
+use common::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
+use common::facades::auth::participants::{MockParticipantsFacadeTrait, ParticipantsFacadeTrait};
+use common::facades::auth::registry::MockRegistryFacadeTrait;
 use common::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
-use common::facades::grants_facade::{GrantsFacadeTrait, MockGrantsFacadeTrait};
-use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
-use common::facades::registry_facade::MockRegistryFacadeTrait;
-use common::test_utils::config_fixtures::transfer_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
 use connector::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};
+use dataplane_api::hooks::DataPlaneFacadeTrait;
+use dataplane_api::hooks::MockDataPlaneFacadeTrait;
 use events::NoopEventSink;
+use transfer_agent::config::TransferSettings;
 use transfer_agent::data::factory::DataFactory;
 use transfer_agent::data::repo::transfer_message::{
     MockTransferMessageRepoTrait, TransferMessageRepoTrait,
@@ -39,9 +41,6 @@ use transfer_agent::data::repo::transfer_process::{
 use transfer_agent::data::repo::transfer_process_identifier::{
     MockTransferIdentifierRepoTrait, TransferIdentifierRepoTrait,
 };
-use transfer_agent::protocols::dsp::facades::dataplane_facade::{
-    DataPlaneFacadeTrait, MockDataPlaneFacadeTrait,
-};
 use transfer_agent::services::dataflows::ExternalFlows;
 use transfer_agent::services::transfer_message::TransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::service::TransferMessageService;
@@ -49,6 +48,9 @@ use transfer_agent::services::transfer_process::TransferProcessServiceTrait;
 use transfer_agent::services::transfer_process::service::TransferProcessService;
 use transfer_agent::setup::TransferPorts;
 use transfer_agent::setup::context::{AppContext, TransferServices};
+use ymir_cache::entity::{CacheBackend, CacheConfig};
+use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
+use ymir_core::types::Live;
 
 /// The repos a test hands in.
 #[derive(Clone)]
@@ -71,7 +73,7 @@ impl DataFactory for StubRepos {
         self.identifiers.clone()
     }
 
-    fn scoped(&self, _exec: &common::db::Executor) -> Arc<dyn DataFactory> {
+    fn scoped(&self, _exec: &ymir_data::repo::sea_orm::Executor) -> Arc<dyn DataFactory> {
         Arc::new(self.clone())
     }
 }
@@ -80,7 +82,7 @@ impl DataFactory for StubRepos {
 pub struct TestContext {
     repos: StubRepos,
     grants: Arc<dyn GrantsFacadeTrait>,
-    mates: Arc<dyn MatesFacadeTrait>,
+    mates: Arc<dyn ParticipantsFacadeTrait>,
     negotiation: Arc<dyn AgreementFacadeTrait>,
     catalog: Arc<dyn CatalogFacadeTrait>,
     connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
@@ -101,7 +103,7 @@ impl TestContext {
                 identifiers: Arc::new(MockTransferIdentifierRepoTrait::new()),
             },
             grants: Arc::new(MockGrantsFacadeTrait::new()),
-            mates: Arc::new(MockMatesFacadeTrait::new()),
+            mates: Arc::new(MockParticipantsFacadeTrait::new()),
             negotiation: Arc::new(MockAgreementFacadeTrait::new()),
             catalog: Arc::new(MockCatalogFacadeTrait::new()),
             connectors: Arc::new(MockConnectorInstanceFacadeTrait::new()),
@@ -134,7 +136,7 @@ impl TestContext {
         self
     }
 
-    pub fn mates(mut self, mates: impl MatesFacadeTrait + 'static) -> Self {
+    pub fn mates(mut self, mates: impl ParticipantsFacadeTrait + 'static) -> Self {
         self.mates = Arc::new(mates);
         self
     }
@@ -193,7 +195,7 @@ impl TestContext {
     pub fn build(self) -> Arc<AppContext> {
         let mut ports = TransferPorts::stubbed(
             AuthPorts {
-                mates: self.mates,
+                participants: self.mates,
                 grants: self.grants,
                 registry: Arc::new(MockRegistryFacadeTrait::new()),
             },
@@ -232,4 +234,20 @@ impl TestContext {
         }
         ctx
     }
+}
+
+/// The agent at `http://localhost`, with the default `proxy` section and no cache.
+fn transfer_config_fixture() -> Arc<TransferSettings> {
+    let http = HostConfig {
+        protocol: "http".to_string(),
+        host: "localhost".to_string(),
+        port: None,
+        internal_port: None,
+    };
+    let address = ApiAddress::new(HostSetConfig { http, grpc: None }, "v1");
+    let cache = CacheConfig {
+        backend: CacheBackend::None,
+        ..CacheConfig::default()
+    };
+    Arc::new(TransferSettings::new(&address, Live::default(), &cache))
 }

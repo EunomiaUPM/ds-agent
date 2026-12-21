@@ -17,26 +17,23 @@
 
 use std::sync::Arc;
 
-use common::config::services::TransferConfig;
-use common::config::services::traits::TransferConfigTrait;
+use async_trait::async_trait;
 use common::extensions::{ExtensionContext, ExtensionsModule};
-use common::facades::service_auth::ServiceAuth;
 use common::well_known::WellKnownModule;
 use dataplane_remote::configured::ConfiguredDataPlanes;
+use events::StandaloneEventsModule;
 use policy_api::setup::FrozenExtensions;
-use policy_engine::remote::grpc::GrpcExtensions;
 use policy_engine::PolicyEngine;
-use ymir_boot::BootstrapServiceTrait;
-use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
-use ymir_http::ssrf::SsrfSafeClient;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_composer::ServiceComposer;
-// The built-in OAuth crate is disabled (identity from Keycloak or the static user).
-// use oauth::setup::{AdminSeeder, OAuthModule};
+use policy_engine::remote::grpc::GrpcExtensions;
 use sea_orm_migration::MigrationTrait;
+use ymir_boot::BootstrapServiceTrait;
+use ymir_client::SsrfSafeClient;
+use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::errors::{Errors, Outcome};
+use ymir_module_loader::{AgentComposer, RootContext};
 
-use crate::setup::{TransferAgentModule, TransferPoints, TransferPorts};
+use super::{TransferAgentModule, TransferPoints, TransferPorts};
+use crate::config::TransferAgentConfig;
 
 /// Standalone transfer agent: its own module; identity comes from the root context.
 pub struct TransferBoot;
@@ -44,7 +41,7 @@ pub struct TransferBoot;
 impl TransferBoot {
     /// Freezes the extension points once, with our engine as the decision point.
     async fn extensions(
-        config: &TransferConfig,
+        config: &TransferAgentConfig,
         root: &RootContext,
     ) -> Outcome<(FrozenExtensions, TransferPoints)> {
         let sections = serde_json::to_value(config)
@@ -61,9 +58,9 @@ impl TransferBoot {
     }
 }
 
-#[async_trait::async_trait]
+#[async_trait]
 impl BootstrapServiceTrait for TransferBoot {
-    type Config = TransferConfig;
+    type Config = TransferAgentConfig;
 
     fn banner(big_name: &str) -> String {
         common::info_banner::banner(big_name)
@@ -75,50 +72,32 @@ impl BootstrapServiceTrait for TransferBoot {
         migrations
     }
 
-    async fn compose(config: &TransferConfig, root: &RootContext) -> Outcome<ServiceComposer> {
-        // The deployment's services reach each other's guarded routes as the system user.
-        let root = &root.clone().with_service_token(ServiceAuth::secret())?;
+    /// Its own events pipeline; the remote facades read the service token from the vault.
+    async fn compose(config: &TransferAgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
         // Discovery, schema and JSON-LD context fetches follow the transfer egress policy.
-        SsrfSafeClient::configure_global(config.proxy_allow_private_egress());
-        let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
+        SsrfSafeClient::configure_global(config.proxy().get().allow_private_egress);
+        let events = StandaloneEventsModule::compose(config)?;
         let (extensions, points) = Self::extensions(config, root).await?;
         let ports =
-            TransferPorts::remote(config, root, pipeline.sink.clone(), &extensions, &points)
-                .await?;
-        Ok(ServiceComposer::new()
-            // .register(OAuthModule::compose(config.common(), root, None))
-            .register(TransferAgentModule::compose(
-                config,
-                root,
-                pipeline.sink,
-                &ports,
-                &extensions,
-            )?)
-            .register(ExtensionsModule::new(
-                extensions.catalogue.clone(),
-                &format!(
-                    "{}/{}",
-                    config.common().get_api_version(),
-                    crate::SERVICE_NAME
-                ),
-                root.validator.clone(),
-            ))
-            .register(events::StandaloneEventsModule::new(pipeline.workers))
-            .register(WellKnownModule::new(
-                config.common(),
-                Some(ports.auth.mates.clone()),
-                root.validator.clone(),
-            )?))
+            TransferPorts::remote(config, root, events.event_sink(), &extensions, &points).await?;
+        let agent = TransferAgentModule::compose(
+            &config.settings(),
+            root,
+            events.event_sink(),
+            &ports,
+            &extensions,
+        )?;
+        let extensions_module = ExtensionsModule::new(
+            extensions.catalogue.clone(),
+            &format!("{}/{}", config.api_path(), crate::SERVICE_NAME),
+            root.validator.clone(),
+        );
+        let well_known =
+            WellKnownModule::new(ports.auth.participants.clone(), root.validator.clone())?;
+        Ok(AgentComposer::new()
+            .register(agent)
+            .register(extensions_module)
+            .register(events)
+            .register(well_known))
     }
-
-    // The OAuth admin seeder went with the built-in OAuth crate.
-    // async fn seeders(
-    //     config: &TransferConfig,
-    //     root: &RootContext,
-    // ) -> Outcome<Vec<Box<dyn BootSeeder>>> {
-    //     Ok(vec![Box::new(AdminSeeder::new(
-    //         root.db.clone(),
-    //         config.common(),
-    //     ))])
-    // }
 }

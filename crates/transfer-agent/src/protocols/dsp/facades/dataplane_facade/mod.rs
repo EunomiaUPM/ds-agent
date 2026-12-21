@@ -20,7 +20,4 @@
 
 mod router;
 
-pub use dataplane_api::hooks::{
-    DataPlaneFacadeTrait, DataplaneHookContext, MockDataPlaneFacadeTrait,
-};
 pub use router::DataPlaneRouter;

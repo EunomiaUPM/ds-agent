@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use common::facades::agreement::notices::NoAgreementNotices;
 use common::facades::agreement::{AgreementChange, AgreementState};
+use dataplane_api::entities::TransferRole;
 use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;
-use transfer_agent::entities::protocol::TransferRole;
 use transfer_agent::protocols::dsp::services::agreement_ends::AgreementEndsWorker;
 use transfer_agent::protocols::dsp::setup::DspContext;
 

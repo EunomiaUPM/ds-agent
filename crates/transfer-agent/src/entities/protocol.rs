@@ -29,7 +29,6 @@ use urn::Urn;
 // And Protocol correlation which is a identifiers DSP-loosely-related correlation for convenience
 
 /// Sides and direction are part of the dataplane contract.
-pub use dataplane_api::entities::{TransferDirection, TransferRole};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProtocolId {

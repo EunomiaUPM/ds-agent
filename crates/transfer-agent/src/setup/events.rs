@@ -17,14 +17,12 @@
 
 //! Canonical event adapters translating transfer-agent writes into typed `ymir-events` envelopes.
 
-use events::schemas::dataspace::{
-    MessageDirection, ProtocolMessagePayload, TransferTransitionPayload,
-};
-use events::{EventActor, EventContext, EventPayload, EventSinkTrait, TypedEventSink};
-use tracing::warn;
+use common::dsp_common::{MessageDirection, ProtocolMessagePayload};
+use events::{EventActor, EventContext, EventSinkTrait, TypedEventSink};
 use urn::Urn;
 use ymir_oauth::Owner;
 
+use crate::TransferTransitionPayload;
 use crate::entities::transfer_message::Direction;
 use crate::services::transfer_message::views::TransferMessageView;
 use crate::services::transfer_process::views::TransferProcessView;
@@ -102,7 +100,7 @@ impl TransferEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed termination/deletion event when a transfer process row is deleted.
@@ -131,7 +129,7 @@ impl TransferEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed protocol message telemetry event for DSP transfer exchanges.
@@ -166,7 +164,7 @@ impl TransferEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed protocol deletion event when a stored transfer message is removed.
@@ -191,7 +189,7 @@ impl TransferEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     fn transition_segment(action: &str, state: &str) -> String {
@@ -203,16 +201,6 @@ impl TransferEvents {
                 state.to_ascii_lowercase()
             }
             _ => "updated".to_string(),
-        }
-    }
-
-    async fn emit_typed<P: EventPayload>(
-        sink: &dyn EventSinkTrait,
-        ctx: &EventContext,
-        payload: &P,
-    ) {
-        if let Err(err) = sink.emit(ctx, payload).await {
-            warn!(topic = %payload.topic(), error = %err, "transfer event emit failed");
         }
     }
 }

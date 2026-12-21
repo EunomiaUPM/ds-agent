@@ -16,8 +16,8 @@
  */
 
 use urn::Urn;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 use ymir_oauth::Owner;
 
 /// Extra Identifiers for TransferProcess in case there is some dependence of

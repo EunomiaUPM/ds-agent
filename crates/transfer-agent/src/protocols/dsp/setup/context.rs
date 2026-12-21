@@ -25,7 +25,7 @@ use common::tck::{TckMapping, TckQueue, TckWorker};
 use policy_api::checkpoint::PolicyStage;
 use policy_api::setup::FrozenExtensions;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::BackgroundWorker;
 
 use crate::protocols::dsp::services::agreement_ends::AgreementEndsWorker;
 use crate::protocols::dsp::services::auto_start::guard::AutoStartGuard;

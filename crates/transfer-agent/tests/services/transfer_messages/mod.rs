@@ -26,12 +26,11 @@ use common::test_utils::scopes::TestUsers;
 use transfer_agent::entities::commands::NewTransferMessageCommand;
 use transfer_agent::entities::filters::TransferMessageFilter;
 use urn::Urn;
-use ymir_data::query::{Page, Sort};
+use ymir_data::paginated_spec::{Page, Sort};
 
 use crate::support::context::TestContext;
 use std::str::FromStr;
 
-use base64::Engine;
 use chrono::{Duration, Utc};
 use compact_str::CompactString;
 
@@ -69,7 +68,7 @@ fn make_message(n: u32) -> TransferMessage {
         state_transition_from: "INITIAL".to_string(),
         state_transition_to: "STARTED".to_string(),
         envelope: make_envelope(),
-        occurred_at: Utc::now() - Duration::seconds(n as i64 * 10),
+        occurred_at: Utc::now() - Duration::seconds(i64::from(n) * 10),
     }
 }
 

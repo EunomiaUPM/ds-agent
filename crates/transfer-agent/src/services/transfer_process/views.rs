@@ -18,15 +18,16 @@
 use crate::entities::ids::TransferProcessId;
 use crate::entities::protocol::{
     CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolState, StateMetadata,
-    TransferCorrelation, TransferRole,
+    TransferCorrelation,
 };
 use crate::entities::transfer_process::TransferProcess;
 use chrono::{DateTime, Utc};
+use dataplane_api::entities::TransferRole;
 use serde::Serialize;
-use serde_json::Value as Json;
+use serde_json::Value;
 use std::collections::HashMap;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,8 +41,8 @@ pub struct TransferProcessView {
     pub state: ProtocolState,
     pub state_metadata: StateMetadata,
     pub correlation: TransferCorrelation,
-    pub properties: Json,
-    pub error_details: Option<Json>,
+    pub properties: Value,
+    pub error_details: Option<Value>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub version: u64,

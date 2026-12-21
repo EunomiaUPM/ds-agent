@@ -29,8 +29,8 @@ use common::test_utils::scopes::TestUsers;
 use transfer_agent::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
 use transfer_agent::entities::filters::TransferProcessFilter;
 use urn::Urn;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
+use ymir_data::BatchRequests;
+use ymir_data::paginated_spec::{Page, Sort};
 
 use crate::support::context::TestContext;
 use std::collections::HashMap;
@@ -39,6 +39,7 @@ use std::str::FromStr;
 use chrono::{Duration, Utc};
 use compact_str::CompactString;
 
+use dataplane_api::entities::TransferRole;
 use transfer_agent::data::repo::transfer_process::{
     MockTransferProcessRepoTrait, TransferProcessRepoErrors,
 };
@@ -47,7 +48,7 @@ use transfer_agent::data::repo::transfer_process_identifier::{
 };
 use transfer_agent::entities::ids::{ParticipantId, TransferProcessId};
 use transfer_agent::entities::protocol::{
-    ProtocolId, ProtocolState, StateMetadata, TransferCorrelation, TransferRole,
+    ProtocolId, ProtocolState, StateMetadata, TransferCorrelation,
 };
 use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::entities::transfer_process_identifier::TransferProcessIdentifier;
@@ -71,8 +72,8 @@ fn make_process(n: u32) -> TransferProcess {
         TransferProcessId::new(p_urn(n)),
         common::test_utils::scopes::TestUsers::owner("tenant-1"),
         TransferRole::Provider,
-        now - Duration::seconds(n as i64 * 10),
-        now - Duration::seconds(n as i64 * 5),
+        now - Duration::seconds(i64::from(n) * 10),
+        now - Duration::seconds(i64::from(n) * 5),
         0,
         ProtocolId::Dsp2024,
         ProtocolState(CompactString::from("STARTED")),

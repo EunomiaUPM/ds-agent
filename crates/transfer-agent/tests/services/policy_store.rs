@@ -26,6 +26,8 @@ use common::facades::agreement::MockAgreementFacadeTrait;
 use common::test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::proxy::TransferPolicyPortTrait;
+use dataplane_api::entities::TransferDirection;
+use dataplane_api::entities::TransferRole;
 use policy_api::compiled::{CompiledCache, CompiledPolicy, CustomEnginePlan};
 use policy_api::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, ContextPart, NewCompiledPolicyGroup, PolicyFamily,
@@ -40,7 +42,7 @@ use serde_json::json;
 use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;
 use transfer_agent::entities::ids::{ParticipantId, TransferProcessId};
 use transfer_agent::entities::protocol::{
-    ProtocolId, ProtocolState, StateMetadata, TransferCorrelation, TransferDirection, TransferRole,
+    ProtocolId, ProtocolState, StateMetadata, TransferCorrelation,
 };
 use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;
@@ -137,10 +139,12 @@ async fn persisted_group_is_served_without_calling_agreement_odrl_or_compiler() 
         )
         .await
         .unwrap();
-    assert!(store
-        .policies(&PolicyTarget::Agreement(AGREEMENT_URN.into()))
-        .await
-        .is_err());
+    assert!(
+        store
+            .policies(&PolicyTarget::Agreement(AGREEMENT_URN.into()))
+            .await
+            .is_err()
+    );
 }
 
 /// Standalone transfer materializes a remote compiled group locally without invoking the compiler.
@@ -181,11 +185,13 @@ async fn remote_compiled_group_is_materialized_locally_without_jsonld_compilatio
         .await
         .unwrap();
     assert_eq!(first, second);
-    assert!(local_groups
-        .get_group(&CompiledPolicyGroup::agreement_group_id(AGREEMENT_URN))
-        .await
-        .unwrap()
-        .is_some());
+    assert!(
+        local_groups
+            .get_group(&CompiledPolicyGroup::agreement_group_id(AGREEMENT_URN))
+            .await
+            .unwrap()
+            .is_some()
+    );
 }
 
 /// `DataAccessAgreements` resolves persisted groups, reserves uses up to `FULFILLED`, and reopens on refund.

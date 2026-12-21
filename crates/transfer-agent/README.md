@@ -97,10 +97,10 @@ each TCK scenario and `/tck/transfers/requests` is mounted.
 
 | Port | `local` (monolith) | `remote` (standalone) |
 |---|---|---|
-| Auth | The auth module's adapters | Auth agent API (`ssi_auth`) |
-| Agreements | `AgreementLocalFacade` + shared `PolicyGroupStoreTrait` | Agreement API (`contracts`, incl. `GET /{id}/compiled-group` materialized locally) |
-| Notices | `RedisAgreementNotices` (`CacheType::Redis`) or `NoAgreementNotices` (`CacheType::Noop`) | Same |
-| Catalog | `common::facades::catalog`, served by the catalog module | Catalog agent API (`catalog`) |
+| Auth | The auth module's adapters | Auth agent API (`transfer.peers.auth`) |
+| Agreements | `AgreementLocalFacade` + shared `PolicyGroupStoreTrait` | Agreement API (`transfer.peers.contracts`, incl. `GET /{id}/compiled-group` materialized locally) |
+| Notices | `RedisAgreementNotices` (`cache.backend: redis`) or `NoAgreementNotices` | Same |
+| Catalog | `common::facades::catalog`, served by the catalog module | Catalog agent API (`transfer.peers.catalog`) |
 | Connectors | The catalog module's connector instances | Connector instances over the catalog API |
 | Dataplane | Always in-process (`DataplaneModule`, gated via `TransferPolicyPortTrait`) | Same |
 
@@ -108,14 +108,16 @@ The agent depends on neither the negotiation nor the catalog crate: it reads the
 contracts they publish in `common`. `TransferPorts::connector_for` resolves the connector
 instance of a target in a format (dataset, distribution, instance).
 
-Remote ports use the service token.
+Remote ports read the service token from the vault at each call; without `transfer.peers`, every
+agent is at the agent's own address.
 
 With an event bus, the services publish `transfers:process:{create,edit,delete}` and
 `transfers:message:{create,delete}`.
 
 ## Setup
 
-`TransferAgentModule::compose(config, root, bus, ports)` builds `AppContext` (config, repos,
+`TransferAgentModule::compose(settings, root, bus, ports, extensions)` builds `AppContext` (`TransferSettings`: address, the
+live `proxy` section of the dataplane and the `cache`; repos,
 event sink, ports and the two services; every service, router, flow and loader keeps it whole)
 and groups three modules:
 
@@ -126,8 +128,9 @@ and groups three modules:
 | The dataplane's `DataplaneModule` | `{api}/transfer-agent/dataplane` and `/dataplane/proxy` |
 
 `migrations()` lists the transfer tables, then the dataplane's (and `PolicyStoreMigrations` in
-`TransferBoot` when running standalone). Redis is optional (`cache_type: Noop` runs over PostgreSQL
-and in-process L1 caches; `cache_type: Redis` enables L2 caching and pub/sub agreement notices).
+`TransferBoot` when running standalone). Redis is optional (`cache.backend: none` runs over PostgreSQL
+and in-process L1 caches; `redis`, with the vault's credentials, enables L2 caching and pub/sub
+agreement notices).
 
 Standalone, `TransferBoot` composes the agent over `RootContext`'s external OIDC token validator:
 
@@ -136,8 +139,12 @@ cargo run -p transfer_agent -- setup -e <config.yaml>   # vault secrets and migr
 cargo run -p transfer_agent -- start -e <config.yaml>   # seeders, then serve
 ```
 
-Its config section is `transfer`: `common`, `cache`, `contracts`, `catalog`, `ssi_auth` and
-`is_catalog_datahub`.
+It reads the same flat file as the monolith (`TransferAgentConfig`: `address`, `connection`, `db`,
+`vault`, `oauth`, `events`, `host_aliases`, `cache` (none by default), `extensions`, `proxy` and
+`transfer`, whose only key is the optional `peers` with `auth`, `catalog` and `contracts`). Its events:
+`TransferTransitionPayload` (in the crate) and `common::dsp_common::ProtocolMessagePayload`; its
+conflicts are `TransferConflict` (409: 4965 version changed, 4966 flow of another control plane,
+4967 flow already open).
 
 ## HTTP API
 

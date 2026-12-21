@@ -17,6 +17,8 @@
 
 //! Editing a process: state changes, identifier upserts and the read back.
 
+use transfer_agent::TransferConflict;
+
 use super::*;
 
 /// An edit changes the state.
@@ -270,7 +272,7 @@ async fn edit_maps_version_conflict_to_409() {
         .err()
         .expect("version conflict must fail");
     assert!(matches!(
-        err,
-        ymir_core::errors::Errors::ConflictError { .. }
+        err.downcast::<TransferConflict>(),
+        Some(TransferConflict::VersionChanged)
     ));
 }

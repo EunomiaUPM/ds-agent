@@ -18,8 +18,8 @@
 //! Outbound transfer rules: what the RPC body needs, what each role may send and to whom.
 
 use common::dsp_common::odrl::OdrlAgreement;
+use dataplane_api::entities::TransferRole::{Consumer, Provider, Relay};
 use serde_json::json;
-use transfer_agent::entities::protocol::TransferRole::{Consumer, Provider, Relay};
 use transfer_agent::protocols::dsp::entities::context_rpc::{
     TransferRpcBody, TransferRpcRaw, TransferRpcRdf, TransferRpcTyped,
 };

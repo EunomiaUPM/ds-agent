@@ -19,11 +19,11 @@
 
 use std::sync::Arc;
 
-use common::db::ScopedContextTrait;
 use common::dsp_common::persistence::{DspPersistenceTrait, INITIAL_STATE};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 use ymir_oauth::OwnerScope;
 
 use crate::entities::commands::{
@@ -31,7 +31,7 @@ use crate::entities::commands::{
 };
 use crate::entities::protocol::{
     CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolMessageType, ProtocolState,
-    StateMetadata, TransferRole,
+    StateMetadata,
 };
 use crate::entities::transfer_message::Direction;
 use crate::entities::transfer_process::TransferProcess;
@@ -41,6 +41,7 @@ use crate::protocols::dsp::entities::state_change::{
 };
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
 use crate::setup::context::AppContext;
+use dataplane_api::entities::TransferRole;
 
 /// Writes transfer processes and their history through the agent's services.
 #[derive(Clone)]

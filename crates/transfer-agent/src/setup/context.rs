@@ -20,6 +20,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, Weak};
 
+use crate::config::TransferSettings;
 use crate::data::factory::DataFactory;
 use crate::data::sea_orm::factory::SeaOrmDataFactory;
 use crate::services::transfer_message::TransferMessageServiceTrait;
@@ -27,14 +28,13 @@ use crate::services::transfer_message::service::TransferMessageService;
 use crate::services::transfer_process::TransferProcessServiceTrait;
 use crate::services::transfer_process::service::TransferProcessService;
 use crate::setup::ports::TransferPorts;
-use common::config::services::TransferConfig;
-use common::db::{
+use common::flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
+use events::EventSinkTrait;
+use ymir_data::repo::sea_orm::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,
     SeaOrmUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait,
 };
-use common::flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
-use events::EventSinkTrait;
-use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 /// Strong on the long-lived root context, weak on transaction-scoped clones so `Arc<TxCell>` drops cleanly.
@@ -57,7 +57,7 @@ impl CtxRef {
 
 /// The transfer agent's context; every service, router, flow and loader keeps it whole.
 pub struct AppContext {
-    pub config: Arc<TransferConfig>,
+    pub config: Arc<TransferSettings>,
     pub repos: Arc<dyn DataFactory>,
     pub events: Arc<dyn EventSinkTrait>,
     pub ports: TransferPorts,
@@ -95,7 +95,7 @@ impl TransferServices {
 impl AppContext {
     /// SeaORM repos on the shared pool, transactional UoW, Postgres idempotency, and own services.
     pub fn build(
-        config: &TransferConfig,
+        config: &TransferSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: TransferPorts,
@@ -115,7 +115,7 @@ impl AppContext {
 
     /// The context without services (autocommit + in-memory idempotency); `attach` completes it.
     pub fn bare(
-        config: Arc<TransferConfig>,
+        config: Arc<TransferSettings>,
         repos: Arc<dyn DataFactory>,
         events: Arc<dyn EventSinkTrait>,
         ports: TransferPorts,
@@ -134,7 +134,7 @@ impl AppContext {
 
     /// Builds a context with explicit unit-of-work factory and idempotency store.
     pub fn with_persistence(
-        config: Arc<TransferConfig>,
+        config: Arc<TransferSettings>,
         repos: Arc<dyn DataFactory>,
         events: Arc<dyn EventSinkTrait>,
         ports: TransferPorts,

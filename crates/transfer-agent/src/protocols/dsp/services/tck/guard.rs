@@ -23,7 +23,6 @@ use common::flow::FlowGuardTrait;
 use common::tck::TckQueue;
 use ymir_core::errors::Outcome;
 
-use crate::entities::protocol::TransferRole;
 use crate::protocols::dsp::entities::context_dsp::TransferDspOutcome;
 use crate::protocols::dsp::entities::context_rpc::TransferRpcOutcome;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
@@ -31,6 +30,7 @@ use crate::protocols::dsp::entities::tck::TckEvent;
 use crate::protocols::dsp::services::dsp_flow::service::TransferDspFlow;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
 use crate::protocols::dsp::services::tck::service::TransferTckScript;
+use dataplane_api::entities::TransferRole;
 
 /// Turns committed changes of both flows into TCK events.
 #[derive(Clone)]

@@ -19,9 +19,10 @@ use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{Page, Paginated, QueryFilter, Sort};
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
 use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::transfer_message::TransferMessageRepoTrait;
@@ -31,8 +32,8 @@ use crate::services::transfer_message::TransferMessageServiceTrait;
 use crate::services::transfer_message::views::TransferMessageView;
 use crate::setup::TransferEvents;
 use crate::setup::context::{AppContext, CtxRef};
-use common::db::ScopedContextTrait;
 use events::EventActor;
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 pub struct TransferMessageService {
     ctx: CtxRef,
@@ -100,7 +101,7 @@ impl TransferMessageServiceTrait for TransferMessageService {
             .map(TransferMessageView::assemble)
             .collect();
         Ok(Paginated::from_page(items, &page, Some(total), |m| {
-            Cursor::encode_timestamp(&m.occurred_at)
+            Cursor::encode(&m.occurred_at, m.id.as_urn().as_str())
         }))
     }
 
@@ -135,7 +136,7 @@ impl TransferMessageServiceTrait for TransferMessageService {
             .map(TransferMessageView::assemble)
             .collect();
         Ok(Paginated::from_page(items, &page, Some(total), |m| {
-            Cursor::encode_timestamp(&m.occurred_at)
+            Cursor::encode(&m.occurred_at, m.id.as_urn().as_str())
         }))
     }
 

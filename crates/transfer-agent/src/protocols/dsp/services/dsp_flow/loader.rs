@@ -26,15 +26,18 @@ use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 
-use crate::entities::protocol::{TransferDirection, TransferRole};
+use dataplane_api::entities::TransferDirection;
+
 use crate::entities::transfer_process::TransferProcess;
 use crate::protocols::dsp::entities::context_common::{
-    DIRECTION_PROPERTY, TransferContextConnectorRole, TransferContextProcessSlot,
+    DIRECTION_PROPERTY, TransferContextProcessSlot,
 };
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::setup::context::AppContext;
+use dataplane_api::entities::TransferContextConnectorRole;
+use dataplane_api::entities::TransferRole;
 
 /// Loads or mints the process an inbound message refers to, with its agreement and connector.
 pub struct TransferDspLoader {

@@ -22,11 +22,11 @@ use common::dsp_common::odrl::OdrlAgreement;
 use common::validation::{Path, Violations, codes, violation};
 use std::str::FromStr;
 
-use crate::entities::protocol::TransferRole;
 use crate::protocols::dsp::entities::context_common::TransferContextProcessSlot;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
+use dataplane_api::entities::TransferRole;
 
 /// Transfer-specific rules for the validator registries.
 pub struct TransferRules;

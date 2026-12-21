@@ -17,11 +17,9 @@
 
 use crate::entities::commands::EditTransferProcessCommand;
 use crate::entities::ids::TransferProcessId;
-use crate::entities::protocol::{
-    ProtocolId, ProtocolState, StateMetadata, TransferCorrelation, TransferRole,
-};
+use crate::entities::protocol::{ProtocolId, ProtocolState, StateMetadata, TransferCorrelation};
 use chrono::{DateTime, Utc};
-use ymir_config::values::json_merge;
+use dataplane_api::entities::TransferRole;
 use ymir_oauth::Owner;
 
 /// TransferProcess domain entity
@@ -148,7 +146,7 @@ impl TransferProcess {
         self.role
     }
     pub fn version(&self) -> u64 {
-        self.version as u64
+        u64::from(self.version)
     }
     pub fn correlation(&self) -> &TransferCorrelation {
         &self.correlation
@@ -168,5 +166,16 @@ impl TransferProcess {
 
     pub fn belongs_to(&self, owner: &Owner) -> bool {
         &self.owner == owner
+    }
+}
+
+/// Overwrites the top-level keys of `base` with those of `patch`; non-objects are ignored.
+fn json_merge(base: &mut serde_json::Value, patch: serde_json::Value) {
+    if let (serde_json::Value::Object(base_map), serde_json::Value::Object(patch_map)) =
+        (base, patch)
+    {
+        for (k, v) in patch_map {
+            base_map.insert(k, v);
+        }
     }
 }

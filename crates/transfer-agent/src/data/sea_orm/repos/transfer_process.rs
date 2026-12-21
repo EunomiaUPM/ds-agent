@@ -15,22 +15,23 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::data::repo::transfer_process::{TransferProcessRepoErrors, TransferProcessRepoTrait};
+use crate::data::sea_orm::orm;
 use crate::data::sea_orm::orm::OrmCodec;
-use crate::data::sea_orm::orm::transfer_process as orm;
 use crate::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
 use crate::entities::filters::TransferProcessFilter;
 use crate::entities::transfer_process::TransferProcess;
-use common::db::Executor;
 use sea_orm::ActiveValue::NotSet;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_core::utils::parse_urn;
 use ymir_data::paginated_spec::{Cursor, SelectCursorExt};
-use ymir_data::query::{Page, Sort};
+use ymir_data::paginated_spec::{Page, Sort};
+use ymir_data::repo::sea_orm::Executor;
 
 pub struct SeaOrmTransferProcessRepo {
     db: Executor,
@@ -46,44 +47,44 @@ impl SeaOrmTransferProcessRepo {
     }
 
     fn apply_base_filters(
-        mut q: sea_orm::Select<orm::Entity>,
+        mut q: sea_orm::Select<orm::transfer_process::Entity>,
         scope: &OwnerScope,
         filters: &TransferProcessFilter,
-    ) -> sea_orm::Select<orm::Entity> {
+    ) -> sea_orm::Select<orm::transfer_process::Entity> {
         q = q.filter(scope.condition(
-            orm::Column::UserId,
-            orm::Column::UserRole,
-            orm::Column::Visibility,
+            orm::transfer_process::Column::UserId,
+            orm::transfer_process::Column::UserRole,
+            orm::transfer_process::Column::Visibility,
         ));
         if let Some(user_id) = &filters.user_id {
-            q = q.filter(orm::Column::UserId.eq(user_id.as_str()));
+            q = q.filter(orm::transfer_process::Column::UserId.eq(user_id.as_str()));
         }
         if let Some(protocol) = &filters.protocol {
-            q = q.filter(orm::Column::Protocol.eq(OrmCodec::ser_enum(protocol)));
+            q = q.filter(orm::transfer_process::Column::Protocol.eq(OrmCodec::ser_enum(protocol)));
         }
         if let Some(state) = &filters.state {
             let state_str = state.0.as_str();
             let upper = state_str.to_uppercase();
             q = q.filter(
-                orm::Column::ProtocolState
+                orm::transfer_process::Column::ProtocolState
                     .eq(state_str)
-                    .or(orm::Column::ProtocolState.eq(upper.as_str())),
+                    .or(orm::transfer_process::Column::ProtocolState.eq(upper.as_str())),
             );
         }
         if let Some(role) = &filters.role {
-            q = q.filter(orm::Column::Role.eq(OrmCodec::ser_enum(role)));
+            q = q.filter(orm::transfer_process::Column::Role.eq(OrmCodec::ser_enum(role)));
         }
         if let Some(agreement_id) = &filters.agreement_id {
-            q = q.filter(orm::Column::AgreementId.eq(agreement_id.to_string()));
+            q = q.filter(orm::transfer_process::Column::AgreementId.eq(agreement_id.to_string()));
         }
         if let Some(peer) = &filters.peer_participant_id {
-            q = q.filter(orm::Column::PeerParticipantId.eq(peer.to_string()));
+            q = q.filter(orm::transfer_process::Column::PeerParticipantId.eq(peer.to_string()));
         }
         if let Some(after) = filters.created_after {
-            q = q.filter(orm::Column::CreatedAt.gt(after));
+            q = q.filter(orm::transfer_process::Column::CreatedAt.gt(after));
         }
         if let Some(before) = filters.created_before {
-            q = q.filter(orm::Column::CreatedAt.lt(before));
+            q = q.filter(orm::transfer_process::Column::CreatedAt.lt(before));
         }
         q
     }
@@ -103,18 +104,23 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
             Cursor::decode(cursor)
                 .map_err(|_| TransferProcessRepoErrors::InvalidCursor.into_errors())?;
         }
-        let q = Self::apply_base_filters(orm::Entity::find(), scope, filters);
+        let q = Self::apply_base_filters(orm::transfer_process::Entity::find(), scope, filters);
         let time_col = match sort {
-            Sort::UpdatedAtAsc | Sort::UpdatedAtDesc => orm::Column::UpdatedAt,
-            _ => orm::Column::CreatedAt,
+            Sort::UpdatedAtAsc | Sort::UpdatedAtDesc => orm::transfer_process::Column::UpdatedAt,
+            _ => orm::transfer_process::Column::CreatedAt,
         };
-        let q = q.apply_cursor_pagination_with_tie_break(page, sort, time_col, orm::Column::Id);
+        let q = q.apply_cursor_pagination_with_tie_break(
+            page,
+            sort,
+            time_col,
+            orm::transfer_process::Column::Id,
+        );
 
         q.all(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .into_iter()
-            .map(orm::Model::into_domain)
+            .map(orm::transfer_process::Model::into_domain)
             .collect()
     }
 
@@ -124,7 +130,7 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         scope: &OwnerScope,
         filters: &TransferProcessFilter,
     ) -> Outcome<u64> {
-        Self::apply_base_filters(orm::Entity::find(), scope, filters)
+        Self::apply_base_filters(orm::transfer_process::Entity::find(), scope, filters)
             .count(&self.db)
             .await
             .map_err(Self::fetch_err)
@@ -140,18 +146,18 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
             return Ok(vec![]);
         }
         let id_strings: Vec<String> = ids.iter().map(|u| u.to_string()).collect();
-        let q = orm::Entity::find()
-            .filter(orm::Column::Id.is_in(id_strings))
+        let q = orm::transfer_process::Entity::find()
+            .filter(orm::transfer_process::Column::Id.is_in(id_strings))
             .filter(scope.condition(
-                orm::Column::UserId,
-                orm::Column::UserRole,
-                orm::Column::Visibility,
+                orm::transfer_process::Column::UserId,
+                orm::transfer_process::Column::UserRole,
+                orm::transfer_process::Column::Visibility,
             ));
         q.all(&self.db)
             .await
             .map_err(Self::fetch_err)?
             .into_iter()
-            .map(orm::Model::into_domain)
+            .map(orm::transfer_process::Model::into_domain)
             .collect()
     }
 
@@ -161,15 +167,15 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         scope: &OwnerScope,
         id: &Urn,
     ) -> Outcome<Option<TransferProcess>> {
-        let q = orm::Entity::find_by_id(id.to_string()).filter(scope.condition(
-            orm::Column::UserId,
-            orm::Column::UserRole,
-            orm::Column::Visibility,
+        let q = orm::transfer_process::Entity::find_by_id(id.to_string()).filter(scope.condition(
+            orm::transfer_process::Column::UserId,
+            orm::transfer_process::Column::UserRole,
+            orm::transfer_process::Column::Visibility,
         ));
         q.one(&self.db)
             .await
             .map_err(Self::fetch_err)?
-            .map(orm::Model::into_domain)
+            .map(orm::transfer_process::Model::into_domain)
             .transpose()
     }
 
@@ -179,11 +185,11 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         scope: &OwnerScope,
         value: &str,
     ) -> Outcome<Option<TransferProcess>> {
-        use crate::data::sea_orm::orm::transfer_identifier as ident_orm;
+        use crate::data::sea_orm::orm::transfer_identifier;
 
         // Pids are global: find the identifier whoever owns it, then the process in `scope`.
-        let ident = ident_orm::Entity::find()
-            .filter(ident_orm::Column::Value.eq(value))
+        let ident = transfer_identifier::Entity::find()
+            .filter(transfer_identifier::Column::Value.eq(value))
             .one(&self.db)
             .await
             .map_err(Self::fetch_err)?;
@@ -202,13 +208,13 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         &self,
         cmd: &NewTransferProcessCommand,
     ) -> Outcome<TransferProcess> {
-        orm::ActiveModel::from_cmd(cmd)?
+        orm::transfer_process::ActiveModel::from_cmd(cmd)?
             .insert(&self.db)
             .await
             .map_err(|e| {
                 TransferProcessRepoErrors::ErrorCreatingTransferProcess(Box::new(e)).into_errors()
             })
-            .and_then(orm::Model::into_domain)
+            .and_then(orm::transfer_process::Model::into_domain)
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
@@ -218,10 +224,10 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         id: &Urn,
         edit_model: &EditTransferProcessCommand,
     ) -> Outcome<TransferProcess> {
-        let q = orm::Entity::find_by_id(id.to_string()).filter(scope.condition(
-            orm::Column::UserId,
-            orm::Column::UserRole,
-            orm::Column::Visibility,
+        let q = orm::transfer_process::Entity::find_by_id(id.to_string()).filter(scope.condition(
+            orm::transfer_process::Column::UserId,
+            orm::transfer_process::Column::UserRole,
+            orm::transfer_process::Column::Visibility,
         ));
         let existing = q
             .one(&self.db)
@@ -233,14 +239,14 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
         let mut process = existing.into_domain()?;
         process.apply_edit(edit_model.clone());
 
-        let mut active = orm::ActiveModel::from_domain(&process);
+        let mut active = orm::transfer_process::ActiveModel::from_domain(&process);
         active.id = NotSet;
         active.created_at = NotSet;
 
-        let res = orm::Entity::update_many()
+        let res = orm::transfer_process::Entity::update_many()
             .set(active)
-            .filter(orm::Column::Id.eq(id.to_string()))
-            .filter(orm::Column::Version.eq(expected_version))
+            .filter(orm::transfer_process::Column::Id.eq(id.to_string()))
+            .filter(orm::transfer_process::Column::Version.eq(expected_version))
             .exec(&self.db)
             .await
             .map_err(|e| {
@@ -255,12 +261,12 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete_transfer_process(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Owner> {
-        let q = orm::Entity::delete_many()
-            .filter(orm::Column::Id.eq(id.to_string()))
+        let q = orm::transfer_process::Entity::delete_many()
+            .filter(orm::transfer_process::Column::Id.eq(id.to_string()))
             .filter(scope.condition(
-                orm::Column::UserId,
-                orm::Column::UserRole,
-                orm::Column::Visibility,
+                orm::transfer_process::Column::UserId,
+                orm::transfer_process::Column::UserRole,
+                orm::transfer_process::Column::Visibility,
             ));
         let rows = q.exec_with_returning(&self.db).await.map_err(|e| {
             TransferProcessRepoErrors::ErrorDeletingTransferProcess(Box::new(e)).into_errors()
@@ -271,9 +277,9 @@ impl TransferProcessRepoTrait for SeaOrmTransferProcessRepo {
             .map(|row| row.owner())
             .ok_or_else(|| TransferProcessRepoErrors::TransferProcessNotFound.into_errors())?;
 
-        use crate::data::sea_orm::orm::transfer_identifier as ident_orm;
-        ident_orm::Entity::delete_many()
-            .filter(ident_orm::Column::TransferProcessId.eq(id.to_string()))
+        use crate::data::sea_orm::orm::transfer_identifier;
+        transfer_identifier::Entity::delete_many()
+            .filter(transfer_identifier::Column::TransferProcessId.eq(id.to_string()))
             .exec(&self.db)
             .await
             .map_err(|e| {

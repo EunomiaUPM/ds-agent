@@ -21,7 +21,7 @@ use crate::entities::transfer_process::TransferProcess;
 use thiserror::Error;
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_data::query::{Page, Sort};
+use ymir_data::paginated_spec::{Page, Sort};
 use ymir_oauth::{Owner, OwnerScope};
 
 #[mockall::automock]
@@ -89,12 +89,13 @@ pub enum TransferProcessRepoErrors {
 
 impl RepoIntoErrors for TransferProcessRepoErrors {
     fn into_errors(self) -> ymir_core::errors::Errors {
+        use crate::errors::TransferErrors;
         use ymir_core::errors::{BadFormat, Errors};
         match self {
             Self::TransferProcessNotFound => {
                 Errors::missing_resource("transfer_process", self.to_string())
             }
-            Self::VersionConflict => Errors::conflict(self.to_string()),
+            Self::VersionConflict => Errors::transfer_changed(),
             Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string()),
             other => Errors::db(other.to_string()).with_source(other),
         }

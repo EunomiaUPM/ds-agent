@@ -33,18 +33,17 @@ use chrono::Utc;
 use prost_types::Struct;
 use tonic::Code;
 
+use dataplane_api::entities::TransferRole;
 use transfer_agent::entities::ids::{ParticipantId, TransferProcessId};
 use transfer_agent::entities::protocol::{
-    ProtocolId, ProtocolState, StateMetadata, TransferCorrelation, TransferRole,
+    ProtocolId, ProtocolState, StateMetadata, TransferCorrelation,
 };
-use transfer_agent::grpc::api::transfer_processes::{
-    ProtocolId as ProtoProtocolId, TransferRole as ProtoTransferRole,
-};
+use transfer_agent::grpc::api::transfer_processes;
 use transfer_agent::grpc::transfer_process::TransferProcessGrpc;
 use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
 use transfer_agent::services::transfer_process::views::TransferProcessView;
 use ymir_core::errors::ResourceError;
-use ymir_data::query::Paginated;
+use ymir_data::paginated_spec::Paginated;
 use ymir_http::grpc::JsonValueExt;
 
 fn grpc(service: MockTransferProcessServiceTrait) -> TransferProcessGrpc {
@@ -55,8 +54,8 @@ fn view() -> TransferProcessView {
     TransferProcessView {
         id: TransferProcessId::generate(),
         user_id: TENANT.to_string(),
-        user_role: ymir_core::types::oauth::RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Private,
+        user_role: ymir_core::types::access::RolePath::root(),
+        visibility: ymir_core::types::access::Visibility::Private,
         role: TransferRole::Provider,
         protocol: ProtocolId::Dsp2025_1,
         state: ProtocolState("REQUESTED".into()),
@@ -78,8 +77,8 @@ fn id_request() -> ResourceIdRequest {
 
 fn valid_create() -> CreateTransferProcessRequest {
     CreateTransferProcessRequest {
-        role: ProtoTransferRole::Consumer as i32,
-        protocol: ProtoProtocolId::Dsp20251 as i32,
+        role: i32::from(transfer_processes::TransferRole::Consumer),
+        protocol: i32::from(transfer_processes::ProtocolId::Dsp20251),
         initial_state: "REQUESTED".into(),
         agreement_id: "urn:agreement:1".into(),
         peer_participant_id: "urn:participant:1".into(),
@@ -302,7 +301,7 @@ async fn list_propagates_cursor_total_and_parsed_filters() {
                 && filter.protocol == Some(ProtocolId::Dsp2024)
                 && filter.user_id.is_none()
                 && page.limit == 5
-                && page.cursor.as_deref() == Some("abc")
+                && page.cursor.as_deref() == Some(cursor().as_str())
                 && sort.as_str() == "updated_at_asc"
         })
         .returning(|_, _, _, _| {
@@ -317,7 +316,7 @@ async fn list_propagates_cursor_total_and_parsed_filters() {
         role: "relay".into(),
         protocol: "dsp2024".into(),
         limit: 5,
-        cursor: "abc".into(),
+        cursor: cursor(),
         sort: "updated_at_asc".into(),
         ..Default::default()
     };
@@ -342,8 +341,14 @@ async fn get_serializes_view_with_struct_properties() {
         .await
         .unwrap()
         .into_inner();
-    assert_eq!(resp.role, ProtoTransferRole::Provider as i32);
-    assert_eq!(resp.protocol, ProtoProtocolId::Dsp20251 as i32);
+    assert_eq!(
+        resp.role,
+        i32::from(transfer_processes::TransferRole::Provider)
+    );
+    assert_eq!(
+        resp.protocol,
+        i32::from(transfer_processes::ProtocolId::Dsp20251)
+    );
     assert_eq!(resp.state, "REQUESTED");
     assert!(resp.error_details.is_none());
     let props = resp.properties.unwrap();
@@ -378,4 +383,9 @@ async fn batch_returns_full_set_without_cursor() {
     assert_eq!(resp.items.len(), 2);
     assert_eq!(resp.total, 2);
     assert!(resp.next_cursor.is_empty());
+}
+
+/// A cursor as the service hands them out (ymir refuses malformed ones before the service).
+fn cursor() -> String {
+    ymir_data::paginated_spec::Cursor::encode(&chrono::DateTime::UNIX_EPOCH, "urn:uuid:1")
 }

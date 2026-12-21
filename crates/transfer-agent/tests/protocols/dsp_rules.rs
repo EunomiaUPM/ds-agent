@@ -21,7 +21,7 @@ use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use common::flow::CheckpointExtensions;
 use common::validation::Stage;
 use common::validation::{Rule, codes};
-use transfer_agent::entities::protocol::TransferRole::{Consumer, Provider, Relay};
+use dataplane_api::entities::TransferRole::{Consumer, Provider, Relay};
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType::{
     TransferCompletionMessage, TransferRequestMessage, TransferStartMessage,
     TransferSuspensionMessage, TransferTerminationMessage,

@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! DSP transfer routes (DSP 10.2): every message goes through the inbound flow runner.
+//! DSP transfer routes::transfer (DSP 10.2): every message goes through the inbound flow runner.
 
 pub mod adapter;
 
@@ -36,7 +36,7 @@ use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::entities::transfer_error::TransferErrorDto;
 use crate::protocols::dsp::http::dsp::adapter::TransferDspAdapter;
 use crate::protocols::dsp::setup::context::DspContext;
-use common::routes::transfer as routes;
+use common::routes;
 
 #[derive(Clone)]
 pub struct DspRouter {
@@ -52,22 +52,28 @@ impl DspRouter {
     pub fn router(self) -> Router {
         let access = Access::peer(&self.ctx.app.ports.auth);
         Router::new()
-            .route(routes::dsp::REQUEST, post(Self::handle_transfer_request))
-            .route(routes::dsp::PROCESS, get(Self::handle_get_transfer_process))
             .route(
-                routes::dsp::PROCESS_START,
+                routes::transfer::dsp::REQUEST,
+                post(Self::handle_transfer_request),
+            )
+            .route(
+                routes::transfer::dsp::PROCESS,
+                get(Self::handle_get_transfer_process),
+            )
+            .route(
+                routes::transfer::dsp::PROCESS_START,
                 post(Self::handle_transfer_start),
             )
             .route(
-                routes::dsp::PROCESS_COMPLETION,
+                routes::transfer::dsp::PROCESS_COMPLETION,
                 post(Self::handle_transfer_completion),
             )
             .route(
-                routes::dsp::PROCESS_TERMINATION,
+                routes::transfer::dsp::PROCESS_TERMINATION,
                 post(Self::handle_transfer_termination),
             )
             .route(
-                routes::dsp::PROCESS_SUSPENSION,
+                routes::transfer::dsp::PROCESS_SUSPENSION,
                 post(Self::handle_transfer_suspension),
             )
             .layer(access)

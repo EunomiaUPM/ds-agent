@@ -20,20 +20,21 @@
 
 use crate::support::context::TestContext;
 use crate::support::extensions::TestExtensions;
+use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
-use axum::Router;
 use chrono::Utc;
 use common::dsp_common::odrl::{OdrlAgreement, OdrlPermission};
 use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
+use common::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
+use common::facades::auth::participants::MockParticipantsFacadeTrait;
 use common::facades::catalog::{CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait};
-use common::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
-use common::facades::mates_facade::MockMatesFacadeTrait;
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle, TemplateVecString,
 };
 use dataplane_api::entities::TransferProfile;
+use dataplane_api::hooks::MockDataPlaneFacadeTrait;
 use http::StatusCode;
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -43,22 +44,21 @@ use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;
 use transfer_agent::entities::ids::{MessageId, TransferProcessId};
 use transfer_agent::entities::message_envelope::MessageEnvelope;
 use transfer_agent::entities::protocol::{
-    ProtocolId, ProtocolMessageType, TransferCorrelation, CONSUMER_PID_KEY, PROVIDER_PID_KEY,
+    CONSUMER_PID_KEY, PROVIDER_PID_KEY, ProtocolId, ProtocolMessageType, TransferCorrelation,
 };
 use transfer_agent::entities::transfer_message::Direction;
 use transfer_agent::entities::transfer_process::TransferProcess;
-use transfer_agent::protocols::dsp::facades::dataplane_facade::MockDataPlaneFacadeTrait;
 use transfer_agent::protocols::dsp::http::dsp::DspRouter;
 use transfer_agent::protocols::dsp::setup::DspContext;
-use transfer_agent::services::transfer_message::views::TransferMessageView;
 use transfer_agent::services::transfer_message::MockTransferMessageServiceTrait;
-use transfer_agent::services::transfer_process::views::TransferProcessView;
+use transfer_agent::services::transfer_message::views::TransferMessageView;
 use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
+use transfer_agent::services::transfer_process::views::TransferProcessView;
 use transfer_agent::setup::context::AppContext;
 use urn::Urn;
 use ymir_core::errors::Errors;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 
 const CONSUMER_PID: &str = "urn:uuid:32541fe6-c580-409e-85a8-8a9a32fbe833";
 
@@ -280,9 +280,9 @@ fn context(
                 .returning(|_| Err(Errors::unauthorized("nope")));
         }
     }
-    let mut mates = MockMatesFacadeTrait::new();
+    let mut mates = MockParticipantsFacadeTrait::new();
     mates
-        .expect_get_mate_by_id()
+        .expect_get_by_id()
         .returning(|_, id| Err(Errors::missing_resource(id, "not a mate")));
     TestContext::new()
         .unenforced(unenforced)

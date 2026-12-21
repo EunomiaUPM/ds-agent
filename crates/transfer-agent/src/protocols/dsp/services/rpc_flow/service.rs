@@ -19,20 +19,19 @@
 //! message's handler.
 
 use common::access::Caller;
-use common::db::ScopedContextTrait;
-use common::facades::grants_facade::send_with_peer_token;
+use common::facades::auth::grants::GrantsFacadeExt;
 use std::sync::Arc;
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 use common::flow::{FlowCx, FlowTrait, RollbackFuture};
 use common::rdf::RdfMessage;
 use serde_json::{Value, json};
-use ymir_core::client::ClientTrait;
+use ymir_client::ClientTrait;
+use ymir_client::HttpBody;
+use ymir_client::http_client;
 use ymir_core::errors::{Errors, Outcome, PetitionFailure};
-use ymir_core::types::http::HttpBody;
-use ymir_core::utils::http_client;
 use ymir_gnap::grant_request::access::AccessNeed;
 
-use crate::entities::protocol::TransferRole;
 use crate::protocols::dsp::entities::context_rpc::{
     TransferRpcDomain, TransferRpcOutcome, TransferRpcTyped,
 };
@@ -46,6 +45,7 @@ use crate::protocols::dsp::services::rpc_flow::handlers::suspension::SuspensionH
 use crate::protocols::dsp::services::rpc_flow::handlers::termination::TerminationHandler;
 use crate::protocols::dsp::services::rpc_flow::loader::TransferRpcLoader;
 use crate::setup::context::AppContext;
+use dataplane_api::entities::TransferRole;
 
 /// Sends the five transfer messages to the peer and moves the local process with them.
 pub struct TransferRpcFlow {
@@ -108,15 +108,19 @@ impl FlowTrait for TransferRpcFlow {
         let (url, body) = (domain.target_url.clone(), domain.outgoing.json.clone());
         let requested = domain.role == TransferRole::Consumer;
         let need = AccessNeed::of_call(&url, None, !requested);
-        let raw = send_with_peer_token(
-            self.ctx.ports.auth.grants.as_ref(),
-            cx.caller.user()?,
-            &domain.peer_id,
-            &need,
-            requested,
-            |headers| Self::post(url.clone(), headers, body.clone()),
-        )
-        .await?;
+        let raw = self
+            .ctx
+            .ports
+            .auth
+            .grants
+            .send_with_peer_token(
+                cx.caller.user()?,
+                &domain.peer_id,
+                &need,
+                requested,
+                |headers| Self::post(url.clone(), headers, body.clone()),
+            )
+            .await?;
         // Only a request is answered with a message (the TransferProcess, DSP 9.3.1); a state
         // change gets a bare 200, whatever body the peer adds.
         let read = match (&domain.typed.message, &raw) {

@@ -20,11 +20,11 @@
 
 use std::sync::Arc;
 
+use crate::SERVICE_NAME;
 use crate::protocols::dsp::setup::DspModule;
 use crate::setup::admin_module::NegotiationAdminModule;
 use crate::setup::context::AppContext;
 use crate::setup::ports::NegotiationPorts;
-use crate::SERVICE_NAME;
 use agreement_agent::setup::AgreementModule;
 use axum::Router;
 use common::config::services::ContractsConfig;

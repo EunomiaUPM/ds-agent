@@ -26,6 +26,7 @@ use ymir_config::traits::ApiConfigTrait;
 use ymir_config::traits::CommonConfigTrait;
 use ymir_module_loader::service_module::ServiceModuleTrait;
 
+use crate::SERVICE_NAME;
 use crate::grpc::api::FILE_DESCRIPTOR_SET;
 use crate::grpc::api::transfer_messages::transfer_messages_ref_server::TransferMessagesRefServer;
 use crate::grpc::api::transfer_processes::transfer_processes_ref_server::TransferProcessesRefServer;
@@ -35,7 +36,6 @@ use crate::http::TransferHttpRouter;
 use crate::http::transfer_message_router::TransferMessageRouter;
 use crate::http::transfer_process_router::TransferProcessRouter;
 use crate::setup::context::AppContext;
-use crate::SERVICE_NAME;
 use common::routes::transfer as routes;
 
 pub struct TransferAdminModule {

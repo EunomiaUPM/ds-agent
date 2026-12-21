@@ -23,7 +23,7 @@ use common::db::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,
     SeaOrmUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait,
 };
-use common::facades::agreement::{notices::NoAgreementNotices, AgreementNoticesTrait};
+use common::facades::agreement::{AgreementNoticesTrait, notices::NoAgreementNotices};
 use events::EventSinkTrait;
 use policy_api::services::compiler::PolicyCompilerTrait;
 use policy_api::services::group_store::PolicyGroupStoreTrait;

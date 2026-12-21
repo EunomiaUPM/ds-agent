@@ -22,13 +22,13 @@ use agreement_agent::data::repo::agreement::MockAgreementRepoTrait;
 use agreement_agent::data::sea_orm::orm::agreement::AgreementTransition;
 use agreement_agent::entities::agreement::EditAgreementDto;
 use chrono::TimeDelta;
-use common::facades::agreement::notices::MockAgreementNoticesTrait;
 use common::facades::agreement::AgreementState;
+use common::facades::agreement::notices::MockAgreementNoticesTrait;
 use common::test_utils::scopes::TestUsers;
 use urn::Urn;
 
 use crate::support::context::TestContext;
-use crate::support::fixtures::{row, urn, TENANT};
+use crate::support::fixtures::{TENANT, row, urn};
 
 fn id() -> Urn {
     urn(1).parse().unwrap()

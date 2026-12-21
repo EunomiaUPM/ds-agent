@@ -19,14 +19,14 @@
 
 use std::sync::Arc;
 
-use common::config::services::traits::ContractsConfigTrait;
 use common::config::services::ContractsConfig;
+use common::config::services::traits::ContractsConfigTrait;
 use common::config::types::cache::CacheType;
 use common::config::types::traits::CacheConfigTrait;
+use common::facades::agreement::AgreementFacadeTrait;
 use common::facades::agreement::notices::{
     AgreementNoticesTrait, NoAgreementNotices, RedisAgreementNotices,
 };
-use common::facades::agreement::AgreementFacadeTrait;
 use common::public_refs::PublicResolverTrait;
 use events::EventSinkTrait;
 use policy_api::services::compiler::PolicyCompilerTrait;
@@ -41,8 +41,8 @@ use ymir_module_loader::workers::BackgroundWorker;
 use crate::entities::agreement::AgreementValidity;
 use crate::facades::{AgreementLocalFacade, AgreementPublicResolver};
 use crate::http::agreement::AgreementsRouter;
-use crate::services::agreement::service::AgreementService;
 use crate::services::agreement::AgreementServiceTrait;
+use crate::services::agreement::service::AgreementService;
 use crate::setup::context::AppContext;
 use crate::workers::ExpiryMonitor;
 

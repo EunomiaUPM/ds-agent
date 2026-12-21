@@ -22,8 +22,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::facades::agreement::{AgreementChange, AgreementNoticesTrait};
-use dataplane::proxy::DataAccessGate;
 use dataplane::DataplaneSignal;
+use dataplane::proxy::DataAccessGate;
 use futures_util::StreamExt;
 use tokio_util::sync::CancellationToken;
 use urn::Urn;

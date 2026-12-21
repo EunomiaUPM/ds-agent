@@ -26,7 +26,7 @@ use http::StatusCode;
 use tower::ServiceExt;
 
 use crate::http_dsp::{
-    body_json, find_by_pid, post, router_over, router_under, store, REQUEST_BODY,
+    REQUEST_BODY, body_json, find_by_pid, post, router_over, router_under, store,
 };
 
 const CONSUMER_PID: &str = "urn:uuid:32541fe6-c580-409e-85a8-8a9a32fbe833";

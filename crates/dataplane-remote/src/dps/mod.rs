@@ -23,10 +23,10 @@ mod control_plane;
 pub use control_plane::{ControlPlaneTrait, DpsControlPlane, MockControlPlaneTrait};
 
 use common::extensions::{DataPlaneConfig, Modality};
-use ymir_core::client::ClientExt;
+use ymir_client::ClientExt;
 use ymir_core::errors::Outcome;
-use ymir_core::types::http::HttpBody;
-use ymir_core::utils::http_client;
+use ymir_client::HttpBody;
+use ymir_client::http_client;
 
 use crate::signaling::messages::{
     DataFlowMessage, DataFlowResponse, DataFlowTransition, FlowMove, FlowOpening,

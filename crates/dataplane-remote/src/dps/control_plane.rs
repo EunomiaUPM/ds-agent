@@ -18,10 +18,10 @@
 //! The control plane that drives our data plane, reached at the callback it gave.
 
 use serde_json::Value;
-use ymir_core::client::ClientExt;
+use ymir_client::ClientExt;
 use ymir_core::errors::Outcome;
-use ymir_core::types::http::HttpBody;
-use ymir_core::utils::http_client;
+use ymir_client::HttpBody;
+use ymir_client::http_client;
 
 use crate::signaling::messages::{DataFlowTransition, FlowNotice};
 

@@ -21,6 +21,7 @@ tonic-prost = { workspace = true }
 tracing = { workspace = true }
 urn = { workspace = true }
 uuid = { workspace = true }
+ymir-client = { workspace = true }
 ymir-core = { workspace = true }
 
 [build-dependencies]

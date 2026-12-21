@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_oauth::OwnerScope;
 
@@ -161,7 +161,7 @@ impl ResourcePoliciesServiceTrait for ResourcePoliciesService {
             .await?;
         let total = repo.count(&OwnerScope::All, &below).await?;
         Ok(Paginated::from_page(datasets, &page, Some(total), |d| {
-            Cursor::encode_composite(&d.issued(), d.id().as_ref())
+            Cursor::encode(&d.issued(), d.id().as_ref())
         })
         .map(DependentView::assemble))
     }

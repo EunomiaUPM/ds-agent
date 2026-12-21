@@ -28,11 +28,11 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::rdf::RdfSyntax;
-use common::routes::catalog::catalogs as routes;
+use common::routes::catalog::catalogs;
 use serde::Deserialize;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::entities::commands::{ImportCatalogCommand, ImportMode};
 use crate::entities::resource_kind::ResourceKind;
@@ -83,9 +83,9 @@ impl CatalogExchangeRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::PROFILE, get(Self::handle_profile))
+            .route(catalogs::PROFILE, get(Self::handle_profile))
             .route(
-                routes::IMPORT,
+                catalogs::IMPORT,
                 post(Self::handle_import).layer(DefaultBodyLimit::max(Self::MAX_IMPORT_BYTES)),
             )
             .with_state(self)

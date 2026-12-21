@@ -23,7 +23,7 @@ use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::auth_projection::AuthProjection;
 use catalog_agent::entities::resource::CatalogResource;
 use catalog_agent::services::closure::MockClosureServiceTrait;
-use common::facades::registry_facade::MockRegistryFacadeTrait;
+use common::facades::auth::registry::MockRegistryFacadeTrait;
 
 use crate::support::builders::{catalog, data_service, dataset, distribution};
 use crate::support::context::TestContext;

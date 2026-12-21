@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::AgentModuleTrait;
 
 use crate::protocols::dsp::http::dsp::DspRouter;
 use crate::protocols::dsp::http::rpc::RpcRouter;
@@ -40,7 +40,7 @@ impl DspModule {
     }
 }
 
-impl ServiceModuleTrait for DspModule {
+impl AgentModuleTrait for DspModule {
     fn name(&self) -> &'static str {
         "dsp-catalog"
     }

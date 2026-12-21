@@ -15,6 +15,9 @@ caches peer catalogs fetched over DSP. It runs standalone or inside `monolith`.
 src/
 ├── lib.rs           Crate exports: module composition, migrations, entities, services and profiles
 ├── main.rs          AgentCli::<CatalogAgentBoot>
+├── config/          CatalogConfig (`catalog` section: governance, policy templates folder, datahub (unread
+│                    today), optional peers), CatalogSettings and the standalone CatalogAgentConfig
+├── event_payloads/  CatalogResourcePayload and PolicyDefinitionPayload
 ├── entities/        ResourceGraph, CatalogResource, ResourceKind, ResourceSet, Vocab,
 │                    AdminDocument, OdrlOffer, PolicyTemplateDto, DataSchema, ImportPlan, Findings
 ├── profiles/        ProfileRegistry and ProfileAdapterTrait implementations (`dsp`, `dcat3`, `dcat-ap`)
@@ -22,12 +25,14 @@ src/
 │                    odrl_policies, policy_templates, policy_composition, dataset_offerings,
 │                    main_catalog, peer_catalogs, registry
 ├── data/            DataFactory, repository traits, SeaORM repositories (`Executor`-aware) and migrations
-├── cache/           Redis Lua or no-op cache for projections and peer catalogs
+├── cache/           Redis Lua or no-op cache for projections and peer catalogs (`cache.backend: redis | none`,
+│                    Redis credentials from the vault; `memory` is refused)
 ├── http/            Management and `/open` public REST routers
 ├── grpc/            gRPC mirror of the management API
 ├── protocols/dsp/   DSP 2025-1 catalog endpoints, outbound RPC queries, schema/normalizer checks
 ├── facades/         CatalogLocalFacade and CatalogPublicResolver (`/open/urn:schema:*`)
-└── setup/           CatalogAgentModule, AppContext (with ScopedContextTrait/UnitOfWork), ports, seeders
+└── setup/           CatalogAgentModule (`compose(settings, cache, root, events, ports, extensions)`), AppContext
+                     (with ScopedContextTrait/UnitOfWork), ports, seeders
 proto/               catalog_models.proto, catalog_service.proto
 dsp_schema/          JSON Schemas of the DSP 2025-1 catalog messages
 tests/

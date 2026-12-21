@@ -23,7 +23,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::json;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
 use ymir_data::paginated_spec::Paginated;
 
 use crate::entities::admin_document::AdminDocument;

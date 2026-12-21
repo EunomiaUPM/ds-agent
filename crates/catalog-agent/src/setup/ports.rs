@@ -19,12 +19,10 @@
 
 use std::sync::Arc;
 
-use common::config::services::traits::CatalogConfigTrait;
-use common::config::services::CatalogConfig;
-use common::facades::AuthPorts;
+use common::facades::auth::AuthPorts;
 use connector::ActiveTransferGuard;
-use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
-use ymir_module_loader::root_context::RootContext;
+use ymir_core::config::address::ApiAddress;
+use ymir_module_loader::RootContext;
 
 /// Ports the catalog agent consumes: auth and an optional active-transfer guard for connectors.
 #[derive(Clone)]
@@ -34,10 +32,11 @@ pub struct CatalogPorts {
 }
 
 impl CatalogPorts {
-    /// Microservices: the auth agent is reached through its API.
-    pub fn remote(config: &CatalogConfig, _root: &RootContext) -> Self {
+    /// Microservices: the auth agent at `auth` is reached through its API, with the vault's
+    /// service token; `is_prod` turns the TCK peer off.
+    pub fn remote(auth: &ApiAddress, is_prod: bool, root: &RootContext) -> Self {
         Self {
-            auth: AuthPorts::remote(config.ssi_auth()).with_tck(config.common().is_prod()),
+            auth: AuthPorts::remote(auth, root.vault.clone()).with_tck(is_prod),
             transfer_guard: None,
         }
     }

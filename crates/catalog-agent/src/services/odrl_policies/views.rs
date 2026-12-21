@@ -20,11 +20,11 @@
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 
 use common::dsp_common::odrl::OdrlPolicyInfo;
-use common::rdf::JsonLd;
+use ymir_core::types::JsonLd;
 
 use crate::entities::odrl_offer::OdrlOffer;
 use crate::entities::policy_templates::ControlPoint;

@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::BackgroundWorker;
 
 use crate::services::registry::RegistryServiceTrait;
 
@@ -45,7 +45,7 @@ impl AuthOutboxWorker {
             match self.registry.deliver(Self::BATCH).await {
                 Ok(n) => {
                     total += n;
-                    if (n as u64) < Self::BATCH {
+                    if u64::try_from(n).unwrap_or(u64::MAX) < Self::BATCH {
                         return total;
                     }
                 }

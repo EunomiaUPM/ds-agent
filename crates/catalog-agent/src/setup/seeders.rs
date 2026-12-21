@@ -23,8 +23,8 @@ use std::sync::Arc;
 use serde_json::Value;
 use tokio::fs;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_module_loader::seeders::{BootPhase, BootSeeder};
+use ymir_core::types::access::UserInfo;
+use ymir_module_loader::{BootPhase, BootSeeder};
 use ymir_oauth::Owner;
 
 use crate::entities::errors::CatalogErrors;

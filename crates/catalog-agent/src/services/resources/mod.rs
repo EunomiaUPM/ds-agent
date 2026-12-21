@@ -22,8 +22,8 @@ pub mod service;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::UserInfo;
+use ymir_core::types::access::Visibility;
 use ymir_data::paginated_spec::{Page, Paginated, Sort};
 
 use crate::entities::commands::{NewResourceCommand, ReplaceResourceCommand};

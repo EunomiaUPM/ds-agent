@@ -25,13 +25,13 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use common::routes::catalog as routes;
+use common::routes::catalog;
 use serde::Deserialize;
 use urn::Urn;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_core::types::access::UserInfo;
 use ymir_data::query::QuerySpec;
-use ymir_http::extract::{extract_path_urn, extract_payload};
+use ymir_data::BatchRequests;
+use ymir_http::extract::Extract;
 
 use crate::entities::commands::NewOdrlOfferCommand;
 use crate::entities::filters::OdrlPolicyFilter;
@@ -62,25 +62,25 @@ impl OdrlOfferEntityRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::entity::ROOT,
+                catalog::entity::ROOT,
                 get(Self::handle_list).post(Self::handle_create),
             )
-            .route(routes::entity::BATCH, post(Self::handle_batch))
-            .route(routes::odrl_policies::COMPOSE, post(Self::handle_compose))
+            .route(catalog::entity::BATCH, post(Self::handle_batch))
+            .route(catalog::odrl_policies::COMPOSE, post(Self::handle_compose))
             .route(
-                routes::odrl_policies::COMPOSE_PREVIEW,
+                catalog::odrl_policies::COMPOSE_PREVIEW,
                 post(Self::handle_compose_preview),
             )
             .route(
-                routes::odrl_policies::PUBLISHED,
+                catalog::odrl_policies::PUBLISHED,
                 get(Self::handle_published),
             )
             .route(
-                routes::entity::BY_ID,
+                catalog::entity::BY_ID,
                 get(Self::handle_get).delete(Self::handle_delete),
             )
             .route(
-                routes::odrl_policies::BY_ENTITY,
+                catalog::odrl_policies::BY_ENTITY,
                 get(Self::handle_by_entity).delete(Self::handle_delete_by_entity),
             )
             .with_state(self)
@@ -95,7 +95,7 @@ impl OdrlOfferEntityRouter {
         user: UserInfo,
         Query(query): Query<OdrlPolicyQuery>,
     ) -> Response {
-        let (filter, page, sort) = query.into_domain();
+        let QuerySpec { filter, page, sort } = query;
         match state.ctx.offers().list(&user, &filter, &page, &sort).await {
             Ok(page) => Json(page.map(OdrlPolicyView::assemble)).into_response(),
             Err(e) => e.into_response(),
@@ -107,7 +107,7 @@ impl OdrlOfferEntityRouter {
         user: UserInfo,
         input: Result<Json<BatchRequests>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(input) => input,
             Err(e) => return e.into_response(),
         };
@@ -122,7 +122,7 @@ impl OdrlOfferEntityRouter {
         user: UserInfo,
         Path(id): Path<String>,
     ) -> Response {
-        let entity = match extract_path_urn(&id) {
+        let entity = match Extract::path_urn(&id) {
             Ok(entity) => entity,
             Err(resp) => return resp.into_response(),
         };
@@ -143,7 +143,7 @@ impl OdrlOfferEntityRouter {
         Path(id): Path<String>,
         Query(query): Query<PublishedQuery>,
     ) -> Response {
-        let id = match extract_path_urn(&id) {
+        let id = match Extract::path_urn(&id) {
             Ok(id) => id,
             Err(resp) => return resp.into_response(),
         };
@@ -163,7 +163,7 @@ impl OdrlOfferEntityRouter {
         user: UserInfo,
         Path(id): Path<String>,
     ) -> Response {
-        let id = match extract_path_urn(&id) {
+        let id = match Extract::path_urn(&id) {
             Ok(id) => id,
             Err(resp) => return resp.into_response(),
         };
@@ -178,7 +178,7 @@ impl OdrlOfferEntityRouter {
         user: UserInfo,
         input: Result<Json<NewOdrlOfferCommand>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(input) => input,
             Err(e) => return e.into_response(),
         };
@@ -195,7 +195,7 @@ impl OdrlOfferEntityRouter {
         user: UserInfo,
         Path(id): Path<String>,
     ) -> Response {
-        let id = match extract_path_urn(&id) {
+        let id = match Extract::path_urn(&id) {
             Ok(id) => id,
             Err(resp) => return resp.into_response(),
         };
@@ -210,7 +210,7 @@ impl OdrlOfferEntityRouter {
         user: UserInfo,
         Path(id): Path<String>,
     ) -> Response {
-        let entity = match extract_path_urn(&id) {
+        let entity = match Extract::path_urn(&id) {
             Ok(entity) => entity,
             Err(resp) => return resp.into_response(),
         };
@@ -225,7 +225,7 @@ impl OdrlOfferEntityRouter {
         user: UserInfo,
         input: Result<Json<NewPolicyCompositionDto>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(input) => input,
             Err(e) => return e.into_response(),
         };
@@ -242,7 +242,7 @@ impl OdrlOfferEntityRouter {
         user: UserInfo,
         input: Result<Json<PolicyCompositionPreviewDto>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(input) => input,
             Err(e) => return e.into_response(),
         };

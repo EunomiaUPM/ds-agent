@@ -25,10 +25,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use common::routes::catalog as routes;
+use common::routes::catalog;
 use serde_json::json;
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::extract::extract_payload;
+use ymir_core::types::access::UserInfo;
+use ymir_http::extract::Extract;
 
 use crate::entities::admin_document::AdminDocument;
 use crate::entities::dataset_offering::NewDatasetOfferingCommand;
@@ -48,7 +48,7 @@ impl DatasetOfferingRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::dataset_offerings::ROOT, post(Self::handle_create))
+            .route(catalog::dataset_offerings::ROOT, post(Self::handle_create))
             .with_state(self)
     }
 
@@ -59,7 +59,7 @@ impl DatasetOfferingRouter {
         headers: HeaderMap,
         input: Result<Json<NewDatasetOfferingCommand>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(input) => input,
             Err(e) => return e.into_response(),
         };

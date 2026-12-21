@@ -27,12 +27,12 @@ use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::dataset_offering::NewDatasetOfferingCommand;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
-use common::db::{UnitOfWork, UnitOfWorkFactoryTrait};
 use common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
-use common::facades::registry_facade::MockRegistryFacadeTrait;
+use common::facades::auth::registry::MockRegistryFacadeTrait;
 use common::test_utils::scopes::TestUsers;
 use serde_json::json;
 use ymir_core::errors::{Errors, Outcome};
+use ymir_data::repo::sea_orm::{UnitOfWork, UnitOfWorkFactoryTrait};
 
 use crate::support::builders::{data_service, id, main_catalog};
 use crate::support::context::TestContext;

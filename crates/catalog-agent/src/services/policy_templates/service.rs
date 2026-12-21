@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
 use ymir_oauth::{Owner, OwnerScope};
@@ -86,7 +86,7 @@ impl PolicyTemplateService {
             visibility: draft
                 .visibility
                 .clone()
-                .unwrap_or(ymir_core::types::participants::Visibility::Private),
+                .unwrap_or(ymir_core::types::access::Visibility::Private),
             version: draft.version.clone().unwrap_or_else(|| "0".into()),
             kind: draft.kind,
             control_points: draft.control_points.clone(),
@@ -117,7 +117,7 @@ impl PolicyTemplateServiceTrait for PolicyTemplateService {
         let items = repo.get_page(&scope, filters, &page, sort).await?;
         let total = repo.count(&scope, filters).await?;
         Ok(Paginated::from_page(items, &page, Some(total), |d| {
-            Cursor::encode_composite(&d.date, &d.id)
+            Cursor::encode(&d.date, &d.id)
         }))
     }
 

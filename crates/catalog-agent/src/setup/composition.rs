@@ -21,8 +21,6 @@
 use std::sync::Arc;
 
 use axum::Router;
-use common::config::services::traits::CatalogConfigTrait;
-use common::config::services::CatalogConfig;
 use common::facades::catalog::CatalogFacadeTrait;
 use common::public_refs::PublicResolverTrait;
 use connector::{ConnectorInstanceFacadeTrait, ConnectorModule, ConnectorPorts};
@@ -30,14 +28,16 @@ use events::EventSinkTrait;
 use policy_api::setup::FrozenExtensions;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
+use ymir_cache::entity::CacheConfig;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::module_group::ModuleGroup;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::seeders::BootSeeder;
-use ymir_module_loader::service_module::ServiceModuleTrait;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::AgentModuleTrait;
+use ymir_module_loader::BackgroundWorker;
+use ymir_module_loader::BootSeeder;
+use ymir_module_loader::ModuleGroup;
+use ymir_module_loader::RootContext;
 
 use crate::cache::CatalogCacheFactory;
+use crate::config::CatalogSettings;
 use crate::data::sea_orm::migrations::CatalogMigrations;
 use crate::facades::{CatalogLocalFacade, CatalogPublicResolver};
 use crate::profiles::dcat3::Dcat3ProfileModule;
@@ -61,15 +61,18 @@ pub struct CatalogAgentModule {
 }
 
 impl CatalogAgentModule {
-    /// Builds the agent and its connector on the shared root context and the given ports.
+    /// Builds the agent and its connector on the shared root context and the given ports; `cache`
+    /// holds the projections (Redis credentials from the vault).
     pub async fn compose(
-        config: &CatalogConfig,
+        config: &CatalogSettings,
+        cache: &CacheConfig,
         root: &RootContext,
         events: std::sync::Arc<dyn EventSinkTrait>,
         ports: &CatalogPorts,
         extensions: &FrozenExtensions,
     ) -> Outcome<Self> {
-        let cache = CatalogCacheFactory::from_config(config).await?;
+        let secrets = root.cache_secrets().await;
+        let cache = CatalogCacheFactory::from_config(cache, secrets.as_ref()).await?;
         let policy = CatalogPolicy::of(extensions);
         let ctx = AppContext::build(config, root, cache, events.clone(), ports.clone(), policy);
         let catalog_facade: Arc<dyn CatalogFacadeTrait> =
@@ -78,7 +81,7 @@ impl CatalogAgentModule {
         if let Some(guard) = &ports.transfer_guard {
             connector_ports = connector_ports.with_transfer_guard(guard.clone());
         }
-        let connector = ConnectorModule::compose(config, root, events, &connector_ports);
+        let connector = ConnectorModule::compose(config.address(), root, events, &connector_ports);
         let connector_instances = connector.local_connector_instances();
         // A new profile is one more module here: its routes mount and the doctor sees it.
         let profiles = ProfileModules::new(ctx.clone())
@@ -122,7 +125,7 @@ impl CatalogAgentModule {
     }
 }
 
-impl ServiceModuleTrait for CatalogAgentModule {
+impl AgentModuleTrait for CatalogAgentModule {
     fn name(&self) -> &'static str {
         SERVICE_NAME
     }
@@ -156,7 +159,7 @@ impl ServiceModuleTrait for CatalogAgentModule {
             Box::new(MainCatalogProvisioner::new(self.ctx.clone())),
             Box::new(PolicyTemplateLoader::new(
                 self.ctx.clone(),
-                self.ctx.config.get_policy_templates_folder().to_string(),
+                self.ctx.config.policy_templates_folder().to_string(),
             )),
             Box::new(RegistrySync::new(self.ctx.clone())),
         ];

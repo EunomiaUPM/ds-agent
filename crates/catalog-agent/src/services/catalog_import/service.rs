@@ -26,7 +26,7 @@ use common::rdf::shacl::ShapeSet;
 use common::rdf::{RdfGraph, RdfSyntax};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::resource::{ImportWrite, ResourceRepoTrait};
@@ -365,12 +365,7 @@ impl CatalogImportServiceTrait for CatalogImportService {
         self.ctx.registry().sync_imported(&written).await;
         let events: Vec<_> = writes
             .iter()
-            .map(|write| {
-                (
-                    &write.resource,
-                    events::schemas::dataspace::ResourceAction::Imported,
-                )
-            })
+            .map(|write| (&write.resource, events::ResourceAction::Imported))
             .collect();
         crate::setup::CatalogEvents::resources_batch(self.ctx.events.as_ref(), &events, None).await;
         report.imported = true;

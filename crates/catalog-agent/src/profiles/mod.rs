@@ -34,10 +34,10 @@ use serde::Serialize;
 use serde_json::Value;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::module_group::ModuleGroup;
-use ymir_module_loader::seeders::BootSeeder;
-use ymir_module_loader::service_module::ServiceModuleTrait;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::AgentModuleTrait;
+use ymir_module_loader::BackgroundWorker;
+use ymir_module_loader::BootSeeder;
+use ymir_module_loader::ModuleGroup;
 
 pub use crate::entities::findings::{Finding, Severity};
 use crate::entities::resource::CatalogResource;
@@ -73,7 +73,7 @@ pub trait ProfileAdapterTrait: Send + Sync {
 }
 
 /// A profile as a composable module: its own routes, plus the adapter the registry keeps.
-pub trait ProfileModuleTrait: ServiceModuleTrait {
+pub trait ProfileModuleTrait: AgentModuleTrait {
     fn adapter(&self) -> Arc<dyn ProfileAdapterTrait>;
 }
 
@@ -131,7 +131,7 @@ impl ProfileModules {
     }
 }
 
-impl ServiceModuleTrait for ProfileModules {
+impl AgentModuleTrait for ProfileModules {
     fn name(&self) -> &'static str {
         "catalog-profiles"
     }

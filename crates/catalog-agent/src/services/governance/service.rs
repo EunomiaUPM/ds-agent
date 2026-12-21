@@ -23,8 +23,8 @@ use std::collections::HashSet;
 use std::str::FromStr;
 use std::sync::Arc;
 
+use crate::config::GovernanceDefault;
 use chrono::Utc;
-use common::config::services::GovernanceDefault;
 use common::facades::catalog::{Capability, CatalogGovernance};
 use common::validation::{Violation, Violations};
 use policy_api::compiled::{CacheKey, CompiledGovernance};
@@ -35,7 +35,7 @@ use policy_api::services::governance::GovernanceGateTrait;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::OwnerScope;
 
 use crate::entities::governance::GovernancePolicy;

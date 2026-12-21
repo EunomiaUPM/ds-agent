@@ -19,12 +19,12 @@
 
 use std::sync::Arc;
 
-use common::db::ScopedContextTrait;
 use serde_json::json;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::UserInfo;
+use ymir_core::types::access::Visibility;
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 use crate::entities::admin_document::AdminDocument;
 use crate::entities::commands::{NewOdrlOfferCommand, NewResourceCommand};

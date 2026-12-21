@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
-use common::db::Executor;
 use sea_orm::DatabaseConnection;
+use ymir_data::repo::sea_orm::Executor;
 
 use crate::data::factory::DataFactory;
 use crate::data::repo::auth_outbox::AuthOutboxRepoTrait;
@@ -51,7 +51,7 @@ pub struct SeaOrmDataFactory {
 
 impl SeaOrmDataFactory {
     pub fn new(db: DatabaseConnection) -> Self {
-        Self::from_executor(Executor::Pool(Arc::new(db)))
+        Self::from_executor(Executor::Pool(db))
     }
 
     pub fn from_executor(exec: Executor) -> Self {

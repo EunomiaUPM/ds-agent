@@ -17,15 +17,16 @@
 
 //! Hosted schemas in Postgres.
 
-use common::db::Executor;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select};
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::repo::sea_orm::Executor;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::OwnerScope;
 
 use crate::data::repo::schema::{SchemaRepoErrors, SchemaRepoTrait};
-use crate::data::sea_orm::orm::schema as orm;
+use crate::data::sea_orm::orm::schema;
 use crate::entities::commands::NewSchemaVersionCommand;
 use crate::entities::filters::SchemaFilter;
 use crate::entities::schemas::DataSchema;
@@ -39,18 +40,18 @@ impl SeaOrmSchemaRepo {
         Self { db }
     }
 
-    fn scoped(scope: &OwnerScope) -> Select<orm::Entity> {
-        orm::Entity::find().filter(scope.condition(
-            orm::Column::UserId,
-            orm::Column::UserRole,
-            orm::Column::Visibility,
+    fn scoped(scope: &OwnerScope) -> Select<schema::Entity> {
+        schema::Entity::find().filter(scope.condition(
+            schema::Column::UserId,
+            schema::Column::UserRole,
+            schema::Column::Visibility,
         ))
     }
 
-    fn filtered(scope: &OwnerScope, filter: &SchemaFilter) -> Select<orm::Entity> {
+    fn filtered(scope: &OwnerScope, filter: &SchemaFilter) -> Select<schema::Entity> {
         let mut q = Self::scoped(scope);
         if let Some(id) = &filter.id {
-            q = q.filter(orm::Column::Id.eq(id.as_str()));
+            q = q.filter(schema::Column::Id.eq(id.as_str()));
         }
         if let Some(title) = &filter.title {
             let escaped = title
@@ -63,10 +64,10 @@ impl SeaOrmSchemaRepo {
             ));
         }
         if let Some(after) = filter.created_after {
-            q = q.filter(orm::Column::CreatedAt.gte(after));
+            q = q.filter(schema::Column::CreatedAt.gte(after));
         }
         if let Some(before) = filter.created_before {
-            q = q.filter(orm::Column::CreatedAt.lte(before));
+            q = q.filter(schema::Column::CreatedAt.lte(before));
         }
         q
     }
@@ -90,13 +91,13 @@ impl SchemaRepoTrait for SeaOrmSchemaRepo {
             .apply_cursor_pagination_with_tie_break(
                 page,
                 sort,
-                orm::Column::CreatedAt,
-                orm::Column::Id,
+                schema::Column::CreatedAt,
+                schema::Column::Id,
             )
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
-        Ok(models.into_iter().map(orm::Model::into_domain).collect())
+        Ok(models.into_iter().map(schema::Model::into_domain).collect())
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
@@ -110,12 +111,12 @@ impl SchemaRepoTrait for SeaOrmSchemaRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn get_versions(&self, scope: &OwnerScope, id: &str) -> Outcome<Vec<DataSchema>> {
         let models = Self::scoped(scope)
-            .filter(orm::Column::Id.eq(id))
-            .order_by_desc(orm::Column::Version)
+            .filter(schema::Column::Id.eq(id))
+            .order_by_desc(schema::Column::Version)
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
-        Ok(models.into_iter().map(orm::Model::into_domain).collect())
+        Ok(models.into_iter().map(schema::Model::into_domain).collect())
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
@@ -126,45 +127,47 @@ impl SchemaRepoTrait for SeaOrmSchemaRepo {
         version: i32,
     ) -> Outcome<Option<DataSchema>> {
         Ok(Self::scoped(scope)
-            .filter(orm::Column::Id.eq(id))
-            .filter(orm::Column::Version.eq(version))
+            .filter(schema::Column::Id.eq(id))
+            .filter(schema::Column::Version.eq(version))
             .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
-            .map(orm::Model::into_domain))
+            .map(schema::Model::into_domain))
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn get_latest(&self, scope: &OwnerScope, id: &str) -> Outcome<Option<DataSchema>> {
         Ok(Self::scoped(scope)
-            .filter(orm::Column::Id.eq(id))
-            .order_by_desc(orm::Column::Version)
+            .filter(schema::Column::Id.eq(id))
+            .order_by_desc(schema::Column::Version)
             .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
-            .map(orm::Model::into_domain))
+            .map(schema::Model::into_domain))
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn insert(&self, command: &NewSchemaVersionCommand) -> Outcome<DataSchema> {
-        Ok(orm::Entity::insert(orm::ActiveModel::from_command(command))
-            .exec_with_returning(&self.db)
-            .await
-            .map_err(|e| SchemaRepoErrors::Creating(Box::new(e)).into_errors())?
-            .into_domain())
+        Ok(
+            schema::Entity::insert(schema::ActiveModel::from_command(command))
+                .exec_with_returning(&self.db)
+                .await
+                .map_err(|e| SchemaRepoErrors::Creating(Box::new(e)).into_errors())?
+                .into_domain(),
+        )
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete(&self, scope: &OwnerScope, id: &str, version: Option<i32>) -> Outcome<()> {
-        let mut query = orm::Entity::delete_many()
-            .filter(orm::Column::Id.eq(id))
+        let mut query = schema::Entity::delete_many()
+            .filter(schema::Column::Id.eq(id))
             .filter(scope.condition(
-                orm::Column::UserId,
-                orm::Column::UserRole,
-                orm::Column::Visibility,
+                schema::Column::UserId,
+                schema::Column::UserRole,
+                schema::Column::Visibility,
             ));
         if let Some(version) = version {
-            query = query.filter(orm::Column::Version.eq(version));
+            query = query.filter(schema::Column::Version.eq(version));
         }
         let deleted = query
             .exec(&self.db)

@@ -27,12 +27,12 @@ use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use common::routes::catalog as routes;
+use common::routes::catalog;
 use ymir_core::errors::{BadFormat, Errors};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::json_schema::JSON_SCHEMA_MEDIA_TYPE;
 use ymir_data::query::QuerySpec;
-use ymir_http::extract::extract_payload;
+use ymir_http::extract::Extract;
 
 use crate::entities::filters::SchemaFilter;
 use crate::entities::schemas::{
@@ -57,19 +57,19 @@ impl SchemaRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::schemas::ROOT,
+                catalog::schemas::ROOT,
                 get(Self::handle_list).post(Self::handle_create),
             )
-            .route(routes::schemas::INFER, post(Self::handle_infer))
-            .route(routes::schemas::VALIDATE, post(Self::handle_validate))
-            .route(routes::schemas::CHECK_URL, post(Self::handle_check_url))
+            .route(catalog::schemas::INFER, post(Self::handle_infer))
+            .route(catalog::schemas::VALIDATE, post(Self::handle_validate))
+            .route(catalog::schemas::CHECK_URL, post(Self::handle_check_url))
             .route(
-                routes::schemas::BY_ID,
+                catalog::schemas::BY_ID,
                 get(Self::handle_versions).delete(Self::handle_delete_schema),
             )
-            .route(routes::schemas::VERSIONS, post(Self::handle_add_version))
+            .route(catalog::schemas::VERSIONS, post(Self::handle_add_version))
             .route(
-                routes::schemas::BY_ID_AND_VERSION,
+                catalog::schemas::BY_ID_AND_VERSION,
                 get(Self::handle_version).delete(Self::handle_delete_version),
             )
             .with_state(self)
@@ -96,7 +96,7 @@ impl SchemaRouter {
         user: UserInfo,
         input: Result<Json<NewSchemaDto>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(v) => v,
             Err(e) => return e.into_response(),
         };
@@ -123,7 +123,7 @@ impl SchemaRouter {
         Path(id): Path<String>,
         input: Result<Json<NewSchemaVersionDto>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(v) => v,
             Err(e) => return e.into_response(),
         };
@@ -179,7 +179,7 @@ impl SchemaRouter {
         _user: UserInfo,
         input: Result<Json<InferSchemaDto>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(v) => v,
             Err(e) => return e.into_response(),
         };
@@ -194,7 +194,7 @@ impl SchemaRouter {
         _user: UserInfo,
         input: Result<Json<ValidateSchemaDto>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(v) => v,
             Err(e) => return e.into_response(),
         };
@@ -209,7 +209,7 @@ impl SchemaRouter {
         user: UserInfo,
         input: Result<Json<CheckSchemaUrlDto>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(v) => v,
             Err(e) => return e.into_response(),
         };
@@ -243,7 +243,7 @@ impl PublicSchemaRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::public::SCHEMA, get(Self::handle_schema))
+            .route(catalog::public::SCHEMA, get(Self::handle_schema))
             .route_layer(Access::public())
             .with_state(self)
     }

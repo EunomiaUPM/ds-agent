@@ -201,7 +201,7 @@ async fn granted(content: Value, peer: &str) -> (Vec<Capability>, Vec<String>) {
         .resource_repo(resources)
         .governance_repo(repo)
         .build();
-    let admin = ymir_core::types::oauth::UserInfo::system();
+    let admin = ymir_core::types::access::UserInfo::system();
     let answer = ctx
         .governance()
         .grants(&admin, &urn(ResourceKind::Dataset, 3), peer)
@@ -325,7 +325,7 @@ async fn credentials_decide_each_capability() {
         .governance_repo(repo)
         .credentials(one_member())
         .build();
-    let admin = ymir_core::types::oauth::UserInfo::system();
+    let admin = ymir_core::types::access::UserInfo::system();
     let dataset_urn = urn(ResourceKind::Dataset, 3);
 
     let governance = ctx.governance();

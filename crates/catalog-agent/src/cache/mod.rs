@@ -22,8 +22,11 @@
 pub mod noop;
 pub mod redis_cache;
 
+use std::sync::Arc;
+
 use serde_json::Value;
-use ymir_core::errors::Outcome;
+use ymir_cache::entity::{CacheBackend, CacheConfig, CacheSecrets};
+use ymir_core::errors::{Errors, Outcome};
 
 pub use noop::NoopCatalogCache;
 pub use redis_cache::RedisCatalogCache;
@@ -68,27 +71,24 @@ impl ProjectionKey {
 pub struct CatalogCacheFactory;
 
 impl CatalogCacheFactory {
-    /// Redis, or no cache at all, as `cache_type` says.
+    /// Redis, or no cache at all, as `cache.backend` says; `secrets` are Redis's, from the vault.
     pub async fn from_config(
-        config: &common::config::services::CatalogConfig,
-    ) -> Outcome<std::sync::Arc<dyn CatalogCacheTrait>> {
-        use common::config::types::cache::CacheType;
-        use common::config::types::traits::CacheConfigTrait;
-        use ymir_core::errors::Errors;
-
-        match config.cache_config().cache_type {
-            CacheType::Redis => {
-                let connection = ::redis::Client::open(config.get_full_cache_url()?)
+        cache: &CacheConfig,
+        secrets: Option<&CacheSecrets>,
+    ) -> Outcome<Arc<dyn CatalogCacheTrait>> {
+        match cache.backend {
+            CacheBackend::Redis => {
+                let connection = ::redis::Client::open(cache.redis_url(secrets))
                     .map_err(|e| Errors::crazy("Error creating Redis client").with_source(e))?
                     .get_multiplexed_async_connection()
                     .await
                     .map_err(|e| Errors::crazy("Redis connection failed").with_source(e))?;
-                Ok(std::sync::Arc::new(RedisCatalogCache::new(connection)))
+                Ok(Arc::new(RedisCatalogCache::new(connection)))
             }
-            CacheType::Noop => Ok(std::sync::Arc::new(NoopCatalogCache)),
-            ref other => Err(Errors::crazy(format!(
-                "cache type {other:?} is not supported by the catalog agent"
-            ))),
+            CacheBackend::None => Ok(Arc::new(NoopCatalogCache)),
+            CacheBackend::Memory => Err(Errors::crazy(
+                "cache backend memory is not supported by the catalog agent",
+            )),
         }
     }
 }

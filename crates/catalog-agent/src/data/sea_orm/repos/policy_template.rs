@@ -17,7 +17,6 @@
 
 //! Policy templates in Postgres; a version and its references are written in one transaction.
 
-use common::db::Executor;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ColumnTrait, Condition, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter,
@@ -25,11 +24,13 @@ use sea_orm::{
 };
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::repo::sea_orm::Executor;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::OwnerScope;
 
 use crate::data::repo::policy_template::{PolicyTemplateRepoErrors, PolicyTemplateRepoTrait};
-use crate::data::sea_orm::orm::policy_template as orm;
-use crate::data::sea_orm::orm::policy_template_ref as refs;
+use crate::data::sea_orm::orm::policy_template;
+use crate::data::sea_orm::orm::policy_template_ref;
 use crate::entities::commands::NewPolicyTemplateCommand;
 use crate::entities::errors::CatalogErrors;
 use crate::entities::filters::PolicyTemplateFilter;
@@ -44,30 +45,33 @@ impl SeaOrmPolicyTemplateRepo {
         Self { db }
     }
 
-    fn scoped(scope: &OwnerScope) -> Select<orm::Entity> {
-        orm::Entity::find().filter(scope.condition(
-            orm::Column::UserId,
-            orm::Column::UserRole,
-            orm::Column::Visibility,
+    fn scoped(scope: &OwnerScope) -> Select<policy_template::Entity> {
+        policy_template::Entity::find().filter(scope.condition(
+            policy_template::Column::UserId,
+            policy_template::Column::UserRole,
+            policy_template::Column::Visibility,
         ))
     }
 
-    fn filtered(scope: &OwnerScope, filter: &PolicyTemplateFilter) -> Select<orm::Entity> {
+    fn filtered(
+        scope: &OwnerScope,
+        filter: &PolicyTemplateFilter,
+    ) -> Select<policy_template::Entity> {
         let mut q = Self::scoped(scope);
         if let Some(user_id) = &filter.user_id {
-            q = q.filter(orm::Column::UserId.eq(user_id.as_str()));
+            q = q.filter(policy_template::Column::UserId.eq(user_id.as_str()));
         }
         if let Some(id) = &filter.id {
-            q = q.filter(orm::Column::Id.eq(id.as_str()));
+            q = q.filter(policy_template::Column::Id.eq(id.as_str()));
         }
         if let Some(version) = &filter.version {
-            q = q.filter(orm::Column::Version.eq(version.as_str()));
+            q = q.filter(policy_template::Column::Version.eq(version.as_str()));
         }
         if let Some(author) = &filter.author {
-            q = q.filter(orm::Column::Author.eq(author.as_str()));
+            q = q.filter(policy_template::Column::Author.eq(author.as_str()));
         }
         if let Some(kind) = filter.kind {
-            q = q.filter(orm::Column::Kind.eq(kind.as_str()));
+            q = q.filter(policy_template::Column::Kind.eq(kind.as_str()));
         }
         if let Some(point) = filter.control_point {
             q = q.filter(Expr::cust_with_values(
@@ -76,16 +80,19 @@ impl SeaOrmPolicyTemplateRepo {
             ));
         }
         if let Some(after) = filter.created_after {
-            q = q.filter(orm::Column::Date.gte(after));
+            q = q.filter(policy_template::Column::Date.gte(after));
         }
         if let Some(before) = filter.created_before {
-            q = q.filter(orm::Column::Date.lte(before));
+            q = q.filter(policy_template::Column::Date.lte(before));
         }
         q
     }
 
-    fn decode(models: Vec<orm::Model>) -> Outcome<Vec<PolicyTemplateDto>> {
-        models.into_iter().map(orm::Model::into_domain).collect()
+    fn decode(models: Vec<policy_template::Model>) -> Outcome<Vec<PolicyTemplateDto>> {
+        models
+            .into_iter()
+            .map(policy_template::Model::into_domain)
+            .collect()
     }
 
     fn fetch_err(e: DbErr) -> Errors {
@@ -107,22 +114,24 @@ impl SeaOrmPolicyTemplateRepo {
         db: &C,
         command: &NewPolicyTemplateCommand,
     ) -> Outcome<PolicyTemplateDto> {
-        let stored = orm::Entity::insert(orm::ActiveModel::from_command(command))
-            .exec_with_returning(db)
-            .await
-            .map_err(|e| Self::create_err(command, e))?
-            .into_domain()?;
+        let stored =
+            policy_template::Entity::insert(policy_template::ActiveModel::from_command(command))
+                .exec_with_returning(db)
+                .await
+                .map_err(|e| Self::create_err(command, e))?
+                .into_domain()?;
         if !command.references.is_empty() {
-            let rows = command
-                .references
-                .iter()
-                .map(|(id, version)| refs::ActiveModel {
-                    template_id: sea_orm::ActiveValue::Set(stored.id.clone()),
-                    template_version: sea_orm::ActiveValue::Set(stored.version.clone()),
-                    ref_id: sea_orm::ActiveValue::Set(id.clone()),
-                    ref_version: sea_orm::ActiveValue::Set(version.clone()),
-                });
-            refs::Entity::insert_many(rows)
+            let rows =
+                command
+                    .references
+                    .iter()
+                    .map(|(id, version)| policy_template_ref::ActiveModel {
+                        template_id: sea_orm::ActiveValue::Set(stored.id.clone()),
+                        template_version: sea_orm::ActiveValue::Set(stored.version.clone()),
+                        ref_id: sea_orm::ActiveValue::Set(id.clone()),
+                        ref_version: sea_orm::ActiveValue::Set(version.clone()),
+                    });
+            policy_template_ref::Entity::insert_many(rows)
                 .on_conflict_do_nothing()
                 .exec(db)
                 .await
@@ -143,7 +152,12 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
         sort: &Sort,
     ) -> Outcome<Vec<PolicyTemplateDto>> {
         let models = Self::filtered(scope, filter)
-            .apply_cursor_pagination_with_tie_break(page, sort, orm::Column::Date, orm::Column::Id)
+            .apply_cursor_pagination_with_tie_break(
+                page,
+                sort,
+                policy_template::Column::Date,
+                policy_template::Column::Id,
+            )
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
@@ -168,7 +182,7 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
             return Ok(vec![]);
         }
         let models = Self::scoped(scope)
-            .filter(orm::Column::Id.is_in(ids.to_vec()))
+            .filter(policy_template::Column::Id.is_in(ids.to_vec()))
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
@@ -178,8 +192,8 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn get_versions(&self, scope: &OwnerScope, id: &str) -> Outcome<Vec<PolicyTemplateDto>> {
         let models = Self::scoped(scope)
-            .filter(orm::Column::Id.eq(id))
-            .order_by_desc(orm::Column::Date)
+            .filter(policy_template::Column::Id.eq(id))
+            .order_by_desc(policy_template::Column::Date)
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
@@ -194,12 +208,12 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
         version: &str,
     ) -> Outcome<Option<PolicyTemplateDto>> {
         Self::scoped(scope)
-            .filter(orm::Column::Id.eq(id))
-            .filter(orm::Column::Version.eq(version))
+            .filter(policy_template::Column::Id.eq(id))
+            .filter(policy_template::Column::Version.eq(version))
             .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
-            .map(orm::Model::into_domain)
+            .map(policy_template::Model::into_domain)
             .transpose()
     }
 
@@ -215,8 +229,8 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
         let any = keys.iter().fold(Condition::any(), |any, (id, version)| {
             any.add(
                 Condition::all()
-                    .add(orm::Column::Id.eq(id.as_str()))
-                    .add(orm::Column::Version.eq(version.as_str())),
+                    .add(policy_template::Column::Id.eq(id.as_str()))
+                    .add(policy_template::Column::Version.eq(version.as_str())),
             )
         });
         let models = Self::scoped(scope)
@@ -247,11 +261,11 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn dependents(&self, id: &str, version: &str) -> Outcome<Vec<String>> {
-        let rows = refs::Entity::find()
-            .filter(refs::Column::RefId.eq(id))
-            .filter(refs::Column::RefVersion.eq(version))
-            .order_by_asc(refs::Column::TemplateId)
-            .order_by_asc(refs::Column::TemplateVersion)
+        let rows = policy_template_ref::Entity::find()
+            .filter(policy_template_ref::Column::RefId.eq(id))
+            .filter(policy_template_ref::Column::RefVersion.eq(version))
+            .order_by_asc(policy_template_ref::Column::TemplateId)
+            .order_by_asc(policy_template_ref::Column::TemplateVersion)
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
@@ -263,13 +277,13 @@ impl PolicyTemplateRepoTrait for SeaOrmPolicyTemplateRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete_version(&self, scope: &OwnerScope, id: &str, version: &str) -> Outcome<()> {
-        let deleted = orm::Entity::delete_many()
-            .filter(orm::Column::Id.eq(id))
-            .filter(orm::Column::Version.eq(version))
+        let deleted = policy_template::Entity::delete_many()
+            .filter(policy_template::Column::Id.eq(id))
+            .filter(policy_template::Column::Version.eq(version))
             .filter(scope.condition(
-                orm::Column::UserId,
-                orm::Column::UserRole,
-                orm::Column::Visibility,
+                policy_template::Column::UserId,
+                policy_template::Column::UserRole,
+                policy_template::Column::Visibility,
             ))
             .exec(&self.db)
             .await

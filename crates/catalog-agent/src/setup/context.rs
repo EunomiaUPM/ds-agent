@@ -20,21 +20,21 @@
 
 use std::sync::{Arc, OnceLock, Weak};
 
-use common::config::services::CatalogConfig;
-use common::db::{
-    JoinedUnitOfWorkFactory, ScopedContextTrait, SeaOrmUnitOfWorkFactory, UnitOfWork,
-    UnitOfWorkFactoryTrait,
-};
 use common::flow::CheckpointExtensions;
 use events::EventSinkTrait;
 use policy_api::compiled::{CompiledCache, CompiledGovernance, PolicyCompiler};
 use policy_api::services::credentials::CredentialSource;
 use policy_api::services::decision::PolicyDecisionPointTrait;
 use policy_api::setup::FrozenExtensions;
-use ymir_module_loader::root_context::RootContext;
+use ymir_data::repo::sea_orm::{
+    JoinedUnitOfWorkFactory, ScopedContextTrait, SeaOrmUnitOfWorkFactory, UnitOfWork,
+    UnitOfWorkFactoryTrait,
+};
+use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::cache::CatalogCacheTrait;
+use crate::config::CatalogSettings;
 use crate::data::factory::DataFactory;
 use crate::data::sea_orm::factory::SeaOrmDataFactory;
 use crate::profiles::ProfileRegistry;
@@ -121,7 +121,7 @@ impl CatalogPolicy {
 
 /// The catalog agent's context; every service, router and adapter keeps it whole.
 pub struct AppContext {
-    pub config: Arc<CatalogConfig>,
+    pub config: Arc<CatalogSettings>,
     pub repos: Arc<dyn DataFactory>,
     pub events: Arc<dyn EventSinkTrait>,
     pub cache: Arc<dyn CatalogCacheTrait>,
@@ -250,7 +250,7 @@ impl CatalogServices {
 impl AppContext {
     /// SeaORM repos on the shared pool, transactional UoW, cache, events, ports, and own services.
     pub fn build(
-        config: &CatalogConfig,
+        config: &CatalogSettings,
         root: &RootContext,
         cache: Arc<dyn CatalogCacheTrait>,
         events: Arc<dyn EventSinkTrait>,
@@ -274,7 +274,7 @@ impl AppContext {
     /// Builds a context with an explicit unit-of-work factory; `attach` completes it.
     #[allow(clippy::too_many_arguments)]
     pub fn with_units(
-        config: Arc<CatalogConfig>,
+        config: Arc<CatalogSettings>,
         repos: Arc<dyn DataFactory>,
         cache: Arc<dyn CatalogCacheTrait>,
         events: Arc<dyn EventSinkTrait>,

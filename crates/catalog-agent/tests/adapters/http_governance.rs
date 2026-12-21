@@ -27,7 +27,7 @@ use catalog_agent::http::governance::GovernanceRouter;
 use common::test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-use ymir_http::PathId;
+use ymir_http::extract::PathId;
 
 use crate::support::builders::{dataset, urn};
 use crate::support::context::TestContext;

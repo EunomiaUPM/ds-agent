@@ -20,14 +20,14 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use common::db::Executor;
 use sea_orm::sea_query::{Expr, OnConflict};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
+use ymir_data::repo::sea_orm::Executor;
 
 use crate::data::repo::auth_outbox::{AuthOutboxRepoErrors, AuthOutboxRepoTrait};
-use crate::data::sea_orm::orm::auth_outbox as orm;
+use crate::data::sea_orm::orm::auth_outbox;
 use crate::entities::auth_projection::AuthProjection;
 
 pub struct SeaOrmAuthOutboxRepo {
@@ -53,7 +53,7 @@ impl AuthOutboxRepoTrait for SeaOrmAuthOutboxRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn enqueue(&self, resource_id: &str, requirements: &[String]) -> Outcome<AuthProjection> {
         let now = Utc::now();
-        let row = orm::ActiveModel {
+        let row = auth_outbox::ActiveModel {
             resource_id: Set(resource_id.to_string()),
             requirements: Set(serde_json::json!(requirements)),
             version: Set(1),
@@ -61,19 +61,19 @@ impl AuthOutboxRepoTrait for SeaOrmAuthOutboxRepo {
             next_attempt_at: Set(now.into()),
             sent_at: Set(None),
         };
-        let upsert = OnConflict::column(orm::Column::ResourceId)
+        let upsert = OnConflict::column(auth_outbox::Column::ResourceId)
             .update_columns([
-                orm::Column::Requirements,
-                orm::Column::Attempts,
-                orm::Column::NextAttemptAt,
-                orm::Column::SentAt,
+                auth_outbox::Column::Requirements,
+                auth_outbox::Column::Attempts,
+                auth_outbox::Column::NextAttemptAt,
+                auth_outbox::Column::SentAt,
             ])
             .value(
-                orm::Column::Version,
+                auth_outbox::Column::Version,
                 Expr::cust("catalog_auth_outbox.version + 1"),
             )
             .to_owned();
-        Ok(orm::Entity::insert(row)
+        Ok(auth_outbox::Entity::insert(row)
             .on_conflict(upsert)
             .exec_with_returning(&self.db)
             .await
@@ -83,23 +83,26 @@ impl AuthOutboxRepoTrait for SeaOrmAuthOutboxRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn due(&self, now: DateTime<Utc>, limit: u64) -> Outcome<Vec<AuthProjection>> {
-        let models = orm::Entity::find()
-            .filter(orm::Column::SentAt.is_null())
-            .filter(orm::Column::NextAttemptAt.lte(now))
-            .order_by_asc(orm::Column::NextAttemptAt)
+        let models = auth_outbox::Entity::find()
+            .filter(auth_outbox::Column::SentAt.is_null())
+            .filter(auth_outbox::Column::NextAttemptAt.lte(now))
+            .order_by_asc(auth_outbox::Column::NextAttemptAt)
             .limit(limit)
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
-        Ok(models.into_iter().map(orm::Model::into_domain).collect())
+        Ok(models
+            .into_iter()
+            .map(auth_outbox::Model::into_domain)
+            .collect())
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delivered(&self, resource_id: &str, version: i64) -> Outcome<()> {
-        orm::Entity::update_many()
-            .col_expr(orm::Column::SentAt, Expr::value(Utc::now()))
-            .filter(orm::Column::ResourceId.eq(resource_id))
-            .filter(orm::Column::Version.eq(version))
+        auth_outbox::Entity::update_many()
+            .col_expr(auth_outbox::Column::SentAt, Expr::value(Utc::now()))
+            .filter(auth_outbox::Column::ResourceId.eq(resource_id))
+            .filter(auth_outbox::Column::Version.eq(version))
             .exec(&self.db)
             .await
             .map_err(Self::save_err)?;
@@ -108,14 +111,14 @@ impl AuthOutboxRepoTrait for SeaOrmAuthOutboxRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn failed(&self, resource_id: &str, version: i64, next: DateTime<Utc>) -> Outcome<()> {
-        orm::Entity::update_many()
+        auth_outbox::Entity::update_many()
             .col_expr(
-                orm::Column::Attempts,
+                auth_outbox::Column::Attempts,
                 Expr::cust("catalog_auth_outbox.attempts + 1"),
             )
-            .col_expr(orm::Column::NextAttemptAt, Expr::value(next))
-            .filter(orm::Column::ResourceId.eq(resource_id))
-            .filter(orm::Column::Version.eq(version))
+            .col_expr(auth_outbox::Column::NextAttemptAt, Expr::value(next))
+            .filter(auth_outbox::Column::ResourceId.eq(resource_id))
+            .filter(auth_outbox::Column::Version.eq(version))
             .exec(&self.db)
             .await
             .map_err(Self::save_err)?;
@@ -124,14 +127,14 @@ impl AuthOutboxRepoTrait for SeaOrmAuthOutboxRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn requirements(&self, resource_ids: &[String]) -> Outcome<HashMap<String, Vec<String>>> {
-        let models = orm::Entity::find()
-            .filter(orm::Column::ResourceId.is_in(resource_ids.iter().cloned()))
+        let models = auth_outbox::Entity::find()
+            .filter(auth_outbox::Column::ResourceId.is_in(resource_ids.iter().cloned()))
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
         Ok(models
             .into_iter()
-            .map(orm::Model::into_domain)
+            .map(auth_outbox::Model::into_domain)
             .map(|p| (p.resource_id, p.requirements))
             .collect())
     }

@@ -27,8 +27,10 @@
 //! [`http`], [`grpc`], [`facades`], [`setup`].
 
 pub mod cache;
+pub mod config;
 pub mod data;
 pub mod entities;
+pub mod event_payloads;
 pub mod facades;
 pub mod grpc;
 pub mod http;

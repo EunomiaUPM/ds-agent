@@ -24,7 +24,7 @@ use common::facades::catalog::{
 };
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::entities::odrl_offer::OdrlOffer;
 use crate::entities::resource::CatalogResource;

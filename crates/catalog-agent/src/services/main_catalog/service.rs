@@ -19,11 +19,9 @@
 
 use std::sync::Arc;
 
-use common::config::services::traits::CatalogConfigTrait;
-use common::config::types::traits::MinKnownConfigTrait;
-use ymir_config::types::HostType;
+use ymir_core::config::address::{HostSetConfigTrait, Transport};
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::{RoleTrait, UserInfo};
+use ymir_core::types::access::{RoleTrait, UserInfo};
 
 use crate::entities::commands::NewResourceCommand;
 use crate::entities::graph::ResourceGraph;
@@ -45,7 +43,7 @@ impl MainCatalogService {
     fn dsp_url(&self) -> String {
         format!(
             "{}{}",
-            self.ctx.config.contracts().get_host(HostType::Http),
+            self.ctx.config.contracts().hosts.url(Transport::Http),
             common::dsp_common::paths::DSP_CURRENT
         )
     }
@@ -76,7 +74,7 @@ impl MainCatalogServiceTrait for MainCatalogService {
             Some(catalog) => catalog,
             None => {
                 // The catalog publishes this connector's identity.
-                let me = self.ctx.ports.auth.mates.get_me_mate().await?;
+                let me = self.ctx.ports.auth.participants.myself().await?;
                 let mut description = ResourceGraph::default();
                 description.put(
                     Vocab::DSPACE_PARTICIPANT_ID,

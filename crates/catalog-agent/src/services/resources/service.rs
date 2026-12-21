@@ -25,8 +25,8 @@ use serde_json::{json, Value};
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, ErrorReason, Errors, Outcome};
-use ymir_core::types::oauth::{RoleTrait, UserInfo};
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RoleTrait, UserInfo};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
 use ymir_oauth::{Owner, OwnerScope};
@@ -253,7 +253,7 @@ impl ResourceService {
     }
 
     fn cursor(resource: &CatalogResource) -> String {
-        Cursor::encode_composite(&resource.issued(), resource.id().as_ref())
+        Cursor::encode(&resource.issued(), resource.id().as_ref())
     }
 
     fn format_error(reason: &str) -> Errors {

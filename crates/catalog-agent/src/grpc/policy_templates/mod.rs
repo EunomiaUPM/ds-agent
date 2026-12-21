@@ -22,7 +22,7 @@ use std::sync::Arc;
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Errors;
 use ymir_http::grpc::{IntoStatus, PageParams};
-use ymir_oauth::grpc::GrpcAuth;
+use ymir_oauth::GrpcAuth;
 
 use crate::entities::filters::PolicyTemplateFilter;
 use crate::entities::policy_composition::TemplatePreviewDto;

@@ -17,13 +17,13 @@
 
 //! Canonical event adapters translating catalog domain writes into typed `ymir-events` envelopes.
 
-use events::schemas::dataspace::{CatalogResourcePayload, PolicyDefinitionPayload, ResourceAction};
+use events::ResourceAction;
 use events::{
-    EventActor, EventContext, EventIntegrity, EventPayload, EventSinkTrait, TypedEventSink,
+    EventActor, EventContext, EventIntegrity, EventPayloadTrait, EventSinkTrait, TypedEventSink,
 };
 use serde_json::Value;
 use tracing::warn;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::{OwnedTrait, Owner};
 
 use crate::entities::odrl_offer::OdrlOffer;
@@ -32,6 +32,7 @@ use crate::entities::policy_templates::PolicyTemplateDto;
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::ResourceKind;
 use crate::entities::schemas::DataSchema;
+use crate::event_payloads::{CatalogResourcePayload, PolicyDefinitionPayload};
 
 /// Stateless adapter emitting `catalog-agent` events with compact metadata and digests.
 pub struct CatalogEvents;
@@ -71,7 +72,7 @@ impl CatalogEvents {
         actor: Option<EventActor>,
     ) {
         let (ctx, payload) = Self::resource_parts(resource, action, actor);
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits typed lifecycle events for multiple resources in a single batch sink call.
@@ -120,7 +121,7 @@ impl CatalogEvents {
             source_url: None,
         };
         let ctx = EventContext::for_owner(schema.owner());
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed deletion event for a schema or schema version.
@@ -141,7 +142,7 @@ impl CatalogEvents {
             source_url: None,
         };
         let ctx = EventContext::for_owner(owner.clone()).with_actor(actor);
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed policy creation event for a policy template version without full JSON dumps.
@@ -158,7 +159,7 @@ impl CatalogEvents {
             policy_digest: Some(EventIntegrity::for_payload(&template.content).payload_digest),
         };
         let ctx = EventContext::for_owner(template.owner());
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed policy deletion event for a policy template version.
@@ -178,7 +179,7 @@ impl CatalogEvents {
             policy_digest: None,
         };
         let ctx = EventContext::for_owner(Owner::private(user)).with_actor(EventActor::human(user));
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed lifecycle event for an ODRL offer using canonical digest and rule counts.
@@ -206,7 +207,7 @@ impl CatalogEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     fn rule_counts(policy: &Value) -> (usize, usize, usize) {
@@ -230,16 +231,6 @@ impl CatalogEvents {
                 .first()
                 .map(|item| item.value.clone())
                 .unwrap_or_default(),
-        }
-    }
-
-    async fn emit_typed<P: EventPayload>(
-        sink: &dyn EventSinkTrait,
-        ctx: &EventContext,
-        payload: &P,
-    ) {
-        if let Err(err) = sink.emit(ctx, payload).await {
-            warn!(topic = %payload.topic(), error = %err, "catalog event emit failed");
         }
     }
 }

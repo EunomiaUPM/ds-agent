@@ -19,7 +19,9 @@
 
 use std::sync::Arc;
 
-use common::flow::{AutocommitUnitOfWorkFactory, FlowRunner};
+use ymir_data::repo::sea_orm::AutocommitUnitOfWorkFactory;
+
+use common::flow::FlowRunner;
 use common::well_known::rpc::rpc::WellKnownRPCService;
 use policy_api::checkpoint::PolicyStage;
 use ymir_core::errors::Outcome;
@@ -46,7 +48,7 @@ pub struct DspContext {
 impl DspContext {
     pub fn build(app: Arc<AppContext>) -> Outcome<Arc<Self>> {
         let well_known = Arc::new(WellKnownRPCFacadeForDSProtocol::new(Arc::new(
-            WellKnownRPCService::new(app.ports.auth.mates.clone()),
+            WellKnownRPCService::new(app.ports.auth.participants.clone()),
         )));
         let catalog = Arc::new(DspCatalogService::new(app.clone()));
         let rpc = Arc::new(RpcCatalogService::new(app.clone(), well_known));

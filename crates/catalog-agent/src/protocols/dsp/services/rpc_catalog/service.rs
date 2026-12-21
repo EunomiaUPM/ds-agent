@@ -21,14 +21,14 @@
 use std::sync::Arc;
 
 use common::dsp_common::rdf::DspProfile;
-use common::facades::grants_facade::read_with_peer_token;
+use common::facades::auth::grants::GrantsFacadeExt;
 use common::rdf::{ExpandedDoc, RdfMessage};
 use common::well_known::rpc::WellKnownRPCRequest;
 use serde_json::{json, Map, Value};
-use ymir_core::client::ClientExt;
+use ymir_client::http_client;
+use ymir_client::ClientExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::utils::http_client;
+use ymir_core::types::access::UserInfo;
 use ymir_gnap::grant_request::access::AccessNeed;
 
 use crate::entities::vocab::Vocab;
@@ -113,14 +113,15 @@ impl RpcCatalogServiceTrait for RpcCatalogService {
                 .await?;
         let url = format!("{provider}/catalog/request");
         let need = AccessNeed::of_call(&url, None, false);
-        let answer: Value = read_with_peer_token(
-            self.ctx.ports.auth.grants.as_ref(),
-            user,
-            &peer,
-            &need,
-            |headers| http_client().post_json::<Value, Value>(&url, headers, &message.json),
-        )
-        .await?;
+        let answer: Value = self
+            .ctx
+            .ports
+            .auth
+            .grants
+            .read_with_peer_token(user, &peer, &need, |headers| {
+                http_client().post_json::<Value, Value>(&url, headers, &message.json)
+            })
+            .await?;
         Self::describes(&answer, Vocab::DCAT_CATALOG).await?;
         if !no_cache {
             self.ctx.peer_catalogs().set(user, &peer, &answer).await?;
@@ -143,14 +144,15 @@ impl RpcCatalogServiceTrait for RpcCatalogService {
         let provider = self.provider(&peer).await?;
         let url = format!("{provider}/catalog/datasets/{dataset}");
         let need = AccessNeed::of_call(&url, Some(&dataset), false);
-        let answer: Value = read_with_peer_token(
-            self.ctx.ports.auth.grants.as_ref(),
-            user,
-            &peer,
-            &need,
-            |headers| http_client().get_json::<Value>(&url, headers),
-        )
-        .await?;
+        let answer: Value = self
+            .ctx
+            .ports
+            .auth
+            .grants
+            .read_with_peer_token(user, &peer, &need, |headers| {
+                http_client().get_json::<Value>(&url, headers)
+            })
+            .await?;
         Self::describes(&answer, Vocab::DCAT_DATASET).await?;
         Ok(RpcCatalogResult::assemble(request.json.clone(), answer))
     }

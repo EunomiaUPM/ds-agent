@@ -22,7 +22,7 @@ pub mod views;
 
 use common::rdf::RdfMessage;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::protocols::dsp::entities::rdf_extractor_rpc::EunomiaCatalog;
 use crate::protocols::dsp::services::rpc_catalog::views::RpcCatalogResult;

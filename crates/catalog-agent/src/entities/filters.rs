@@ -20,7 +20,8 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use ymir_core::errors::Outcome;
-use ymir_data::query::{DateRange, QueryFilter};
+use ymir_data::query::validate_date_range;
+use ymir_data::query::QueryFilter;
 
 use crate::entities::policy_templates::{ControlPoint, PolicyTemplateKind};
 use crate::entities::resource_kind::ResourceKind;
@@ -89,7 +90,7 @@ impl QueryFilter for ResourceFilter {
     }
 
     fn validate(&self) -> Outcome<()> {
-        DateRange::validate_bounds(self.created_after, self.created_before)
+        validate_date_range(self.created_after, self.created_before)
     }
 }
 
@@ -118,7 +119,7 @@ impl QueryFilter for OdrlPolicyFilter {
     }
 
     fn validate(&self) -> Outcome<()> {
-        DateRange::validate_bounds(self.created_after, self.created_before)
+        validate_date_range(self.created_after, self.created_before)
     }
 }
 
@@ -156,7 +157,7 @@ impl QueryFilter for SchemaFilter {
     }
 
     fn validate(&self) -> Outcome<()> {
-        DateRange::validate_bounds(self.created_after, self.created_before)
+        validate_date_range(self.created_after, self.created_before)
     }
 }
 
@@ -173,6 +174,6 @@ impl QueryFilter for PolicyTemplateFilter {
     }
 
     fn validate(&self) -> Outcome<()> {
-        DateRange::validate_bounds(self.created_after, self.created_before)
+        validate_date_range(self.created_after, self.created_before)
     }
 }

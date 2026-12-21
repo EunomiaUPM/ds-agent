@@ -20,7 +20,7 @@
 use chrono::{DateTime, FixedOffset};
 use serde::Serialize;
 use serde_json::Value;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
 use ymir_data::json_schema::{SampleReport, SchemaIssue};
 
 use crate::entities::schemas::DataSchema;

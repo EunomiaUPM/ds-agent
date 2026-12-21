@@ -20,16 +20,16 @@
 pub mod service;
 
 use serde_json::Value;
+use ymir_core::entities::participant;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::types::access::UserInfo;
 
 /// Catalogs fetched from peers, kept per user.
 #[mockall::automock]
 #[async_trait::async_trait]
 pub trait PeerCatalogServiceTrait: Send + Sync {
     /// Every cached peer catalog, with the peer it came from.
-    async fn get_all(&self, user: &UserInfo) -> Outcome<Vec<(Mates, Value)>>;
+    async fn get_all(&self, user: &UserInfo) -> Outcome<Vec<(participant::Model, Value)>>;
     /// Cached catalog of the peer, if any.
     async fn get(&self, user: &UserInfo, peer_id: &str) -> Outcome<Option<Value>>;
     /// Caches the catalog fetched from the peer.

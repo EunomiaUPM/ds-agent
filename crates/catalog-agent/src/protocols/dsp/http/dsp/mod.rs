@@ -27,10 +27,10 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
 use common::access::Access;
-use common::facades::grants_facade::VerifiedPeer;
+use common::facades::auth::grants::VerifiedPeer;
 use common::flow::FlowError;
 use common::rdf::RdfMessage;
-use common::routes::catalog as routes;
+use common::routes::catalog;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::Errors;
@@ -55,8 +55,8 @@ impl DspRouter {
     pub fn router(self) -> Router {
         let access = Access::catalog(&self.ctx.app.ports.auth);
         Router::new()
-            .route(routes::dsp::REQUEST, post(Self::handle_catalog_request))
-            .route(routes::dsp::DATASET, get(Self::handle_dataset_request))
+            .route(catalog::dsp::REQUEST, post(Self::handle_catalog_request))
+            .route(catalog::dsp::DATASET, get(Self::handle_dataset_request))
             .layer(access)
             .with_state(self)
     }

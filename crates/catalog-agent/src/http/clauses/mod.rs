@@ -25,10 +25,10 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::catalog as routes;
+use common::routes::catalog;
 use serde_json::Value;
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::extract::{extract_path_urn, extract_payload};
+use ymir_core::types::access::UserInfo;
+use ymir_http::extract::Extract;
 
 use crate::setup::context::AppContext;
 
@@ -45,7 +45,7 @@ impl ClauseRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::clauses::BY_CATALOG,
+                catalog::clauses::BY_CATALOG,
                 get(Self::handle_get)
                     .put(Self::handle_put)
                     .delete(Self::handle_delete),
@@ -58,7 +58,7 @@ impl ClauseRouter {
         user: UserInfo,
         Path(id): Path<String>,
     ) -> Response {
-        let catalog = match extract_path_urn(&id) {
+        let catalog = match Extract::path_urn(&id) {
             Ok(catalog) => catalog,
             Err(resp) => return resp.into_response(),
         };
@@ -74,11 +74,11 @@ impl ClauseRouter {
         Path(id): Path<String>,
         payload: Result<Json<Value>, JsonRejection>,
     ) -> Response {
-        let catalog = match extract_path_urn(&id) {
+        let catalog = match Extract::path_urn(&id) {
             Ok(catalog) => catalog,
             Err(resp) => return resp.into_response(),
         };
-        let content = match extract_payload(payload) {
+        let content = match Extract::payload(payload) {
             Ok(content) => content,
             Err(e) => return e.into_response(),
         };
@@ -93,7 +93,7 @@ impl ClauseRouter {
         user: UserInfo,
         Path(id): Path<String>,
     ) -> Response {
-        let catalog = match extract_path_urn(&id) {
+        let catalog = match Extract::path_urn(&id) {
             Ok(catalog) => catalog,
             Err(resp) => return resp.into_response(),
         };

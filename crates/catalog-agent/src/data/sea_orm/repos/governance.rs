@@ -17,15 +17,15 @@
 
 //! Governance policies in Postgres.
 
-use common::db::Executor;
 use sea_orm::sea_query::{Expr, OnConflict};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
+use ymir_data::repo::sea_orm::Executor;
 
 use crate::data::repo::governance::{GovernanceRepoErrors, GovernanceRepoTrait};
-use crate::data::sea_orm::orm::governance as orm;
+use crate::data::sea_orm::orm::governance;
 use crate::entities::governance::GovernancePolicy;
 
 pub struct SeaOrmGovernanceRepo {
@@ -46,48 +46,54 @@ impl SeaOrmGovernanceRepo {
 impl GovernanceRepoTrait for SeaOrmGovernanceRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn get(&self, resource_id: &str) -> Outcome<Option<GovernancePolicy>> {
-        Ok(orm::Entity::find_by_id(resource_id)
+        Ok(governance::Entity::find_by_id(resource_id)
             .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
-            .map(orm::Model::into_domain))
+            .map(governance::Model::into_domain))
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn of_resources(&self, resource_ids: &[String]) -> Outcome<Vec<GovernancePolicy>> {
-        let models = orm::Entity::find()
-            .filter(orm::Column::ResourceId.is_in(resource_ids.iter().cloned()))
+        let models = governance::Entity::find()
+            .filter(governance::Column::ResourceId.is_in(resource_ids.iter().cloned()))
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
-        Ok(models.into_iter().map(orm::Model::into_domain).collect())
+        Ok(models
+            .into_iter()
+            .map(governance::Model::into_domain)
+            .collect())
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn all(&self) -> Outcome<Vec<GovernancePolicy>> {
-        let models = orm::Entity::find()
+        let models = governance::Entity::find()
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
-        Ok(models.into_iter().map(orm::Model::into_domain).collect())
+        Ok(models
+            .into_iter()
+            .map(governance::Model::into_domain)
+            .collect())
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn put(&self, resource_id: &str, content: &Value) -> Outcome<GovernancePolicy> {
-        let row = orm::ActiveModel {
+        let row = governance::ActiveModel {
             resource_id: Set(resource_id.to_string()),
             content: Set(content.clone()),
             version: Set(1),
             updated_at: Set(chrono::Utc::now().into()),
         };
-        let upsert = OnConflict::column(orm::Column::ResourceId)
-            .update_columns([orm::Column::Content, orm::Column::UpdatedAt])
+        let upsert = OnConflict::column(governance::Column::ResourceId)
+            .update_columns([governance::Column::Content, governance::Column::UpdatedAt])
             .value(
-                orm::Column::Version,
+                governance::Column::Version,
                 Expr::cust("catalog_governance_policies.version + 1"),
             )
             .to_owned();
-        Ok(orm::Entity::insert(row)
+        Ok(governance::Entity::insert(row)
             .on_conflict(upsert)
             .exec_with_returning(&self.db)
             .await
@@ -97,7 +103,7 @@ impl GovernanceRepoTrait for SeaOrmGovernanceRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete(&self, resource_id: &str) -> Outcome<bool> {
-        let deleted = orm::Entity::delete_by_id(resource_id)
+        let deleted = governance::Entity::delete_by_id(resource_id)
             .exec(&self.db)
             .await
             .map_err(|e| GovernanceRepoErrors::Saving(Box::new(e)).into_errors())?;

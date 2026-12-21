@@ -25,12 +25,12 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use common::dsp_common::odrl::OdrlPolicyInfo;
-use common::rdf::JsonLd;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::JsonLd;
 use ymir_oauth::Owner;
 
 use crate::entities::commands::NewPolicyTemplateCommand;

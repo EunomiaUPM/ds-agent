@@ -26,9 +26,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use common::rdf::RdfMessage;
-use common::routes::catalog as routes;
+use common::routes::catalog;
 use serde_json::Value;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_rpc::EunomiaCatalog;
@@ -49,11 +49,11 @@ impl RpcRouter {
         let validator = self.ctx.app.oauth_validator.clone();
         Router::new()
             .route(
-                routes::rpc::SETUP_CATALOG_REQUEST,
+                catalog::rpc::SETUP_CATALOG_REQUEST,
                 post(Self::handle_catalog_request),
             )
             .route(
-                routes::rpc::SETUP_DATASET_REQUEST,
+                catalog::rpc::SETUP_DATASET_REQUEST,
                 post(Self::handle_dataset_request),
             )
             .route_layer(Access::management(validator))

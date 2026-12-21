@@ -17,15 +17,14 @@
 
 //! Management plane of the catalog agent: the `{api}/catalog-agent` HTTP API and its gRPC mirror.
 
-use common::access::Access;
 use std::sync::Arc;
 
 use axum::Router;
-use common::routes::catalog as routes;
+use common::access::Access;
+use common::routes::catalog;
 use tonic::service::RoutesBuilder;
-use ymir_config::traits::ApiConfigTrait;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_core::config::address::AddressConfigTrait;
+use ymir_module_loader::AgentModuleTrait;
 
 use crate::entities::resource_kind::ResourceKind;
 use crate::grpc::api::catalog_agent::catalog_resource_service_server::CatalogResourceServiceServer;
@@ -59,22 +58,22 @@ impl CatalogAdminModule {
 
     /// Mount prefix of this agent's own API, e.g. `/api/v1/catalog-agent`.
     fn base_path(&self) -> String {
-        format!(
-            "{}/{SERVICE_NAME}",
-            self.ctx.config.common().get_api_version()
-        )
+        format!("{}/{SERVICE_NAME}", self.ctx.config.address().api_path())
     }
 
     /// The prefix and router of each kind of resource.
     fn resources(&self) -> Vec<(&'static str, Router)> {
         [
-            (routes::catalogs::PREFIX, ResourceKind::Catalog),
-            (routes::datasets::PREFIX, ResourceKind::Dataset),
-            (routes::dataset_series::PREFIX, ResourceKind::DatasetSeries),
-            (routes::distributions::PREFIX, ResourceKind::Distribution),
-            (routes::data_services::PREFIX, ResourceKind::DataService),
-            (routes::agents::PREFIX, ResourceKind::Agent),
-            (routes::catalog_records::PREFIX, ResourceKind::CatalogRecord),
+            (catalog::catalogs::PREFIX, ResourceKind::Catalog),
+            (catalog::datasets::PREFIX, ResourceKind::Dataset),
+            (catalog::dataset_series::PREFIX, ResourceKind::DatasetSeries),
+            (catalog::distributions::PREFIX, ResourceKind::Distribution),
+            (catalog::data_services::PREFIX, ResourceKind::DataService),
+            (catalog::agents::PREFIX, ResourceKind::Agent),
+            (
+                catalog::catalog_records::PREFIX,
+                ResourceKind::CatalogRecord,
+            ),
         ]
         .into_iter()
         .map(|(prefix, kind)| (prefix, ResourceRouter::new(self.ctx.clone(), kind).router()))
@@ -82,7 +81,7 @@ impl CatalogAdminModule {
     }
 }
 
-impl ServiceModuleTrait for CatalogAdminModule {
+impl AgentModuleTrait for CatalogAdminModule {
     fn name(&self) -> &'static str {
         "catalog-admin"
     }
@@ -91,48 +90,48 @@ impl ServiceModuleTrait for CatalogAdminModule {
         let ctx = &self.ctx;
         let mut router = Router::new();
         for (prefix, mut resources) in self.resources() {
-            if prefix == routes::catalogs::PREFIX {
+            if prefix == catalog::catalogs::PREFIX {
                 resources = resources.merge(CatalogExchangeRouter::new(ctx.clone()).router());
             }
             router = router.nest(prefix, resources);
         }
         let router = router
             .nest(
-                routes::odrl_policies::PREFIX,
+                catalog::odrl_policies::PREFIX,
                 OdrlOfferEntityRouter::new(ctx.clone()).router(),
             )
             .nest(
-                routes::policy_templates::PREFIX,
+                catalog::policy_templates::PREFIX,
                 PolicyTemplateEntityRouter::new(ctx.clone()).router(),
             )
             .nest(
-                routes::peer_catalogs::PREFIX,
+                catalog::peer_catalogs::PREFIX,
                 PeerCatalogRouter::new(ctx.clone()).router(),
             )
             .nest(
-                routes::dataset_offerings::PREFIX,
+                catalog::dataset_offerings::PREFIX,
                 DatasetOfferingRouter::new(ctx.clone()).router(),
             )
             .nest(
-                routes::schemas::PREFIX,
+                catalog::schemas::PREFIX,
                 SchemaRouter::new(ctx.clone()).router(),
             )
             .nest(
-                routes::governance::PREFIX,
+                catalog::governance::PREFIX,
                 GovernanceRouter::new(ctx.clone()).router(),
             )
             .nest(
-                routes::clauses::PREFIX,
+                catalog::clauses::PREFIX,
                 ClauseRouter::new(ctx.clone()).router(),
             )
             .nest(
-                routes::resource_policies::PREFIX,
+                catalog::resource_policies::PREFIX,
                 ResourcePoliciesRouter::new(ctx.clone()).router(),
             )
             .route_layer(Access::management(ctx.oauth_validator.clone()))
             // Merged after the auth layer: schema URLs are dereferenced by anyone.
             .nest(
-                routes::public::PREFIX,
+                catalog::public::PREFIX,
                 PublicSchemaRouter::new(ctx.clone()).router(),
             );
         Some((self.base_path(), router))

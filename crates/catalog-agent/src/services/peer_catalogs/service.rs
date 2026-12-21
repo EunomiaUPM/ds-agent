@@ -21,9 +21,9 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use tracing::warn;
+use ymir_core::entities::participant;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::types::access::UserInfo;
 
 use crate::services::peer_catalogs::PeerCatalogServiceTrait;
 use crate::setup::context::AppContext;
@@ -41,8 +41,8 @@ impl PeerCatalogService {
 #[async_trait::async_trait]
 impl PeerCatalogServiceTrait for PeerCatalogService {
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn get_all(&self, user: &UserInfo) -> Outcome<Vec<(Mates, Value)>> {
-        let mates = self.ctx.ports.auth.mates.get_all_mates(user).await?;
+    async fn get_all(&self, user: &UserInfo) -> Outcome<Vec<(participant::Model, Value)>> {
+        let mates = self.ctx.ports.auth.participants.get_all(user).await?;
         let mut found = Vec::new();
         for mate in mates {
             match self

@@ -28,8 +28,8 @@ use catalog_agent::entities::schemas::{
 use common::test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use ymir_core::errors::Errors;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 use ymir_oauth::OwnerScope;
 
 use crate::support::builders::{dataset, provider_set, urn};

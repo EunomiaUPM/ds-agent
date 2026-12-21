@@ -22,7 +22,7 @@ pub mod views;
 
 use serde_json::Value;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::{Page, Paginated, Sort};
 
 use crate::entities::filters::SchemaFilter;

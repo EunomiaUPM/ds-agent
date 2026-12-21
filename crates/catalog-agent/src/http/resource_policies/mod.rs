@@ -24,10 +24,10 @@ use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::catalog as routes;
-use ymir_core::types::oauth::UserInfo;
+use common::routes::catalog;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::Page;
-use ymir_http::extract::extract_path_urn;
+use ymir_http::extract::Extract;
 
 use crate::setup::context::AppContext;
 
@@ -44,11 +44,11 @@ impl ResourcePoliciesRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::resource_policies::BY_RESOURCE,
+                catalog::resource_policies::BY_RESOURCE,
                 get(Self::handle_get),
             )
             .route(
-                routes::resource_policies::DEPENDENTS,
+                catalog::resource_policies::DEPENDENTS,
                 get(Self::handle_dependents),
             )
             .with_state(self)
@@ -59,7 +59,7 @@ impl ResourcePoliciesRouter {
         user: UserInfo,
         Path(id): Path<String>,
     ) -> Response {
-        let resource = match extract_path_urn(&id) {
+        let resource = match Extract::path_urn(&id) {
             Ok(resource) => resource,
             Err(resp) => return resp.into_response(),
         };
@@ -80,7 +80,7 @@ impl ResourcePoliciesRouter {
         Path(id): Path<String>,
         Query(page): Query<Page>,
     ) -> Response {
-        let resource = match extract_path_urn(&id) {
+        let resource = match Extract::path_urn(&id) {
             Ok(resource) => resource,
             Err(resp) => return resp.into_response(),
         };

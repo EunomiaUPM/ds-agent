@@ -22,14 +22,12 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
-use common::config::services::traits::CatalogConfigTrait;
-use common::config::types::traits::MinKnownConfigTrait;
+use common::registered_dataset;
 use urn::Urn;
-use ymir_config::types::HostType;
+use ymir_core::config::address::{HostSetConfigTrait, Transport};
 use ymir_core::errors::{Errors, Outcome};
-use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
 use ymir_oauth::OwnerScope;
-use ymir_vc::VcType;
+use ymir_vc::types::VcType;
 
 use crate::entities::auth_projection::AuthProjection;
 use crate::entities::resource::CatalogResource;
@@ -50,7 +48,7 @@ impl RegistryService {
     fn location(&self) -> String {
         format!(
             "{}{}/datasets",
-            self.ctx.config.contracts().get_host(HostType::Http),
+            self.ctx.config.contracts().hosts.url(Transport::Http),
             common::dsp_common::paths::CATALOG
         )
     }
@@ -60,12 +58,12 @@ impl RegistryService {
         location: &str,
         requirements: &[String],
         now: DateTime<Utc>,
-    ) -> Option<RegisteredDataset> {
+    ) -> Option<registered_dataset::Model> {
         if resource.kind() != ResourceKind::Dataset || resource.is_draft() {
             return None;
         }
         let owner = resource.owner();
-        Some(RegisteredDataset {
+        Some(registered_dataset::Model {
             id: resource.id().to_string(),
             catalog_id: resource.catalog_id()?.to_string(),
             location: location.to_string(),
@@ -90,7 +88,10 @@ impl RegistryService {
     }
 
     /// Rows for the publishable datasets of \`resources\`, with their projected requirements.
-    async fn rows(&self, resources: &[&CatalogResource]) -> Outcome<Vec<RegisteredDataset>> {
+    async fn rows(
+        &self,
+        resources: &[&CatalogResource],
+    ) -> Outcome<Vec<registered_dataset::Model>> {
         let location = self.location();
         let requirements = self.requirements(resources).await?;
         let now = Utc::now();

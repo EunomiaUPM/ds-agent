@@ -20,6 +20,7 @@
 use std::sync::Arc;
 
 use catalog_agent::cache::{CatalogCacheTrait, NoopCatalogCache};
+use catalog_agent::config::{CatalogConfig, CatalogSettings};
 use catalog_agent::data::factory::DataFactory;
 use catalog_agent::data::repo::auth_outbox::{AuthOutboxRepoTrait, MockAuthOutboxRepoTrait};
 use catalog_agent::data::repo::clauses::{ClauseRepoTrait, MockClauseRepoTrait};
@@ -47,15 +48,15 @@ use catalog_agent::services::resources::ResourceServiceTrait;
 use catalog_agent::services::schemas::SchemaServiceTrait;
 use catalog_agent::setup::context::{AppContext, CatalogPolicy, CatalogServices};
 use catalog_agent::setup::CatalogPorts;
-use common::db::{AutocommitUnitOfWorkFactory, Executor, UnitOfWorkFactoryTrait};
-use common::facades::grants_facade::{GrantsFacadeTrait, MockGrantsFacadeTrait};
-use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
-use common::facades::registry_facade::{MockRegistryFacadeTrait, RegistryFacadeTrait};
-use common::facades::AuthPorts;
-use common::test_utils::config_fixtures::catalog_config_fixture;
+use common::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
+use common::facades::auth::participants::{MockParticipantsFacadeTrait, ParticipantsFacadeTrait};
+use common::facades::auth::registry::{MockRegistryFacadeTrait, RegistryFacadeTrait};
+use common::facades::auth::AuthPorts;
 use common::test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
 use policy_api::services::credentials::PeerCredentialsTrait;
+use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
+use ymir_data::repo::sea_orm::{AutocommitUnitOfWorkFactory, Executor, UnitOfWorkFactoryTrait};
 
 use crate::support::extensions::TestExtensions;
 
@@ -112,7 +113,7 @@ pub struct TestContext {
     cache: Arc<dyn CatalogCacheTrait>,
     units: Arc<dyn UnitOfWorkFactoryTrait>,
     grants: Arc<dyn GrantsFacadeTrait>,
-    mates: Arc<dyn MatesFacadeTrait>,
+    mates: Arc<dyn ParticipantsFacadeTrait>,
     auth_registry: Option<Arc<dyn RegistryFacadeTrait>>,
     resources: Option<Arc<dyn ResourceServiceTrait>>,
     closures: Option<Arc<dyn ClosureServiceTrait>>,
@@ -141,7 +142,7 @@ impl TestContext {
             cache: Arc::new(NoopCatalogCache),
             units: Arc::new(AutocommitUnitOfWorkFactory),
             grants: Arc::new(MockGrantsFacadeTrait::new()),
-            mates: Arc::new(MockMatesFacadeTrait::new()),
+            mates: Arc::new(MockParticipantsFacadeTrait::new()),
             auth_registry: None,
             resources: None,
             closures: None,
@@ -250,7 +251,7 @@ impl TestContext {
         self
     }
 
-    pub fn mates(mut self, mates: impl MatesFacadeTrait + 'static) -> Self {
+    pub fn mates(mut self, mates: impl ParticipantsFacadeTrait + 'static) -> Self {
         self.mates = Arc::new(mates);
         self
     }
@@ -304,7 +305,7 @@ impl TestContext {
     pub fn build(self) -> Arc<AppContext> {
         let use_real_registry = self.auth_registry.is_some();
         let ports = CatalogPorts::local(AuthPorts {
-            mates: self.mates,
+            participants: self.mates,
             grants: self.grants,
             registry: self
                 .auth_registry
@@ -370,4 +371,16 @@ impl TestContext {
             .register(Arc::new(DcatAdapter::<DcatAp>::default()));
         ctx
     }
+}
+
+/// The catalog at `http://localhost`, every other agent there too, default `catalog` section.
+fn catalog_config_fixture() -> Arc<CatalogSettings> {
+    let http = HostConfig {
+        protocol: "http".to_string(),
+        host: "localhost".to_string(),
+        port: None,
+        internal_port: None,
+    };
+    let address = ApiAddress::new(HostSetConfig { http, grpc: None }, "v1");
+    Arc::new(CatalogSettings::new(&address, &CatalogConfig::default()))
 }

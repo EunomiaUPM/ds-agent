@@ -19,19 +19,18 @@
 
 use std::sync::Arc;
 
-use common::routes::catalog as routes;
+use axum::http::StatusCode;
+use common::routes::catalog;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait};
-use ymir_config::types::HostType;
+use ymir_client::SsrfSafeClient;
+use ymir_core::config::address::{AddressConfigTrait, HostSetConfigTrait, Transport};
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::json_schema::{JsonSchemaCheck, JsonSchemaInference, SchemaIssue};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
-use ymir_http::ssrf::SsrfSafeClient;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::entities::commands::NewSchemaVersionCommand;
@@ -184,12 +183,12 @@ impl SchemaService {
     /// `{host}{api}/catalog-agent/open`, where hosted versions are served.
     fn public_base(&self) -> String {
         let ctx = self.ctx();
-        let common = ctx.config.common();
+        let address = ctx.config.address();
         format!(
             "{}{}/{SERVICE_NAME}{}",
-            common.get_host(HostType::Http),
-            common.get_api_version(),
-            routes::public::PREFIX,
+            address.hosts.url(Transport::Http),
+            address.api_path(),
+            catalog::public::PREFIX,
         )
     }
 
@@ -235,7 +234,7 @@ impl SchemaServiceTrait for SchemaService {
         let items = repo.get_page(&scope, filter, &page, sort).await?;
         let total = repo.count(&scope, filter).await?;
         let paginated = Paginated::from_page(items, &page, Some(total), |s| {
-            Cursor::encode_composite(&s.created_at, &s.id)
+            Cursor::encode(&s.created_at, &s.id)
         });
         Ok(paginated.map(|s| self.view(s)))
     }
@@ -397,7 +396,8 @@ impl SchemaServiceTrait for SchemaService {
             .await;
         let document = match fetched {
             Ok(document) => document,
-            Err(e @ Errors::ForbiddenError { .. }) => return Err(e),
+            // A blocked target is a domain error of class `Forbidden` (`DnsSafetyError`).
+            Err(e) if e.info().status_code == StatusCode::FORBIDDEN => return Err(e),
             Err(e @ Errors::FormatError { .. }) => return Err(e),
             Err(e) => {
                 return Ok(SchemaUrlCheckView {
@@ -480,7 +480,7 @@ impl SchemaServiceTrait for SchemaService {
     }
 
     fn url(&self, id: &str, version: i32) -> String {
-        let path = routes::public::SCHEMA
+        let path = catalog::public::SCHEMA
             .replace("{id}", id)
             .replace("{version}", &version.to_string());
         format!("{}{path}", self.public_base())
@@ -509,7 +509,7 @@ impl SchemaServiceTrait for SchemaService {
             };
         }
 
-        let open_prefix = format!("{}/open/", ctx.config.common().get_host(HostType::Http));
+        let open_prefix = format!("{}/open/", ctx.config.address().hosts.url(Transport::Http));
         let urn_target = if let Some(rest) = url.strip_prefix(&open_prefix) {
             rest.starts_with("urn:schema:").then_some(rest)
         } else {

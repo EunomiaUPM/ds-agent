@@ -19,11 +19,11 @@
 
 use chrono::{DateTime, FixedOffset};
 use common::dsp_common::odrl::OdrlPolicyInfo;
-use common::rdf::JsonLd;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use urn::Urn;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::JsonLd;
 use ymir_oauth::Owner;
 
 use crate::entities::graph::ResourceGraph;

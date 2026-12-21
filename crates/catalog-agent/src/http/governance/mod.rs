@@ -26,11 +26,11 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::catalog as routes;
+use common::routes::catalog;
 use serde_json::Value;
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::extract::{extract_path_urn, extract_payload};
-use ymir_http::PathId;
+use ymir_core::types::access::UserInfo;
+use ymir_http::extract::Extract;
+use ymir_http::extract::PathId;
 
 use crate::setup::context::AppContext;
 
@@ -47,12 +47,12 @@ impl GovernanceRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::governance::BY_RESOURCE,
+                catalog::governance::BY_RESOURCE,
                 get(Self::handle_get)
                     .put(Self::handle_put)
                     .delete(Self::handle_delete),
             )
-            .route(routes::governance::BY_PEER, get(Self::handle_get_by_peer))
+            .route(catalog::governance::BY_PEER, get(Self::handle_get_by_peer))
             .with_state(self)
     }
 
@@ -61,7 +61,7 @@ impl GovernanceRouter {
         user: UserInfo,
         Path(id): Path<String>,
     ) -> Response {
-        let resource = match extract_path_urn(&id) {
+        let resource = match Extract::path_urn(&id) {
             Ok(resource) => resource,
             Err(resp) => return resp.into_response(),
         };
@@ -77,11 +77,11 @@ impl GovernanceRouter {
         Path(id): Path<String>,
         payload: Result<Json<Value>, JsonRejection>,
     ) -> Response {
-        let resource = match extract_path_urn(&id) {
+        let resource = match Extract::path_urn(&id) {
             Ok(resource) => resource,
             Err(resp) => return resp.into_response(),
         };
-        let content = match extract_payload(payload) {
+        let content = match Extract::payload(payload) {
             Ok(content) => content,
             Err(e) => return e.into_response(),
         };
@@ -96,7 +96,7 @@ impl GovernanceRouter {
         user: UserInfo,
         Path((id, peer)): Path<(String, String)>,
     ) -> Response {
-        let resource = match extract_path_urn(&id) {
+        let resource = match Extract::path_urn(&id) {
             Ok(resource) => resource,
             Err(resp) => return resp.into_response(),
         };
@@ -115,7 +115,7 @@ impl GovernanceRouter {
         user: UserInfo,
         Path(id): Path<String>,
     ) -> Response {
-        let resource = match extract_path_urn(&id) {
+        let resource = match Extract::path_urn(&id) {
             Ok(resource) => resource,
             Err(resp) => return resp.into_response(),
         };

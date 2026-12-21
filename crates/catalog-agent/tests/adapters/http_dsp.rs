@@ -32,13 +32,13 @@ use catalog_agent::protocols::dsp::http::dsp::DspRouter;
 use catalog_agent::protocols::dsp::services::dsp_catalog::MockDspCatalogServiceTrait;
 use catalog_agent::protocols::dsp::services::rpc_catalog::MockRpcCatalogServiceTrait;
 use catalog_agent::protocols::dsp::setup::context::DspContext;
-use common::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
-use common::facades::mates_facade::MockMatesFacadeTrait;
+use common::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
+use common::facades::auth::participants::MockParticipantsFacadeTrait;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 
 use crate::support::builders::{catalog, dataset, id, main_catalog};
 use crate::support::context::TestContext;
@@ -62,9 +62,9 @@ fn router_over(resources: MockResourceRepoTrait, governance: Option<GovernancePo
             visibility: Visibility::Public,
         })
     });
-    let mut mates = MockMatesFacadeTrait::new();
+    let mut mates = MockParticipantsFacadeTrait::new();
     mates
-        .expect_get_mate_by_id()
+        .expect_get_by_id()
         .returning(|_, id| Err(Errors::missing_resource(id, "not a mate")));
     let mut repo = MockGovernanceRepoTrait::new();
     let all = governance.clone().into_iter().collect::<Vec<_>>();

@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::AgentModuleTrait;
 
 use crate::profiles::dsp::DspProfileAdapter;
 use crate::profiles::{ProfileAdapterTrait, ProfileModuleTrait};
@@ -37,7 +37,7 @@ impl Default for DspProfileModule {
     }
 }
 
-impl ServiceModuleTrait for DspProfileModule {
+impl AgentModuleTrait for DspProfileModule {
     fn name(&self) -> &'static str {
         "catalog-profile-dsp"
     }

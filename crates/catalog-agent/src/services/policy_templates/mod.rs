@@ -25,7 +25,7 @@ use crate::entities::policy_composition::{TemplateLibrary, TemplatePreviewDto};
 use crate::entities::policy_templates::{NewPolicyTemplateDto, PolicyTemplateDto};
 use crate::services::policy_templates::views::{PolicyPreviewView, TemplateUsagesView};
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::{Page, Paginated, Sort};
 
 /// Management of policy templates and their versions.

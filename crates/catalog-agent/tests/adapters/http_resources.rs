@@ -30,7 +30,7 @@ use common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
 use common::test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
 use ymir_data::paginated_spec::Paginated;
 
 use crate::support::builders::{dataset, id};

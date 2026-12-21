@@ -23,7 +23,7 @@ use common::rdf::{RdfGraph, RdfSyntax};
 use serde_json::{json, Value};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::OwnerScope;
 
 use crate::cache::ProjectionKey;
@@ -94,7 +94,12 @@ impl ProjectionService {
         adapter: &dyn ProfileAdapterTrait,
         syntax: RdfSyntax,
     ) -> Option<Projection> {
-        let count = |key: &str| cached.get(key).and_then(Value::as_u64).map(|n| n as usize);
+        let count = |key: &str| {
+            cached
+                .get(key)
+                .and_then(Value::as_u64)
+                .and_then(|n| usize::try_from(n).ok())
+        };
         let truncation = Truncation {
             total: count("total")?,
             shown: count("shown")?,

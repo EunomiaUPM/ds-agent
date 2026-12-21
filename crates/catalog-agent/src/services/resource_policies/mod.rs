@@ -22,7 +22,7 @@ pub mod views;
 
 use urn::Urn;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::{Page, Paginated};
 
 use crate::services::resource_policies::views::{DependentView, ResourcePoliciesView};

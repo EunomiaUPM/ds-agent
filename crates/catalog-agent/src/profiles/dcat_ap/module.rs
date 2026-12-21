@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::AgentModuleTrait;
 
 use crate::profiles::dcat_ap::DcatAp;
 use crate::profiles::shared::dcat::DcatAdapter;
@@ -38,7 +38,7 @@ impl Default for DcatApProfileModule {
     }
 }
 
-impl ServiceModuleTrait for DcatApProfileModule {
+impl AgentModuleTrait for DcatApProfileModule {
     fn name(&self) -> &'static str {
         "catalog-profile-dcat-ap"
     }

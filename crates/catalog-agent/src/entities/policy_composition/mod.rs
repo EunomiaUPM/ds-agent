@@ -274,7 +274,7 @@ pub struct NewPolicyCompositionDto {
     pub description: Option<String>,
     /// Who else sees it; private by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub visibility: Option<ymir_core::types::participants::Visibility>,
+    pub visibility: Option<ymir_core::types::access::Visibility>,
     pub parts: Vec<Value>,
 }
 

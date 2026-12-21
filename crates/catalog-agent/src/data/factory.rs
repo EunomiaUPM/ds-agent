@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::db::Executor;
+use ymir_data::repo::sea_orm::Executor;
 
 use crate::data::repo::auth_outbox::AuthOutboxRepoTrait;
 use crate::data::repo::clauses::ClauseRepoTrait;

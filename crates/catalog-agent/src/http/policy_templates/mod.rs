@@ -32,12 +32,12 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use common::routes::catalog as routes;
+use common::routes::catalog;
 use serde::Deserialize;
 use std::sync::Arc;
-use ymir_data::batch_requests::BatchRequestsAsString;
 use ymir_data::query::QuerySpec;
-use ymir_http::extract::extract_payload;
+use ymir_data::BatchRequests;
+use ymir_http::extract::Extract;
 
 #[derive(Clone)]
 pub struct PolicyTemplateEntityRouter {
@@ -59,36 +59,36 @@ impl PolicyTemplateEntityRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::entity::ROOT,
+                catalog::entity::ROOT,
                 get(Self::handle_get_all_policy_templates),
             )
             .route(
-                routes::entity::ROOT,
+                catalog::entity::ROOT,
                 post(Self::handle_create_policy_template),
             )
             .route(
-                routes::entity::BATCH,
+                catalog::entity::BATCH,
                 post(Self::handle_get_batch_policy_templates),
             )
             .route(
-                routes::entity::BY_ID,
+                catalog::entity::BY_ID,
                 get(Self::handle_get_policy_template_by_id),
             )
             .route(
-                routes::policy_templates::BY_ID_AND_VERSION,
+                catalog::policy_templates::BY_ID_AND_VERSION,
                 get(Self::handle_get_policy_template_by_id_and_version),
             )
             .route(
-                routes::policy_templates::BY_ID_AND_VERSION,
+                catalog::policy_templates::BY_ID_AND_VERSION,
                 delete(Self::handle_delete_policy_template_by_id_and_version),
             )
-            .route(routes::policy_templates::USAGES, get(Self::handle_usages))
+            .route(catalog::policy_templates::USAGES, get(Self::handle_usages))
             .route(
-                routes::policy_templates::PREVIEW,
+                catalog::policy_templates::PREVIEW,
                 post(Self::handle_preview),
             )
             .route(
-                routes::policy_templates::INSTANTIATE_ODRL_OFFER,
+                catalog::policy_templates::INSTANTIATE_ODRL_OFFER,
                 post(Self::handle_instantiate_offer),
             )
             .with_state(self)
@@ -96,7 +96,7 @@ impl PolicyTemplateEntityRouter {
 
     async fn handle_get_all_policy_templates(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir_core::types::oauth::UserInfo,
+        user: ymir_core::types::access::UserInfo,
         Query(query): Query<PolicyTemplateQuery>,
     ) -> impl IntoResponse {
         match state
@@ -111,10 +111,10 @@ impl PolicyTemplateEntityRouter {
     }
     async fn handle_get_batch_policy_templates(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir_core::types::oauth::UserInfo,
-        input: Result<Json<BatchRequestsAsString>, JsonRejection>,
+        user: ymir_core::types::access::UserInfo,
+        input: Result<Json<BatchRequests<String>>, JsonRejection>,
     ) -> impl IntoResponse {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(v) => v,
             Err(e) => return e.into_response(),
         };
@@ -130,7 +130,7 @@ impl PolicyTemplateEntityRouter {
     }
     async fn handle_get_policy_template_by_id(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir_core::types::oauth::UserInfo,
+        user: ymir_core::types::access::UserInfo,
         Path(id): Path<String>,
     ) -> impl IntoResponse {
         match state
@@ -145,7 +145,7 @@ impl PolicyTemplateEntityRouter {
     }
     async fn handle_get_policy_template_by_id_and_version(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir_core::types::oauth::UserInfo,
+        user: ymir_core::types::access::UserInfo,
         Path((id, version)): Path<(String, String)>,
     ) -> impl IntoResponse {
         match state
@@ -160,7 +160,7 @@ impl PolicyTemplateEntityRouter {
     }
     async fn handle_create_policy_template(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir_core::types::oauth::UserInfo,
+        user: ymir_core::types::access::UserInfo,
         Query(params): Query<SilentParams>,
         input: Result<Json<NewPolicyTemplateDto>, JsonRejection>,
     ) -> impl IntoResponse {
@@ -195,7 +195,7 @@ impl PolicyTemplateEntityRouter {
     }
     async fn handle_delete_policy_template_by_id_and_version(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir_core::types::oauth::UserInfo,
+        user: ymir_core::types::access::UserInfo,
         Path((id, version)): Path<(String, String)>,
     ) -> impl IntoResponse {
         match state
@@ -211,10 +211,10 @@ impl PolicyTemplateEntityRouter {
 
     async fn handle_instantiate_offer(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir_core::types::oauth::UserInfo,
+        user: ymir_core::types::access::UserInfo,
         input: Result<Json<NewPolicyInstantiationDto>, JsonRejection>,
     ) -> impl IntoResponse {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(v) => v,
             Err(e) => return e.into_response(),
         };
@@ -228,7 +228,7 @@ impl PolicyTemplateEntityRouter {
 
     async fn handle_usages(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir_core::types::oauth::UserInfo,
+        user: ymir_core::types::access::UserInfo,
         Path((id, version)): Path<(String, String)>,
     ) -> impl IntoResponse {
         match state.ctx.templates().usages(&user, &id, &version).await {
@@ -239,10 +239,10 @@ impl PolicyTemplateEntityRouter {
 
     async fn handle_preview(
         State(state): State<PolicyTemplateEntityRouter>,
-        user: ymir_core::types::oauth::UserInfo,
+        user: ymir_core::types::access::UserInfo,
         input: Result<Json<TemplatePreviewDto>, JsonRejection>,
     ) -> impl IntoResponse {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(v) => v,
             Err(e) => return e.into_response(),
         };

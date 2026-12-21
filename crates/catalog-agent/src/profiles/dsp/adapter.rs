@@ -28,7 +28,7 @@ use ymir_core::errors::Outcome;
 
 use crate::entities::graph::{ResourceGraph, Term};
 use crate::entities::jsonld::{Compactor, TermTable};
-use crate::entities::odrl_offer::OdrlOffer as StoredOffer;
+use crate::entities::odrl_offer;
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::ResourceKind;
 use crate::entities::resource_set::ResourceSet;
@@ -199,7 +199,7 @@ impl DspProfileAdapter {
     }
 
     /// A stored offer as an ODRL `Offer`, without the empty rule lists DSP schemas reject.
-    fn offer(stored: &StoredOffer) -> Option<Value> {
+    fn offer(stored: &odrl_offer::OdrlOffer) -> Option<Value> {
         let info: OdrlPolicyInfo = serde_json::from_value(stored.odrl_offer.clone()).ok()?;
         let offer = OdrlOffer {
             id: stored.id.clone(),

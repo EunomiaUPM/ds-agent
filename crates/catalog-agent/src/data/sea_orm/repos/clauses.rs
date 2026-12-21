@@ -17,14 +17,14 @@
 
 //! Catalog clauses in Postgres.
 
-use common::db::Executor;
 use sea_orm::sea_query::{Expr, OnConflict};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::repo::sea_orm::Executor;
 
 use crate::data::repo::clauses::{ClauseRepoErrors, ClauseRepoTrait};
-use crate::data::sea_orm::orm::clauses as orm;
+use crate::data::sea_orm::orm::clauses;
 use crate::entities::clauses::{CatalogClauses, ClauseRules};
 
 pub struct SeaOrmClauseRepo {
@@ -41,32 +41,32 @@ impl SeaOrmClauseRepo {
 impl ClauseRepoTrait for SeaOrmClauseRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn of_catalogs(&self, catalog_ids: &[String]) -> Outcome<Vec<CatalogClauses>> {
-        orm::Entity::find()
-            .filter(orm::Column::CatalogId.is_in(catalog_ids.iter().cloned()))
+        clauses::Entity::find()
+            .filter(clauses::Column::CatalogId.is_in(catalog_ids.iter().cloned()))
             .all(&self.db)
             .await
             .map_err(|e| ClauseRepoErrors::Fetching(Box::new(e)).into_errors())?
             .into_iter()
-            .map(orm::Model::into_domain)
+            .map(clauses::Model::into_domain)
             .collect()
     }
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn put(&self, catalog_id: &str, content: &ClauseRules) -> Outcome<CatalogClauses> {
-        let row = orm::ActiveModel {
+        let row = clauses::ActiveModel {
             catalog_id: Set(catalog_id.to_string()),
             content: Set(serde_json::to_value(content)?),
             version: Set(1),
             updated_at: Set(chrono::Utc::now().into()),
         };
-        let upsert = OnConflict::column(orm::Column::CatalogId)
-            .update_columns([orm::Column::Content, orm::Column::UpdatedAt])
+        let upsert = OnConflict::column(clauses::Column::CatalogId)
+            .update_columns([clauses::Column::Content, clauses::Column::UpdatedAt])
             .value(
-                orm::Column::Version,
+                clauses::Column::Version,
                 Expr::cust("catalog_clauses.version + 1"),
             )
             .to_owned();
-        orm::Entity::insert(row)
+        clauses::Entity::insert(row)
             .on_conflict(upsert)
             .exec_with_returning(&self.db)
             .await
@@ -76,7 +76,7 @@ impl ClauseRepoTrait for SeaOrmClauseRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete(&self, catalog_id: &str) -> Outcome<bool> {
-        let deleted = orm::Entity::delete_by_id(catalog_id)
+        let deleted = clauses::Entity::delete_by_id(catalog_id)
             .exec(&self.db)
             .await
             .map_err(|e| ClauseRepoErrors::Saving(Box::new(e)).into_errors())?;

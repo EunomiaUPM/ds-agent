@@ -20,8 +20,8 @@
 pub mod service;
 
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::UserInfo;
+use ymir_core::types::access::Visibility;
 
 use crate::entities::dataset_offering::NewDatasetOfferingCommand;
 use crate::entities::odrl_offer::OdrlOffer;

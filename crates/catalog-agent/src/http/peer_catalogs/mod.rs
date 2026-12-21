@@ -24,10 +24,10 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::catalog as routes;
+use common::routes::catalog;
 use ymir_core::errors::Errors;
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::PathId;
+use ymir_core::types::access::UserInfo;
+use ymir_http::extract::PathId;
 
 use crate::setup::context::AppContext;
 
@@ -43,8 +43,8 @@ impl PeerCatalogRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::peer_catalogs::ROOT, get(Self::handle_get_all))
-            .route(routes::peer_catalogs::BY_PEER, get(Self::handle_get))
+            .route(catalog::peer_catalogs::ROOT, get(Self::handle_get_all))
+            .route(catalog::peer_catalogs::BY_PEER, get(Self::handle_get))
             .with_state(self)
     }
 

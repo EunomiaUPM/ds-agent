@@ -20,16 +20,16 @@
 use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
-use common::facades::mates_facade::MockMatesFacadeTrait;
+use common::facades::auth::participants::MockParticipantsFacadeTrait;
 use common::test_utils::scopes::TestUsers;
-use ymir_core::types::participants::ParticipantType;
-use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::entities::participant;
+use ymir_core::types::ParticipantType;
 
 use crate::support::builders::{data_service, main_catalog};
 use crate::support::context::TestContext;
 
-fn me() -> Mates {
-    Mates {
+fn me() -> participant::Model {
+    participant::Model {
         participant_id: "did:web:provider.example".into(),
         participant_nick: "provider".into(),
         participant_type: ParticipantType::Agent,
@@ -69,8 +69,8 @@ async fn fresh_connector_is_provisioned() {
         inserted.lock().unwrap().push(r.clone());
         Ok(r.clone())
     });
-    let mut mates = MockMatesFacadeTrait::new();
-    mates.expect_get_me_mate().returning(|| Ok(me()));
+    let mut mates = MockParticipantsFacadeTrait::new();
+    mates.expect_myself().returning(|| Ok(me()));
     let ctx = TestContext::new().resource_repo(repo).mates(mates).build();
 
     let main = ctx

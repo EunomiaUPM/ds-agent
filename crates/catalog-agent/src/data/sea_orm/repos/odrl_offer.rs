@@ -17,7 +17,6 @@
 
 //! Offers in Postgres; an offer and the templates it was composed from are written together.
 
-use common::db::Executor;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
     QuerySelect, Select, SqlErr, TransactionTrait,
@@ -25,11 +24,13 @@ use sea_orm::{
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
+use ymir_data::repo::sea_orm::Executor;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::OwnerScope;
 
 use crate::data::repo::odrl_offer::{OdrlOfferRepoErrors, OdrlOfferRepoTrait};
-use crate::data::sea_orm::orm::odrl_offer as orm;
-use crate::data::sea_orm::orm::offer_ref as refs;
+use crate::data::sea_orm::orm::odrl_offer;
+use crate::data::sea_orm::orm::offer_ref;
 use crate::entities::errors::CatalogErrors;
 use crate::entities::filters::OdrlPolicyFilter;
 use crate::entities::odrl_offer::OdrlOffer;
@@ -43,42 +44,45 @@ impl SeaOrmOdrlOfferRepo {
         Self { db }
     }
 
-    fn scoped(scope: &OwnerScope) -> Select<orm::Entity> {
-        orm::Entity::find().filter(scope.condition(
-            orm::Column::UserId,
-            orm::Column::UserRole,
-            orm::Column::Visibility,
+    fn scoped(scope: &OwnerScope) -> Select<odrl_offer::Entity> {
+        odrl_offer::Entity::find().filter(scope.condition(
+            odrl_offer::Column::UserId,
+            odrl_offer::Column::UserRole,
+            odrl_offer::Column::Visibility,
         ))
     }
 
-    fn filtered(scope: &OwnerScope, filter: &OdrlPolicyFilter) -> Select<orm::Entity> {
+    fn filtered(scope: &OwnerScope, filter: &OdrlPolicyFilter) -> Select<odrl_offer::Entity> {
         let mut q = Self::scoped(scope);
         if let Some(user_id) = &filter.user_id {
-            q = q.filter(orm::Column::UserId.eq(user_id.as_str()));
+            q = q.filter(odrl_offer::Column::UserId.eq(user_id.as_str()));
         }
         if let Some(entity) = &filter.entity {
-            q = q.filter(orm::Column::Entity.eq(entity.as_str()));
+            q = q.filter(odrl_offer::Column::Entity.eq(entity.as_str()));
         }
         if let Some(entity_type) = &filter.entity_type {
-            q = q.filter(orm::Column::EntityType.eq(entity_type.as_str()));
+            q = q.filter(odrl_offer::Column::EntityType.eq(entity_type.as_str()));
         }
         if let Some(template) = &filter.source_template_id {
-            q = q.filter(orm::Column::SourceTemplateId.eq(template.as_str()));
+            q = q.filter(odrl_offer::Column::SourceTemplateId.eq(template.as_str()));
         }
         if let Some(version) = &filter.source_template_version {
-            q = q.filter(orm::Column::SourceTemplateVersion.eq(version.as_str()));
+            q = q.filter(odrl_offer::Column::SourceTemplateVersion.eq(version.as_str()));
         }
         if let Some(after) = filter.created_after {
-            q = q.filter(orm::Column::CreatedAt.gte(after));
+            q = q.filter(odrl_offer::Column::CreatedAt.gte(after));
         }
         if let Some(before) = filter.created_before {
-            q = q.filter(orm::Column::CreatedAt.lte(before));
+            q = q.filter(odrl_offer::Column::CreatedAt.lte(before));
         }
         q
     }
 
-    fn decode(models: Vec<orm::Model>) -> Outcome<Vec<OdrlOffer>> {
-        models.into_iter().map(orm::Model::into_domain).collect()
+    fn decode(models: Vec<odrl_offer::Model>) -> Outcome<Vec<OdrlOffer>> {
+        models
+            .into_iter()
+            .map(odrl_offer::Model::into_domain)
+            .collect()
     }
 
     fn fetch_err(e: DbErr) -> Errors {
@@ -99,18 +103,20 @@ impl SeaOrmOdrlOfferRepo {
         offer: &OdrlOffer,
         references: &[(String, String)],
     ) -> Outcome<OdrlOffer> {
-        let stored = orm::Entity::insert(orm::ActiveModel::from_domain(offer))
+        let stored = odrl_offer::Entity::insert(odrl_offer::ActiveModel::from_domain(offer))
             .exec_with_returning(db)
             .await
             .map_err(Self::create_err)?
             .into_domain()?;
         if !references.is_empty() {
-            let rows = references.iter().map(|(id, version)| refs::ActiveModel {
-                offer_id: sea_orm::ActiveValue::Set(stored.id.to_string()),
-                ref_id: sea_orm::ActiveValue::Set(id.clone()),
-                ref_version: sea_orm::ActiveValue::Set(version.clone()),
-            });
-            refs::Entity::insert_many(rows)
+            let rows = references
+                .iter()
+                .map(|(id, version)| offer_ref::ActiveModel {
+                    offer_id: sea_orm::ActiveValue::Set(stored.id.to_string()),
+                    ref_id: sea_orm::ActiveValue::Set(id.clone()),
+                    ref_version: sea_orm::ActiveValue::Set(version.clone()),
+                });
+            offer_ref::Entity::insert_many(rows)
                 .on_conflict_do_nothing()
                 .exec(db)
                 .await
@@ -134,8 +140,8 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
             .apply_cursor_pagination_with_tie_break(
                 page,
                 sort,
-                orm::Column::CreatedAt,
-                orm::Column::Id,
+                odrl_offer::Column::CreatedAt,
+                odrl_offer::Column::Id,
             )
             .all(&self.db)
             .await
@@ -158,7 +164,7 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
         }
         let ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
         let models = Self::scoped(scope)
-            .filter(orm::Column::Id.is_in(ids))
+            .filter(odrl_offer::Column::Id.is_in(ids))
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
@@ -176,8 +182,8 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
         }
         let entities: Vec<String> = entities.iter().map(ToString::to_string).collect();
         let models = Self::scoped(scope)
-            .filter(orm::Column::Entity.is_in(entities))
-            .order_by_asc(orm::Column::CreatedAt)
+            .filter(odrl_offer::Column::Entity.is_in(entities))
+            .order_by_asc(odrl_offer::Column::CreatedAt)
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
@@ -187,11 +193,11 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn get_by_id(&self, scope: &OwnerScope, id: &Urn) -> Outcome<Option<OdrlOffer>> {
         Self::scoped(scope)
-            .filter(orm::Column::Id.eq(id.to_string()))
+            .filter(odrl_offer::Column::Id.eq(id.to_string()))
             .one(&self.db)
             .await
             .map_err(Self::fetch_err)?
-            .map(orm::Model::into_domain)
+            .map(odrl_offer::Model::into_domain)
             .transpose()
     }
 
@@ -219,11 +225,11 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
         id: &str,
         version: &str,
     ) -> Outcome<Vec<Urn>> {
-        let offer_ids: Vec<String> = refs::Entity::find()
+        let offer_ids: Vec<String> = offer_ref::Entity::find()
             .select_only()
-            .column(refs::Column::OfferId)
-            .filter(refs::Column::RefId.eq(id))
-            .filter(refs::Column::RefVersion.eq(version))
+            .column(offer_ref::Column::OfferId)
+            .filter(offer_ref::Column::RefId.eq(id))
+            .filter(offer_ref::Column::RefVersion.eq(version))
             .into_tuple()
             .all(&self.db)
             .await
@@ -232,8 +238,8 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
             return Ok(vec![]);
         }
         let models = Self::scoped(scope)
-            .filter(orm::Column::Id.is_in(offer_ids))
-            .order_by_asc(orm::Column::CreatedAt)
+            .filter(odrl_offer::Column::Id.is_in(offer_ids))
+            .order_by_asc(odrl_offer::Column::CreatedAt)
             .all(&self.db)
             .await
             .map_err(Self::fetch_err)?;
@@ -242,12 +248,12 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete(&self, scope: &OwnerScope, id: &Urn) -> Outcome<OdrlOffer> {
-        orm::Entity::delete_many()
-            .filter(orm::Column::Id.eq(id.to_string()))
+        odrl_offer::Entity::delete_many()
+            .filter(odrl_offer::Column::Id.eq(id.to_string()))
             .filter(scope.condition(
-                orm::Column::UserId,
-                orm::Column::UserRole,
-                orm::Column::Visibility,
+                odrl_offer::Column::UserId,
+                odrl_offer::Column::UserRole,
+                odrl_offer::Column::Visibility,
             ))
             .exec_with_returning(&self.db)
             .await
@@ -260,12 +266,12 @@ impl OdrlOfferRepoTrait for SeaOrmOdrlOfferRepo {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete_by_entity(&self, scope: &OwnerScope, entity: &Urn) -> Outcome<Vec<OdrlOffer>> {
-        let models = orm::Entity::delete_many()
-            .filter(orm::Column::Entity.eq(entity.to_string()))
+        let models = odrl_offer::Entity::delete_many()
+            .filter(odrl_offer::Column::Entity.eq(entity.to_string()))
             .filter(scope.condition(
-                orm::Column::UserId,
-                orm::Column::UserRole,
-                orm::Column::Visibility,
+                odrl_offer::Column::UserId,
+                odrl_offer::Column::UserRole,
+                odrl_offer::Column::Visibility,
             ))
             .exec_with_returning(&self.db)
             .await

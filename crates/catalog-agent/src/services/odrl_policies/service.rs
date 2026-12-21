@@ -25,7 +25,7 @@ use policy_api::entities::codes::PolicyCodes;
 use urn::{Urn, UrnBuilder};
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{ErrorReason, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
 use ymir_oauth::{Owner, OwnerScope};
@@ -78,7 +78,7 @@ impl OdrlPolicyService {
         crate::setup::CatalogEvents::odrl_offer(
             ctx.events.as_ref(),
             offer,
-            events::schemas::dataspace::ResourceAction::Deleted,
+            events::ResourceAction::Deleted,
             None,
         )
         .await;
@@ -102,7 +102,7 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
         let items = repo.get_page(&scope, filter, &page, sort).await?;
         let total = repo.count(&scope, filter).await?;
         Ok(Paginated::from_page(items, &page, Some(total), |o| {
-            Cursor::encode_composite(&o.created_at, o.id.as_ref())
+            Cursor::encode(&o.created_at, o.id.as_ref())
         }))
     }
 
@@ -188,7 +188,7 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
         crate::setup::CatalogEvents::odrl_offer(
             ctx.events.as_ref(),
             &stored,
-            events::schemas::dataspace::ResourceAction::Created,
+            events::ResourceAction::Created,
             Some(events::EventActor::human(user)),
         )
         .await;

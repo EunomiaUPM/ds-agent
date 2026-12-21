@@ -29,15 +29,15 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::catalog as routes;
+use common::routes::catalog;
 use serde::Deserialize;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_core::types::access::UserInfo;
 use ymir_data::query::QuerySpec;
-use ymir_http::extract::extract_payload;
+use ymir_data::BatchRequests;
+use ymir_http::extract::Extract;
 
 use crate::entities::filters::ResourceFilter;
 use crate::entities::resource::CatalogResource;
@@ -70,48 +70,48 @@ impl ResourceRouter {
     pub fn router(self) -> Router {
         let mut router = Router::new()
             .route(
-                routes::entity::ROOT,
+                catalog::entity::ROOT,
                 get(Self::handle_list).post(Self::handle_create),
             )
             .route(
-                routes::entity::BATCH,
+                catalog::entity::BATCH,
                 axum::routing::post(Self::handle_batch),
             )
             .route(
-                routes::entity::BY_ID,
+                catalog::entity::BY_ID,
                 get(Self::handle_get)
                     .put(Self::handle_put)
                     .delete(Self::handle_delete),
             )
-            .route(routes::entity::DOCTOR, get(Self::handle_doctor));
+            .route(catalog::entity::DOCTOR, get(Self::handle_doctor));
         if self.kind.has_main() {
             router = router.route(
-                routes::entity::MAIN,
+                catalog::entity::MAIN,
                 get(Self::handle_get_main).post(Self::handle_create_main),
             );
         }
         if self.kind.can_be_draft() {
             router = router
                 .route(
-                    routes::entity::PUBLISH,
+                    catalog::entity::PUBLISH,
                     axum::routing::post(Self::handle_publish),
                 )
                 .route(
-                    routes::entity::DRAFT,
+                    catalog::entity::DRAFT,
                     axum::routing::post(Self::handle_draft),
                 );
         }
         if self.kind.parent() == Parent::Catalog {
-            router = router.route(routes::entity::BY_CATALOG, get(Self::handle_children));
+            router = router.route(catalog::entity::BY_CATALOG, get(Self::handle_children));
         }
         if self.kind == ResourceKind::Distribution {
             router = router
                 .route(
-                    routes::distributions::BY_DATASET,
+                    catalog::distributions::BY_DATASET,
                     get(Self::handle_children),
                 )
                 .route(
-                    routes::distributions::BY_DATASET_AND_FORMAT,
+                    catalog::distributions::BY_DATASET_AND_FORMAT,
                     get(Self::handle_by_format),
                 );
         }
@@ -123,7 +123,11 @@ impl ResourceRouter {
         user: UserInfo,
         Query(query): Query<ResourceQuery>,
     ) -> Response {
-        let (mut filter, page, sort) = query.into_domain();
+        let QuerySpec {
+            mut filter,
+            page,
+            sort,
+        } = query;
         filter.kind = Some(state.kind);
         match state
             .ctx
@@ -141,7 +145,7 @@ impl ResourceRouter {
         user: UserInfo,
         input: Result<Json<BatchRequests>, JsonRejection>,
     ) -> Response {
-        let input = match extract_payload(input) {
+        let input = match Extract::payload(input) {
             Ok(input) => input,
             Err(e) => return e.into_response(),
         };
@@ -348,7 +352,7 @@ impl ResourceRouter {
         input: Result<Json<Value>, JsonRejection>,
         main: bool,
     ) -> Outcome<CatalogResource> {
-        let body = extract_payload(input)?;
+        let body = Extract::payload(input)?;
         let visibility = AdminHeaders::visibility(headers)?;
         self.ctx
             .resources()
@@ -364,7 +368,7 @@ impl ResourceRouter {
         input: Result<Json<Value>, JsonRejection>,
     ) -> Outcome<CatalogResource> {
         let id = Self::urn(id)?;
-        let body = extract_payload(input)?;
+        let body = Extract::payload(input)?;
         let visibility = AdminHeaders::visibility(headers)?;
         let expected = AdminHeaders::expected_version(headers)?;
         self.ctx

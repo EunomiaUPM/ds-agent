@@ -26,12 +26,10 @@ use axum::http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
 use tracing::{debug, warn};
-use ymir_core::client::ClientTrait;
-use ymir_core::types::http::USER_TOKEN_HEADER;
-use ymir_core::types::http::{Method, StreamBody};
-use ymir_core::utils::stream_client;
+use ymir_client::{stream_client, ClientTrait, Method, StreamBody};
+use ymir_core::types::access::USER_TOKEN_HEADER;
 
-use crate::setup::context::AppContext;
+use crate::setup::AppContext;
 
 /// Relays the bus to the browser; the bus applies the caller's scope, so nothing is filtered here.
 pub struct LiveHandlers;
@@ -48,7 +46,7 @@ impl LiveHandlers {
         headers: HeaderMap,
         ws: WebSocketUpgrade,
     ) -> Response {
-        let (forwarded_query, query_token) = Self::split_query_token(query.as_deref());
+        let forwarded_query = query.filter(|q| !q.is_empty());
         let Some(url) = ctx.proxy.events_stream_url(forwarded_query.as_deref()) else {
             return (StatusCode::SERVICE_UNAVAILABLE, "no event bus configured").into_response();
         };
@@ -56,40 +54,12 @@ impl LiveHandlers {
             .oauth_validator
             .as_ref()
             .map_or(USER_TOKEN_HEADER, |v| v.user_header());
-        let upstream_headers =
-            Self::upstream_headers(&headers, user_header, query_token.as_deref());
+        let upstream_headers = Self::upstream_headers(&headers, user_header);
         ws.on_upgrade(move |socket| Self::relay(socket, url, upstream_headers))
     }
 
-    /// Strips `token` from the incoming query string while keeping topic filters intact.
-    fn split_query_token(raw_query: Option<&str>) -> (Option<String>, Option<String>) {
-        let Some(raw) = raw_query.filter(|q| !q.is_empty()) else {
-            return (None, None);
-        };
-        let mut token = None;
-        let mut serializer = url::form_urlencoded::Serializer::new(String::new());
-        let mut kept_any = false;
-        for (k, v) in url::form_urlencoded::parse(raw.as_bytes()) {
-            if k == "token" {
-                let trimmed = v.trim();
-                if token.is_none() && !trimmed.is_empty() {
-                    token = Some(trimmed.to_string());
-                }
-            } else {
-                serializer.append_pair(&k, &v);
-                kept_any = true;
-            }
-        }
-        let forwarded = kept_any.then(|| serializer.finish());
-        (forwarded, token)
-    }
-
-    /// Forwards the proxy user header, incoming `Authorization`, or a query `token` translated to Bearer.
-    fn upstream_headers(
-        incoming: &HeaderMap,
-        user_header: &str,
-        query_token: Option<&str>,
-    ) -> HeaderMap {
+    /// Forwards the proxy user header and the incoming `Authorization`.
+    fn upstream_headers(incoming: &HeaderMap, user_header: &str) -> HeaderMap {
         let mut headers = HeaderMap::new();
         if let Ok(name) = HeaderName::from_bytes(user_header.as_bytes()) {
             if let Some(v) = incoming.get(&name) {
@@ -98,10 +68,6 @@ impl LiveHandlers {
         }
         if let Some(auth) = incoming.get(header::AUTHORIZATION) {
             headers.insert(header::AUTHORIZATION, auth.clone());
-        } else if let Some(tok) = query_token {
-            if let Ok(val) = HeaderValue::from_str(&format!("Bearer {tok}")) {
-                headers.insert(header::AUTHORIZATION, val);
-            }
         }
         headers.insert(
             header::ACCEPT,

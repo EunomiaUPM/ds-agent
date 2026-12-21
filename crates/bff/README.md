@@ -15,10 +15,10 @@ It runs as its own binary or as a module of the `monolith`. It owns no tables.
 src/
 ├── lib.rs           Re-exports GatewayHttpRouter, HttpProxyDispatcher, BffModule, GatewayBoot
 ├── main.rs          AgentCli::<GatewayBoot>
+├── config/          GatewayConfig (`gateway` section), GatewayUpstreams, GatewaySettings, GatewayAgentConfig
 ├── gateway/
 │   ├── router.rs        GatewayHttpRouter: API routes, proxy routes, SPA fallback, CORS policy
 │   ├── frontend.rs      Embedded SPA and its runtime config
-│   ├── session.rs       Session introspection (`GET /admin/api/me`)
 │   ├── live.rs          WebSocket-to-SSE live event bridge (`GET /admin/api/live`)
 │   └── discovery.rs     DID document and federated catalog of a remote connector (SSRF-guarded)
 ├── proxy/
@@ -39,8 +39,8 @@ under `/admin` serves the SPA, falling back to `index.html` for client-side rout
 | Path under `/admin/api` | Effect |
 |---|---|
 | `GET /fe-config` | `{ "gateway_base": <http host> }`, the SPA's runtime config |
-| `GET /me` | Authenticated caller's `userId`, `username`, `email`, `role` and `root` flag |
-| `GET /live` | WebSocket live event bridge relayed from `/api/v1/events/stream` (forwards proxy user header, `Authorization: Bearer`, or `?token=`; byte-reassembles UTF-8 across SSE chunks up to 1 MiB per frame) |
+| `GET /me` | Authenticated caller's `userId`, `username`, `email`, `role` and `root` flag (`ymir_oauth::SessionRouter`) |
+| `GET /live` | WebSocket live event bridge relayed from `/api/v1/events/stream` (forwards the proxy user header and `Authorization: Bearer`; no `?token=`; byte-reassembles UTF-8 across SSE chunks up to 1 MiB per frame) |
 | `GET /did-json/{url}` | The remote connector's `{url}/api/v1/wallet/did.json`; bearer required and SSRF-guarded |
 | `GET /federated-catalog/{url}` | The remote connector's `{url}/.well-known/federated-catalog`; bearer required and SSRF-guarded |
 | `ANY /dsp/current/{catalogs\|negotiations\|transfers}/{*path}` | The owning agent's DSP endpoints |
@@ -61,8 +61,8 @@ under `/admin` serves the SPA, falling back to `index.html` for client-side rout
 | `well-known` | Own host | `.well-known` |
 | `v1` (or configured `{version}`) | Own host | `{api}` |
 
-An unknown prefix answers 404. Agent hosts come from the `catalog`, `contracts`, `transfer` and
-`ssi_auth` sections of the config.
+An unknown prefix answers 404. Agent addresses come from `gateway.upstreams` (`auth`, `catalog`,
+`contracts`, `transfer`); without it, every agent is the gateway's own address, as in the monolith.
 
 ## Proxy
 
@@ -77,24 +77,25 @@ An unknown prefix answers 404. Agent hosts come from the `catalog`, `contracts`,
 - An unreachable upstream answers 502.
 
 CORS allows standard HTTP methods (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`) and
-headers; `Access-Control-Allow-Origin` is `*` when `gateway.is_production` is `false` (for local
-Vite dev workflows) and restricted to the configured gateway HTTP origin when `is_production` is
-`true`.
+headers; `Access-Control-Allow-Origin` is `*` when `connection.is_prod` is `false` (for local
+Vite dev workflows) and restricted to the gateway's own HTTP origin (`address`) when it is `true`.
 
 ## Setup
 
-`BffModule::compose(config, root)` builds `AppContext`: the config, the dispatcher and the
-process's token validator, which guards the two discovery helpers.
+`BffModule::compose(settings, root)` builds `AppContext`: the `GatewaySettings` (own address,
+`connection.is_prod` and the `gateway` section), the dispatcher and the process's token validator,
+which guards the session, the live updates and the two discovery helpers.
 
-Standalone, `GatewayBoot` owns no migrations. It validates tokens with `OAuthModule::validator`
-against the shared database:
+Standalone, `GatewayBoot` owns no migrations. It validates tokens with the root context's validator
+against the shared database, and its remote facades read the service token from the vault:
 
 ```
 cargo run -p bff -- start -e <config.yaml>
 ```
 
-Its config section is `gateway`: `common`, `is_production`, `transfer`, `contracts`, `catalog`,
-`is_catalog_datahub` and `ssi_auth`.
+It reads the same flat file as the monolith (`GatewayAgentConfig`: `address`, `connection`, `db`,
+`vault`, `oauth`, `host_aliases` and `gateway`). The `gateway` section has `upstreams` (optional) and
+`discovery_allow_private_egress`.
 
 The embedded app is whatever sits in `src/static/admin/dist` at build time. After changing
 `gui/admin`, build it and copy its `dist` there.
@@ -107,7 +108,7 @@ cargo test -p bff
 
 `tests/adapters` runs 24 integration tests across the HTTP/WebSocket plane on local sockets:
 authentication middleware, `/me` session profiles, development vs production CORS policies, the
-`/live` WebSocket-to-SSE bridge (Bearer forwarding, `?token=` translation, multi-byte UTF-8 chunk
+`/live` WebSocket-to-SSE bridge (Bearer forwarding, query tokens refused, multi-byte UTF-8 chunk
 reassembly, keep-alive filtering and the 1 MiB frame cap), anti-SSRF discovery guards, SPA fallback,
 all 25+ proxy prefixes with custom `api_version`, correlation/hop-by-hop headers, and 404/502 paths.
 No database is needed.

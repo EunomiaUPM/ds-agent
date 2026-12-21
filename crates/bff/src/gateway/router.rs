@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::access::Access;
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -24,17 +23,16 @@ use axum::http::{HeaderValue, Method};
 use axum::response::Response;
 use axum::routing::{any, get};
 use axum::Router;
-use common::config::services::traits::GatewayConfigTrait;
-use tower_http::cors::{AllowOrigin, Any, CorsLayer};
-use ymir_config::traits::{CommonConfigTrait, HostsConfigTrait};
-use ymir_config::types::HostType;
-
-use crate::gateway::discovery::DiscoveryHandlers;
-use crate::gateway::frontend::FrontendHandlers;
-use crate::gateway::live::LiveHandlers;
-use crate::gateway::session::SessionHandlers;
-use crate::setup::context::AppContext;
+use common::access::Access;
 use common::routes::bff as routes;
+use tower_http::cors::{AllowOrigin, Any, CorsLayer};
+use ymir_core::config::address::{HostSetConfigTrait, Transport};
+use ymir_oauth::SessionRouter;
+
+use super::discovery::DiscoveryHandlers;
+use super::frontend::FrontendHandlers;
+use super::live::LiveHandlers;
+use crate::setup::AppContext;
 
 /// Gateway routes. Proxied calls are authenticated by the agents they reach.
 #[derive(Clone)]
@@ -87,8 +85,8 @@ impl GatewayHttpRouter {
             .allow_methods(methods)
             .allow_headers(Any)
             .expose_headers(Any);
-        if self.ctx.config.is_production() {
-            let host = self.ctx.config.common().get_host(HostType::Http);
+        if self.ctx.settings.is_prod() {
+            let host = self.ctx.settings.address().hosts.url(Transport::Http);
             let origin_str = url::Url::parse(&host)
                 .ok()
                 .map(|u| u.origin().ascii_serialization())
@@ -121,7 +119,7 @@ impl GatewayHttpRouter {
             return Router::new();
         };
         Router::new()
-            .route(routes::ME, get(SessionHandlers::me))
+            .merge(SessionRouter::router().with_state(()))
             .route(routes::LIVE, get(LiveHandlers::live))
             .route(routes::DID_JSON, get(DiscoveryHandlers::did_json))
             .route(

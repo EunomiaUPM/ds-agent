@@ -26,11 +26,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::Json;
 use rust_embed::Embed;
 use serde_json::json;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::traits::HostsConfigTrait;
-use ymir_config::types::HostType;
+use ymir_core::config::address::{HostSetConfigTrait, Transport};
 
-use crate::setup::context::AppContext;
+use crate::setup::AppContext;
 
 #[derive(Embed)]
 #[folder = "src/static/admin/dist"]
@@ -70,7 +68,7 @@ impl FrontendHandlers {
     }
 
     pub async fn fe_config(State(ctx): State<Arc<AppContext>>) -> impl IntoResponse {
-        let gateway_base = ctx.config.common().get_host(HostType::Http);
+        let gateway_base = ctx.settings.address().hosts.url(Transport::Http);
         Json(json!({ "gateway_base": gateway_base }))
     }
 }

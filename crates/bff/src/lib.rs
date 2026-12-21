@@ -24,6 +24,7 @@
 //!
 //! Modules: [`gateway`] (app, discovery and router), [`proxy`], [`setup`].
 
+pub mod config;
 pub mod gateway;
 pub mod proxy;
 pub mod setup;

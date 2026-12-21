@@ -22,9 +22,9 @@ use std::sync::Arc;
 use axum::http::{HeaderMap, StatusCode};
 use bff::{AppContext, BffModule};
 use serde_json::Value;
-use ymir_core::client::ClientTrait;
-use ymir_core::utils::http_client;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_client::http_client;
+use ymir_client::ClientTrait;
+use ymir_module_loader::AgentModuleTrait;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::support::fixtures::{gateway_config, gateway_config_with, serve};

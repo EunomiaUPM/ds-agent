@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! `/admin/api/live` WebSocket-to-SSE bridge: Bearer & `?token=` forwarding, multi-byte UTF-8
+//! `/admin/api/live` WebSocket-to-SSE bridge: Bearer forwarding (no `?token=`), multi-byte UTF-8
 //! chunk reassembly, keep-alive comment filtering, and 1 MiB SSE frame cap enforcement.
 
 use std::convert::Infallible;
@@ -34,12 +34,23 @@ use futures_util::StreamExt;
 use tokio::net::TcpStream;
 use tokio_tungstenite::client_async;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::handshake::client::Request;
 use tokio_tungstenite::tungstenite::protocol::Message as WsMessage;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::AgentModuleTrait;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::support::fixtures::{gateway_config, serve};
 use crate::support::mocks::StubTokenValidator;
+
+/// A handshake to `url` with `Authorization: Bearer <token>`.
+fn bearer_request(url: String, token: &str) -> Request {
+    let mut req = url.into_client_request().unwrap();
+    req.headers_mut().insert(
+        header::AUTHORIZATION,
+        format!("Bearer {token}").parse().unwrap(),
+    );
+    req
+}
 
 async fn spawn_bff(upstream: Router) -> u16 {
     let upstream_port = serve(upstream).await;
@@ -115,10 +126,10 @@ async fn live_ws_forwards_bearer_header_to_upstream_sse_and_ignores_keepalive_co
     );
 }
 
-/// Translates browser `?token=pat_...` into upstream `Authorization: Bearer` while stripping `token`
-/// from the upstream query string and keeping topic filter parameters intact.
+/// Forwards the caller's `Authorization: Bearer` upstream and keeps the topic filter in the
+/// upstream query string.
 #[tokio::test]
-async fn live_ws_translates_query_token_to_upstream_bearer_and_preserves_topic_filter() {
+async fn live_ws_forwards_bearer_and_preserves_topic_filter() {
     let captured = Arc::new(Mutex::new((None::<String>, None::<String>)));
     let cap_cl = captured.clone();
 
@@ -144,11 +155,11 @@ async fn live_ws_translates_query_token_to_upstream_bearer_and_preserves_topic_f
     );
 
     let bff_port = spawn_bff(upstream).await;
-    let url = format!(
-        "ws://127.0.0.1:{bff_port}/admin/api/live?token=pat_browser123&topic=transfer_process%3A*"
-    );
+    let url = format!("ws://127.0.0.1:{bff_port}/admin/api/live?topic=transfer_process%3A*");
     let tcp = TcpStream::connect(("127.0.0.1", bff_port)).await.unwrap();
-    let (mut ws, _) = client_async(url, tcp).await.unwrap();
+    let (mut ws, _) = client_async(bearer_request(url, "pat_browser123"), tcp)
+        .await
+        .unwrap();
 
     let msg = tokio::time::timeout(Duration::from_secs(2), ws.next())
         .await
@@ -160,10 +171,6 @@ async fn live_ws_translates_query_token_to_upstream_bearer_and_preserves_topic_f
     let (auth, upstream_query) = captured.lock().unwrap().clone();
     assert_eq!(auth.as_deref(), Some("Bearer pat_browser123"));
     let q = upstream_query.expect("topic query forwarded");
-    assert!(
-        !q.contains("pat_browser123") && !q.contains("token="),
-        "token must be stripped from upstream query: {q}"
-    );
     assert!(q.contains("topic="), "topic filter must be preserved: {q}");
 }
 
@@ -194,9 +201,11 @@ async fn live_ws_reassembles_multibyte_utf8_and_crlf_split_across_tcp_chunks() {
     );
 
     let bff_port = spawn_bff(upstream).await;
-    let url = format!("ws://127.0.0.1:{bff_port}/admin/api/live?token=pat_utf8");
+    let url = format!("ws://127.0.0.1:{bff_port}/admin/api/live");
     let tcp = TcpStream::connect(("127.0.0.1", bff_port)).await.unwrap();
-    let (mut ws, _) = client_async(url, tcp).await.unwrap();
+    let (mut ws, _) = client_async(bearer_request(url, "pat_utf8"), tcp)
+        .await
+        .unwrap();
 
     let first = tokio::time::timeout(Duration::from_secs(2), ws.next())
         .await
@@ -235,9 +244,11 @@ async fn live_ws_closes_cleanly_when_single_sse_frame_exceeds_1_mib_cap() {
     );
 
     let bff_port = spawn_bff(upstream).await;
-    let url = format!("ws://127.0.0.1:{bff_port}/admin/api/live?token=pat_cap");
+    let url = format!("ws://127.0.0.1:{bff_port}/admin/api/live");
     let tcp = TcpStream::connect(("127.0.0.1", bff_port)).await.unwrap();
-    let (mut ws, _) = client_async(url, tcp).await.unwrap();
+    let (mut ws, _) = client_async(bearer_request(url, "pat_cap"), tcp)
+        .await
+        .unwrap();
 
     let frame = tokio::time::timeout(Duration::from_secs(3), ws.next())
         .await
@@ -257,7 +268,7 @@ async fn live_ws_closes_when_upstream_returns_unauthorized_and_rejects_unauth_up
     );
     let bff_port = spawn_bff(upstream).await;
 
-    // 1. No token on WS handshake -> HTTP 401 before upgrade.
+    // 1. No token on WS handshake, or only in the query -> HTTP 401 before upgrade.
     let unauth_url = format!("ws://127.0.0.1:{bff_port}/admin/api/live");
     let tcp = TcpStream::connect(("127.0.0.1", bff_port)).await.unwrap();
     let err = client_async(unauth_url, tcp).await.unwrap_err();
@@ -265,11 +276,20 @@ async fn live_ws_closes_when_upstream_returns_unauthorized_and_rejects_unauth_up
         err.to_string().contains("401"),
         "expected 401 on unauthenticated WS upgrade, got {err}"
     );
+    let query_url = format!("ws://127.0.0.1:{bff_port}/admin/api/live?token=pat_ok");
+    let tcp = TcpStream::connect(("127.0.0.1", bff_port)).await.unwrap();
+    let err = client_async(query_url, tcp).await.unwrap_err();
+    assert!(
+        err.to_string().contains("401"),
+        "a query token is not accepted, got {err}"
+    );
 
     // 2. Valid token at BFF, but upstream SSE returns 403 -> WS closes cleanly.
-    let auth_url = format!("ws://127.0.0.1:{bff_port}/admin/api/live?token=pat_ok");
+    let auth_url = format!("ws://127.0.0.1:{bff_port}/admin/api/live");
     let tcp2 = TcpStream::connect(("127.0.0.1", bff_port)).await.unwrap();
-    let (mut ws, _) = client_async(auth_url, tcp2).await.unwrap();
+    let (mut ws, _) = client_async(bearer_request(auth_url, "pat_ok"), tcp2)
+        .await
+        .unwrap();
     let closed = tokio::time::timeout(Duration::from_secs(2), ws.next())
         .await
         .unwrap();

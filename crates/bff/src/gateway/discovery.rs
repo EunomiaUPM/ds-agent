@@ -24,10 +24,11 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::Value;
+use ymir_client::SsrfSafeClient;
 use ymir_core::errors::Errors;
-use ymir_http::ssrf::SsrfSafeClient;
+use ymir_wallet_client::http::WalletRoutes;
 
-use crate::setup::context::AppContext;
+use crate::setup::AppContext;
 
 pub struct DiscoveryHandlers;
 
@@ -37,11 +38,7 @@ impl DiscoveryHandlers {
 
     /// The DID document a peer publishes, at the root of its host (public: no session needed).
     pub async fn did_json(State(ctx): State<Arc<AppContext>>, Path(url): Path<String>) -> Response {
-        let target = format!(
-            "{}{}",
-            url.trim_end_matches('/'),
-            ymir_http::routes::wallet::DID_DOC
-        );
+        let target = format!("{}{}", url.trim_end_matches('/'), WalletRoutes::DID_DOC);
         Self::fetch_json(&ctx.discovery_client, &target, "DID document").await
     }
 
@@ -63,14 +60,15 @@ impl DiscoveryHandlers {
             .await
         {
             Ok(json) => Json(json).into_response(),
-            Err(Errors::ForbiddenError { reason, .. }) => (
+            // A blocked target is a domain error of class `Forbidden` (`DnsSafetyError`).
+            Err(e) if e.info().status_code == StatusCode::FORBIDDEN => (
                 StatusCode::FORBIDDEN,
-                format!("Blocked {what} target: {reason}"),
+                format!("Blocked {what} target: {}", e.reason()),
             )
                 .into_response(),
-            Err(Errors::FormatError { reason, .. }) => (
+            Err(e @ Errors::FormatError { .. }) => (
                 StatusCode::BAD_REQUEST,
-                format!("Invalid {what} URL: {reason}"),
+                format!("Invalid {what} URL: {}", e.reason()),
             )
                 .into_response(),
             Err(e) => (

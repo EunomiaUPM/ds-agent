@@ -16,7 +16,7 @@
  */
 
 use bff::{GatewayBoot, SERVICE_BIG_NAME, SERVICE_NAME};
-use ymir_boot::cli::AgentCli;
+use ymir_boot::AgentCli;
 use ymir_core::errors::Outcome;
 
 #[tokio::main]

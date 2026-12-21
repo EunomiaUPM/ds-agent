@@ -24,18 +24,14 @@ use axum::extract::Request;
 use axum::http::header::HeaderName;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use common::config::services::traits::GatewayConfigTrait;
-use common::config::services::GatewayConfig;
-use common::config::types::min_known_config::MinKnownConfig;
-use common::config::types::traits::MinKnownConfigTrait;
 use common::routes::auth;
 use futures_util::TryStreamExt;
 use tracing::error;
 use uuid::Uuid;
-use ymir_config::types::HostType;
-use ymir_core::client::ClientTrait;
-use ymir_core::types::http::StreamBody;
-use ymir_core::utils::stream_client;
+use ymir_client::{stream_client, ClientTrait, StreamBody};
+use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
+
+use crate::config::{GatewaySettings, GatewayUpstreams};
 
 /// Upstream calls other than event streams must answer within this time.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -43,13 +39,15 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Reverse proxy dispatcher with connection pooling and tracing headers.
 #[derive(Clone)]
 pub struct HttpProxyDispatcher {
-    config: GatewayConfig,
+    upstreams: GatewayUpstreams,
 }
 
 impl HttpProxyDispatcher {
-    /// Builds the routing table from the agent addresses in `config`.
-    pub fn new(config: GatewayConfig) -> Self {
-        Self { config }
+    /// Builds the routing table from the agent addresses in `settings`.
+    pub fn new(settings: GatewaySettings) -> Self {
+        Self {
+            upstreams: settings.upstreams().clone(),
+        }
     }
 
     /// Proxy generic microservice requests matching service prefix.
@@ -75,9 +73,9 @@ impl HttpProxyDispatcher {
         req: Request<Body>,
     ) -> Response {
         let base_url = match service_prefix.as_str() {
-            "catalogs" => self.config.catalog().get_host(HostType::Http),
-            "negotiations" => self.config.contracts().get_host(HostType::Http),
-            "transfers" => self.config.transfer().get_host(HostType::Http),
+            "catalogs" => self.upstreams.catalog.hosts.url(Transport::Http),
+            "negotiations" => self.upstreams.contracts.hosts.url(Transport::Http),
+            "transfers" => self.upstreams.transfer.hosts.url(Transport::Http),
             _ => return (StatusCode::NOT_FOUND, "dsp service prefix not found").into_response(),
         };
 
@@ -99,7 +97,7 @@ impl HttpProxyDispatcher {
     ) -> Response {
         // The gateway only runs inside the monolith, where every agent shares one internal
         // address: the auth agent's reaches it directly, not the public name through the proxy.
-        let base_url = self.config.ssi_auth().get_host(HostType::Http);
+        let base_url = self.upstreams.auth.hosts.url(Transport::Http);
         let api_path = format!("rpc/.well-known/{extra}");
         self.execute(&base_url, &api_path, None, req).await
     }
@@ -124,65 +122,62 @@ impl HttpProxyDispatcher {
             "catalogs" | "datasets" | "data-services" | "distributions" | "dataset-series"
             | "agents" | "catalog-records" | "odrl-policies" | "policy-templates" | "datahub"
             | "peer-catalogs" | "dataset-offerings" => Some(Self::upstream_for(
-                self.config.catalog(),
+                &self.upstreams.catalog,
                 &format!("catalog-agent/{prefix}"),
             )),
-            "connector" => Some(Self::upstream_for(self.config.catalog(), "connector")),
+            "connector" => Some(Self::upstream_for(&self.upstreams.catalog, "connector")),
             "negotiations" => Some(Self::upstream_for(
-                self.config.contracts(),
+                &self.upstreams.contracts,
                 "negotiation-agent",
             )),
-            "transfers" => Some(Self::upstream_for(self.config.transfer(), "transfer-agent")),
-            "dataplane" => Some(Self::upstream_for(self.config.transfer(), "dataplane")),
+            "transfers" => Some(Self::upstream_for(
+                &self.upstreams.transfer,
+                "transfer-agent",
+            )),
+            "dataplane" => Some(Self::upstream_for(&self.upstreams.transfer, "dataplane")),
             "mates" => Some(Self::upstream_for(
-                self.config.ssi_auth(),
+                &self.upstreams.auth,
                 auth::mates::PREFIX,
             )),
             "wallet" => Some(Self::upstream_for(
-                self.config.ssi_auth(),
+                &self.upstreams.auth,
                 auth::wallet::PREFIX,
             )),
             "vc-request" => Some(Self::upstream_for(
-                self.config.ssi_auth(),
+                &self.upstreams.auth,
                 auth::vc_request::PREFIX,
             )),
             "peer-connection" | "onboard" => Some(Self::upstream_for(
-                self.config.ssi_auth(),
+                &self.upstreams.auth,
                 auth::peer_connection::PREFIX,
             )),
-            "gate" => Some(Self::upstream_for(
-                self.config.ssi_auth(),
-                auth::gate::PREFIX,
-            )),
-            "gaia" => Some(Self::upstream_for(
-                self.config.ssi_auth(),
-                auth::gaia::PREFIX,
-            )),
-            "keystore" => Some(Self::upstream_for(self.config.ssi_auth(), "keystore")),
+            "gate" => Some(Self::upstream_for(&self.upstreams.auth, auth::gate::PREFIX)),
+            "gaia" => Some(Self::upstream_for(&self.upstreams.auth, auth::gaia::PREFIX)),
+            "keystore" => Some(Self::upstream_for(&self.upstreams.auth, "keystore")),
             // EventsModule always mounts at fixed `/api/v1/events`.
             "events" => Some((
-                self.config.ssi_auth().get_host(HostType::Http),
+                self.upstreams.auth.hosts.url(Transport::Http),
                 "api/v1/events".to_string(),
             )),
             "oauth" | "auth" => Some((
-                self.config.ssi_auth().get_host(HostType::Http),
+                self.upstreams.auth.hosts.url(Transport::Http),
                 "oauth".to_string(),
             )),
             "well-known" => Some((
-                self.config.ssi_auth().get_host(HostType::Http),
+                self.upstreams.auth.hosts.url(Transport::Http),
                 ".well-known".to_string(),
             )),
-            "v1" => Some(Self::upstream_for(self.config.ssi_auth(), "")),
-            ver if ver == self.config.ssi_auth().api_version => {
-                Some(Self::upstream_for(self.config.ssi_auth(), ""))
+            "v1" => Some(Self::upstream_for(&self.upstreams.auth, "")),
+            ver if ver == self.upstreams.auth.version => {
+                Some(Self::upstream_for(&self.upstreams.auth, ""))
             }
             _ => None,
         }
     }
 
     /// Builds `(host, "{api_version}/{suffix}")` using the target service's configured API version.
-    fn upstream_for(target: &MinKnownConfig, suffix: &str) -> (String, String) {
-        let api = target.get_api_version();
+    fn upstream_for(target: &ApiAddress, suffix: &str) -> (String, String) {
+        let api = target.api_path();
         let api = api.trim_matches('/');
         let suffix = suffix.trim_matches('/');
         let path = if suffix.is_empty() {
@@ -190,7 +185,7 @@ impl HttpProxyDispatcher {
         } else {
             format!("{api}/{suffix}")
         };
-        (target.get_host(HostType::Http), path)
+        (target.hosts.url(Transport::Http), path)
     }
 
     async fn execute(

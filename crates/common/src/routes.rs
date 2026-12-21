@@ -470,8 +470,6 @@ pub mod bff {
     /// Forwarded to the agent that serves `service_prefix`.
     pub const SERVICE: &str = "/{service_prefix}";
     pub const SERVICE_PATH: &str = "/{service_prefix}/{*extra}";
-    /// Who the session is.
-    pub const ME: &str = "/me";
     /// The console's live updates: a WebSocket fed by the event bus.
     pub const LIVE: &str = "/live";
     /// A peer's DID document, fetched server side.

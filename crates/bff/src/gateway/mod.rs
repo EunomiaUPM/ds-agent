@@ -21,6 +21,5 @@ mod discovery;
 mod frontend;
 mod live;
 pub mod router;
-mod session;
 
 pub use router::GatewayHttpRouter;

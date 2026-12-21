@@ -19,7 +19,7 @@
 
 use serde_json::{Map, Value};
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::access::{RolePath, UserInfo};
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 /// Accepts `valid-jwt-token` and `pat_*` as root, and `tenant-token` as `/admin/orgA`.

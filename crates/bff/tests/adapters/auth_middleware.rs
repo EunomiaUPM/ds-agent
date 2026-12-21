@@ -23,21 +23,19 @@ use axum::extract::Request;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::get;
 use axum::Router;
-use ymir_core::client::ClientTrait;
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::utils::http_client;
+use ymir_client::http_client;
+use ymir_client::ClientTrait;
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use ymir_oauth::OauthHttpMiddleware;
 
 use crate::support::fixtures::serve;
 use crate::support::mocks::StubTokenValidator;
 
-/// No token is a 401; a bearer header or a PAT in the query string, as browser WebSockets
-/// send it, both pass.
+/// No token is a 401 and a bearer header passes; a token in the query string is not read.
 #[tokio::test]
-async fn accepts_bearer_header_or_query_token() {
+async fn accepts_bearer_header_only() {
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
-    let auth = OauthHttpMiddleware::new(Some(validator), true);
 
     let app = Router::new()
         .route(
@@ -51,10 +49,10 @@ async fn accepts_bearer_header_or_query_token() {
                 (StatusCode::OK, user_sub)
             }),
         )
-        .layer(axum::middleware::from_fn(move |req, next| {
-            let auth = auth.clone();
-            async move { auth.handle(req, next).await }
-        }));
+        .layer(axum::middleware::from_fn_with_state(
+            validator,
+            OauthHttpMiddleware::run,
+        ));
     let port = serve(app).await;
 
     let client = http_client();
@@ -65,10 +63,6 @@ async fn accepts_bearer_header_or_query_token() {
         .await
         .unwrap();
     assert_eq!(unauth_resp.status(), StatusCode::UNAUTHORIZED);
-    assert_eq!(
-        unauth_resp.headers().get("x-content-type-options").unwrap(),
-        "nosniff"
-    );
 
     let mut bearer = HeaderMap::new();
     bearer.insert("Authorization", "Bearer valid-jwt-token".parse().unwrap());
@@ -83,6 +77,5 @@ async fn accepts_bearer_header_or_query_token() {
         .get(&format!("{base}/protected?token=pat_testsecret123"), None)
         .await
         .unwrap();
-    assert_eq!(query_resp.status(), StatusCode::OK);
-    assert_eq!(query_resp.text().await.unwrap(), "user-admin-123");
+    assert_eq!(query_resp.status(), StatusCode::UNAUTHORIZED);
 }

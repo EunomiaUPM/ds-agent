@@ -29,9 +29,9 @@ use bff::proxy::HttpProxyDispatcher;
 use bff::{AppContext, BffModule};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
-use ymir_core::client::ClientTrait;
-use ymir_core::utils::http_client;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_client::http_client;
+use ymir_client::ClientTrait;
+use ymir_module_loader::AgentModuleTrait;
 
 use crate::support::fixtures::{gateway_config, gateway_config_with, serve};
 

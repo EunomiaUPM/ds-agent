@@ -18,18 +18,17 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::config::services::traits::GatewayConfigTrait;
-use common::config::services::GatewayConfig;
-use ymir_http::ssrf::SsrfSafeClient;
-use ymir_module_loader::root_context::RootContext;
+use ymir_client::SsrfSafeClient;
+use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
+use crate::config::GatewaySettings;
 use crate::proxy::HttpProxyDispatcher;
 
 /// Configuration, reverse proxy, discovery client and, when a database is available, the OAuth validator.
 #[derive(Clone)]
 pub struct AppContext {
-    pub config: GatewayConfig,
+    pub settings: GatewaySettings,
     pub oauth_validator: Option<Arc<dyn OauthTokenValidatorTrait>>,
     pub proxy: Arc<HttpProxyDispatcher>,
     pub discovery_client: Arc<SsrfSafeClient>,
@@ -40,24 +39,24 @@ impl AppContext {
 }
 
 impl AppContext {
-    /// Wires the proxy dispatcher and the frontend settings from `config`.
-    pub fn build(config: &GatewayConfig, root: &RootContext) -> Self {
-        Self::new(config.clone(), Some(root.validator.clone()))
+    /// Wires the proxy dispatcher and the frontend settings from `settings`.
+    pub fn build(settings: GatewaySettings, root: &RootContext) -> Self {
+        Self::new(settings, Some(root.validator.clone()))
     }
 
     /// Without a validator the discovery helpers stay unguarded; meant for tests.
     pub fn new(
-        config: GatewayConfig,
+        settings: GatewaySettings,
         oauth_validator: Option<Arc<dyn OauthTokenValidatorTrait>>,
     ) -> Self {
-        let proxy = Arc::new(HttpProxyDispatcher::new(config.clone()));
+        let proxy = Arc::new(HttpProxyDispatcher::new(settings.clone()));
         let discovery_client = Arc::new(SsrfSafeClient::new(
-            config.discovery_allow_private_egress(),
+            settings.discovery_allow_private_egress(),
             false,
             Self::DISCOVERY_TIMEOUT,
         ));
         Self {
-            config,
+            settings,
             oauth_validator,
             proxy,
             discovery_client,

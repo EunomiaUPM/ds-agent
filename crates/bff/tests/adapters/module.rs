@@ -15,15 +15,15 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! BffModule as a ServiceModuleTrait: name, mount point and the routes it serves.
+//! BffModule as a AgentModuleTrait: name, mount point and the routes it serves.
 
 use std::sync::Arc;
 
 use axum::http::StatusCode;
 use bff::{AppContext, BffModule};
-use ymir_core::client::ClientTrait;
-use ymir_core::utils::http_client;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_client::http_client;
+use ymir_client::ClientTrait;
+use ymir_module_loader::AgentModuleTrait;
 
 use crate::support::fixtures::{gateway_config, serve};
 

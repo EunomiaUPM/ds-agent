@@ -15,30 +15,27 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::facades::service_auth::ServiceAuth;
 use std::sync::Arc;
 
-use common::config::services::traits::GatewayConfigTrait;
-use common::config::services::GatewayConfig;
-use common::config::types::traits::MinKnownConfigTrait;
+use async_trait::async_trait;
+use common::facades::auth::participants::ParticipantsRemoteFacade;
 use common::public_refs::{PublicRefsModule, RemotePublicResolver};
 use common::well_known::WellKnownModule;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::types::HostType;
+use ymir_core::config::address::{AddressConfigTrait, HostSetConfigTrait, Transport};
 use ymir_core::errors::Outcome;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_composer::ServiceComposer;
+use ymir_module_loader::{AgentComposer, RootContext};
 
-use crate::setup::composition::BffModule;
+use super::BffModule;
+use crate::config::GatewayAgentConfig;
 
 /// Standalone gateway: owns no migrations, but validates tokens against the shared DB.
 pub struct GatewayBoot;
 
-#[async_trait::async_trait]
+#[async_trait]
 impl BootstrapServiceTrait for GatewayBoot {
-    type Config = GatewayConfig;
+    type Config = GatewayAgentConfig;
 
     fn banner(big_name: &str) -> String {
         common::info_banner::banner(big_name)
@@ -48,28 +45,30 @@ impl BootstrapServiceTrait for GatewayBoot {
         vec![]
     }
 
-    async fn compose(config: &GatewayConfig, root: &RootContext) -> Outcome<ServiceComposer> {
-        // The deployment's services reach each other's guarded routes as the system user.
-        let root = &root.clone().with_service_token(ServiceAuth::secret())?;
+    /// The remote facades read the deployment's service token from the vault at each call.
+    async fn compose(config: &GatewayAgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
+        let settings = config.settings();
+        let upstreams = settings.upstreams();
         // Agreements first, as in the monolith; the gateway holds no URNs of its own.
         let public_refs = PublicRefsModule::new(
-            config.common(),
+            config.address(),
             vec![
                 Arc::new(RemotePublicResolver::new(
-                    config.contracts().get_host(HostType::Http),
+                    upstreams.contracts.hosts.url(Transport::Http),
                 )),
                 Arc::new(RemotePublicResolver::new(
-                    config.catalog().get_host(HostType::Http),
+                    upstreams.catalog.hosts.url(Transport::Http),
                 )),
             ],
         );
-        Ok(ServiceComposer::new()
-            .register(BffModule::compose(config, root))
+        let participants = Arc::new(ParticipantsRemoteFacade::new(
+            config.address().clone(),
+            root.vault.clone(),
+        ));
+        let well_known = WellKnownModule::new(participants, root.validator.clone())?;
+        Ok(AgentComposer::new()
+            .register(BffModule::compose(settings, root))
             .register(public_refs)
-            .register(WellKnownModule::new(
-                config.common(),
-                None,
-                root.validator.clone(),
-            )?))
+            .register(well_known))
     }
 }

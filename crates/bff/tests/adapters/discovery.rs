@@ -23,9 +23,9 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::get;
 use axum::{Json, Router};
 use bff::{AppContext, BffModule};
-use ymir_core::client::ClientTrait;
-use ymir_core::utils::http_client;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_client::http_client;
+use ymir_client::ClientTrait;
+use ymir_module_loader::AgentModuleTrait;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::support::fixtures::{gateway_config, gateway_config_private_egress, serve};

@@ -17,29 +17,33 @@
 
 use std::sync::Arc;
 
-use common::config::services::ContractsConfig;
-use common::config::services::traits::ContractsConfigTrait;
+use async_trait::async_trait;
 use common::extensions::{ExtensionContext, ExtensionsModule};
 use common::public_refs::PublicRefsModule;
 use common::well_known::WellKnownModule;
+use events::StandaloneEventsModule;
 use policy_api::setup::FrozenExtensions;
 use policy_engine::PolicyEngine;
 use policy_engine::remote::grpc::GrpcExtensions;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
-use ymir_config::traits::{ApiConfigTrait, CommonConfigTrait};
+use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_composer::ServiceComposer;
+use ymir_module_loader::config::ConnectionConfigTrait;
+use ymir_module_loader::{AgentComposer, RootContext};
 
-use crate::setup::{NegotiationAgentModule, NegotiationPorts};
+use super::{NegotiationAgentModule, NegotiationPorts};
+use crate::config::NegotiationAgentConfig;
 
 /// Standalone negotiation agent.
 pub struct NegotiationAgentBoot;
 
 impl NegotiationAgentBoot {
     /// Freezes the extension points once, with our engine.
-    async fn extensions(config: &ContractsConfig, root: &RootContext) -> Outcome<FrozenExtensions> {
+    async fn extensions(
+        config: &NegotiationAgentConfig,
+        root: &RootContext,
+    ) -> Outcome<FrozenExtensions> {
         let sections = serde_json::to_value(config)
             .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
         let remote = GrpcExtensions::describe(&config.extensions().grpc).await?;
@@ -51,13 +55,13 @@ impl NegotiationAgentBoot {
             |_| (),
         )?
         .0
-        .with_max_duration(&config.agreement_limits().max_duration)
+        .with_max_duration(&config.agreements().max_duration)
     }
 }
 
-#[async_trait::async_trait]
+#[async_trait]
 impl BootstrapServiceTrait for NegotiationAgentBoot {
-    type Config = ContractsConfig;
+    type Config = NegotiationAgentConfig;
 
     fn banner(big_name: &str) -> String {
         common::info_banner::banner(big_name)
@@ -67,31 +71,36 @@ impl BootstrapServiceTrait for NegotiationAgentBoot {
         NegotiationAgentModule::migrations()
     }
 
-    async fn compose(config: &ContractsConfig, root: &RootContext) -> Outcome<ServiceComposer> {
-        let ports = NegotiationPorts::remote(config, root);
-        let pipeline = events::EventsModule::build_standalone_pipeline(root, None)?;
+    /// Its own events pipeline; the remote facades read the service token from the vault.
+    async fn compose(
+        config: &NegotiationAgentConfig,
+        root: &RootContext,
+    ) -> Outcome<AgentComposer> {
+        let ports = NegotiationPorts::remote(&config.peers(), config.connection().is_prod, root);
+        let events = StandaloneEventsModule::compose(config)?;
         let extensions = Self::extensions(config, root).await?;
-        let agent =
-            NegotiationAgentModule::compose(config, root, pipeline.sink, &ports, &extensions)
-                .await?;
-        let public_refs = PublicRefsModule::new(config.common(), vec![agent.public_resolver()]);
-        Ok(ServiceComposer::new()
+        let agent = NegotiationAgentModule::compose(
+            &config.settings(),
+            config.cache(),
+            root,
+            events.event_sink(),
+            &ports,
+            &extensions,
+        )
+        .await?;
+        let public_refs = PublicRefsModule::new(config.address(), vec![agent.public_resolver()]);
+        let extensions_module = ExtensionsModule::new(
+            extensions.catalogue.clone(),
+            &format!("{}/{}", config.api_path(), crate::SERVICE_NAME),
+            root.validator.clone(),
+        );
+        let well_known =
+            WellKnownModule::new(ports.auth.participants.clone(), root.validator.clone())?;
+        Ok(AgentComposer::new()
             .register(agent)
-            .register(events::StandaloneEventsModule::new(pipeline.workers))
+            .register(events)
             .register(public_refs)
-            .register(ExtensionsModule::new(
-                extensions.catalogue.clone(),
-                &format!(
-                    "{}/{}",
-                    config.common().get_api_version(),
-                    crate::SERVICE_NAME
-                ),
-                root.validator.clone(),
-            ))
-            .register(WellKnownModule::new(
-                config.common(),
-                Some(ports.auth.mates.clone()),
-                root.validator.clone(),
-            )?))
+            .register(extensions_module)
+            .register(well_known))
     }
 }

@@ -34,13 +34,13 @@ use http::header::HOST;
 use http::{HeaderMap, StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::protocols::dsp::entities::context_rpc::NegotiationRpcBody;
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
 use crate::protocols::dsp::http::rpc::adapter::NegotiationRpcAdapter;
 use crate::protocols::dsp::setup::context::DspContext;
-use common::routes::negotiation as routes;
+use common::routes::negotiation;
 
 /// What the TCK posts to `dataspacetck.dsp.connector.negotiation.initiate.url`.
 #[derive(Debug, Deserialize)]
@@ -65,24 +65,33 @@ impl NegotiationRpcRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::rpc::SETUP_REQUEST_INIT,
+                negotiation::rpc::SETUP_REQUEST_INIT,
                 post(Self::handle_request_init),
             )
-            .route(routes::rpc::SETUP_REQUEST, post(Self::handle_request))
-            .route(routes::rpc::SETUP_OFFER_INIT, post(Self::handle_offer_init))
-            .route(routes::rpc::SETUP_OFFER, post(Self::handle_offer))
-            .route(routes::rpc::SETUP_ACCEPTANCE, post(Self::handle_acceptance))
-            .route(routes::rpc::SETUP_AGREEMENT, post(Self::handle_agreement))
+            .route(negotiation::rpc::SETUP_REQUEST, post(Self::handle_request))
             .route(
-                routes::rpc::SETUP_VERIFICATION,
+                negotiation::rpc::SETUP_OFFER_INIT,
+                post(Self::handle_offer_init),
+            )
+            .route(negotiation::rpc::SETUP_OFFER, post(Self::handle_offer))
+            .route(
+                negotiation::rpc::SETUP_ACCEPTANCE,
+                post(Self::handle_acceptance),
+            )
+            .route(
+                negotiation::rpc::SETUP_AGREEMENT,
+                post(Self::handle_agreement),
+            )
+            .route(
+                negotiation::rpc::SETUP_VERIFICATION,
                 post(Self::handle_verification),
             )
             .route(
-                routes::rpc::SETUP_FINALIZATION,
+                negotiation::rpc::SETUP_FINALIZATION,
                 post(Self::handle_finalization),
             )
             .route(
-                routes::rpc::SETUP_TERMINATION,
+                negotiation::rpc::SETUP_TERMINATION,
                 post(Self::handle_termination),
             )
             .with_state(self)
@@ -91,7 +100,10 @@ impl NegotiationRpcRouter {
     /// The TCK's consumer trigger; mounted only in TCK mode, and run as the agent itself.
     pub fn tck_router(self) -> Router {
         Router::new()
-            .route(routes::rpc::TCK_REQUESTS, post(Self::handle_tck_initiate))
+            .route(
+                negotiation::rpc::TCK_REQUESTS,
+                post(Self::handle_tck_initiate),
+            )
             .with_state(self)
     }
 

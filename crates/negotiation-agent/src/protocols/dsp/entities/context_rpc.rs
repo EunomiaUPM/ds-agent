@@ -26,8 +26,8 @@ use policy_api::checkpoint::{Governed, PolicySubjectTrait};
 use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use serde::Serialize;
 use serde_json::{Value, json};
+use ymir_core::entities::participant;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_data::entities::shared::participant::Model as Mates;
 use ymir_oauth::Owner;
 
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
@@ -156,7 +156,7 @@ pub struct NegotiationRpcDomain {
     pub owner: Owner,
     pub peer_id: String,
     /// The peer's participant record, when this connector knows it.
-    pub peer_mate: Option<Mates>,
+    pub peer_mate: Option<participant::Model>,
     /// The peer's DSP base, stored with a new process.
     pub peer_address: String,
     pub target_url: String,

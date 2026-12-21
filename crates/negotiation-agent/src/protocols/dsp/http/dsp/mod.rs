@@ -34,7 +34,7 @@ use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
 use crate::protocols::dsp::entities::negotiation_error::NegotiationErrorDto;
 use crate::protocols::dsp::http::dsp::adapter::NegotiationDspAdapter;
 use crate::protocols::dsp::setup::context::DspContext;
-use common::routes::negotiation as routes;
+use common::routes::negotiation;
 
 #[derive(Clone)]
 pub struct DspRouter {
@@ -50,19 +50,25 @@ impl DspRouter {
     pub fn router(self) -> Router {
         let access = Access::peer(&self.ctx.app.ports.auth);
         Router::new()
-            .route(routes::dsp::PROCESS, get(Self::handle_get_negotiation))
-            .route(routes::dsp::REQUEST, post(Self::handle_request))
-            .route(routes::dsp::PROCESS_REQUEST, post(Self::handle_request))
-            .route(routes::dsp::OFFERS, post(Self::handle_offer))
-            .route(routes::dsp::PROCESS_OFFERS, post(Self::handle_offer))
-            .route(routes::dsp::PROCESS_EVENTS, post(Self::handle_event))
-            .route(routes::dsp::PROCESS_AGREEMENT, post(Self::handle_agreement))
+            .route(negotiation::dsp::PROCESS, get(Self::handle_get_negotiation))
+            .route(negotiation::dsp::REQUEST, post(Self::handle_request))
             .route(
-                routes::dsp::PROCESS_AGREEMENT_VERIFICATION,
+                negotiation::dsp::PROCESS_REQUEST,
+                post(Self::handle_request),
+            )
+            .route(negotiation::dsp::OFFERS, post(Self::handle_offer))
+            .route(negotiation::dsp::PROCESS_OFFERS, post(Self::handle_offer))
+            .route(negotiation::dsp::PROCESS_EVENTS, post(Self::handle_event))
+            .route(
+                negotiation::dsp::PROCESS_AGREEMENT,
+                post(Self::handle_agreement),
+            )
+            .route(
+                negotiation::dsp::PROCESS_AGREEMENT_VERIFICATION,
                 post(Self::handle_verification),
             )
             .route(
-                routes::dsp::PROCESS_TERMINATION,
+                negotiation::dsp::PROCESS_TERMINATION,
                 post(Self::handle_termination),
             )
             .layer(access)

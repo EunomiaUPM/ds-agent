@@ -22,10 +22,10 @@ use crate::data::sea_orm::orm::negotiation_process_identifier;
 use crate::data::sea_orm::orm::negotiation_process_identifier::{
     EditNegotiationIdentifierModel, Model, NewNegotiationIdentifierModel,
 };
-use common::db::Executor;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::repo::sea_orm::Executor;
 
 pub struct NegotiationProcessIdentifierRepoForSql {
     db_connection: Executor,

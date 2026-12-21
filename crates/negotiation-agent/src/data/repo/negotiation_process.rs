@@ -106,12 +106,13 @@ pub enum NegotiationProcessRepoErrors {
 
 impl RepoIntoErrors for NegotiationProcessRepoErrors {
     fn into_errors(self) -> ymir_core::errors::Errors {
+        use crate::errors::NegotiationErrors;
         use ymir_core::errors::{BadFormat, Errors};
         match self {
             Self::NegotiationProcessNotFound => {
                 Errors::missing_resource("negotiation_process", self.to_string())
             }
-            Self::VersionConflict => Errors::conflict(self.to_string()),
+            Self::VersionConflict => Errors::negotiation_changed(),
             Self::InvalidCursor => Errors::format(BadFormat::Received, self.to_string()),
             other => Errors::db(other.to_string()).with_source(other),
         }

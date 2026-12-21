@@ -27,6 +27,7 @@
 //! Modules: [`entities`], [`services`], [`data`], [`protocols`] (DSP), [`http`], [`grpc`],
 //! [`setup`].
 
+pub mod config;
 pub mod data;
 pub mod entities;
 pub mod grpc;
@@ -34,6 +35,12 @@ pub mod http;
 pub mod protocols;
 pub mod services;
 pub mod setup;
+
+mod errors;
+mod negotiation_transition;
+
+pub use errors::{NegotiationConflict, NegotiationErrors};
+pub use negotiation_transition::NegotiationTransitionPayload;
 
 /// Domain name of the negotiation events.
 pub const EVENT_DOMAIN: &str = "negotiations";

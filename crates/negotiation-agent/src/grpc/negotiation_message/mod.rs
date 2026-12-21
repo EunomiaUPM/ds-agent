@@ -31,7 +31,7 @@ use crate::setup::context::AppContext;
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Errors;
 use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
-use ymir_oauth::grpc::GrpcAuth;
+use ymir_oauth::GrpcAuth;
 
 /// gRPC adapter of the message service.
 pub struct NegotiationAgentMessagesGrpc {

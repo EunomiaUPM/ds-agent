@@ -19,16 +19,16 @@
 
 use std::sync::Arc;
 
-use common::db::ScopedContextTrait;
 use common::dsp_common::persistence::{DspPersistenceTrait, INITIAL_STATE};
 use serde_json::json;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 use ymir_oauth::OwnerScope;
 
-use crate::data::sea_orm::orm::negotiation_process::Model as ProcessModel;
-use crate::data::sea_orm::orm::offer::Model as OfferModel;
+use crate::data::sea_orm::orm::negotiation_process;
+use crate::data::sea_orm::orm::offer;
 use crate::entities::negotiation_message::NewNegotiationMessageDto;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
 use crate::entities::offer::NewOfferDto;
@@ -139,7 +139,7 @@ impl NegotiationDspPersistence {
     pub async fn negotiation_offers(
         &self,
         process: &NegotiationProcess,
-    ) -> Outcome<Vec<OfferModel>> {
+    ) -> Outcome<Vec<offer::Model>> {
         self.ctx
             .repos
             .offer_repo()
@@ -148,7 +148,10 @@ impl NegotiationDspPersistence {
     }
 
     /// The offer that opened the process.
-    pub async fn opening_offer(&self, process: &NegotiationProcess) -> Outcome<Option<OfferModel>> {
+    pub async fn opening_offer(
+        &self,
+        process: &NegotiationProcess,
+    ) -> Outcome<Option<offer::Model>> {
         Ok(self.negotiation_offers(process).await?.into_iter().next())
     }
 
@@ -164,7 +167,7 @@ impl NegotiationDspPersistence {
     }
 
     /// The offer most recently made in the process, by either side.
-    pub async fn last_offer(&self, process: &NegotiationProcess) -> Outcome<Option<OfferModel>> {
+    pub async fn last_offer(&self, process: &NegotiationProcess) -> Outcome<Option<offer::Model>> {
         self.ctx
             .repos
             .offer_repo()
@@ -290,7 +293,7 @@ impl NegotiationDspPersistence {
     /// The process of a stored row, with its identifiers.
     async fn with_identifiers(
         &self,
-        model: Option<ProcessModel>,
+        model: Option<negotiation_process::Model>,
     ) -> Outcome<Option<NegotiationProcess>> {
         let Some(model) = model else {
             return Ok(None);

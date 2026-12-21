@@ -24,7 +24,6 @@ use crate::data::sea_orm::orm::negotiation_process::{
 };
 use crate::data::sea_orm::orm::negotiation_process_identifier;
 use crate::entities::filters::NegotiationProcessFilter;
-use common::db::Executor;
 use sea_orm::{
     ActiveValue, ColumnTrait, EntityTrait, JoinType, PaginatorTrait, QueryFilter, QuerySelect,
     RelationTrait, Select,
@@ -33,6 +32,8 @@ use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Cursor, Page, SelectCursorExt, Sort};
 use ymir_data::query::FilterApplier;
+use ymir_data::repo::sea_orm::Executor;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 impl FilterApplier<Select<negotiation_process::Entity>> for NegotiationProcessFilter {

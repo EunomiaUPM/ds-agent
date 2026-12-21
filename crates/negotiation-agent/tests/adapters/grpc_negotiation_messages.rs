@@ -167,14 +167,14 @@ async fn list_propagates_cursor_total_and_parsed_filters() {
             filter.direction.as_deref() == Some("inbound")
                 && filter.process_id.is_none()
                 && page.limit == 3
-                && page.cursor.as_deref() == Some("c")
+                && page.cursor.as_deref() == Some(cursor().as_str())
         })
         .returning(|_, _, _, _| Ok(Paginated::new(vec![view(1)], Some("n".into()), Some(9))));
     let g = grpc(svc);
     let req = ListNegotiationMessagesRequest {
         direction: "inbound".into(),
         limit: 3,
-        cursor: "c".into(),
+        cursor: cursor(),
         ..Default::default()
     };
     let resp = g
@@ -227,4 +227,9 @@ async fn list_with_bad_sort_is_invalid_argument() {
         .unwrap_err();
     assert_eq!(err.code(), Code::InvalidArgument);
     assert!(err.message().starts_with("sort:"), "{}", err.message());
+}
+
+/// A cursor as the service hands them out (ymir refuses malformed ones before the service).
+fn cursor() -> String {
+    ymir_data::paginated_spec::Cursor::encode(&chrono::DateTime::UNIX_EPOCH, "urn:uuid:1")
 }

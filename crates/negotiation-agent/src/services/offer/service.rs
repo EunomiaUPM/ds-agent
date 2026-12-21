@@ -22,10 +22,12 @@ use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_core::types::access::UserInfo;
+use ymir_data::BatchRequests;
+use ymir_data::MAX_BATCH_IDS;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
 use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::offer::OfferRepoTrait;
@@ -36,8 +38,8 @@ use crate::services::offer::OfferServiceTrait;
 use crate::services::offer::views::OfferView;
 use crate::setup::NegotiationEvents;
 use crate::setup::context::{AppContext, CtxRef};
-use common::db::ScopedContextTrait;
 use events::EventActor;
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 /// Offer service over the context's repos, emitting `negotiations:` events.
 pub struct OfferService {
@@ -87,7 +89,7 @@ impl OfferServiceTrait for OfferService {
         let items: Vec<OfferView> = offers.into_iter().map(OfferView::assemble).collect();
 
         Ok(Paginated::from_page(items, &page, total, |o| {
-            Cursor::encode_composite(&o.inner.created_at, &o.inner.id)
+            Cursor::encode(&o.inner.created_at, &o.inner.id)
         }))
     }
 

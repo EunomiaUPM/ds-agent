@@ -17,14 +17,14 @@
 
 //! Negotiation process output views.
 
-use crate::data::sea_orm::orm::negotiation_process::Model as NegotiationProcessModel;
+use crate::data::sea_orm::orm::negotiation_process;
 use crate::entities::negotiation_process::NegotiationCorrelation;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use serde_json::Value as Json;
+use serde_json::Value;
 use std::collections::HashMap;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 
 /// Management view of a negotiation process with its correlation.
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -39,8 +39,8 @@ pub struct NegotiationProcessView {
     pub state: String,
     pub state_attribute: Option<String>,
     pub correlation: NegotiationCorrelation,
-    pub properties: Json,
-    pub error_details: Option<Json>,
+    pub properties: Value,
+    pub error_details: Option<Value>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub version: u64,
@@ -51,7 +51,7 @@ ymir_oauth::impl_owned!(NegotiationProcessView);
 impl NegotiationProcessView {
     /// View of `process` with its stored `identifiers`.
     pub fn assemble(
-        process: NegotiationProcessModel,
+        process: negotiation_process::Model,
         identifiers: HashMap<String, String>,
     ) -> Self {
         let created_at = process.created_at.with_timezone(&Utc);

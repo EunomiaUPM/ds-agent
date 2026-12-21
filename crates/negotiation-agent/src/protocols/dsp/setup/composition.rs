@@ -26,8 +26,8 @@ use ymir_core::errors::Outcome;
 use axum::Router;
 use common::dsp_common::paths;
 use common::tck::TckWorker;
-use ymir_module_loader::service_module::ServiceModuleTrait;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::AgentModuleTrait;
+use ymir_module_loader::BackgroundWorker;
 
 use crate::protocols::dsp::entities::tck::TckMessage;
 use crate::protocols::dsp::http::bff::NegotiationBffRouter;
@@ -53,7 +53,7 @@ impl DspModule {
     }
 }
 
-impl ServiceModuleTrait for DspModule {
+impl AgentModuleTrait for DspModule {
     fn name(&self) -> &'static str {
         "dsp-negotiations"
     }

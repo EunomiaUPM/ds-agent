@@ -25,7 +25,7 @@ use negotiation_agent::data::repo::negotiation_message::{
     MockNegotiationMessageRepoTrait, NegotiationMessageRepoErrors,
 };
 use negotiation_agent::data::repo::offer::MockOfferRepoTrait;
-use negotiation_agent::data::sea_orm::orm::negotiation_message::Model as NegotiationMessageModel;
+use negotiation_agent::data::sea_orm::orm::negotiation_message;
 use negotiation_agent::entities::filters::NegotiationMessageFilter;
 use negotiation_agent::entities::negotiation_message::NewNegotiationMessageDto;
 use negotiation_agent::services::negotiation_message::NegotiationMessageServiceTrait;
@@ -33,8 +33,8 @@ use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
+use ymir_data::BatchRequests;
+use ymir_data::paginated_spec::{Page, Sort};
 use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
@@ -44,12 +44,12 @@ fn test_urn(n: u32) -> Urn {
     .unwrap()
 }
 
-fn make_message_model(id: &Urn, tenant_id: &str) -> NegotiationMessageModel {
-    NegotiationMessageModel {
+fn make_message_model(id: &Urn, tenant_id: &str) -> negotiation_message::Model {
+    negotiation_message::Model {
         id: id.to_string(),
         user_id: tenant_id.to_string(),
-        user_role: ymir_core::types::oauth::RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Private,
+        user_role: ymir_core::types::access::RolePath::root(),
+        visibility: ymir_core::types::access::Visibility::Private,
         negotiation_agent_process_id: "urn:uuid:process-1".to_string(),
         direction: "SENT".to_string(),
         protocol: "DSP_2025_1".to_string(),

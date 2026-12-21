@@ -28,7 +28,7 @@ use axum::routing::post;
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
 use crate::protocols::dsp::http::rpc::NegotiationRpcRouter;
 use crate::protocols::dsp::setup::context::DspContext;
-use common::routes::negotiation as routes;
+use common::routes::negotiation;
 
 #[derive(Clone)]
 pub struct NegotiationBffRouter {
@@ -45,23 +45,23 @@ impl NegotiationBffRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::bff_rpc::SETUP_REQUEST_INIT,
+                negotiation::bff_rpc::SETUP_REQUEST_INIT,
                 post(Self::handle_request_init),
             )
             .route(
-                routes::bff_rpc::SETUP_OFFER_INIT,
+                negotiation::bff_rpc::SETUP_OFFER_INIT,
                 post(Self::handle_offer_init),
             )
             .route(
-                routes::bff_rpc::SETUP_ACCEPTANCE,
+                negotiation::bff_rpc::SETUP_ACCEPTANCE,
                 post(Self::handle_acceptance),
             )
             .route(
-                routes::bff_rpc::SETUP_AGREEMENT,
+                negotiation::bff_rpc::SETUP_AGREEMENT,
                 post(Self::handle_agreement),
             )
             .route(
-                routes::bff_rpc::SETUP_TERMINATION,
+                negotiation::bff_rpc::SETUP_TERMINATION,
                 post(Self::handle_termination),
             )
             .with_state(self)

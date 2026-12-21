@@ -111,15 +111,18 @@ the connector's part of each CN and CN_C test, keyed by the offer seeded for it.
   finalized ODRL agreements and their persisted `CompiledPolicyGroup`s in-process to the transfer
   agent.
 - `NegotiationPorts::local(auth, catalog)` takes the auth module and the catalog module's
-  contract in-process; `NegotiationPorts::remote` calls the auth and catalog agents' APIs
-  (`ssi_auth` and `catalog` in the config). The agent does not depend on the catalog crate.
+  contract in-process; `NegotiationPorts::remote(peers, is_prod, root)` calls the auth and catalog
+  agents' APIs (`negotiation.peers`, or the agent's own address) with the vault's service token.
+  The agent does not depend on the catalog crate.
 - With an event bus, the services publish `negotiations:process:{create,edit,delete}`,
   `negotiations:message:{create,delete}`, `negotiations:offer:{create,delete}` and
   `negotiations:agreement:{create,edit,delete}`.
 
 ## Setup
 
-`NegotiationAgentModule::compose(config, root, bus, ports)` builds `AppContext` and groups two
+`NegotiationAgentModule::compose(settings, cache, root, bus, ports, extensions)` builds `AppContext`
+(`NegotiationSettings`: its address and the agreement limits; `cache` for the hosted agreements)
+and groups two
 modules:
 
 | Module | Mounts |
@@ -128,14 +131,18 @@ modules:
 | `NegotiationAdminModule` | `{api}/negotiation-agent` and the gRPC services |
 
 It has no seeders; in TCK mode `DspModule` runs the TCK scenario worker. Standalone, `NegotiationAgentBoot` composes it with remote ports
-and validates tokens with `OAuthModule::validator`:
+and validates tokens with the root context's validator:
 
 ```
 cargo run -p negotiation_agent -- setup -e <config.yaml>   # vault secrets and migrations
 cargo run -p negotiation_agent -- start -e <config.yaml>   # seeders, then serve
 ```
 
-Its config section is `contracts`: `common`, `ssi_auth`, `catalog` and `is_catalog_datahub`.
+It reads the same flat file as the monolith (`NegotiationAgentConfig`: `address`, `connection`, `db`,
+`vault`, `oauth`, `events`, `host_aliases`, `cache` (none by default), `agreements`, `extensions` and
+`negotiation`, whose only key is the optional `peers` with `auth` and `catalog`). Its events:
+`NegotiationTransitionPayload` (in the crate) and `common::dsp_common::ProtocolMessagePayload`; the
+version conflict is `NegotiationConflict` (409, code 4964).
 
 ## HTTP API
 

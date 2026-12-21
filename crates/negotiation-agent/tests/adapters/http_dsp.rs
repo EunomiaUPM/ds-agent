@@ -27,16 +27,16 @@ use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
 use chrono::Utc;
+use common::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
+use common::facades::auth::participants::MockParticipantsFacadeTrait;
 use common::facades::catalog::{
     Capability, CatalogGovernance, CatalogOffer, MockCatalogFacadeTrait,
 };
-use common::facades::grants_facade::{MockGrantsFacadeTrait, VerifiedPeer};
-use common::facades::mates_facade::MockMatesFacadeTrait;
 use http::StatusCode;
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
 use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
 use negotiation_agent::data::repo::offer::MockOfferRepoTrait;
-use negotiation_agent::data::sea_orm::orm::negotiation_process::Model as ProcessModel;
+use negotiation_agent::data::sea_orm::orm::negotiation_process;
 use negotiation_agent::protocols::dsp::http::dsp::DspRouter;
 use negotiation_agent::protocols::dsp::setup::context::DspContext;
 use negotiation_agent::services::negotiation_message::MockNegotiationMessageServiceTrait;
@@ -48,8 +48,8 @@ use negotiation_agent::services::offer::views::OfferView;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 
 use crate::support::context::TestContext;
 use crate::support::extensions::TestExtensions;
@@ -63,7 +63,7 @@ const CONSUMER_PID: &str = "8e290e24-def3-4e24-8a6c-24a1a5c1e6af";
 /// A stored process and its identifiers.
 #[derive(Clone)]
 struct Row {
-    model: ProcessModel,
+    model: negotiation_process::Model,
     ids: HashMap<String, String>,
 }
 
@@ -77,7 +77,7 @@ struct Store {
 impl Store {
     /// A process we play as `role` in `state` with `peer`, under both pids.
     fn seed(&self, role: &str, state: &str, peer: &str) -> (String, String) {
-        let n = self.processes.lock().unwrap().len() as u32 + 1;
+        let n = u32::try_from(self.processes.lock().unwrap().len()).unwrap() + 1;
         let (consumer, provider) = (format!("urn:uuid:c{n}"), format!("urn:uuid:p{n}"));
         let mut model = process_row(n, role, state);
         model.associated_agent_peer = peer.into();
@@ -151,7 +151,8 @@ impl Store {
         let s = self.clone();
         svc.expect_create().returning(move |_, cmd| {
             let mut all = s.processes.lock().unwrap();
-            let mut model = process_row(all.len() as u32 + 1, &cmd.role, &cmd.state);
+            let mut model =
+                process_row(u32::try_from(all.len()).unwrap() + 1, &cmd.role, &cmd.state);
             model.associated_agent_peer = cmd.associated_agent_peer.clone();
             model.callback_address = cmd.callback_address.clone();
             let row = Row {
@@ -248,9 +249,9 @@ fn router_governed(
                 .returning(|_| Err(Errors::unauthorized("nope")));
         }
     }
-    let mut mates = MockMatesFacadeTrait::new();
+    let mut mates = MockParticipantsFacadeTrait::new();
     mates
-        .expect_get_mate_by_id()
+        .expect_get_by_id()
         .returning(|_, id| Err(Errors::missing_resource(id, "not a mate")));
     let mut messages = MockNegotiationMessageServiceTrait::new();
     messages

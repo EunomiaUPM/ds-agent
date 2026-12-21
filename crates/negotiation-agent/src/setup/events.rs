@@ -17,14 +17,12 @@
 
 //! Canonical event adapters translating negotiation writes into typed `ymir-events` envelopes.
 
-use events::schemas::dataspace::{
-    MessageDirection, NegotiationTransitionPayload, ProtocolMessagePayload,
-};
-use events::{EventActor, EventContext, EventPayload, EventSinkTrait, TypedEventSink};
-use tracing::warn;
+use common::dsp_common::{MessageDirection, ProtocolMessagePayload};
+use events::{EventActor, EventContext, EventSinkTrait, TypedEventSink};
 use urn::Urn;
 use ymir_oauth::{OwnedTrait, Owner};
 
+use crate::NegotiationTransitionPayload;
 use crate::services::negotiation_message::views::NegotiationMessageView;
 use crate::services::negotiation_process::views::NegotiationProcessView;
 use crate::services::offer::views::OfferView;
@@ -64,7 +62,7 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed transition event when an ODRL offer is deleted.
@@ -91,7 +89,7 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed negotiation process lifecycle transition event.
@@ -131,7 +129,7 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed negotiation process deletion event.
@@ -160,7 +158,7 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed protocol message telemetry event for DSP negotiation exchanges.
@@ -196,7 +194,7 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed protocol deletion event when a stored negotiation message is removed.
@@ -221,16 +219,6 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
-    }
-
-    async fn emit_typed<P: EventPayload>(
-        sink: &dyn EventSinkTrait,
-        ctx: &EventContext,
-        payload: &P,
-    ) {
-        if let Err(err) = sink.emit(ctx, payload).await {
-            warn!(topic = %payload.topic(), error = %err, "negotiation event emit failed");
-        }
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 }

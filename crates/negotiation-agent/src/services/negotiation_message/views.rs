@@ -17,12 +17,12 @@
 
 //! Negotiation message output views.
 
-use crate::data::sea_orm::orm::negotiation_message::Model as NegotiationMessageModel;
+use crate::data::sea_orm::orm::negotiation_message;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use serde_json::Value as Json;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use serde_json::Value;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 
 /// Management view of a negotiation message.
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -38,14 +38,14 @@ pub struct NegotiationMessageView {
     pub message_type: String,
     pub state_transition_from: String,
     pub state_transition_to: String,
-    pub payload: Json,
+    pub payload: Value,
     pub occurred_at: DateTime<Utc>,
 }
 
 ymir_oauth::impl_owned!(NegotiationMessageView);
 
 impl NegotiationMessageView {
-    pub fn assemble(msg: NegotiationMessageModel) -> Self {
+    pub fn assemble(msg: negotiation_message::Model) -> Self {
         Self {
             id: msg.id,
             negotiation_process_id: msg.negotiation_agent_process_id,

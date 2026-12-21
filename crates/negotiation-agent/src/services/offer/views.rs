@@ -17,7 +17,7 @@
 
 //! Offer output views.
 
-use crate::data::sea_orm::orm::offer as offer_model;
+use crate::data::sea_orm::orm::offer;
 use serde::{Deserialize, Serialize};
 
 /// Management view of an offer.
@@ -25,12 +25,12 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub struct OfferView {
     #[serde(flatten)]
-    pub inner: offer_model::Model,
+    pub inner: offer::Model,
 }
 
 impl OfferView {
     /// Assemble view from offer model.
-    pub fn assemble(inner: offer_model::Model) -> Self {
+    pub fn assemble(inner: offer::Model) -> Self {
         Self { inner }
     }
 }

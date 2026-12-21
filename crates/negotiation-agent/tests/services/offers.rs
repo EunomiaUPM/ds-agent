@@ -21,7 +21,7 @@ use crate::support::context::TestContext;
 use chrono::Utc;
 use common::test_utils::scopes::TestUsers;
 use negotiation_agent::data::repo::offer::{MockOfferRepoTrait, OfferRepoErrors};
-use negotiation_agent::data::sea_orm::orm::offer::Model as OfferModel;
+use negotiation_agent::data::sea_orm::orm::offer;
 use negotiation_agent::entities::filters::OfferFilter;
 use negotiation_agent::entities::offer::NewOfferDto;
 use negotiation_agent::services::offer::OfferServiceTrait;
@@ -29,8 +29,8 @@ use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
+use ymir_data::BatchRequests;
+use ymir_data::paginated_spec::{Page, Sort};
 use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
@@ -40,12 +40,12 @@ fn test_urn(n: u32) -> Urn {
     .unwrap()
 }
 
-fn make_offer_model(id: &Urn, tenant_id: &str) -> OfferModel {
-    OfferModel {
+fn make_offer_model(id: &Urn, tenant_id: &str) -> offer::Model {
+    offer::Model {
         id: id.to_string(),
         user_id: tenant_id.to_string(),
-        user_role: ymir_core::types::oauth::RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Private,
+        user_role: ymir_core::types::access::RolePath::root(),
+        visibility: ymir_core::types::access::Visibility::Private,
         negotiation_agent_process_id: "urn:uuid:process-1".to_string(),
         negotiation_agent_message_id: "urn:uuid:message-1".to_string(),
         offer_id: "offer-ext-1".to_string(),

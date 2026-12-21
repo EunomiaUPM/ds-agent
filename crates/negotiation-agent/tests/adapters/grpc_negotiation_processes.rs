@@ -50,8 +50,8 @@ fn view(n: u32) -> NegotiationProcessView {
         negotiation_process::Model {
             id: urn(n),
             user_id: TENANT.to_string(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             state: "REQUESTED".into(),
             state_attribute: None,
             associated_agent_peer: "peer".into(),
@@ -256,7 +256,7 @@ async fn list_propagates_cursor_total_and_parsed_filters() {
                 && filter.role.is_none()
                 && filter.user_id.is_none()
                 && page.limit == 5
-                && page.cursor.as_deref() == Some("abc")
+                && page.cursor.as_deref() == Some(cursor().as_str())
                 && sort.as_str() == "updated_at_asc"
         })
         .returning(|_, _, _, _| {
@@ -270,7 +270,7 @@ async fn list_propagates_cursor_total_and_parsed_filters() {
     let req = ListNegotiationProcessesRequest {
         state: "REQUESTED".into(),
         limit: 5,
-        cursor: "abc".into(),
+        cursor: cursor(),
         sort: "updated_at_asc".into(),
         ..Default::default()
     };
@@ -302,4 +302,9 @@ async fn batch_returns_full_set_without_cursor() {
     assert_eq!(resp.items.len(), 2);
     assert_eq!(resp.total, 2);
     assert!(resp.next_cursor.is_empty());
+}
+
+/// A cursor as the service hands them out (ymir refuses malformed ones before the service).
+fn cursor() -> String {
+    ymir_data::paginated_spec::Cursor::encode(&chrono::DateTime::UNIX_EPOCH, "urn:uuid:1")
 }

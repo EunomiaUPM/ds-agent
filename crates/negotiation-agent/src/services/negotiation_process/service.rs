@@ -24,16 +24,18 @@ use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_core::types::access::UserInfo;
+use ymir_data::BatchRequests;
+use ymir_data::MAX_BATCH_IDS;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{MAX_BATCH_IDS, Page, Paginated, QueryFilter, Sort};
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::data::repo::negotiation_process::NegotiationProcessRepoTrait;
 use crate::data::repo::negotiation_process_identifier::NegotiationIdentifierRepoTrait;
 use crate::data::sea_orm::orm::negotiation_process::{
-    EditNegotiationProcessModel, Model as NegotiationProcessModel, NewNegotiationProcessModel,
+    EditNegotiationProcessModel, Model, NewNegotiationProcessModel,
 };
 use crate::data::sea_orm::orm::negotiation_process_identifier::{
     EditNegotiationIdentifierModel, NewNegotiationIdentifierModel,
@@ -44,8 +46,8 @@ use crate::services::negotiation_process::NegotiationProcessServiceTrait;
 use crate::services::negotiation_process::views::NegotiationProcessView;
 use crate::setup::NegotiationEvents;
 use crate::setup::context::{AppContext, CtxRef};
-use common::db::ScopedContextTrait;
 use events::EventActor;
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 /// Process service over the context's repos, emitting `negotiations:` events.
 pub struct NegotiationProcessService {
@@ -77,10 +79,7 @@ impl NegotiationProcessService {
         self.ctx().repos.negotiation_identifier_repo()
     }
 
-    async fn fetch_details(
-        &self,
-        process: NegotiationProcessModel,
-    ) -> Outcome<NegotiationProcessView> {
+    async fn fetch_details(&self, process: Model) -> Outcome<NegotiationProcessView> {
         let process_urn = Urn::from_str(&process.id)
             .map_err(|e| Errors::format(BadFormat::Received, e.to_string()))?;
 
@@ -146,7 +145,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
             .collect();
 
         Ok(Paginated::from_page(items, &page, total, |p| {
-            Cursor::encode_composite(&p.created_at, &p.id)
+            Cursor::encode(&p.created_at, &p.id)
         }))
     }
 
@@ -354,7 +353,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
                         } else {
                             id_repo
                                 .create_identifier(&NewNegotiationIdentifierModel {
-                                    id: Some(ymir_core::utils::get_urn(None)),
+                                    id: Some(ymir_core::utils::urn_or_new(None)),
                                     owner: updated_process.owner(),
                                     negotiation_agent_process_id: process_urn.clone(),
                                     id_key: key.clone(),

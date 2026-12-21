@@ -17,29 +17,32 @@
 
 //! NegotiationProcessService with mocked repositories: tenant isolation and role checks.
 
-use crate::support::context::TestContext;
+use std::str::FromStr;
+use std::sync::Arc;
+
 use agreement_agent::data::repo::agreement::MockAgreementRepoTrait;
 use chrono::Utc;
 use common::test_utils::scopes::TestUsers;
+use negotiation_agent::NegotiationConflict;
 use negotiation_agent::data::repo::negotiation_message::MockNegotiationMessageRepoTrait;
 use negotiation_agent::data::repo::negotiation_process::{
     MockNegotiationProcessRepoTrait, NegotiationProcessRepoErrors,
 };
 use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
 use negotiation_agent::data::repo::offer::MockOfferRepoTrait;
-use negotiation_agent::data::sea_orm::orm::negotiation_process::Model as NegotiationProcessModel;
+use negotiation_agent::data::sea_orm::orm::negotiation_process;
 use negotiation_agent::entities::filters::NegotiationProcessFilter;
 use negotiation_agent::entities::negotiation_process::{
     EditNegotiationProcessDto, NewNegotiationProcessDto,
 };
 use negotiation_agent::services::negotiation_process::NegotiationProcessServiceTrait;
-use std::str::FromStr;
-use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
+use ymir_data::BatchRequests;
+use ymir_data::paginated_spec::{Page, Sort};
 use ymir_oauth::OwnerScope;
+
+use crate::support::context::TestContext;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!(
@@ -48,12 +51,12 @@ fn test_urn(n: u32) -> Urn {
     .unwrap()
 }
 
-fn make_process_model(id: &Urn, tenant_id: &str) -> NegotiationProcessModel {
-    NegotiationProcessModel {
+fn make_process_model(id: &Urn, tenant_id: &str) -> negotiation_process::Model {
+    negotiation_process::Model {
         id: id.to_string(),
         user_id: tenant_id.to_string(),
-        user_role: ymir_core::types::oauth::RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Private,
+        user_role: ymir_core::types::access::RolePath::root(),
+        visibility: ymir_core::types::access::Visibility::Private,
         state: "REQUESTED".to_string(),
         state_attribute: None,
         associated_agent_peer: "urn:peer:1".to_string(),
@@ -303,7 +306,7 @@ async fn edit_maps_version_conflict_to_409() {
         .await
         .expect_err("version conflict must fail");
     assert!(matches!(
-        err,
-        ymir_core::errors::Errors::ConflictError { .. }
+        err.downcast::<NegotiationConflict>(),
+        Some(NegotiationConflict::VersionChanged)
     ));
 }

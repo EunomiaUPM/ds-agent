@@ -18,15 +18,15 @@
 //! Mappers between proto and domain types for the agreement RPCs.
 
 use crate::grpc::api::negotiation_agent::{
-    Agreement as ProtoAgreement, AgreementListResponse, AgreementResponse, CreateAgreementRequest,
+    Agreement, AgreementListResponse, AgreementResponse, CreateAgreementRequest,
     GetBatchAgreementsRequest, ListAgreementsRequest, PutAgreementRequest,
 };
 use agreement_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
 use agreement_agent::entities::filters::AgreementFilter;
 use agreement_agent::services::agreement::views::AgreementView;
-use serde_json::Value as Json;
+use serde_json::Value;
 use tonic::Status;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_data::BatchRequests;
 use ymir_data::paginated_spec::Paginated;
 use ymir_http::grpc::{
     JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoField, ProtoFieldList,
@@ -80,7 +80,7 @@ impl TryFrom<CreateAgreementRequest> for NewAgreementDto {
             agreement_content: req
                 .agreement_content
                 .map(JsonStructExt::into_json)
-                .unwrap_or(Json::Object(Default::default())),
+                .unwrap_or(Value::Object(Default::default())),
             target: req.target.urn("target")?,
         })
     }
@@ -102,7 +102,7 @@ impl TryFrom<PutAgreementRequest> for EditAgreementDto {
     }
 }
 
-impl From<AgreementView> for ProtoAgreement {
+impl From<AgreementView> for Agreement {
     fn from(view: AgreementView) -> Self {
         let inner = view.inner;
         Self {
@@ -148,7 +148,7 @@ impl From<Paginated<AgreementView>> for AgreementListResponse {
 impl From<Vec<AgreementView>> for AgreementListResponse {
     fn from(views: Vec<AgreementView>) -> Self {
         Self {
-            total: views.len() as u64,
+            total: u64::try_from(views.len()).unwrap_or(u64::MAX),
             items: views.into_iter().map(Into::into).collect(),
             next_cursor: String::new(),
         }

@@ -24,8 +24,8 @@ use sea_orm::{
 };
 use serde::{Deserialize, Serialize};
 use urn::{Urn, UrnBuilder};
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 use ymir_oauth::Owner;
 
 /// `negotiation_agent_process` row: state, role, peer and protocol of a negotiation.

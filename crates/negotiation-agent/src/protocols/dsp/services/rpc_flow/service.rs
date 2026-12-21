@@ -21,15 +21,15 @@
 use std::sync::Arc;
 
 use common::access::Caller;
-use common::db::ScopedContextTrait;
-use common::facades::grants_facade::send_with_peer_token;
+use common::facades::auth::grants::GrantsFacadeExt;
 use common::flow::{FlowCx, FlowTrait};
 use common::rdf::RdfMessage;
 use serde_json::{Value, json};
-use ymir_core::client::ClientTrait;
+use ymir_client::ClientTrait;
+use ymir_client::HttpBody;
+use ymir_client::http_client;
 use ymir_core::errors::{Errors, Outcome, PetitionFailure};
-use ymir_core::types::http::HttpBody;
-use ymir_core::utils::http_client;
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 use ymir_gnap::grant_request::access::AccessNeed;
 
 use crate::protocols::dsp::entities::context_rpc::{
@@ -110,15 +110,19 @@ impl FlowTrait for NegotiationRpcFlow {
         let requested = domain.role == NegotiationRole::Consumer;
         let dataset = domain.opening_target.as_deref().filter(|_| requested);
         let need = AccessNeed::of_call(&url, dataset, !requested);
-        let raw = send_with_peer_token(
-            self.ctx.ports.auth.grants.as_ref(),
-            cx.caller.user()?,
-            &domain.peer_id,
-            &need,
-            requested,
-            |headers| Self::post(url.clone(), headers, body.clone()),
-        )
-        .await?;
+        let raw = self
+            .ctx
+            .ports
+            .auth
+            .grants
+            .send_with_peer_token(
+                cx.caller.user()?,
+                &domain.peer_id,
+                &need,
+                requested,
+                |headers| Self::post(url.clone(), headers, body.clone()),
+            )
+            .await?;
         // Only an opening message is answered with a message (DSP 8.3.1); a state change gets a
         // 200 whose body DSP leaves open.
         let read = match (domain.typed.message.opens(), &raw) {

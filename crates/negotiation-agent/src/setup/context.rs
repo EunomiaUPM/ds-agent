@@ -20,20 +20,18 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, Weak};
 
-use common::config::services::ContractsConfig;
-use common::db::{
+use agreement_agent::services::agreement::AgreementServiceTrait;
+use agreement_agent::services::agreement::service::AgreementService;
+use common::flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
+use events::EventSinkTrait;
+use ymir_data::repo::sea_orm::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,
     SeaOrmUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait,
 };
-use common::flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
-use events::EventSinkTrait;
-use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use agreement_agent::services::agreement::AgreementServiceTrait;
-use agreement_agent::services::agreement::service::AgreementService;
-use agreement_agent::setup::context::AppContext as AgreementContext;
-
+use crate::config::NegotiationSettings;
 use crate::data::factory::DataFactory;
 use crate::data::sea_orm::factory::SeaOrmDataFactory;
 use crate::services::negotiation_message::NegotiationMessageServiceTrait;
@@ -64,7 +62,7 @@ impl CtxRef {
 
 /// The negotiation agent's context; every service, router, flow and loader keeps it whole.
 pub struct AppContext {
-    pub config: Arc<ContractsConfig>,
+    pub config: Arc<NegotiationSettings>,
     pub repos: Arc<dyn DataFactory>,
     pub events: Arc<dyn EventSinkTrait>,
     pub ports: NegotiationPorts,
@@ -72,7 +70,7 @@ pub struct AppContext {
     pub units: Arc<dyn UnitOfWorkFactoryTrait>,
     pub idempotency: Arc<dyn IdempotencyStoreTrait>,
     /// The hosted agreement agent's context, scoped with this one.
-    pub agreement: Arc<AgreementContext>,
+    pub agreement: Arc<agreement_agent::setup::context::AppContext>,
     services: OnceLock<NegotiationServices>,
     own_services: AtomicBool,
 }
@@ -110,11 +108,11 @@ impl NegotiationServices {
 impl AppContext {
     /// SeaORM repos on the shared pool, transactional UoW, Postgres idempotency, and own services.
     pub fn build(
-        config: &ContractsConfig,
+        config: &NegotiationSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: NegotiationPorts,
-        agreement: Arc<AgreementContext>,
+        agreement: Arc<agreement_agent::setup::context::AppContext>,
     ) -> Arc<Self> {
         let ctx = Self::with_persistence(
             Arc::new(config.clone()),
@@ -135,12 +133,12 @@ impl AppContext {
 
     /// The context without services (autocommit + in-memory idempotency); `attach` completes it.
     pub fn bare(
-        config: Arc<ContractsConfig>,
+        config: Arc<NegotiationSettings>,
         repos: Arc<dyn DataFactory>,
         events: Arc<dyn EventSinkTrait>,
         ports: NegotiationPorts,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
-        agreement: Arc<AgreementContext>,
+        agreement: Arc<agreement_agent::setup::context::AppContext>,
     ) -> Arc<Self> {
         Self::with_persistence(
             config,
@@ -157,14 +155,14 @@ impl AppContext {
     /// Builds a context with explicit unit-of-work factory and idempotency store.
     #[allow(clippy::too_many_arguments)]
     pub fn with_persistence(
-        config: Arc<ContractsConfig>,
+        config: Arc<NegotiationSettings>,
         repos: Arc<dyn DataFactory>,
         events: Arc<dyn EventSinkTrait>,
         ports: NegotiationPorts,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
         units: Arc<dyn UnitOfWorkFactoryTrait>,
         idempotency: Arc<dyn IdempotencyStoreTrait>,
-        agreement: Arc<AgreementContext>,
+        agreement: Arc<agreement_agent::setup::context::AppContext>,
     ) -> Arc<Self> {
         Arc::new(Self {
             config,

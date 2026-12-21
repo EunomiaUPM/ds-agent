@@ -21,13 +21,13 @@ use crate::entities::filters::NegotiationProcessFilter;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
 use crate::grpc::api::negotiation_agent::{
     CreateNegotiationProcessRequest, GetBatchNegotiationProcessesRequest,
-    ListNegotiationProcessesRequest, NegotiationProcess as ProtoProcess,
-    NegotiationProcessListResponse, NegotiationProcessResponse, PutNegotiationProcessRequest,
+    ListNegotiationProcessesRequest, NegotiationProcess, NegotiationProcessListResponse,
+    NegotiationProcessResponse, PutNegotiationProcessRequest,
 };
 use crate::services::negotiation_process::views::NegotiationProcessView;
 use std::collections::HashMap;
 use tonic::Status;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_data::BatchRequests;
 use ymir_data::paginated_spec::Paginated;
 use ymir_http::grpc::{
     JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoField, ProtoFieldList,
@@ -101,7 +101,7 @@ impl From<PutNegotiationProcessRequest> for EditNegotiationProcessDto {
 }
 
 /// The view carries no sub-entities; the proto's nested messages, offers and agreement stay empty.
-impl From<NegotiationProcessView> for ProtoProcess {
+impl From<NegotiationProcessView> for NegotiationProcess {
     fn from(view: NegotiationProcessView) -> Self {
         Self {
             id: view.id,
@@ -146,7 +146,7 @@ impl From<Paginated<NegotiationProcessView>> for NegotiationProcessListResponse 
 impl From<Vec<NegotiationProcessView>> for NegotiationProcessListResponse {
     fn from(views: Vec<NegotiationProcessView>) -> Self {
         Self {
-            total: views.len() as u64,
+            total: u64::try_from(views.len()).unwrap_or(u64::MAX),
             items: views.into_iter().map(Into::into).collect(),
             next_cursor: String::new(),
         }

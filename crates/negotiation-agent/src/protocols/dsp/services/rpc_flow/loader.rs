@@ -22,17 +22,16 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use common::access::Caller;
-use common::dsp_common::paths;
 use common::dsp_common::DspActor;
+use common::dsp_common::paths;
 use common::rdf::RdfMessage;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use urn::Urn;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::traits::HostsConfigTrait;
-use ymir_config::types::HostType;
+use ymir_core::config::address::HostSetConfigTrait;
+use ymir_core::config::address::Transport;
+use ymir_core::entities::participant;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::Owner;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcTyped};
@@ -205,7 +204,7 @@ impl NegotiationRpcLoader {
     async fn agreement(&self, process: &NegotiationProcess) -> Outcome<Value> {
         let (offer, me) = tokio::join!(
             self.persistence.last_offer(process),
-            self.ctx.ports.auth.mates.get_me_mate(),
+            self.ctx.ports.auth.participants.myself(),
         );
         let offer = offer?.ok_or_else(|| {
             Errors::missing_resource(process.model.id.clone(), "no offer to agree on")
@@ -285,17 +284,17 @@ impl NegotiationRpcLoader {
 
     /// This agent's DSP base, the default callback the peer answers to.
     fn own_dsp_base(&self) -> String {
-        let host = self.ctx.config.common().get_host(HostType::Http);
+        let host = self.ctx.config.address().hosts.url(Transport::Http);
         format!("{host}{}", paths::DSP_CURRENT)
     }
 
     /// The peer's participant record, when `user` sees it; an unknown peer is no error here.
-    async fn peer_mate(&self, user: &UserInfo, peer_id: &str) -> Option<Mates> {
+    async fn peer_mate(&self, user: &UserInfo, peer_id: &str) -> Option<participant::Model> {
         self.ctx
             .ports
             .auth
-            .mates
-            .get_mate_by_id(user, peer_id.to_string())
+            .participants
+            .get_by_id(user, peer_id.to_string())
             .await
             .inspect_err(
                 |e| tracing::debug!(peer = peer_id, error = %e, "peer is not a known mate"),

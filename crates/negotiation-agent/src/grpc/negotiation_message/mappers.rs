@@ -21,10 +21,10 @@ use crate::entities::filters::NegotiationMessageFilter;
 use crate::entities::negotiation_message::NewNegotiationMessageDto;
 use crate::grpc::api::negotiation_agent::{
     CreateNegotiationMessageRequest, GetMessagesByProcessIdRequest, ListNegotiationMessagesRequest,
-    NegotiationMessage as ProtoMessage, NegotiationMessageListResponse, NegotiationMessageResponse,
+    NegotiationMessage, NegotiationMessageListResponse, NegotiationMessageResponse,
 };
 use crate::services::negotiation_message::views::NegotiationMessageView;
-use serde_json::Value as Json;
+use serde_json::Value;
 use tonic::Status;
 use ymir_data::paginated_spec::Paginated;
 use ymir_http::grpc::{JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoField};
@@ -79,13 +79,13 @@ impl TryFrom<CreateNegotiationMessageRequest> for NewNegotiationMessageDto {
             payload: req
                 .payload
                 .map(JsonStructExt::into_json)
-                .unwrap_or(Json::Object(Default::default())),
+                .unwrap_or(Value::Object(Default::default())),
         })
     }
 }
 
 /// The view carries no sub-entities; the proto's offer and agreement stay empty.
-impl From<NegotiationMessageView> for ProtoMessage {
+impl From<NegotiationMessageView> for NegotiationMessage {
     fn from(view: NegotiationMessageView) -> Self {
         Self {
             id: view.id,

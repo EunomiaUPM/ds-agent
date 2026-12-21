@@ -23,8 +23,8 @@ use std::collections::HashMap;
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
 use common::dsp_common::DspActor;
+use common::facades::auth::grants::VerifiedPeer;
 use common::facades::catalog::CatalogOffer;
-use common::facades::grants_facade::VerifiedPeer;
 use common::flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
 };
@@ -37,7 +37,7 @@ use sha2::{Digest, Sha256};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_oauth::Owner;
 
-use crate::data::sea_orm::orm::offer::Model as OfferModel;
+use crate::data::sea_orm::orm::offer;
 use crate::protocols::dsp::entities::ack::NegotiationAck;
 use crate::protocols::dsp::entities::context_common::NegotiationProcessSlot;
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
@@ -191,7 +191,7 @@ impl NegotiationDspTyped {
         let raw = &parsed.raw;
         let mut hasher = Sha256::new();
         let mut field = |bytes: &[u8]| {
-            hasher.update((bytes.len() as u64).to_be_bytes());
+            hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_be_bytes());
             hasher.update(bytes);
         };
         field(raw.peer.participant_id.as_bytes());
@@ -235,7 +235,7 @@ pub struct NegotiationDspDomain {
     /// The target of the offer that opened the process; the TCK names its tests by it.
     pub opening_target: Option<String>,
     /// Most recent offer recorded in the negotiation, used to validate inbound agreements.
-    pub last_offer: Option<OfferModel>,
+    pub last_offer: Option<offer::Model>,
     /// Who sent it, for the ownership rule.
     pub actor: DspActor,
 }

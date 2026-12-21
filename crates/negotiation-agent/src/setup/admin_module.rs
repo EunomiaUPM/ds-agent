@@ -23,9 +23,8 @@ use std::sync::Arc;
 
 use axum::Router;
 use tonic::service::RoutesBuilder;
-use ymir_config::traits::ApiConfigTrait;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_core::config::address::AddressConfigTrait;
+use ymir_module_loader::AgentModuleTrait;
 
 use crate::SERVICE_NAME;
 use crate::grpc::agreement::NegotiationAgentAgreementGrpc;
@@ -42,7 +41,7 @@ use crate::http::negotiation_process::NegotiationAgentProcessesRouter;
 use crate::http::offer::NegotiationAgentOffersRouter;
 use crate::setup::context::AppContext;
 use agreement_agent::http::agreement::AgreementsRouter;
-use common::routes::negotiation as routes;
+use common::routes::negotiation;
 
 pub struct NegotiationAdminModule {
     ctx: Arc<AppContext>,
@@ -56,14 +55,11 @@ impl NegotiationAdminModule {
 
     /// Mount prefix of this agent's own API, e.g. `/api/v1/negotiation-agent`.
     fn base_path(&self) -> String {
-        format!(
-            "{}/{SERVICE_NAME}",
-            self.ctx.config.common().get_api_version()
-        )
+        format!("{}/{SERVICE_NAME}", self.ctx.config.address().api_path())
     }
 }
 
-impl ServiceModuleTrait for NegotiationAdminModule {
+impl AgentModuleTrait for NegotiationAdminModule {
     fn name(&self) -> &'static str {
         "negotiation-admin"
     }
@@ -72,18 +68,21 @@ impl ServiceModuleTrait for NegotiationAdminModule {
         let ctx = &self.ctx;
         let router = Router::new()
             .nest(
-                routes::negotiation_messages::PREFIX,
+                negotiation::negotiation_messages::PREFIX,
                 NegotiationAgentMessagesRouter::new(ctx.clone()).router(),
             )
             .nest(
-                routes::negotiation_processes::PREFIX,
+                negotiation::negotiation_processes::PREFIX,
                 NegotiationAgentProcessesRouter::new(ctx.clone()).router(),
             )
             .nest(
-                routes::offers::PREFIX,
+                negotiation::offers::PREFIX,
                 NegotiationAgentOffersRouter::new(ctx.clone()).router(),
             )
-            .nest(routes::agreements::PREFIX, self.agreements.clone().router())
+            .nest(
+                negotiation::agreements::PREFIX,
+                self.agreements.clone().router(),
+            )
             .route_layer(Access::management(ctx.oauth_validator.clone()));
         Some((self.base_path(), router))
     }

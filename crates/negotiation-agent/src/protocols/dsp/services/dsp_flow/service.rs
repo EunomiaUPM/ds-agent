@@ -20,10 +20,10 @@
 use std::sync::Arc;
 
 use common::access::Caller;
-use common::db::ScopedContextTrait;
 use common::flow::{FlowCx, FlowTrait};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 use crate::protocols::dsp::entities::context_dsp::{
     NegotiationDspDomain, NegotiationDspOutcome, NegotiationDspTyped,

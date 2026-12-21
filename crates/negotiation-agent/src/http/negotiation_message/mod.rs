@@ -27,14 +27,15 @@ use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use common::routes::negotiation as routes;
+use common::routes::negotiation;
 use std::sync::Arc;
 use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Paginated, QuerySpec, Sort};
-use ymir_http::extract::{extract_path_urn, extract_payload};
-use ymir_http::http_tracing::ExtractedHeaders;
+use ymir_core::types::access::UserInfo;
+use ymir_data::BatchRequests;
+use ymir_data::paginated_spec::{Paginated, Sort};
+use ymir_data::query::QuerySpec;
+use ymir_http::extract::Extract;
+use ymir_http::extract::ExtractedHeaders;
 
 pub type NegotiationMessageQuery = QuerySpec<NegotiationMessageFilter, Sort>;
 
@@ -57,15 +58,18 @@ impl NegotiationAgentMessagesRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::entity::ROOT,
+                negotiation::entity::ROOT,
                 get(Self::handle_get_all).post(Self::handle_create),
             )
-            .route(routes::entity::BATCH, post(Self::handle_batch))
+            .route(negotiation::entity::BATCH, post(Self::handle_batch))
             .route(
-                routes::entity::BY_ID,
+                negotiation::entity::BY_ID,
                 get(Self::handle_get_one).delete(Self::handle_delete),
             )
-            .route(routes::entity::BY_PROCESS, get(Self::handle_get_by_process))
+            .route(
+                negotiation::entity::BY_PROCESS,
+                get(Self::handle_get_by_process),
+            )
             .with_state(self)
     }
 
@@ -75,7 +79,7 @@ impl NegotiationAgentMessagesRouter {
         headers: ExtractedHeaders,
         Query(q): Query<NegotiationMessageQuery>,
     ) -> AppResult<(HeaderMap, Json<Paginated<NegotiationMessageView>>)> {
-        let (filter, page, sort) = q.into_domain();
+        let QuerySpec { filter, page, sort } = q;
         let result = state
             .ctx
             .messages()
@@ -92,8 +96,12 @@ impl NegotiationAgentMessagesRouter {
         Path(process_id): Path<String>,
         Query(q): Query<NegotiationMessageQuery>,
     ) -> AppResult<(HeaderMap, Json<Paginated<NegotiationMessageView>>)> {
-        let process_urn = extract_path_urn(&process_id)?;
-        let (mut filter, page, sort) = q.into_domain();
+        let process_urn = Extract::path_urn(&process_id)?;
+        let QuerySpec {
+            mut filter,
+            page,
+            sort,
+        } = q;
         filter.process_id = Some(process_urn.to_string());
         let result = state
             .ctx
@@ -110,9 +118,9 @@ impl NegotiationAgentMessagesRouter {
         headers: ExtractedHeaders,
         payload: Result<Json<BatchRequests>, JsonRejection>,
     ) -> AppResult<(HeaderMap, Json<Vec<NegotiationMessageView>>)> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let views = state.ctx.messages().batch(&user, &payload).await?;
-        let count = views.len() as u64;
+        let count = u64::try_from(views.len()).unwrap_or(u64::MAX);
         Ok((headers.response_headers_paged(Some(count)), Json(views)))
     }
 
@@ -122,7 +130,7 @@ impl NegotiationAgentMessagesRouter {
         headers: ExtractedHeaders,
         Path(id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<NegotiationMessageView>)> {
-        let urn = extract_path_urn(&id)?;
+        let urn = Extract::path_urn(&id)?;
         let view = state.ctx.messages().get_one(&user, &urn).await?;
         Ok((headers.response_headers(), Json(view)))
     }
@@ -133,7 +141,7 @@ impl NegotiationAgentMessagesRouter {
         headers: ExtractedHeaders,
         payload: Result<Json<NewNegotiationMessageDto>, JsonRejection>,
     ) -> AppResult<(StatusCode, HeaderMap, Json<NegotiationMessageView>)> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let view = state.ctx.messages().create(&user, &payload).await?;
         let response_headers = headers.response_headers();
         Ok((StatusCode::CREATED, response_headers, Json(view)))
@@ -145,7 +153,7 @@ impl NegotiationAgentMessagesRouter {
         headers: ExtractedHeaders,
         Path(id): Path<String>,
     ) -> AppResult<(StatusCode, HeaderMap)> {
-        let urn = extract_path_urn(&id)?;
+        let urn = Extract::path_urn(&id)?;
         state.ctx.messages().delete(&user, &urn).await?;
         Ok((StatusCode::NO_CONTENT, headers.response_headers()))
     }

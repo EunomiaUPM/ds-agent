@@ -19,12 +19,13 @@ use crate::data::repo::offer::{OfferRepoErrors, OfferRepoTrait};
 use crate::data::sea_orm::orm::offer;
 use crate::data::sea_orm::orm::offer::{Model, NewOfferModel};
 use crate::entities::filters::OfferFilter;
-use common::db::Executor;
 use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Select};
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
 use ymir_data::query::FilterApplier;
+use ymir_data::repo::sea_orm::Executor;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 impl FilterApplier<Select<offer::Entity>> for OfferFilter {

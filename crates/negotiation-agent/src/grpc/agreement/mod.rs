@@ -31,9 +31,9 @@ use crate::grpc::api::negotiation_agent::{
 use crate::setup::context::AppContext;
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Errors;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_data::BatchRequests;
 use ymir_http::grpc::{IntoStatus, ListParams, ProtoField};
-use ymir_oauth::grpc::GrpcAuth;
+use ymir_oauth::GrpcAuth;
 
 /// gRPC adapter of the agreement service.
 pub struct NegotiationAgentAgreementGrpc {

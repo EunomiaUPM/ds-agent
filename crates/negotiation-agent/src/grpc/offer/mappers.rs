@@ -20,13 +20,13 @@
 use crate::entities::filters::OfferFilter;
 use crate::entities::offer::NewOfferDto;
 use crate::grpc::api::negotiation_agent::{
-    CreateOfferRequest, GetBatchOffersRequest, ListOffersRequest, Offer as ProtoOffer,
-    OfferListResponse, OfferResponse,
+    CreateOfferRequest, GetBatchOffersRequest, ListOffersRequest, Offer, OfferListResponse,
+    OfferResponse,
 };
 use crate::services::offer::views::OfferView;
-use serde_json::Value as Json;
+use serde_json::Value;
 use tonic::Status;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_data::BatchRequests;
 use ymir_data::paginated_spec::Paginated;
 use ymir_http::grpc::{
     JsonStructExt, JsonValueExt, ListParams, PageMeta, ProtoField, ProtoFieldList,
@@ -77,12 +77,12 @@ impl TryFrom<CreateOfferRequest> for NewOfferDto {
             offer_content: req
                 .offer_content
                 .map(JsonStructExt::into_json)
-                .unwrap_or(Json::Object(Default::default())),
+                .unwrap_or(Value::Object(Default::default())),
         })
     }
 }
 
-impl From<OfferView> for ProtoOffer {
+impl From<OfferView> for Offer {
     fn from(view: OfferView) -> Self {
         let inner = view.inner;
         Self {
@@ -119,7 +119,7 @@ impl From<Paginated<OfferView>> for OfferListResponse {
 impl From<Vec<OfferView>> for OfferListResponse {
     fn from(views: Vec<OfferView>) -> Self {
         Self {
-            total: views.len() as u64,
+            total: u64::try_from(views.len()).unwrap_or(u64::MAX),
             items: views.into_iter().map(Into::into).collect(),
             next_cursor: String::new(),
         }

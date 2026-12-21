@@ -20,13 +20,12 @@
 
 use std::sync::Arc;
 
-use common::config::services::ContractsConfig;
-use common::config::services::traits::ContractsConfigTrait;
-use common::facades::AuthPorts;
+use common::facades::auth::AuthPorts;
 use common::facades::catalog::CatalogFacadeTrait;
 use common::facades::catalog::remote::CatalogRemoteFacade;
-use ymir_config::traits::{CommonConfigTrait, ConnectionConfigTrait};
-use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::RootContext;
+
+use crate::config::NegotiationPeers;
 
 /// Ports the negotiation agent consumes: auth and the catalog's published contract.
 #[derive(Clone)]
@@ -36,11 +35,12 @@ pub struct NegotiationPorts {
 }
 
 impl NegotiationPorts {
-    /// Microservices: auth and catalog are reached through their APIs.
-    pub fn remote(config: &ContractsConfig, _root: &RootContext) -> Self {
+    /// Microservices: auth and catalog are reached through their APIs, with the vault's service
+    /// token; `is_prod` turns the TCK peer off.
+    pub fn remote(peers: &NegotiationPeers, is_prod: bool, root: &RootContext) -> Self {
         Self {
-            auth: AuthPorts::remote(config.ssi_auth()).with_tck(config.common().is_prod()),
-            catalog: Arc::new(CatalogRemoteFacade::new(config.catalog())),
+            auth: AuthPorts::remote(&peers.auth, root.vault.clone()).with_tck(is_prod),
+            catalog: Arc::new(CatalogRemoteFacade::new(&peers.catalog, root.vault.clone())),
         }
     }
 

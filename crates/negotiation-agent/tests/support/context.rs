@@ -19,19 +19,17 @@
 
 use std::sync::Arc;
 
-use agreement_agent::data::factory::DataFactory as AgreementDataFactory;
 use agreement_agent::data::repo::agreement::{AgreementRepoTrait, MockAgreementRepoTrait};
 use agreement_agent::services::agreement::AgreementServiceTrait;
 use agreement_agent::services::agreement::service::AgreementService;
-use agreement_agent::setup::context::AppContext as AgreementContext;
-use common::facades::AuthPorts;
+use common::facades::auth::AuthPorts;
+use common::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
+use common::facades::auth::participants::{MockParticipantsFacadeTrait, ParticipantsFacadeTrait};
+use common::facades::auth::registry::MockRegistryFacadeTrait;
 use common::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
-use common::facades::grants_facade::{GrantsFacadeTrait, MockGrantsFacadeTrait};
-use common::facades::mates_facade::{MatesFacadeTrait, MockMatesFacadeTrait};
-use common::facades::registry_facade::MockRegistryFacadeTrait;
-use common::test_utils::config_fixtures::contracts_config_fixture;
 use common::test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
+use negotiation_agent::config::NegotiationSettings;
 use negotiation_agent::data::factory::DataFactory;
 use negotiation_agent::data::repo::negotiation_message::{
     MockNegotiationMessageRepoTrait, NegotiationMessageRepoTrait,
@@ -51,6 +49,8 @@ use negotiation_agent::services::offer::OfferServiceTrait;
 use negotiation_agent::services::offer::service::OfferService;
 use negotiation_agent::setup::NegotiationPorts;
 use negotiation_agent::setup::context::{AppContext, NegotiationServices};
+use policy_api::AgreementLimits;
+use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 
 /// The repos a test hands in.
 #[derive(Clone)]
@@ -67,12 +67,15 @@ struct StubAgreementRepos {
     agreements: Arc<dyn AgreementRepoTrait>,
 }
 
-impl AgreementDataFactory for StubAgreementRepos {
+impl agreement_agent::data::factory::DataFactory for StubAgreementRepos {
     fn agreement_repo(&self) -> Arc<dyn AgreementRepoTrait> {
         self.agreements.clone()
     }
 
-    fn scoped(&self, _exec: &common::db::Executor) -> Arc<dyn AgreementDataFactory> {
+    fn scoped(
+        &self,
+        _exec: &ymir_data::repo::sea_orm::Executor,
+    ) -> Arc<dyn agreement_agent::data::factory::DataFactory> {
         Arc::new(self.clone())
     }
 }
@@ -94,7 +97,7 @@ impl DataFactory for StubRepos {
         self.offers.clone()
     }
 
-    fn scoped(&self, _exec: &common::db::Executor) -> Arc<dyn DataFactory> {
+    fn scoped(&self, _exec: &ymir_data::repo::sea_orm::Executor) -> Arc<dyn DataFactory> {
         Arc::new(self.clone())
     }
 }
@@ -104,7 +107,7 @@ pub struct TestContext {
     repos: StubRepos,
     agreement_repos: StubAgreementRepos,
     grants: Arc<dyn GrantsFacadeTrait>,
-    mates: Arc<dyn MatesFacadeTrait>,
+    mates: Arc<dyn ParticipantsFacadeTrait>,
     catalog: Arc<dyn CatalogFacadeTrait>,
     processes: Option<Arc<dyn NegotiationProcessServiceTrait>>,
     messages: Option<Arc<dyn NegotiationMessageServiceTrait>>,
@@ -125,7 +128,7 @@ impl TestContext {
                 agreements: Arc::new(MockAgreementRepoTrait::new()),
             },
             grants: Arc::new(MockGrantsFacadeTrait::new()),
-            mates: Arc::new(MockMatesFacadeTrait::new()),
+            mates: Arc::new(MockParticipantsFacadeTrait::new()),
             catalog: Arc::new(MockCatalogFacadeTrait::new()),
             processes: None,
             messages: None,
@@ -164,7 +167,7 @@ impl TestContext {
         self
     }
 
-    pub fn mates(mut self, mates: impl MatesFacadeTrait + 'static) -> Self {
+    pub fn mates(mut self, mates: impl ParticipantsFacadeTrait + 'static) -> Self {
         self.mates = Arc::new(mates);
         self
     }
@@ -197,7 +200,7 @@ impl TestContext {
     pub fn build(self) -> Arc<AppContext> {
         let ports = NegotiationPorts::local(
             AuthPorts {
-                mates: self.mates,
+                participants: self.mates,
                 grants: self.grants,
                 registry: Arc::new(MockRegistryFacadeTrait::new()),
             },
@@ -209,7 +212,10 @@ impl TestContext {
             Arc::new(NoopEventSink),
             ports,
             Arc::new(StubTokenValidator),
-            AgreementContext::bare(Arc::new(self.agreement_repos), Arc::new(NoopEventSink)),
+            agreement_agent::setup::context::AppContext::bare(
+                Arc::new(self.agreement_repos),
+                Arc::new(NoopEventSink),
+            ),
         );
         if self.processes.is_none()
             && self.messages.is_none()
@@ -239,4 +245,19 @@ impl TestContext {
         }
         ctx
     }
+}
+
+/// The agent at `http://localhost`, with the default agreement limits.
+fn contracts_config_fixture() -> Arc<NegotiationSettings> {
+    let http = HostConfig {
+        protocol: "http".to_string(),
+        host: "localhost".to_string(),
+        port: None,
+        internal_port: None,
+    };
+    let address = ApiAddress::new(HostSetConfig { http, grpc: None }, "v1");
+    Arc::new(NegotiationSettings::new(
+        &address,
+        &AgreementLimits::default(),
+    ))
 }

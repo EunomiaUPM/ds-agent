@@ -25,8 +25,8 @@ use crate::entities::offer::NewOfferDto;
 use crate::services::offer::views::OfferView;
 use urn::Urn;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_core::types::access::UserInfo;
+use ymir_data::BatchRequests;
 use ymir_data::paginated_spec::{Page, Paginated, Sort};
 
 /// Management of offers.

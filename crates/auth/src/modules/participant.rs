@@ -15,28 +15,28 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::entities::filters::ParticipantFilter;
-use crate::services::{HasConfig, HasRepo};
+use crate::services::{HasAddress, HasRepo};
 use async_trait::async_trait;
 use chrono::Utc;
 use json_value_merge::Merge;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::traits::HostsConfigTrait;
-use ymir_config::types::HostType;
+use ymir_core::config::address::Transport;
+use ymir_core::config::address::{AddressConfigTrait, HostSetConfigTrait};
+use ymir_core::entities::participant::{Model, Plan};
+use ymir_core::entities::participant_relation;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::{RoleTrait, UserInfo};
-use ymir_core::types::participants::{ParticipantType, Visibility};
-use ymir_data::batch_requests::BatchRequestsAsString;
-use ymir_data::entities::shared::participant::{Model, Plan};
-use ymir_data::entities::shared::participant_relation;
-use ymir_data::listing::{ParticipantListFilter, ParticipantSort};
+use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RoleTrait, UserInfo};
+use ymir_core::types::ParticipantType;
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_data::repo::traits::shared::ParticipantFilter;
+use ymir_data::BatchRequests;
+use ymir_data::ListSort;
 use ymir_wallet_client::HasWallet;
 
 /// The participant registry: peers and authorities this connector knows, and itself. Every read
 /// done for a user applies the visibility rules of the participant repository.
 #[async_trait]
-pub trait ParticipantModule: HasWallet + HasRepo + HasConfig + Send + Sync + 'static {
+pub trait ParticipantModule: HasWallet + HasRepo + HasAddress + Send + Sync + 'static {
     /// Page of participants visible to `user`.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn get_all(
@@ -46,19 +46,8 @@ pub trait ParticipantModule: HasWallet + HasRepo + HasConfig + Send + Sync + 'st
         page: &Page,
         sort: &Sort,
     ) -> Outcome<Paginated<Model>> {
-        let list_page = page.list_page(
-            sort,
-            ParticipantSort::SavedAt,
-            ParticipantSort::LastInteraction,
-        )?;
-        let list_filter = ParticipantListFilter {
-            tenant: user.clone(),
-            participant_type: filter.r#type.clone().unwrap_or(ParticipantType::All),
-            nick_contains: filter.participant_nick.clone(),
-            id_contains: filter.participant_id.clone(),
-            saved_after: filter.created_after,
-            saved_before: filter.created_before,
-        };
+        let list_page = page.list_page(sort)?;
+        let list_filter = filter.list_filter(user);
         let listed = self
             .repo()
             .participant()
@@ -71,10 +60,10 @@ pub trait ParticipantModule: HasWallet + HasRepo + HasConfig + Send + Sync + 'st
             Some(listed.total),
             |last| {
                 let ts = match sort_field {
-                    ParticipantSort::SavedAt => last.saved_at,
-                    ParticipantSort::LastInteraction => last.last_interaction,
+                    ListSort::Created => last.saved_at,
+                    ListSort::Updated => last.last_interaction,
                 };
-                Cursor::encode_composite(&ts, &last.participant_id)
+                Cursor::encode(&ts, &last.participant_id)
             },
         ))
     }
@@ -103,14 +92,13 @@ pub trait ParticipantModule: HasWallet + HasRepo + HasConfig + Send + Sync + 'st
     /// This connector itself, derived from the wallet; never stored.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %_user.id()))]
     async fn get_myself(&self, _user: &UserInfo) -> Outcome<Model> {
-        let lock = self.wallet().get_identity();
-        let identity = lock.read().await;
+        let identity = self.wallet().get_identity().get();
         let now = Utc::now();
         Ok(Model {
             participant_id: identity.did().id().to_string(),
             participant_nick: "Myself".to_string(),
             participant_type: ParticipantType::Agent,
-            base_url: self.config().common().get_host(HostType::Http),
+            base_url: self.address().hosts().url(Transport::Http),
             saved_at: now,
             last_interaction: now,
             extra_fields: serde_json::json!({}),
@@ -122,7 +110,7 @@ pub trait ParticipantModule: HasWallet + HasRepo + HasConfig + Send + Sync + 'st
     async fn get_participant_batch(
         &self,
         user: &UserInfo,
-        payload: BatchRequestsAsString,
+        payload: BatchRequests<String>,
     ) -> Outcome<Vec<Model>> {
         self.repo()
             .participant()

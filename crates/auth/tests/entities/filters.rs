@@ -17,10 +17,13 @@
 
 //! Participant and grant filters: emptiness, date validation and how they are read from a query.
 
-use auth::entities::filters::{ParticipantFilter, RecvGrantFilter, SentGrantFilter};
 use chrono::{Duration, Utc};
-use ymir_core::types::participants::ParticipantType;
-use ymir_data::query::{QueryFilter, QuerySpec, Sort};
+use ymir_core::types::ParticipantType;
+use ymir_data::paginated_spec::Sort;
+use ymir_data::query::{QueryFilter, QuerySpec};
+use ymir_data::repo::traits::received::RecvGrantFilter;
+use ymir_data::repo::traits::sent::SentGrantFilter;
+use ymir_data::repo::traits::shared::ParticipantFilter;
 use ymir_gnap::grant_request::GrantKind;
 use ymir_gnap::GrantStatus;
 

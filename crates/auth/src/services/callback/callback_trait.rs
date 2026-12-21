@@ -17,19 +17,29 @@
 
 use async_trait::async_trait;
 use ymir_core::errors::Outcome;
-use ymir_data::entities::sent::{grant, interaction};
+use ymir_gnap::entities::{sent_grant, sent_interaction};
+use ymir_gnap::finish::ApprovedCallbackBody;
 use ymir_gnap::grant_response::GrantResponse;
-use ymir_gnap::ApprovedCallbackBody;
 
 /// GNAP callbacks: what the other side sends back at the end of an interaction.
 #[mockall::automock]
 #[async_trait]
 pub trait CallbackTrait: Send + Sync + 'static {
     /// Copies the callback's interaction reference and hash into the interaction.
-    fn apply_callback(&self, interaction: &mut interaction::Model, payload: &ApprovedCallbackBody);
+    fn apply_callback(
+        &self,
+        interaction: &mut sent_interaction::Model,
+        payload: &ApprovedCallbackBody,
+    );
     /// Fails unless the callback hash matches the interaction's nonces and reference.
-    fn check_callback(&self, interaction: &interaction::Model, grant: &grant::Model)
-        -> Outcome<()>;
+    fn check_callback(
+        &self,
+        interaction: &sent_interaction::Model,
+        grant: &sent_grant::Model,
+    ) -> Outcome<()>;
     /// Sends the GNAP continuation request for the interaction.
-    async fn send_continue_req(&self, int_model: &interaction::Model) -> Outcome<GrantResponse>;
+    async fn send_continue_req(
+        &self,
+        int_model: &sent_interaction::Model,
+    ) -> Outcome<GrantResponse>;
 }

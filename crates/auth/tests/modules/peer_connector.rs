@@ -19,14 +19,15 @@
 //! peer asks, following the peer's callback, and the token a user presents to a peer.
 
 use auth::modules::PeerConnectorModule;
-use auth::types::response::TokenWhatResponse;
-use common::facades::grants_facade::PeerToken;
+use common::facades::auth::grants::PeerToken;
 use common::test_utils::scopes::TestUsers;
 use ymir_core::errors::Errors;
+use ymir_gnap::finish::{ApprovedCallbackBody, CallbackBody, RejectedCallbackBody};
 use ymir_gnap::grant_request::access::AccessNeed;
-use ymir_gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus, RejectedCallbackBody};
+use ymir_gnap::grant_response::TokenAnswer;
+use ymir_gnap::GrantStatus;
 use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
-use ymir_wallet_client::types::OidcUri;
+use ymir_wallet_client::types::Oid4vcUri;
 
 use crate::support::builders::{
     issued_token_response, participant, participant_plan, presentation_request, reach_provider,
@@ -36,7 +37,7 @@ use crate::support::builders::{
 use crate::support::mocks::Doubles;
 
 /// Grant `g-1` Ana (`/admin/upm`) sends to the peer, which answers `what`.
-fn connection(d: &mut Doubles, auto: bool, what: TokenWhatResponse) {
+fn connection(d: &mut Doubles, auto: bool, what: TokenAnswer) {
     d.peer_connector
         .expect_build_grant_plan()
         .withf(|user, reach| user.id() == "ana" && reach.id == "did:web:peer")
@@ -84,7 +85,7 @@ fn presentation_requested(d: &mut Doubles) {
         .returning(|plan| Ok(sent_verification(&plan.grant_id)));
 }
 
-fn ana() -> ymir_core::types::oauth::UserInfo {
+fn ana() -> ymir_core::types::access::UserInfo {
     TestUsers::user("ana", "/admin/upm")
 }
 
@@ -102,7 +103,11 @@ fn catalog() -> AccessNeed {
 #[tokio::test]
 async fn completed_grant_stores_the_peer_and_the_users_relation() {
     let mut d = Doubles::default();
-    connection(&mut d, true, TokenWhatResponse::Completed(vec![]));
+    connection(
+        &mut d,
+        true,
+        TokenAnswer::Granted(Box::new(resource_req("g-1").access_token("final"))),
+    );
     d.repos
         .resource_req
         .expect_get_by_id()
@@ -141,7 +146,7 @@ async fn automatic_grant_presents_through_the_wallet() {
     connection(
         &mut d,
         true,
-        TokenWhatResponse::Presentation("openid4vp://peer".to_string()),
+        TokenAnswer::Presentation("openid4vp://peer".to_string()),
     );
     presentation_requested(&mut d);
     d.wallet
@@ -191,7 +196,7 @@ async fn automatic_grant_blocks_mismatched_and_cross_origin_unsigned_presentatio
         connection(
             &mut d,
             true,
-            TokenWhatResponse::Presentation("openid4vp://peer".to_string()),
+            TokenAnswer::Presentation("openid4vp://peer".to_string()),
         );
         presentation_requested(&mut d);
         d.wallet
@@ -218,7 +223,7 @@ async fn automatic_grant_blocks_mismatched_and_cross_origin_unsigned_presentatio
     connection(
         &mut ok_d,
         true,
-        TokenWhatResponse::Presentation("openid4vp://peer".to_string()),
+        TokenAnswer::Presentation("openid4vp://peer".to_string()),
     );
     presentation_requested(&mut ok_d);
     ok_d.wallet.expect_resolve_oid4vp().returning(|_| {
@@ -250,7 +255,7 @@ async fn manual_grant_waits_for_the_presentation() {
     connection(
         &mut d,
         false,
-        TokenWhatResponse::Presentation("openid4vp://peer".to_string()),
+        TokenAnswer::Presentation("openid4vp://peer".to_string()),
     );
     presentation_requested(&mut d);
 
@@ -294,7 +299,7 @@ async fn wallet_failure_marks_the_presentation_failed() {
         &d.core(),
         &ana(),
         "g-1",
-        OidcUri {
+        Oid4vcUri {
             uri: "openid4vp://peer".to_string(),
         },
     )
@@ -316,7 +321,7 @@ async fn presentation_of_a_colleagues_grant_is_refused() {
         &d.core(),
         &ana(),
         "g-1",
-        OidcUri {
+        Oid4vcUri {
             uri: "openid4vp://peer".to_string(),
         },
     )

@@ -26,23 +26,24 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::Value;
 use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::entities::sent::{grant, verification};
-use ymir_gnap::CallbackBody;
-use ymir_http::extract::extract_payload;
-use ymir_wallet_client::types::OidcUri;
+use ymir_core::types::access::UserInfo;
+use ymir_gnap::entities::sent_grant;
+use ymir_gnap::finish::CallbackBody;
+use ymir_http::extract::Extract;
+use ymir_oid4vc::entities::sent_verification;
+use ymir_wallet_client::types::Oid4vcUri;
 
-use crate::entities::filters::SentGrantFilter;
 use crate::modules::PeerConnectorModule;
-use crate::types::entities::ReachProvider;
-use crate::types::request::PresentBody;
-use crate::types::response::{ResolvedPresentation, SentGrantView};
-use common::facades::grants_facade::PeerToken;
-use common::facades::{HeldTokenRequest, PeerTokenRequest};
+use crate::types::PresentBody;
+use crate::types::ReachProvider;
+use crate::types::{ResolvedPresentation, SentGrantView};
+use common::facades::auth::grants::PeerToken;
+use common::facades::auth::grants::{HeldTokenRequest, PeerTokenRequest};
 use common::routes::auth::peer_connection;
 use ymir_data::paginated_spec::Paginated;
 use ymir_data::query::{QueryFilter, QuerySpec};
-use ymir_http::PathId;
+use ymir_data::repo::traits::sent::SentGrantFilter;
+use ymir_http::extract::PathId;
 
 pub type PeerConnectorQuery = QuerySpec<SentGrantFilter>;
 
@@ -114,7 +115,7 @@ impl OnboarderRouter {
         Path(id): Path<String>,
         payload: Result<Json<CallbackBody>, JsonRejection>,
     ) -> AppResult<()> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         peer_connector.manage_interaction_finish(&id, payload).await
     }
 
@@ -139,7 +140,7 @@ impl OnboarderRouter {
         State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
         user: UserInfo,
         Path(id): Path<String>,
-    ) -> AppResult<Json<grant::Model>> {
+    ) -> AppResult<Json<sent_grant::Model>> {
         Ok(Json(peer_connector.get_by_id(&user, &id).await?))
     }
 
@@ -162,7 +163,7 @@ impl OnboarderRouter {
         ))
     }
 
-    /// The caller's token towards peer `id` (in base64url, see `ymir_http::PathId`), for the grants
+    /// The caller's token towards peer `id` (in base64url, see `ymir_http::extract::PathId`), for the grants
     /// facade: `200` with the token, or `202` while the grant obtained for it completes.
     async fn peer_token(
         State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
@@ -171,7 +172,7 @@ impl OnboarderRouter {
         payload: Result<Json<PeerTokenRequest>, JsonRejection>,
     ) -> AppResult<Response> {
         let id = PathId::decode(&id)?;
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let token = peer_connector
             .peer_token(&user, &id, &payload.need, payload.requested)
             .await?;
@@ -185,7 +186,7 @@ impl OnboarderRouter {
         payload: Result<Json<PeerTokenRequest>, JsonRejection>,
     ) -> AppResult<Response> {
         let id = PathId::decode(&id)?;
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let token = peer_connector
             .refresh_peer_token(&user, &id, &payload.need, payload.requested)
             .await?;
@@ -200,7 +201,7 @@ impl OnboarderRouter {
         payload: Result<Json<HeldTokenRequest>, JsonRejection>,
     ) -> AppResult<Json<Option<String>>> {
         let id = PathId::decode(&id)?;
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let token = peer_connector
             .held_peer_token(&user, &id, &payload.need)
             .await?;
@@ -216,7 +217,7 @@ impl OnboarderRouter {
         user: UserInfo,
         payload: Result<Json<ReachProvider>, JsonRejection>,
     ) -> AppResult<Json<Value>> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let id = peer_connector.req_peer_connection(&user, payload).await?;
         Ok(Json(serde_json::json!({ "id": id })))
     }
@@ -225,9 +226,9 @@ impl OnboarderRouter {
         State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
         user: UserInfo,
         Path(id): Path<String>,
-        payload: Result<Json<OidcUri>, JsonRejection>,
-    ) -> AppResult<Json<verification::Model>> {
-        let payload = extract_payload(payload)?;
+        payload: Result<Json<Oid4vcUri>, JsonRejection>,
+    ) -> AppResult<Json<sent_verification::Model>> {
+        let payload = Extract::payload(payload)?;
         Ok(Json(
             peer_connector.process_oid4vp(&user, &id, payload).await?,
         ))
@@ -239,7 +240,7 @@ impl OnboarderRouter {
         Path(id): Path<String>,
         payload: Result<Json<Value>, JsonRejection>,
     ) -> AppResult<Json<Value>> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let dataset = payload["dataset"].as_str();
         let pending = peer_connector.request_access(&user, &id, dataset).await?;
         Ok(Json(serde_json::json!({ "pending": pending })))
@@ -259,7 +260,7 @@ impl OnboarderRouter {
         user: UserInfo,
         Path(id): Path<String>,
         body: Option<Json<PresentBody>>,
-    ) -> AppResult<Json<verification::Model>> {
+    ) -> AppResult<Json<sent_verification::Model>> {
         let choice = body.and_then(|Json(body)| body.choice);
         Ok(Json(
             peer_connector.present_oid4vp(&user, &id, choice).await?,

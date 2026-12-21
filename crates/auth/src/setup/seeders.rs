@@ -21,19 +21,19 @@ use std::sync::Arc;
 
 use crate::core::AuthCore;
 use crate::modules::ParticipantModule;
-use ymir_config::types::EventNodeIdentity;
+use events::config::EventNodeIdentity;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
-use ymir_module_loader::seeders::{BootPhase, BootSeeder};
+use ymir_core::types::access::UserInfo;
+use ymir_module_loader::{BootPhase, BootSeeder};
 
 /// Links the agent's own wallet as a participant when the auth plane does not know it yet.
 #[derive(Clone)]
-pub struct SelfParticipantOnboarder {
+pub struct AuthSeeder {
     core: Arc<AuthCore>,
     node_identity: Arc<EventNodeIdentity>,
 }
 
-impl SelfParticipantOnboarder {
+impl AuthSeeder {
     /// Acts on `core` in-process, as `UserInfo::system()`.
     pub fn new(core: Arc<AuthCore>, node_identity: Arc<EventNodeIdentity>) -> Self {
         Self {
@@ -44,7 +44,7 @@ impl SelfParticipantOnboarder {
 }
 
 #[async_trait::async_trait]
-impl BootSeeder for SelfParticipantOnboarder {
+impl BootSeeder for AuthSeeder {
     fn name(&self) -> &'static str {
         "self-participant"
     }

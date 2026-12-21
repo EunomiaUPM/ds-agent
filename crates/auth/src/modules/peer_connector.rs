@@ -15,33 +15,34 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::entities::filters::SentGrantFilter;
+use crate::errors::PeerErrors;
 use crate::modules::SentPresentationModule;
+use crate::services::events::payloads::VerificationAction;
+use crate::services::events::AuthEvents;
 use crate::services::{HasCallback, HasEventSink, HasPeerConnector, HasRepo};
-use crate::types::entities::ReachProvider;
-use crate::types::events::AuthEvents;
-use crate::types::response::{
-    ResolvedPresentation, RotationOutcome, SentGrantView, TokenWhatResponse,
-};
-use crate::types::token_lifetimes::{EXPIRY_MARGIN_SECS, PENDING_GRANT_TTL_SECS};
+use crate::types::ReachProvider;
+use crate::types::{ResolvedPresentation, SentGrantView};
+use crate::types::{EXPIRY_MARGIN_SECS, PENDING_GRANT_TTL_SECS};
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
-use common::facades::grants_facade::PeerToken;
+use common::facades::auth::grants::PeerToken;
 use common::well_known::rpc::rpc::federated_dsp_base;
-use events::schemas::identity::VerificationAction;
 use serde_json::{json, Value};
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::{UserInfo, UserTrait};
-use ymir_core::types::participants::Visibility;
-use ymir_data::entities::sent::{grant, interaction, verification};
-use ymir_data::listing::{GrantSort, SentGrantListFilter};
+use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{UserInfo, UserTrait};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_data::repo::traits::sent::SentGrantFilter;
+use ymir_data::ListSort;
+use ymir_gnap::entities::{sent_grant, sent_interaction};
+use ymir_gnap::finish::{ApprovedCallbackBody, CallbackBody};
 use ymir_gnap::grant_request::access::{AccessNeed, ResourceAccess};
 use ymir_gnap::grant_request::GrantKind;
-use ymir_gnap::grant_response::GrantResponse;
-use ymir_gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus};
+use ymir_gnap::grant_response::{GrantResponse, RotationAnswer, TokenAnswer};
+use ymir_gnap::GrantStatus;
+use ymir_oid4vc::entities::sent_verification;
 use ymir_oid4vc::verification::VerificationStatus;
-use ymir_wallet_client::types::{OidcUri, PresentationChoice};
+use ymir_wallet_client::types::{Oid4vcUri, PresentationChoice};
 use ymir_wallet_client::HasWallet;
 
 /// Onboarding with a peer through GNAP, presenting our credentials over OID4VP when asked.
@@ -70,15 +71,8 @@ pub trait PeerConnectorModule:
         page: &Page,
         sort: &Sort,
     ) -> Outcome<Paginated<SentGrantView>> {
-        let list_page = page.list_page(sort, GrantSort::Created, GrantSort::Updated)?;
-        let list_filter = SentGrantListFilter {
-            tenant: user.clone(),
-            participant_id_contains: filter.participant_id.clone(),
-            nick_contains: filter.participant_nick.clone(),
-            status: filter.status.clone(),
-            created_after: filter.created_after,
-            created_before: filter.created_before,
-        };
+        let list_page = page.list_page(sort)?;
+        let list_filter = filter.list_filter(user, GrantKind::AccessToken);
         let listed = self
             .repo()
             .sent_grant()
@@ -96,18 +90,18 @@ pub trait PeerConnectorModule:
             |last| {
                 let last = &last.grant;
                 let ts = match sort_field {
-                    GrantSort::Created => last.created_at,
-                    GrantSort::Updated => last.ended_at.unwrap_or(last.created_at),
+                    ListSort::Created => last.created_at,
+                    ListSort::Updated => last.ended_at.unwrap_or(last.created_at),
                 };
-                Cursor::encode_composite(&ts, &last.id)
+                Cursor::encode(&ts, &last.id)
             },
         ))
     }
 
-    /// The access-token grant `id` as `user` may get it (see `grant::Model::seen_by`), if it
+    /// The access-token grant `id` as `user` may get it (see `sent_grant::Model::seen_by`), if it
     /// sees the grant; missing-resource error otherwise.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn get_by_id(&self, user: &UserInfo, id: &str) -> Outcome<grant::Model> {
+    async fn get_by_id(&self, user: &UserInfo, id: &str) -> Outcome<sent_grant::Model> {
         let grant = self.get_access_grant(id).await?;
         user.ensure_sees(&grant.user_id, &grant.role, &grant.visibility, id)?;
         Ok(grant.seen_by(user))
@@ -338,8 +332,8 @@ pub trait PeerConnectorModule:
         &self,
         user: &UserInfo,
         id: &str,
-        payload: OidcUri,
-    ) -> Outcome<verification::Model> {
+        payload: Oid4vcUri,
+    ) -> Outcome<sent_verification::Model> {
         let grant = self.get_access_grant(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
         let verification = self.pending_at(&grant, &payload.uri).await?;
@@ -362,7 +356,7 @@ pub trait PeerConnectorModule:
         user: &UserInfo,
         id: &str,
         choice: Option<PresentationChoice>,
-    ) -> Outcome<verification::Model> {
+    ) -> Outcome<sent_verification::Model> {
         let grant = self.get_access_grant(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
         let verification = self.present_pending(&grant, choice).await?;
@@ -421,7 +415,7 @@ pub trait PeerConnectorModule:
     /// The access-token grant `id`, whole; missing-resource error also for a VC request, which
     /// shares the table but is not served here. Visibility is up to the caller.
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn get_access_grant(&self, id: &str) -> Outcome<grant::Model> {
+    async fn get_access_grant(&self, id: &str) -> Outcome<sent_grant::Model> {
         let grant = self.repo().sent_grant().get_by_id(id).await?;
         if grant.kind != GrantKind::AccessToken {
             return Err(Errors::missing_resource(id, "grant not found"));
@@ -434,7 +428,7 @@ pub trait PeerConnectorModule:
         &self,
         user: &UserInfo,
         participant_id: &str,
-        grant: grant::Model,
+        grant: sent_grant::Model,
         now: DateTime<Utc>,
     ) -> Outcome<Option<String>> {
         let usable = TokenExpiryCheck::is_valid_at(grant.final_expires_at, now);
@@ -449,12 +443,12 @@ pub trait PeerConnectorModule:
         };
 
         match rotation {
-            Ok((RotationOutcome::Rotated, rotated)) => {
+            Ok((RotationAnswer::Rotated(_), rotated)) => {
                 let rotated = self.repo().sent_grant().update(rotated).await?;
                 self.peer_event(&rotated, "rotated").await;
                 Ok(rotated.final_token)
             }
-            Ok((RotationOutcome::Refused, _)) => {
+            Ok((RotationAnswer::Refused, _)) => {
                 let current = self.repo().sent_grant().get_by_id(&grant.id).await?;
                 if current.status == GrantStatus::Approved
                     && current.final_token != grant.final_token
@@ -476,7 +470,7 @@ pub trait PeerConnectorModule:
         &self,
         user: &UserInfo,
         participant_id: &str,
-        grant: grant::Model,
+        grant: sent_grant::Model,
         now: DateTime<Utc>,
     ) -> Outcome<Option<String>> {
         let processing_since = now - Duration::seconds(EXPIRY_MARGIN_SECS);
@@ -540,15 +534,15 @@ pub trait PeerConnectorModule:
             url,
             access: need.to_request(),
             visibility: Visibility::Private,
-            auto: Some(true),
-            requested: Some(requested),
+            auto: true,
+            requested,
         };
         self.req_peer_connection(user, payload).await?;
         Ok(PeerToken::Pending)
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn renew_grant(&self, user: &UserInfo, grant: &grant::Model) -> Outcome<()> {
+    async fn renew_grant(&self, user: &UserInfo, grant: &sent_grant::Model) -> Outcome<()> {
         let resource_req = self.repo().resource_req().get_by_id(&grant.id).await?;
         let payload = ReachProvider {
             id: grant.participant_id.clone(),
@@ -556,24 +550,28 @@ pub trait PeerConnectorModule:
             url: grant.grant_endpoint.clone(),
             access: resource_req.granted.unwrap_or(resource_req.access),
             visibility: grant.visibility.clone(),
-            auto: Some(grant.auto),
-            requested: Some(grant.requested),
+            auto: grant.auto,
+            requested: grant.requested,
         };
         self.req_peer_connection(user, payload).await.map(|_| ())
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn finalize_sent(&self, mut grant: grant::Model) -> Outcome<grant::Model> {
+    async fn finalize_sent(&self, mut grant: sent_grant::Model) -> Outcome<sent_grant::Model> {
         grant.status = GrantStatus::Finalized;
         grant.ended_at = Some(Utc::now());
         self.repo().sent_grant().update(grant).await
     }
 
-    async fn peer_event(&self, grant: &grant::Model, action: &str) {
+    async fn peer_event(&self, grant: &sent_grant::Model, action: &str) {
         AuthEvents::sent_grant_action(self.event_sink().as_ref(), grant, action).await;
     }
 
-    async fn peer_presented_event(&self, grant: &grant::Model, verification: &verification::Model) {
+    async fn peer_presented_event(
+        &self,
+        grant: &sent_grant::Model,
+        verification: &sent_verification::Model,
+    ) {
         let action =
             if verification.status == ymir_oid4vc::verification::VerificationStatus::Verified {
                 VerificationAction::Verified
@@ -612,8 +610,8 @@ pub trait PeerConnectorModule:
     async fn manage_what_resp(
         &self,
         grant_resp: GrantResponse,
-        mut grant: grant::Model,
-        mut interaction: interaction::Model,
+        mut grant: sent_grant::Model,
+        mut interaction: sent_interaction::Model,
     ) -> Outcome<()> {
         let what_response =
             self.peer_connector()
@@ -625,13 +623,13 @@ pub trait PeerConnectorModule:
         }
 
         match what_response? {
-            TokenWhatResponse::Completed(granted) => {
+            TokenAnswer::Granted(token) => {
                 let mut resource_req = self.repo().resource_req().get_by_id(&grant.id).await?;
                 let action = match resource_req.granted {
                     Some(_) => "modified",
                     None => "approved",
                 };
-                resource_req.granted = Some(granted);
+                resource_req.granted = Some(token.access.clone());
                 self.repo().resource_req().update(resource_req).await?;
                 if action == "modified" {
                     self.peer_event(&grant, action).await;
@@ -647,14 +645,18 @@ pub trait PeerConnectorModule:
                 self.peer_event(&grant, "approved").await;
                 Ok(())
             }
-            TokenWhatResponse::Presentation(uri) => self.manage_auto_oid4vp(&grant, &uri).await,
-            TokenWhatResponse::Wait => Ok(()),
+            TokenAnswer::Presentation(uri) => self.manage_auto_oid4vp(&grant, &uri).await,
+            TokenAnswer::Wait => Ok(()),
+            TokenAnswer::Refused(error) => Err(Errors::provider_grant(format!(
+                "Provider said {}",
+                error.code()
+            ))),
         }
     }
 
     /// Records the presentation request; presents right away when the grant is automatic.
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn manage_auto_oid4vp(&self, grant: &grant::Model, uri: &str) -> Outcome<()> {
+    async fn manage_auto_oid4vp(&self, grant: &sent_grant::Model, uri: &str) -> Outcome<()> {
         let verification = self
             .peer_connector()
             .build_verification_plan(uri, &grant.id)?;
@@ -673,10 +675,10 @@ pub trait PeerConnectorModule:
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn manage_oid4vp(
         &self,
-        grant: &grant::Model,
-        mut verification: verification::Model,
+        grant: &sent_grant::Model,
+        mut verification: sent_verification::Model,
         uri: &str,
-    ) -> Outcome<verification::Model> {
+    ) -> Outcome<sent_verification::Model> {
         let checked = self.check_presentation(grant, uri).await?;
         if checked.verifier.blocks() {
             let reason = "The presentation request is not the counterpart's";
@@ -716,7 +718,7 @@ pub trait PeerConnectorModule:
     }
 
     /// `grant` with what the peer granted; only an approved grant has anything to show.
-    async fn sent_grant_view(&self, grant: grant::Model) -> SentGrantView {
+    async fn sent_grant_view(&self, grant: sent_grant::Model) -> SentGrantView {
         let granted = match grant.status {
             GrantStatus::Approved => self
                 .repo()
@@ -738,7 +740,11 @@ pub trait PeerConnectorModule:
 
     /// Widens an approved grant to `need` (`PATCH`), unless a widening is still pending.
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn widen_access(&self, grant: grant::Model, need: &AccessNeed) -> Outcome<PeerToken> {
+    async fn widen_access(
+        &self,
+        grant: sent_grant::Model,
+        need: &AccessNeed,
+    ) -> Outcome<PeerToken> {
         let since = Utc::now() - Duration::seconds(PENDING_GRANT_TTL_SECS);
         let latest = self
             .repo()
@@ -770,7 +776,11 @@ pub trait PeerConnectorModule:
 
     /// Asks the peer for what grant `grant` has plus `more`, and follows its answer.
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn modify_access(&self, grant: grant::Model, more: Vec<ResourceAccess>) -> Outcome<()> {
+    async fn modify_access(
+        &self,
+        grant: sent_grant::Model,
+        more: Vec<ResourceAccess>,
+    ) -> Outcome<()> {
         let previous = self
             .repo()
             .sent_interaction()

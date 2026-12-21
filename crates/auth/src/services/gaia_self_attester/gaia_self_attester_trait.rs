@@ -19,7 +19,7 @@ use crate::types::gaia::CertificateNumber;
 use async_trait::async_trait;
 use ymir_core::errors::Outcome;
 use ymir_crypto::jwt::JwtClaims;
-use ymir_vc::VcPayload;
+use ymir_vc::vcs::VcPayload;
 
 /// Building the Gaia-X credentials this participant attests about itself.
 #[mockall::automock]

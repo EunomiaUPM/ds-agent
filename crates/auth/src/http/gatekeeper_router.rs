@@ -17,7 +17,6 @@
 
 use std::sync::Arc;
 
-use crate::entities::filters::RecvGrantFilter;
 use crate::modules::GateKeeperModule;
 use axum::body::Bytes;
 use axum::extract::rejection::JsonRejection;
@@ -25,18 +24,19 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
-use common::facades::grants_facade::VerifiedPeer;
-use common::facades::{AuthorizeTokenRequest, VerifyTokenRequest};
+use common::facades::auth::grants::VerifiedPeer;
+use common::facades::auth::grants::{AuthorizeTokenRequest, VerifyTokenRequest};
+use common::registered_dataset;
 use common::routes::auth::gate;
 use serde_json::Value;
 use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::{RoleTrait, UserInfo};
-use ymir_data::entities::received::grant;
-use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
+use ymir_core::types::access::{RoleTrait, UserInfo};
 use ymir_data::paginated_spec::Paginated;
 use ymir_data::query::{QueryFilter, QuerySpec};
+use ymir_data::repo::traits::received::RecvGrantFilter;
+use ymir_gnap::entities::received_grant;
 use ymir_gnap::grant_response::GrantResponse;
-use ymir_http::extract::extract_payload;
+use ymir_http::extract::Extract;
 
 pub type GateKeeperQuery = QuerySpec<RecvGrantFilter>;
 
@@ -151,7 +151,7 @@ impl GateKeeperRouter {
         State(gatekeeper): State<Arc<dyn GateKeeperModule>>,
         user: UserInfo,
         Query(query): Query<GateKeeperQuery>,
-    ) -> AppResult<Json<Paginated<grant::Model>>> {
+    ) -> AppResult<Json<Paginated<received_grant::Model>>> {
         query.filter.validate()?;
         Ok(Json(
             gatekeeper
@@ -164,7 +164,7 @@ impl GateKeeperRouter {
         State(gatekeeper): State<Arc<dyn GateKeeperModule>>,
         user: UserInfo,
         Path(id): Path<String>,
-    ) -> AppResult<Json<grant::Model>> {
+    ) -> AppResult<Json<received_grant::Model>> {
         Ok(Json(gatekeeper.get_by_id(&user, &id).await?))
     }
 
@@ -195,7 +195,7 @@ impl GateKeeperRouter {
         payload: Result<Json<VerifyTokenRequest>, JsonRejection>,
     ) -> AppResult<Json<VerifiedPeer>> {
         user.require_root()?;
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         Ok(Json(gatekeeper.verify_token(&payload.token).await?))
     }
 
@@ -205,7 +205,7 @@ impl GateKeeperRouter {
         payload: Result<Json<AuthorizeTokenRequest>, JsonRejection>,
     ) -> AppResult<Json<VerifiedPeer>> {
         user.require_root()?;
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         Ok(Json(
             gatekeeper.authorize(&payload.token, &payload.need).await?,
         ))
@@ -214,11 +214,11 @@ impl GateKeeperRouter {
     async fn register_datasets(
         State(gatekeeper): State<Arc<dyn GateKeeperModule>>,
         user: UserInfo,
-        payload: Result<Json<Vec<RegisteredDataset>>, JsonRejection>,
+        payload: Result<Json<Vec<registered_dataset::Model>>, JsonRejection>,
     ) -> AppResult<Json<Value>> {
         user.require_root()?;
         gatekeeper
-            .register_datasets(extract_payload(payload)?)
+            .register_datasets(Extract::payload(payload)?)
             .await?;
         Ok(Json(Value::Null))
     }
@@ -226,11 +226,11 @@ impl GateKeeperRouter {
     async fn upsert_datasets(
         State(gatekeeper): State<Arc<dyn GateKeeperModule>>,
         user: UserInfo,
-        payload: Result<Json<Vec<RegisteredDataset>>, JsonRejection>,
+        payload: Result<Json<Vec<registered_dataset::Model>>, JsonRejection>,
     ) -> AppResult<Json<Value>> {
         user.require_root()?;
         gatekeeper
-            .upsert_datasets(extract_payload(payload)?)
+            .upsert_datasets(Extract::payload(payload)?)
             .await?;
         Ok(Json(Value::Null))
     }
@@ -241,7 +241,7 @@ impl GateKeeperRouter {
         payload: Result<Json<Vec<String>>, JsonRejection>,
     ) -> AppResult<Json<Value>> {
         user.require_root()?;
-        let ids = extract_payload(payload)?;
+        let ids = Extract::payload(payload)?;
         gatekeeper.unregister_datasets(&ids).await?;
         Ok(Json(Value::Null))
     }

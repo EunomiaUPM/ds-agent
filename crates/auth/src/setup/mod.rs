@@ -23,4 +23,4 @@ mod seeders;
 
 pub use boot::AuthBoot;
 pub use composition::AuthModule;
-pub use seeders::SelfParticipantOnboarder;
+pub use seeders::AuthSeeder;

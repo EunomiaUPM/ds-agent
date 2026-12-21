@@ -15,52 +15,39 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::config::LegalPersonInfo;
 use crate::services::gaia_self_attester::GaiaSelfAttesterTrait;
 use crate::types::gaia::{CertificateNumber, NotaryNumber};
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
-use common::config::types::{GaiaConfig, LegalPersonInfo};
 use serde_json::Value;
-use std::sync::Arc;
-use tokio::sync::RwLock;
 use uuid::Uuid;
-use ymir_config::live::LiveView;
 use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::Live;
+use ymir_crypto::dids::Identity;
 use ymir_crypto::jwt::JwtClaims;
 use ymir_gaiax::cert_numbers;
-use ymir_gaiax::gx_issuer::{GxIssuerCredSub, GAIA_X_TERMS_HASH};
+use ymir_gaiax::issuer::{GxIssuerCredSub, GAIA_X_TERMS_HASH};
 use ymir_gaiax::legal_person::{Address, LegalPersonCredentialSubject, RegistrationNumberRef};
-use ymir_gaiax::vc_types as gx;
-use ymir_vc::doc::VcDocumentBuilder;
-use ymir_vc::VcType;
-use ymir_vc::{VcIssuer, W3cDataModelVersion};
-use ymir_vc::{VcJwtClaimsBuilder, VcPayload};
-use ymir_wallet_client::types::Identity;
+use ymir_gaiax::vc_types;
+use ymir_vc::types::VcType;
+use ymir_vc::types::W3cDataModelVersion;
+use ymir_vc::vcs::VcDocumentBuilder;
+use ymir_vc::vcs::VcIssuer;
+use ymir_vc::vcs::{VcJwtClaimsBuilder, VcPayload};
 
 /// Gaia-X self-attester over the configured legal person and the wallet identity.
 pub struct GaiaSelfAttester {
-    // config: GaiaConfig,
-    /// `config.legal_person`, or the runtime one.
-    legal_person: LiveView<Option<LegalPersonInfo>>,
-    identity: Arc<RwLock<Identity>>,
+    legal_person: Live<LegalPersonInfo>,
+    identity: Live<Identity>,
 }
 
 impl GaiaSelfAttester {
-    pub fn new(config: GaiaConfig, identity: Arc<RwLock<Identity>>) -> GaiaSelfAttester {
-        // GaiaSelfAttester { config, identity }
+    pub fn new(legal_person: Live<LegalPersonInfo>, identity: Live<Identity>) -> GaiaSelfAttester {
         GaiaSelfAttester {
-            legal_person: LiveView::fixed(Some(config.legal_person)),
+            legal_person,
             identity,
         }
-    }
-
-    /// Reads the legal person from the runtime config.
-    pub fn with_live_legal_person(
-        mut self,
-        legal_person: LiveView<Option<LegalPersonInfo>>,
-    ) -> Self {
-        self.legal_person = legal_person;
-        self
     }
 }
 
@@ -68,14 +55,14 @@ impl GaiaSelfAttester {
 impl GaiaSelfAttesterTrait for GaiaSelfAttester {
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn generate_terms_cons_vc(&self) -> Outcome<JwtClaims<VcPayload>> {
-        let identity = self.identity.read().await;
+        let identity = self.identity.get();
         let holder_did = identity.did().id().to_string();
         let cred_subj = GxIssuerCredSub {
             id: holder_did,
             gaiax_terms_and_conditions: GAIA_X_TERMS_HASH.to_string(),
         };
         let value = serde_json::to_value(cred_subj)?;
-        Ok(self.build(value, gx::ISSUER, true).await)
+        Ok(self.build(value, vc_types::ISSUER, true).await)
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
@@ -83,13 +70,10 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
         &self,
         registration_number: &str,
     ) -> Outcome<JwtClaims<VcPayload>> {
-        let identity = self.identity.read().await;
+        let identity = self.identity.get();
         let holder_did = identity.did().id().to_string();
 
-        // let lp = &self.config.legal_person;
-        let lp = self.legal_person.get().ok_or_else(|| {
-            Errors::missing_resource("legal_person", "No Gaia-X legal person configured")
-        })?;
+        let lp = self.legal_person.get();
         let cred_subj = LegalPersonCredentialSubject {
             id: holder_did,
             gx_registration_number: RegistrationNumberRef {
@@ -118,13 +102,14 @@ impl GaiaSelfAttesterTrait for GaiaSelfAttester {
         };
 
         let value = serde_json::to_value(cred_subj)?;
-        Ok(self.build(value, gx::LEGAL_PERSON, false).await)
+        Ok(self.build(value, vc_types::LEGAL_PERSON, false).await)
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn certificate_numbers(&self) -> Outcome<Vec<CertificateNumber>> {
-        let identity = self.identity.read().await;
-        let cert = identity.did_doc().first_cert().ok_or_else(|| {
+        let identity = self.identity.get();
+        let cert = identity.did_doc().certs().find_map(|(_, cert)| cert.ok());
+        let cert = cert.ok_or_else(|| {
             Errors::missing_resource(
                 identity.did().id().to_string(),
                 "Your DID document publishes no certificate (x5c)",
@@ -148,11 +133,12 @@ impl GaiaSelfAttester {
         vc_type: VcType,
         own_node: bool,
     ) -> JwtClaims<VcPayload> {
-        let identity = self.identity.read().await;
+        let identity = self.identity.get();
         let holder_did = identity.did().id();
 
         let now = Utc::now();
-        // TODO: Gaia-X uses the https URL where the credential is published as its id (plan row 44).
+        // TODO: `urn:uuid` ids, not the https URL where Gaia-X publishes them, until a verifier needs
+        // it (Gaia-X plan row 44).
         let credential_id = format!("urn:uuid:{}", Uuid::new_v4());
         let subject = if own_node {
             format!("{credential_id}#cs")
@@ -162,7 +148,7 @@ impl GaiaSelfAttester {
         cred_subj["id"] = Value::String(subject.clone());
         let doc = VcDocumentBuilder::new(&vc_type, W3cDataModelVersion::default())
             .id(&credential_id)
-            .issuer(VcIssuer::Did(holder_did.to_string()))
+            .issuer(VcIssuer::id_only(holder_did))
             .credential_subject(cred_subj)
             .valid_from(now)
             .valid_until(now + Duration::days(365))
@@ -170,7 +156,7 @@ impl GaiaSelfAttester {
 
         VcJwtClaimsBuilder::new(W3cDataModelVersion::default())
             .iss(holder_did)
-            .sub(&subject)
+            .subject(&subject)
             .jti(&credential_id)
             .iat(now)
             .exp(now + Duration::days(365))

@@ -23,23 +23,25 @@ use std::sync::{Arc, Mutex};
 
 use auth::http::AuthRouter;
 use auth::modules::GateKeeperModule;
-use auth::services::gatekeeper::gnap::{GnapGateKeeperConfig, GnapGateKeeperService};
 use auth::services::gatekeeper::GateKeeperTrait;
-use auth::types::token::IssuedToken;
+use auth::services::gatekeeper::GnapGateKeeperService;
+use auth::services::gatekeeper::IssuedToken;
 use axum::body::{Body, Bytes};
 use axum::http::{header::AUTHORIZATION, HeaderMap, HeaderValue, Request, StatusCode};
 use common::test_utils::scopes::TestUsers;
 use serde_json::json;
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::Live;
 use ymir_core::utils::{hash_token, json_headers};
-use ymir_crypto::capabilities::HttpSig;
-use ymir_crypto::keys::{DbKeySource, KeySource, PrivateKey};
+use ymir_crypto::capabilities::{HttpSig, HttpSigKey, SignedRequest};
+use ymir_crypto::keys::{KeyMaterial, PrivateKey};
 use ymir_gnap::access_token::{BoundToken, TokenManagement};
+use ymir_gnap::continuation::ContinueRequest;
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_gnap::grant_response::{GrantResponse, GrantResponseKind};
-use ymir_gnap::{ContinueRequest, GrantStatus};
+use ymir_gnap::GrantStatus;
 use ymir_oauth::token_validator::MockOauthTokenValidatorTrait;
 use ymir_oid4vc::verification::VerificationStatus;
 
@@ -48,7 +50,14 @@ use crate::support::builders::{
     recv_interaction_plan, recv_verification, recv_verification_plan, relation, resource_req,
 };
 use crate::support::mocks::Doubles;
-use ymir_gaiax::vc_types as gx;
+use ymir_gaiax::vc_types;
+
+/// The public half of `key` as a client key; HTTP signatures name a JWK by its `kid`.
+fn jwk_material(key: &PrivateKey) -> KeyMaterial {
+    let mut jwk = key.public_jwk();
+    jwk["kid"] = json!("test-key");
+    KeyMaterial::PublicKey(jwk)
+}
 
 /// The peer's continuation `cont-1` for grant `g-1`, handled by the root, verified with `holder`.
 fn continuation(d: &mut Doubles, holder: Option<&'static str>) {
@@ -115,10 +124,10 @@ async fn grant_request_is_stored_and_answered_with_the_verification_uri() {
     d.repos.resource_req.expect_create().times(1).returning(Ok);
     d.gatekeeper
         .expect_required_vcs()
-        .returning(|_| vec![gx::LEGAL_PERSON.into()]);
+        .returning(|_| vec![vc_types::LEGAL_PERSON.into()]);
     d.verifier
         .expect_build_vp_plan()
-        .withf(|id, vcs| id == "g-1" && vcs == [gx::LEGAL_PERSON.into()])
+        .withf(|id, vcs| id == "g-1" && vcs == [vc_types::LEGAL_PERSON.into()])
         .returning(|id, _| Ok(recv_verification_plan(id)));
     d.repos
         .recv_verification
@@ -387,13 +396,13 @@ async fn unknown_token_is_rejected() {
 #[tokio::test]
 async fn incremental_dataset_registration_delegates_to_upsert_and_delete() {
     let mut d = Doubles::default();
-    let sample = ymir_data::entities::shared::registered_dataset::Model {
+    let sample = common::registered_dataset::Model {
         id: "urn:dataset:1".into(),
         catalog_id: "urn:catalog:1".into(),
         location: "https://provider.example/dsp/catalog/datasets".into(),
         requirements: Vec::new(),
         owner_user_id: "u-1".into(),
-        owner_role: ymir_core::types::oauth::RolePath::root(),
+        owner_role: ymir_core::types::access::RolePath::root(),
         owner_visibility: Visibility::Public,
         updated_at: chrono::Utc::now(),
     };
@@ -508,11 +517,11 @@ async fn internal_gatekeeper_facade_routes_reject_non_root_users_with_403() {
     let mut validator = MockOauthTokenValidatorTrait::new();
     validator
         .expect_user_header()
-        .return_const(ymir_oauth::USER_TOKEN_HEADER.to_string());
+        .return_const(ymir_core::types::access::USER_TOKEN_HEADER.to_string());
     validator
         .expect_validate_token()
         .returning(|_| Ok(TestUsers::user("ana", "/admin/upm")));
-    let router = AuthRouter::new(core, Arc::new(validator)).router();
+    let router = AuthRouter::new(core, Arc::new(validator), String::new()).router();
 
     let replace_req = Request::builder()
         .method("PUT")
@@ -539,14 +548,12 @@ async fn internal_gatekeeper_facade_routes_reject_non_root_users_with_403() {
 /// echoing either the supplied value or the stored secret in the error message.
 #[test]
 fn validate_cont_req_never_leaks_secret_tokens_in_error_messages() {
-    let cfg = crate::support::fixtures::config();
-    let gnap_cfg = GnapGateKeeperConfig::from(cfg.as_ref());
-    let service = GnapGateKeeperService::new(gnap_cfg);
+    let service = GnapGateKeeperService::new(crate::support::fixtures::address(), Live::default());
 
     let priv_key = PrivateKey::generate_ed25519();
-    let key_source = KeySource::PublicKey(priv_key.public_key());
+    let material = jwk_material(&priv_key);
     let mut interaction = recv_interaction("g-1");
-    interaction.key_source = DbKeySource::PublicKey(priv_key.public_jwk());
+    interaction.key_source = material.clone();
     interaction.interact_ref = "stored-secret-interact-ref".to_string();
     interaction.continuation_token = "stored-secret-cont-token".to_string();
 
@@ -564,12 +571,15 @@ fn validate_cont_req_never_leaks_secret_tokens_in_error_messages() {
     );
     bad_ref_headers.extend(
         HttpSig::build(
-            &key_source,
-            &priv_key,
-            None,
-            "POST",
-            &interaction.continuation_endpoint,
-            &bad_ref_body,
+            &HttpSigKey {
+                material: &material,
+                key: &priv_key,
+            },
+            &SignedRequest {
+                method: "POST",
+                url: &interaction.continuation_endpoint,
+                body: &bad_ref_body,
+            },
             "application/json",
             Some("stored-secret-cont-token"),
         )
@@ -596,12 +606,15 @@ fn validate_cont_req_never_leaks_secret_tokens_in_error_messages() {
     );
     bad_tok_headers.extend(
         HttpSig::build(
-            &key_source,
-            &priv_key,
-            None,
-            "POST",
-            &interaction.continuation_endpoint,
-            &good_ref_body,
+            &HttpSigKey {
+                material: &material,
+                key: &priv_key,
+            },
+            &SignedRequest {
+                method: "POST",
+                url: &interaction.continuation_endpoint,
+                body: &good_ref_body,
+            },
             "application/json",
             Some("attacker-cont-token"),
         )
@@ -619,8 +632,8 @@ fn validate_cont_req_never_leaks_secret_tokens_in_error_messages() {
 /// fails with GNAP error and leaves the stored `resource_req` untouched.
 #[tokio::test]
 async fn patch_missing_vcs_without_interact_fails_without_overwriting_resource_req() {
+    use ymir_gnap::continuation::ModifyRequest;
     use ymir_gnap::grant_request::access::{AccessTokenRequest, ResourceAccess};
-    use ymir_gnap::ModifyRequest;
 
     let mut d = Doubles::default();
     d.repos
@@ -651,22 +664,20 @@ async fn patch_missing_vcs_without_interact_fails_without_overwriting_resource_r
         .registered_dataset
         .expect_get_by_ids()
         .returning(|_| {
-            Ok(vec![
-                ymir_data::entities::shared::registered_dataset::Model {
-                    id: "urn:dataset:restricted".to_string(),
-                    catalog_id: "urn:catalog:1".to_string(),
-                    location: "http://me/dsp/current/catalog/datasets".to_string(),
-                    requirements: vec![gx::VAT_ID],
-                    owner_user_id: "u-1".to_string(),
-                    owner_role: ymir_core::types::oauth::RolePath::root(),
-                    owner_visibility: Visibility::Public,
-                    updated_at: chrono::Utc::now(),
-                },
-            ])
+            Ok(vec![common::registered_dataset::Model {
+                id: "urn:dataset:restricted".to_string(),
+                catalog_id: "urn:catalog:1".to_string(),
+                location: "http://me/dsp/current/catalog/datasets".to_string(),
+                requirements: vec![vc_types::VAT_ID],
+                owner_user_id: "u-1".to_string(),
+                owner_role: ymir_core::types::access::RolePath::root(),
+                owner_visibility: Visibility::Public,
+                updated_at: chrono::Utc::now(),
+            }])
         });
     d.gatekeeper
         .expect_required_vcs()
-        .returning(|_| vec![gx::VAT_ID.into()]);
+        .returning(|_| vec![vc_types::VAT_ID.into()]);
     d.repos
         .recv_verification
         .expect_get_all_by_grant()
@@ -684,8 +695,8 @@ async fn patch_missing_vcs_without_interact_fails_without_overwriting_resource_r
 /// a new OID4VP verification round and returns `Pending`.
 #[tokio::test]
 async fn patch_missing_vcs_with_interact_opens_new_verification_round() {
+    use ymir_gnap::continuation::ModifyRequest;
     use ymir_gnap::grant_request::access::{AccessTokenRequest, ResourceAccess};
-    use ymir_gnap::ModifyRequest;
 
     let mut d = Doubles::default();
     d.repos
@@ -720,7 +731,7 @@ async fn patch_missing_vcs_with_interact_opens_new_verification_round() {
         .returning(|_| Ok(vec![]));
     d.gatekeeper
         .expect_required_vcs()
-        .returning(|_| vec![gx::VAT_ID.into()]);
+        .returning(|_| vec![vc_types::VAT_ID.into()]);
     d.repos
         .recv_verification
         .expect_get_all_by_grant()
@@ -762,7 +773,7 @@ async fn patch_missing_vcs_with_interact_opens_new_verification_round() {
 #[tokio::test]
 async fn rotation_expiry_clears_token_hashes_concurrent_race_fails_and_revocation_clears_hashes() {
     use chrono::Duration;
-    use ymir_data::entities::received::grant::FinalRotation;
+    use ymir_gnap::entities::received_grant::FinalRotation;
     use ymir_gnap::grant_response::ErrorCode;
 
     // 1. Expired `managing_expires_at` during rotation clears `final_token_hash` & `managing_token_hash`.
@@ -804,7 +815,7 @@ async fn rotation_expiry_clears_token_hashes_concurrent_race_fails_and_revocatio
         .await;
     assert!(matches!(
         expired_resp,
-        GrantResponse::Error(ref e) if matches!(e.error, ErrorCode::InvalidRotation)
+        GrantResponse::Error(ref e) if matches!(e.error.code(), ErrorCode::InvalidRotation)
     ));
 
     // 2. Concurrent rotation (`rotate_final` returning `false`) yields `InvalidRotation`.
@@ -856,7 +867,7 @@ async fn rotation_expiry_clears_token_hashes_concurrent_race_fails_and_revocatio
         .await;
     assert!(matches!(
         race_resp,
-        GrantResponse::Error(ref e) if matches!(e.error, ErrorCode::InvalidRotation)
+        GrantResponse::Error(ref e) if matches!(e.error.code(), ErrorCode::InvalidRotation)
     ));
 
     // 3. Revocation clears both hashes and finalizes the grant.
@@ -907,13 +918,12 @@ async fn rotation_expiry_clears_token_hashes_concurrent_race_fails_and_revocatio
 #[tokio::test]
 async fn finish_interaction_url_encodes_redirect_and_sends_public_reason_in_push() {
     use axum::routing::post;
-    use axum::{Json, Router as AxumRouter};
+    use axum::Json;
+    use ymir_gnap::finish::{InteractionFinishResponse, RejectedCallbackBody};
     use ymir_gnap::grant_request::interact::FinishMethod;
-    use ymir_gnap::{InteractionFinishResponse, RejectedCallbackBody};
     use ymir_vc::Rejection;
 
-    let cfg = crate::support::fixtures::config();
-    let service = GnapGateKeeperService::new(GnapGateKeeperConfig::from(cfg.as_ref()));
+    let service = GnapGateKeeperService::new(crate::support::fixtures::address(), Live::default());
 
     // Redirect with internal error -> generic URL-encoded reason, zero internal secret leaked.
     let mut redirect_i = recv_interaction("g-1");
@@ -927,7 +937,10 @@ async fn finish_interaction_url_encodes_redirect_and_sends_public_reason_in_push
         .await
         .unwrap();
     match res {
-        InteractionFinishResponse::Failure(Some(uri), public) => {
+        InteractionFinishResponse::Failure {
+            redirect: Some(uri),
+            reason: public,
+        } => {
             assert_eq!(
                 uri,
                 "https://peer.example/cb?flow=1&rejected=verification+rejected"
@@ -940,7 +953,7 @@ async fn finish_interaction_url_encodes_redirect_and_sends_public_reason_in_push
     // Push with public `Rejection::Expired` -> posts `a credential has expired` to peer callback.
     let received_push: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let push_capture = received_push.clone();
-    let app = AxumRouter::new().route(
+    let app = axum::Router::new().route(
         "/cb",
         post(move |Json(body): Json<RejectedCallbackBody>| {
             let cap = push_capture.clone();
@@ -965,7 +978,10 @@ async fn finish_interaction_url_encodes_redirect_and_sends_public_reason_in_push
         .unwrap();
     assert!(matches!(
         push_res,
-        InteractionFinishResponse::Failure(None, Some(ref r)) if r == "a credential has expired"
+        InteractionFinishResponse::Failure {
+            redirect: None,
+            reason: Some(ref r),
+        } if r == "a credential has expired"
     ));
     assert_eq!(
         received_push.lock().unwrap().as_deref(),
@@ -978,19 +994,22 @@ async fn finish_interaction_url_encodes_redirect_and_sends_public_reason_in_push
 #[test]
 fn httpsig_validates_ed25519_request_and_rejects_tampered_body_method_or_token() {
     let priv_key = PrivateKey::generate_ed25519();
-    let key_source = KeySource::PublicKey(priv_key.public_key());
+    let material = jwk_material(&priv_key);
     let uri = "https://provider.example/api/v1/gate/continue/cont-99";
     let body = Bytes::from_static(br#"{"interact_ref":"iref-99"}"#);
 
     let mut headers = json_headers();
     headers.extend(
         HttpSig::build(
-            &key_source,
-            &priv_key,
-            None,
-            "POST",
-            uri,
-            &body,
+            &HttpSigKey {
+                material: &material,
+                key: &priv_key,
+            },
+            &SignedRequest {
+                method: "POST",
+                url: uri,
+                body: &body,
+            },
             "application/json",
             Some("GNAP token-abc"),
         )
@@ -998,22 +1017,51 @@ fn httpsig_validates_ed25519_request_and_rejects_tampered_body_method_or_token()
     );
     headers.insert(AUTHORIZATION, HeaderValue::from_static("GNAP token-abc"));
 
-    assert!(HttpSig::verify(&headers, &key_source, "POST", uri, &body).is_ok());
+    assert!(HttpSig::verify(
+        &headers,
+        &material,
+        &SignedRequest {
+            method: "POST",
+            url: uri,
+            body: &body,
+        },
+    )
+    .is_ok());
 
     // Tampered body digest
     assert!(HttpSig::verify(
         &headers,
-        &key_source,
-        "POST",
-        uri,
-        &Bytes::from_static(br#"{"interact_ref":"forged"}"#),
+        &material,
+        &SignedRequest {
+            method: "POST",
+            url: uri,
+            body: &Bytes::from_static(br#"{"interact_ref":"forged"}"#),
+        },
     )
     .is_err());
 
     // Tampered HTTP method
-    assert!(HttpSig::verify(&headers, &key_source, "PATCH", uri, &body).is_err());
+    assert!(HttpSig::verify(
+        &headers,
+        &material,
+        &SignedRequest {
+            method: "PATCH",
+            url: uri,
+            body: &body,
+        },
+    )
+    .is_err());
 
     // Wrong signing key
-    let wrong_key = KeySource::PublicKey(PrivateKey::generate_ed25519().public_key());
-    assert!(HttpSig::verify(&headers, &wrong_key, "POST", uri, &body).is_err());
+    let wrong_material = jwk_material(&PrivateKey::generate_ed25519());
+    assert!(HttpSig::verify(
+        &headers,
+        &wrong_material,
+        &SignedRequest {
+            method: "POST",
+            url: uri,
+            body: &body,
+        },
+    )
+    .is_err());
 }

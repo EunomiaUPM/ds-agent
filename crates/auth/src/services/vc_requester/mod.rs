@@ -17,6 +17,7 @@
 
 //! Client side of GNAP towards authorities.
 
-pub mod basic;
+mod service;
 mod vc_requester_trait;
+pub use service::VcRequesterService;
 pub use vc_requester_trait::{MockVcRequesterTrait, VcRequesterTrait};

@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use auth::core::AuthCore;
-use auth::data::factory::MockAuthRepoTrait;
+use auth::data::{MockAuthRepoTrait, MockRegisteredDatasetRepoTrait};
 use auth::services::callback::MockCallbackTrait;
 use auth::services::gaia_self_attester::MockGaiaSelfAttesterTrait;
 use auth::services::gatekeeper::MockGateKeeperTrait;
@@ -34,14 +34,13 @@ use ymir_data::repo::traits::sent::{
     MockSentGrantRepoTrait, MockSentInteractionRepoTrait, MockSentVerificationRepoTrait,
 };
 use ymir_data::repo::traits::shared::{
-    MockParticipantRelationRepoTrait, MockParticipantRepoTrait, MockRegisteredDatasetRepoTrait,
-    MockResourceReqRepoTrait,
+    MockParticipantRelationRepoTrait, MockParticipantRepoTrait, MockResourceReqRepoTrait,
 };
 use ymir_issuer::MockIssuerTrait;
 use ymir_verifier::MockVerifierTrait;
 use ymir_wallet_client::MockWalletTrait;
 
-use crate::support::fixtures::config;
+use crate::support::fixtures::address;
 
 #[derive(Default)]
 pub struct Repos {
@@ -125,7 +124,7 @@ impl Doubles {
             Arc::new(self.wallet),
             Some(Arc::new(self.gaia)),
             Some(Arc::new(self.issuer)),
-            config(),
+            address(),
             None,
         )
     }
@@ -142,7 +141,7 @@ impl Doubles {
             Arc::new(self.wallet),
             None,
             None,
-            config(),
+            address(),
             None,
         )
     }

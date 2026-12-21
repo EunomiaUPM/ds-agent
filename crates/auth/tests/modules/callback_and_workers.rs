@@ -29,9 +29,10 @@ use sha2::{Digest, Sha256, Sha384, Sha512};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use ymir_core::errors::Errors;
+use ymir_gnap::finish::ApprovedCallbackBody;
 use ymir_gnap::grant_request::interact::HashMethod;
-use ymir_gnap::ApprovedCallbackBody;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::BackgroundWorker;
+use ymir_vault::FileVault;
 
 use crate::support::builders::{sent_grant, sent_interaction};
 use crate::support::mocks::Doubles;
@@ -40,7 +41,8 @@ use crate::support::mocks::Doubles;
 /// forged hashes or unsupported hash algorithms.
 #[test]
 fn basic_callback_service_validates_sha256_sha384_sha512_and_rejects_mismatch() {
-    let svc = BasicCallbackService::without_vault();
+    let vault = FileVault::new(std::env::temp_dir().join("auth-tests-empty-vault"));
+    let svc = BasicCallbackService::new(Arc::new(vault));
     let grant = sent_grant("ana", "/admin/upm", "g-cb", true);
     let raw_input = format!("client-nonce\nas-nonce-1\niref-1\n{}", grant.grant_endpoint);
 

@@ -15,8 +15,35 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Repository factory and migrations.
+//! Repositories and migrations: ymir's tables plus `registered_datasets`, the only one of its own.
 
-pub mod factory;
-pub mod migrations;
-pub mod sea_orm;
+mod m20261028_120000_registered_dataset;
+mod registered_dataset_repo;
+mod registered_dataset_repo_trait;
+mod repo;
+mod repo_trait;
+
+pub use registered_dataset_repo_trait::{
+    MockRegisteredDatasetRepoTrait, RegisteredDatasetRepoTrait,
+};
+pub use repo::AuthRepoForSql;
+pub use repo_trait::{AuthRepoTrait, MockAuthRepoTrait};
+
+use sea_orm_migration::MigrationTrait;
+use ymir_data::migrations::{received, sent, shared};
+
+/// Auth tables, in creation order.
+pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+    let own: Box<dyn MigrationTrait> = Box::new(m20261028_120000_registered_dataset::Migration);
+    [
+        shared::participant(),
+        shared::participant_relation(),
+        shared::resource_request(),
+        vec![own],
+        received::migrations(),
+        sent::migrations(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}

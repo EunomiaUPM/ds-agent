@@ -18,19 +18,21 @@
 //! VerifierModule: checking a peer's presentation and closing its GNAP interaction with the
 //! result, whether it passed or not.
 
+use auth::errors::GrantConflict;
 use auth::modules::VerifierModule;
 use ymir_core::errors::Errors;
 use ymir_crypto::Verified;
-use ymir_gnap::{GrantStatus, InteractionFinishResponse};
-use ymir_oid4vc::verification::{VerificationStatus, VerifyPayload};
+use ymir_gnap::finish::InteractionFinishResponse;
+use ymir_gnap::GrantStatus;
+use ymir_oid4vc::errors::AuthorizationErrorCode;
+use ymir_oid4vc::verification::{DirectPostPayload, VerificationStatus};
 
 use crate::support::builders::{recv_grant, recv_interaction, recv_verification, signed_vp};
 use crate::support::mocks::Doubles;
 
-fn payload() -> VerifyPayload {
-    VerifyPayload::Presentation {
+fn payload() -> DirectPostPayload {
+    DirectPostPayload::Presentation {
         vp_token: "vp-token".to_string(),
-        presentation_submission: None,
     }
 }
 
@@ -109,7 +111,11 @@ async fn replayed_non_pending_verification_is_rejected_with_conflict() {
         let Err(err) = d.core().verify("state-1".to_string(), payload()).await else {
             panic!("non-pending verification must reject replay");
         };
-        assert!(matches!(err, Errors::ConflictError { .. }));
+        let conflict = err.downcast::<GrantConflict>();
+        assert!(matches!(
+            conflict,
+            Some(GrantConflict::AlreadyAnswered { .. })
+        ));
     }
 }
 
@@ -139,7 +145,12 @@ async fn rejected_presentation_finishes_the_interaction_with_failure() {
     d.gatekeeper
         .expect_finish_interaction()
         .withf(|_, result| result.is_err())
-        .returning(|_, _| Ok(InteractionFinishResponse::Failure(None, None)));
+        .returning(|_, _| {
+            Ok(InteractionFinishResponse::Failure {
+                redirect: None,
+                reason: None,
+            })
+        });
 
     let response = d
         .core()
@@ -147,7 +158,10 @@ async fn rejected_presentation_finishes_the_interaction_with_failure() {
         .await
         .unwrap();
 
-    assert!(matches!(response, InteractionFinishResponse::Failure(..)));
+    assert!(matches!(
+        response,
+        InteractionFinishResponse::Failure { .. }
+    ));
 }
 
 /// A wallet that cannot present (OID4VP error response, e.g. it lacks the credentials) fails
@@ -176,10 +190,15 @@ async fn wallet_refusal_fails_the_verification_and_finishes_the_grant() {
     d.gatekeeper
         .expect_finish_interaction()
         .withf(|_, result| result.is_err())
-        .returning(|_, _| Ok(InteractionFinishResponse::Failure(None, None)));
+        .returning(|_, _| {
+            Ok(InteractionFinishResponse::Failure {
+                redirect: None,
+                reason: None,
+            })
+        });
 
-    let refusal = VerifyPayload::Refusal {
-        error: "access_denied".to_string(),
+    let refusal = DirectPostPayload::Refusal {
+        error: AuthorizationErrorCode::AccessDenied,
         error_description: Some("no credential matches the presentation definition".to_string()),
     };
     let response = d
@@ -188,5 +207,8 @@ async fn wallet_refusal_fails_the_verification_and_finishes_the_grant() {
         .await
         .unwrap();
 
-    assert!(matches!(response, InteractionFinishResponse::Failure(..)));
+    assert!(matches!(
+        response,
+        InteractionFinishResponse::Failure { .. }
+    ));
 }

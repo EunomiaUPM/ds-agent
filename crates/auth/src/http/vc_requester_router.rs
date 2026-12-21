@@ -23,21 +23,21 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::Value;
 use ymir_core::errors::AppResult;
-use ymir_data::entities::sent::grant::Model;
-use ymir_data::entities::sent::verification;
-use ymir_gnap::CallbackBody;
-use ymir_http::extract::extract_payload;
-use ymir_wallet_client::types::OidcUri;
+use ymir_gnap::entities::sent_grant::Model;
+use ymir_gnap::finish::CallbackBody;
+use ymir_http::extract::Extract;
+use ymir_oid4vc::entities::sent_verification;
+use ymir_wallet_client::types::Oid4vcUri;
 
-use crate::entities::filters::SentGrantFilter;
 use crate::modules::VcRequesterModule;
-use crate::types::entities::ReachAuthority;
-use crate::types::request::PresentBody;
-use crate::types::response::ResolvedPresentation;
+use crate::types::PresentBody;
+use crate::types::ReachAuthority;
+use crate::types::ResolvedPresentation;
 use common::routes::auth::vc_request;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::Paginated;
 use ymir_data::query::{QueryFilter, QuerySpec};
+use ymir_data::repo::traits::sent::SentGrantFilter;
 
 pub type VcRequesterQuery = QuerySpec<SentGrantFilter>;
 
@@ -98,7 +98,7 @@ impl VcRequesterRouter {
         Path(id): Path<String>,
         payload: Result<Json<CallbackBody>, JsonRejection>,
     ) -> AppResult<()> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         requester.manage_interaction_finish(&id, payload).await
     }
 
@@ -144,7 +144,7 @@ impl VcRequesterRouter {
         user: UserInfo,
         payload: Result<Json<ReachAuthority>, JsonRejection>,
     ) -> AppResult<()> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         requester.beg_vc(&user, payload).await
     }
 
@@ -152,9 +152,9 @@ impl VcRequesterRouter {
         State(requester): State<Arc<dyn VcRequesterModule>>,
         user: UserInfo,
         Path(id): Path<String>,
-        payload: Result<Json<OidcUri>, JsonRejection>,
+        payload: Result<Json<Oid4vcUri>, JsonRejection>,
     ) -> AppResult<()> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         requester.process_oid4vci(&user, &id, payload).await
     }
 
@@ -162,9 +162,9 @@ impl VcRequesterRouter {
         State(requester): State<Arc<dyn VcRequesterModule>>,
         user: UserInfo,
         Path(id): Path<String>,
-        payload: Result<Json<OidcUri>, JsonRejection>,
-    ) -> AppResult<Json<verification::Model>> {
-        let payload = extract_payload(payload)?;
+        payload: Result<Json<Oid4vcUri>, JsonRejection>,
+    ) -> AppResult<Json<sent_verification::Model>> {
+        let payload = Extract::payload(payload)?;
         Ok(Json(requester.process_oid4vp(&user, &id, payload).await?))
     }
 
@@ -182,7 +182,7 @@ impl VcRequesterRouter {
         user: UserInfo,
         Path(id): Path<String>,
         body: Option<Json<PresentBody>>,
-    ) -> AppResult<Json<verification::Model>> {
+    ) -> AppResult<Json<sent_verification::Model>> {
         let choice = body.and_then(|Json(body)| body.choice);
         Ok(Json(requester.present_oid4vp(&user, &id, choice).await?))
     }

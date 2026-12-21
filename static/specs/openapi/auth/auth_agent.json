@@ -3647,10 +3647,8 @@
             ]
           },
           "auto": {
-            "type": [
-              "boolean",
-              "null"
-            ],
+            "type": "boolean",
+            "default": true,
             "description": "Run the manual steps automatically."
           }
         }
@@ -3687,20 +3685,16 @@
             }
           },
           "auto": {
-            "type": [
-              "boolean",
-              "null"
-            ],
+            "type": "boolean",
+            "default": true,
             "description": "Run the manual steps automatically."
           },
           "visibility": {
             "$ref": "#/components/schemas/Visibility"
           },
           "requested": {
-            "type": [
-              "boolean",
-              "null"
-            ],
+            "type": "boolean",
+            "default": true,
             "description": "Whether this side requested the grant."
           }
         }

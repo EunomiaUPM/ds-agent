@@ -1,6 +1,6 @@
 # auth
 
-The SSI authentication and authorization agent (`ssi-auth-agent`). It connects to the participant's Fafnir wallet, resolves and serves DIDs, obtains Verifiable Credentials from authorities over GNAP + OID4VCI, onboards with peer connectors over GNAP + OID4VP (`Draft20` and `V1_0`), guards inbound DSP traffic via dataset-scoped GNAP grants, and exposes optional Gaia-X self-attestation / Notary / Compliance / Dispatcher flows.
+The authentication and authorization agent (`auth-agent`). It connects to the participant's Fafnir wallet, resolves and serves DIDs, obtains Verifiable Credentials from authorities over GNAP + OID4VCI, onboards with peer connectors over GNAP + OID4VP 1.0, guards inbound DSP traffic via dataset-scoped GNAP grants, and exposes optional Gaia-X self-attestation / Notary / Compliance / Dispatcher flows.
 
 User authentication is delegated to an external OIDC provider (Keycloak via `ymir_oauth`).
 
@@ -8,22 +8,22 @@ User authentication is delegated to an external OIDC provider (Keycloak via `ymi
 
 ```
 src/
-├── lib.rs           SERVICE_NAME (`ssi-auth-agent`)
+├── lib.rs           SERVICE_NAME (`auth-agent`)
 ├── main.rs          AgentCli::<AuthBoot>
+├── config/          The `auth` section (`AuthConfig`) and the standalone root (`AuthAgentConfig`)
 ├── core/            AuthCore: wires all capabilities and shared L1 token cache
 ├── modules/         Capability traits (Participant, VcRequester, PeerConnector, SentPresentation, GateKeeper, Verifier, GaiaSelfAttester)
-├── services/        GNAP gatekeeper, peer connector, VC requester, HttpSig callbacks, Gaia-X self-attester
-├── entities/        Participant, sent-grant, and received-grant filters
-├── types/           Request/response payloads, token lifetimes, and canonical auth events
-├── data/            SeaORM migrations and repository factory over ymir-data
-├── facades/         In-process adapters (`MatesLocalFacade`, `GrantsLocalFacade`, `RegistryLocalFacade`)
+├── services/        GNAP gatekeeper, peer connector, VC requester, HttpSig callbacks, GNAP signer, Gaia-X self-attester, events
+├── types/           Request bodies and views shared by routers, modules and services; Gaia-X forms; token lifetimes
+├── data/            Migrations and repositories: ymir's plus `registered_datasets`
+├── facades/         In-process adapters (`ParticipantsLocalFacade`, `GrantsLocalFacade`, `RegistryLocalFacade`)
 ├── http/            Per-capability Axum routers mounted by `AuthRouter`
 ├── workers/         `GrantExpiryWorker` sweeping expired/stale grants and pending verifications
-└── setup/           `AuthModule`, `SelfParticipantOnboarder`, and standalone bootstrap
+└── setup/           `AuthModule`, `AuthSeeder`, and standalone bootstrap
 tests/
 ├── modules/         Capability, service, worker, and HTTP router tests over mocked ports
-├── entities/        Filter and status deserialization tests
-└── support/         Builders, config fixtures, and `Doubles` port harness
+├── entities/        Deserialization tests of the list filters (from ymir-data)
+└── support/         Builders, the agent's address, and `Doubles` port harness
 ```
 
 ## Capabilities
@@ -34,13 +34,21 @@ tests/
 | `VcRequesterModule` | Requests credentials from authorities over GNAP, verifies counterparty OID4VP challenges (`SentPresentationModule`), and redeems OID4VCI offers |
 | `PeerConnectorModule` | Initiates GNAP access grants, widens access (`PATCH`), rotates/renews tokens, and revokes grants on disconnect |
 | `GateKeeperModule` | Validates HttpSig-bound GNAP requests/continuations/modifications/rotations/revocations and authorizes peer tokens per dataset/catalog |
-| `VerifierModule` | Serves Presentation Definitions / signed Request Objects and verifies single-use (`Pending`) OID4VP presentations |
-| `GaiaSelfAttesterModule` | Root-only Gaia-X certificate inspection, Notary registration VCs, LegalPerson/Terms self-issuance, Compliance, and Dispatcher flows (mounted only when `gaia_config` is configured) |
+| `VerifierModule` | Serves signed Request Objects and verifies single-use (`Pending`) OID4VP presentations |
+| `GaiaSelfAttesterModule` | Root-only Gaia-X certificate inspection, Notary registration VCs, LegalPerson/Terms self-issuance, Compliance, and Dispatcher flows (mounted only when `legal_person` is configured) |
+
+## Config
+
+The `auth` section (`AuthConfig`): `wallet`, `did`, `request_passing`, and, editable at runtime, `client`
+(its `class_id` is the nick authorities give it), `requested_vcs` and `legal_person` (with it, Gaia-X
+self-attestation and the local issuer). Run on its own (`AuthBoot`), the agent reads `AuthAgentConfig`: the
+same flat file as the monolith, `EUNOMIA_DS_AGENT__…` variables on top. Its certificate and key are read from
+the vault (`identity/cert`, `identity/private_key`) at each signed GNAP request.
 
 ## In-Process Integration (Monolith)
 
 `AuthModule::local_ports()` provides `AuthPorts` to sibling modules in the monolith:
-- `MatesLocalFacade` — participant resolution for `catalog-agent`, `negotiation-agent`, and `transfer-agent`.
+- `ParticipantsLocalFacade` — participant resolution for `catalog-agent`, `negotiation-agent`, and `transfer-agent`.
 - `GrantsLocalFacade` — peer token verification/authorization (`GateKeeperModule`) and outbound peer token acquisition (`PeerConnectorModule`).
 - `RegistryLocalFacade` — incremental dataset registration from `catalog-agent` into the gatekeeper's dataset requirement registry.
 
@@ -55,7 +63,7 @@ Mounted under `{api}` (plus wallet `.well-known` routes at root):
 | `/vc-request` | `/callback/{id}` | `/beg`, `/all`, `/{id}`, `/{id}/details`, `/oid4vci/{id}`, `/oid4vp/{id}/*` |
 | `/gate` | `/access`, `/continue/{id}` (`POST`/`PATCH`), `/token/{id}` (`POST`/`DELETE`) | `/request/all`, `/request/{id}`, `/request/{id}/details`, root-only `/token/verify`, `/token/authorize`, `/registry/datasets` |
 | `/peer-connection` | `/callback/{id}` | `/connect`, `/request/all`, `/request/{id}`, `/request/{id}/details`, `/request/{id}/access`, `/oid4vp/{id}*`, `/token/{id}*` |
-| `/verifier` | `/pd/{state}`, `/request/{state}`, `/verify/{state}` | — |
+| `/verifier` | `/request/{state}`, `/verify/{state}` | — |
 | `/gaia` | — | Root-only `/notary/certificate`, `/notary`, `/generate`, `/compliance`, `/dispatcher/*` (when enabled) |
 | `/docs` | OpenAPI specification | — |
 

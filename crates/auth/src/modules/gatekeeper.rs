@@ -15,39 +15,42 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::entities::filters::RecvGrantFilter;
+use crate::errors::GrantErrors;
+use crate::services::events::AuthEvents;
+use crate::services::gatekeeper::IssuedToken;
 use crate::services::gatekeeper::TokenAuthCache;
 use crate::services::{HasEventSink, HasGateKeeper, HasRepo};
-use crate::types::events::AuthEvents;
-use crate::types::token::IssuedToken;
-use crate::types::token_lifetimes::PENDING_GRANT_TTL_SECS;
+use crate::types::PENDING_GRANT_TTL_SECS;
 use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, Utc};
-use common::facades::grants_facade::VerifiedPeer;
+use common::facades::auth::grants::VerifiedPeer;
+use common::registered_dataset;
 use events::EventActor;
 use serde_json::{json, Value};
 use ymir_core::errors::Errors;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::{RolePath, RoleTrait, UserInfo};
+use ymir_core::types::access::{RolePath, RoleTrait, UserInfo};
 use ymir_core::utils::{create_opaque_token, hash_token, require_field};
 use ymir_crypto::jwt::Jwt;
-use ymir_data::entities::received::{grant, interaction};
-use ymir_data::entities::shared::{registered_dataset, resource_req};
-use ymir_data::listing::{GrantSort, RecvGrantListFilter};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_data::repo::traits::received::RecvGrantFilter;
+use ymir_data::ListSort;
 use ymir_gnap::access_token::BoundToken;
+use ymir_gnap::entities::resource_req;
+use ymir_gnap::entities::{received_grant, received_interaction};
 use ymir_gnap::grant_request::access::{
     dsp_base, location_matches, AccessNeed, AccessType, ResourceAccess,
 };
 use ymir_gnap::grant_request::GrantKind;
 use ymir_gnap::grant_response::{Continuation, ErrorCode, ErrorResponse, GrantResponse};
 use ymir_gnap::GrantStatus;
-use ymir_http::extract::errors_to_error_code;
 use ymir_oauth::OwnershipTrait;
 use ymir_oid4vc::verification::VerificationStatus;
-use ymir_vc::{VcPayload, VcRequirement, VcType};
+use ymir_vc::types::{VcRequirement, VcType};
+use ymir_vc::vcs::VcClaimsExt;
+use ymir_vc::vcs::VcPayload;
 use ymir_verifier::HasVerifier;
 
 /// Answering GNAP grant requests from peers: each one is verified with an OID4VP presentation.
@@ -70,17 +73,14 @@ pub trait GateKeeperModule:
         filter: &RecvGrantFilter,
         page: &Page,
         sort: &Sort,
-    ) -> Outcome<Paginated<grant::Model>> {
-        let list_page = page.list_page(sort, GrantSort::Created, GrantSort::Updated)?;
-        let list_filter = RecvGrantListFilter {
-            user_id: user.id().to_string(),
-            role: user.role().clone(),
-            kind: filter.kind.clone().unwrap_or(GrantKind::AccessToken),
-            nick_contains: filter.participant_nick.clone(),
-            status: filter.status.clone(),
-            created_after: filter.created_after,
-            created_before: filter.created_before,
-        };
+    ) -> Outcome<Paginated<received_grant::Model>> {
+        let list_page = page.list_page(sort)?;
+        let also_visible = self
+            .repo()
+            .registered_dataset()
+            .grants_seen_by(user)
+            .await?;
+        let list_filter = filter.list_filter(user, GrantKind::AccessToken, also_visible);
         let listed = self
             .repo()
             .recv_grant()
@@ -93,10 +93,10 @@ pub trait GateKeeperModule:
             Some(listed.total),
             |last| {
                 let ts = match sort_field {
-                    GrantSort::Created => last.created_at,
-                    GrantSort::Updated => last.ended_at.unwrap_or(last.created_at),
+                    ListSort::Created => last.created_at,
+                    ListSort::Updated => last.ended_at.unwrap_or(last.created_at),
                 };
-                Cursor::encode_composite(&ts, &last.id)
+                Cursor::encode(&ts, &last.id)
             },
         ))
     }
@@ -104,7 +104,7 @@ pub trait GateKeeperModule:
     /// The received grant `id` if `user` sees it, by its role or because it grants a dataset
     /// `user` sees; missing-resource error otherwise.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn get_by_id(&self, user: &UserInfo, id: &str) -> Outcome<grant::Model> {
+    async fn get_by_id(&self, user: &UserInfo, id: &str) -> Outcome<received_grant::Model> {
         let grant = self.repo().recv_grant().get_by_id(id).await?;
         let seen = user.ensure_sees_team(&grant.role, &grant.visibility, id);
         if seen.is_err() {
@@ -237,8 +237,8 @@ pub trait GateKeeperModule:
             .await
             .unwrap_or_else(|e| {
                 e.log();
-                let code = errors_to_error_code(&e);
-                GrantResponse::Error(ErrorResponse { error: code })
+                let code = ErrorCode::from(&e);
+                GrantResponse::Error(ErrorResponse::from(code))
             })
     }
 
@@ -255,8 +255,8 @@ pub trait GateKeeperModule:
             .await
             .unwrap_or_else(|e| {
                 e.log();
-                let code = errors_to_error_code(&e);
-                GrantResponse::Error(ErrorResponse { error: code })
+                let code = ErrorCode::from(&e);
+                GrantResponse::Error(ErrorResponse::from(code))
             })
     }
 
@@ -272,8 +272,8 @@ pub trait GateKeeperModule:
             .await
             .unwrap_or_else(|e| {
                 e.log();
-                let code = errors_to_error_code(&e);
-                GrantResponse::Error(ErrorResponse { error: code })
+                let code = ErrorCode::from(&e);
+                GrantResponse::Error(ErrorResponse::from(code))
             })
     }
 
@@ -288,11 +288,13 @@ pub trait GateKeeperModule:
             .await
             .unwrap_or_else(|e| {
                 e.log();
-                let error = match errors_to_error_code(&e) {
-                    server @ ErrorCode::Other(_) => server,
+                let error = match ErrorCode::from(&e) {
+                    server @ (ErrorCode::ServerError
+                    | ErrorCode::UpstreamError
+                    | ErrorCode::Other(_)) => server,
                     _ => ErrorCode::InvalidRotation,
                 };
-                GrantResponse::Error(ErrorResponse { error })
+                GrantResponse::Error(ErrorResponse::from(error))
             })
     }
 
@@ -369,13 +371,13 @@ pub trait GateKeeperModule:
     // Internal steps of the flow
     // ==========================================================================================
 
-    async fn gate_event(&self, grant: &grant::Model, action: &str) {
+    async fn gate_event(&self, grant: &received_grant::Model, action: &str) {
         self.gate_event_with_actor(grant, action, None).await;
     }
 
     async fn gate_event_with_actor(
         &self,
-        grant: &grant::Model,
+        grant: &received_grant::Model,
         action: &str,
         actor: Option<EventActor>,
     ) {
@@ -383,7 +385,7 @@ pub trait GateKeeperModule:
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn get_managed_grant(&self, managing_id: &str) -> Outcome<grant::Model> {
+    async fn get_managed_grant(&self, managing_id: &str) -> Outcome<received_grant::Model> {
         let grant = self
             .repo()
             .recv_grant()
@@ -615,7 +617,7 @@ pub trait GateKeeperModule:
         let missing = self.missing_credentials(&grant.id, required).await?;
         let covered = missing.is_empty();
         if !covered && modify.interact.is_none() {
-            return Err(Errors::conflict("Requested access requires additional credentials; include interact to present them"));
+            return Err(Errors::interact_required(&grant.id));
         }
 
         let mut resource_req = self.repo().resource_req().get_by_id(&grant.id).await?;
@@ -658,7 +660,11 @@ pub trait GateKeeperModule:
     }
 
     /// New tokens for an approved grant, within its lifetime; the previous ones stop working.
-    fn reissue_token(&self, grant: &mut grant::Model, now: DateTime<Utc>) -> Outcome<IssuedToken> {
+    fn reissue_token(
+        &self,
+        grant: &mut received_grant::Model,
+        now: DateTime<Utc>,
+    ) -> Outcome<IssuedToken> {
         let (rotation, issued) = self.gatekeeper().rotate_token(grant, now)?;
         grant.final_token_hash = Some(rotation.final_token_hash);
         grant.final_expires_at = Some(rotation.final_expires_at);
@@ -729,7 +735,10 @@ pub trait GateKeeperModule:
     /// needs a `PATCH`. A `dataset` by `locations` becomes the `catalog` of each location and one
     /// `dataset` per covered one registered there, and the grant passes to the longest role they
     /// all hang from; a `dataset` by id, if registered and covered; the rest as asked.
-    async fn grant_requested(&self, grant: &mut grant::Model) -> Outcome<resource_req::Model> {
+    async fn grant_requested(
+        &self,
+        grant: &mut received_grant::Model,
+    ) -> Outcome<resource_req::Model> {
         let mut resource_req = self.repo().resource_req().get_by_id(&grant.id).await?;
         let shown = self.shown_credentials(&grant.id).await?;
         let covers =
@@ -841,7 +850,7 @@ pub trait GateKeeperModule:
     /// New continuation token; the old interaction reference stops working.
     async fn rotate_continuation(
         &self,
-        mut interaction: interaction::Model,
+        mut interaction: received_interaction::Model,
     ) -> Outcome<Continuation> {
         interaction.continuation_token = create_opaque_token();
         interaction.interact_ref = create_opaque_token();

@@ -19,7 +19,7 @@
 //! rejection, `NoOp` dataplane proxy 403, anti-SSRF matrix, keystore `/system` RBAC & 409 CAS,
 //! and zero plaintext secrets in `dataplane_transfers.flow_control`.
 
-use auth::types::response::VerifierCheck;
+use auth::types::RequesterCheck;
 use common::dsp_common::odrl::ODRL_CONTEXT_URL;
 use common::eunomia::{EUNOMIA_CATALOG_CONTEXT_URL, EUNOMIA_CONNECTOR_CONTEXT_URL};
 use sea_orm::{ConnectionTrait, Statement};
@@ -296,29 +296,29 @@ async fn p0_1_cross_peer_transfer_pid_hijacking_is_blocked_with_403() {
     assert_eq!(state_doc["state"], "REQUESTED");
 }
 
-/// P0-2: Cross-origin `VerifierCheck::Unsigned` blocks presentation auto-submission, while
+/// P0-2: Cross-origin `RequesterCheck::Unsigned` blocks presentation auto-submission, while
 /// strict same-origin scheme+host+port checks reject port/scheme spoofing.
 #[test]
 fn p0_2_unsigned_cross_origin_oid4vp_blocks_presentation() {
-    assert!(VerifierCheck::Unsigned.blocks());
-    assert!(!VerifierCheck::SameOrigin.blocks());
-    assert!(VerifierCheck::Mismatch {
+    assert!(RequesterCheck::Unsigned.blocks());
+    assert!(!RequesterCheck::SameOrigin.blocks());
+    assert!(RequesterCheck::Mismatch {
         did: "did:web:attacker.example".to_string()
     }
     .blocks());
-    assert!(VerifierCheck::Untrusted {
+    assert!(RequesterCheck::Untrusted {
         reason: "bad signature".to_string()
     }
     .blocks());
-    assert!(!VerifierCheck::same_host(
+    assert!(!RequesterCheck::same_host(
         "https://peer.example.org/api/v1/gate/access",
         "http://peer.example.org/api/v1/verifier/callback"
     ));
-    assert!(!VerifierCheck::same_host(
+    assert!(!RequesterCheck::same_host(
         "https://peer.example.org:1200/api/v1/gate/access",
         "https://peer.example.org:9999/api/v1/verifier/callback"
     ));
-    assert!(VerifierCheck::same_host(
+    assert!(RequesterCheck::same_host(
         "https://peer.example.org:443/api/v1/gate/access",
         "https://peer.example.org/api/v1/verifier/callback"
     ));

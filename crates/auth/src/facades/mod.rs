@@ -15,12 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! In-process adapters of the auth ports in `common::facades`, used when auth shares the process.
+//! In-process adapters of the auth ports in `common::facades::auth`, used when auth shares the
+//! process.
 
-pub mod grants_facade;
-pub mod mates_facade;
-pub mod registry_facade;
+mod grants;
+mod participants;
+mod registry;
 
-pub use grants_facade::local::GrantsLocalFacade;
-pub use mates_facade::local::MatesLocalFacade;
-pub use registry_facade::local::RegistryLocalFacade;
+pub use grants::GrantsLocalFacade;
+pub use participants::ParticipantsLocalFacade;
+pub use registry::RegistryLocalFacade;

@@ -20,13 +20,13 @@
 use std::sync::{Arc, Mutex};
 
 use auth::modules::VcRequesterModule;
-use auth::types::response::VcWhatResponse;
 use common::test_utils::scopes::TestUsers;
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::types::participants::ParticipantType;
+use ymir_core::types::access::UserInfo;
+use ymir_core::types::ParticipantType;
+use ymir_gnap::grant_response::CredentialAnswer;
 use ymir_gnap::GrantStatus;
 use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
-use ymir_wallet_client::types::OidcUri;
+use ymir_wallet_client::types::Oid4vcUri;
 
 use crate::support::builders::{
     issued_token_response, participant, participant_plan, presentation_request, reach_authority,
@@ -41,7 +41,7 @@ fn ana() -> UserInfo {
 
 /// Credential request `g-1` Ana (`/admin/upm`) sends; the authority answers `what`. Returns the
 /// status of every request update, in order.
-fn request(d: &mut Doubles, auto: bool, what: VcWhatResponse) -> Arc<Mutex<Vec<GrantStatus>>> {
+fn request(d: &mut Doubles, auto: bool, what: CredentialAnswer) -> Arc<Mutex<Vec<GrantStatus>>> {
     d.vc_requester
         .expect_build_grant_plan()
         .withf(|user, reach| user.id() == "ana" && reach.id == "did:web:authority")
@@ -85,7 +85,7 @@ async fn automatic_issuance_redeems_and_stores_the_authority() {
     let updates = request(
         &mut d,
         true,
-        VcWhatResponse::Issuance("openid-credential-offer://authority".to_string()),
+        CredentialAnswer::Offer("openid-credential-offer://authority".to_string()),
     );
     d.wallet
         .expect_process_oid4vci()
@@ -132,7 +132,7 @@ async fn manual_issuance_waits() {
     let updates = request(
         &mut d,
         false,
-        VcWhatResponse::Issuance("openid-credential-offer://authority".to_string()),
+        CredentialAnswer::Offer("openid-credential-offer://authority".to_string()),
     );
 
     d.core().beg_vc(&ana(), reach_authority()).await.unwrap();
@@ -154,7 +154,7 @@ async fn offer_of_a_colleagues_request_is_not_redeemed() {
         .process_oid4vci(
             &ana(),
             "g-1",
-            OidcUri {
+            Oid4vcUri {
                 uri: "openid-credential-offer://authority".to_string(),
             },
         )
@@ -195,7 +195,7 @@ async fn root_redeems_any_offer() {
         .process_oid4vci(
             &TestUsers::root(),
             "g-1",
-            OidcUri {
+            Oid4vcUri {
                 uri: "openid-credential-offer://authority".to_string(),
             },
         )
@@ -211,7 +211,7 @@ async fn automatic_vc_request_blocks_cross_origin_unsigned_presentation() {
     let _updates = request(
         &mut d,
         true,
-        VcWhatResponse::Presentation("openid4vp://peer".to_string()),
+        CredentialAnswer::Presentation("openid4vp://peer".to_string()),
     );
     d.vc_requester
         .expect_build_verification_plan()

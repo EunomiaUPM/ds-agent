@@ -15,24 +15,25 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::setup::composition::AuthModule;
-use common::config::services::SsiAuthConfig;
-use common::facades::service_auth::ServiceAuth;
+use async_trait::async_trait;
 use common::well_known::WellKnownModule;
-use events::{EventsModule, StandaloneEventsModule};
+use events::StandaloneEventsModule;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
-use ymir_config::traits::CommonConfigTrait;
+use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_composer::ServiceComposer;
+use ymir_core::utils::read;
+use ymir_module_loader::{AgentComposer, RootContext};
 
-/// Standalone SSI auth agent: wallet, GNAP gatekeeper, verifier and issuer.
+use super::AuthModule;
+use crate::config::AuthAgentConfig;
+
+/// Standalone auth agent: wallet, GNAP gatekeeper, verifier and issuer.
 pub struct AuthBoot;
 
-#[async_trait::async_trait]
+#[async_trait]
 impl BootstrapServiceTrait for AuthBoot {
-    type Config = SsiAuthConfig;
+    type Config = AuthAgentConfig;
 
     fn banner(big_name: &str) -> String {
         common::info_banner::banner(big_name)
@@ -42,19 +43,23 @@ impl BootstrapServiceTrait for AuthBoot {
         AuthModule::migrations()
     }
 
-    async fn compose(config: &SsiAuthConfig, root: &RootContext) -> Outcome<ServiceComposer> {
-        // The deployment's services reach each other's guarded routes as the system user.
-        let root = &root.clone().with_service_token(ServiceAuth::secret())?;
-        let pipeline = EventsModule::build_standalone_pipeline(root, None)?;
-        let auth = AuthModule::compose(config, root, pipeline.sink).await?;
-        let ports = auth.local_ports();
-        Ok(ServiceComposer::new()
-            .register(StandaloneEventsModule::new(pipeline.workers))
+    /// Its own events pipeline, without a local bus; the well-known routes over its participants.
+    async fn compose(config: &AuthAgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
+        let events = StandaloneEventsModule::compose(config)?;
+        let openapi = read(config.openapi_path())?;
+        let auth = AuthModule::compose(
+            config.address(),
+            config.auth(),
+            openapi,
+            root,
+            events.event_sink(),
+        )
+        .await?;
+        let participants = auth.local_ports().participants;
+        let well_known = WellKnownModule::new(participants, root.validator.clone())?;
+        Ok(AgentComposer::new()
+            .register(events)
             .register(auth)
-            .register(WellKnownModule::new(
-                config.common(),
-                Some(ports.mates.clone()),
-                root.validator.clone(),
-            )?))
+            .register(well_known))
     }
 }

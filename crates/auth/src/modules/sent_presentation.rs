@@ -16,11 +16,12 @@
  */
 
 use crate::services::HasRepo;
-use crate::types::response::{ResolvedPresentation, VerifierCheck};
+use crate::types::{RequesterCheck, ResolvedPresentation};
 use async_trait::async_trait;
 use chrono::Utc;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_data::entities::sent::{grant, verification};
+use ymir_gnap::entities::sent_grant;
+use ymir_oid4vc::entities::sent_verification;
 use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
 use ymir_wallet_client::types::PresentationChoice;
 use ymir_wallet_client::HasWallet;
@@ -31,7 +32,10 @@ use ymir_wallet_client::HasWallet;
 #[async_trait]
 pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
     /// The grant's pending presentation; missing-resource error when there is none.
-    async fn pending_presentation(&self, grant: &grant::Model) -> Outcome<verification::Model> {
+    async fn pending_presentation(
+        &self,
+        grant: &sent_grant::Model,
+    ) -> Outcome<sent_verification::Model> {
         let verification = self
             .repo()
             .sent_verification()
@@ -47,7 +51,7 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
     }
 
     /// The grant's pending request, unanswered: who asks for it and what the wallet would present.
-    async fn resolve_pending(&self, grant: &grant::Model) -> Outcome<ResolvedPresentation> {
+    async fn resolve_pending(&self, grant: &sent_grant::Model) -> Outcome<ResolvedPresentation> {
         let verification = self.pending_presentation(grant).await?;
         let mut resolved = self.check_presentation(grant, &verification.uri).await?;
         if resolved.request.is_some() {
@@ -66,9 +70,9 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
     /// without it), unless who asks for it is not the counterpart; the verification as it ended.
     async fn present_pending(
         &self,
-        grant: &grant::Model,
+        grant: &sent_grant::Model,
         choice: Option<PresentationChoice>,
-    ) -> Outcome<verification::Model> {
+    ) -> Outcome<sent_verification::Model> {
         let mut verification = self.pending_presentation(grant).await?;
         let checked = self.check_presentation(grant, &verification.uri).await?;
         if checked.verifier.blocks() {
@@ -93,7 +97,7 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
     }
 
     /// Refuses the grant's pending request.
-    async fn refuse_pending(&self, grant: &grant::Model) -> Outcome<()> {
+    async fn refuse_pending(&self, grant: &sent_grant::Model) -> Outcome<()> {
         let mut verification = self.pending_presentation(grant).await?;
         self.wallet().refuse_oid4vp(&verification.uri).await?;
         verification.status = VerificationStatus::Refused;
@@ -106,7 +110,7 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
     /// counterpart.
     async fn check_presentation(
         &self,
-        grant: &grant::Model,
+        grant: &sent_grant::Model,
         uri: &str,
     ) -> Outcome<ResolvedPresentation> {
         let request = match self.wallet().resolve_oid4vp(uri).await {
@@ -115,7 +119,7 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
                 return Ok(ResolvedPresentation {
                     uri: uri.to_string(),
                     request: None,
-                    verifier: VerifierCheck::Untrusted {
+                    verifier: RequesterCheck::Untrusted {
                         reason: e.reason().to_string(),
                     },
                     preview: None,
@@ -125,19 +129,22 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
         };
         let verifier = match &request.verifier {
             VerifierProof::SignedBy { did } if *did == grant.participant_id => {
-                VerifierCheck::Verified { did: did.clone() }
+                RequesterCheck::Verified { did: did.clone() }
             }
-            VerifierProof::SignedBy { did } => VerifierCheck::Mismatch { did: did.clone() },
+            VerifierProof::SignedBy { did } => RequesterCheck::Mismatch { did: did.clone() },
             VerifierProof::Unsigned
-                if VerifierCheck::same_host(&request.response_uri, &grant.grant_endpoint) =>
+                if RequesterCheck::same_host(
+                    &request.request.response_uri,
+                    &grant.grant_endpoint,
+                ) =>
             {
-                VerifierCheck::SameOrigin
+                RequesterCheck::SameOrigin
             }
-            VerifierProof::Unsigned => VerifierCheck::Unsigned,
+            VerifierProof::Unsigned => RequesterCheck::Unsigned,
         };
         Ok(ResolvedPresentation {
             uri: uri.to_string(),
-            request: Some(request),
+            request: Some(request.request),
             verifier,
             preview: None,
         })
@@ -145,7 +152,11 @@ pub trait SentPresentationModule: HasRepo + HasWallet + Send + Sync + 'static {
 
     /// The grant's pending presentation, if `uri` is its request: the agent answers only what was
     /// asked of it.
-    async fn pending_at(&self, grant: &grant::Model, uri: &str) -> Outcome<verification::Model> {
+    async fn pending_at(
+        &self,
+        grant: &sent_grant::Model,
+        uri: &str,
+    ) -> Outcome<sent_verification::Model> {
         let verification = self
             .repo()
             .sent_verification()

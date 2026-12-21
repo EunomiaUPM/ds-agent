@@ -17,7 +17,6 @@
 
 use std::sync::Arc;
 
-use crate::entities::filters::ParticipantFilter;
 use crate::modules::ParticipantModule;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
@@ -25,16 +24,17 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::routes::auth::mates;
 use serde::Deserialize;
+use ymir_core::entities::participant::{Model, Plan};
+use ymir_core::entities::participant_relation;
 use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::types::participants::Visibility;
-use ymir_data::batch_requests::BatchRequestsAsString;
-use ymir_data::entities::shared::participant::{Model, Plan};
-use ymir_data::entities::shared::participant_relation;
+use ymir_core::types::access::UserInfo;
+use ymir_core::types::access::Visibility;
 use ymir_data::paginated_spec::Paginated;
 use ymir_data::query::{QueryFilter, QuerySpec};
-use ymir_http::extract::extract_payload;
-use ymir_http::PathId;
+use ymir_data::repo::traits::shared::ParticipantFilter;
+use ymir_data::BatchRequests;
+use ymir_http::extract::Extract;
+use ymir_http::extract::PathId;
 
 pub type ParticipantQuery = QuerySpec<ParticipantFilter>;
 
@@ -81,7 +81,7 @@ impl ParticipantRouter {
         ))
     }
 
-    /// `id` comes in base64url (see `ymir_http::PathId`).
+    /// `id` comes in base64url (see `ymir_http::extract::PathId`).
     async fn get_by_id(
         State(manager): State<Arc<dyn ParticipantModule>>,
         user: UserInfo,
@@ -110,9 +110,9 @@ impl ParticipantRouter {
     async fn get_batch(
         State(manager): State<Arc<dyn ParticipantModule>>,
         user: UserInfo,
-        payload: Result<Json<BatchRequestsAsString>, JsonRejection>,
+        payload: Result<Json<BatchRequests<String>>, JsonRejection>,
     ) -> AppResult<Json<Vec<Model>>> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         Ok(Json(manager.get_participant_batch(&user, payload).await?))
     }
 
@@ -120,7 +120,7 @@ impl ParticipantRouter {
     // Internal requests: users, behind the OAuth guard (actions)
     // ==========================================================================================
 
-    /// `id` comes in base64url (see `ymir_http::PathId`).
+    /// `id` comes in base64url (see `ymir_http::extract::PathId`).
     async fn update_by_id(
         State(manager): State<Arc<dyn ParticipantModule>>,
         user: UserInfo,
@@ -128,7 +128,7 @@ impl ParticipantRouter {
         payload: Result<Json<serde_json::Value>, JsonRejection>,
     ) -> AppResult<Json<Model>> {
         let id = PathId::decode(&id)?;
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         Ok(Json(
             manager
                 .update_extra_fields_by_id(&user, &id, payload)
@@ -141,7 +141,7 @@ impl ParticipantRouter {
         user: UserInfo,
         payload: Result<Json<PartVis>, JsonRejection>,
     ) -> AppResult<Json<Model>> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         Ok(Json(
             manager
                 .create_participant(&user, payload.plan, payload.visibility)

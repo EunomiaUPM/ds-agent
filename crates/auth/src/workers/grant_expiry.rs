@@ -22,10 +22,10 @@ use chrono::Utc;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::BackgroundWorker;
 
 use crate::modules::{GateKeeperModule, PeerConnectorModule};
-use crate::types::token_lifetimes::SWEEP_INTERVAL_SECS;
+use crate::types::SWEEP_INTERVAL_SECS;
 
 pub struct GrantExpiryWorker {
     gatekeeper: Arc<dyn GateKeeperModule>,

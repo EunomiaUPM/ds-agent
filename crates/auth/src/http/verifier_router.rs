@@ -26,12 +26,11 @@ use axum::routing::{get, post};
 use axum::{Form, Json, Router};
 use serde_json::json;
 use ymir_core::errors::AppResult;
-use ymir_gnap::InteractionFinishResponse;
-use ymir_http::extract::extract_form_payload;
-use ymir_http::routes::verifier;
-use ymir_oid4vc::verification::request_object::REQUEST_OBJECT_MEDIA_TYPE;
-use ymir_oid4vc::verification::vp_def::VPDef;
-use ymir_oid4vc::verification::{DirectPostResponse, RequestUriPost, VerifyPayload};
+use ymir_gnap::finish::InteractionFinishResponse;
+use ymir_http::extract::Extract;
+use ymir_oid4vc::verification::REQUEST_OBJECT_MEDIA_TYPE;
+use ymir_oid4vc::verification::{DirectPostPayload, DirectPostResponse, RequestUriPost};
+use ymir_verifier::http::VerifierRoutes;
 
 use crate::modules::VerifierModule;
 
@@ -53,10 +52,9 @@ impl VerifierRouter {
     /// OID4VP endpoints called by the peer's wallet; no OAuth guard.
     pub fn external(self) -> Router {
         Router::new()
-            .route(verifier::PD, get(Self::vp_definition))
-            .route(verifier::VERIFY, post(Self::verify))
+            .route(VerifierRoutes::VERIFY, post(Self::verify))
             .route(
-                verifier::REQUEST,
+                VerifierRoutes::REQUEST,
                 get(Self::request_object).post(Self::request_object_post),
             )
             .with_state(self.verifier)
@@ -66,24 +64,17 @@ impl VerifierRouter {
     // External requests: peers, authorities and wallets, authenticated by the protocol (no user)
     // ==========================================================================================
 
-    async fn vp_definition(
-        State(verifier): State<Arc<dyn VerifierModule>>,
-        Path(state): Path<String>,
-    ) -> AppResult<Json<VPDef>> {
-        Ok(Json(verifier.get_vpd(state).await?))
-    }
-
     async fn verify(
         State(verifier): State<Arc<dyn VerifierModule>>,
         Path(state): Path<String>,
-        payload: Result<Form<VerifyPayload>, FormRejection>,
+        payload: Result<Form<DirectPostPayload>, FormRejection>,
     ) -> AppResult {
-        let payload = extract_form_payload(payload)?;
+        let payload = Extract::form(payload)?;
 
         let refused = payload.refusal().is_some();
         let (verified, redirect_uri, reason) = match verifier.verify(state, payload).await? {
             InteractionFinishResponse::Success(uri) => (true, uri, None),
-            InteractionFinishResponse::Failure(uri, reason) => (false, uri, reason),
+            InteractionFinishResponse::Failure { redirect, reason } => (false, redirect, reason),
         };
         if verified || refused {
             return Ok(
@@ -113,7 +104,7 @@ impl VerifierRouter {
         Path(state): Path<String>,
         payload: Result<Form<RequestUriPost>, FormRejection>,
     ) -> AppResult {
-        let payload = extract_form_payload(payload)?;
+        let payload = Extract::form(payload)?;
         Self::serve_request_object(verifier, state, payload.wallet_nonce).await
     }
 

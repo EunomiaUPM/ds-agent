@@ -18,7 +18,10 @@
 //! Gatekeeper side of GNAP.
 
 mod gatekeeper_trait;
-pub mod gnap;
+mod issued_token;
+mod service;
 pub mod token_cache;
 pub use gatekeeper_trait::{GateKeeperTrait, MockGateKeeperTrait};
+pub use issued_token::IssuedToken;
+pub use service::GnapGateKeeperService;
 pub use token_cache::TokenAuthCache;

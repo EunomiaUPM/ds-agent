@@ -22,10 +22,10 @@ use std::sync::RwLock;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
-use common::facades::grants_facade::VerifiedPeer;
+use common::facades::auth::grants::VerifiedPeer;
 use ymir_core::errors::Outcome;
 use ymir_core::utils::require_field;
-use ymir_data::entities::received::grant;
+use ymir_gnap::entities::received_grant;
 use ymir_gnap::grant_request::access::ResourceAccess;
 
 /// Cached authorization snapshot for an approved bearer token hash.
@@ -68,7 +68,7 @@ impl TokenAuthCache {
     }
 
     /// Maps an approved grant model to its caller-facing [`VerifiedPeer`].
-    pub fn verified_peer(grant: &grant::Model) -> Outcome<VerifiedPeer> {
+    pub fn verified_peer(grant: &received_grant::Model) -> Outcome<VerifiedPeer> {
         let participant_id = require_field(grant.participant_id.as_ref(), "participant_id")?;
         Ok(VerifiedPeer {
             participant_id: participant_id.to_string(),
@@ -90,7 +90,7 @@ impl TokenAuthCache {
         Some((entry.grant_id, entry.peer, granted))
     }
 
-    pub fn put_peer(&self, token_hash: String, grant: &grant::Model, peer: &VerifiedPeer) {
+    pub fn put_peer(&self, token_hash: String, grant: &received_grant::Model, peer: &VerifiedPeer) {
         self.insert(
             token_hash,
             grant.id.clone(),
@@ -103,7 +103,7 @@ impl TokenAuthCache {
     pub fn put_authorized(
         &self,
         token_hash: String,
-        grant: &grant::Model,
+        grant: &received_grant::Model,
         peer: VerifiedPeer,
         granted: Vec<ResourceAccess>,
     ) {

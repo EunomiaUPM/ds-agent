@@ -24,15 +24,17 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::routes::auth::gaia;
 use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::entities::wallet::vc;
-use ymir_wallet_client::types::OidcUri;
+use ymir_core::types::access::UserInfo;
+use ymir_vc::entities::vc;
+use ymir_wallet_client::types::Oid4vcUri;
 
 use crate::types::gaia::{
     CertificateNumber, ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome,
-    DispatcherPresent, DispatcherQuery, NotaryForm,
+    DispatcherQuery, NotaryForm,
 };
-use crate::types::response::ResolvedPresentation;
+
+use crate::types::ResolvedPresentation;
+use ymir_wallet_client::types::PresentRequest;
 
 /// Routes of the Gaia-X self-attestation.
 pub struct GaiaSelfAttesterRouter {
@@ -111,14 +113,14 @@ impl GaiaSelfAttesterRouter {
         State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
         user: UserInfo,
         Json(form): Json<DispatcherAuthorize>,
-    ) -> AppResult<Json<OidcUri>> {
+    ) -> AppResult<Json<Oid4vcUri>> {
         Ok(Json(gaia.authorize_dispatcher(&user, form).await?))
     }
 
     async fn resolve_dispatcher(
         State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
         user: UserInfo,
-        Json(payload): Json<OidcUri>,
+        Json(payload): Json<Oid4vcUri>,
     ) -> AppResult<Json<ResolvedPresentation>> {
         Ok(Json(gaia.resolve_dispatcher(&user, &payload.uri).await?))
     }
@@ -127,7 +129,7 @@ impl GaiaSelfAttesterRouter {
     async fn dispatcher(
         State(gaia): State<Arc<dyn GaiaSelfAttesterModule>>,
         user: UserInfo,
-        Json(present): Json<DispatcherPresent>,
+        Json(present): Json<PresentRequest>,
     ) -> AppResult<Json<DispatcherOutcome>> {
         Ok(Json(gaia.present_to_dispatcher(&user, present).await?))
     }

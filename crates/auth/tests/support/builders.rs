@@ -23,30 +23,37 @@
 
 use chrono::Utc;
 use serde_json::json;
-use ymir_data::entities::received;
-use ymir_data::entities::sent;
-use ymir_data::entities::shared::{participant, participant_relation, resource_req};
-use ymir_data::entities::wallet::vc;
+use ymir_core::entities::{participant, participant_relation};
 use ymir_gnap::access_token::{BoundToken, TokenManagement};
+use ymir_gnap::entities::received_grant;
+use ymir_gnap::entities::received_interaction;
+use ymir_gnap::entities::resource_req;
+use ymir_gnap::entities::sent_grant;
+use ymir_gnap::entities::sent_interaction;
+use ymir_gnap::finish::InteractionSecrets;
 use ymir_gnap::grant_request::access::ResourceAccess;
 use ymir_gnap::grant_request::client::{Client, ClientKey, KeyProof};
 use ymir_gnap::grant_request::interact::{FinishMethod, HashMethod, InteractStart};
 use ymir_gnap::grant_request::{GrantKind, GrantRequest};
 use ymir_gnap::grant_response::GrantResponse;
 use ymir_gnap::GrantStatus;
-use ymir_oid4vc::issuance::VcBody;
+use ymir_oid4vc::entities::received_verification;
+use ymir_oid4vc::entities::sent_verification;
+use ymir_vc::entities::vc;
+use ymir_vc::vcs::EncodedVc;
 // use ymir_vc::VCJwtClaims;
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::{ParticipantType, Visibility};
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::ParticipantType;
 use ymir_core::utils::encode_url_safe_no_pad;
 use ymir_crypto::jwt::{Jwt, JwtClaims};
-use ymir_crypto::keys::DbKeySource;
-use ymir_oid4vc::verification::VerificationStatus;
-use ymir_vc::VcPayload;
-use ymir_vc::{VcFormat, VcTypeConfig};
+use ymir_crypto::keys::KeyMaterial;
+use ymir_oid4vc::verification::{PresentedVcs, VerificationStatus};
+use ymir_vc::types::{VcFormat, VcTypeConfig};
+use ymir_vc::vcs::VcPayload;
 
-use auth::types::entities::{ReachAuthority, ReachProvider};
-use ymir_gaiax::vc_types as gx;
+use auth::types::{ReachAuthority, ReachProvider};
+use ymir_gaiax::vc_types;
 
 /// Role path from a literal of the tests.
 pub fn role(path: &str) -> RolePath {
@@ -59,8 +66,8 @@ pub fn role(path: &str) -> RolePath {
 
 /// Access-token grant `user_id` (under `role_path`) sent to the peer; `auto` presents without
 /// manual steps.
-pub fn sent_grant(user_id: &str, role_path: &str, id: &str, auto: bool) -> sent::grant::Model {
-    sent::grant::Model {
+pub fn sent_grant(user_id: &str, role_path: &str, id: &str, auto: bool) -> sent_grant::Model {
+    sent_grant::Model {
         id: id.to_string(),
         role: role(role_path),
         user_id: user_id.to_string(),
@@ -88,8 +95,8 @@ pub fn sent_grant(user_id: &str, role_path: &str, id: &str, auto: bool) -> sent:
 
 /// VC request `user_id` (under `role_path`) sent to the authority; `auto` redeems the offer
 /// without manual steps.
-pub fn vc_request(user_id: &str, role_path: &str, id: &str, auto: bool) -> sent::grant::Model {
-    sent::grant::Model {
+pub fn vc_request(user_id: &str, role_path: &str, id: &str, auto: bool) -> sent_grant::Model {
+    sent_grant::Model {
         participant_id: "did:web:authority".to_string(),
         participant_nick: "authority".to_string(),
         visibility: Visibility::Public,
@@ -98,8 +105,8 @@ pub fn vc_request(user_id: &str, role_path: &str, id: &str, auto: bool) -> sent:
     }
 }
 
-pub fn sent_grant_plan(user_id: &str, role_path: &str, id: &str) -> sent::grant::Plan {
-    sent::grant::Plan {
+pub fn sent_grant_plan(user_id: &str, role_path: &str, id: &str) -> sent_grant::Plan {
+    sent_grant::Plan {
         id: id.to_string(),
         role: role(role_path),
         user_id: user_id.to_string(),
@@ -115,8 +122,8 @@ pub fn sent_grant_plan(user_id: &str, role_path: &str, id: &str) -> sent::grant:
     }
 }
 
-pub fn sent_interaction(id: &str) -> sent::interaction::Model {
-    sent::interaction::Model {
+pub fn sent_interaction(id: &str) -> sent_interaction::Model {
+    sent_interaction::Model {
         id: id.to_string(),
         grant_id: id.to_string(),
         start: vec![InteractStart::Oid4VP],
@@ -136,8 +143,8 @@ pub fn sent_interaction(id: &str) -> sent::interaction::Model {
     }
 }
 
-pub fn sent_interaction_plan(id: &str) -> sent::interaction::Plan {
-    sent::interaction::Plan {
+pub fn sent_interaction_plan(id: &str) -> sent_interaction::Plan {
+    sent_interaction::Plan {
         grant_id: id.to_string(),
         start: vec![InteractStart::Oid4VP],
         method: FinishMethod::Push,
@@ -147,8 +154,8 @@ pub fn sent_interaction_plan(id: &str) -> sent::interaction::Plan {
     }
 }
 
-pub fn sent_verification(id: &str) -> sent::verification::Model {
-    sent::verification::Model {
+pub fn sent_verification(id: &str) -> sent_verification::Model {
+    sent_verification::Model {
         id: id.to_string(),
         grant_id: id.to_string(),
         uri: "openid4vp://peer".to_string(),
@@ -156,8 +163,8 @@ pub fn sent_verification(id: &str) -> sent::verification::Model {
         response_type: "vp_token".to_string(),
         client_id: "peer".to_string(),
         response_mode: "direct_post".to_string(),
-        pd_uri: "http://peer/pd".to_string(),
-        client_id_scheme: "redirect_uri".to_string(),
+        request_uri: "http://peer/request".to_string(),
+        client_id_prefix: "redirect_uri".to_string(),
         nonce: "nonce".to_string(),
         response_uri: "http://peer/verify".to_string(),
         status: VerificationStatus::Pending,
@@ -167,16 +174,16 @@ pub fn sent_verification(id: &str) -> sent::verification::Model {
     }
 }
 
-pub fn sent_verification_plan(id: &str) -> sent::verification::Plan {
-    sent::verification::Plan {
+pub fn sent_verification_plan(id: &str) -> sent_verification::Plan {
+    sent_verification::Plan {
         grant_id: id.to_string(),
         uri: "openid4vp://peer".to_string(),
         scheme: "openid4vp".to_string(),
         response_type: "vp_token".to_string(),
         client_id: "peer".to_string(),
         response_mode: "direct_post".to_string(),
-        pd_uri: "http://peer/pd".to_string(),
-        client_id_scheme: "redirect_uri".to_string(),
+        request_uri: "http://peer/request".to_string(),
+        client_id_prefix: "redirect_uri".to_string(),
         nonce: "nonce".to_string(),
         response_uri: "http://peer/verify".to_string(),
     }
@@ -204,8 +211,8 @@ pub fn resource_req(id: &str) -> resource_req::Model {
 // ==========================================================================================
 
 /// Grant a peer sent us, handled by `role_path`, public and not approved yet.
-pub fn recv_grant(role_path: &str, id: &str) -> received::grant::Model {
-    received::grant::Model {
+pub fn recv_grant(role_path: &str, id: &str) -> received_grant::Model {
+    received_grant::Model {
         id: id.to_string(),
         role: role(role_path),
         visibility: Visibility::Public,
@@ -224,8 +231,8 @@ pub fn recv_grant(role_path: &str, id: &str) -> received::grant::Model {
     }
 }
 
-pub fn recv_grant_plan(role_path: &str, id: &str) -> received::grant::Plan {
-    received::grant::Plan {
+pub fn recv_grant_plan(role_path: &str, id: &str) -> received_grant::Plan {
+    received_grant::Plan {
         id: id.to_string(),
         role: role(role_path),
         visibility: Visibility::Public,
@@ -235,14 +242,14 @@ pub fn recv_grant_plan(role_path: &str, id: &str) -> received::grant::Plan {
     }
 }
 
-pub fn recv_interaction(id: &str) -> received::interaction::Model {
-    received::interaction::Model {
+pub fn recv_interaction(id: &str) -> received_interaction::Model {
+    received_interaction::Model {
         id: id.to_string(),
         grant_id: id.to_string(),
         start: vec![InteractStart::Oid4VP],
         method: FinishMethod::Push,
         callback_uri: "http://peer/callback".to_string(),
-        key_source: DbKeySource::PublicKey(json!({})),
+        key_source: KeyMaterial::PublicKey(json!({})),
         client_nonce: "client-nonce".to_string(),
         hash_method: HashMethod::Sha256,
         hints: None,
@@ -257,17 +264,21 @@ pub fn recv_interaction(id: &str) -> received::interaction::Model {
     }
 }
 
-pub fn recv_interaction_plan(id: &str) -> received::interaction::Plan {
-    received::interaction::Plan {
+pub fn recv_interaction_plan(id: &str) -> received_interaction::Plan {
+    received_interaction::Plan {
         grant_id: id.to_string(),
         start: vec![InteractStart::Oid4VP],
         method: FinishMethod::Push,
         callback_uri: "http://peer/callback".to_string(),
-        key_source: DbKeySource::PublicKey(json!({})),
+        key_source: KeyMaterial::PublicKey(json!({})),
         client_nonce: "client-nonce".to_string(),
-        hash_method: None,
+        hash_method: HashMethod::Sha256,
         hints: None,
-        grant_endpoint: "http://me/gnap/grant".to_string(),
+        secrets: InteractionSecrets {
+            as_nonce: "as-nonce".to_string(),
+            interact_ref: "interact-ref".to_string(),
+            hash: "hash".to_string(),
+        },
         continuation_endpoint: "http://me/gnap/continue/cont-1".to_string(),
         continuation_id: None,
         continuation_token: "cont-token".to_string(),
@@ -276,28 +287,28 @@ pub fn recv_interaction_plan(id: &str) -> received::interaction::Plan {
 }
 
 /// Verification of a presentation; `holder` is set once the peer presented.
-pub fn recv_verification(id: &str, holder: Option<&str>) -> received::verification::Model {
-    received::verification::Model {
+pub fn recv_verification(id: &str, holder: Option<&str>) -> received_verification::Model {
+    received_verification::Model {
         id: id.to_string(),
         grant_id: id.to_string(),
         state: "state-1".to_string(),
         nonce: "nonce".to_string(),
-        vc_type: vec![gx::LEGAL_PERSON.into()],
+        vc_type: vec![vc_types::LEGAL_PERSON.into()],
         audience: "http://me/verify".to_string(),
         holder: holder.map(str::to_string),
         vpt: None,
-        vcs: vec![],
+        vcs: PresentedVcs::default(),
         status: VerificationStatus::Pending,
         created_at: Utc::now(),
         ended_at: None,
     }
 }
 
-pub fn recv_verification_plan(id: &str) -> received::verification::Plan {
-    received::verification::Plan {
+pub fn recv_verification_plan(id: &str) -> received_verification::Plan {
+    received_verification::Plan {
         grant_id: id.to_string(),
         audience: "http://me/verify".to_string(),
-        vc_type: vec![gx::LEGAL_PERSON.into()],
+        vc_type: vec![vc_types::LEGAL_PERSON.into()],
     }
 }
 
@@ -352,8 +363,8 @@ pub fn reach_provider() -> ReachProvider {
             "http://peer/dsp/current/catalog/datasets",
         )],
         visibility: Visibility::Private,
-        auto: Some(true),
-        requested: None,
+        auto: true,
+        requested: true,
     }
 }
 
@@ -362,16 +373,16 @@ pub fn reach_authority() -> ReachAuthority {
         id: "did:web:authority".to_string(),
         nick: "authority".to_string(),
         url: "http://authority".to_string(),
-        vc_type: VcTypeConfig::new(gx::LEGAL_PERSON, VcFormat::JwtVcJson),
+        vc_type: VcTypeConfig::new(vc_types::LEGAL_PERSON, VcFormat::JwtVcJson),
         method: InteractStart::Oid4VP,
-        auto: Some(true),
+        auto: true,
     }
 }
 
 /// Access token request a peer sends, as the gatekeeper parses it.
 pub fn grant_request() -> GrantRequest {
     let client = Client {
-        key: ClientKey::jwk(KeyProof::HttpSig, json!({})),
+        key: ClientKey::from_jwk(KeyProof::HttpSig, json!({})),
         class_id: Some("agent".to_string()),
         display: None,
     };
@@ -412,8 +423,8 @@ pub fn signed_vc(claims: &JwtClaims<VcPayload>) -> Jwt<VcPayload> {
 pub fn stored_vc() -> vc::Model {
     vc::Model {
         id: "vc-1".to_string(),
-        vc_body: VcBody::Jwt("signed.jwt".to_string()),
-        vc_type: gx::LEGAL_PERSON,
+        vc_body: EncodedVc::Jwt("signed.jwt".to_string()),
+        vc_type: vc_types::LEGAL_PERSON,
         vc_format: VcFormat::JwtVcJson,
         holder_did: "did:web:me".to_string(),
         issuer_did: "did:web:me".to_string(),
@@ -448,7 +459,7 @@ pub fn signed_vp() -> Jwt<ymir_vc::vps::VpPayload> {
 pub fn presentation_request(
     verifier: ymir_oid4vc::verification::VerifierProof,
     response_uri: &str,
-) -> ymir_oid4vc::verification::PresentationRequest {
+) -> ymir_oid4vc::verification::ResolvedRequest {
     let dcql: ymir_oid4vc::verification::DcqlQuery = serde_json::from_value(json!({
         "credentials": [{
             "id": "cred-1",
@@ -457,12 +468,12 @@ pub fn presentation_request(
         }]
     }))
     .expect("valid DCQL query");
-    ymir_oid4vc::verification::PresentationRequest {
+    let request = ymir_oid4vc::verification::AuthorizationRequest {
         client_id: response_uri.to_string(),
         response_uri: response_uri.to_string(),
         nonce: "nonce".to_string(),
         state: Some("state-1".to_string()),
-        requested: ymir_oid4vc::verification::Requested::Dcql(dcql),
-        verifier,
-    }
+        dcql_query: dcql,
+    };
+    ymir_oid4vc::verification::ResolvedRequest { request, verifier }
 }

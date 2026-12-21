@@ -15,32 +15,35 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::services::events::AuthEvents;
 use crate::services::{HasEventSink, HasGaiaSelfAttester};
-use crate::types::events::AuthEvents;
 use crate::types::gaia::{
     CertificateNumber, ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome,
-    DispatcherPresent, NotaryForm,
+    NotaryForm,
 };
-use crate::types::response::{ResolvedPresentation, VerifierCheck};
+use crate::types::{RequesterCheck, ResolvedPresentation};
 use async_trait::async_trait;
 use axum::http::header::ACCEPT;
 use axum::http::{HeaderMap, StatusCode};
 use serde_json::Value;
 use url::Url;
 use uuid::Uuid;
-use ymir_core::client::ClientTrait;
+use ymir_client::ClientTrait;
+use ymir_client::{protocol_client, ResponseExt};
 use ymir_core::errors::{BadFormat, Errors, Outcome, PetitionFailure};
-use ymir_core::types::oauth::{RoleTrait, UserInfo};
-use ymir_core::utils::{protocol_client, ParseHeaderExt, ResponseExt};
+use ymir_core::types::access::{RoleTrait, UserInfo};
+use ymir_core::utils::ParseHeaderExt;
 use ymir_crypto::capabilities::Verifier;
-use ymir_crypto::jwt::Jwt;
-use ymir_data::entities::wallet::vc;
-use ymir_gaiax::vc_types as gx;
+use ymir_crypto::jwt::{Jwt, JwtCheck};
+use ymir_gaiax::vc_types;
 use ymir_gaiax::ComplianceRequest;
-use ymir_oid4vc::issuance::VcBody;
 use ymir_oid4vc::verification::VerifierProof;
-use ymir_vc::VcPayload;
-use ymir_wallet_client::types::OidcUri;
+use ymir_vc::entities::vc;
+use ymir_vc::vcs::EncodedVc;
+use ymir_vc::vcs::VcClaimsExt;
+use ymir_vc::vcs::VcPayload;
+use ymir_wallet_client::types::Oid4vcUri;
+use ymir_wallet_client::types::PresentRequest;
 use ymir_wallet_client::HasWallet;
 
 /// Issuing this participant's own Gaia-X credentials.
@@ -69,10 +72,10 @@ pub trait GaiaSelfAttesterModule:
         let terms = issuer.sign_claims(&terms).await?;
 
         let legal_p = vc::Plan {
-            vc_body: VcBody::Jwt(legal_p.as_str().to_string()),
+            vc_body: EncodedVc::Jwt(legal_p.as_str().to_string()),
         };
         let terms = vc::Plan {
-            vc_body: VcBody::Jwt(terms.as_str().to_string()),
+            vc_body: EncodedVc::Jwt(terms.as_str().to_string()),
         };
         self.wallet().store_vc(legal_p).await?;
         self.wallet().store_vc(terms).await?;
@@ -98,7 +101,7 @@ pub trait GaiaSelfAttesterModule:
         let request = ComplianceRequest {
             url: form.url,
             vcid: form.vcid.filter(|vcid| !vcid.trim().is_empty()),
-            types: vec![gx::LEGAL_PERSON, gx::ISSUER, registration],
+            types: vec![vc_types::LEGAL_PERSON, vc_types::ISSUER, registration],
         };
         let stored = self.wallet().request_compliance(&request).await?;
         self.compliance_event(&stored).await;
@@ -139,12 +142,13 @@ pub trait GaiaSelfAttesterModule:
         // The Notary asks VIES, GLEIF or OpenCorporates before answering.
         let body = GaiaHttpHelper::get_text(url.as_str(), "application/vc+jwt", "Notary").await?;
         let jwt = body.trim().to_string();
-        let issued = Verifier::verify_enveloped(Jwt::<VcPayload>::parse(&jwt)?, None).await?;
+        let issued =
+            Verifier::verify_enveloped(Jwt::<VcPayload>::parse(&jwt)?, JwtCheck::did(None)).await?;
         let is_number = issued
             .claims()
             .vc_doc()
             .specialized_type()
-            .is_some_and(|t| gx::is_registration_number(&t));
+            .is_some_and(|t| vc_types::is_registration_number(&t));
         if !is_number {
             return Err(Errors::forbidden(
                 "The notary did not issue a registration number",
@@ -153,7 +157,7 @@ pub trait GaiaSelfAttesterModule:
         let stored = self
             .wallet()
             .store_vc(vc::Plan {
-                vc_body: VcBody::Jwt(jwt),
+                vc_body: EncodedVc::Jwt(jwt),
             })
             .await?;
         self.compliance_event(&stored).await;
@@ -180,7 +184,7 @@ pub trait GaiaSelfAttesterModule:
         &self,
         user: &UserInfo,
         form: DispatcherAuthorize,
-    ) -> Outcome<OidcUri> {
+    ) -> Outcome<Oid4vcUri> {
         user.require_root()?;
         let base = form.url.trim().trim_end_matches('/');
         let mut url = Url::parse(&format!("{base}/oid4vp/authorize"))
@@ -196,7 +200,7 @@ pub trait GaiaSelfAttesterModule:
             url.query_pairs_mut().append_pair("complianceLevel", &level);
         }
         let uri = GaiaHttpHelper::get_text(url.as_str(), "text/plain", "Dispatcher").await?;
-        Ok(OidcUri {
+        Ok(Oid4vcUri {
             uri: uri.trim().to_string(),
         })
     }
@@ -216,7 +220,7 @@ pub trait GaiaSelfAttesterModule:
                 return Ok(ResolvedPresentation {
                     uri: uri.to_string(),
                     request: None,
-                    verifier: VerifierCheck::Untrusted {
+                    verifier: RequesterCheck::Untrusted {
                         reason: e.reason().to_string(),
                     },
                     preview: None,
@@ -225,9 +229,10 @@ pub trait GaiaSelfAttesterModule:
             Err(e) => return Err(e),
         };
         let verifier = match &request.verifier {
-            VerifierProof::SignedBy { did } => VerifierCheck::Signed { did: did.clone() },
-            VerifierProof::Unsigned => VerifierCheck::Unsigned,
+            VerifierProof::SignedBy { did } => RequesterCheck::Signed { did: did.clone() },
+            VerifierProof::Unsigned => RequesterCheck::Unsigned,
         };
+        let request = request.request;
         let preview = match self.wallet().preview_oid4vp(uri).await {
             Ok(preview) => Some(preview),
             Err(e) => {
@@ -250,7 +255,7 @@ pub trait GaiaSelfAttesterModule:
     async fn present_to_dispatcher(
         &self,
         user: &UserInfo,
-        present: DispatcherPresent,
+        present: PresentRequest,
     ) -> Outcome<DispatcherOutcome> {
         user.require_root()?;
         let next = self
@@ -278,7 +283,7 @@ pub trait GaiaSelfAttesterModule:
             .retrieve_all_vcs()
             .await?
             .into_iter()
-            .filter(|vc| gx::is_registration_number(&vc.vc_type))
+            .filter(|vc| vc_types::is_registration_number(&vc.vc_type))
             .max_by_key(|vc| vc.added_on)
             .ok_or_else(|| Errors::forbidden("Request a registration number credential first"))
     }
@@ -306,9 +311,8 @@ impl GaiaHttpHelper {
             .map_err(|e| match &e {
                 Errors::PetitionError {
                     failure: PetitionFailure::HttpStatus(status),
-                    reason,
                     ..
-                } => Self::refused(who, reason, *status),
+                } => Self::refused(who, e.reason(), *status),
                 _ => e,
             })?;
         let status = res.status();

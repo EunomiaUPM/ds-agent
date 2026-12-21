@@ -18,10 +18,13 @@
 //! Protocol services: GNAP gatekeeper and peer connector, VC requester, callbacks, Gaia-X.
 
 pub mod callback;
+pub mod events;
 pub mod gaia_self_attester;
 pub mod gatekeeper;
+mod gnap_signer;
 mod has_service_trait;
 pub mod peer_connector;
 pub mod vc_requester;
 
+pub use gnap_signer::GnapSigner;
 pub use has_service_trait::*;

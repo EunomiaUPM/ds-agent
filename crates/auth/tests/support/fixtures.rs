@@ -15,18 +15,15 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Config of the dev provider, read by the modules for the agent's own host.
+//! The address of the dev provider, read by the modules for the agent's own host.
 
-use std::sync::Arc;
+use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 
-use common::config::services::SsiAuthConfig;
-use ymir_config::traits::ConfigLoader;
-
-/// The `ssi_auth` section of `static/environment/config/dev/dev.provider.yaml`.
-pub fn config() -> Arc<SsiAuthConfig> {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../static/environment/config/dev/dev.provider.yaml"
-    );
-    Arc::new(SsiAuthConfig::load(path).expect("dev provider config"))
+/// The dev provider's address: port 1200, API `v1`.
+pub fn address() -> ApiAddress {
+    let hosts = HostSetConfig {
+        http: HostConfig::local(1200),
+        grpc: None,
+    };
+    ApiAddress::new(hosts, "v1")
 }

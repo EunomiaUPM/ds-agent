@@ -21,7 +21,7 @@
 use auth::modules::ParticipantModule;
 use common::test_utils::scopes::TestUsers;
 use serde_json::json;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
 
 use crate::support::builders::{participant, participant_plan};
 use crate::support::mocks::Doubles;

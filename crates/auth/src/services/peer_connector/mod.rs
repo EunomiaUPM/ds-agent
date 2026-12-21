@@ -17,7 +17,8 @@
 
 //! Client side of GNAP towards peers.
 
-pub mod gnap;
 mod peer_connector_trait;
+mod service;
 
 pub use peer_connector_trait::{MockPeerConnectorTrait, PeerConnectorTrait};
+pub use service::GnapPeerConnectorService;

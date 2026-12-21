@@ -21,7 +21,7 @@ use crate::modules::{
     GaiaSelfAttesterModule, GateKeeperModule, ParticipantModule, PeerConnectorModule,
     VcRequesterModule, VerifierModule,
 };
-use crate::services::HasConfig;
+use crate::services::HasAddress;
 
 /// Every capability module at once, as one trait object for the routers.
 pub trait AuthOrchestratorTrait:
@@ -32,7 +32,7 @@ pub trait AuthOrchestratorTrait:
     + VerifierModule
     + VcRequesterModule
     + GateKeeperModule
-    + HasConfig
+    + HasAddress
     + Send
     + Sync
     + 'static

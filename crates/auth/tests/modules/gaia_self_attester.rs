@@ -27,13 +27,13 @@ use common::test_utils::scopes::TestUsers;
 use serde_json::json;
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
-use ymir_data::entities::wallet::vc;
 use ymir_oauth::token_validator::MockOauthTokenValidatorTrait;
-use ymir_oid4vc::issuance::VcBody;
+use ymir_vc::entities::vc;
+use ymir_vc::vcs::EncodedVc;
 
 use crate::support::builders::{signed_vc, stored_vc, vc_claims};
 use crate::support::mocks::Doubles;
-use ymir_gaiax::vc_types as gx;
+use ymir_gaiax::vc_types;
 
 /// Both credentials are signed and stored in the wallet as JWTs.
 #[tokio::test]
@@ -41,7 +41,7 @@ async fn root_signs_and_stores_both_credentials() {
     let mut d = Doubles::default();
     d.wallet.expect_retrieve_all_vcs().returning(|| {
         Ok(vec![vc::Model {
-            vc_type: gx::VAT_ID,
+            vc_type: vc_types::VAT_ID,
             parsed_document: json!({ "credentialSubject": { "id": "did:web:me" } }),
             ..stored_vc()
         }])
@@ -59,7 +59,7 @@ async fn root_signs_and_stores_both_credentials() {
         .returning(|claims| Ok(signed_vc(claims)));
     d.wallet
         .expect_store_vc()
-        .withf(|plan| matches!(&plan.vc_body, VcBody::Jwt(jwt) if jwt.ends_with(".c2lnbmVk")))
+        .withf(|plan| matches!(&plan.vc_body, EncodedVc::Jwt(jwt) if jwt.ends_with(".c2lnbmVk")))
         .times(2)
         .returning(|_| Ok(stored_vc()));
 
@@ -106,7 +106,7 @@ async fn auth_router_returns_404_for_gaia_routes_when_unconfigured() {
     validator
         .expect_validate_token()
         .returning(|_| Ok(TestUsers::root()));
-    let router = AuthRouter::new(core, Arc::new(validator)).router();
+    let router = AuthRouter::new(core, Arc::new(validator), String::new()).router();
 
     let req = Request::builder()
         .method("POST")
@@ -124,16 +124,16 @@ async fn auth_router_returns_404_for_gaia_routes_when_unconfigured() {
 async fn gaia_certificate_notary_compliance_and_dispatcher_flows() {
     use crate::support::builders::presentation_request;
     use auth::types::gaia::{
-        CertificateNumber, ComplianceForm, DispatcherAuthorize, DispatcherPresent, NotaryForm,
-        NotaryNumber,
+        CertificateNumber, ComplianceForm, DispatcherAuthorize, NotaryForm, NotaryNumber,
     };
-    use auth::types::response::VerifierCheck;
+    use auth::types::RequesterCheck;
     use axum::routing::get;
-    use axum::{Json, Router as AxumRouter};
+    use axum::Json;
     use ymir_oid4vc::verification::VerifierProof;
+    use ymir_wallet_client::types::PresentRequest;
 
     // Spawn in-process mock Gaia-X Notary & Dispatcher HTTP endpoints.
-    let gaia_server = AxumRouter::new()
+    let gaia_server = axum::Router::new()
         .route(
             "/registration-numbers/vat-id/{number}",
             get(|| async {
@@ -173,7 +173,7 @@ async fn gaia_certificate_notary_compliance_and_dispatcher_flows() {
     });
     d.wallet.expect_retrieve_all_vcs().returning(|| {
         Ok(vec![vc::Model {
-            vc_type: gx::VAT_ID,
+            vc_type: vc_types::VAT_ID,
             ..stored_vc()
         }])
     });
@@ -259,7 +259,7 @@ async fn gaia_certificate_notary_compliance_and_dispatcher_flows() {
     let resolved = core.resolve_dispatcher(&root, &oidc.uri).await.unwrap();
     assert_eq!(
         resolved.verifier,
-        VerifierCheck::Signed {
+        RequesterCheck::Signed {
             did: "did:web:dispatcher.example".to_string()
         }
     );
@@ -267,7 +267,7 @@ async fn gaia_certificate_notary_compliance_and_dispatcher_flows() {
     let outcome = core
         .present_to_dispatcher(
             &root,
-            DispatcherPresent {
+            PresentRequest {
                 uri: oidc.uri,
                 choice: None,
             },

@@ -23,17 +23,17 @@
 //! self-attestation are optional. [`setup::AuthModule`] composes it into a larger process,
 //! [`setup::AuthBoot`] runs it as its own service and [`facades`] serves its ports in-process.
 //!
-//! Modules: [`core`] (wires every service into `AuthCore`), [`modules`] (one trait per
-//! capability), [`services`], [`entities`], [`types`], [`data`], [`http`], [`setup`].
+//! Modules: [`config`], [`core`] (wires every service into `AuthCore`), [`modules`] (one trait per
+//! capability), [`services`], [`types`], [`data`], [`http`], [`setup`].
 
 /// Service id used in logs and telemetry.
-pub const SERVICE_NAME: &str = "ssi-auth-agent";
+pub const SERVICE_NAME: &str = "auth-agent";
 /// Name shown in the boot banner.
-pub const SERVICE_BIG_NAME: &str = "SSI-Auth Agent";
+pub const SERVICE_BIG_NAME: &str = "Auth Agent";
 
+pub mod config;
 pub mod core;
 pub mod data;
-pub mod entities;
 pub mod errors;
 pub mod facades;
 pub mod http;

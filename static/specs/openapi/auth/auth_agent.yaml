@@ -2318,9 +2318,8 @@ components:
           examples:
           - oid4vp
         auto:
-          type:
-          - boolean
-          - 'null'
+          type: boolean
+          default: true
           description: Run the manual steps automatically.
     ReachProvider:
       type: object
@@ -2347,16 +2346,14 @@ components:
             - talk
             - request-vc
         auto:
-          type:
-          - boolean
-          - 'null'
+          type: boolean
+          default: true
           description: Run the manual steps automatically.
         visibility:
           $ref: '#/components/schemas/Visibility'
         requested:
-          type:
-          - boolean
-          - 'null'
+          type: boolean
+          default: true
           description: Whether this side requested the grant.
     ReceivedGrant:
       type: object

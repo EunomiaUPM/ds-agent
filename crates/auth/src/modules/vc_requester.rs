@@ -15,26 +15,29 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::entities::filters::SentGrantFilter;
+use crate::errors::PeerErrors;
 use crate::modules::SentPresentationModule;
+use crate::services::events::payloads::VerificationAction;
+use crate::services::events::AuthEvents;
 use crate::services::{HasCallback, HasEventSink, HasRepo, HasVcRequester};
-use crate::types::entities::ReachAuthority;
-use crate::types::events::AuthEvents;
-use crate::types::response::{ResolvedPresentation, VcWhatResponse};
+use crate::types::ReachAuthority;
+use crate::types::ResolvedPresentation;
 use async_trait::async_trait;
 use chrono::Utc;
-use events::schemas::identity::VerificationAction;
 use serde_json::{json, Value};
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::{UserInfo, UserTrait};
-use ymir_data::entities::sent::{grant, interaction, verification};
-use ymir_data::listing::{GrantSort, VcRequestListFilter};
+use ymir_core::types::access::{UserInfo, UserTrait};
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
+use ymir_data::repo::traits::sent::SentGrantFilter;
+use ymir_data::ListSort;
+use ymir_gnap::entities::{sent_grant, sent_interaction};
+use ymir_gnap::finish::{ApprovedCallbackBody, CallbackBody};
 use ymir_gnap::grant_request::GrantKind;
-use ymir_gnap::grant_response::GrantResponse;
-use ymir_gnap::{ApprovedCallbackBody, CallbackBody, GrantStatus};
+use ymir_gnap::grant_response::{CredentialAnswer, GrantResponse};
+use ymir_gnap::GrantStatus;
+use ymir_oid4vc::entities::sent_verification;
 use ymir_oid4vc::verification::VerificationStatus;
-use ymir_wallet_client::types::{OidcUri, PresentationChoice};
+use ymir_wallet_client::types::{Oid4vcUri, PresentationChoice};
 use ymir_wallet_client::HasWallet;
 
 /// Requesting credentials from an authority through GNAP, then OID4VCI or OID4VP.
@@ -67,20 +70,13 @@ pub trait VcRequesterModule:
         filter: &SentGrantFilter,
         page: &Page,
         sort: &Sort,
-    ) -> Outcome<Paginated<grant::Model>> {
-        let list_page = page.list_page(sort, GrantSort::Created, GrantSort::Updated)?;
-        let list_filter = VcRequestListFilter {
-            tenant: user.clone(),
-            participant_id_contains: filter.participant_id.clone(),
-            nick_contains: filter.participant_nick.clone(),
-            status: filter.status.clone(),
-            created_after: filter.created_after,
-            created_before: filter.created_before,
-        };
+    ) -> Outcome<Paginated<sent_grant::Model>> {
+        let list_page = page.list_page(sort)?;
+        let list_filter = filter.list_filter(user, GrantKind::CredentialRequest);
         let listed = self
             .repo()
             .sent_grant()
-            .find_vc_requests_page(&list_filter, &list_page)
+            .find_page(&list_filter, &list_page)
             .await?;
         let items = listed.items.into_iter().map(|g| g.seen_by(user)).collect();
         let sort_field = list_page.sort;
@@ -90,18 +86,18 @@ pub trait VcRequesterModule:
             Some(listed.total),
             |last| {
                 let ts = match sort_field {
-                    GrantSort::Created => last.created_at,
-                    GrantSort::Updated => last.ended_at.unwrap_or(last.created_at),
+                    ListSort::Created => last.created_at,
+                    ListSort::Updated => last.ended_at.unwrap_or(last.created_at),
                 };
-                Cursor::encode_composite(&ts, &last.id)
+                Cursor::encode(&ts, &last.id)
             },
         ))
     }
 
-    /// The VC request `id` as `user` may get it (see `grant::Model::seen_by`), if it sees the
+    /// The VC request `id` as `user` may get it (see `sent_grant::Model::seen_by`), if it sees the
     /// request; missing-resource error otherwise.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn get_by_id(&self, user: &UserInfo, id: &str) -> Outcome<grant::Model> {
+    async fn get_by_id(&self, user: &UserInfo, id: &str) -> Outcome<sent_grant::Model> {
         let grant = self.get_vc_request(id).await?;
         user.ensure_sees(&grant.user_id, &grant.role, &grant.visibility, id)?;
         Ok(grant.seen_by(user))
@@ -173,7 +169,7 @@ pub trait VcRequesterModule:
     /// Accepts the credential offered for request `id` through the wallet and registers the
     /// authority, if `user` reaches the request: acting needs more than seeing it.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
-    async fn process_oid4vci(&self, user: &UserInfo, id: &str, payload: OidcUri) -> Outcome<()> {
+    async fn process_oid4vci(&self, user: &UserInfo, id: &str, payload: Oid4vcUri) -> Outcome<()> {
         let grant = self.get_vc_request(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
         self.wallet().process_oid4vci(&payload.uri).await?;
@@ -187,8 +183,8 @@ pub trait VcRequesterModule:
         &self,
         user: &UserInfo,
         id: &str,
-        payload: OidcUri,
-    ) -> Outcome<verification::Model> {
+        payload: Oid4vcUri,
+    ) -> Outcome<sent_verification::Model> {
         let grant = self.get_vc_request(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
         let verification = self.pending_at(&grant, &payload.uri).await?;
@@ -212,7 +208,7 @@ pub trait VcRequesterModule:
         user: &UserInfo,
         id: &str,
         choice: Option<PresentationChoice>,
-    ) -> Outcome<verification::Model> {
+    ) -> Outcome<sent_verification::Model> {
         let grant = self.get_vc_request(id).await?;
         user.ensure_reaches(&grant.user_id, &grant.role, id)?;
         let verification = self.present_pending(&grant, choice).await?;
@@ -235,7 +231,7 @@ pub trait VcRequesterModule:
     /// The VC request `id`, whole; missing-resource error also for an access-token grant, which
     /// shares the table but is not served here. Visibility is up to the caller.
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn get_vc_request(&self, id: &str) -> Outcome<grant::Model> {
+    async fn get_vc_request(&self, id: &str) -> Outcome<sent_grant::Model> {
         let grant = self.repo().sent_grant().get_by_id(id).await?;
         if grant.kind != GrantKind::CredentialRequest {
             return Err(Errors::missing_resource(id, "VC request not found"));
@@ -270,8 +266,8 @@ pub trait VcRequesterModule:
     async fn manage_what_resp(
         &self,
         grant_resp: GrantResponse,
-        mut grant: grant::Model,
-        mut interaction: interaction::Model,
+        mut grant: sent_grant::Model,
+        mut interaction: sent_interaction::Model,
     ) -> Outcome<()> {
         let what_response =
             self.vc_requester()
@@ -283,15 +279,19 @@ pub trait VcRequesterModule:
         }
 
         match what_response? {
-            VcWhatResponse::Issuance(uri) => self.manage_oid4vci(grant, &uri).await,
-            VcWhatResponse::Presentation(uri) => self.manage_auto_oid4vp(&grant, &uri).await,
-            VcWhatResponse::Wait => Ok(()),
+            CredentialAnswer::Offer(uri) => self.manage_oid4vci(grant, &uri).await,
+            CredentialAnswer::Presentation(uri) => self.manage_auto_oid4vp(&grant, &uri).await,
+            CredentialAnswer::Wait => Ok(()),
+            CredentialAnswer::Refused(error) => Err(Errors::authority_grant(format!(
+                "Authority said {}",
+                error.code()
+            ))),
         }
     }
 
     /// Accepts the credential right away when the request is automatic.
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn manage_oid4vci(&self, grant: grant::Model, uri: &str) -> Outcome<()> {
+    async fn manage_oid4vci(&self, grant: sent_grant::Model, uri: &str) -> Outcome<()> {
         if !grant.auto {
             return Ok(());
         }
@@ -303,7 +303,7 @@ pub trait VcRequesterModule:
     /// authority (if new; an existing one is left as it is) and the relation of the user who
     /// asked for it.
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn finalize_issuance(&self, mut grant: grant::Model) -> Outcome<()> {
+    async fn finalize_issuance(&self, mut grant: sent_grant::Model) -> Outcome<()> {
         grant.status = GrantStatus::Finalized;
         grant.ended_at = Some(Utc::now());
         let grant = self.repo().sent_grant().update(grant).await?;
@@ -323,7 +323,7 @@ pub trait VcRequesterModule:
 
     /// Records the presentation request; presents right away when the request is automatic.
     #[tracing::instrument(level = "info", skip_all, err)]
-    async fn manage_auto_oid4vp(&self, grant: &grant::Model, uri: &str) -> Outcome<()> {
+    async fn manage_auto_oid4vp(&self, grant: &sent_grant::Model, uri: &str) -> Outcome<()> {
         let verification = self
             .vc_requester()
             .build_verification_plan(uri, &grant.id)?;
@@ -342,10 +342,10 @@ pub trait VcRequesterModule:
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn manage_oid4vp(
         &self,
-        grant: &grant::Model,
-        mut verification: verification::Model,
+        grant: &sent_grant::Model,
+        mut verification: sent_verification::Model,
         uri: &str,
-    ) -> Outcome<verification::Model> {
+    ) -> Outcome<sent_verification::Model> {
         let checked = self.check_presentation(grant, uri).await?;
         if checked.verifier.blocks() {
             let reason = "The presentation request is not the counterpart's";
@@ -380,11 +380,11 @@ pub trait VcRequesterModule:
         Ok(())
     }
 
-    async fn vc_event(&self, grant: &grant::Model, action: &str) {
+    async fn vc_event(&self, grant: &sent_grant::Model, action: &str) {
         AuthEvents::sent_grant_action(self.event_sink().as_ref(), grant, action).await;
     }
 
-    async fn vc_presented_event(&self, verification: &verification::Model) {
+    async fn vc_presented_event(&self, verification: &sent_verification::Model) {
         let grant = match self
             .repo()
             .sent_grant()

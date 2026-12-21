@@ -43,7 +43,7 @@ fn build_router(d: Doubles) -> axum::Router {
     let mut validator = MockOauthTokenValidatorTrait::new();
     validator
         .expect_user_header()
-        .return_const(ymir_oauth::USER_TOKEN_HEADER.to_string());
+        .return_const(ymir_core::types::access::USER_TOKEN_HEADER.to_string());
     validator.expect_validate_token().returning(|tok| {
         if tok == Some("ana-token") {
             Ok(TestUsers::user("ana", "/admin/upm"))
@@ -51,7 +51,7 @@ fn build_router(d: Doubles) -> axum::Router {
             Err(ymir_core::errors::Errors::unauthorized("bad token"))
         }
     });
-    AuthRouter::new(core, Arc::new(validator)).router()
+    AuthRouter::new(core, Arc::new(validator), String::new()).router()
 }
 
 /// CORS preflight advertises `PUT` and `PATCH` alongside `GET`, `POST`, and `DELETE`, and
@@ -129,7 +129,7 @@ async fn peer_token_route_maps_ready_and_pending_and_verifier_route_maps_replay_
         });
 
     let router = build_router(d);
-    let token_body = serde_json::to_vec(&common::facades::PeerTokenRequest {
+    let token_body = serde_json::to_vec(&common::facades::auth::grants::PeerTokenRequest {
         need: ymir_gnap::grant_request::access::AccessNeed::Catalog {
             base: "http://peer/dsp/current".to_string(),
         },

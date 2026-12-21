@@ -15,129 +15,105 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! SSI auth agent as a composable module: wallet, GNAP gatekeeper, verifier and issuer.
+//! Auth agent as a composable module: wallet, GNAP gatekeeper, verifier and issuer.
 
 use std::sync::Arc;
 
+use axum::Router;
+use common::facades::auth::AuthPorts;
+use common::routes::auth::gate;
+use events::config::EventNodeIdentity;
+use events::EventSinkTrait;
+use sea_orm_migration::MigrationTrait;
+use ymir_core::config::address::{AddressConfigTrait, ApiAddress, Transport};
+use ymir_core::config::editable::EditableTrait;
+use ymir_core::errors::Outcome;
+use ymir_crypto::dids::{DidService, DidServiceType};
+use ymir_issuer::services::oid4vci::IssuerService;
+use ymir_issuer::IssuerTrait;
+use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, RootContext};
+use ymir_oauth::token_validator::OauthTokenValidatorTrait;
+use ymir_verifier::services::oid4vp::{VerifierConfig, VerifierService};
+use ymir_wallet_client::services::fafnir::FafnirService;
+use ymir_wallet_client::{HasWallet, WalletTrait};
+
+use super::AuthSeeder;
+use crate::config::AuthConfig;
 use crate::core::AuthCore;
-use crate::data::migrations::get_auth_migrations;
-use crate::data::sea_orm::factory::AuthRepoForSql;
-use crate::facades::{GrantsLocalFacade, MatesLocalFacade, RegistryLocalFacade};
+use crate::data::{self, AuthRepoForSql};
+use crate::facades::{GrantsLocalFacade, ParticipantsLocalFacade, RegistryLocalFacade};
 use crate::http::AuthRouter;
 use crate::services::callback::BasicCallbackService;
 use crate::services::gaia_self_attester::{GaiaSelfAttester, GaiaSelfAttesterTrait};
-use crate::services::gatekeeper::gnap::{GnapGateKeeperConfig, GnapGateKeeperService};
-use crate::services::peer_connector::gnap::{GnapPeerConnectorConfig, GnapPeerConnectorService};
-use crate::services::vc_requester::basic::{VCReqService, VCRequesterConfig};
-use crate::setup::seeders::SelfParticipantOnboarder;
+use crate::services::gatekeeper::GnapGateKeeperService;
+use crate::services::peer_connector::GnapPeerConnectorService;
+use crate::services::vc_requester::VcRequesterService;
 use crate::workers::GrantExpiryWorker;
 use crate::SERVICE_NAME;
-use axum::Router;
-use common::config::live::AgentLive;
-use common::config::services::SsiAuthConfig;
-use common::config::types::traits::{GaiaConfigTrait, Oid4VpServiceTrait};
-use common::config::types::Oid4VpService;
-use common::facades::AuthPorts;
-use common::routes::auth::gate;
-use events::EventSinkTrait;
-use sea_orm_migration::MigrationTrait;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait, WalletConfigTrait};
-use ymir_config::types::{EventNodeIdentity, HostType};
-use ymir_core::errors::{Errors, Outcome};
-use ymir_crypto::dids::{DidService, DidServiceType};
-use ymir_issuer::{oid4vci_1_0, IssuerTrait};
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_module::ServiceModuleTrait;
-use ymir_module_loader::workers::BackgroundWorker;
-use ymir_oauth::token_validator::OauthTokenValidatorTrait;
-use ymir_vault::VaultService;
-use ymir_verifier::{oid4vp_1_0, oid4vp_draft20, VerifierTrait};
-use ymir_wallet_client::fafnir::{FafnirConfig, FafnirService};
-use ymir_wallet_client::types::WalletInstance;
-use ymir_wallet_client::{HasWallet, WalletTrait};
 
-/// SSI auth agent as a module: wallet, gatekeeper, verifier and, optionally, issuer and Gaia-X.
+/// Auth agent as a module: wallet, gatekeeper, verifier and, optionally, issuer and Gaia-X.
 pub struct AuthModule {
     core: Arc<AuthCore>,
     /// The process-wide validator from the root context, for the OAuth guard of the user routes.
     oauth_token_validator: Arc<dyn OauthTokenValidatorTrait>,
-    /// Node identity enriched once the local participant DID is resolved.
-    node_identity: Arc<EventNodeIdentity>,
+    openapi: String,
 }
 
 impl AuthModule {
-    /// Builds the auth core on the shared root context: connects to the configured wallet, wires
-    /// every service and takes the token validator from the root. Fails if the wallet cannot be
-    /// reached or is not supported.
+    /// Builds the auth core on the shared root context: connects to the wallet, wires every
+    /// service and takes the token validator from the root. Fails if the config is not valid or
+    /// the wallet cannot be reached.
     pub async fn compose(
-        config: &SsiAuthConfig,
+        address: &ApiAddress,
+        config: &AuthConfig,
+        openapi: String,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
     ) -> Outcome<Self> {
-        // ===== CONFIG ============================================================================
-        let vault = root.vault.clone();
-        let db_connection = root.db.clone();
-        let mut vc_req_config = VCRequesterConfig::from(config);
-        let mut peer_connector_config = GnapPeerConnectorConfig::from(config);
-        let mut gatekeeper_config = GnapGateKeeperConfig::from(config);
-        // The runtime config, when the process installed one (the monolith does).
-        let live = AgentLive::installed();
-        if let Some(live) = live {
-            vc_req_config = vc_req_config.with_live_class_id(live.view(|l| l.class_id.clone()));
-            peer_connector_config =
-                peer_connector_config.with_live_class_id(live.view(|l| l.class_id.clone()));
-            gatekeeper_config =
-                gatekeeper_config.with_live_vcs(live.view(|l| l.vcs_requested.clone()));
+        config.client().get().validate()?;
+        if let Some(legal_person) = config.legal_person() {
+            legal_person.get().validate()?;
         }
-        let core_config = Arc::new(config.clone());
+        let vault = root.vault.clone();
 
         // ===== WALLET ============================================================================
-        let wallet = Self::wallet(config, vault.clone()).await?;
-        let arc_identity = wallet.get_identity();
+        let services = Self::did_services(address);
+        let wallet = FafnirService::new(config.fafnir(), vault.clone(), services).await?;
+        let identity = wallet.get_identity();
+        let wallet: Arc<dyn WalletTrait> = Arc::new(wallet);
 
         // ===== SERVICES ==========================================================================
-        let vc_requester = Arc::new(VCReqService::new(vault.clone(), vc_req_config));
+        let client = config.client().clone();
+        let vc_requester = Arc::new(VcRequesterService::new(
+            vault.clone(),
+            address.clone(),
+            client.clone(),
+        ));
         let peer_connector = Arc::new(GnapPeerConnectorService::new(
             vault.clone(),
-            peer_connector_config,
+            address.clone(),
+            client,
         ));
         let callback = Arc::new(BasicCallbackService::new(vault.clone()));
-        let repo = Arc::new(AuthRepoForSql::create_repo(db_connection));
-        let gatekeeper = Arc::new(GnapGateKeeperService::new(gatekeeper_config));
-        let verifier: Arc<dyn VerifierTrait> = match config.oid4vp_service() {
-            Oid4VpService::Draft20 => {
-                let config = oid4vp_draft20::VerifierConfig::from(config);
-                Arc::new(oid4vp_draft20::VerifierService::new(config))
-            }
-            Oid4VpService::V1_0 => {
-                let config = oid4vp_1_0::VerifierConfig::from(config);
-                Arc::new(oid4vp_1_0::VerifierService::new(
-                    config,
-                    vault.clone(),
-                    arc_identity.clone(),
-                ))
-            }
-        };
+        let repo = Arc::new(AuthRepoForSql::new(root.db.clone()));
+        let gatekeeper = Arc::new(GnapGateKeeperService::new(
+            address.clone(),
+            config.requested_vcs().clone(),
+        ));
+        let verifier = VerifierConfig::new(address.clone(), config.request_passing());
+        let verifier = Arc::new(VerifierService::new(
+            verifier,
+            vault.clone(),
+            identity.clone(),
+        ));
 
         // ===== OPTIONAL: GAIA-X SELF-ATTESTATION AND ISSUER ======================================
-        let (gaia, issuer) = match config.gaia_config() {
-            Some(gaia_config) => {
-                let issuer_config = oid4vci_1_0::IssuerConfig::from(config);
-
-                let mut attester = GaiaSelfAttester::new(gaia_config.clone(), arc_identity.clone());
-                if let Some(live) = live {
-                    attester =
-                        attester.with_live_legal_person(live.view(|l| l.legal_person.clone()));
-                }
+        let (gaia, issuer) = match config.legal_person() {
+            Some(legal_person) => {
+                let attester = GaiaSelfAttester::new(legal_person.clone(), identity.clone());
                 let gaia: Arc<dyn GaiaSelfAttesterTrait> = Arc::new(attester);
-
-                let issuer: Arc<dyn IssuerTrait> = Arc::new(oid4vci_1_0::IssuerService::new(
-                    issuer_config,
-                    vault.clone(),
-                    arc_identity.clone(),
-                ));
-
+                let issuer: Arc<dyn IssuerTrait> =
+                    Arc::new(IssuerService::new(address.clone(), vault.clone(), identity));
                 (Some(gaia), Some(issuer))
             }
             None => (None, None),
@@ -154,59 +130,40 @@ impl AuthModule {
             wallet,
             gaia,
             issuer,
-            core_config,
+            address.clone(),
             Some(events),
         ));
 
-        // ===== MODULE ============================================================================
         Ok(Self {
             core,
             oauth_token_validator: root.validator.clone(),
-            node_identity: root.node_identity.clone(),
+            openapi,
         })
     }
 
-    /// The configured wallet, advertising this agent's GNAP gate as the authorization server of
-    /// its DID. Fails for WaltId, a legacy option, or if Fafnir cannot be reached.
-    async fn wallet(
-        config: &SsiAuthConfig,
-        vault: Arc<VaultService>,
-    ) -> Outcome<Arc<dyn WalletTrait>> {
-        // Peers append `gate::ACCESS` (and `gate::CONTINUE`) to the advertised gate.
-        let services = vec![DidService::basic(
+    /// What its DID document says it offers: this agent's GNAP gate as its authorization server.
+    /// Peers append `gate::ACCESS` (and `gate::CONTINUE`) to it.
+    fn did_services(address: &ApiAddress) -> Vec<DidService> {
+        vec![DidService::basic(
             DidServiceType::AuthorizationServer,
-            format!(
-                "{}{}{}",
-                config.common().get_host(HostType::Http),
-                config.common().get_api_version(),
-                gate::PREFIX
-            ),
-        )];
-
-        match config.get_wallet() {
-            WalletInstance::WaltId => Err(Errors::not_impl("WaltId is a legacy option")),
-            WalletInstance::Fafnir => {
-                let fafnir_config = FafnirConfig::from(config);
-                let wallet = FafnirService::new(fafnir_config, vault.clone(), services).await?;
-                Ok(Arc::new(wallet))
-            }
-        }
+            format!("{}{}", address.base_url(Transport::Http), gate::PREFIX),
+        )]
     }
 
-    /// Onboards this agent's own wallet as a participant; registered by the monolith only.
     /// This agent's wallet, e.g. to rebind its identity when the certificate changes.
     pub fn wallet_handle(&self) -> Arc<dyn WalletTrait> {
         self.core.wallet()
     }
 
-    pub fn self_participant_onboarder(&self) -> SelfParticipantOnboarder {
-        SelfParticipantOnboarder::new(self.core.clone(), self.node_identity.clone())
+    /// Onboards this agent's own wallet as a participant; registered by the monolith only.
+    pub fn seeder(&self, node_identity: Arc<EventNodeIdentity>) -> AuthSeeder {
+        AuthSeeder::new(self.core.clone(), node_identity)
     }
 
     /// Auth ports served in-process, for every agent sharing this process.
     pub fn local_ports(&self) -> AuthPorts {
         AuthPorts {
-            mates: Arc::new(MatesLocalFacade::new(self.core.clone())),
+            participants: Arc::new(ParticipantsLocalFacade::new(self.core.clone())),
             grants: Arc::new(GrantsLocalFacade::new(self.core.clone(), self.core.clone())),
             registry: Arc::new(RegistryLocalFacade::new(self.core.clone())),
         }
@@ -214,11 +171,11 @@ impl AuthModule {
 
     /// Static, so the hosting agent's migrator can list them.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        get_auth_migrations()
+        data::migrations()
     }
 }
 
-impl ServiceModuleTrait for AuthModule {
+impl AgentModuleTrait for AuthModule {
     fn name(&self) -> &'static str {
         SERVICE_NAME
     }
@@ -228,8 +185,12 @@ impl ServiceModuleTrait for AuthModule {
     }
 
     fn http(&self) -> Option<(String, Router)> {
-        let r = AuthRouter::new(self.core.clone(), self.oauth_token_validator.clone());
-        Some((String::new(), r.router()))
+        let router = AuthRouter::new(
+            self.core.clone(),
+            self.oauth_token_validator.clone(),
+            self.openapi.clone(),
+        );
+        Some((String::new(), router.router()))
     }
 
     fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {

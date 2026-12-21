@@ -16,7 +16,7 @@
  */
 
 use super::AuthOrchestratorTrait;
-use crate::data::factory::AuthRepoTrait;
+use crate::data::AuthRepoTrait;
 use crate::modules::{
     GaiaSelfAttesterModule, GateKeeperModule, ParticipantModule, PeerConnectorModule,
     VcRequesterModule, VerifierModule,
@@ -27,12 +27,12 @@ use crate::services::gatekeeper::{GateKeeperTrait, TokenAuthCache};
 use crate::services::peer_connector::PeerConnectorTrait;
 use crate::services::vc_requester::VcRequesterTrait;
 use crate::services::{
-    HasCallback, HasConfig, HasEventSink, HasGaiaSelfAttester, HasGateKeeper, HasPeerConnector,
+    HasAddress, HasCallback, HasEventSink, HasGaiaSelfAttester, HasGateKeeper, HasPeerConnector,
     HasRepo, HasVcRequester,
 };
-use common::config::services::SsiAuthConfig;
 use events::{EventSinkTrait, NoopEventSink};
 use std::sync::Arc;
+use ymir_core::config::address::ApiAddress;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_issuer::IssuerTrait;
 use ymir_verifier::HasVerifier;
@@ -50,7 +50,7 @@ pub struct AuthCore {
     wallet: Arc<dyn WalletTrait>,
     gaia: Option<Arc<dyn GaiaSelfAttesterTrait>>,
     issuer: Option<Arc<dyn IssuerTrait>>,
-    config: Arc<SsiAuthConfig>,
+    address: ApiAddress,
     event_sink: Arc<dyn EventSinkTrait>,
     token_cache: TokenAuthCache,
 }
@@ -67,7 +67,7 @@ impl AuthCore {
         wallet: Arc<dyn WalletTrait>,
         gaia: Option<Arc<dyn GaiaSelfAttesterTrait>>,
         issuer: Option<Arc<dyn IssuerTrait>>,
-        config: Arc<SsiAuthConfig>,
+        address: ApiAddress,
         events: Option<Arc<dyn EventSinkTrait>>,
     ) -> AuthCore {
         AuthCore {
@@ -77,7 +77,7 @@ impl AuthCore {
             gatekeeper,
             verifier,
             repo,
-            config,
+            address,
             wallet,
             gaia,
             issuer,
@@ -104,9 +104,9 @@ impl HasPeerConnector for AuthCore {
     }
 }
 
-impl HasConfig for AuthCore {
-    fn config(&self) -> Arc<SsiAuthConfig> {
-        self.config.clone()
+impl HasAddress for AuthCore {
+    fn address(&self) -> &ApiAddress {
+        &self.address
     }
 }
 

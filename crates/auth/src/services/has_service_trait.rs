@@ -15,21 +15,21 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::data::factory::AuthRepoTrait;
+use crate::data::AuthRepoTrait;
 use crate::services::callback::CallbackTrait;
 use crate::services::gaia_self_attester::GaiaSelfAttesterTrait;
 use crate::services::gatekeeper::{GateKeeperTrait, TokenAuthCache};
 use crate::services::peer_connector::PeerConnectorTrait;
 use crate::services::vc_requester::VcRequesterTrait;
-use common::config::services::SsiAuthConfig;
 use events::EventSinkTrait;
 use std::sync::Arc;
+use ymir_core::config::address::ApiAddress;
 use ymir_core::errors::Outcome;
 use ymir_issuer::IssuerTrait;
 
-/// Access to the auth config, for the default methods of the modules.
-pub trait HasConfig {
-    fn config(&self) -> Arc<SsiAuthConfig>;
+/// Where this agent is served, for the default methods of the modules.
+pub trait HasAddress {
+    fn address(&self) -> &ApiAddress;
 }
 
 /// Access to the repositories.

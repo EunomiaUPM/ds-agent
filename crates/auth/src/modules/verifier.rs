@@ -15,16 +15,17 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::errors::GrantErrors;
+use crate::services::events::payloads::{GrantAction, VerificationAction};
+use crate::services::events::AuthEvents;
 use crate::services::{HasEventSink, HasGateKeeper, HasRepo};
-use crate::types::events::AuthEvents;
 use async_trait::async_trait;
 use chrono::Utc;
-use events::schemas::identity::{GrantAction, VerificationAction};
 use ymir_core::errors::{Errors, Outcome};
-use ymir_data::entities::received::verification;
-use ymir_gnap::{GrantStatus, InteractionFinishResponse};
-use ymir_oid4vc::verification::vp_def::VPDef;
-use ymir_oid4vc::verification::{VerificationStatus, VerifyPayload};
+use ymir_gnap::finish::InteractionFinishResponse;
+use ymir_gnap::GrantStatus;
+use ymir_oid4vc::entities::received_verification;
+use ymir_oid4vc::verification::{DirectPostPayload, VerificationStatus};
 use ymir_verifier::HasVerifier;
 
 /// Verifying the presentations peers send during onboarding.
@@ -32,12 +33,6 @@ use ymir_verifier::HasVerifier;
 pub trait VerifierModule:
     HasGateKeeper + HasVerifier + HasRepo + HasEventSink + Send + Sync + 'static
 {
-    /// Presentation definition of the verification opened with `state`.
-    #[tracing::instrument(level = "info", skip_all, err)]
-    async fn get_vpd(&self, state: String) -> Outcome<VPDef> {
-        let verification = self.repo().recv_verification().get_by_state(&state).await?;
-        self.verifier().generate_vpd(&verification)
-    }
     /// Signed Request Object of the verification opened with `state` (OpenID4VP 1.0
     /// `request_uri`), echoing the wallet's `wallet_nonce`, if any.
     #[tracing::instrument(level = "info", skip_all, err)]
@@ -52,11 +47,11 @@ pub trait VerifierModule:
     async fn verify(
         &self,
         state: String,
-        payload: VerifyPayload,
+        payload: DirectPostPayload,
     ) -> Outcome<InteractionFinishResponse> {
         let mut verification = self.repo().recv_verification().get_by_state(&state).await?;
         if verification.status != VerificationStatus::Pending {
-            return Err(Errors::conflict("Verification has already been processed"));
+            return Err(Errors::already_answered(&state));
         }
         let verification_result = match (payload.vp_token(), payload.refusal()) {
             (Some(vp_token), _) => self
@@ -114,7 +109,7 @@ pub trait VerifierModule:
 
     async fn verifier_event(
         &self,
-        verification: &verification::Model,
+        verification: &received_verification::Model,
         action: VerificationAction,
         failure_reason: Option<String>,
     ) {

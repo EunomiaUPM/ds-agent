@@ -23,7 +23,7 @@ use crate::http::gatekeeper_router::GateKeeperRouter;
 use crate::http::peer_connector_router::OnboarderRouter;
 use crate::http::verifier_router::VerifierRouter;
 use crate::http::{GaiaSelfAttesterRouter, ParticipantRouter, VcRequesterRouter};
-use crate::services::HasConfig;
+use crate::services::HasAddress;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
@@ -33,14 +33,13 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::{DefaultOnResponse, TraceLayer};
 use tracing::{error, info, Level};
 use uuid::Uuid;
-use ymir_config::traits::ApiConfigTrait;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_http::routes::verifier;
-use ymir_http::OpenapiRouter;
+use ymir_core::config::address::AddressConfigTrait;
+use ymir_http::routers::OpenapiRouter;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
-use ymir_wallet_client::WalletRouter;
+use ymir_verifier::http::VerifierRoutes;
+use ymir_wallet_client::http::WalletRouter;
 
-/// Every auth route, plus the OpenAPI document; panics on a bad OpenAPI path.
+/// Every auth route, plus the OpenAPI document.
 pub struct AuthRouter {
     core: Arc<AuthCore>,
     openapi: String,
@@ -48,13 +47,11 @@ pub struct AuthRouter {
 }
 
 impl AuthRouter {
-    pub fn new(core: Arc<AuthCore>, validator: Arc<dyn OauthTokenValidatorTrait>) -> Self {
-        let openapi = core
-            .config()
-            .common()
-            .get_openapi()
-            .expect("Invalid openapi path");
-
+    pub fn new(
+        core: Arc<AuthCore>,
+        validator: Arc<dyn OauthTokenValidatorTrait>,
+        openapi: String,
+    ) -> Self {
         AuthRouter {
             core,
             openapi,
@@ -75,7 +72,7 @@ impl AuthRouter {
         let peer_r = OnboarderRouter::new(self.core.clone());
         let openapi_r = OpenapiRouter::new(self.openapi.clone());
 
-        let api_path = self.core.config().common().get_api_version();
+        let api_path = self.core.address().api_path();
 
         // ===== LAYERS ============================================================================
         let cors = CorsLayer::new()
@@ -98,7 +95,7 @@ impl AuthRouter {
 
         // ===== EXTERNAL: peers, authorities and wallets, authenticated by GNAP/OID4VP ============
         let external = Router::new()
-            .nest(verifier::PREFIX, verifier_r.external())
+            .nest(VerifierRoutes::PREFIX, verifier_r.external())
             .nest(vc_request::PREFIX, vc_router.external())
             .nest(gate::PREFIX, gatekeeper_r.external())
             .nest(peer_connection::PREFIX, peer_r.external());

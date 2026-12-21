@@ -15282,9 +15282,8 @@ components:
           examples:
           - oid4vp
         auto:
-          type:
-          - boolean
-          - 'null'
+          type: boolean
+          default: true
           description: Run the manual steps automatically.
     ReachProvider:
       type: object
@@ -15308,17 +15307,15 @@ components:
           items:
             $ref: '#/components/schemas/AccessItem'
         auto:
-          type:
-          - boolean
-          - 'null'
+          type: boolean
+          default: true
           description: Run the manual steps automatically.
         visibility:
           $ref: '#/components/schemas/Visibility'
         requested:
+          type: boolean
+          default: true
           description: Whether this side requested the grant.
-          type:
-          - boolean
-          - 'null'
     AccessItem:
       type: object
       description: One element of a GNAP `access` (GNAP4DS catalog, dataset, callback or offer).

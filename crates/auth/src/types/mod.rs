@@ -15,12 +15,24 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Request and response types shared by the modules.
+//! Request bodies and views shared by the routers, modules and services, and the token lifetimes.
 
-pub mod entities;
-pub mod events;
 pub mod gaia;
-pub mod request;
-pub mod response;
-pub mod token;
-pub mod token_lifetimes;
+mod present_body;
+mod reach_authority;
+mod reach_provider;
+mod requester_check;
+mod resolved_presentation;
+mod sent_grant_view;
+mod token_lifetimes;
+
+pub use present_body::PresentBody;
+pub use reach_authority::ReachAuthority;
+pub use reach_provider::ReachProvider;
+pub use requester_check::RequesterCheck;
+pub use resolved_presentation::ResolvedPresentation;
+pub use sent_grant_view::SentGrantView;
+pub use token_lifetimes::{
+    EXPIRY_MARGIN_SECS, FINAL_TOKEN_TTL_SECS, MANAGING_TOKEN_TTL_SECS, PENDING_GRANT_TTL_SECS,
+    SWEEP_INTERVAL_SECS,
+};

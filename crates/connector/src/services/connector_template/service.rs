@@ -69,9 +69,7 @@ impl ConnectorTemplateService {
             connector_type,
             status: None,
         };
-        if let Err(err) = TypedEventSink::emit(&*self.events, &ctx, &payload).await {
-            tracing::warn!(error = %err, "Failed to emit connector template lifecycle event");
-        }
+        self.events.emit_or_warn(&ctx, &payload).await;
     }
 
     fn map_model_to_dto(model: connector_templates::Model) -> Outcome<ConnectorTemplateDto> {

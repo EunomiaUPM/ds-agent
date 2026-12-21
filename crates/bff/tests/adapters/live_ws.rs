@@ -35,7 +35,7 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::client_async;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::handshake::client::Request;
-use tokio_tungstenite::tungstenite::protocol::Message as WsMessage;
+use tokio_tungstenite::tungstenite::protocol::Message;
 use ymir_module_loader::AgentModuleTrait;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
@@ -254,7 +254,7 @@ async fn live_ws_closes_cleanly_when_single_sse_frame_exceeds_1_mib_cap() {
         .await
         .expect("WS closes promptly on 1 MiB overflow");
     assert!(
-        matches!(frame, Some(Ok(WsMessage::Close(_))) | None),
+        matches!(frame, Some(Ok(Message::Close(_))) | None),
         "expected Close frame on oversized SSE frame, got {frame:?}"
     );
 }
@@ -293,5 +293,5 @@ async fn live_ws_closes_when_upstream_returns_unauthorized_and_rejects_unauth_up
     let closed = tokio::time::timeout(Duration::from_secs(2), ws.next())
         .await
         .unwrap();
-    assert!(matches!(closed, Some(Ok(WsMessage::Close(_))) | None));
+    assert!(matches!(closed, Some(Ok(Message::Close(_))) | None));
 }

@@ -173,9 +173,7 @@ impl ConnectorInstanceService {
             connector_type,
             status: None,
         };
-        if let Err(err) = TypedEventSink::emit(&*self.events, &ctx, &payload).await {
-            tracing::warn!(error = %err, "Failed to emit connector instance lifecycle event");
-        }
+        self.events.emit_or_warn(&ctx, &payload).await;
     }
 
     async fn emit_guard_decision(
@@ -198,9 +196,7 @@ impl ConnectorInstanceService {
             obligations_triggered: Vec::new(),
             reason,
         };
-        if let Err(err) = TypedEventSink::emit(&*self.events, &ctx, &payload).await {
-            tracing::warn!(error = %err, "Failed to emit connector guard policy decision");
-        }
+        self.events.emit_or_warn(&ctx, &payload).await;
     }
 
     pub fn with_transfer_guard(mut self, guard: Arc<dyn ActiveTransferGuard>) -> Self {

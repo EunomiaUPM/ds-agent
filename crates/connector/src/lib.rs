@@ -34,7 +34,6 @@ pub mod http;
 pub mod services;
 pub mod setup;
 
-pub use data::entities::connector_instances::Model as ConnectorInstanceModel;
 pub use data::migrations::get_connector_migrations;
 pub use data::repo_traits::connector_instance_repo::ConnectorInstanceRepoTrait;
 pub use entities::connector_instance;

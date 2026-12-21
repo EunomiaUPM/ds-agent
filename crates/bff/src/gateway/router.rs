@@ -24,7 +24,7 @@ use axum::response::Response;
 use axum::routing::{any, get};
 use axum::Router;
 use common::access::Access;
-use common::routes::bff as routes;
+use common::routes::bff;
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 use ymir_core::config::address::{HostSetConfigTrait, Transport};
 use ymir_oauth::SessionRouter;
@@ -48,15 +48,15 @@ impl GatewayHttpRouter {
     /// Builds the console router including the root redirect to `/admin/`.
     pub fn console_router(self) -> Router {
         Router::new()
-            .route(routes::ROOT, get(FrontendHandlers::console_root))
+            .route(bff::ROOT, get(FrontendHandlers::console_root))
             .merge(self.admin_router())
     }
 
     /// Builds the `/admin` console and BFF API routes without binding `/`.
     pub fn admin_router(self) -> Router {
         Router::new()
-            .route(routes::CONSOLE_INDEX, get(FrontendHandlers::static_asset))
-            .nest(routes::CONSOLE, self.router())
+            .route(bff::CONSOLE_INDEX, get(FrontendHandlers::static_asset))
+            .nest(bff::CONSOLE, self.router())
     }
 
     /// The API answers under both `/admin/api` and `/api`; any other path serves the SPA.
@@ -64,8 +64,8 @@ impl GatewayHttpRouter {
         let cors = self.cors_layer();
         let api = self.api_router();
         Router::new()
-            .nest(routes::CONSOLE_API, api.clone())
-            .nest(routes::API, api)
+            .nest(bff::CONSOLE_API, api.clone())
+            .nest(bff::API, api)
             .fallback(FrontendHandlers::static_asset)
             .layer(cors)
     }
@@ -103,11 +103,11 @@ impl GatewayHttpRouter {
 
     fn api_router(&self) -> Router {
         Router::new()
-            .route(routes::FE_CONFIG, get(FrontendHandlers::fe_config))
-            .route(routes::DSP, any(Self::proxy_dsp))
-            .route(routes::WELL_KNOWN_RPC, any(Self::proxy_well_known_rpc))
-            .route(routes::SERVICE, any(Self::proxy))
-            .route(routes::SERVICE_PATH, any(Self::proxy_with_extra))
+            .route(bff::FE_CONFIG, get(FrontendHandlers::fe_config))
+            .route(bff::DSP, any(Self::proxy_dsp))
+            .route(bff::WELL_KNOWN_RPC, any(Self::proxy_well_known_rpc))
+            .route(bff::SERVICE, any(Self::proxy))
+            .route(bff::SERVICE_PATH, any(Self::proxy_with_extra))
             .merge(self.guarded_router())
             .with_state(self.ctx.clone())
     }
@@ -120,10 +120,10 @@ impl GatewayHttpRouter {
         };
         Router::new()
             .merge(SessionRouter::router().with_state(()))
-            .route(routes::LIVE, get(LiveHandlers::live))
-            .route(routes::DID_JSON, get(DiscoveryHandlers::did_json))
+            .route(bff::LIVE, get(LiveHandlers::live))
+            .route(bff::DID_JSON, get(DiscoveryHandlers::did_json))
             .route(
-                routes::FEDERATED_CATALOG,
+                bff::FEDERATED_CATALOG,
                 get(DiscoveryHandlers::federated_catalog),
             )
             .route_layer(Access::management(validator))

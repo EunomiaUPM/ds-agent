@@ -23,7 +23,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use common::routes::connector as routes;
+use common::routes::connector;
 use ymir_core::errors::Errors;
 use ymir_core::types::access::UserInfo;
 use ymir_core::types::JsonLd;
@@ -55,17 +55,20 @@ impl ConnectorInstanceRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::instances::ROOT, post(Self::handle_upsert_instance))
             .route(
-                routes::instances::BY_ID,
+                connector::instances::ROOT,
+                post(Self::handle_upsert_instance),
+            )
+            .route(
+                connector::instances::BY_ID,
                 get(Self::handle_get_instance_by_id),
             )
             .route(
-                routes::instances::BY_DISTRIBUTION,
+                connector::instances::BY_DISTRIBUTION,
                 get(Self::get_instance_by_distribution),
             )
             .route(
-                routes::instances::BY_ID,
+                connector::instances::BY_ID,
                 delete(Self::handle_delete_instance_by_id),
             )
             .with_state(self)

@@ -18,7 +18,6 @@
 use sea_orm::entity::prelude::*;
 use sea_orm::ActiveValue;
 use serde::{Deserialize, Serialize};
-use serde_json::Value as Json;
 use urn::UrnBuilder;
 use ymir_core::types::access::RolePath;
 use ymir_core::types::access::Visibility;
@@ -37,7 +36,7 @@ pub struct Model {
     pub visibility: Visibility,
     pub author: String,
     pub created_at: DateTimeWithTimeZone,
-    pub spec: Json,
+    pub spec: serde_json::Value,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -62,7 +61,7 @@ pub struct NewConnectorTemplateModel {
     pub name: Option<String>,
     pub version: Option<String>,
     pub author: Option<String>,
-    pub spec: Json,
+    pub spec: serde_json::Value,
 }
 
 impl From<NewConnectorTemplateModel> for ActiveModel {

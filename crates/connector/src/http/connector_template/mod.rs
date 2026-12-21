@@ -23,7 +23,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use common::routes::connector as routes;
+use common::routes::connector;
 use ymir_core::types::access::UserInfo;
 use ymir_core::types::JsonLd;
 use ymir_data::query::QuerySpec;
@@ -54,18 +54,24 @@ impl ConnectorTemplateRouter {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::templates::ROOT, get(Self::handle_get_all_templates))
-            .route(routes::templates::ROOT, post(Self::handle_create_template))
             .route(
-                routes::templates::BY_ID,
+                connector::templates::ROOT,
+                get(Self::handle_get_all_templates),
+            )
+            .route(
+                connector::templates::ROOT,
+                post(Self::handle_create_template),
+            )
+            .route(
+                connector::templates::BY_ID,
                 get(Self::handle_get_templates_by_id),
             )
             .route(
-                routes::templates::BY_NAME_AND_VERSION,
+                connector::templates::BY_NAME_AND_VERSION,
                 get(Self::handle_get_template_by_name_and_version),
             )
             .route(
-                routes::templates::BY_NAME_AND_VERSION,
+                connector::templates::BY_NAME_AND_VERSION,
                 delete(Self::handle_delete_template_by_name_and_version),
             )
             .with_state(self)

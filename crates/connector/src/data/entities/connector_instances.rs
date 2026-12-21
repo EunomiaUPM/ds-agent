@@ -18,7 +18,6 @@
 use sea_orm::entity::prelude::*;
 use sea_orm::ActiveValue;
 use serde::{Deserialize, Serialize};
-use serde_json::Value as Json;
 use urn::{Urn, UrnBuilder};
 use ymir_core::types::access::RolePath;
 use ymir_core::types::access::Visibility;
@@ -38,10 +37,10 @@ pub struct Model {
     pub template_version: String,
     pub distribution_id: String,
     pub created_at: DateTimeWithTimeZone,
-    pub metadata: Json,
-    pub configuration_parameters: Json,
-    pub authentication: Json,
-    pub interaction: Json,
+    pub metadata: serde_json::Value,
+    pub configuration_parameters: serde_json::Value,
+    pub authentication: serde_json::Value,
+    pub interaction: serde_json::Value,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -71,10 +70,10 @@ pub struct NewConnectorInstanceModel {
     pub template_name: String,
     pub template_version: String,
     pub distribution_id: String,
-    pub metadata: Json,
-    pub configuration_parameters: Json,
-    pub authentication: Json,
-    pub interaction: Json,
+    pub metadata: serde_json::Value,
+    pub configuration_parameters: serde_json::Value,
+    pub authentication: serde_json::Value,
+    pub interaction: serde_json::Value,
 }
 
 impl From<NewConnectorInstanceModel> for ActiveModel {

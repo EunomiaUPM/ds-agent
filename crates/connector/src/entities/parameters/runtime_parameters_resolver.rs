@@ -468,8 +468,8 @@ impl<'a> RuntimeParametersResolver<'a> {
                 out.push(b as char);
             } else {
                 out.push('%');
-                out.push(HEX[(b >> 4) as usize] as char);
-                out.push(HEX[(b & 0x0f) as usize] as char);
+                out.push(char::from(HEX[usize::from(b >> 4)]));
+                out.push(char::from(HEX[usize::from(b & 0x0f)]));
             }
         }
         out

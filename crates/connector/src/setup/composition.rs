@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use common::access::Access;
-use common::routes::connector as routes;
+use common::routes::connector;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress};
@@ -80,11 +80,11 @@ impl AgentModuleTrait for ConnectorModule {
         let ctx = &self.ctx;
         let router = Router::new()
             .nest(
-                routes::templates::PREFIX,
+                connector::templates::PREFIX,
                 ConnectorTemplateRouter::new(ctx.template_svc.clone()).router(),
             )
             .nest(
-                routes::instances::PREFIX,
+                connector::instances::PREFIX,
                 ConnectorInstanceRouter::new(ctx.instance_svc.clone()).router(),
             )
             .route_layer(Access::management(ctx.oauth_validator.clone()));

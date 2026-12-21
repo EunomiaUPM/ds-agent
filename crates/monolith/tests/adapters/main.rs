@@ -17,4 +17,5 @@
 
 //! Monolith HTTP adapter tests without requiring backing databases.
 
+mod http_config;
 mod http_landing;

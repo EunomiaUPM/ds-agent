@@ -25,5 +25,12 @@
 pub const SERVICE_NAME: &str = "agent";
 /// Name shown in the boot banner.
 pub const SERVICE_BIG_NAME: &str = "Agent";
-pub mod http;
 pub mod setup;
+
+mod config;
+mod config_router;
+mod landing;
+
+pub use config::DsAgentConfig;
+pub use config_router::ConfigRouter;
+pub use landing::LandingRouter;

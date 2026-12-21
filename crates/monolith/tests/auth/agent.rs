@@ -19,9 +19,10 @@
 
 use axum::http::HeaderMap;
 use serde_json::{json, Value};
-use ymir_core::client::ClientExt;
-use ymir_core::types::http::HttpBody;
-use ymir_core::utils::{bearer_headers, http_client};
+use ymir_client::http_client;
+use ymir_client::ClientExt;
+use ymir_client::HttpBody;
+use ymir_core::utils::bearer_headers;
 
 pub struct Agent {
     pub url: String,

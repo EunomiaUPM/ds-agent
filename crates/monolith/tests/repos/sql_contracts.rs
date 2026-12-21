@@ -28,9 +28,10 @@ use sea_orm::{ConnectionTrait, Statement};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use uuid::Uuid;
-use ymir_core::client::ClientTrait;
-use ymir_core::types::http::HttpBody;
-use ymir_core::utils::{bearer_headers, http_client};
+use ymir_client::http_client;
+use ymir_client::ClientTrait;
+use ymir_client::HttpBody;
+use ymir_core::utils::bearer_headers;
 
 use crate::support::auth_stub::StubAuth;
 use crate::support::dataspace::{Dataspace, CONSUMER_DID, PROVIDER_DID, TO_CONSUMER, TO_PROVIDER};
@@ -85,7 +86,7 @@ async fn catalog_gin_filters_if_match_412_fk_409_and_atomic_import_rollback() {
         .await;
     let status = match put_res {
         Ok(r) => r.status().as_u16(),
-        Err(ymir_core::errors::Errors::PetitionError { info, .. }) => info.status_code.as_u16(),
+        Err(e @ ymir_core::errors::Errors::PetitionError { .. }) => e.info().status_code.as_u16(),
         Err(e) => panic!("unexpected error: {e:?}"),
     };
     assert_eq!(status, 412, "stale If-Match must return 412");

@@ -26,9 +26,10 @@ use sea_orm::{ConnectionTrait, Statement};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use uuid::Uuid;
-use ymir_core::client::ClientTrait;
-use ymir_core::types::http::HttpBody;
-use ymir_core::utils::{bearer_headers, http_client};
+use ymir_client::http_client;
+use ymir_client::ClientTrait;
+use ymir_client::HttpBody;
+use ymir_core::utils::bearer_headers;
 
 use crate::support::auth_stub::StubAuth;
 use crate::support::dataspace::{CONSUMER_DID, PROVIDER_DID, TO_CONSUMER, TO_PROVIDER};
@@ -401,7 +402,9 @@ async fn p0_5_keystore_system_guard_and_cross_role_isolation() {
             .await;
         let code = match res {
             Ok(r) => r.status().as_u16(),
-            Err(ymir_core::errors::Errors::PetitionError { info, .. }) => info.status_code.as_u16(),
+            Err(e @ ymir_core::errors::Errors::PetitionError { .. }) => {
+                e.info().status_code.as_u16()
+            }
             Err(e) => panic!("{e:?}"),
         };
         assert_eq!(
@@ -429,7 +432,7 @@ async fn p0_5_keystore_system_guard_and_cross_role_isolation() {
         .await;
     let code_b = match read_b {
         Ok(r) => r.status().as_u16(),
-        Err(ymir_core::errors::Errors::PetitionError { info, .. }) => info.status_code.as_u16(),
+        Err(e @ ymir_core::errors::Errors::PetitionError { .. }) => e.info().status_code.as_u16(),
         Err(e) => panic!("{e:?}"),
     };
     assert_eq!(code_b, 404, "orgB must never read orgA's private secret");

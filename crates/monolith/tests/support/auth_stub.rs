@@ -21,24 +21,24 @@
 use std::sync::Arc;
 
 use chrono::Utc;
-use common::facades::grants_facade::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
-use common::facades::mates_facade::MatesFacadeTrait;
-use common::facades::registry_facade::RegistryFacadeTrait;
-use common::facades::AuthPorts;
+use common::facades::auth::grants::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
+use common::facades::auth::participants::ParticipantsFacadeTrait;
+use common::facades::auth::registry::RegistryFacadeTrait;
+use common::facades::auth::AuthPorts;
+use common::registered_dataset;
+use ymir_core::entities::participant;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::{RolePath, UserInfo};
-use ymir_core::types::participants::ParticipantType;
-use ymir_core::types::participants::Visibility;
-use ymir_data::entities::shared::participant::Model as Mates;
-use ymir_data::entities::shared::registered_dataset::Model as RegisteredDataset;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, UserInfo};
+use ymir_core::types::ParticipantType;
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 /// What one participant knows: itself, its peer, the token it presents to that peer and the
 /// token that peer must present.
 pub struct StubAuth {
-    me: Mates,
-    peer: Mates,
+    me: participant::Model,
+    peer: participant::Model,
     /// Token a call to the peer carries (our grant with it).
     outbound_token: String,
     /// Token a call from the peer carries (the grant we gave it).
@@ -80,14 +80,14 @@ impl StubAuth {
             extra_users: vec![],
         });
         AuthPorts {
-            mates: stub.clone(),
+            participants: stub.clone(),
             grants: stub.clone(),
             registry: stub,
         }
     }
 
-    fn mate(did: &str, base_url: &str) -> Mates {
-        Mates {
+    fn mate(did: &str, base_url: &str) -> participant::Model {
+        participant::Model {
             participant_id: did.to_string(),
             participant_nick: did.to_string(),
             participant_type: ParticipantType::Agent,
@@ -100,8 +100,8 @@ impl StubAuth {
 }
 
 #[async_trait::async_trait]
-impl MatesFacadeTrait for StubAuth {
-    async fn get_mate_by_id(&self, _user: &UserInfo, mate_id: String) -> Outcome<Mates> {
+impl ParticipantsFacadeTrait for StubAuth {
+    async fn get_by_id(&self, _user: &UserInfo, mate_id: String) -> Outcome<participant::Model> {
         if mate_id == self.peer.participant_id {
             Ok(self.peer.clone())
         } else if mate_id == self.me.participant_id {
@@ -111,11 +111,11 @@ impl MatesFacadeTrait for StubAuth {
         }
     }
 
-    async fn get_me_mate(&self) -> Outcome<Mates> {
+    async fn myself(&self) -> Outcome<participant::Model> {
         Ok(self.me.clone())
     }
 
-    async fn get_all_mates(&self, _user: &UserInfo) -> Outcome<Vec<Mates>> {
+    async fn get_all(&self, _user: &UserInfo) -> Outcome<Vec<participant::Model>> {
         Ok(vec![self.peer.clone()])
     }
 }
@@ -123,11 +123,11 @@ impl MatesFacadeTrait for StubAuth {
 #[async_trait::async_trait]
 impl RegistryFacadeTrait for StubAuth {
     /// Nothing to register: the stub grants every dataset.
-    async fn sync_datasets(&self, _datasets: Vec<RegisteredDataset>) -> Outcome<()> {
+    async fn sync_datasets(&self, _datasets: Vec<registered_dataset::Model>) -> Outcome<()> {
         Ok(())
     }
 
-    async fn upsert_datasets(&self, _datasets: Vec<RegisteredDataset>) -> Outcome<()> {
+    async fn upsert_datasets(&self, _datasets: Vec<registered_dataset::Model>) -> Outcome<()> {
         Ok(())
     }
 

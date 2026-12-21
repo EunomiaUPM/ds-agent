@@ -23,9 +23,9 @@ use axum::response::{Html, IntoResponse};
 use axum::routing::get;
 use axum::Router;
 use common::routes::{auth, bff};
-use ymir_http::routes::openapi;
+use ymir_http::routers::OpenapiRouter;
 
-const LANDING_HTML: &str = include_str!("landing.html");
+const LANDING_HTML: &str = include_str!("../assets/landing.html");
 
 /// Serves the Eunomia landing HTML linking to the admin frontend and OpenAPI docs.
 #[derive(Clone)]
@@ -42,8 +42,8 @@ impl LandingRouter {
         let docs_base = format!("{base}{}", auth::docs::PREFIX);
         Self {
             admin_url: bff::CONSOLE_INDEX.to_string(),
-            swagger_url: format!("{docs_base}{}", openapi::SWAGGER),
-            spec_url: format!("{docs_base}{}", openapi::JSON),
+            swagger_url: format!("{docs_base}{}", OpenapiRouter::SWAGGER),
+            spec_url: format!("{docs_base}{}", OpenapiRouter::JSON),
         }
     }
 

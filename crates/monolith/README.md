@@ -17,7 +17,9 @@ communicating through in-process ports instead of loopback HTTP. Built by `deplo
 src/
 ├── lib.rs           SERVICE_NAME (`agent`)
 ├── main.rs          AgentCli::<CoreBoot>
-├── http/            LandingRouter
+├── config.rs        DsAgentConfig: the flat config file, every agent's section
+├── config_router.rs ConfigRouter: `GET {api}/keystore/config`, the booted config as JSON-LD (root only)
+├── landing.rs       LandingRouter: `GET /` (the HTML is `assets/landing.html`)
 └── setup/
     ├── composition.rs   MonolithModule: builds and groups every module in-process
     └── boot.rs          CoreBoot: config, migrations, PublicRefsModule, WellKnownModule, seeders
@@ -36,16 +38,19 @@ tests/
 in-process adapter:
 
 1. `EventsModule`, whose transactional outbox sink and broadcast bus every module shares.
-2. `KeystoreModule::build_stores`, constructed once and shared across `AgentLive` boot hydration,
-   `DataplaneModule`, and `KeystoreModule::compose_with_stores` (with `IdentityStore` and the
-   `identity-rebind` `KeystoreListener`).
+2. `KeystoreStores::build` (ymir-keystore), constructed once and shared by the editable config
+   sections (`ConfigSections`: `client`, `requested_vcs`, `proxy` and, with Gaia-X, `legal_person`,
+   loaded from what was saved before composing), `DataplaneModule`, and ymir's
+   `KeystoreModule::compose_with_stores` (identity, sections, `/config` and the `identity-rebind`
+   `KeystoreListener`).
 3. `AuthModule`, whose `local_ports()` serve participants and GNAP peer tokens to the DSP modules.
 4. `CatalogAgentModule` (with `ConnectorModule` and `LateBoundTransferGuard`).
 5. `NegotiationAgentModule`, wired to the auth ports and catalog ODRL offer facade.
 6. `TransferAgentModule` (with `DataplaneModule`), wired to the auth ports, negotiation agreements
    and shared `PolicyGroupStoreTrait`, catalog datasets/distributions/connectors, and shared
-   keystore stores. Redis is optional (`cache_type: Noop` boots and runs entirely over PostgreSQL +
-   in-memory L1 caches; `cache_type: Redis` enables L2 read-through caching and pub/sub notices).
+   keystore stores. Redis is optional (`cache.backend: none` boots and runs entirely over PostgreSQL +
+   in-memory L1 caches; `redis`, with the vault's credentials, enables L2 read-through caching and
+   pub/sub notices).
 7. `BffModule` (mounted under `/admin` without overriding `/`).
 
 `CoreBoot::compose` registers `MonolithModule` alongside `PublicRefsModule` (`/open/{id}`) and
@@ -68,8 +73,11 @@ in-process adapter:
 
 ## Boot
 
-`CoreBoot` reads `ApplicationConfig` (`monolith`, `transfer`, `contracts`, `catalog`, `ssi_auth`,
-`gateway`) with `${VAR}` / `${VAR:-default}` / `${VAR:?reason}` interpolation and records migrations
+`CoreBoot` reads `DsAgentConfig`: defaults, then the YAML file, then the `EUNOMIA_DS_AGENT__…`
+variables (no `${VAR}` inside the YAML). Root blocks `address`, `connection`, `db`, `vault`, `oauth`,
+`events`, `host_aliases`, `openapi_path`, `cache` (none by default), `agreements`, `extensions` and
+`proxy`; sections `auth`, `catalog` and `gateway`. Secrets (database, Redis, keys, service token) live in
+the vault. It records migrations
 in `seaql_ds_agent_migrations` in foreign-key order: catalog (with connector), negotiation, events,
 auth, transfer (with dataplane), keystore.
 

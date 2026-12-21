@@ -20,10 +20,10 @@
 use axum::http::header::CONTENT_TYPE;
 use axum::http::StatusCode;
 use axum::Router;
-use monolith::http::LandingRouter;
+use monolith::LandingRouter;
 use tokio::net::TcpListener;
-use ymir_core::client::ClientTrait;
-use ymir_core::utils::http_client;
+use ymir_client::http_client;
+use ymir_client::ClientTrait;
 
 struct TestServer;
 

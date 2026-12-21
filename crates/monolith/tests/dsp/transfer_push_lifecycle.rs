@@ -30,9 +30,9 @@ use common::eunomia::{
 };
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
-use ymir_core::client::ClientTrait;
-use ymir_core::types::http::HttpBody;
-use ymir_core::utils::http_client;
+use ymir_client::http_client;
+use ymir_client::ClientTrait;
+use ymir_client::HttpBody;
 
 use crate::negotiation::negotiate_to_finalized;
 use crate::support::dataspace::{Dataspace, CONSUMER_DID, PROVIDER_DID, TO_CONSUMER, TO_PROVIDER};
@@ -329,7 +329,7 @@ async fn http_push_infinite_supports_suspend_resume_and_runtime_json_unsubscribe
         .await;
     let paused_code = match paused_res {
         Ok(r) => r.status().as_u16(),
-        Err(ymir_core::errors::Errors::PetitionError { info, .. }) => info.status_code.as_u16(),
+        Err(e @ ymir_core::errors::Errors::PetitionError { .. }) => e.info().status_code.as_u16(),
         Err(e) => panic!("{e:?}"),
     };
     assert!(

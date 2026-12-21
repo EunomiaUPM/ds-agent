@@ -22,27 +22,27 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Once};
 
-use common::config::ApplicationConfig;
-use common::facades::AuthPorts;
+use common::facades::auth::AuthPorts;
 use common::public_refs::PublicRefsModule;
 use common::well_known::WellKnownModule;
 use monolith::setup::MonolithModule;
+use monolith::DsAgentConfig;
 use sea_orm::DatabaseConnection;
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::types::{EventNodeIdentity, EventsConfig};
-use ymir_core::client::{ClientExt, ClientTrait};
-use ymir_core::types::http::HttpBody;
-use ymir_core::utils::{bearer_headers, http_client};
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::seeders::BootPhase;
-use ymir_module_loader::service_composer::ServiceComposer;
-use ymir_module_loader::workers::WorkerSet;
-use ymir_vault::fake_vault::FakeVaultService;
-use ymir_vault::global::VaultService;
+use ymir_cache::entity::{CacheSecrets, CACHE_CREDENTIALS};
+use ymir_client::http_client;
+use ymir_client::HttpBody;
+use ymir_client::{ClientExt, ClientTrait};
+use ymir_core::config::address::AddressConfigTrait;
+use ymir_core::utils::bearer_headers;
+use ymir_module_loader::AgentComposer;
+use ymir_module_loader::BootPhase;
+use ymir_module_loader::RootContext;
+use ymir_module_loader::WorkerSet;
+use ymir_vault::{FileVault, VaultTrait};
 
 use super::auth_stub::OwnerValidator;
 use super::database::TestDatabase;
@@ -120,21 +120,21 @@ impl Participant {
         let port = listener.local_addr().unwrap().port();
         let base_url = format!("http://127.0.0.1:{port}");
         let config = Self::application_config(port, &opts);
-        let events_config = EventsConfig::default();
-        let node_identity = Arc::new(EventNodeIdentity::from_config(
-            &events_config,
-            "participant-test",
-        ));
-        node_identity.set_participant_id(Some(did.to_string()));
         let (vault, vault_dir) = Self::isolated_vault();
+        let vault: Arc<dyn VaultTrait> = Arc::new(vault);
+        if let Some(secrets) = Self::cache_secrets() {
+            vault
+                .write(&CACHE_CREDENTIALS, &secrets)
+                .await
+                .expect("seed Redis credentials");
+        }
         let root = RootContext {
-            vault: Arc::new(vault),
+            vault,
             db: db.connection.clone(),
             validator: Arc::new(OwnerValidator {
                 tenant: tenant.to_string(),
             }),
-            events_config,
-            node_identity,
+            overwrite_config: false,
         };
 
         let include_transfer = std::env::var("REDIS_URL").is_ok();
@@ -146,15 +146,14 @@ impl Participant {
             MonolithModule::compose_with_auth_ports(&config, &root, auth.clone(), include_transfer)
                 .await
                 .expect("compose monolith module");
-        let public_refs = PublicRefsModule::new(config.common(), monolith.public_resolvers());
-        let well_known = WellKnownModule::new(
-            config.common(),
-            Some(auth.mates.clone()),
-            root.validator.clone(),
-        )
-        .expect("compose well-known module");
+        monolith
+            .node_identity()
+            .set_participant_id(Some(did.to_string()));
+        let public_refs = PublicRefsModule::new(config.address(), monolith.public_resolvers());
+        let well_known = WellKnownModule::new(auth.participants.clone(), root.validator.clone())
+            .expect("compose well-known module");
 
-        let composer = ServiceComposer::new()
+        let composer = AgentComposer::new()
             .register(monolith)
             .register(public_refs)
             .register(well_known);
@@ -338,7 +337,7 @@ impl Participant {
     }
 
     async fn unpack_response(
-        result: ymir_core::errors::Outcome<ymir_core::types::http::Response>,
+        result: ymir_core::errors::Outcome<ymir_client::Response>,
         method: &str,
         path: &str,
     ) -> (u16, Value) {
@@ -351,9 +350,9 @@ impl Participant {
                     serde_json::from_str(&text).unwrap_or(Value::String(text)),
                 )
             }
-            Err(ymir_core::errors::Errors::PetitionError { info, reason, .. }) => (
-                info.status_code.as_u16(),
-                serde_json::from_str(&reason).unwrap_or(Value::String(reason)),
+            Err(e @ ymir_core::errors::Errors::PetitionError { .. }) => (
+                e.info().status_code.as_u16(),
+                serde_json::from_str(e.reason()).unwrap_or(Value::String(e.reason().to_string())),
             ),
             Err(e) => panic!("{method} {path}: {e:?}"),
         }
@@ -363,121 +362,58 @@ impl Participant {
         format!("{}{path}", self.base_url)
     }
 
-    fn application_config(port: u16, opts: &ParticipantOptions) -> ApplicationConfig {
-        let p_str = port.to_string();
-        let common = json!({
-            "hosts": {
-                "http": {"protocol": "http", "url": "127.0.0.1", "port": p_str, "internal_port": p_str},
-                "grpc": null,
-                "graphql": null
-            },
-            "db": {"db_type": "Postgres", "url": "localhost", "port": "5432"},
-            "api": {"version": "v1", "openapi_path": "/openapi.json"},
-            "connection": {"is_local": true, "is_prod": false, "is_vault_real": false, "has_proxy": false},
-            "jwt_secret": "integration-tests"
-        });
-        let known = Self::known(port);
-        let cache = Self::cache_config();
+    fn application_config(port: u16, opts: &ParticipantOptions) -> DsAgentConfig {
         let raw = json!({
-            "monolith": {
-                "common": common,
-                "cache": cache,
-                "extensions": {"serve_dataflows": opts.serve_dataflows},
+            "address": {
+                "http": {"protocol": "http", "host": "127.0.0.1", "port": port, "internal_port": port},
+                "grpc": null,
+                "version": "v1"
             },
-            "catalog": {
-                "common": common,
-                "cache": cache,
-                "is_datahub": false,
-                "policy_templates_folder": null,
-                "datahub_host": null,
-                "datahub_token": null,
-                "ssi_auth": known,
-                "contracts": known,
-            },
-            "contracts": {
-                "common": common,
-                "ssi_auth": known,
-                "catalog": known,
-                "is_catalog_datahub": false,
-            },
-            "transfer": {
-                "common": common,
-                "cache": cache,
-                "contracts": known,
-                "catalog": known,
-                "ssi_auth": known,
-                "is_catalog_datahub": false,
-                "proxy_accept_invalid_certs": false,
-                "proxy_allow_private_egress": opts.allow_private_egress,
-            },
-            "ssi_auth": {
-                "common_config": common,
-                "wallet_config": {
+            // The gateway's production CORS rides on `connection.is_prod` now.
+            "connection": {"is_prod": opts.is_production_gateway, "has_proxy": false},
+            "cache": Self::cache_config(),
+            "extensions": {"serve_dataflows": opts.serve_dataflows},
+            "proxy": {"accept_invalid_certs": false, "allow_private_egress": opts.allow_private_egress},
+            "auth": {
+                "wallet": {
                     "wallet": "Fafnir",
-                    "api": {
-                        "http": {"protocol": "http", "url": "127.0.0.1", "port": "7001"},
-                        "grpc": null,
-                        "graphql": null
-                    }
+                    "api": {"http": {"protocol": "http", "host": "127.0.0.1", "port": 7001}, "grpc": null}
                 },
-                "client_config": {
-                    "class_id": "IntegrationParticipant",
-                    "display": null
-                },
-                "oid4vp_service": "V1_0",
-                "verify_req_config": {
-                    "is_cert_allowed": false,
-                    "auto_approve_cert": false,
-                    "vcs_requested": ["DataSpaceParticipant"]
-                },
-                "did_config": {
-                    "type": "Jwk"
-                },
-                "gaia_config": null
-            },
-            "gateway": {
-                "common": common,
-                "is_production": opts.is_production_gateway,
-                "is_catalog_datahub": false,
-                "transfer": known,
-                "contracts": known,
-                "catalog": known,
-                "ssi_auth": known,
+                "did": {"type": "Jwk"},
+                "client": {"class_id": "IntegrationParticipant", "display": null},
+                "requested_vcs": {"vcs_requested": ["DataSpaceParticipant"]}
             }
         });
-        serde_json::from_value(raw).expect("valid ApplicationConfig")
+        serde_json::from_value(raw).expect("valid DsAgentConfig")
     }
 
+    /// Redis at `REDIS_URL` when set, else none; its credentials, if any, go to the vault.
     fn cache_config() -> Value {
         let Ok(url) = std::env::var("REDIS_URL") else {
-            return json!({"cache_type": "Noop", "url": "", "port": "", "user": "", "password": ""});
+            return json!({"backend": "none"});
         };
         let rest = url.trim_start_matches("redis://");
-        let (auth, host) = rest.rsplit_once('@').unwrap_or(("", rest));
-        let (user, password) = auth.split_once(':').unwrap_or(("", auth));
+        let host = rest.rsplit_once('@').map_or(rest, |(_, host)| host);
         let (host, port) = host.split_once(':').unwrap_or((host, "6379"));
-        json!({"cache_type": "Redis", "url": host, "port": port, "user": user, "password": password})
+        json!({"backend": "redis", "host": host, "port": port.parse::<u16>().unwrap_or(6379)})
     }
 
-    fn known(port: u16) -> Value {
-        let p_str = port.to_string();
-        json!({
-            "hosts": {
-                "http": {"protocol": "http", "url": "127.0.0.1", "port": p_str, "internal_port": p_str},
-                "grpc": null,
-                "graphql": null
-            },
-            "api_version": "v1"
+    /// The user and password of `REDIS_URL`, as the boot would seed them into the vault.
+    fn cache_secrets() -> Option<CacheSecrets> {
+        let url = std::env::var("REDIS_URL").ok()?;
+        let rest = url.trim_start_matches("redis://");
+        let (auth, _) = rest.rsplit_once('@')?;
+        let (user, password) = auth.split_once(':').unwrap_or(("", auth));
+        Some(CacheSecrets {
+            user: user.to_string(),
+            password: password.to_string(),
         })
     }
 
-    fn isolated_vault() -> (VaultService, PathBuf) {
+    fn isolated_vault() -> (FileVault, PathBuf) {
         let dir = std::env::temp_dir().join(format!("eunomia-participant-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&dir).expect("create temp vault dir");
-        (
-            VaultService::Fake(FakeVaultService::from_paths(&dir, "db")),
-            dir,
-        )
+        (FileVault::new(&dir), dir)
     }
 }
 

@@ -15,30 +15,26 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::config::services::traits::TransferConfigTrait;
-use common::config::types::cache::CacheType;
-use common::config::types::traits::CacheConfigTrait;
-use common::config::ApplicationConfig;
-use common::facades::service_auth::ServiceAuth;
+use async_trait::async_trait;
 use common::public_refs::PublicRefsModule;
 use common::well_known::WellKnownModule;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
-use ymir_config::traits::CommonConfigTrait;
+use ymir_cache::entity::CacheBackend;
+use ymir_client::SsrfSafeClient;
+use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::errors::Outcome;
-use ymir_http::ssrf::SsrfSafeClient;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::seeders::{BootSeeder, RedisCacheFlush};
-use ymir_module_loader::service_composer::ServiceComposer;
+use ymir_module_loader::{AgentComposer, BootSeeder, RedisCacheFlush, RootContext};
 
-use crate::setup::composition::MonolithModule;
+use super::composition::MonolithModule;
+use crate::DsAgentConfig;
 
 /// Every agent in one process, behind one composer and one database.
 pub struct CoreBoot;
 
-#[async_trait::async_trait]
+#[async_trait]
 impl BootstrapServiceTrait for CoreBoot {
-    type Config = ApplicationConfig;
+    type Config = DsAgentConfig;
 
     fn banner(big_name: &str) -> String {
         common::info_banner::banner(big_name)
@@ -50,42 +46,33 @@ impl BootstrapServiceTrait for CoreBoot {
         MonolithModule::migrations()
     }
 
-    async fn compose(config: &ApplicationConfig, root: &RootContext) -> Outcome<ServiceComposer> {
-        // The deployment's services reach each other's guarded routes as the system user.
-        let root = &root.clone().with_service_token(ServiceAuth::secret())?;
+    async fn compose(config: &DsAgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
         // Discovery, schema and JSON-LD context fetches follow the transfer egress policy.
-        if let Ok(transfer) = config.transfer() {
-            SsrfSafeClient::configure_global(transfer.proxy_allow_private_egress());
-        }
+        SsrfSafeClient::configure_global(config.proxy().get().allow_private_egress);
         let monolith = MonolithModule::compose(config, root).await?;
         let ports = monolith.auth_ports();
-        let public_refs = PublicRefsModule::new(config.common(), monolith.public_resolvers());
-        Ok(ServiceComposer::new()
+        let public_refs = PublicRefsModule::new(config.address(), monolith.public_resolvers());
+        let well_known = WellKnownModule::new(ports.participants.clone(), root.validator.clone())?;
+        Ok(AgentComposer::new()
             .register(monolith)
             .register(public_refs)
-            .register(WellKnownModule::new(
-                config.common(),
-                Some(ports.mates.clone()),
-                root.validator.clone(),
-            )?))
+            .register(well_known))
     }
 
     /// Infrastructure only, straight to the DB; module seeders come from the composed graph.
     /// The Redis flush only runs when the cache is Redis.
     async fn seeders(
-        config: &ApplicationConfig,
-        _root: &RootContext,
+        config: &DsAgentConfig,
+        root: &RootContext,
     ) -> Outcome<Vec<Box<dyn BootSeeder>>> {
         let mut seeders: Vec<Box<dyn BootSeeder>> = Vec::new();
-        if matches!(
-            config.monolith().cache_config().cache_type,
-            CacheType::Redis
-        ) {
+        let cache = config.cache();
+        if cache.backend == CacheBackend::Redis {
+            let secrets = root.cache_secrets().await;
             seeders.push(Box::new(RedisCacheFlush::new(
-                config.monolith().get_full_cache_url()?,
+                cache.redis_url(secrets.as_ref()),
             )));
         }
-        // seeders.push(Box::new(AdminSeeder::new(root.db.clone(), config.common())));
         Ok(seeders)
     }
 }

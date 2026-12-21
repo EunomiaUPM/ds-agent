@@ -218,37 +218,26 @@ async fn keystore_secret_lifecycle_deletes_from_backing_store_and_vault_kv2() {
     assert_eq!(gone_status, 404, "deleted secret must return 404");
 
     // When a real HashiCorp Vault KV2 server is provided in CI (`VAULT_ADDR` + `VAULT_TOKEN`),
-    // verify `RealVaultService` write -> read -> delete directly against KV2 as well.
+    // verify `HashiCorpVault` write -> read -> delete directly against KV2 as well.
     if std::env::var("VAULT_ADDR").is_ok() && std::env::var("VAULT_TOKEN").is_ok() {
-        use ymir_core::types::secrets::StringHelper;
-        use ymir_vault::vault_rs::RealVaultService;
+        use ymir_core::types::TextSecret;
+        use ymir_vault::HashiCorpVault;
         use ymir_vault::VaultTrait;
 
         let mount = std::env::var("VAULT_MOUNT").unwrap_or_else(|_| "secret".to_string());
-        std::env::set_var("VAULT_MOUNT", &mount);
-        std::env::set_var("VAULT_PATH", std::env::temp_dir());
-        std::env::set_var("VAULT_APP_DB", "db");
-        let vault = RealVaultService::new().expect("connect to real Vault KV2 in CI");
+        let vault = HashiCorpVault::new(mount).expect("connect to real Vault KV2 in CI");
         let path = format!("eunomia-ci-test/{}", Uuid::new_v4());
+        let secret = serde_json::to_value(TextSecret::new("vault-kv2-secret".to_string())).unwrap();
+        vault.write_value(&path, secret).await.expect("write KV2");
+        let loaded: TextSecret =
+            serde_json::from_value(vault.read_value(&path).await.expect("read KV2")).unwrap();
+        assert_eq!(loaded.text(), "vault-kv2-secret");
         vault
-            .write(
-                Some(&mount),
-                &path,
-                &StringHelper::new("vault-kv2-secret".to_string()),
-            )
-            .await
-            .expect("write KV2");
-        let loaded: StringHelper = vault.read(Some(&mount), &path).await.expect("read KV2");
-        assert_eq!(loaded.data(), "vault-kv2-secret");
-        vault
-            .delete(Some(&mount), &path)
+            .delete_value(&path)
             .await
             .expect("physical delete KV2");
         assert!(
-            vault
-                .read::<StringHelper>(Some(&mount), &path)
-                .await
-                .is_err(),
+            vault.read_value(&path).await.is_err(),
             "deleted KV2 secret must be unreadable from Vault"
         );
     }

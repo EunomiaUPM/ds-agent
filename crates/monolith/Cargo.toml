@@ -49,6 +49,8 @@ tokio-util = { workspace = true }
 tonic = { workspace = true }
 async-trait = { workspace = true }
 urn = { workspace = true }
+ymir-cache = { workspace = true }
+ymir-client = { workspace = true }
 ymir-core = { workspace = true }
 ymir-gnap = { workspace = true }
 ymir-http = { workspace = true }
@@ -57,8 +59,12 @@ ymir-vault = { workspace = true }
 ymir-oauth = { workspace = true }
 ymir-module-loader = { workspace = true }
 ymir-boot = { workspace = true }
+serde = { workspace = true }
 
 [dev-dependencies]
+http-body-util = { workspace = true }
+tower = { workspace = true, features = ["util"] }
+ymir-oauth = { workspace = true, features = ["mock"] }
 async-trait = { workspace = true }
 base64 = { workspace = true }
 bytes = { workspace = true }

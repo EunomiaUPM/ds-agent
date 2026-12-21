@@ -30,24 +30,23 @@ use crate::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, NewDataplaneTransferDto, TransferRole, TransferState,
 };
 
+use crate::config::DataplaneSettings;
 use crate::errors::DataplaneError;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::DataplaneAddress;
-use common::config::services::TransferConfig;
 use connector::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait};
 use serde_json::json;
 use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::traits::HostsConfigTrait;
-use ymir_config::types::HostType;
+use ymir_core::config::address::HostSetConfigTrait;
+use ymir_core::config::address::Transport;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 #[derive(Clone, Debug)]
 pub struct DataplaneContext {
-    config: Arc<TransferConfig>,
+    config: Arc<DataplaneSettings>,
     dataplane_process: DataplaneTransferDto,
     connector_instance: Option<ConnectorInstanceDto>,
     driver: Option<DataplaneDriver>,
@@ -61,7 +60,7 @@ impl DataplaneContext {
     pub async fn from_init(
         dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
         _connector_entity: Arc<dyn ConnectorInstanceFacadeTrait>,
-        config: Arc<TransferConfig>,
+        config: Arc<DataplaneSettings>,
         init: DataplaneInitCommandTypes,
     ) -> Outcome<Self> {
         let id = Urn::from_str(&format!("urn:dataplane-transfer:{}", uuid::Uuid::new_v4()))?;
@@ -150,7 +149,7 @@ impl DataplaneContext {
         dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
         connector_service: Arc<dyn ConnectorInstanceFacadeTrait>,
         driver_factory: Arc<dyn DataplaneDriverFactoryTrait>,
-        config: Arc<TransferConfig>,
+        config: Arc<DataplaneSettings>,
         continuation: DataplaneContinuation,
         dataplane_address: Option<DataplaneAddress>,
     ) -> Outcome<Self> {
@@ -266,7 +265,7 @@ impl DataplaneContext {
 
     /// Public HTTP address of this dataplane for an ingress path.
     fn forward_url(&self, path: &str) -> String {
-        let base = self.config.common().get_host(HostType::Http);
+        let base = self.config.address().hosts.url(Transport::Http);
         format!("{base}{path}")
     }
 
@@ -315,7 +314,7 @@ impl DataplaneContext {
         self.proxy.as_ref()
     }
 
-    pub fn config(&self) -> Arc<TransferConfig> {
+    pub fn config(&self) -> Arc<DataplaneSettings> {
         self.config.clone()
     }
 

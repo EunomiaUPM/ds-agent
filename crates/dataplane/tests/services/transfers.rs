@@ -22,7 +22,6 @@ use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
 use common::test_utils::scopes::TestUsers;
-use dataplane::cache::NoopCache;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::dataplane_field::{
     DataplaneFieldRepoTrait, MockDataplaneFieldRepoTrait,
@@ -33,7 +32,7 @@ use dataplane::data::repo::dataplane_transfer::{
 use dataplane::data::repo::dataplane_transfer_log::{
     DataplaneTransferLogsRepo, MockDataplaneTransferLogsRepo,
 };
-use dataplane::data::sea_orm::orm::dataplane_transfer_logs::Model as LogModel;
+use dataplane::data::sea_orm::orm::dataplane_transfer_logs;
 use dataplane::data::sea_orm::orm::dataplane_transfers::{
     InteractionMode, Model as TransferModel, TransferRole, TransferState,
 };
@@ -44,9 +43,10 @@ use dataplane::services::dataplane_transfers::{
 };
 use events::{EventEnvelope, EventSeverity, EventSinkTrait};
 use urn::Urn;
+use ymir_cache::entity::NoopCache;
 use ymir_core::errors::RepoIntoErrors;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
+use ymir_data::paginated_spec::{Page, Sort};
+use ymir_data::BatchRequests;
 use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
@@ -57,8 +57,8 @@ fn make_transfer_model(n: u32, tenant: &str) -> TransferModel {
     TransferModel {
         id: test_urn(n).to_string(),
         user_id: tenant.to_string(),
-        user_role: ymir_core::types::oauth::RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Private,
+        user_role: ymir_core::types::access::RolePath::root(),
+        visibility: ymir_core::types::access::Visibility::Private,
         transfer_process_id: format!("urn:uuid:{n:08x}-0000-0000-0000-000000000001"),
         role: TransferRole::Provider,
         interaction_mode: InteractionMode::Pull,
@@ -99,11 +99,11 @@ fn default_logs_repo() -> MockDataplaneTransferLogsRepo {
     repo.expect_get_transfer_logs_by_dataplane_process_id()
         .returning(|_, _| Ok(vec![]));
     repo.expect_create_log().returning(|cmd| {
-        Ok(LogModel {
+        Ok(dataplane_transfer_logs::Model {
             id: test_urn(999).to_string(),
             user_id: cmd.owner.user_id.clone(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             dataplane_process_id: cmd.dataplane_process_id,
             previous_state: None,
             new_state: cmd.new_state,
@@ -269,8 +269,8 @@ async fn create_forces_caller_tenant_for_non_admin() {
             Ok(TransferModel {
                 id: test_urn(10).to_string(),
                 user_id: cmd.owner.user_id.clone(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 transfer_process_id: cmd.transfer_process_id.clone(),
                 role: cmd.role.clone(),
                 interaction_mode: cmd.interaction_mode.clone(),
@@ -428,11 +428,11 @@ async fn create_and_edit_propagate_normalized_reason_to_transfer_logs_and_events
             cmd.new_state.clone(),
             cmd.reason.clone(),
         ));
-        Ok(LogModel {
+        Ok(dataplane_transfer_logs::Model {
             id: test_urn(900).to_string(),
             user_id: cmd.owner.user_id,
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             dataplane_process_id: cmd.dataplane_process_id,
             previous_state: cmd.previous_state,
             new_state: cmd.new_state,

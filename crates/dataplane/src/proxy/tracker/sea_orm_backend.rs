@@ -17,7 +17,7 @@
 
 //! PostgreSQL [`DeliveryTrackerBackendTrait`] adapter over `dataplane_delivery_state`.
 
-use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement, Value as SeaValue};
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 
 use crate::proxy::tracker::memory::InMemoryDeliveryTrackerBackend;
 use crate::proxy::tracker::{DeliveryTrackerBackendTrait, ReserveOutcome};
@@ -89,7 +89,7 @@ impl DeliveryTrackerBackendTrait for SeaOrmDeliveryTrackerBackend {
         let stmt = Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
             Self::RESERVE_SQL,
-            [SeaValue::from(dataplane_id.to_string())],
+            [sea_orm::Value::from(dataplane_id.to_string())],
         );
         match self.db.query_one(stmt).await {
             Ok(Some(_)) => ReserveOutcome::Reserved,
@@ -109,7 +109,7 @@ impl DeliveryTrackerBackendTrait for SeaOrmDeliveryTrackerBackend {
         let stmt = Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
             Self::RELEASE_SQL,
-            [SeaValue::from(dataplane_id.to_string())],
+            [sea_orm::Value::from(dataplane_id.to_string())],
         );
         if self.db.execute(stmt).await.is_ok() {
             return;
@@ -121,7 +121,7 @@ impl DeliveryTrackerBackendTrait for SeaOrmDeliveryTrackerBackend {
         let stmt = Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
             Self::COMPLETE_SQL,
-            [SeaValue::from(dataplane_id.to_string())],
+            [sea_orm::Value::from(dataplane_id.to_string())],
         );
         match self.db.query_one(stmt).await {
             Ok(row) => row.is_some(),
@@ -140,7 +140,7 @@ impl DeliveryTrackerBackendTrait for SeaOrmDeliveryTrackerBackend {
         let stmt = Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
             Self::RESET_FAILURES_SQL,
-            [SeaValue::from(dataplane_id.to_string())],
+            [sea_orm::Value::from(dataplane_id.to_string())],
         );
         let _ = self.db.execute(stmt).await;
         self.fallback.reset_failures_sync(dataplane_id);
@@ -150,7 +150,7 @@ impl DeliveryTrackerBackendTrait for SeaOrmDeliveryTrackerBackend {
         let stmt = Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
             Self::RECORD_FAILURE_SQL,
-            [SeaValue::from(dataplane_id.to_string())],
+            [sea_orm::Value::from(dataplane_id.to_string())],
         );
         match self.db.query_one(stmt).await {
             Ok(Some(row)) => match row.try_get::<i32>("", "consecutive_failures") {

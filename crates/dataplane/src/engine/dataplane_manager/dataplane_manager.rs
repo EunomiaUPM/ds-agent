@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::config::DataplaneSettings;
 use crate::engine::dataplane_manager::dataplane_commands::{
     DataplaneCommand, DataplaneCommandResponse,
 };
@@ -26,19 +27,18 @@ use crate::engine::dataplane_manager::dataplane_handlers_strategy::DataplaneStra
 use crate::errors::DataplaneError;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::signals::DataplaneSignalSender;
-use common::config::services::TransferConfig;
 use connector::ConnectorInstanceFacadeTrait;
-use keystore::SecretStore;
 use std::sync::Arc;
 use ymir_core::errors::Outcome;
+use ymir_keystore::SecretStoreTrait;
 
 /// Runs dataplane commands: moves the process state and drives the matching driver.
 pub struct DataplaneManager {
     dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
     connector_service: Arc<dyn ConnectorInstanceFacadeTrait>,
-    config: Arc<TransferConfig>,
+    config: Arc<DataplaneSettings>,
     driver_factory: Arc<dyn DataplaneDriverFactoryTrait>,
-    secret_store: Option<Arc<dyn SecretStore>>,
+    secret_store: Option<Arc<dyn SecretStoreTrait>>,
     signals: DataplaneSignalSender,
 }
 
@@ -49,7 +49,7 @@ impl DataplaneManager {
     pub fn new(
         dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
         connector_service: Arc<dyn ConnectorInstanceFacadeTrait>,
-        config: Arc<TransferConfig>,
+        config: Arc<DataplaneSettings>,
     ) -> Self {
         Self {
             dataplane_service,
@@ -71,7 +71,7 @@ impl DataplaneManager {
     }
 
     /// Enables runtime-secret resolution via the given secret store.
-    pub fn with_secret_store(mut self, store: Arc<dyn SecretStore>) -> Self {
+    pub fn with_secret_store(mut self, store: Arc<dyn SecretStoreTrait>) -> Self {
         self.secret_store = Some(store);
         self
     }

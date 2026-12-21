@@ -18,6 +18,7 @@
 //! Transition log repository.
 
 use std::sync::Arc;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::OwnerScope;
 
 use crate::data::repo::dataplane_transfer_log::{

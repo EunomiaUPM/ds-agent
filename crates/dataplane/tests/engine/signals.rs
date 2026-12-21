@@ -19,12 +19,12 @@
 //! quota enforcement (`410 Gone`), `maxRetries` transient-error budgeting, anti-DoS ingress
 //! isolation, and `DataplaneManager` hook-failure signaling + idempotent termination.
 
+use crate::support::settings::transfer_config_fixture;
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{Request, StatusCode};
 use axum::routing::any;
 use axum::Router;
-use common::test_utils::config_fixtures::transfer_config_fixture;
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PushLifecycle, TemplateVecString,
@@ -46,8 +46,9 @@ use dataplane::proxy::HttpDataProxy;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::{
     DataplaneAddress, DataplaneCommand, DataplaneContinuation, DataplaneInitCommandDirection,
-    DataplaneInitCommandTypes, DataplaneManager, DataplaneSignal, DataplaneSignalSender,
+    DataplaneInitCommandTypes, DataplaneManager, DataplaneSignalSender,
 };
+use dataplane_api::entities::DataplaneSignal;
 use http_body_util::BodyExt;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -55,7 +56,7 @@ use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 use urn::Urn;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::Owner;
 
 const DP_ID: &str = "urn:dataplane-transfer:sig-1";
@@ -104,8 +105,8 @@ fn transfer_dto(
     DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             id: DP_ID.to_string(),
             transfer_process_id: TP_ID.to_string(),
             role,
@@ -474,8 +475,8 @@ async fn subscribe_hook_failure_emits_failed_and_termination_is_idempotent() {
         let dto = DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 id: new_dto.id.as_ref().unwrap().to_string(),
                 transfer_process_id: new_dto.transfer_process_id.clone(),
                 role: new_dto.role.clone(),

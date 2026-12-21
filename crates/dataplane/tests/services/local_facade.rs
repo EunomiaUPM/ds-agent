@@ -18,7 +18,7 @@
 //! The native data plane's lifecycle hooks, tested against `DataplaneManager` with mocked
 //! dataplane repositories and no-op drivers.
 
-use common::test_utils::config_fixtures::transfer_config_fixture;
+use crate::support::settings::transfer_config_fixture;
 use common::test_utils::scopes::TestUsers;
 use connector::entities::resource::KafkaSpec;
 use connector::{
@@ -61,8 +61,8 @@ fn make_facade_with_state(
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 id: "urn:dataplane-transfer:hook-test-1".to_string(),
                 transfer_process_id: tp_urn.to_string(),
                 role: role_clone.clone(),
@@ -91,8 +91,8 @@ fn make_facade_with_state(
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 id: "urn:dataplane-transfer:hook-test-1".to_string(),
                 transfer_process_id: tp_urn.to_string(),
                 role: role_edit.clone(),
@@ -362,8 +362,8 @@ fn make_init_facade() -> (DataPlaneLocalFacade, Arc<Mutex<Vec<TransferState>>>) 
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 id: cmd.id.as_ref().expect("dataplane id").to_string(),
                 transfer_process_id: cmd.transfer_process_id.to_string(),
                 role: cmd.role.clone(),
@@ -390,8 +390,8 @@ fn make_init_facade() -> (DataPlaneLocalFacade, Arc<Mutex<Vec<TransferState>>>) 
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 id: dp_id.to_string(),
                 transfer_process_id: "urn:transfer-process:hook-init".to_string(),
                 role: DpRole::Provider,

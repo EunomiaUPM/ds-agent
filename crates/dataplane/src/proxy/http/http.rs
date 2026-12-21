@@ -17,6 +17,43 @@
 
 //! Production HTTP data proxy (`HttpDataProxy`) and its Axum routes.
 
+use std::collections::HashMap;
+use std::pin::Pin;
+use std::str::FromStr;
+use std::sync::{Arc, RwLock};
+use std::task::{Context, Poll};
+use std::time::{Duration, Instant};
+
+use axum::body::{to_bytes, Body, Bytes};
+use axum::extract::{FromRef, FromRequestParts, Path, RawPathParams, Request, State};
+use axum::http::header::{CONTENT_LENGTH, TRANSFER_ENCODING};
+use axum::http::request::Parts;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::any;
+use axum::{Json, Router};
+use chrono::{DateTime, FixedOffset};
+use common::access::{Access, Caller, DoorFailure, EntryKind, TransferTokenVerifierTrait};
+use common::routes::dataplane;
+use connector::event_payloads::PolicyDecisionOutcome;
+use connector::{KeystoreLookup, TransferLifetime};
+use dataplane_api::entities::DataplaneSignal;
+use events::{EventSinkTrait, NoopEventSink};
+use futures_util::{Stream, StreamExt};
+use hyper::Method;
+use reqwest::redirect;
+use serde_json::{json, Value};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tracing::{debug, error};
+use url::{Host, Url};
+use urn::Urn;
+use ymir_client::StreamBody;
+use ymir_client::{DnsSafetyError, SsrfSafeDnsResolver};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::access::UserInfo;
+use ymir_core::utils::parse_urn;
+use ymir_oauth::OwnedTrait;
+
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::transfer_event::{LogLevel, NewTransferEvent};
 use crate::engine::dataplane_drivers::authentication::OAuthTokenRefresher;
@@ -32,45 +69,11 @@ use crate::entities::dataplane_transfers::{
 };
 use crate::proxy::audit::ProxyAuditSender;
 use crate::proxy::gate::{Admission, DataAccessGate, UseReservation};
-use crate::proxy::http::dns::{DnsSafetyError, SsrfSafeDnsResolver};
 use crate::proxy::http::ingress::IngressAuthPolicy;
 use crate::proxy::tracker::{DeliveryTracker, ReserveOutcome};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::setup::DataplaneEvents;
-use crate::signals::{DataplaneSignal, DataplaneSignalSender};
-use axum::body::{to_bytes, Body, Bytes};
-use axum::extract::{FromRef, FromRequestParts, Path, RawPathParams, Request, State};
-use axum::http::header::{CONTENT_LENGTH, TRANSFER_ENCODING};
-use axum::http::request::Parts;
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
-use axum::routing::any;
-use axum::{Json, Router};
-use chrono::{DateTime, FixedOffset};
-use common::access::{Access, Caller, DoorFailure, EntryKind, TransferTokenVerifierTrait};
-use common::routes::dataplane as routes;
-use connector::{KeystoreLookup, TransferLifetime};
-use events::schemas::dataspace::PolicyDecisionOutcome;
-use events::{EventSinkTrait, NoopEventSink};
-use futures_util::{Stream, StreamExt};
-use hyper::Method;
-use reqwest::redirect::Policy as RedirectPolicy;
-use serde_json::{json, Value};
-use std::collections::HashMap;
-use std::pin::Pin;
-use std::str::FromStr;
-use std::sync::{Arc, RwLock};
-use std::task::{Context, Poll};
-use std::time::{Duration, Instant};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
-use tracing::{debug, error};
-use url::{Host, Url};
-use urn::Urn;
-use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::http::{Response as UpstreamResponse, StreamBody};
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::utils::get_urn_from_string;
-use ymir_oauth::OwnedTrait;
+use crate::signals::DataplaneSignalSender;
 
 /// Maximum request body we buffer before forwarding upstream (2 MiB).
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
@@ -84,9 +87,9 @@ const UPSTREAM_TIMEOUT: Duration = Duration::from_secs(30);
 const PROXY_CLIENT_CONCURRENCY: usize = 256;
 /// Maximum idle connections and concurrent streams to any single upstream host.
 const PROXY_PER_HOST_CONCURRENCY: usize = 128;
-/// Idle connection keep-alive pool timeout matching `ymir_core::client::ClientService`.
+/// Idle connection keep-alive pool timeout matching `ymir_client::ClientService`.
 const PROXY_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
-/// TCP keepalive interval matching `ymir_core::client::ClientService`.
+/// TCP keepalive interval matching `ymir_client::ClientService`.
 const PROXY_TCP_KEEPALIVE: Duration = Duration::from_secs(60);
 /// Maximum redirects followed on outbound proxy calls when private egress is disabled.
 const MAX_PROXY_REDIRECTS: usize = 10;
@@ -175,7 +178,7 @@ struct ProxyBulkheadPermits {
 }
 
 struct ProxyUpstreamResponse {
-    response: UpstreamResponse,
+    response: ymir_client::Response,
     permits: ProxyBulkheadPermits,
 }
 
@@ -229,8 +232,8 @@ impl ProxyHttpClient {
         }
     }
 
-    fn ssrf_safe_redirect_policy() -> RedirectPolicy {
-        RedirectPolicy::custom(|attempt| {
+    fn ssrf_safe_redirect_policy() -> redirect::Policy {
+        redirect::Policy::custom(|attempt| {
             if attempt.previous().len() >= MAX_PROXY_REDIRECTS {
                 return attempt.error("too many redirects");
             }
@@ -600,7 +603,9 @@ impl<E> Stream for SignalOnEofStream<E> {
         match self.inner.as_mut().poll_next(cx) {
             Poll::Pending => Poll::Pending,
             Poll::Ready(Some(Ok(chunk))) => {
-                self.delivered_bytes = self.delivered_bytes.saturating_add(chunk.len() as u64);
+                self.delivered_bytes = self
+                    .delivered_bytes
+                    .saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
                 // Hyper's HTTP/1.1 `Content-Length` encoder stops polling once `Content-Length`
                 // bytes have been yielded (without polling an extra time for `None`).
                 if self
@@ -763,8 +768,11 @@ impl HttpDataProxy {
 
     pub fn router(self) -> Router {
         Router::new()
-            .route(routes::proxy::BY_DATAPLANE, any(Self::forward_request_base))
-            .route(routes::proxy::PATH, any(Self::forward_request_wildcard))
+            .route(
+                dataplane::proxy::BY_DATAPLANE,
+                any(Self::forward_request_base),
+            )
+            .route(dataplane::proxy::PATH, any(Self::forward_request_wildcard))
             .route_layer(Access::transfer_token(Arc::new(self.clone())))
             .with_state(self)
     }
@@ -836,7 +844,7 @@ impl HttpDataProxy {
         if dataplane.inner.role != TransferRole::Provider {
             return Ok(None);
         }
-        let tp = get_urn_from_string(&dataplane.inner.transfer_process_id)
+        let tp = parse_urn(&dataplane.inner.transfer_process_id)
             .map_err(|_| ProxyError::NoTransferDoor)?;
         let checkpoint = match dataplane.inner.interaction_mode {
             InteractionMode::Pull => DataAccessGate::HTTP_PULL,
@@ -1133,7 +1141,7 @@ impl HttpDataProxy {
 
     /// Parses the `{data_plane_id}` path segment into a transfer URN.
     fn parse_dataplane_id(raw: &str) -> Result<Urn, DoorFailure> {
-        get_urn_from_string(raw).map_err(|_| DoorFailure::Unknown("data_plane_id not urn".into()))
+        parse_urn(raw).map_err(|_| DoorFailure::Unknown("data_plane_id not urn".into()))
     }
 
     /// Loads the transfer and enforces that it is `Started` — the proxy only
@@ -1755,7 +1763,7 @@ impl HttpDataProxy {
         }
     }
 
-    async fn read_bounded_error_body(res: UpstreamResponse) -> String {
+    async fn read_bounded_error_body(res: ymir_client::Response) -> String {
         let mut buf = Vec::new();
         let mut stream = res.bytes_stream();
         let mut truncated = false;

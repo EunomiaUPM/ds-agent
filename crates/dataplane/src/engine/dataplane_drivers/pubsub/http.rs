@@ -26,7 +26,6 @@ use crate::errors::DataplaneError;
 use crate::proxy::HttpDataProxy;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
-use common::config::services::traits::TransferConfigTrait;
 use connector::entities::parameters::TemplateMapString;
 use connector::{
     HttpSpec, InteractionConfig, KeystoreLookup, ProtocolSpec, RuntimeParametersResolver,
@@ -36,10 +35,10 @@ use serde_json::{json, Value};
 use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
-use ymir_core::client::{ClientExt, ClientTrait};
+use ymir_client::SsrfSafeClient;
+use ymir_client::{ClientExt, ClientTrait};
+use ymir_client::{HttpBody, Method};
 use ymir_core::errors::Outcome;
-use ymir_core::types::http::{HttpBody, Method};
-use ymir_http::ssrf::SsrfSafeClient;
 
 enum PreparedPubSubBody {
     None,
@@ -210,8 +209,8 @@ impl HttpPubSubscriber {
     fn build_client(context: &DataplaneContext) -> SsrfSafeClient {
         let cfg = context.config();
         SsrfSafeClient::new(
-            cfg.proxy_allow_private_egress(),
-            cfg.proxy_accept_invalid_certs(),
+            cfg.proxy().allow_private_egress,
+            cfg.proxy().accept_invalid_certs,
             Duration::from_secs(15),
         )
     }

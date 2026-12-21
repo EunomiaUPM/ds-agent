@@ -18,17 +18,18 @@
 //! Regression tests for BUG-1 (`flow_control.subscription` persistence across restarts)
 //! and BUG-4 (`HttpPubSubscriber` vault resolution, ApiKey/headers, and `?ingress_token=`).
 
+use crate::support::settings::{settings, transfer_config_fixture};
 use axum::extract::{OriginalUri, Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, post};
 use axum::{Json, Router};
-use common::test_utils::config_fixtures::transfer_config_fixture;
 use connector::entities::parameters::TemplateMapString;
 use connector::{
     ApiKeyLocation, AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec,
     InteractionConfig, KeystoreLookup, MockConnectorInstanceFacadeTrait, ProtocolSpec,
     PushLifecycle, SecretSource, SecretString, TemplateVecString,
 };
+use dataplane::config::{DataplaneSettings, ProxyConfig};
 use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::engine::dataplane_drivers::pubsub::http::HttpPubSubscriber;
 use dataplane::engine::dataplane_drivers::DriverPubSubTrait;
@@ -182,8 +183,8 @@ async fn set_subscribing_persists_subscription_and_unsubscribe_resolves_runtime_
     let persisted = Arc::new(Mutex::new(DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             id: "urn:dataplane-transfer:push-1".to_string(),
             transfer_process_id: tp_urn.to_string(),
             role: TransferRole::Provider,
@@ -359,8 +360,8 @@ async fn build_http_pubsub_context(
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 id: "urn:dataplane-transfer:push-hardening".to_string(),
                 transfer_process_id: tp_urn_str.clone(),
                 role: TransferRole::Provider,
@@ -533,10 +534,11 @@ async fn subscribe_fails_fast_with_invalid_request_url_and_redacts_secrets() {
     );
 }
 
-fn transfer_config_allowing_local() -> Arc<common::config::services::TransferConfig> {
-    let mut val = serde_json::to_value(transfer_config_fixture().as_ref()).unwrap();
-    val["proxy_allow_private_egress"] = json!(true);
-    Arc::new(serde_json::from_value(val).unwrap())
+fn transfer_config_allowing_local() -> Arc<DataplaneSettings> {
+    settings(ProxyConfig {
+        allow_private_egress: true,
+        ..ProxyConfig::default()
+    })
 }
 
 /// Subscribe blocks private, loopback, and metadata targets by default when private egress is off.
@@ -560,8 +562,8 @@ async fn subscribe_blocks_loopback_and_metadata_ssrf_when_private_egress_disable
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 id: "urn:dataplane-transfer:push-ssrf".to_string(),
                 transfer_process_id: tp_urn_str.clone(),
                 role: TransferRole::Provider,
@@ -607,12 +609,11 @@ async fn subscribe_blocks_loopback_and_metadata_ssrf_when_private_egress_disable
 async fn pubsub_preserves_non_json_post_body_and_sends_delete_body() {
     use axum::body::Bytes;
     use axum::routing::post;
-    use axum::Router as AxumRouter;
 
     let captured = Arc::new(std::sync::Mutex::new(Vec::<(String, String, String)>::new()));
     let cap_sub = captured.clone();
     let cap_unsub = captured.clone();
-    let app = AxumRouter::new().route(
+    let app = axum::Router::new().route(
         "/raw-hooks",
         post(move |headers: axum::http::HeaderMap, body: Bytes| {
             let cap = cap_sub.clone();
@@ -687,8 +688,8 @@ async fn pubsub_preserves_non_json_post_body_and_sends_delete_body() {
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 id: "urn:dataplane-transfer:push-raw-del".to_string(),
                 transfer_process_id: tp_urn_str.clone(),
                 role: TransferRole::Provider,

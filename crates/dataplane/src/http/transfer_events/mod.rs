@@ -25,11 +25,11 @@ use axum::extract::{FromRef, Path, State};
 use axum::http::HeaderMap;
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::dataplane as routes;
+use common::routes::dataplane;
 use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::extract::extract_path_urn;
-use ymir_http::http_tracing::ExtractedHeaders;
+use ymir_core::types::access::UserInfo;
+use ymir_http::extract::Extract;
+use ymir_http::extract::ExtractedHeaders;
 
 /// Routes of diagnostic events, by process and by id.
 #[derive(Clone)]
@@ -52,7 +52,7 @@ impl TransferEventsRouter {
     pub fn dataplane_processes_sub_router(self) -> Router {
         Router::new()
             .route(
-                routes::dataplane_processes::EVENTS,
+                dataplane::dataplane_processes::EVENTS,
                 get(Self::handle_get_events_by_transfer_id),
             )
             .with_state(self)
@@ -62,7 +62,7 @@ impl TransferEventsRouter {
     pub fn events_sub_router(self) -> Router {
         Router::new()
             .route(
-                routes::transfer_events::BY_ID,
+                dataplane::transfer_events::BY_ID,
                 get(Self::handle_get_event_by_id),
             )
             .with_state(self)
@@ -74,7 +74,7 @@ impl TransferEventsRouter {
         headers: ExtractedHeaders,
         Path(dataplane_process_id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<Vec<TransferEventDto>>)> {
-        let process_urn = extract_path_urn(&dataplane_process_id)?;
+        let process_urn = Extract::path_urn(&dataplane_process_id)?;
         let events = state.service.get_by_process_id(&user, &process_urn).await?;
 
         Ok((headers.response_headers(), Json(events)))
@@ -86,7 +86,7 @@ impl TransferEventsRouter {
         headers: ExtractedHeaders,
         Path(event_id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<TransferEventDto>)> {
-        let event_urn = extract_path_urn(&event_id)?;
+        let event_urn = Extract::path_urn(&event_id)?;
         let event = state.service.get_one(&user, &event_urn).await?;
 
         Ok((headers.response_headers(), Json(event)))

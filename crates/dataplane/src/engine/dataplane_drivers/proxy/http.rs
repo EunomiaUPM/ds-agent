@@ -20,13 +20,13 @@ use crate::errors::DataplaneError;
 use axum::body::Bytes;
 use axum::http::header::AUTHORIZATION;
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
-use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use connector::ApiKeyLocation;
 use std::str::FromStr;
-use ymir_core::client::{ClientTrait, TraceContext};
+use ymir_client::{ClientTrait, TraceContext};
+use ymir_client::{Method, Response, StreamBody};
 use ymir_core::errors::Outcome;
-use ymir_core::types::http::{Method, Response, StreamBody};
 
 /// Forwarding of proxied requests to the upstream with resolved connector credentials.
 pub struct HttpProxyDriver;
@@ -56,7 +56,7 @@ impl HttpProxyDriver {
             }
 
             ResolvedAuthCredentials::BasicAuth { username, password } => {
-                let encoded = BASE64.encode(format!("{username}:{password}"));
+                let encoded = STANDARD.encode(format!("{username}:{password}"));
                 let value = HeaderValue::from_str(&format!("Basic {encoded}")).map_err(|e| {
                     DataplaneError::InvalidHeaderValue {
                         header: "Authorization".to_string(),

@@ -20,7 +20,7 @@
 //! The signal itself is in `dataplane-api`, shared by every data plane. When no control-plane
 //! worker is attached (e.g. isolated unit tests), [`DataplaneSignalSender::noop`] drops signals.
 
-pub use dataplane_api::entities::DataplaneSignal;
+use dataplane_api::entities::DataplaneSignal;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::{TryRecvError, TrySendError};
 

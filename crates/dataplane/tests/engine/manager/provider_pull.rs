@@ -23,7 +23,7 @@ use super::*;
 #[tokio::test]
 async fn set_started_provider_pull() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mut mock_connector = MockConnectorMock::new();
+    let mut mock_connector = MockConnectorInstanceFacadeTrait::new();
     let mut mock_factory = MockDataplaneDriverFactoryTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:20").unwrap();
@@ -88,7 +88,7 @@ async fn set_started_provider_pull() {
 #[tokio::test]
 async fn set_stopped_provider_pull() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mut mock_connector = MockConnectorMock::new();
+    let mut mock_connector = MockConnectorInstanceFacadeTrait::new();
     let mut mock_factory = MockDataplaneDriverFactoryTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:21").unwrap();
@@ -151,7 +151,7 @@ async fn set_stopped_provider_pull() {
 #[tokio::test]
 async fn set_terminating_provider_pull() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mut mock_connector = MockConnectorMock::new();
+    let mut mock_connector = MockConnectorInstanceFacadeTrait::new();
     let mut mock_factory = MockDataplaneDriverFactoryTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:22").unwrap();
@@ -214,7 +214,7 @@ async fn set_terminating_provider_pull() {
 #[tokio::test]
 async fn set_subscribing_unsubscribing_and_configuring_rejected_provider_pull() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mut mock_connector = MockConnectorMock::new();
+    let mut mock_connector = MockConnectorInstanceFacadeTrait::new();
     let mut mock_factory = MockDataplaneDriverFactoryTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:23").unwrap();

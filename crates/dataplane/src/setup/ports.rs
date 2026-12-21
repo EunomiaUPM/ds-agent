@@ -19,11 +19,10 @@
 
 use std::sync::Arc;
 
-use common::config::services::traits::TransferConfigTrait;
-use common::config::services::TransferConfig;
 use connector::{ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
-use keystore::{ParameterStore, SecretStore};
-use ymir_module_loader::root_context::RootContext;
+use ymir_core::config::address::ApiAddress;
+use ymir_keystore::KeystoreStores;
+use ymir_module_loader::RootContext;
 
 use policy_api::services::credentials::CredentialSource;
 use policy_api::services::decision::PolicyDecisionPointTrait;
@@ -31,11 +30,6 @@ use policy_api::services::decision::PolicyDecisionPointTrait;
 use crate::engine::bindings::Bindings;
 use crate::proxy::gate::TransferPolicyPortTrait;
 use crate::signals::DataplaneSignalSender;
-
-pub type SharedKeystoreStores = (
-    Arc<dyn ParameterStore<serde_json::Value>>,
-    Arc<dyn SecretStore>,
-);
 
 pub type AccessPorts = (
     Arc<dyn TransferPolicyPortTrait>,
@@ -48,7 +42,7 @@ pub type AccessPorts = (
 pub struct DataplanePorts {
     pub connector: Arc<dyn ConnectorInstanceFacadeTrait>,
     pub signals: DataplaneSignalSender,
-    pub keystore_stores: Option<SharedKeystoreStores>,
+    pub keystore_stores: Option<KeystoreStores>,
     /// The protocols the native data plane speaks.
     pub bindings: Arc<Bindings>,
     /// Policy port, PDP, and optional credential PIP; without them nothing is gated.
@@ -56,10 +50,13 @@ pub struct DataplanePorts {
 }
 
 impl DataplanePorts {
-    /// Microservices: the catalog's connector API.
-    pub fn remote(config: &TransferConfig, _root: &RootContext) -> Self {
+    /// Microservices: the catalog's connector API at `catalog`, with the service token of the vault.
+    pub fn remote(catalog: &ApiAddress, root: &RootContext) -> Self {
         Self {
-            connector: Arc::new(ConnectorInstanceRemoteFacade::new(config.catalog())),
+            connector: Arc::new(ConnectorInstanceRemoteFacade::new(
+                catalog,
+                root.vault.clone(),
+            )),
             signals: DataplaneSignalSender::noop(),
             keystore_stores: None,
             bindings: Arc::new(Bindings::linked()),
@@ -102,7 +99,7 @@ impl DataplanePorts {
     }
 
     /// Reuses already constructed keystore stores instead of instantiating duplicate repositories.
-    pub fn with_keystore_stores(mut self, stores: SharedKeystoreStores) -> Self {
+    pub fn with_keystore_stores(mut self, stores: KeystoreStores) -> Self {
         self.keystore_stores = Some(stores);
         self
     }

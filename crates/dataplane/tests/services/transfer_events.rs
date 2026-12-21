@@ -24,25 +24,25 @@ use chrono::Utc;
 use common::test_utils::scopes::TestUsers;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::transfer_event::{MockTransferEventRepo, TransferEventRepo};
-use dataplane::data::sea_orm::orm::transfer_event::{LogLevel, Model as EventModel};
+use dataplane::data::sea_orm::orm::transfer_event::{self, LogLevel};
 use dataplane::entities::filters::TransferEventFilter;
 use dataplane::entities::transfer_events::NewTransferEventDto;
 use dataplane::services::transfer_events::{TransferEventServiceTrait, TransferEventsService};
 use urn::Urn;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
+use ymir_data::paginated_spec::{Page, Sort};
+use ymir_data::BatchRequests;
 use ymir_oauth::OwnerScope;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!("urn:uuid:{n:08x}-0000-0000-0000-000000000000")).expect("valid URN")
 }
 
-fn make_event_model(n: u32, tenant: &str) -> EventModel {
-    EventModel {
+fn make_event_model(n: u32, tenant: &str) -> transfer_event::Model {
+    transfer_event::Model {
         id: test_urn(n).to_string(),
         user_id: tenant.to_string(),
-        user_role: ymir_core::types::oauth::RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Private,
+        user_role: ymir_core::types::access::RolePath::root(),
+        visibility: ymir_core::types::access::Visibility::Private,
         transfer_id: test_urn(1).to_string(),
         level: LogLevel::Info,
         component: "Driver".to_string(),
@@ -176,11 +176,11 @@ async fn create_forces_caller_tenant_for_non_admin() {
     repo.expect_create_transfer_event()
         .withf(|cmd| cmd.owner == TestUsers::owner("tenant-2"))
         .returning(|cmd| {
-            Ok(EventModel {
+            Ok(transfer_event::Model {
                 id: test_urn(10).to_string(),
                 user_id: cmd.owner.user_id.clone(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 transfer_id: cmd.transfer_id.clone(),
                 level: cmd.level.clone(),
                 component: cmd.component.clone(),

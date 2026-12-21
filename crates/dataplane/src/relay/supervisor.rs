@@ -24,8 +24,8 @@ use std::time::Duration;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
+use ymir_client::SsrfSafeClient;
 use ymir_core::errors::Outcome;
-use ymir_http::ssrf::SsrfSafeClient;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::proxy::{DataAccessGate, DeliveryTracker, ProxyAuditSender};

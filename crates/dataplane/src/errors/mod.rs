@@ -15,6 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+mod conflict;
+
+pub use conflict::{DataplaneConflict, DataplaneConflictErrors};
+
 use axum::http::StatusCode;
 use thiserror::Error;
 use ymir_core::errors::{BadFormat, Errors, PetitionFailure};

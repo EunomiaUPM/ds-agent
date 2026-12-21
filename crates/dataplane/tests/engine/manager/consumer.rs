@@ -23,7 +23,7 @@ use super::*;
 #[tokio::test]
 async fn set_started() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:10").unwrap();
 
@@ -73,7 +73,7 @@ async fn set_started() {
 #[tokio::test]
 async fn set_started_rejected_when_consumer_pull_not_stopped() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:10b").unwrap();
 
@@ -108,7 +108,7 @@ async fn set_started_rejected_when_consumer_pull_not_stopped() {
 #[tokio::test]
 async fn set_stopped() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:11").unwrap();
 
@@ -158,7 +158,7 @@ async fn set_stopped() {
 #[tokio::test]
 async fn set_terminating() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:12").unwrap();
 
@@ -208,7 +208,7 @@ async fn set_terminating() {
 #[tokio::test]
 async fn set_subscribing_rejected_for_consumer_pull() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:13").unwrap();
 
@@ -243,7 +243,7 @@ async fn set_subscribing_rejected_for_consumer_pull() {
 #[tokio::test]
 async fn set_unsubscribing_rejected_for_consumer_pull() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:14").unwrap();
 
@@ -278,7 +278,7 @@ async fn set_unsubscribing_rejected_for_consumer_pull() {
 #[tokio::test]
 async fn set_subscribing_consumer_push() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:15").unwrap();
 
@@ -332,7 +332,7 @@ async fn set_subscribing_consumer_push() {
 #[tokio::test]
 async fn set_terminating_consumer_push_unsubscribes_before_terminated() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:16").unwrap();
 
@@ -389,7 +389,7 @@ async fn set_terminating_consumer_push_unsubscribes_before_terminated() {
 #[tokio::test]
 async fn set_started_and_stopped_rejected_for_consumer_push() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:17").unwrap();
 
@@ -432,7 +432,7 @@ async fn set_started_and_stopped_rejected_for_consumer_push() {
 #[tokio::test]
 async fn unexpected_command_returns_err_response() {
     let mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let result = DataplaneManager::new(
         Arc::new(mock_entity),
@@ -449,7 +449,7 @@ async fn unexpected_command_returns_err_response() {
 #[tokio::test]
 async fn continuation_not_found_returns_err() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     mock_entity
         .expect_get_by_process_id()
@@ -480,7 +480,7 @@ async fn consumer_pull_records_redacted_stage_reasons_and_termination_reason() {
     use std::sync::Mutex;
 
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
     let tp_id = Urn::from_str("urn:transfer-process:18").unwrap();
 
     let current = Arc::new(Mutex::new(dummy_dataplane_transfer_dto(

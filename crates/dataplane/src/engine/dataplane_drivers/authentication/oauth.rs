@@ -21,7 +21,6 @@ use crate::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, ResolvedAuthCredentials,
 };
 use crate::errors::DataplaneError;
-use common::config::services::traits::TransferConfigTrait;
 use connector::{
     template_runtime_secret_regex, AuthenticationConfig, ConnectorInstanceDto, KeystoreLookup,
     OAuthGrantType, TemplateVecString, TokenExpireAction,
@@ -30,10 +29,10 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use ymir_core::client::ClientTrait;
+use ymir_client::ClientTrait;
+use ymir_client::HttpBody;
+use ymir_client::SsrfSafeClient;
 use ymir_core::errors::Outcome;
-use ymir_core::types::http::HttpBody;
-use ymir_http::ssrf::SsrfSafeClient;
 
 /// Response body returned by an OAuth 2.0 token endpoint.
 #[derive(Debug, Deserialize)]
@@ -342,8 +341,8 @@ impl DriverAuthenticatorTrait for OauthAuthenticator {
             .obtain_credentials(
                 connector,
                 existing_auth,
-                cfg.proxy_allow_private_egress(),
-                cfg.proxy_accept_invalid_certs(),
+                cfg.proxy().allow_private_egress,
+                cfg.proxy().accept_invalid_certs,
             )
             .await?;
 

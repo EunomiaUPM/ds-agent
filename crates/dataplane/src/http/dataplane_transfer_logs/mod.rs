@@ -25,11 +25,11 @@ use axum::extract::{FromRef, Path, State};
 use axum::http::HeaderMap;
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::dataplane as routes;
+use common::routes::dataplane;
 use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::extract::extract_path_urn;
-use ymir_http::http_tracing::ExtractedHeaders;
+use ymir_core::types::access::UserInfo;
+use ymir_http::extract::Extract;
+use ymir_http::extract::ExtractedHeaders;
 
 /// Route of the state transitions of a process.
 #[derive(Clone)]
@@ -51,7 +51,7 @@ impl DataplaneTransferLogsRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::dataplane_processes::LOGS,
+                dataplane::dataplane_processes::LOGS,
                 get(Self::handle_get_logs_by_dataplane_process_id),
             )
             .with_state(self)
@@ -63,7 +63,7 @@ impl DataplaneTransferLogsRouter {
         headers: ExtractedHeaders,
         Path(dataplane_process_id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<Vec<DataplaneTransferLogDto>>)> {
-        let process_urn = extract_path_urn(&dataplane_process_id)?;
+        let process_urn = Extract::path_urn(&dataplane_process_id)?;
         let logs = state
             .service
             .get_transfer_logs_by_dataplane_process_id(&user, &process_urn)

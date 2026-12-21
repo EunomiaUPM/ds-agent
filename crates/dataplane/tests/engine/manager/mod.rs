@@ -28,7 +28,7 @@ use dataplane::engine::dataplane_manager::dataplane_commands::{
 };
 use std::sync::Arc;
 
-use common::test_utils::config_fixtures::transfer_config_fixture;
+use crate::support::settings::transfer_config_fixture;
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     ProtocolSpec, PullLifecycle, PushLifecycle, TemplateVecString,
@@ -51,7 +51,7 @@ use dataplane::DataplaneAddress;
 use std::str::FromStr;
 use urn::Urn;
 
-use connector::MockConnectorInstanceFacadeTrait as MockConnectorMock;
+use connector::MockConnectorInstanceFacadeTrait;
 
 fn dummy_driver() -> DataplaneDriver {
     DataplaneDriver {
@@ -80,8 +80,8 @@ fn dummy_dataplane_transfer_dto(
     DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             id: id.to_string(),
             transfer_process_id: tp_id.to_string(),
             role,

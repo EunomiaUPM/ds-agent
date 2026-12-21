@@ -15,6 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Redis cache of dataplane transfers.
+//! The payloads of the events the dataplane emits; policy decisions are connector's.
 
-pub mod dataplane_transfer_cache;
+mod data_access;
+mod dataplane_state;
+mod obligation_execution;
+
+pub use data_access::DataAccessPayload;
+pub use dataplane_state::DataplaneStatePayload;
+pub use obligation_execution::ObligationExecutionPayload;

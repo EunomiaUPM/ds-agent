@@ -18,17 +18,17 @@
 use std::sync::Arc;
 
 use connector::KeystoreLookup;
-use keystore::{Key, ParameterStore, SecretStore};
+use ymir_keystore::{Key, ParameterStoreTrait, SecretStoreTrait};
 
 pub struct KeystoreClientImpl {
-    parameter_store: Arc<dyn ParameterStore<serde_json::Value>>,
-    secret_store: Arc<dyn SecretStore>,
+    parameter_store: Arc<dyn ParameterStoreTrait>,
+    secret_store: Arc<dyn SecretStoreTrait>,
 }
 
 impl KeystoreClientImpl {
     pub fn new(
-        parameter_store: Arc<dyn ParameterStore<serde_json::Value>>,
-        secret_store: Arc<dyn SecretStore>,
+        parameter_store: Arc<dyn ParameterStoreTrait>,
+        secret_store: Arc<dyn SecretStoreTrait>,
     ) -> Self {
         Self {
             parameter_store,
@@ -39,7 +39,7 @@ impl KeystoreClientImpl {
 
 impl KeystoreClientImpl {
     /// Lookups only read, and only the entries of `user_id` (the keystore is per user).
-    fn reader_scope(user_id: &str) -> ymir_core::types::oauth::UserInfo {
+    fn reader_scope(user_id: &str) -> ymir_core::types::access::UserInfo {
         ymir_oauth::acting_as(user_id)
     }
 }

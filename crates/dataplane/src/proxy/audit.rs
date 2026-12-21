@@ -25,7 +25,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::{error, warn};
 use ymir_core::errors::Outcome;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::BackgroundWorker;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::transfer_event::NewTransferEvent;

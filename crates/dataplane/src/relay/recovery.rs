@@ -31,8 +31,8 @@ use tracing::{debug, warn};
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{Page, Sort};
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_data::paginated_spec::{Page, Sort};
+use ymir_module_loader::BackgroundWorker;
 use ymir_oauth::{OwnedTrait, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
@@ -125,7 +125,7 @@ impl KafkaRecoveryWorker {
             let row_count = models.len();
             let next_cursor = models
                 .last()
-                .map(|last| Cursor::encode_composite(&last.created_at, &last.id));
+                .map(|last| Cursor::encode(&last.created_at, &last.id));
 
             for model in models {
                 if self.supervisor.is_running(&model.id) {
@@ -134,7 +134,9 @@ impl KafkaRecoveryWorker {
                 self.reconcile_model(model).await;
             }
 
-            if row_count < self.page_size as usize || next_cursor == cursor {
+            if row_count < usize::try_from(self.page_size).unwrap_or(usize::MAX)
+                || next_cursor == cursor
+            {
                 break;
             }
             cursor = next_cursor;

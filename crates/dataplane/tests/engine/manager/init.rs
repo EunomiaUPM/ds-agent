@@ -23,7 +23,7 @@ use super::*;
 #[tokio::test]
 async fn set_init_consumer_pull() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let transfer_process_id = Urn::from_str("urn:transfer-process:1").unwrap();
     let transfer_process_str = transfer_process_id.to_string();
@@ -74,7 +74,7 @@ async fn set_init_consumer_pull() {
 #[tokio::test]
 async fn set_init_consumer_push() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:2").unwrap();
 
@@ -149,7 +149,7 @@ async fn set_init_consumer_push() {
 #[tokio::test]
 async fn set_init_provider_pull() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:3").unwrap();
     let connector_urn = Urn::from_str("urn:connector-instance:1").unwrap();
@@ -247,7 +247,7 @@ async fn set_init_provider_pull() {
 #[tokio::test]
 async fn set_init_provider_push() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mock_connector = MockConnectorMock::new();
+    let mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:4").unwrap();
     let connector_urn = Urn::from_str("urn:connector-instance:4").unwrap();

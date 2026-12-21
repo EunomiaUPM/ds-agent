@@ -235,7 +235,9 @@ impl ClientContext for OAuthBearerConsumerContext {
                         expires_at,
                         ..
                     })) => {
-                        let new_exp_ms = expires_at.map(|secs| (secs as i64).saturating_mul(1000));
+                        let new_exp_ms = expires_at.map(|secs| {
+                            i64::try_from(secs).unwrap_or(i64::MAX).saturating_mul(1000)
+                        });
                         token = access_token;
                         expires_at_ms = new_exp_ms;
                         *self.state.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -329,7 +331,8 @@ impl RdkafkaConsumerFactory {
                 expires_at,
                 ..
             } => {
-                let exp_ms = expires_at.map(|secs| (secs as i64).saturating_mul(1000));
+                let exp_ms = expires_at
+                    .map(|secs| i64::try_from(secs).unwrap_or(i64::MAX).saturating_mul(1000));
                 oauth_token = Some((access_token.clone(), exp_ms));
             }
             ResolvedAuthCredentials::ApiKey { .. } => {

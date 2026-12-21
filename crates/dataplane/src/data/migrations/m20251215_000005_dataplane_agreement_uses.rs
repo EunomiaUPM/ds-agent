@@ -27,21 +27,24 @@ impl MigrationName for Migration {
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        use DataplaneAgreementUses as T;
         manager
             .create_table(
                 Table::create()
-                    .table(T::Table)
+                    .table(DataplaneAgreementUses::Table)
                     .col(
-                        ColumnDef::new(T::AgreementId)
+                        ColumnDef::new(DataplaneAgreementUses::AgreementId)
                             .string()
                             .not_null()
                             .primary_key(),
                     )
-                    .col(ColumnDef::new(T::Uses).big_integer().not_null())
-                    .col(ColumnDef::new(T::UsageLimit).big_integer())
                     .col(
-                        ColumnDef::new(T::UpdatedAt)
+                        ColumnDef::new(DataplaneAgreementUses::Uses)
+                            .big_integer()
+                            .not_null(),
+                    )
+                    .col(ColumnDef::new(DataplaneAgreementUses::UsageLimit).big_integer())
+                    .col(
+                        ColumnDef::new(DataplaneAgreementUses::UpdatedAt)
                             .timestamp_with_time_zone()
                             .not_null(),
                     )

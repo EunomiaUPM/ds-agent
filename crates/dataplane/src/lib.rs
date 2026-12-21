@@ -26,10 +26,12 @@
 //! [`proxy`] (the HTTP data proxy), [`setup`].
 
 pub mod cache;
+pub mod config;
 pub mod data;
 pub mod engine;
 pub mod entities;
 pub mod errors;
+pub mod event_payloads;
 pub mod facade;
 pub mod http;
 pub mod proxy;
@@ -47,6 +49,5 @@ pub use engine::dataplane_manager::dataplane_manager::DataplaneManager;
 pub use engine::dataplane_manager::DataplaneAddress;
 pub use services::dataplane_transfers::DataplaneTransferServiceTrait;
 pub use signals::{
-    DataplaneSignal, DataplaneSignalReceiver, DataplaneSignalSender,
-    DEFAULT_SIGNAL_CHANNEL_CAPACITY,
+    DataplaneSignalReceiver, DataplaneSignalSender, DEFAULT_SIGNAL_CHANNEL_CAPACITY,
 };

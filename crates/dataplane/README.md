@@ -15,7 +15,7 @@ src/
 ├── lib.rs           Re-exports DataplaneManager, the commands, DataplaneSignal, DataplaneAddress and the migrations
 ├── signals.rs       Bounded mpsc DataplaneSignal channel (Completed / UsesExhausted / Failed) back to transfer-agent
 ├── entities/        Dataplane processes, their logs and events, list filters
-├── services/        Processes (L1 + optional Redis L2 cache), logs and events
+├── services/        Processes (L1 + optional L2 cache), logs and events
 ├── engine/
 │   ├── dataplane_manager/   DataplaneManager, commands, context, per-role handlers, proxy and
 │   │                        runtime types (DeliveryPolicy), driver factory
@@ -29,7 +29,9 @@ src/
 ├── relay/
 │   ├── lease/       `KafkaLeaseManager` (`LeaseBackendTrait`: PostgreSQL, Redis, in-memory)
 │   └── ...          `RdkafkaConsumerFactory`, `KafkaRelayWorker`, `KafkaRelaySupervisor`, `KafkaRecoveryWorker`
-├── cache/           `L1DataplaneTransferCache` over `NoopCache` (`CacheType::Noop`) or Redis (`CacheType::Redis`)
+├── cache/           `L1DataplaneTransferCache` over ymir-cache's entity cache (`cache.backend: none | memory | redis`)
+├── config/          `ProxyConfig` (`proxy` section, editable at runtime) and `DataplaneSettings`
+├── event_payloads/  `DataplaneStatePayload`, `DataAccessPayload`, `ObligationExecutionPayload` (policy decisions are connector's)
 ├── data/            Repository traits, SeaORM repositories and migrations
 ├── http/            Control API: processes, logs and events
 ├── errors/          DataplaneError
@@ -100,8 +102,8 @@ static credentials are kept as resolved.
 - Only processes in `Started` are served; any other state answers `403`.
 - Egress targets are checked against SSRF rules: non-HTTP(S) schemes, loopback, RFC1918 private
   networks, link-local/cloud metadata (`169.254.169.254`) and `.localhost`/`.internal` domains are
-  blocked (`403`) unless `proxy_allow_private_egress: true` is explicitly enabled in `TransferConfig`
-  for local/Docker development.
+  blocked (`403`) unless `proxy.allow_private_egress: true` is explicitly enabled for local/Docker
+  development.
 - Outbound credentials come from `flow_control.auth` on `(Provider, Pull)` and strictly from the
   peer/sink `egress` configuration on all other combinations, preventing provider backend secrets
   from leaking to consumer sinks.
@@ -133,13 +135,13 @@ static credentials are kept as resolved.
 3. **`PolicyDecisionPointTrait` (PDP):** Evaluates the group's compiled plans at `PolicyPhase::DataAccess`,
    lazily invoking any external gRPC PIPs (`extensions.grpc`).
 
-L1 caching cascades from `transfer.policy_cache_ttl_secs` (`10 s` default) down to the connector
+L1 caching cascades from `proxy.policy_cache_ttl_secs` (`10 s` default, at most 3600) down to the connector
 interaction's `policyCacheTtlSecs` override stamped into `DeliveryPolicy` (`0` disables L1 caching).
 - Each request is recorded as a transfer event of the process with sensitive query parameters and
   credentials redacted.
 
 The proxy's HTTP client verifies upstream TLS certificates by default
-(`proxy_accept_invalid_certs: false`).
+(`proxy.accept_invalid_certs: false`).
 
 ## Kafka PUSH relay
 
@@ -167,15 +169,18 @@ When a provider `PUSH` connector declares `"protocol": "KAFKA"`, `KafkaPubSubscr
 
 ## Setup
 
-`DataplaneModule` implements `ServiceModuleTrait`:
+`DataplaneModule` implements `AgentModuleTrait`:
 
-- `DataplaneModule::compose(config, root, events, ports)` builds the services, the keystore stores
-  (or reuses shared stores in the monolith) and the manager. Redis is **100% optional**: with
-  `cache_type: Noop`, the module runs over `L1DataplaneTransferCache<NoopCache>` and PostgreSQL
-  coordination tables without opening any Redis connection; with `cache_type: Redis`, Redis acts
-  solely as a read-through L2 cache.
+- `DataplaneModule::compose(address, proxy, cache, root, events, ports)` builds the services, the
+  keystore stores (`ymir_keystore::KeystoreStores`, or the shared ones in the monolith) and the
+  manager. `proxy` is a `Live<ProxyConfig>`: retries and the policy TTL are read at each transfer,
+  so a change through the keystore's config sections takes effect without restarting. Redis is
+  **100% optional**: with `cache.backend: none`, the module runs over the L1 and PostgreSQL
+  coordination tables without opening any Redis connection; with `redis` (credentials from the
+  vault), Redis acts solely as a read-through L2 cache.
 - `DataplanePorts::local(connector)` takes the catalog's in-process connector facade (monolith);
-  `DataplanePorts::remote(config, root)` reads instances from the catalog agent's API.
+  `DataplanePorts::remote(catalog, root)` reads instances from the catalog agent's API with the
+  vault's service token.
 - `local_manager()` returns the manager the transfer agent drives.
 - `migrations()` creates `dataplane_transfers`, `dataplane_fields`, `dataplane_transfer_logs`,
   `transfer_events`, `dataplane_delivery_state`, and `dataplane_kafka_leases` (and drops the legacy

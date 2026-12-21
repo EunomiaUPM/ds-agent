@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use dataplane_api::hooks::DataplaneHookContext as DspTransferContext;
+use dataplane_api::hooks::DataplaneHookContext;
 
 use crate::facade::strategy::{DataPlaneStrategy, HookContextExt};
 use crate::{
@@ -32,7 +32,7 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_request_pre(
         &self,
-        ctx: &DspTransferContext,
+        ctx: &DataplaneHookContext,
         mgr: &DataplaneManager,
     ) -> Outcome<Option<DataAddressDto>> {
         let transfer_id = ctx.process_id.clone();
@@ -48,7 +48,7 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_request_post(
         &self,
-        _ctx: &DspTransferContext,
+        _ctx: &DataplaneHookContext,
         _mgr: &DataplaneManager,
     ) -> Outcome<()> {
         // noop
@@ -58,7 +58,7 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_start_pre(
         &self,
-        _ctx: &DspTransferContext,
+        _ctx: &DataplaneHookContext,
         _mgr: &DataplaneManager,
     ) -> Outcome<Option<DataAddressDto>> {
         Ok(None)
@@ -67,7 +67,7 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_start_post(
         &self,
-        ctx: &DspTransferContext,
+        ctx: &DataplaneHookContext,
         mgr: &DataplaneManager,
     ) -> Outcome<Option<DataAddressDto>> {
         let continuation = ctx.continuation();
@@ -90,7 +90,7 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_suspend_pre(
         &self,
-        _ctx: &DspTransferContext,
+        _ctx: &DataplaneHookContext,
         _mgr: &DataplaneManager,
     ) -> Outcome<()> {
         Ok(())
@@ -99,7 +99,7 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_suspend_post(
         &self,
-        ctx: &DspTransferContext,
+        ctx: &DataplaneHookContext,
         mgr: &DataplaneManager,
     ) -> Outcome<()> {
         mgr.execute_command(DataplaneCommand::SetStopped(ctx.continuation()))
@@ -110,7 +110,7 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_complete_pre(
         &self,
-        _ctx: &DspTransferContext,
+        _ctx: &DataplaneHookContext,
         _mgr: &DataplaneManager,
     ) -> Outcome<()> {
         Ok(())
@@ -119,7 +119,7 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_complete_post(
         &self,
-        ctx: &DspTransferContext,
+        ctx: &DataplaneHookContext,
         mgr: &DataplaneManager,
     ) -> Outcome<()> {
         mgr.execute_command(DataplaneCommand::SetStopped(ctx.stopping_continuation()))
@@ -132,7 +132,7 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_terminate_pre(
         &self,
-        _ctx: &DspTransferContext,
+        _ctx: &DataplaneHookContext,
         _mgr: &DataplaneManager,
     ) -> Outcome<()> {
         Ok(())
@@ -141,7 +141,7 @@ impl DataPlaneStrategy for ConsumerPullStrategy {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn on_terminate_post(
         &self,
-        ctx: &DspTransferContext,
+        ctx: &DataplaneHookContext,
         mgr: &DataplaneManager,
     ) -> Outcome<()> {
         mgr.execute_command(DataplaneCommand::SetStopped(ctx.stopping_continuation()))

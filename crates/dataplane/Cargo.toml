@@ -36,10 +36,13 @@ async-trait = { workspace = true }
 uuid = { workspace = true }
 url = { workspace = true }
 urlencoding = { workspace = true }
+ymir-cache = { workspace = true }
+ymir-client = { workspace = true }
 ymir-core = { workspace = true }
 ymir-http = { workspace = true }
 ymir-data = { workspace = true }
 ymir-oauth = { workspace = true }
+ymir-vault = { workspace = true }
 ymir-module-loader = { workspace = true }
 ymir-boot = { workspace = true }
 reqwest = { workspace = true }
@@ -49,6 +52,7 @@ strum = { workspace = true }
 mockall = { workspace = true }
 
 [dev-dependencies]
+events = { workspace = true, features = ["mock"] }
 policy-engine = { version = "0.4.0", path = "../policy-engine" }
 policy-api = { version = "0.4.0", path = "../policy-api", features = ["builder"] }
 policy-store = { version = "0.4.0", path = "../policy-store" }

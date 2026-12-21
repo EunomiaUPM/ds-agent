@@ -22,10 +22,12 @@ use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{Page, Paginated, QueryFilter, Sort, MAX_BATCH_IDS};
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
+use ymir_data::BatchRequests;
+use ymir_data::MAX_BATCH_IDS;
 use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
@@ -76,7 +78,7 @@ impl TransferEventServiceTrait for TransferEventsService {
             .collect();
 
         Ok(Paginated::from_page(items, &page, Some(total), |e| {
-            Cursor::encode_timestamp(&e.inner.created_at)
+            Cursor::encode(&e.inner.created_at, &e.inner.id)
         }))
     }
 

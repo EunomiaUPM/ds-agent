@@ -18,6 +18,17 @@
 //! Control-plane commands (`DataplaneCommand`) and shared state-machine transitions driving
 //! provider/consumer pull and push dataplane processes.
 
+use std::str::FromStr;
+use std::sync::Arc;
+
+use connector::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait, TransferLifetime};
+use dataplane_api::entities::DataplaneSignal;
+use urn::Urn;
+use ymir_core::errors::Outcome;
+use ymir_keystore::SecretStoreTrait;
+use ymir_oauth::Owner;
+
+use crate::config::DataplaneSettings;
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactoryTrait;
 use crate::engine::dataplane_manager::dataplane_runtime::{
@@ -26,18 +37,8 @@ use crate::engine::dataplane_manager::dataplane_runtime::{
 use crate::entities::dataplane_transfers::{EditDataplaneTransferDto, TransferState};
 use crate::errors::DataplaneError;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
-use crate::signals::{DataplaneSignal, DataplaneSignalSender};
+use crate::signals::DataplaneSignalSender;
 use crate::DataplaneAddress;
-use common::config::live::AgentLive;
-use common::config::services::traits::TransferConfigTrait;
-use common::config::services::TransferConfig;
-use connector::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait, TransferLifetime};
-use keystore::SecretStore;
-use std::str::FromStr;
-use std::sync::Arc;
-use urn::Urn;
-use ymir_core::errors::Outcome;
-use ymir_oauth::Owner;
 
 /// Command the control plane sends to move a dataplane process through its states.
 #[allow(clippy::large_enum_variant)]
@@ -149,8 +150,8 @@ pub trait DataplaneCommandStateMachine: Send + Sync {
     fn handler_name(&self) -> &'static str;
     fn dataplane_service(&self) -> Arc<dyn DataplaneTransferServiceTrait>;
     fn connector_service(&self) -> Arc<dyn ConnectorInstanceFacadeTrait>;
-    fn transfer_config(&self) -> Arc<TransferConfig>;
-    fn secret_store(&self) -> Option<Arc<dyn SecretStore>>;
+    fn settings(&self) -> Arc<DataplaneSettings>;
+    fn secret_store(&self) -> Option<Arc<dyn SecretStoreTrait>>;
 
     /// The manager's factory, shared so every driver sees the same keystore.
     fn driver_factory(&self) -> Arc<dyn DataplaneDriverFactoryTrait>;
@@ -182,13 +183,10 @@ pub trait DataplaneCommandStateMachine: Send + Sync {
     async fn configure_driver(&self, context: DataplaneContext) -> Outcome<DataplaneContext> {
         let driver = self.driver_factory().get_or_create_driver(&context)?;
         let mut context = driver.proxy_configurator.configure_proxy(&context).await?;
-        // Prefer hot-reloaded `AgentLive` defaults when installed; fall back to `TransferConfig`.
-        let default_retries = AgentLive::current()
-            .map(|live| live.proxy_max_retries)
-            .unwrap_or_else(|| self.transfer_config().proxy_max_retries());
-        let default_policy_ttl = AgentLive::current()
-            .map(|live| live.policy_cache_ttl_secs)
-            .unwrap_or_else(|| self.transfer_config().policy_cache_ttl_secs());
+        // The `proxy` section in use, which may have changed at runtime.
+        let proxy = self.settings().proxy();
+        let default_retries = proxy.max_retries;
+        let default_policy_ttl = proxy.policy_cache_ttl_secs;
         let delivery_policy = match context.connector_instance() {
             Some(connector) => {
                 let lifetime = connector.interaction.lifetime();

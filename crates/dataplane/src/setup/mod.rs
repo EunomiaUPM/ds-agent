@@ -24,4 +24,4 @@ mod ports;
 
 pub use composition::DataplaneModule;
 pub use events::DataplaneEvents;
-pub use ports::{DataplanePorts, SharedKeystoreStores};
+pub use ports::DataplanePorts;

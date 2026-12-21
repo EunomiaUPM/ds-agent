@@ -35,9 +35,10 @@ use dataplane::engine::dataplane_manager::dataplane_runtime::{
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
-use dataplane::proxy::{DnsSafetyError, HostDnsLookup, HttpDataProxy, SsrfSafeDnsResolver};
+use dataplane::proxy::HttpDataProxy;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
-use dataplane::{DataplaneSignal, DataplaneSignalSender};
+use dataplane::DataplaneSignalSender;
+use dataplane_api::entities::DataplaneSignal;
 use events::{DeliveryClass, EventCategory, EventEnvelope, EventOutcome, EventSinkTrait};
 use futures_util::stream;
 use http_body_util::BodyExt;
@@ -52,6 +53,7 @@ use std::time::Duration;
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 use urn::Urn;
+use ymir_client::{DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver};
 
 const DP_ID: &str = "urn:dataplane-transfer:proxy-sec-1";
 const TEST_CAP_TOKEN: &str = "test-ingress-cap-token";
@@ -108,8 +110,8 @@ fn build_transfer_dto(
     DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             id: DP_ID.to_string(),
             transfer_process_id: "urn:transfer-process:proxy-sec-1".to_string(),
             role,
@@ -1222,7 +1224,7 @@ async fn blocks_path_traversal_without_failing_transfer_and_merges_base_query_cl
 async fn preserves_multivalue_headers_and_retries_once_on_upstream_oauth2_401() {
     use axum::response::IntoResponse;
     use axum::routing::{get, post};
-    use axum::{Form, Router as AxumRouter};
+    use axum::Form;
     use connector::{
         AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec,
         InteractionConfig as ConnInteraction, MockConnectorInstanceFacadeTrait, OAuthGrantType,
@@ -1234,7 +1236,7 @@ async fn preserves_multivalue_headers_and_retries_once_on_upstream_oauth2_401() 
 
     let token_hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let idp_hits = token_hits.clone();
-    let app = AxumRouter::new()
+    let app = axum::Router::new()
         .route(
             "/oauth/token",
             post(

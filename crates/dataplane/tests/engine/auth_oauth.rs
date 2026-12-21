@@ -44,17 +44,17 @@ use dataplane::entities::dataplane_transfers::{
 };
 use dataplane::relay::OAuthBearerConsumerContext;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
-use keystore::entities::commands::{EditSecretCommand, NewSecretCommand};
-use keystore::entities::filters::PrefixFilter;
-use keystore::entities::metadata::Metadata;
-use keystore::entities::version::Version;
-use keystore::{Key, SecretEntry, SecretStore, SecretValue};
 use rdkafka::client::ClientContext;
 use serde_json::{json, Value};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::{RolePath, UserInfo};
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, UserInfo};
+use ymir_keystore::entities::Metadata;
+use ymir_keystore::entities::PrefixFilter;
+use ymir_keystore::entities::Version;
+use ymir_keystore::entities::{EditSecretCommand, NewSecretCommand};
+use ymir_keystore::{Key, SecretEntry, SecretStoreTrait, SecretValue};
 
 use crate::support::fixtures::{
     bearer_context, consumer_context, oauth2_context, oauth2_password_context, plain_secret,
@@ -90,7 +90,7 @@ impl MemorySecretStore {
 }
 
 #[async_trait::async_trait]
-impl SecretStore for MemorySecretStore {
+impl SecretStoreTrait for MemorySecretStore {
     async fn create(&self, user: &UserInfo, cmd: &NewSecretCommand) -> Outcome<SecretEntry> {
         let val = cmd.value.expose().clone();
         self.entries
@@ -137,13 +137,13 @@ impl SecretStore for MemorySecretStore {
         Ok(())
     }
 
-    async fn list(&self, user: &UserInfo, filter: &PrefixFilter) -> Outcome<Vec<SecretEntry>> {
+    async fn list(&self, user: &UserInfo, filter: &PrefixFilter) -> Outcome<Vec<Metadata>> {
         let prefix = filter.prefix.as_deref().unwrap_or("");
         let map = self.entries.lock().unwrap();
         let mut out = Vec::new();
         for (k, v) in map.iter() {
             if k.starts_with(prefix) {
-                out.push(Self::build_entry(user, Key::new(k).unwrap(), v.clone()));
+                out.push(Self::build_entry(user, Key::new(k).unwrap(), v.clone()).metadata);
             }
         }
         Ok(out)

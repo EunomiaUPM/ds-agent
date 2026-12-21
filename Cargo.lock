@@ -1346,6 +1346,8 @@ dependencies = [
  "urn",
  "uuid",
  "ymir-boot",
+ "ymir-cache",
+ "ymir-client",
  "ymir-core",
  "ymir-data",
  "ymir-events",
@@ -1353,6 +1355,7 @@ dependencies = [
  "ymir-keystore",
  "ymir-module-loader",
  "ymir-oauth",
+ "ymir-vault",
 ]
 
 [[package]]
@@ -1392,6 +1395,7 @@ dependencies = [
  "tracing",
  "urn",
  "uuid",
+ "ymir-client",
  "ymir-core",
  "ymir-oauth",
 ]
@@ -7779,6 +7783,7 @@ dependencies = [
  "hmac",
  "json-canon",
  "log",
+ "mockall",
  "opentelemetry",
  "opentelemetry_sdk",
  "rand 0.10.2",

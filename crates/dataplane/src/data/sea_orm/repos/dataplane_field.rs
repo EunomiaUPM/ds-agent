@@ -18,6 +18,7 @@
 //! Field repository.
 
 use std::sync::Arc;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::dataplane_field::{DataplaneFieldRepoErrors, DataplaneFieldRepoTrait};

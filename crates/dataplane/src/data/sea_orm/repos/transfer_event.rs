@@ -18,6 +18,12 @@
 //! Event repository.
 
 use std::sync::Arc;
+
+use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter};
+use urn::Urn;
+use ymir_core::errors::{Outcome, RepoIntoErrors};
+use ymir_data::paginated_spec::{Cursor, Page, SelectCursorExt, Sort};
+use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::OwnerScope;
 
 use crate::data::repo::transfer_event::{TransferEventRepo, TransferEventRepoErrors};
@@ -25,14 +31,6 @@ use crate::data::sea_orm::orm::transfer_event::{
     self, Column, Entity as TransferEventEntity, NewTransferEvent,
 };
 use crate::entities::filters::TransferEventFilter;
-use sea_orm::{
-    ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
-    QuerySelect,
-};
-use urn::Urn;
-use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{Page, Sort};
 
 pub struct TransferEventRepoForSql {
     db: Arc<DatabaseConnection>,
@@ -50,11 +48,6 @@ impl TransferEventRepoForSql {
 
     fn fetch_err(e: sea_orm::DbErr) -> ymir_core::errors::Errors {
         TransferEventRepoErrors::ErrorFetchingTransferEvent(Box::new(e)).into_errors()
-    }
-
-    fn decode_cursor(&self, cursor: &str) -> Outcome<chrono::DateTime<chrono::FixedOffset>> {
-        Cursor::decode_timestamp(cursor)
-            .map_err(|_| TransferEventRepoErrors::InvalidCursor.into_errors())
     }
 
     fn apply_base_filters(
@@ -95,25 +88,17 @@ impl TransferEventRepo for TransferEventRepoForSql {
         page: &Page,
         sort: &Sort,
     ) -> Outcome<Vec<transfer_event::Model>> {
-        let mut q = Self::apply_base_filters(TransferEventEntity::find(), scope, filters);
-
         if let Some(cursor) = &page.cursor {
-            let cursor_dt = self.decode_cursor(cursor)?;
-            q = match sort {
-                Sort::CreatedAtAsc => q.filter(Column::CreatedAt.gt(cursor_dt)),
-                _ => q.filter(Column::CreatedAt.lt(cursor_dt)),
-            };
-        } else if let Some(p) = page.page.filter(|p| *p > 1) {
-            q = q.offset(u64::from(p - 1) * u64::from(page.limit));
+            Cursor::decode(cursor)
+                .map_err(|_| TransferEventRepoErrors::InvalidCursor.into_errors())?;
         }
-
-        q = match sort {
-            Sort::CreatedAtAsc => q.order_by_asc(Column::CreatedAt).order_by_asc(Column::Id),
-            _ => q.order_by_desc(Column::CreatedAt).order_by_desc(Column::Id),
+        // Events are ordered by creation only: ascending when asked, descending otherwise.
+        let sort = match sort {
+            Sort::CreatedAtAsc => Sort::CreatedAtAsc,
+            _ => Sort::CreatedAtDesc,
         };
-
-        let events = q
-            .limit(page.limit as u64)
+        let events = Self::apply_base_filters(TransferEventEntity::find(), scope, filters)
+            .apply_cursor_pagination_with_tie_break(page, sort, Column::CreatedAt, Column::Id)
             .all(self.db.as_ref())
             .await
             .map_err(Self::fetch_err)?;

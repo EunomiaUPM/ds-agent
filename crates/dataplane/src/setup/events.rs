@@ -17,17 +17,17 @@
 
 //! Canonical event adapters translating dataplane transitions and data accesses into typed envelopes.
 
-use events::schemas::dataspace::{
-    DataAccessPayload, DataplaneStatePayload, ObligationExecutionPayload, PolicyDecisionOutcome,
-    PolicyDecisionPayload,
+use connector::event_payloads::{PolicyDecisionOutcome, PolicyDecisionPayload};
+use events::{
+    EventActor, EventContext, EventEnvelope, EventPayloadTrait, EventSinkTrait, EventSource,
 };
-use events::{EventActor, EventContext, EventEnvelope, EventPayload, EventSinkTrait, EventSource};
 use serde_json::Value;
 use tracing::warn;
 use ymir_oauth::OwnedTrait;
 
-use crate::data::sea_orm::orm::dataplane_transfers as dataplane_transfers_model;
+use crate::data::sea_orm::orm::dataplane_transfers;
 use crate::entities::dataplane_transfers::DataplaneTransferDto;
+use crate::event_payloads::{DataAccessPayload, DataplaneStatePayload, ObligationExecutionPayload};
 use crate::relay::consumer::KafkaRecord;
 use crate::relay::worker::KafkaRelayTaskSpec;
 
@@ -38,7 +38,7 @@ impl DataplaneEvents {
     /// Emits a durable state transition event for a dataplane transfer process.
     pub async fn state_changed(
         sink: &dyn EventSinkTrait,
-        model: &dataplane_transfers_model::Model,
+        model: &dataplane_transfers::Model,
         previous_state: Option<String>,
         trigger: &str,
         reason: Option<&str>,
@@ -278,7 +278,7 @@ impl DataplaneEvents {
                 record.topic, record.partition, record.offset
             )),
             status_code,
-            bytes_transferred: Some(record.payload.len() as u64),
+            bytes_transferred: Some(u64::try_from(record.payload.len()).unwrap_or(u64::MAX)),
             duration_ms: None,
             peer_id: None,
             denial_reason,
@@ -325,8 +325,11 @@ impl DataplaneEvents {
             .to_string()
     }
 
-    fn build_envelope<P: EventPayload>(ctx: &EventContext, payload: &P) -> Option<EventEnvelope> {
-        match payload.into_envelope(ctx, EventSource::for_crate(P::CRATE_NAME)) {
+    fn build_envelope<P: EventPayloadTrait>(
+        ctx: &EventContext,
+        payload: &P,
+    ) -> Option<EventEnvelope> {
+        match payload.to_envelope(ctx, EventSource::for_crate(P::CRATE_NAME)) {
             Ok(env) => Some(env),
             Err(err) => {
                 warn!(topic = %payload.topic(), error = %err, "dataplane event build failed");
@@ -343,7 +346,7 @@ impl DataplaneEvents {
         }
     }
 
-    async fn emit_typed<P: EventPayload>(
+    async fn emit_typed<P: EventPayloadTrait>(
         sink: &dyn EventSinkTrait,
         ctx: &EventContext,
         payload: &P,

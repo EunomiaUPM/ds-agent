@@ -21,7 +21,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use dataplane::cache::{EntityCacheTrait, L1DataplaneTransferCache, NoopCache};
+use dataplane::cache::L1DataplaneTransferCache;
 use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
@@ -30,6 +30,7 @@ use dataplane::proxy::{DeliveryTracker, MockDeliveryTrackerBackendTrait, Reserve
 use dataplane::relay::{KafkaLeaseManager, LeaseRenewOutcome, MockLeaseBackendTrait};
 use serde_json::json;
 use urn::Urn;
+use ymir_cache::entity::{EntityCacheTrait, NoopCache};
 
 /// `FINITE` slot state machine: reserve once, release while in-flight, never reopen once completed.
 #[tokio::test]
@@ -123,8 +124,8 @@ async fn l1_transfer_cache_over_noop_runs_without_redis() {
         inner: dataplane_transfers::Model {
             id: id.to_string(),
             user_id: "tenant-1".into(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             transfer_process_id: "urn:transfer-process:noop-tp-1".into(),
             role: TransferRole::Provider,
             interaction_mode: InteractionMode::Pull,

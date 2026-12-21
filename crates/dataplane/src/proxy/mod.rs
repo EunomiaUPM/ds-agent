@@ -27,7 +27,6 @@ pub use gate::{
     Admission, DataAccessGate, MockTransferPolicyPortTrait, ResolvedTransferPolicies,
     TransferPolicyPortTrait, UseReservation,
 };
-pub use http::dns::{DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver, SystemDnsLookup};
 pub use http::http::HttpDataProxy;
 pub use tracker::{
     DeliveryTracker, DeliveryTrackerBackendTrait, MockDeliveryTrackerBackendTrait, ReserveOutcome,

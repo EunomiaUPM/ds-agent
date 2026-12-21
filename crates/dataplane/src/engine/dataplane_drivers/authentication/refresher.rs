@@ -23,10 +23,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use connector::{ConnectorInstanceFacadeTrait, KeystoreLookup};
-use keystore::SecretStore;
 use urn::Urn;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
+use ymir_keystore::SecretStoreTrait;
 
 use crate::engine::dataplane_drivers::authentication::oauth::OauthAuthenticator;
 use crate::engine::dataplane_manager::dataplane_runtime::{
@@ -44,7 +44,7 @@ pub struct OAuthTokenRefresher {
     transfer_svc: Arc<dyn DataplaneTransferServiceTrait>,
     connector_svc: Arc<dyn ConnectorInstanceFacadeTrait>,
     keystore: Option<Arc<dyn KeystoreLookup>>,
-    secret_store: Option<Arc<dyn SecretStore>>,
+    secret_store: Option<Arc<dyn SecretStoreTrait>>,
     allow_private_egress: bool,
     accept_invalid_certs: bool,
     inflight: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
@@ -71,7 +71,7 @@ impl OAuthTokenRefresher {
         self
     }
 
-    pub fn with_secret_store(mut self, store: Arc<dyn SecretStore>) -> Self {
+    pub fn with_secret_store(mut self, store: Arc<dyn SecretStoreTrait>) -> Self {
         self.secret_store = Some(store);
         self
     }

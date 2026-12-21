@@ -41,7 +41,7 @@ use dataplane::services::dataplane_transfers::{
     DataplaneTransferService, DataplaneTransferServiceTrait,
 };
 use urn::Urn;
-use ymir_boot::cache::{EntityCacheTrait, LookupCacheTrait};
+use ymir_cache::entity::{EntityCacheTrait, LookupCacheTrait};
 use ymir_core::errors::{Errors, Outcome};
 
 fn test_urn(n: u32) -> Urn {
@@ -52,8 +52,8 @@ fn started_transfer(tenant: &str) -> TransferModel {
     TransferModel {
         id: test_urn(1).to_string(),
         user_id: tenant.to_string(),
-        user_role: ymir_core::types::oauth::RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Private,
+        user_role: ymir_core::types::access::RolePath::root(),
+        visibility: ymir_core::types::access::Visibility::Private,
         transfer_process_id: test_urn(2).to_string(),
         role: TransferRole::Provider,
         interaction_mode: InteractionMode::Pull,
@@ -125,6 +125,10 @@ impl EntityCacheTrait<DataplaneTransferDto> for BrokenCache {
     }
 
     async fn set_main(&self, _key: &str, _id: &Urn, _model: &DataplaneTransferDto) -> Outcome<()> {
+        Err(broken())
+    }
+
+    async fn delete_main(&self, _key: &str) -> Outcome<()> {
         Err(broken())
     }
 

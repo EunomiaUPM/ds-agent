@@ -23,7 +23,7 @@ use super::*;
 #[tokio::test]
 async fn set_subscribing_provider_push() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mut mock_connector = MockConnectorMock::new();
+    let mut mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:25").unwrap();
     let connector_urn = Urn::from_str("urn:connector-instance:25").unwrap();
@@ -103,7 +103,7 @@ async fn set_subscribing_provider_push() {
 #[tokio::test]
 async fn set_unsubscribing_provider_push() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mut mock_connector = MockConnectorMock::new();
+    let mut mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:26").unwrap();
     let connector_urn = Urn::from_str("urn:connector-instance:26").unwrap();
@@ -183,7 +183,7 @@ async fn set_unsubscribing_provider_push() {
 #[tokio::test]
 async fn set_terminating_provider_push_unsubscribes_before_terminated() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mut mock_connector = MockConnectorMock::new();
+    let mut mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:27").unwrap();
     let connector_urn = Urn::from_str("urn:connector-instance:27").unwrap();
@@ -253,7 +253,7 @@ async fn set_terminating_provider_push_unsubscribes_before_terminated() {
 #[tokio::test]
 async fn set_started_stopped_and_configuring_rejected_provider_push() {
     let mut mock_entity = MockDataplaneTransferServiceTrait::new();
-    let mut mock_connector = MockConnectorMock::new();
+    let mut mock_connector = MockConnectorInstanceFacadeTrait::new();
 
     let tp_id = Urn::from_str("urn:transfer-process:28").unwrap();
     let connector_urn = Urn::from_str("urn:connector-instance:28").unwrap();

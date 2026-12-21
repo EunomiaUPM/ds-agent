@@ -26,7 +26,7 @@ use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::dataplane_transfer_log::{
     DataplaneTransferLogsRepo, MockDataplaneTransferLogsRepo,
 };
-use dataplane::data::sea_orm::orm::dataplane_transfer_logs::Model as LogModel;
+use dataplane::data::sea_orm::orm::dataplane_transfer_logs;
 use dataplane::data::sea_orm::orm::dataplane_transfers::TransferState;
 use dataplane::services::dataplane_transfer_logs::{
     DataplaneTransferLogServiceTrait, DataplaneTransferLogsService,
@@ -38,12 +38,12 @@ fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!("urn:uuid:{n:08x}-0000-0000-0000-000000000000")).expect("valid URN")
 }
 
-fn make_log_model(n: u32, tenant: &str) -> LogModel {
-    LogModel {
+fn make_log_model(n: u32, tenant: &str) -> dataplane_transfer_logs::Model {
+    dataplane_transfer_logs::Model {
         id: test_urn(n).to_string(),
         user_id: tenant.to_string(),
-        user_role: ymir_core::types::oauth::RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Private,
+        user_role: ymir_core::types::access::RolePath::root(),
+        visibility: ymir_core::types::access::Visibility::Private,
         dataplane_process_id: test_urn(1).to_string(),
         previous_state: None,
         new_state: TransferState::Init,

@@ -15,8 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Re-exports the shared anti-SSRF DNS resolver from `common::ssrf`.
+//! The `proxy` section, editable at runtime, and what the dataplane runs with.
 
-pub use ymir_http::ssrf::{
-    DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver, SystemDnsLookup, DNS_CACHE_TTL,
-};
+mod proxy;
+mod settings;
+
+pub use proxy::ProxyConfig;
+pub use settings::DataplaneSettings;

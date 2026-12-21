@@ -26,7 +26,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
 
-use common::test_utils::config_fixtures::transfer_config_fixture;
+use crate::support::settings::transfer_config_fixture;
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     ProtocolSpec, PullLifecycle, TemplateVecString,
@@ -40,7 +40,7 @@ use dataplane::entities::dataplane_transfers::{
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::DataplaneAddress;
 
-use connector::MockConnectorInstanceFacadeTrait as MockConnectorMock;
+use connector::MockConnectorInstanceFacadeTrait;
 
 const DP_URN: &str = "urn:dataplane-transfer:1";
 const TP_URN: &str = "urn:transfer-process:1";
@@ -88,8 +88,8 @@ fn dto(state: TransferState) -> DataplaneTransferDto {
     DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             id: DP_URN.to_string(),
             transfer_process_id: TP_URN.to_string(),
             role: TransferRole::Provider,
@@ -112,7 +112,7 @@ fn handler(
 ) -> DataplaneHandlerProviderPull {
     DataplaneHandlerProviderPull::new(
         entity,
-        Arc::new(MockConnectorMock::new()),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         None,
         Arc::new(DataplaneDriverFactory::new()),
@@ -124,7 +124,7 @@ async fn init_context(
 ) -> DataplaneContext {
     DataplaneContext::from_init(
         entity,
-        Arc::new(MockConnectorMock::new()),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         DataplaneInitCommandTypes::AsProvider {
             owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),

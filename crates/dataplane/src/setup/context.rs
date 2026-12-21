@@ -20,19 +20,15 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::config::services::traits::TransferConfigTrait;
-use common::config::services::TransferConfig;
-use common::config::types::cache::CacheType;
-use common::config::types::traits::CacheConfigTrait;
 use connector::{ConnectorInstanceFacadeTrait, KeystoreLookup};
-use keystore::KeystoreModule;
-use ymir_boot::cache::{EntityCacheTrait, NoopCache};
-use ymir_core::errors::{Errors, Outcome};
-use ymir_module_loader::root_context::RootContext;
+use ymir_cache::entity::CacheConfig;
+use ymir_core::errors::Outcome;
+use ymir_keystore::KeystoreStores;
+use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use crate::cache::cache_redis::dataplane_transfer_cache::DataplaneTransferCacheForRedis;
 use crate::cache::L1DataplaneTransferCache;
+use crate::config::DataplaneSettings;
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::SeaOrmDataFactory;
 use crate::engine::dataplane_drivers::authentication::OAuthTokenRefresher;
@@ -71,6 +67,10 @@ pub struct AppContext {
 }
 
 impl AppContext {
+    /// Key namespace and entity name of the cached processes.
+    const CACHE_NAMESPACE: &str = "ds_agent_dataplane";
+    const CACHE_ENTITY: &str = "transfers";
+
     pub fn take_audit_worker(&self) -> Option<ProxyAuditWorker> {
         self.audit_worker
             .lock()
@@ -78,8 +78,11 @@ impl AppContext {
             .and_then(|mut guard| guard.take())
     }
 
+    /// `cache` holds the processes behind the L1 (`backend: none` for none); its Redis credentials
+    /// come from the vault.
     pub async fn build(
-        config: &TransferConfig,
+        config: &DataplaneSettings,
+        cache: &CacheConfig,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: &DataplanePorts,
@@ -88,20 +91,23 @@ impl AppContext {
             Arc::new(SeaOrmDataFactory::create_repo(root.db.clone()));
         let tracker = Arc::new(DeliveryTracker::with_postgres(root.db.clone()));
         let kafka_lease = Arc::new(KafkaLeaseManager::with_postgres(root.db.clone()));
-        let default_ttl = Duration::from_secs(config.policy_cache_ttl_secs());
+        let proxy = config.proxy();
+        let default_ttl = Duration::from_secs(proxy.policy_cache_ttl_secs);
         let gate = ports.access.clone().map(|(policies, pdp, credentials)| {
             Arc::new(DataAccessGate::new(policies, pdp, credentials).with_default_ttl(default_ttl))
         });
-        let cache: Arc<dyn EntityCacheTrait<DataplaneTransferDto>> =
-            match config.cache_config().cache_type {
-                CacheType::Redis => {
-                    let redis_conn = Self::redis_connection(config).await?;
-                    Arc::new(L1DataplaneTransferCache::new(
-                        DataplaneTransferCacheForRedis::new(redis_conn),
-                    ))
-                }
-                _ => Arc::new(L1DataplaneTransferCache::new(NoopCache::new())),
-            };
+        let secrets = root.cache_secrets().await;
+        let l2 = cache
+            .build::<DataplaneTransferDto>(
+                Self::CACHE_NAMESPACE,
+                Self::CACHE_ENTITY,
+                secrets.as_ref(),
+            )
+            .await?;
+        let cache = Arc::new(L1DataplaneTransferCache::shared(
+            l2,
+            L1DataplaneTransferCache::DEFAULT_TTL,
+        ));
         let (audit_tx, audit_worker) =
             ProxyAuditWorker::open(repo.clone(), ProxyAuditWorker::DEFAULT_CAPACITY);
         let audit_worker = audit_worker.with_events(events.clone());
@@ -110,10 +116,12 @@ impl AppContext {
         );
 
         // Reuse shared keystore stores when composed inside the monolith.
-        let (parameter_store, secret_store) = ports
+        let stores = ports
             .keystore_stores
             .clone()
-            .unwrap_or_else(|| KeystoreModule::build_stores(root, events.clone()));
+            .unwrap_or_else(|| KeystoreStores::build(root, events.clone()));
+        let parameter_store = stores.parameters;
+        let secret_store = stores.secrets;
         let keystore_lookup = Arc::new(KeystoreClientImpl::new(
             parameter_store,
             secret_store.clone(),
@@ -123,8 +131,8 @@ impl AppContext {
             OAuthTokenRefresher::new(transfer_svc.clone(), ports.connector.clone())
                 .with_keystore(keystore_dyn.clone())
                 .with_secret_store(secret_store.clone())
-                .with_accept_invalid_certs(config.proxy_accept_invalid_certs())
-                .with_allow_private_egress(config.proxy_allow_private_egress()),
+                .with_accept_invalid_certs(proxy.accept_invalid_certs)
+                .with_allow_private_egress(proxy.allow_private_egress),
         );
         let kafka_factory =
             Arc::new(RdkafkaConsumerFactory::new().with_oauth_refresher(oauth_refresher.clone()));
@@ -137,8 +145,8 @@ impl AppContext {
                 .with_gate(gate.clone())
                 .with_signals(ports.signals.clone())
                 .with_events(events.clone())
-                .with_accept_invalid_certs(config.proxy_accept_invalid_certs())
-                .with_allow_private_egress(config.proxy_allow_private_egress()),
+                .with_accept_invalid_certs(proxy.accept_invalid_certs)
+                .with_allow_private_egress(proxy.allow_private_egress),
         );
 
         let manager = DataplaneManager::new(
@@ -173,20 +181,5 @@ impl AppContext {
             gate,
             audit_worker: Arc::new(Mutex::new(Some(audit_worker))),
         })
-    }
-
-    /// Opens the Redis connection behind the transfer cache.
-    async fn redis_connection(
-        config: &TransferConfig,
-    ) -> Outcome<redis::aio::MultiplexedConnection> {
-        let client = redis::Client::open(config.get_full_cache_url()?).map_err(|e| {
-            Errors::crazy("dataplane setup: failed to open redis client").with_source(e)
-        })?;
-        client
-            .get_multiplexed_async_connection()
-            .await
-            .map_err(|e| {
-                Errors::crazy("dataplane setup: failed to get redis connection").with_source(e)
-            })
     }
 }

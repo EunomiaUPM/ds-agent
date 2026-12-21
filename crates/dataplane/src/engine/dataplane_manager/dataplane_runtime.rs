@@ -22,10 +22,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use connector::{template_runtime_secret_regex, ApiKeyLocation, KeystoreLookup, TransferLifetime};
-use keystore::{Key, KeyPrefix, SecretStore, SecretValue};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ymir_core::errors::Outcome;
+use ymir_keystore::{Key, KeyPrefix, SecretStoreTrait, SecretValue};
 
 /// Runtime delivery, retry, and PEP cache policy persisted inside `dataplane_transfers.flow_control`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,17 +101,17 @@ pub enum ResolvedAuthCredentials {
 
 /// Transparently vaults and resolves sensitive credentials in a [`DataplaneRuntime`] under `/runtime/{id}/...`.
 pub struct RuntimeSecretVault<'a> {
-    store: &'a dyn SecretStore,
+    store: &'a dyn SecretStoreTrait,
     /// Owner of the dataplane process; runtime secrets live in its keystore.
     user_id: &'a str,
 }
 
 impl<'a> RuntimeSecretVault<'a> {
-    pub fn new(store: &'a dyn SecretStore, user_id: &'a str) -> Self {
+    pub fn new(store: &'a dyn SecretStoreTrait, user_id: &'a str) -> Self {
         Self { store, user_id }
     }
 
-    fn owner_scope(&self) -> ymir_core::types::oauth::UserInfo {
+    fn owner_scope(&self) -> ymir_core::types::access::UserInfo {
         ymir_oauth::acting_as(self.user_id)
     }
 
@@ -284,7 +284,7 @@ impl<'a> RuntimeSecretVault<'a> {
         let entries = self.store.list_by_prefix(&user, &key_prefix).await?;
         let deletes: Vec<_> = entries
             .iter()
-            .map(|entry| self.store.delete(&user, &entry.metadata.key))
+            .map(|entry| self.store.delete(&user, &entry.key))
             .collect();
         for result in futures_util::future::join_all(deletes).await {
             if let Err(e) = result {

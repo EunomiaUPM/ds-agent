@@ -20,3 +20,4 @@
 
 pub mod fixtures;
 pub mod gates;
+pub mod settings;

@@ -18,7 +18,7 @@
 //! PostgreSQL [`LeaseBackendTrait`] adapter over `dataplane_kafka_leases`, using `NOW()` on the DB
 //! server so replica clock skew cannot cause split-brain ownership.
 
-use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement, Value as SeaValue};
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 
 use crate::relay::lease::{LeaseBackendTrait, LeaseRenewOutcome};
 
@@ -59,8 +59,8 @@ impl SeaOrmLeaseBackend {
     }
 
     /// Clamps `ttl_ms` into a signed SQL `BIGINT` multiplier for `INTERVAL '1 millisecond'`.
-    fn ttl_value(ttl_ms: u64) -> SeaValue {
-        SeaValue::from(i64::try_from(ttl_ms).unwrap_or(i64::MAX))
+    fn ttl_value(ttl_ms: u64) -> sea_orm::Value {
+        sea_orm::Value::from(i64::try_from(ttl_ms).unwrap_or(i64::MAX))
     }
 }
 
@@ -71,8 +71,8 @@ impl LeaseBackendTrait for SeaOrmLeaseBackend {
             DatabaseBackend::Postgres,
             Self::ACQUIRE_SQL,
             [
-                SeaValue::from(dataplane_id.to_string()),
-                SeaValue::from(owner_token.to_string()),
+                sea_orm::Value::from(dataplane_id.to_string()),
+                sea_orm::Value::from(owner_token.to_string()),
                 Self::ttl_value(ttl_ms),
             ],
         );
@@ -94,8 +94,8 @@ impl LeaseBackendTrait for SeaOrmLeaseBackend {
             DatabaseBackend::Postgres,
             Self::RENEW_SQL,
             [
-                SeaValue::from(dataplane_id.to_string()),
-                SeaValue::from(owner_token.to_string()),
+                sea_orm::Value::from(dataplane_id.to_string()),
+                sea_orm::Value::from(owner_token.to_string()),
                 Self::ttl_value(ttl_ms),
             ],
         );
@@ -118,8 +118,8 @@ impl LeaseBackendTrait for SeaOrmLeaseBackend {
             DatabaseBackend::Postgres,
             Self::RELEASE_SQL,
             [
-                SeaValue::from(dataplane_id.to_string()),
-                SeaValue::from(owner_token.to_string()),
+                sea_orm::Value::from(dataplane_id.to_string()),
+                sea_orm::Value::from(owner_token.to_string()),
             ],
         );
         if let Err(e) = self.db.execute(stmt).await {

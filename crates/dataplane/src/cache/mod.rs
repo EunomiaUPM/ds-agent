@@ -15,10 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Redis cache of processes.
+//! Cache of processes: an L1 in this process over the configured entity cache.
 
-pub mod cache_redis;
 pub mod l1;
 
 pub use l1::L1DataplaneTransferCache;
-pub use ymir_boot::cache::{EntityCacheTrait, NoopCache};

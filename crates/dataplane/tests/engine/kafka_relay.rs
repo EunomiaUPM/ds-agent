@@ -24,12 +24,12 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::support::settings::transfer_config_fixture;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use axum::Router;
-use common::test_utils::config_fixtures::transfer_config_fixture;
 use common::test_utils::scopes::TestUsers;
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, InteractionConfig,
@@ -60,7 +60,8 @@ use dataplane::relay::{
     RdkafkaConsumerFactory, DEFAULT_KAFKA_LEASE_TTL_MS,
 };
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
-use dataplane::{DataplaneAddress, DataplaneSignal, DataplaneSignalSender};
+use dataplane::{DataplaneAddress, DataplaneSignalSender};
+use dataplane_api::entities::DataplaneSignal;
 use policy_api::odrl::OdrlConstraint;
 use tokio::net::TcpListener;
 use tokio::sync::Notify;
@@ -247,8 +248,8 @@ fn dataplane_model_fixture(sink_url: &str, policy: DeliveryPolicy) -> dataplane_
     };
     dataplane_transfers::Model {
         user_id: "tenant-1".to_string(),
-        user_role: ymir_core::types::oauth::RolePath::root(),
-        visibility: ymir_core::types::participants::Visibility::Private,
+        user_role: ymir_core::types::access::RolePath::root(),
+        visibility: ymir_core::types::access::Visibility::Private,
         id: DP_URN.to_string(),
         transfer_process_id: TP_URN.to_string(),
         role: TransferRole::Provider,
@@ -351,8 +352,8 @@ async fn driver_factory_resolves_kafka_provider_push_and_rejects_kafka_pull() {
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: "tenant-1".to_string(),
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 id: DP_URN.to_string(),
                 transfer_process_id: TP_URN.to_string(),
                 role: TransferRole::Provider,
@@ -1374,9 +1375,7 @@ async fn kafka_recovery_worker_paginates_across_multiple_cursor_pages() {
                 None => 0,
                 Some(cur) => {
                     let decoded = ymir_data::paginated_spec::Cursor::decode(cur).unwrap();
-                    let last_id = decoded
-                        .id
-                        .expect("composite cursor must carry tie-break id");
+                    let last_id = decoded.id;
                     models_for_repo
                         .iter()
                         .position(|m| m.id == last_id)
@@ -1384,7 +1383,7 @@ async fn kafka_recovery_worker_paginates_across_multiple_cursor_pages() {
                         .unwrap_or(models_for_repo.len())
                 }
             };
-            let end = (start + page.limit as usize).min(models_for_repo.len());
+            let end = (start + usize::try_from(page.limit).unwrap()).min(models_for_repo.len());
             Ok(models_for_repo[start..end].to_vec())
         });
 
@@ -1433,7 +1432,7 @@ async fn kafka_relay_routes_redacted_events_through_audit_worker_and_commits_fin
     use dataplane::data::repo::transfer_event::MockTransferEventRepo;
     use dataplane::data::sea_orm::orm::transfer_event::NewTransferEvent;
     use tokio_util::sync::CancellationToken;
-    use ymir_module_loader::workers::BackgroundWorker;
+    use ymir_module_loader::BackgroundWorker;
 
     let (base_sink_url, _sink) = spawn_http_sink(StatusCode::OK).await;
     let secret_sink_url =

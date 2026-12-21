@@ -27,14 +27,16 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use connector::TransferLifetime;
+use dataplane_api::entities::DataplaneSignal;
+use events::EventSinkTrait;
 use hyper::Method;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info, warn};
 use urn::Urn;
+use ymir_client::{DnsSafetyError, SsrfSafeClient};
 use ymir_core::errors::Errors;
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::ssrf::{DnsSafetyError, SsrfSafeClient};
+use ymir_core::types::access::UserInfo;
 use ymir_oauth::Owner;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
@@ -52,8 +54,7 @@ use crate::relay::consumer::{KafkaConsumerConfig, KafkaConsumerSession, KafkaRec
 use crate::relay::lease::{KafkaLeaseManager, LeaseRenewOutcome};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::setup::DataplaneEvents;
-use crate::signals::{DataplaneSignal, DataplaneSignalSender};
-use events::EventSinkTrait;
+use crate::signals::DataplaneSignalSender;
 
 /// Default exponential backoff schedule (ms) applied between transient sink failures.
 pub const DEFAULT_KAFKA_RELAY_BACKOFF_MS: &[u64] = &[250, 500, 1000, 2000, 4000];

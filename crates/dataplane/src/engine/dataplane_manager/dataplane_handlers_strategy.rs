@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::config::DataplaneSettings;
 use crate::engine::dataplane_manager::dataplane_commands::DataplaneCommandStateMachine;
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactoryTrait;
@@ -25,16 +26,15 @@ use crate::engine::dataplane_manager::dataplane_handlers_provider_push::Dataplan
 use crate::entities::dataplane_transfers::{InteractionMode, TransferRole};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::signals::DataplaneSignalSender;
-use common::config::services::TransferConfig;
 use connector::ConnectorInstanceFacadeTrait;
-use keystore::SecretStore;
 use std::sync::Arc;
+use ymir_keystore::SecretStoreTrait;
 
 pub struct DataplaneStrategyFactory {
     dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
     connector_service: Arc<dyn ConnectorInstanceFacadeTrait>,
-    config: Arc<TransferConfig>,
-    secret_store: Option<Arc<dyn SecretStore>>,
+    config: Arc<DataplaneSettings>,
+    secret_store: Option<Arc<dyn SecretStoreTrait>>,
     driver_factory: Arc<dyn DataplaneDriverFactoryTrait>,
     signals: DataplaneSignalSender,
 }
@@ -42,8 +42,8 @@ impl DataplaneStrategyFactory {
     pub fn new(
         dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
         connector_service: Arc<dyn ConnectorInstanceFacadeTrait>,
-        config: Arc<TransferConfig>,
-        secret_store: Option<Arc<dyn SecretStore>>,
+        config: Arc<DataplaneSettings>,
+        secret_store: Option<Arc<dyn SecretStoreTrait>>,
         driver_factory: Arc<dyn DataplaneDriverFactoryTrait>,
     ) -> Self {
         Self {

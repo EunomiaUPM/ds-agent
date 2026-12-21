@@ -19,11 +19,11 @@
 
 use std::collections::HashMap;
 use std::str::FromStr;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use urn::Urn;
-use ymir_boot::cache::{EntityCacheTrait, LookupCacheTrait};
+use ymir_cache::entity::{EntityCacheTrait, LookupCacheTrait};
 use ymir_core::errors::Outcome;
 
 use crate::entities::dataplane_transfers::DataplaneTransferDto;
@@ -34,22 +34,31 @@ struct L1State {
     main_index: HashMap<String, (Instant, Urn)>,
 }
 
-/// Wraps a Redis-backed transfer cache with an L1 map invalidated synchronously on local writes.
-pub struct L1DataplaneTransferCache<C> {
-    inner: C,
+/// Wraps the transfer cache (Redis, memory or none) with an L1 map invalidated synchronously on
+/// local writes.
+pub struct L1DataplaneTransferCache {
+    inner: Arc<dyn EntityCacheTrait<DataplaneTransferDto>>,
     state: RwLock<L1State>,
     ttl: Duration,
 }
 
-impl<C> L1DataplaneTransferCache<C> {
+impl L1DataplaneTransferCache {
     /// Bounds cross-replica staleness while giving the local proxy lock-free-fast hits.
     pub const DEFAULT_TTL: Duration = Duration::from_millis(750);
 
-    pub fn new(inner: C) -> Self {
+    pub fn new(inner: impl EntityCacheTrait<DataplaneTransferDto> + 'static) -> Self {
         Self::with_ttl(inner, Self::DEFAULT_TTL)
     }
 
-    pub fn with_ttl(inner: C, ttl: Duration) -> Self {
+    pub fn with_ttl(
+        inner: impl EntityCacheTrait<DataplaneTransferDto> + 'static,
+        ttl: Duration,
+    ) -> Self {
+        Self::shared(Arc::new(inner), ttl)
+    }
+
+    /// Over a cache already shared, as `CacheConfig::build` gives it.
+    pub fn shared(inner: Arc<dyn EntityCacheTrait<DataplaneTransferDto>>, ttl: Duration) -> Self {
         Self {
             inner,
             state: RwLock::new(L1State::default()),
@@ -103,10 +112,7 @@ impl<C> L1DataplaneTransferCache<C> {
 }
 
 #[async_trait::async_trait]
-impl<C> LookupCacheTrait<DataplaneTransferDto> for L1DataplaneTransferCache<C>
-where
-    C: EntityCacheTrait<DataplaneTransferDto>,
-{
+impl LookupCacheTrait<DataplaneTransferDto> for L1DataplaneTransferCache {
     async fn get_by_relation(
         &self,
         parent_name: &str,
@@ -145,10 +151,7 @@ where
 }
 
 #[async_trait::async_trait]
-impl<C> EntityCacheTrait<DataplaneTransferDto> for L1DataplaneTransferCache<C>
-where
-    C: EntityCacheTrait<DataplaneTransferDto>,
-{
+impl EntityCacheTrait<DataplaneTransferDto> for L1DataplaneTransferCache {
     async fn get_single(&self, id: &Urn) -> Outcome<Option<DataplaneTransferDto>> {
         if let Some(cached) = self.read_entry(id) {
             return Ok(Some(cached));

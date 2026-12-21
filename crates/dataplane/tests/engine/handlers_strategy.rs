@@ -27,7 +27,7 @@ use dataplane::engine::dataplane_manager::dataplane_driver_factory::{
 use dataplane::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use std::sync::Arc;
 
-use common::test_utils::config_fixtures::transfer_config_fixture;
+use crate::support::settings::transfer_config_fixture;
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     ProtocolSpec, PushLifecycle, TemplateVecString,
@@ -41,7 +41,7 @@ use dataplane::DataplaneAddress;
 use std::str::FromStr;
 use urn::Urn;
 
-use connector::MockConnectorInstanceFacadeTrait as MockConnectorMock;
+use connector::MockConnectorInstanceFacadeTrait;
 
 // Entity mock that handles the create call made by DataplaneContext::from_init,
 // reflecting back the role and mode from the NewDataplaneTransferDto it receives.
@@ -51,8 +51,8 @@ fn entity_for_init() -> Arc<dyn DataplaneTransferServiceTrait> {
         Ok(DataplaneTransferDto {
             inner: dataplane_transfers::Model {
                 user_id: dto.owner.clone().unwrap().user_id,
-                user_role: ymir_core::types::oauth::RolePath::root(),
-                visibility: ymir_core::types::participants::Visibility::Private,
+                user_role: ymir_core::types::access::RolePath::root(),
+                visibility: ymir_core::types::access::Visibility::Private,
                 id: "urn:dataplane-transfer:test".to_string(),
                 transfer_process_id: dto.transfer_process_id.clone(),
                 role: dto.role.clone(),
@@ -75,7 +75,7 @@ fn entity_for_init() -> Arc<dyn DataplaneTransferServiceTrait> {
 pub(crate) async fn dummy_context(init: DataplaneInitCommandTypes) -> DataplaneContext {
     DataplaneContext::from_init(
         entity_for_init(),
-        Arc::new(MockConnectorMock::new()),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         init,
     )
@@ -116,7 +116,7 @@ pub(crate) fn connector_fixture() -> ConnectorInstanceDto {
 fn get_strategy(context: DataplaneContext) -> Box<dyn DataplaneCommandStateMachine> {
     DataplaneStrategyFactory::new(
         entity_for_init(),
-        Arc::new(MockConnectorMock::new()),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         None,
         Arc::new(DataplaneDriverFactory::new()),
@@ -206,7 +206,7 @@ async fn handlers_share_the_injected_driver_factory() {
     let factory: Arc<dyn DataplaneDriverFactoryTrait> = Arc::new(DataplaneDriverFactory::new());
     let handler = DataplaneStrategyFactory::new(
         entity_for_init(),
-        Arc::new(MockConnectorMock::new()),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         None,
         factory.clone(),

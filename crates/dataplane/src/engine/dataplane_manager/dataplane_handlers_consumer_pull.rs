@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::config::DataplaneSettings;
 use crate::engine::dataplane_manager::dataplane_commands::{
     DataplaneCommand, DataplaneCommandStateMachine,
 };
@@ -23,17 +24,16 @@ use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverF
 use crate::entities::dataplane_transfers::TransferState;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::signals::DataplaneSignalSender;
-use common::config::services::TransferConfig;
 use connector::ConnectorInstanceFacadeTrait;
-use keystore::SecretStore;
 use std::sync::Arc;
 use ymir_core::errors::Outcome;
+use ymir_keystore::SecretStoreTrait;
 
 pub struct DataplaneHandlerConsumerPull {
     dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
     connector_service: Arc<dyn ConnectorInstanceFacadeTrait>,
-    config: Arc<TransferConfig>,
-    secret_store: Option<Arc<dyn SecretStore>>,
+    config: Arc<DataplaneSettings>,
+    secret_store: Option<Arc<dyn SecretStoreTrait>>,
     driver_factory: Arc<dyn DataplaneDriverFactoryTrait>,
     signals: DataplaneSignalSender,
 }
@@ -42,8 +42,8 @@ impl DataplaneHandlerConsumerPull {
     pub fn new(
         dataplane_service: Arc<dyn DataplaneTransferServiceTrait>,
         connector_service: Arc<dyn ConnectorInstanceFacadeTrait>,
-        config: Arc<TransferConfig>,
-        secret_store: Option<Arc<dyn SecretStore>>,
+        config: Arc<DataplaneSettings>,
+        secret_store: Option<Arc<dyn SecretStoreTrait>>,
         driver_factory: Arc<dyn DataplaneDriverFactoryTrait>,
     ) -> Self {
         Self {
@@ -80,10 +80,10 @@ impl DataplaneCommandStateMachine for DataplaneHandlerConsumerPull {
     fn connector_service(&self) -> Arc<dyn ConnectorInstanceFacadeTrait> {
         self.connector_service.clone()
     }
-    fn transfer_config(&self) -> Arc<TransferConfig> {
+    fn settings(&self) -> Arc<DataplaneSettings> {
         self.config.clone()
     }
-    fn secret_store(&self) -> Option<Arc<dyn SecretStore>> {
+    fn secret_store(&self) -> Option<Arc<dyn SecretStoreTrait>> {
         self.secret_store.clone()
     }
     fn driver_factory(&self) -> Arc<dyn DataplaneDriverFactoryTrait> {

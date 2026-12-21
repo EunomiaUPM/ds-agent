@@ -23,9 +23,9 @@ pub use service::TransferEventsService;
 
 use urn::Urn;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Paginated, Sort};
+use ymir_core::types::access::UserInfo;
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_data::BatchRequests;
 
 use crate::entities::filters::TransferEventFilter;
 use crate::entities::transfer_events::{NewTransferEventDto, TransferEventDto};

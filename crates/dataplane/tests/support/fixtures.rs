@@ -17,7 +17,7 @@
 
 //! Dataplane contexts wired with each auth config, and the mocks the handlers need.
 
-use common::test_utils::config_fixtures::transfer_config_fixture;
+use super::settings::transfer_config_fixture;
 use connector::{
     ApiKeyLocation, AuthenticationConfig, BasicAuthConfig, ConnectorInstanceDto, ConnectorMetadata,
     HttpSpec, InteractionConfig, OAuthGrantType, ProtocolSpec, PullLifecycle, SecretSource,
@@ -38,7 +38,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
 
-use connector::MockConnectorInstanceFacadeTrait as MockConnectorInstance;
+use connector::MockConnectorInstanceFacadeTrait;
 
 fn tp_urn() -> Urn {
     Urn::from_str("urn:transfer-process:test-1").unwrap()
@@ -85,8 +85,8 @@ fn provider_dto(state: TransferState) -> DataplaneTransferDto {
     DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             id: "urn:dataplane-transfer:test-1".to_string(),
             transfer_process_id: tp_urn().to_string(),
             role: TransferRole::Provider,
@@ -127,7 +127,7 @@ async fn provider_context(auth: AuthenticationConfig) -> DataplaneContext {
     let connector = dummy_connector(auth);
     DataplaneContext::from_init(
         Arc::new(mock),
-        Arc::new(MockConnectorInstance::new()),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         DataplaneInitCommandTypes::AsProvider {
             owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
@@ -221,7 +221,7 @@ pub async fn consumer_context() -> DataplaneContext {
         .returning(|_, _| Ok(consumer_dto(TransferState::Init)));
     DataplaneContext::from_init(
         Arc::new(mock),
-        Arc::new(MockConnectorInstance::new()),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         DataplaneInitCommandTypes::AsConsumer {
             owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),

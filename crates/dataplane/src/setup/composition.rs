@@ -18,19 +18,18 @@
 //! Dataplane as a composable module, registered by the transfer agent: control API under
 //! `{api}/transfer-agent/dataplane` and the data proxy.
 
-use common::access::Access;
 use std::sync::Arc;
 
 use axum::Router;
-use common::config::services::traits::TransferConfigTrait;
-use common::config::services::TransferConfig;
+use common::access::Access;
 use sea_orm_migration::MigrationTrait;
-use ymir_config::traits::CommonConfigTrait;
-use ymir_config::traits::{ApiConfigTrait, HostsConfigTrait};
-use ymir_config::types::HostType;
+use ymir_cache::entity::CacheConfig;
+use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
 use ymir_core::errors::Outcome;
-use ymir_module_loader::root_context::RootContext;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_core::types::Live;
+use ymir_module_loader::{AgentModuleTrait, RootContext};
+
+use crate::config::{DataplaneSettings, ProxyConfig};
 
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use crate::engine::dataplane_manager::dataplane_proxy::HTTP_LISTENER_PATH;
@@ -41,7 +40,7 @@ use crate::proxy::HttpDataProxy;
 use crate::relay::KafkaRecoveryWorker;
 use crate::setup::context::AppContext;
 use crate::setup::ports::DataplanePorts;
-use common::routes::dataplane as routes;
+use common::routes::dataplane;
 
 /// Dataplane as a module: control API under its prefix and the data proxy.
 #[derive(Clone)]
@@ -55,22 +54,24 @@ pub struct DataplaneModule {
 }
 
 impl DataplaneModule {
-    /// Builds the services and the manager on the transfer agent's config.
+    /// Builds the services and the manager on the transfer agent's address, the `proxy` section
+    /// (editable at runtime) and the `cache` of processes.
     pub async fn compose(
-        config: &TransferConfig,
+        address: &ApiAddress,
+        proxy: Live<ProxyConfig>,
+        cache: &CacheConfig,
         root: &RootContext,
         events: Arc<dyn events::EventSinkTrait>,
         ports: &DataplanePorts,
     ) -> Outcome<Self> {
+        let settings = DataplaneSettings::new(address.clone(), proxy);
+        let in_use = settings.proxy();
         Ok(Self {
-            prefix: format!(
-                "{}/transfer-agent/dataplane",
-                config.common().get_api_version()
-            ),
-            public_base_url: config.common().get_host(HostType::Http),
-            proxy_accept_invalid_certs: config.proxy_accept_invalid_certs(),
-            proxy_allow_private_egress: config.proxy_allow_private_egress(),
-            ctx: AppContext::build(config, root, events, ports).await?,
+            prefix: format!("{}/transfer-agent/dataplane", address.api_path()),
+            public_base_url: address.hosts.url(Transport::Http),
+            proxy_accept_invalid_certs: in_use.accept_invalid_certs,
+            proxy_allow_private_egress: in_use.allow_private_egress,
+            ctx: AppContext::build(&settings, cache, root, events, ports).await?,
         })
     }
 
@@ -116,9 +117,9 @@ impl DataplaneModule {
             .merge(DataplaneTransferLogsRouter::new(ctx.logs_svc.clone()).router())
             .merge(events_router.clone().dataplane_processes_sub_router());
         Router::new()
-            .nest(routes::dataplane_processes::PREFIX, processes_router)
+            .nest(dataplane::dataplane_processes::PREFIX, processes_router)
             .nest(
-                routes::transfer_events::PREFIX,
+                dataplane::transfer_events::PREFIX,
                 events_router.events_sub_router(),
             )
             .route_layer(Access::management(ctx.oauth_validator.clone()))
@@ -141,7 +142,7 @@ impl DataplaneModule {
     }
 }
 
-impl ServiceModuleTrait for DataplaneModule {
+impl AgentModuleTrait for DataplaneModule {
     fn name(&self) -> &'static str {
         "dataplane"
     }
@@ -161,9 +162,9 @@ impl ServiceModuleTrait for DataplaneModule {
         Some((String::new(), router))
     }
 
-    fn workers(&self) -> Vec<Box<dyn ymir_module_loader::workers::BackgroundWorker>> {
+    fn workers(&self) -> Vec<Box<dyn ymir_module_loader::BackgroundWorker>> {
         let ks: Arc<dyn connector::KeystoreLookup> = self.ctx.keystore_lookup.clone();
-        let mut workers: Vec<Box<dyn ymir_module_loader::workers::BackgroundWorker>> =
+        let mut workers: Vec<Box<dyn ymir_module_loader::BackgroundWorker>> =
             vec![Box::new(KafkaRecoveryWorker::new(
                 self.ctx.repo.clone(),
                 self.ctx.connector.clone(),

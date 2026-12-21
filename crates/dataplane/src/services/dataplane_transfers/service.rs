@@ -27,10 +27,12 @@ use tracing::{error, warn};
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{Page, Paginated, QueryFilter, Sort, MAX_BATCH_IDS};
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
+use ymir_data::BatchRequests;
+use ymir_data::MAX_BATCH_IDS;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
@@ -47,7 +49,7 @@ use crate::entities::filters::DataplaneTransferFilter;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::setup::DataplaneEvents;
 use events::{EventActor, EventSinkTrait, NoopEventSink};
-use ymir_boot::cache::EntityCacheTrait;
+use ymir_cache::entity::EntityCacheTrait;
 
 /// Process service that writes through to the cache.
 pub struct DataplaneTransferService {
@@ -174,7 +176,7 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
                 }
                 _ => e.inner.created_at,
             };
-            Cursor::encode_composite(&ts, &e.inner.id)
+            Cursor::encode(&ts, &e.inner.id)
         }))
     }
 

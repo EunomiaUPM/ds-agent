@@ -26,7 +26,7 @@ use dataplane::engine::dataplane_manager::dataplane_driver_factory::DataplaneDri
 use dataplane::engine::dataplane_manager::dataplane_proxy::DataplaneProxyIngress;
 use std::sync::Arc;
 
-use common::test_utils::config_fixtures::transfer_config_fixture;
+use crate::support::settings::transfer_config_fixture;
 use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::engine::dataplane_manager::dataplane_commands::DataplaneInitCommandDirection;
 use dataplane::engine::dataplane_manager::dataplane_handlers_consumer_pull::DataplaneHandlerConsumerPull;
@@ -39,7 +39,7 @@ use serde_json::json;
 use std::str::FromStr;
 use urn::Urn;
 
-use connector::MockConnectorInstanceFacadeTrait as MockConnectorInstance;
+use connector::MockConnectorInstanceFacadeTrait;
 
 const DP_URN: &str = "urn:dataplane-transfer:1";
 const TP_URN: &str = "urn:transfer-process:1";
@@ -57,8 +57,8 @@ fn dto(state: TransferState) -> DataplaneTransferDto {
     DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             id: DP_URN.to_string(),
             transfer_process_id: TP_URN.to_string(),
             role: TransferRole::Consumer,
@@ -81,7 +81,7 @@ fn handler(
 ) -> DataplaneHandlerConsumerPull {
     DataplaneHandlerConsumerPull::new(
         entity,
-        Arc::new(MockConnectorInstance::new()),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         None,
         Arc::new(DataplaneDriverFactory::new()),
@@ -93,7 +93,7 @@ async fn init_context(
 ) -> DataplaneContext {
     DataplaneContext::from_init(
         entity,
-        Arc::new(MockConnectorInstance::new()),
+        Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         DataplaneInitCommandTypes::AsConsumer {
             owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),

@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::test_utils::scopes::TestUsers;
+use connector::event_payloads::PolicyDecisionOutcome;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::transfer_event::{MockTransferEventRepo, TransferEventRepo};
 use dataplane::data::sea_orm::orm::dataplane_transfers;
@@ -30,12 +31,11 @@ use dataplane::entities::dataplane_transfers::{
 };
 use dataplane::proxy::audit::ProxyAuditWorker;
 use dataplane::setup::DataplaneEvents;
-use events::schemas::dataspace::PolicyDecisionOutcome;
 use events::{EventSinkTrait, MockEventSinkTrait};
 use serde_json::json;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::BackgroundWorker;
 
 fn sample_event(seq: usize) -> NewTransferEvent {
     NewTransferEvent {
@@ -122,8 +122,8 @@ async fn proxy_audit_worker_flushes_mixed_events_and_envelopes_in_batches() {
     let dto = DataplaneTransferDto {
         inner: dataplane_transfers::Model {
             user_id: "tenant-1".to_string(),
-            user_role: ymir_core::types::oauth::RolePath::root(),
-            visibility: ymir_core::types::participants::Visibility::Private,
+            user_role: ymir_core::types::access::RolePath::root(),
+            visibility: ymir_core::types::access::Visibility::Private,
             id: "urn:dataplane-transfer:audit-1".to_string(),
             transfer_process_id: "urn:transfer-process:audit-1".to_string(),
             role: TransferRole::Provider,

@@ -24,9 +24,7 @@ use ymir_oauth::OwnerScope;
 use crate::data::repo::dataplane_transfer_log::{
     DataplaneTransferLogsRepo, DataplaneTransferLogsRepoErrors,
 };
-use crate::data::sea_orm::orm::dataplane_transfer_logs::{
-    self, Column, Entity as DataplaneTransferLogsEntity, NewTransferLog,
-};
+use crate::data::sea_orm::orm::dataplane_transfer_logs::{self, Column, Entity, NewTransferLog};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder,
 };
@@ -69,7 +67,7 @@ impl DataplaneTransferLogsRepo for DataplaneTransferLogsRepoForSql {
         scope: &OwnerScope,
         dataplane_process_id: &Urn,
     ) -> Outcome<Vec<dataplane_transfer_logs::Model>> {
-        let logs = DataplaneTransferLogsEntity::find()
+        let logs = Entity::find()
             .filter(Column::DataplaneProcessId.eq(dataplane_process_id.to_string()))
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .order_by_asc(Column::CreatedAt)
@@ -89,7 +87,7 @@ impl DataplaneTransferLogsRepo for DataplaneTransferLogsRepoForSql {
         scope: &OwnerScope,
         log_id: &Urn,
     ) -> Outcome<Option<dataplane_transfer_logs::Model>> {
-        let log = DataplaneTransferLogsEntity::find_by_id(log_id.to_string())
+        let log = Entity::find_by_id(log_id.to_string())
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .one(self.db.as_ref())
             .await

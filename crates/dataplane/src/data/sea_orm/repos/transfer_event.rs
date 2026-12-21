@@ -27,9 +27,7 @@ use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::OwnerScope;
 
 use crate::data::repo::transfer_event::{TransferEventRepo, TransferEventRepoErrors};
-use crate::data::sea_orm::orm::transfer_event::{
-    self, Column, Entity as TransferEventEntity, NewTransferEvent,
-};
+use crate::data::sea_orm::orm::transfer_event::{self, Column, Entity, NewTransferEvent};
 use crate::entities::filters::TransferEventFilter;
 
 pub struct TransferEventRepoForSql {
@@ -51,10 +49,10 @@ impl TransferEventRepoForSql {
     }
 
     fn apply_base_filters(
-        mut q: sea_orm::Select<TransferEventEntity>,
+        mut q: sea_orm::Select<Entity>,
         scope: &OwnerScope,
         filters: &TransferEventFilter,
-    ) -> sea_orm::Select<TransferEventEntity> {
+    ) -> sea_orm::Select<Entity> {
         q = q.filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility));
         if let Some(user_id) = &filters.user_id {
             q = q.filter(Column::UserId.eq(user_id.as_str()));
@@ -97,7 +95,7 @@ impl TransferEventRepo for TransferEventRepoForSql {
             Sort::CreatedAtAsc => Sort::CreatedAtAsc,
             _ => Sort::CreatedAtDesc,
         };
-        let events = Self::apply_base_filters(TransferEventEntity::find(), scope, filters)
+        let events = Self::apply_base_filters(Entity::find(), scope, filters)
             .apply_cursor_pagination_with_tie_break(page, sort, Column::CreatedAt, Column::Id)
             .all(self.db.as_ref())
             .await
@@ -112,7 +110,7 @@ impl TransferEventRepo for TransferEventRepoForSql {
         scope: &OwnerScope,
         filters: &TransferEventFilter,
     ) -> Outcome<u64> {
-        Self::apply_base_filters(TransferEventEntity::find(), scope, filters)
+        Self::apply_base_filters(Entity::find(), scope, filters)
             .count(self.db.as_ref())
             .await
             .map_err(Self::fetch_err)
@@ -128,7 +126,7 @@ impl TransferEventRepo for TransferEventRepoForSql {
             return Ok(vec![]);
         }
         let ids: Vec<String> = ids.iter().map(|urn| urn.to_string()).collect();
-        let events = TransferEventEntity::find()
+        let events = Entity::find()
             .filter(Column::Id.is_in(ids))
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .all(self.db.as_ref())
@@ -144,7 +142,7 @@ impl TransferEventRepo for TransferEventRepoForSql {
         scope: &OwnerScope,
         process_id: &Urn,
     ) -> Outcome<Vec<transfer_event::Model>> {
-        let events = TransferEventEntity::find()
+        let events = Entity::find()
             .filter(Column::TransferId.eq(process_id.to_string()))
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .all(self.db.as_ref())
@@ -160,7 +158,7 @@ impl TransferEventRepo for TransferEventRepoForSql {
         scope: &OwnerScope,
         transfer_event_urn: &Urn,
     ) -> Outcome<Option<transfer_event::Model>> {
-        let event = TransferEventEntity::find_by_id(transfer_event_urn.to_string())
+        let event = Entity::find_by_id(transfer_event_urn.to_string())
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .one(self.db.as_ref())
             .await
@@ -175,7 +173,7 @@ impl TransferEventRepo for TransferEventRepoForSql {
         new_transfer_event: &NewTransferEvent,
     ) -> Outcome<transfer_event::Model> {
         let model: transfer_event::ActiveModel = new_transfer_event.clone().into();
-        let event = TransferEventEntity::insert(model)
+        let event = Entity::insert(model)
             .exec_with_returning(self.db.as_ref())
             .await
             .map_err(|e| {
@@ -195,7 +193,7 @@ impl TransferEventRepo for TransferEventRepoForSql {
         for chunk in new_transfer_events.chunks(500) {
             let models: Vec<transfer_event::ActiveModel> =
                 chunk.iter().cloned().map(Into::into).collect();
-            TransferEventEntity::insert_many(models)
+            Entity::insert_many(models)
                 .exec_without_returning(self.db.as_ref())
                 .await
                 .map_err(|e| {

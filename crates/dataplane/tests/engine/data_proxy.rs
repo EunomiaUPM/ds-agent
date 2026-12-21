@@ -1226,9 +1226,9 @@ async fn preserves_multivalue_headers_and_retries_once_on_upstream_oauth2_401() 
     use axum::routing::{get, post};
     use axum::Form;
     use connector::{
-        AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec,
-        InteractionConfig as ConnInteraction, MockConnectorInstanceFacadeTrait, OAuthGrantType,
-        ProtocolSpec, PullLifecycle, TemplateVecString, TokenExpireAction,
+        AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
+        MockConnectorInstanceFacadeTrait, OAuthGrantType, ProtocolSpec, PullLifecycle,
+        TemplateVecString, TokenExpireAction,
     };
     use dataplane::engine::dataplane_drivers::authentication::OAuthTokenRefresher;
 
@@ -1340,7 +1340,7 @@ async fn preserves_multivalue_headers_and_retries_once_on_upstream_oauth2_401() 
             scopes: TemplateVecString::Value(vec![]),
             on_token_expire: TokenExpireAction::RefreshOrRefetch,
         },
-        interaction: ConnInteraction::Pull(PullLifecycle {
+        interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
             policy_cache_ttl_secs: None,

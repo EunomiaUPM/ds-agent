@@ -23,8 +23,7 @@ use ymir_oauth::OwnerScope;
 
 use crate::data::repo::dataplane_transfer::{DataplaneTransfersRepo, DataplaneTransfersRepoErrors};
 use crate::data::sea_orm::orm::dataplane_transfers::{
-    self, Column, EditDataplaneTransferModel, Entity as DataplaneTransferEntity,
-    NewDataplaneTransferModel,
+    self, Column, EditDataplaneTransferModel, Entity, NewDataplaneTransferModel,
 };
 use crate::entities::filters::DataplaneTransferFilter;
 use sea_orm::{
@@ -55,10 +54,10 @@ impl DataplaneTransfersRepoForSql {
     }
 
     fn apply_base_filters(
-        mut q: sea_orm::Select<DataplaneTransferEntity>,
+        mut q: sea_orm::Select<Entity>,
         scope: &OwnerScope,
         filters: &DataplaneTransferFilter,
-    ) -> sea_orm::Select<DataplaneTransferEntity> {
+    ) -> sea_orm::Select<Entity> {
         q = q.filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility));
         if let Some(user_id) = &filters.user_id {
             q = q.filter(Column::UserId.eq(user_id.as_str()));
@@ -99,7 +98,7 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
             Cursor::decode(cursor)
                 .map_err(|_| DataplaneTransfersRepoErrors::InvalidCursor.into_errors())?;
         }
-        let q = Self::apply_base_filters(DataplaneTransferEntity::find(), scope, filters);
+        let q = Self::apply_base_filters(Entity::find(), scope, filters);
         let time_col = match sort {
             Sort::UpdatedAtAsc | Sort::UpdatedAtDesc => Column::UpdatedAt,
             _ => Column::CreatedAt,
@@ -119,7 +118,7 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
         scope: &OwnerScope,
         filters: &DataplaneTransferFilter,
     ) -> Outcome<u64> {
-        Self::apply_base_filters(DataplaneTransferEntity::find(), scope, filters)
+        Self::apply_base_filters(Entity::find(), scope, filters)
             .count(self.db.as_ref())
             .await
             .map_err(Self::fetch_err)
@@ -135,7 +134,7 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
             return Ok(vec![]);
         }
         let id_strings: Vec<String> = ids.iter().map(|urn| urn.to_string()).collect();
-        let transfers = DataplaneTransferEntity::find()
+        let transfers = Entity::find()
             .filter(Column::Id.is_in(id_strings))
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .all(self.db.as_ref())
@@ -151,7 +150,7 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
         scope: &OwnerScope,
         process_id: &Urn,
     ) -> Outcome<Option<dataplane_transfers::Model>> {
-        let transfer = DataplaneTransferEntity::find_by_id(process_id.to_string())
+        let transfer = Entity::find_by_id(process_id.to_string())
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .one(self.db.as_ref())
             .await
@@ -165,7 +164,7 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
         &self,
         id: &Urn,
     ) -> Outcome<Option<dataplane_transfers::Model>> {
-        DataplaneTransferEntity::find_by_id(id.to_string())
+        Entity::find_by_id(id.to_string())
             .one(self.db.as_ref())
             .await
             .map_err(Self::fetch_err)
@@ -176,7 +175,7 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
         &self,
         connector_instance_id: &Urn,
     ) -> Outcome<u64> {
-        DataplaneTransferEntity::find()
+        Entity::find()
             .filter(Column::ConnectorInstanceId.eq(connector_instance_id.to_string()))
             .filter(Column::State.ne(dataplane_transfers::TransferState::Terminated))
             .count(self.db.as_ref())
@@ -190,7 +189,7 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
         scope: &OwnerScope,
         transfer_process_id: &Urn,
     ) -> Outcome<Option<dataplane_transfers::Model>> {
-        let transfer = DataplaneTransferEntity::find()
+        let transfer = Entity::find()
             .filter(Column::TransferProcessId.eq(transfer_process_id.to_string()))
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .one(self.db.as_ref())
@@ -218,7 +217,7 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
         process_id: &Urn,
         new_dataplane_transfer: &EditDataplaneTransferModel,
     ) -> Outcome<dataplane_transfers::Model> {
-        let existing = DataplaneTransferEntity::find_by_id(process_id.to_string())
+        let existing = Entity::find_by_id(process_id.to_string())
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .one(self.db.as_ref())
             .await
@@ -258,7 +257,7 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
         scope: &OwnerScope,
         process_id: &Urn,
     ) -> Outcome<()> {
-        let result = DataplaneTransferEntity::delete_many()
+        let result = Entity::delete_many()
             .filter(Column::Id.eq(process_id.to_string()))
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .exec(self.db.as_ref())

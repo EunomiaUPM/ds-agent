@@ -23,7 +23,7 @@ use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::dataplane_field::{DataplaneFieldRepoErrors, DataplaneFieldRepoTrait};
 use crate::data::sea_orm::orm::dataplane_field::{
-    self, Column, EditDataPlaneFieldModel, Entity as DataplaneFieldEntity, NewDataPlaneFieldModel,
+    self, Column, EditDataPlaneFieldModel, Entity, NewDataPlaneFieldModel,
 };
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set,
@@ -54,7 +54,7 @@ impl DataplaneFieldRepoTrait for DataplaneFieldRepoForSql {
         scope: &OwnerScope,
         process_id: &Urn,
     ) -> Outcome<Vec<dataplane_field::Model>> {
-        let result = DataplaneFieldEntity::find()
+        let result = Entity::find()
             .filter(Column::DataplaneProcessId.eq(process_id.to_string()))
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .all(self.db.as_ref())
@@ -71,7 +71,7 @@ impl DataplaneFieldRepoTrait for DataplaneFieldRepoForSql {
         scope: &OwnerScope,
         field_id: &Urn,
     ) -> Outcome<Option<dataplane_field::Model>> {
-        let result = DataplaneFieldEntity::find_by_id(field_id.to_string())
+        let result = Entity::find_by_id(field_id.to_string())
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .one(self.db.as_ref())
             .await
@@ -112,16 +112,15 @@ impl DataplaneFieldRepoTrait for DataplaneFieldRepoForSql {
         field_id: &Urn,
         edit_field: &EditDataPlaneFieldModel,
     ) -> Outcome<dataplane_field::Model> {
-        let mut model: dataplane_field::ActiveModel =
-            DataplaneFieldEntity::find_by_id(field_id.to_string())
-                .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
-                .one(self.db.as_ref())
-                .await
-                .map_err(|e| {
-                    DataplaneFieldRepoErrors::ErrorFetchingDataplaneField(Box::new(e)).into_errors()
-                })?
-                .ok_or_else(|| DataplaneFieldRepoErrors::DataplaneFieldNotFound.into_errors())?
-                .into();
+        let mut model: dataplane_field::ActiveModel = Entity::find_by_id(field_id.to_string())
+            .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
+            .one(self.db.as_ref())
+            .await
+            .map_err(|e| {
+                DataplaneFieldRepoErrors::ErrorFetchingDataplaneField(Box::new(e)).into_errors()
+            })?
+            .ok_or_else(|| DataplaneFieldRepoErrors::DataplaneFieldNotFound.into_errors())?
+            .into();
 
         if let Some(value) = &edit_field.value {
             model.value = Set(Some(value.clone()));
@@ -135,7 +134,7 @@ impl DataplaneFieldRepoTrait for DataplaneFieldRepoForSql {
 
     #[tracing::instrument(level = "debug", skip_all, err)]
     async fn delete_dataplane_field(&self, scope: &OwnerScope, field_id: &Urn) -> Outcome<()> {
-        let result = DataplaneFieldEntity::delete_many()
+        let result = Entity::delete_many()
             .filter(Column::Id.eq(field_id.to_string()))
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .exec(self.db.as_ref())
@@ -156,7 +155,7 @@ impl DataplaneFieldRepoTrait for DataplaneFieldRepoForSql {
         scope: &OwnerScope,
         process_id: &Urn,
     ) -> Outcome<()> {
-        DataplaneFieldEntity::delete_many()
+        Entity::delete_many()
             .filter(Column::DataplaneProcessId.eq(process_id.to_string()))
             .filter(scope.condition(Column::UserId, Column::UserRole, Column::Visibility))
             .exec(self.db.as_ref())

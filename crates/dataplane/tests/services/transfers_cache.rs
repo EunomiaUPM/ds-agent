@@ -34,7 +34,7 @@ use dataplane::data::repo::dataplane_transfer_log::{
     DataplaneTransferLogsRepo, MockDataplaneTransferLogsRepo,
 };
 use dataplane::data::sea_orm::orm::dataplane_transfers::{
-    InteractionMode, Model as TransferModel, TransferRole, TransferState,
+    InteractionMode, Model, TransferRole, TransferState,
 };
 use dataplane::entities::dataplane_transfers::DataplaneTransferDto;
 use dataplane::services::dataplane_transfers::{
@@ -48,8 +48,8 @@ fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!("urn:uuid:{n:08x}-0000-0000-0000-000000000000")).expect("valid URN")
 }
 
-fn started_transfer(tenant: &str) -> TransferModel {
-    TransferModel {
+fn started_transfer(tenant: &str) -> Model {
+    Model {
         id: test_urn(1).to_string(),
         user_id: tenant.to_string(),
         user_role: ymir_core::types::access::RolePath::root(),

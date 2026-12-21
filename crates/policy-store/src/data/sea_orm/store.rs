@@ -27,7 +27,7 @@ use policy_api::entities::{
 use policy_api::services::group_store::PolicyGroupStoreTrait;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait,
-    QueryFilter, QueryOrder, Statement, Value as SeaValue,
+    QueryFilter, QueryOrder, Statement, Value,
 };
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_data::repo::sea_orm::Executor;
@@ -245,14 +245,14 @@ impl PolicyGroupStoreTrait for SeaOrmPolicyGroupStore {
                 DatabaseBackend::Postgres,
                 Self::BOUNDED_RESERVE_SQL,
                 [
-                    SeaValue::from(group_id.to_string()),
-                    SeaValue::from(i64::try_from(max_uses).unwrap_or(i64::MAX)),
+                    Value::from(group_id.to_string()),
+                    Value::from(i64::try_from(max_uses).unwrap_or(i64::MAX)),
                 ],
             ),
             None => Statement::from_sql_and_values(
                 DatabaseBackend::Postgres,
                 Self::UNBOUNDED_RESERVE_SQL,
-                [SeaValue::from(group_id.to_string())],
+                [Value::from(group_id.to_string())],
             ),
         };
         let Some(row) = self
@@ -303,7 +303,7 @@ impl PolicyGroupStoreTrait for SeaOrmPolicyGroupStore {
         let stmt = Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
             Self::REFUND_SQL,
-            [SeaValue::from(group_id.to_string())],
+            [Value::from(group_id.to_string())],
         );
         self.db
             .execute(stmt)

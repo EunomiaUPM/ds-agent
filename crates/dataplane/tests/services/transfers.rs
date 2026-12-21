@@ -33,8 +33,9 @@ use dataplane::data::repo::dataplane_transfer_log::{
     DataplaneTransferLogsRepo, MockDataplaneTransferLogsRepo,
 };
 use dataplane::data::sea_orm::orm::dataplane_transfer_logs;
+use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::data::sea_orm::orm::dataplane_transfers::{
-    InteractionMode, Model as TransferModel, TransferRole, TransferState,
+    InteractionMode, TransferRole, TransferState,
 };
 use dataplane::entities::dataplane_transfers::{EditDataplaneTransferDto, NewDataplaneTransferDto};
 use dataplane::entities::filters::DataplaneTransferFilter;
@@ -53,8 +54,8 @@ fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!("urn:uuid:{n:08x}-0000-0000-0000-000000000000")).expect("valid URN")
 }
 
-fn make_transfer_model(n: u32, tenant: &str) -> TransferModel {
-    TransferModel {
+fn make_transfer_model(n: u32, tenant: &str) -> dataplane_transfers::Model {
+    dataplane_transfers::Model {
         id: test_urn(n).to_string(),
         user_id: tenant.to_string(),
         user_role: ymir_core::types::access::RolePath::root(),
@@ -266,7 +267,7 @@ async fn create_forces_caller_tenant_for_non_admin() {
         .expect_create_dataplane_transfers()
         .withf(|cmd| cmd.owner == TestUsers::owner("tenant-2"))
         .returning(|cmd| {
-            Ok(TransferModel {
+            Ok(dataplane_transfers::Model {
                 id: test_urn(10).to_string(),
                 user_id: cmd.owner.user_id.clone(),
                 user_role: ymir_core::types::access::RolePath::root(),

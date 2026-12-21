@@ -40,7 +40,7 @@ use crate::data::repo::dataplane_transfer::DataplaneTransfersRepo;
 use crate::data::sea_orm::orm::dataplane_field::NewDataPlaneFieldModel;
 use crate::data::sea_orm::orm::dataplane_transfer_logs::NewTransferLog;
 use crate::data::sea_orm::orm::dataplane_transfers::{
-    self as dataplane_transfers_model, EditDataplaneTransferModel, NewDataplaneTransfer,
+    self, EditDataplaneTransferModel, NewDataplaneTransfer,
 };
 use crate::entities::dataplane_transfers::{
     DataplaneTransferDto, EditDataplaneTransferDto, NewDataplaneTransferDto, TransferState,
@@ -122,7 +122,7 @@ impl DataplaneTransferService {
 
     async fn enrich_process(
         &self,
-        process: dataplane_transfers_model::Model,
+        process: dataplane_transfers::Model,
     ) -> Outcome<DataplaneTransferDto> {
         let process_urn = Urn::from_str(&process.id)?;
         let fields_repo = self.data_plane_repo.get_dataplane_fields_repo();

@@ -22,10 +22,10 @@
 use std::sync::{Arc, Mutex};
 
 use auth::http::AuthRouter;
-use auth::modules::GateKeeperModule;
+use auth::modules::{DatasetRegistryModule, GateKeeperModule, GateTokenModule};
+use auth::services::gate_token::types::{IssuedToken, NewTokens};
 use auth::services::gatekeeper::GateKeeperTrait;
 use auth::services::gatekeeper::GnapGateKeeperService;
-use auth::services::gatekeeper::IssuedToken;
 use axum::body::{Body, Bytes};
 use axum::http::{header::AUTHORIZATION, HeaderMap, HeaderValue, Request, StatusCode};
 use common::test_utils::scopes::TestUsers;
@@ -37,6 +37,7 @@ use ymir_core::types::Live;
 use ymir_core::utils::{hash_token, json_headers};
 use ymir_crypto::capabilities::{HttpSig, HttpSigKey, SignedRequest};
 use ymir_crypto::keys::{KeyMaterial, PrivateKey};
+use ymir_gaiax::vc_types;
 use ymir_gnap::access_token::{BoundToken, TokenManagement};
 use ymir_gnap::continuation::ContinueRequest;
 use ymir_gnap::grant_request::access::AccessNeed;
@@ -46,11 +47,10 @@ use ymir_oauth::token_validator::MockOauthTokenValidatorTrait;
 use ymir_oid4vc::verification::VerificationStatus;
 
 use crate::support::builders::{
-    grant_request, participant, participant_plan, recv_grant, recv_grant_plan, recv_interaction,
-    recv_interaction_plan, recv_verification, recv_verification_plan, relation, resource_req,
+    grant_request, participant, recv_grant, recv_grant_plan, recv_interaction,
+    recv_interaction_plan, recv_verification, recv_verification_plan, resource_req,
 };
 use crate::support::mocks::Doubles;
-use ymir_gaiax::vc_types;
 
 /// The public half of `key` as a client key; HTTP signatures name a JWK by its `kid`.
 fn jwk_material(key: &PrivateKey) -> KeyMaterial {
@@ -176,27 +176,21 @@ async fn invalid_grant_request_is_answered_with_an_error() {
 async fn continuation_approves_the_grant_with_a_token_for_the_peer() {
     let mut d = Doubles::default();
     continuation(&mut d, Some("did:web:peer"));
-    d.gatekeeper
-        .expect_build_mate_plan()
-        .withf(|holder, nick, url| {
-            holder == "did:web:peer" && nick == "peer" && url == "http://peer/callback"
-        })
-        .returning(|holder, _, _| participant_plan(holder));
     d.repos
         .participant
         .expect_create_if_absent()
+        .withf(|plan| plan.participant_id == "did:web:peer" && plan.participant_nick == "peer")
         .times(1)
         .returning(|plan| Ok(participant(&plan.participant_id)));
-    d.gatekeeper
-        .expect_build_mate_rel_plan()
-        .withf(|role, holder| role.as_str() == "/admin" && holder == "did:web:peer")
-        .returning(|role, holder| relation("verification", role.as_str(), holder));
     d.repos
         .participant_relation
         .expect_force_update()
+        .withf(|relation| {
+            relation.role.as_str() == "/admin" && relation.participant_id == "did:web:peer"
+        })
         .times(1)
         .returning(Ok);
-    d.gatekeeper
+    d.gate_token
         .expect_issue_token()
         .times(1)
         .returning(|grant, _| {
@@ -794,7 +788,7 @@ async fn rotation_expiry_clears_token_hashes_concurrent_race_fails_and_revocatio
         .recv_interaction
         .expect_get_latest_by_grant()
         .returning(|id| Ok(recv_interaction(id)));
-    d.gatekeeper
+    d.gate_token
         .expect_validate_managing_req()
         .returning(|_, _, _, _, _| Ok(()));
     d.repos
@@ -838,22 +832,22 @@ async fn rotation_expiry_clears_token_hashes_concurrent_race_fails_and_revocatio
         .expect_get_latest_by_grant()
         .returning(|id| Ok(recv_interaction(id)));
     d_race
-        .gatekeeper
+        .gate_token
         .expect_validate_managing_req()
         .returning(|_, _, _, _, _| Ok(()));
-    d_race.gatekeeper.expect_rotate_token().returning(|_, now| {
-        Ok((
-            FinalRotation {
+    d_race.gate_token.expect_rotate_token().returning(|_, now| {
+        Ok(NewTokens {
+            stored: FinalRotation {
                 final_token_hash: "new-final".to_string(),
                 final_expires_at: now + Duration::hours(1),
                 managing_token_hash: "new-managing".to_string(),
             },
-            IssuedToken {
+            issued: IssuedToken {
                 final_token: "tok".to_string(),
                 final_expires_in: 3600,
                 manage: TokenManagement::new("http://me/gate/token/m-race", BoundToken::new("mt")),
             },
-        ))
+        })
     });
     d_race
         .repos
@@ -890,7 +884,7 @@ async fn rotation_expiry_clears_token_hashes_concurrent_race_fails_and_revocatio
         .expect_get_latest_by_grant()
         .returning(|id| Ok(recv_interaction(id)));
     d_rev
-        .gatekeeper
+        .gate_token
         .expect_validate_managing_req()
         .withf(|_, _, method, _, _| method == "DELETE")
         .returning(|_, _, _, _, _| Ok(()));

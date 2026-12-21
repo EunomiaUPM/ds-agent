@@ -38,7 +38,7 @@ async fn extra_fields_are_merged() {
     d.repos
         .participant
         .expect_update()
-        .withf(|mate| mate.extra_fields == json!({"color": "blue", "size": 3}))
+        .withf(|participant| participant.extra_fields == json!({"color": "blue", "size": 3}))
         .times(1)
         .returning(Ok);
 

@@ -15,10 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::errors::GrantErrors;
-use crate::services::events::payloads::{GrantAction, VerificationAction};
-use crate::services::events::AuthEvents;
-use crate::services::{HasEventSink, HasGateKeeper, HasRepo};
 use async_trait::async_trait;
 use chrono::Utc;
 use ymir_core::errors::{Errors, Outcome};
@@ -28,10 +24,14 @@ use ymir_oid4vc::entities::received_verification;
 use ymir_oid4vc::verification::{DirectPostPayload, VerificationStatus};
 use ymir_verifier::HasVerifier;
 
+use crate::errors::GrantErrors;
+use crate::services::events::types::{GrantAction, VerificationAction};
+use crate::services::{HasEvents, HasGateKeeper, HasRepo};
+
 /// Verifying the presentations peers send during onboarding.
 #[async_trait]
 pub trait VerifierModule:
-    HasGateKeeper + HasVerifier + HasRepo + HasEventSink + Send + Sync + 'static
+    HasGateKeeper + HasVerifier + HasRepo + HasEvents + Send + Sync + 'static
 {
     /// Signed Request Object of the verification opened with `state` (OpenID4VP 1.0
     /// `request_uri`), echoing the wallet's `wallet_nonce`, if any.
@@ -96,14 +96,14 @@ pub trait VerifierModule:
         grant.status = GrantStatus::Finalized;
         grant.ended_at = Some(Utc::now());
         let grant = self.repo().recv_grant().update(grant).await?;
-        AuthEvents::recv_grant(
-            self.event_sink().as_ref(),
-            &grant,
-            GrantAction::Finalized,
-            None,
-            Some("verification failed".to_string()),
-        )
-        .await;
+        self.events()
+            .recv_grant(
+                &grant,
+                GrantAction::Finalized,
+                None,
+                Some("verification failed".to_string()),
+            )
+            .await;
         Ok(())
     }
 
@@ -125,13 +125,8 @@ pub trait VerifierModule:
                 return;
             }
         };
-        AuthEvents::recv_verification(
-            self.event_sink().as_ref(),
-            &grant,
-            verification,
-            action,
-            failure_reason,
-        )
-        .await;
+        self.events()
+            .recv_verification(&grant, verification, action, failure_reason)
+            .await;
     }
 }

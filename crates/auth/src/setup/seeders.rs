@@ -19,12 +19,13 @@
 
 use std::sync::Arc;
 
-use crate::core::AuthCore;
-use crate::modules::ParticipantModule;
 use events::config::EventNodeIdentity;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 use ymir_module_loader::{BootPhase, BootSeeder};
+
+use crate::core::AuthCore;
+use crate::modules::ParticipantModule;
 
 /// Links the agent's own wallet as a participant when the auth plane does not know it yet.
 #[derive(Clone)]

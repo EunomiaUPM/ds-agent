@@ -24,32 +24,32 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use serde_json::Value;
-use ymir_core::errors::AppResult;
-use ymir_core::types::access::UserInfo;
-use ymir_gnap::entities::sent_grant;
-use ymir_gnap::finish::CallbackBody;
-use ymir_http::extract::Extract;
-use ymir_oid4vc::entities::sent_verification;
-use ymir_wallet_client::types::Oid4vcUri;
-
-use crate::modules::PeerConnectorModule;
-use crate::types::PresentBody;
-use crate::types::ReachProvider;
-use crate::types::{ResolvedPresentation, SentGrantView};
 use common::facades::auth::grants::PeerToken;
 use common::facades::auth::grants::{HeldTokenRequest, PeerTokenRequest};
 use common::routes::auth::peer_connection;
+use serde_json::Value;
+use ymir_core::errors::AppResult;
+use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::Paginated;
 use ymir_data::query::{QueryFilter, QuerySpec};
 use ymir_data::repo::traits::sent::SentGrantFilter;
+use ymir_gnap::entities::sent_grant;
+use ymir_gnap::finish::CallbackBody;
+use ymir_http::extract::Extract;
 use ymir_http::extract::PathId;
+use ymir_oid4vc::entities::sent_verification;
+use ymir_wallet_client::types::Oid4vcUri;
+
+use crate::modules::PeerTokenModule;
+use crate::types::PresentBody;
+use crate::types::ReachProvider;
+use crate::types::{ResolvedPresentation, SentGrantView};
 
 pub type PeerConnectorQuery = QuerySpec<SentGrantFilter>;
 
 /// Routes to start and follow onboarding with a peer.
 pub struct OnboarderRouter {
-    peer_connector: Arc<dyn PeerConnectorModule>,
+    peer_connector: Arc<dyn PeerTokenModule>,
 }
 
 impl OnboarderRouter {
@@ -57,7 +57,7 @@ impl OnboarderRouter {
     // Sub-routers
     // ==========================================================================================
 
-    pub fn new(peer_connector: Arc<dyn PeerConnectorModule>) -> Self {
+    pub fn new(peer_connector: Arc<dyn PeerTokenModule>) -> Self {
         Self { peer_connector }
     }
 
@@ -103,7 +103,7 @@ impl OnboarderRouter {
     // ==========================================================================================
 
     async fn get_callback(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         Path(id): Path<String>,
         Query(params): Query<CallbackBody>,
     ) -> AppResult<()> {
@@ -111,7 +111,7 @@ impl OnboarderRouter {
     }
 
     async fn post_callback(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         Path(id): Path<String>,
         payload: Result<Json<CallbackBody>, JsonRejection>,
     ) -> AppResult<()> {
@@ -124,7 +124,7 @@ impl OnboarderRouter {
     // ==========================================================================================
 
     async fn get_all(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Query(query): Query<PeerConnectorQuery>,
     ) -> AppResult<Json<Paginated<SentGrantView>>> {
@@ -137,7 +137,7 @@ impl OnboarderRouter {
     }
 
     async fn get_one(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
     ) -> AppResult<Json<sent_grant::Model>> {
@@ -145,7 +145,7 @@ impl OnboarderRouter {
     }
 
     async fn disconnect(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
     ) -> AppResult<StatusCode> {
@@ -154,7 +154,7 @@ impl OnboarderRouter {
     }
 
     async fn get_one_with_details(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
     ) -> AppResult<Json<Value>> {
@@ -166,7 +166,7 @@ impl OnboarderRouter {
     /// The caller's token towards peer `id` (in base64url, see `ymir_http::extract::PathId`), for the grants
     /// facade: `200` with the token, or `202` while the grant obtained for it completes.
     async fn peer_token(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
         payload: Result<Json<PeerTokenRequest>, JsonRejection>,
@@ -180,7 +180,7 @@ impl OnboarderRouter {
     }
 
     async fn refresh_peer_token(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
         payload: Result<Json<PeerTokenRequest>, JsonRejection>,
@@ -195,7 +195,7 @@ impl OnboarderRouter {
 
     /// The token the caller already holds towards peer `id`, or `null` if none covers the need.
     async fn held_peer_token(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
         payload: Result<Json<HeldTokenRequest>, JsonRejection>,
@@ -213,7 +213,7 @@ impl OnboarderRouter {
     // ==========================================================================================
 
     async fn connect(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         payload: Result<Json<ReachProvider>, JsonRejection>,
     ) -> AppResult<Json<Value>> {
@@ -223,7 +223,7 @@ impl OnboarderRouter {
     }
 
     async fn manage_oid4vp(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
         payload: Result<Json<Oid4vcUri>, JsonRejection>,
@@ -235,7 +235,7 @@ impl OnboarderRouter {
     }
 
     async fn request_access(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
         payload: Result<Json<Value>, JsonRejection>,
@@ -247,7 +247,7 @@ impl OnboarderRouter {
     }
 
     async fn resolve_oid4vp(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
     ) -> AppResult<Json<ResolvedPresentation>> {
@@ -256,7 +256,7 @@ impl OnboarderRouter {
 
     /// Body (optional): `{ "choice": { query id: [vc id] } }`; without it the wallet chooses.
     async fn present_oid4vp(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
         body: Option<Json<PresentBody>>,
@@ -268,7 +268,7 @@ impl OnboarderRouter {
     }
 
     async fn refuse_oid4vp(
-        State(peer_connector): State<Arc<dyn PeerConnectorModule>>,
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
         user: UserInfo,
         Path(id): Path<String>,
     ) -> AppResult<()> {

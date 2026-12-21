@@ -18,7 +18,11 @@
 //! Gaia-X self-attestation.
 
 mod gaia_self_attester_trait;
+mod gaia_services;
+mod gaia_services_trait;
 mod service;
 
 pub use gaia_self_attester_trait::{GaiaSelfAttesterTrait, MockGaiaSelfAttesterTrait};
+pub use gaia_services::GaiaServices;
+pub use gaia_services_trait::{GaiaServicesTrait, MockGaiaServicesTrait};
 pub use service::GaiaSelfAttester;

@@ -17,24 +17,18 @@
 
 use std::sync::Arc;
 
-use crate::errors::PeerErrors;
-use crate::services::GnapSigner;
 use async_trait::async_trait;
 use common::routes::auth::vc_request;
 use tracing::info;
-use ymir_client::ClientTrait;
 use ymir_client::HttpBody;
-use ymir_client::{http_client, ResponseExt};
+use ymir_client::{Method, ResponseExt};
 use ymir_core::config::address::Transport;
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress};
-use ymir_core::entities::{participant, participant_relation};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;
 use ymir_core::types::access::Visibility;
 use ymir_core::types::Live;
-use ymir_core::types::ParticipantType;
-use ymir_core::utils::{base_url, require_field};
-use ymir_crypto::capabilities::SignedRequest;
+use ymir_core::utils::require_field;
 use ymir_gnap::entities::{sent_grant, sent_interaction};
 use ymir_gnap::grant_request::interact::{FinishMethod, InteractStart};
 use ymir_gnap::grant_request::{GrantKind, GrantRequest};
@@ -46,6 +40,8 @@ use ymir_vault::VaultTrait;
 
 use super::VcRequesterTrait;
 use crate::config::EntityClientConfig;
+use crate::errors::PeerErrors;
+use crate::services::GnapSigner;
 use crate::types::ReachAuthority;
 
 pub struct VcRequesterService {
@@ -114,27 +110,6 @@ impl VcRequesterTrait for VcRequesterService {
         sent_verification::Plan::from_uri(id, uri)
     }
 
-    fn build_authority_plan(&self, grant: &sent_grant::Model) -> participant::Plan {
-        let base_url = base_url(&grant.grant_endpoint);
-        participant::Plan {
-            participant_id: grant.participant_id.clone(),
-            participant_nick: grant.participant_nick.clone(),
-            participant_type: ParticipantType::Authority,
-            base_url,
-            extra_fields: None,
-        }
-    }
-
-    fn build_auth_relation(&self, grant: &sent_grant::Model) -> participant_relation::Model {
-        participant_relation::Model {
-            user_id: grant.user_id.clone(),
-            username: grant.username.clone(),
-            participant_id: grant.participant_id.clone(),
-            role: grant.role.clone(),
-            visibility: grant.visibility.clone(),
-        }
-    }
-
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn send_grant_req(
         &self,
@@ -154,18 +129,11 @@ impl VcRequesterTrait for VcRequesterService {
         );
 
         let body = HttpBody::json_bytes(&grant_request)?;
-        let signed = SignedRequest {
-            method: "POST",
-            url: &grant.grant_endpoint,
-            body: body.as_bytes().unwrap_or_default(),
-        };
-        let headers = self.signer.headers(&signed, None).await?;
-
-        let res = http_client()
-            .post(&grant.grant_endpoint, Some(headers), body)
-            .await?;
-
-        res.parse_json().await
+        self.signer
+            .send(Method::POST, &grant.grant_endpoint, body, None)
+            .await?
+            .parse_json()
+            .await
     }
 
     fn manage_grant_resp(

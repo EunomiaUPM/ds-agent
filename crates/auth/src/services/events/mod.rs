@@ -15,9 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Events of the auth flows: `AuthEvents` builds them from the models, `payloads` are what they say.
+//! Events of the auth flows: `AuthEvents` builds them from the models, `types` are what they say.
 
-mod auth_events;
-pub mod payloads;
+mod events_trait;
+mod service;
+pub mod types;
 
-pub use auth_events::AuthEvents;
+pub use events_trait::{AuthEventsTrait, MockAuthEventsTrait};
+pub use service::AuthEvents;

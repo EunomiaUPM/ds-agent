@@ -17,7 +17,6 @@
 
 use std::sync::Arc;
 
-use crate::modules::GateKeeperModule;
 use axum::body::Bytes;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
@@ -37,6 +36,8 @@ use ymir_data::repo::traits::received::RecvGrantFilter;
 use ymir_gnap::entities::received_grant;
 use ymir_gnap::grant_response::GrantResponse;
 use ymir_http::extract::Extract;
+
+use crate::modules::GateKeeperModule;
 
 pub type GateKeeperQuery = QuerySpec<RecvGrantFilter>;
 

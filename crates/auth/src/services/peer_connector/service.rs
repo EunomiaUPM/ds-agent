@@ -17,30 +17,22 @@
 
 use std::sync::Arc;
 
-use super::PeerConnectorTrait;
-use crate::config::EntityClientConfig;
-use crate::errors::PeerErrors;
-use crate::services::GnapSigner;
-use crate::types::ReachProvider;
 use async_trait::async_trait;
-use axum::http::{HeaderMap, Method};
 use common::dsp_common::paths;
 use common::dsp_common::well_known_types::VersionResponse;
 use common::routes::auth::{gate, peer_connection};
 use serde_json::Value;
 use tracing::info;
+use ymir_client::ClientExt;
 use ymir_client::HttpBody;
 use ymir_client::{http_client, ResponseExt};
-use ymir_client::{ClientExt, ClientTrait};
+use ymir_client::{Method, Response};
 use ymir_core::config::address::Transport;
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress};
-use ymir_core::entities::{participant, participant_relation};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;
 use ymir_core::types::Live;
-use ymir_core::types::ParticipantType;
 use ymir_core::utils::{base_url, require_field};
-use ymir_crypto::capabilities::SignedRequest;
 use ymir_gnap::continuation::ModifyRequest;
 use ymir_gnap::entities::resource_req;
 use ymir_gnap::entities::{sent_grant, sent_interaction};
@@ -53,6 +45,12 @@ use ymir_http::routes::fill;
 use ymir_oid4vc::entities::sent_verification;
 use ymir_vault::VaultTrait;
 use ymir_wallet_client::http::WalletRoutes;
+
+use super::PeerConnectorTrait;
+use crate::config::EntityClientConfig;
+use crate::errors::PeerErrors;
+use crate::services::GnapSigner;
+use crate::types::ReachProvider;
 
 const DSPACE_VERSION: &str = "/.well-known/dspace-version";
 
@@ -76,19 +74,13 @@ impl GnapPeerConnectorService {
         }
     }
 
-    async fn managing_headers(
-        &self,
-        grant: &sent_grant::Model,
-        method: &str,
-    ) -> Outcome<HeaderMap> {
+    /// Sends `method` to the grant's token management URI, with its managing token.
+    async fn send_managing(&self, grant: &sent_grant::Model, method: Method) -> Outcome<Response> {
         let uri = require_field(grant.managing_uri.as_ref(), "managing uri")?;
         let token = require_field(grant.managing_token.as_ref(), "managing token")?;
-        let signed = SignedRequest {
-            method,
-            url: uri,
-            body: &[],
-        };
-        self.signer.headers(&signed, Some(token)).await
+        self.signer
+            .send(method, uri, HttpBody::None, Some(token))
+            .await
     }
 }
 
@@ -146,27 +138,6 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
         sent_verification::Plan::from_uri(id, uri)
     }
 
-    fn build_mate_plan(&self, grant: &sent_grant::Model) -> participant::Plan {
-        let base_url = base_url(&grant.grant_endpoint);
-        participant::Plan {
-            participant_id: grant.participant_id.clone(),
-            participant_nick: grant.participant_nick.clone(),
-            participant_type: ParticipantType::Agent,
-            base_url,
-            extra_fields: None,
-        }
-    }
-
-    fn build_mate_relation(&self, grant: &sent_grant::Model) -> participant_relation::Model {
-        participant_relation::Model {
-            user_id: grant.user_id.clone(),
-            username: grant.username.clone(),
-            participant_id: grant.participant_id.clone(),
-            role: grant.role.clone(),
-            visibility: grant.visibility.clone(),
-        }
-    }
-
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn send_grant_req(
         &self,
@@ -186,18 +157,11 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
         );
 
         let body = HttpBody::json_bytes(&grant_request)?;
-        let signed = SignedRequest {
-            method: "POST",
-            url: &grant.grant_endpoint,
-            body: body.as_bytes().unwrap_or_default(),
-        };
-        let headers = self.signer.headers(&signed, None).await?;
-
-        let res = http_client()
-            .post(&grant.grant_endpoint, Some(headers), body)
-            .await?;
-
-        res.parse_json().await
+        self.signer
+            .send(Method::POST, &grant.grant_endpoint, body, None)
+            .await?
+            .parse_json()
+            .await
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
@@ -219,17 +183,11 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
             interact: Some(round.interact_request()),
         };
         let body = HttpBody::json_bytes(&modify)?;
-        let signed = SignedRequest {
-            method: "PATCH",
-            url: uri,
-            body: body.as_bytes().unwrap_or_default(),
-        };
-        let headers = self.signer.headers(&signed, Some(token)).await?;
-
-        let res = http_client()
-            .request(Method::PATCH, uri, Some(headers), body)
-            .await?;
-        res.parse_json().await
+        self.signer
+            .send(Method::PATCH, uri, body, Some(token))
+            .await?
+            .parse_json()
+            .await
     }
 
     async fn discover_dsp_base(&self, grant_endpoint: &str) -> String {
@@ -288,21 +246,16 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn send_rotation_req(&self, grant: &sent_grant::Model) -> Outcome<GrantResponse> {
         info!("Rotating the token of a grant with a peer");
-        let uri = require_field(grant.managing_uri.as_ref(), "managing uri")?;
-        let headers = self.managing_headers(grant, "POST").await?;
-        let res = http_client()
-            .post(uri, Some(headers), HttpBody::None)
-            .await?;
-        res.parse_json().await
+        self.send_managing(grant, Method::POST)
+            .await?
+            .parse_json()
+            .await
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn send_revocation_req(&self, grant: &sent_grant::Model) -> Outcome<()> {
         info!("Revoking the token of a grant with a peer");
-        let uri = require_field(grant.managing_uri.as_ref(), "managing uri")?;
-        let headers = self.managing_headers(grant, "DELETE").await?;
-        http_client()
-            .delete(uri, Some(headers), HttpBody::None)
+        self.send_managing(grant, Method::DELETE)
             .await?
             .ensure_success()
             .await?;

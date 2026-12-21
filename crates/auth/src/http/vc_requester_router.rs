@@ -21,8 +21,13 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use common::routes::auth::vc_request;
 use serde_json::Value;
 use ymir_core::errors::AppResult;
+use ymir_core::types::access::UserInfo;
+use ymir_data::paginated_spec::Paginated;
+use ymir_data::query::{QueryFilter, QuerySpec};
+use ymir_data::repo::traits::sent::SentGrantFilter;
 use ymir_gnap::entities::sent_grant::Model;
 use ymir_gnap::finish::CallbackBody;
 use ymir_http::extract::Extract;
@@ -33,11 +38,6 @@ use crate::modules::VcRequesterModule;
 use crate::types::PresentBody;
 use crate::types::ReachAuthority;
 use crate::types::ResolvedPresentation;
-use common::routes::auth::vc_request;
-use ymir_core::types::access::UserInfo;
-use ymir_data::paginated_spec::Paginated;
-use ymir_data::query::{QueryFilter, QuerySpec};
-use ymir_data::repo::traits::sent::SentGrantFilter;
 
 pub type VcRequesterQuery = QuerySpec<SentGrantFilter>;
 

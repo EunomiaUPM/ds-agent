@@ -15,13 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::services::events::AuthEvents;
-use crate::services::{HasEventSink, HasGaiaSelfAttester};
-use crate::types::gaia::{
-    CertificateNumber, ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome,
-    NotaryForm,
-};
-use crate::types::{RequesterCheck, ResolvedPresentation};
 use async_trait::async_trait;
 use axum::http::header::ACCEPT;
 use axum::http::{HeaderMap, StatusCode};
@@ -46,17 +39,21 @@ use ymir_wallet_client::types::Oid4vcUri;
 use ymir_wallet_client::types::PresentRequest;
 use ymir_wallet_client::HasWallet;
 
+use crate::services::{HasEvents, HasGaia};
+use crate::types::gaia::{
+    CertificateNumber, ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome,
+    NotaryForm,
+};
+use crate::types::{RequesterCheck, ResolvedPresentation};
+
 /// Issuing this participant's own Gaia-X credentials.
 #[async_trait]
-pub trait GaiaSelfAttesterModule:
-    HasGaiaSelfAttester + HasWallet + HasEventSink + Send + Sync + 'static
-{
+pub trait GaiaSelfAttesterModule: HasGaia + HasWallet + HasEvents + Send + Sync + 'static {
     /// Attests the connector's shared identity, hence admin only.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn generate_gaia_vcs(&self, user: &UserInfo) -> Outcome<()> {
         user.require_root()?;
         let gaia = self.gaia()?;
-        let issuer = self.try_issuer()?;
         // The legal person links the subject of the newest registration number in the wallet.
         let registration = self
             .newest_registration()
@@ -66,10 +63,10 @@ pub trait GaiaSelfAttesterModule:
             .and_then(Value::as_str)
             .map(str::to_string)
             .ok_or_else(|| Errors::forbidden("The registration number has no subject"))?;
-        let legal_p = gaia.generate_legal_person(&registration).await?;
-        let terms = gaia.generate_terms_cons_vc().await?;
-        let legal_p = issuer.sign_claims(&legal_p).await?;
-        let terms = issuer.sign_claims(&terms).await?;
+        let legal_p = gaia.attester().generate_legal_person(&registration).await?;
+        let terms = gaia.attester().generate_terms_cons_vc().await?;
+        let legal_p = gaia.issuer().sign_claims(&legal_p).await?;
+        let terms = gaia.issuer().sign_claims(&terms).await?;
 
         let legal_p = vc::Plan {
             vc_body: EncodedVc::Jwt(legal_p.as_str().to_string()),
@@ -80,11 +77,9 @@ pub trait GaiaSelfAttesterModule:
         self.wallet().store_vc(legal_p).await?;
         self.wallet().store_vc(terms).await?;
 
-        AuthEvents::gaia_self_issued(
-            self.event_sink().as_ref(),
-            vec!["LegalPerson".to_string(), "Issuer".to_string()],
-        )
-        .await;
+        self.events()
+            .gaia_self_issued(vec!["LegalPerson".to_string(), "Issuer".to_string()])
+            .await;
         Ok(())
     }
 
@@ -112,7 +107,7 @@ pub trait GaiaSelfAttesterModule:
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn certificate_numbers(&self, user: &UserInfo) -> Outcome<Vec<CertificateNumber>> {
         user.require_root()?;
-        self.gaia()?.certificate_numbers().await
+        self.gaia()?.attester().certificate_numbers().await
     }
 
     /// A registration number credential from the Gaia-X Notary at `form.url`, stored in the wallet.
@@ -289,12 +284,9 @@ pub trait GaiaSelfAttesterModule:
     }
 
     async fn compliance_event(&self, stored: &vc::Model) {
-        AuthEvents::gaia_received(
-            self.event_sink().as_ref(),
-            &stored.id,
-            stored.vc_type.to_string(),
-        )
-        .await;
+        self.events()
+            .gaia_received(&stored.id, stored.vc_type.to_string())
+            .await;
     }
 }
 

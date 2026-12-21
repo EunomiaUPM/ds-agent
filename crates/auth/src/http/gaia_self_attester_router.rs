@@ -17,7 +17,6 @@
 
 use std::sync::Arc;
 
-use crate::modules::GaiaSelfAttesterModule;
 use axum::extract::Query;
 use axum::extract::State;
 use axum::routing::{get, post};
@@ -27,14 +26,14 @@ use ymir_core::errors::AppResult;
 use ymir_core::types::access::UserInfo;
 use ymir_vc::entities::vc;
 use ymir_wallet_client::types::Oid4vcUri;
+use ymir_wallet_client::types::PresentRequest;
 
+use crate::modules::GaiaSelfAttesterModule;
 use crate::types::gaia::{
     CertificateNumber, ComplianceForm, DispatcherAuthorize, DispatcherExtension, DispatcherOutcome,
     DispatcherQuery, NotaryForm,
 };
-
 use crate::types::ResolvedPresentation;
-use ymir_wallet_client::types::PresentRequest;
 
 /// Routes of the Gaia-X self-attestation.
 pub struct GaiaSelfAttesterRouter {

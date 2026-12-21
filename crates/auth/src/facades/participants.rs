@@ -25,9 +25,9 @@ use ymir_core::entities::participant;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 use ymir_data::query::QuerySpec;
+use ymir_data::repo::traits::shared::ParticipantFilter;
 
 use crate::modules::ParticipantModule;
-use ymir_data::repo::traits::shared::ParticipantFilter;
 
 /// Participants read straight from the participant module, as the given user sees them.
 pub struct ParticipantsLocalFacade {

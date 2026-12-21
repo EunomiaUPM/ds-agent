@@ -29,9 +29,9 @@ use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
 use ymir_wallet_client::types::Oid4vcUri;
 
 use crate::support::builders::{
-    issued_token_response, participant, participant_plan, presentation_request, reach_authority,
-    relation, resource_req, sent_grant_plan, sent_interaction, sent_interaction_plan,
-    sent_verification, sent_verification_plan, vc_request,
+    issued_token_response, participant, presentation_request, reach_authority, resource_req,
+    sent_grant_plan, sent_interaction, sent_interaction_plan, sent_verification,
+    sent_verification_plan, vc_request,
 };
 use crate::support::mocks::Doubles;
 
@@ -92,22 +92,12 @@ async fn automatic_issuance_redeems_and_stores_the_authority() {
         .withf(|uri| uri == "openid-credential-offer://authority")
         .times(1)
         .returning(|_| Ok(()));
-    d.vc_requester
-        .expect_build_authority_plan()
-        .returning(|grant| {
-            let mut plan = participant_plan(&grant.participant_id);
-            plan.participant_type = ParticipantType::Authority;
-            plan
-        });
     d.repos
         .participant
         .expect_create_if_absent()
         .withf(|plan| plan.participant_type == ParticipantType::Authority)
         .times(1)
         .returning(|plan| Ok(participant(&plan.participant_id)));
-    d.vc_requester
-        .expect_build_auth_relation()
-        .returning(|grant| relation(&grant.user_id, grant.role.as_str(), &grant.participant_id));
     d.repos
         .participant_relation
         .expect_force_update()
@@ -176,16 +166,10 @@ async fn root_redeems_any_offer() {
         .times(1)
         .returning(|_| Ok(()));
     d.repos.sent_grant.expect_update().returning(Ok);
-    d.vc_requester
-        .expect_build_authority_plan()
-        .returning(|grant| participant_plan(&grant.participant_id));
     d.repos
         .participant
         .expect_create_if_absent()
         .returning(|plan| Ok(participant(&plan.participant_id)));
-    d.vc_requester
-        .expect_build_auth_relation()
-        .returning(|grant| relation(&grant.user_id, grant.role.as_str(), &grant.participant_id));
     d.repos
         .participant_relation
         .expect_force_update()

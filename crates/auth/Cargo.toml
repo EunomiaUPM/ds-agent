@@ -34,6 +34,7 @@ tower-http = { workspace = true }
 async-trait = {workspace = true}
 ymir-core = { workspace = true }
 ymir-client = { workspace = true }
+ymir-cache = { workspace = true }
 ymir-crypto = { workspace = true }
 ymir-vc = { workspace = true }
 ymir-oid4vc = { workspace = true }

@@ -18,7 +18,7 @@
 //! PeerConnectorModule: onboarding with a peer through GNAP, presenting over OID4VP when the
 //! peer asks, following the peer's callback, and the token a user presents to a peer.
 
-use auth::modules::PeerConnectorModule;
+use auth::modules::{PeerConnectorModule, PeerTokenModule};
 use common::facades::auth::grants::PeerToken;
 use common::test_utils::scopes::TestUsers;
 use ymir_core::errors::Errors;
@@ -30,9 +30,9 @@ use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
 use ymir_wallet_client::types::Oid4vcUri;
 
 use crate::support::builders::{
-    issued_token_response, participant, participant_plan, presentation_request, reach_provider,
-    relation, resource_req, sent_grant, sent_grant_plan, sent_interaction, sent_interaction_plan,
-    sent_verification, sent_verification_plan,
+    issued_token_response, participant, presentation_request, reach_provider, resource_req,
+    sent_grant, sent_grant_plan, sent_interaction, sent_interaction_plan, sent_verification,
+    sent_verification_plan,
 };
 use crate::support::mocks::Doubles;
 
@@ -113,18 +113,12 @@ async fn completed_grant_stores_the_peer_and_the_users_relation() {
         .expect_get_by_id()
         .returning(|id| Ok(resource_req(id)));
     d.repos.resource_req.expect_update().returning(Ok);
-    d.peer_connector
-        .expect_build_mate_plan()
-        .returning(|grant| participant_plan(&grant.participant_id));
     d.repos
         .participant
         .expect_create_if_absent()
         .withf(|plan| plan.participant_id == "did:web:peer")
         .times(1)
         .returning(|plan| Ok(participant(&plan.participant_id)));
-    d.peer_connector
-        .expect_build_mate_relation()
-        .returning(|grant| relation(&grant.user_id, grant.role.as_str(), &grant.participant_id));
     d.repos
         .participant_relation
         .expect_force_update()

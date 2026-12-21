@@ -23,10 +23,16 @@ use std::sync::Arc;
 use auth::core::AuthCore;
 use auth::data::{MockAuthRepoTrait, MockRegisteredDatasetRepoTrait};
 use auth::services::callback::MockCallbackTrait;
-use auth::services::gaia_self_attester::MockGaiaSelfAttesterTrait;
+use auth::services::events::AuthEvents;
+use auth::services::gaia_self_attester::{
+    GaiaServices, GaiaServicesTrait, MockGaiaSelfAttesterTrait,
+};
+use auth::services::gate_token::cache::TokenAuthCache;
+use auth::services::gate_token::MockGateTokenTrait;
 use auth::services::gatekeeper::MockGateKeeperTrait;
 use auth::services::peer_connector::MockPeerConnectorTrait;
 use auth::services::vc_requester::MockVcRequesterTrait;
+use events::NoopEventSink;
 use ymir_data::repo::traits::received::{
     MockRecvGrantRepoTrait, MockRecvInteractionRepoTrait, MockRecvVerificationRepoTrait,
 };
@@ -63,6 +69,7 @@ pub struct Doubles {
     pub peer_connector: MockPeerConnectorTrait,
     pub callback: MockCallbackTrait,
     pub gatekeeper: MockGateKeeperTrait,
+    pub gate_token: MockGateTokenTrait,
     pub verifier: MockVerifierTrait,
     pub wallet: MockWalletTrait,
     pub gaia: MockGaiaSelfAttesterTrait,
@@ -114,35 +121,45 @@ impl Repos {
 impl Doubles {
     /// `AuthCore` over these doubles, with Gaia-X and the issuer enabled.
     pub fn core(self) -> AuthCore {
-        AuthCore::new(
-            Arc::new(self.vc_requester),
-            Arc::new(self.peer_connector),
-            Arc::new(self.callback),
-            Arc::new(self.gatekeeper),
-            Arc::new(self.verifier),
-            Arc::new(self.repos.factory()),
-            Arc::new(self.wallet),
-            Some(Arc::new(self.gaia)),
-            Some(Arc::new(self.issuer)),
-            address(),
-            None,
-        )
+        self.assemble(true)
     }
 
     /// `AuthCore` without Gaia-X self-attester or local issuer configured.
     pub fn core_without_gaia(self) -> AuthCore {
-        AuthCore::new(
-            Arc::new(self.vc_requester),
-            Arc::new(self.peer_connector),
-            Arc::new(self.callback),
-            Arc::new(self.gatekeeper),
-            Arc::new(self.verifier),
-            Arc::new(self.repos.factory()),
-            Arc::new(self.wallet),
-            None,
-            None,
-            address(),
-            None,
-        )
+        self.assemble(false)
+    }
+
+    fn assemble(self, with_gaia: bool) -> AuthCore {
+        let Doubles {
+            repos,
+            vc_requester,
+            peer_connector,
+            callback,
+            gatekeeper,
+            gate_token,
+            verifier,
+            wallet,
+            gaia,
+            issuer,
+        } = self;
+        let gaia = with_gaia.then(|| {
+            let gaia: Arc<dyn GaiaServicesTrait> =
+                Arc::new(GaiaServices::new(Arc::new(gaia), Arc::new(issuer)));
+            gaia
+        });
+        AuthCore {
+            vc_requester: Arc::new(vc_requester),
+            peer_connector: Arc::new(peer_connector),
+            callback: Arc::new(callback),
+            gatekeeper: Arc::new(gatekeeper),
+            gate_token: Arc::new(gate_token),
+            verifier: Arc::new(verifier),
+            repo: Arc::new(repos.factory()),
+            wallet: Arc::new(wallet),
+            gaia,
+            address: address(),
+            events: Arc::new(AuthEvents::new(Arc::new(NoopEventSink))),
+            token_cache: Arc::new(TokenAuthCache::default()),
+        }
     }
 }

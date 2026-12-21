@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::services::{HasAddress, HasRepo};
 use async_trait::async_trait;
 use chrono::Utc;
 use json_value_merge::Merge;
@@ -33,10 +32,15 @@ use ymir_data::BatchRequests;
 use ymir_data::ListSort;
 use ymir_wallet_client::HasWallet;
 
+use super::ParticipantRecordModule;
+use crate::services::{HasAddress, HasRepo};
+
 /// The participant registry: peers and authorities this connector knows, and itself. Every read
 /// done for a user applies the visibility rules of the participant repository.
 #[async_trait]
-pub trait ParticipantModule: HasWallet + HasRepo + HasAddress + Send + Sync + 'static {
+pub trait ParticipantModule:
+    ParticipantRecordModule + HasWallet + HasRepo + HasAddress + Send + Sync + 'static
+{
     /// Page of participants visible to `user`.
     #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
     async fn get_all(
@@ -128,9 +132,9 @@ pub trait ParticipantModule: HasWallet + HasRepo + HasAddress + Send + Sync + 's
         extra_fields: serde_json::Value,
     ) -> Outcome<Model> {
         user.require_root()?;
-        let mut mate = self.get_by_id(user, id).await?;
-        mate.extra_fields.merge(&extra_fields);
-        self.repo().participant().update(mate).await
+        let mut participant = self.get_by_id(user, id).await?;
+        participant.extra_fields.merge(&extra_fields);
+        self.repo().participant().update(participant).await
     }
 
     /// Adds the participant if new (an existing one is left as it is) and `user`'s relation with
@@ -142,18 +146,13 @@ pub trait ParticipantModule: HasWallet + HasRepo + HasAddress + Send + Sync + 's
         payload: Plan,
         visibility: Visibility,
     ) -> Outcome<Model> {
-        let model = self.repo().participant().create_if_absent(payload).await?;
         let relation = participant_relation::Model {
             user_id: user.id().to_string(),
-            participant_id: model.participant_id.clone(),
+            participant_id: payload.participant_id.clone(),
             username: user.username().map(ToString::to_string),
             role: user.role().clone(),
             visibility,
         };
-        self.repo()
-            .participant_relation()
-            .force_update(relation)
-            .await?;
-        Ok(model)
+        self.record_participant(payload, relation).await
     }
 }

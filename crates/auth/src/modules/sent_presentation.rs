@@ -15,8 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::services::HasRepo;
-use crate::types::{RequesterCheck, ResolvedPresentation};
 use async_trait::async_trait;
 use chrono::Utc;
 use ymir_core::errors::{Errors, Outcome};
@@ -25,6 +23,9 @@ use ymir_oid4vc::entities::sent_verification;
 use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
 use ymir_wallet_client::types::PresentationChoice;
 use ymir_wallet_client::HasWallet;
+
+use crate::services::HasRepo;
+use crate::types::{RequesterCheck, ResolvedPresentation};
 
 /// The presentation request of a sent grant (to a peer or an authority), answered by the holder:
 /// resolved with who asks for it checked against the grant's counterpart and what the wallet would

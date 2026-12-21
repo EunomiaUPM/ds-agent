@@ -17,18 +17,28 @@
 
 //! One trait per capability, with the use case logic as default methods.
 
+mod dataset_registry;
 mod gaia_self_attester;
+mod gate_token;
 mod gatekeeper;
 mod participant;
+mod participant_record;
 mod peer_connector;
+mod peer_token;
 mod sent_presentation;
 mod vc_requester;
 mod verifier;
 
+pub use dataset_registry::DatasetRegistryModule;
 pub use gaia_self_attester::GaiaSelfAttesterModule;
+pub use gate_token::GateTokenModule;
 pub use gatekeeper::GateKeeperModule;
 pub use participant::ParticipantModule;
+pub use participant_record::{
+    grant_relation, holder_plan, holder_relation, participant_plan, ParticipantRecordModule,
+};
 pub use peer_connector::PeerConnectorModule;
+pub use peer_token::PeerTokenModule;
 pub use sent_presentation::SentPresentationModule;
 pub use vc_requester::VcRequesterModule;
 pub use verifier::VerifierModule;

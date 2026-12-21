@@ -19,6 +19,7 @@ use std::sync::Arc;
 
 use axum::http::header::AUTHORIZATION;
 use axum::http::HeaderMap;
+use ymir_client::{http_client, ClientTrait, HttpBody, Method, Response};
 use ymir_core::errors::Outcome;
 use ymir_core::utils::{json_headers, ParseHeaderExt};
 use ymir_crypto::capabilities::{HttpSig, HttpSigKey, SignedRequest};
@@ -42,13 +43,28 @@ impl GnapSigner {
         Ok(self.vault.read(&IDENTITY_CERT).await?.text().to_string())
     }
 
+    /// Sends `body` to `url` signed with the agent's key; with `token`, as `GNAP <token>`.
+    pub async fn send(
+        &self,
+        method: Method,
+        url: &str,
+        body: HttpBody,
+        token: Option<&str>,
+    ) -> Outcome<Response> {
+        let signed = SignedRequest {
+            method: method.as_str(),
+            url,
+            body: body.as_bytes().unwrap_or_default(),
+        };
+        let headers = self.headers(&signed, token).await?;
+        http_client()
+            .request(method, url, Some(headers), body)
+            .await
+    }
+
     /// The HTTP signature of `method url body`, over JSON headers when there is a body; with
     /// `token`, also `authorization: GNAP <token>`.
-    pub async fn headers(
-        &self,
-        req: &SignedRequest<'_>,
-        token: Option<&str>,
-    ) -> Outcome<HeaderMap> {
+    async fn headers(&self, req: &SignedRequest<'_>, token: Option<&str>) -> Outcome<HeaderMap> {
         let material = KeyMaterial::Cert(self.cert().await?);
         let key = PrivateKey::try_from(self.vault.read(&IDENTITY_PRIVATE_KEY).await?)?;
         let authorization = token.map(|token| format!("GNAP {token}"));

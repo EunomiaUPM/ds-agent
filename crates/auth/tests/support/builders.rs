@@ -23,7 +23,7 @@
 
 use chrono::Utc;
 use serde_json::json;
-use ymir_core::entities::{participant, participant_relation};
+use ymir_core::entities::participant;
 use ymir_gnap::access_token::{BoundToken, TokenManagement};
 use ymir_gnap::entities::received_grant;
 use ymir_gnap::entities::received_interaction;
@@ -336,17 +336,6 @@ pub fn participant_plan(id: &str) -> participant::Plan {
         participant_type: ParticipantType::Agent,
         base_url: "http://peer".to_string(),
         extra_fields: None,
-    }
-}
-
-/// Relation of `user_id` (under `role_path`) with participant `id`, private.
-pub fn relation(user_id: &str, role_path: &str, id: &str) -> participant_relation::Model {
-    participant_relation::Model {
-        user_id: user_id.to_string(),
-        participant_id: id.to_string(),
-        username: None,
-        role: role(role_path),
-        visibility: Visibility::Private,
     }
 }
 

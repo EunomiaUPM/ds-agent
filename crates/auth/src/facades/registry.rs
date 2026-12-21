@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The catalog registering its datasets with the gatekeeper in-process.
+//! The catalog registering its datasets with the gate in-process.
 
 use std::sync::Arc;
 
@@ -24,30 +24,30 @@ use common::facades::auth::registry::RegistryFacadeTrait;
 use common::registered_dataset;
 use ymir_core::errors::Outcome;
 
-use crate::modules::GateKeeperModule;
+use crate::modules::DatasetRegistryModule;
 
-/// Registry port served by the gatekeeper in the same process.
+/// Registry port served by the gate's dataset registry in the same process.
 pub struct RegistryLocalFacade {
-    gatekeeper: Arc<dyn GateKeeperModule>,
+    registry: Arc<dyn DatasetRegistryModule>,
 }
 
 impl RegistryLocalFacade {
-    pub fn new(gatekeeper: Arc<dyn GateKeeperModule>) -> Self {
-        Self { gatekeeper }
+    pub fn new(registry: Arc<dyn DatasetRegistryModule>) -> Self {
+        Self { registry }
     }
 }
 
 #[async_trait]
 impl RegistryFacadeTrait for RegistryLocalFacade {
     async fn sync_datasets(&self, datasets: Vec<registered_dataset::Model>) -> Outcome<()> {
-        self.gatekeeper.register_datasets(datasets).await
+        self.registry.register_datasets(datasets).await
     }
 
     async fn upsert_datasets(&self, datasets: Vec<registered_dataset::Model>) -> Outcome<()> {
-        self.gatekeeper.upsert_datasets(datasets).await
+        self.registry.upsert_datasets(datasets).await
     }
 
     async fn unregister_datasets(&self, ids: Vec<String>) -> Outcome<()> {
-        self.gatekeeper.unregister_datasets(&ids).await
+        self.registry.unregister_datasets(&ids).await
     }
 }

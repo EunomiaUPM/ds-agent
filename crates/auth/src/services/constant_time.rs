@@ -15,11 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! `AuthCore` and the trait bundling every module.
-
-#[allow(clippy::module_inception)]
-mod core;
-mod orchestrator;
-
-pub use core::AuthCore;
-pub use orchestrator::AuthOrchestratorTrait;
+/// Compares two secrets without stopping at the first differing byte.
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let diff = a
+        .iter()
+        .zip(b.iter())
+        .fold(0u8, |acc, (&lhs, &rhs)| acc | (lhs ^ rhs));
+    std::hint::black_box(diff) == 0
+}

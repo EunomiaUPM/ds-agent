@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use auth::services::callback::{BasicCallbackService, CallbackTrait};
-use auth::workers::GrantExpiryWorker;
+use auth::GrantExpiryWorker;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use sha2::{Digest, Sha256, Sha384, Sha512};

@@ -15,15 +15,15 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::types::ReachAuthority;
 use async_trait::async_trait;
-use ymir_core::entities::{participant, participant_relation};
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 use ymir_gnap::entities::{sent_grant, sent_interaction};
 use ymir_gnap::grant_request::interact::InteractStart;
 use ymir_gnap::grant_response::{CredentialAnswer, GrantResponse};
 use ymir_oid4vc::entities::sent_verification;
+
+use crate::types::ReachAuthority;
 
 /// Client side of GNAP towards an authority: building, sending and reading credential requests.
 #[mockall::automock]
@@ -34,11 +34,6 @@ pub trait VcRequesterTrait: Send + Sync + 'static {
     fn build_interaction_plan(&self, id: &str, start: InteractStart) -> sent_interaction::Plan;
     /// Presentation the authority asks for at `uri`.
     fn build_verification_plan(&self, uri: &str, id: &str) -> Outcome<sent_verification::Plan>;
-    /// Participant record of the authority once the credential is issued.
-    fn build_authority_plan(&self, grant: &sent_grant::Model) -> participant::Plan;
-    /// Relation of the user who requested the credential with the authority, under the role and
-    /// visibility the grant was sent with.
-    fn build_auth_relation(&self, grant: &sent_grant::Model) -> participant_relation::Model;
     async fn send_grant_req(
         &self,
         grant: &sent_grant::Model,

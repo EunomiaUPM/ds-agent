@@ -15,17 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::services::gatekeeper::IssuedToken;
 use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
-use chrono::{DateTime, Utc};
-use ymir_core::entities::{participant, participant_relation};
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::RolePath;
 use ymir_core::types::access::Visibility;
 use ymir_gnap::continuation::ModifyRequest;
-use ymir_gnap::entities::received_grant::FinalRotation;
 use ymir_gnap::entities::resource_req;
 use ymir_gnap::entities::{received_grant, received_interaction};
 use ymir_gnap::finish::InteractionFinishResponse;
@@ -66,10 +62,6 @@ pub trait GateKeeperTrait: Send + Sync + 'static {
         previous: &received_interaction::Model,
         interact: Option<InteractRequest>,
     ) -> Outcome<received_interaction::Plan>;
-    /// Participant record of the peer once verified.
-    fn build_mate_plan(&self, holder: &str, nick: &str, base_url: &str) -> participant::Plan;
-    /// Private relation of the verification with the verified peer, under `role`.
-    fn build_mate_rel_plan(&self, role: &RolePath, holder: &str) -> participant_relation::Model;
     /// Parses a grant request; only HTTP signature key proofs are accepted.
     fn validate_grant_req(&self, payload: &Bytes, headers: &HeaderMap) -> Outcome<GrantRequest>;
 
@@ -93,19 +85,4 @@ pub trait GateKeeperTrait: Send + Sync + 'static {
         model: &received_interaction::Model,
         verification_result: Outcome<()>,
     ) -> Outcome<InteractionFinishResponse>;
-
-    fn issue_token(&self, grant: &mut received_grant::Model, now: DateTime<Utc>) -> IssuedToken;
-    fn rotate_token(
-        &self,
-        grant: &received_grant::Model,
-        now: DateTime<Utc>,
-    ) -> Outcome<(FinalRotation, IssuedToken)>;
-    fn validate_managing_req(
-        &self,
-        grant: &received_grant::Model,
-        interaction: &received_interaction::Model,
-        method: &str,
-        payload: &Bytes,
-        headers: &HeaderMap,
-    ) -> Outcome<()>;
 }

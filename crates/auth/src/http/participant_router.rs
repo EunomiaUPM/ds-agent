@@ -17,7 +17,6 @@
 
 use std::sync::Arc;
 
-use crate::modules::ParticipantModule;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
@@ -36,6 +35,8 @@ use ymir_data::BatchRequests;
 use ymir_http::extract::Extract;
 use ymir_http::extract::PathId;
 
+use crate::modules::ParticipantModule;
+
 pub type ParticipantQuery = QuerySpec<ParticipantFilter>;
 
 /// Routes of the participant registry (`/mates`).
@@ -48,8 +49,10 @@ impl ParticipantRouter {
     // Sub-routers
     // ==========================================================================================
 
-    pub fn new(mater: Arc<dyn ParticipantModule>) -> ParticipantRouter {
-        ParticipantRouter { manager: mater }
+    pub fn new(participants: Arc<dyn ParticipantModule>) -> ParticipantRouter {
+        ParticipantRouter {
+            manager: participants,
+        }
     }
 
     /// Participant routes; mounted behind the OAuth guard.

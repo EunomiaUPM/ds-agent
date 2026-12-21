@@ -15,9 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::types::ReachProvider;
 use async_trait::async_trait;
-use ymir_core::entities::{participant, participant_relation};
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 use ymir_gnap::entities::resource_req;
@@ -25,6 +23,8 @@ use ymir_gnap::entities::{sent_grant, sent_interaction};
 use ymir_gnap::grant_request::access::ResourceAccess;
 use ymir_gnap::grant_response::{GrantResponse, RotationAnswer, TokenAnswer};
 use ymir_oid4vc::entities::sent_verification;
+
+use crate::types::ReachProvider;
 
 /// Client side of GNAP towards a peer: building, sending and reading grant requests.
 #[mockall::automock]
@@ -37,11 +37,6 @@ pub trait PeerConnectorTrait: Send + Sync + 'static {
         -> resource_req::Model;
     /// Presentation the peer asks for at `uri`.
     fn build_verification_plan(&self, uri: &str, id: &str) -> Outcome<sent_verification::Plan>;
-    /// Participant record of the peer once the grant completes.
-    fn build_mate_plan(&self, grant: &sent_grant::Model) -> participant::Plan;
-    /// Relation of the user who sent the grant with the peer, under the role and visibility the
-    /// grant was sent with.
-    fn build_mate_relation(&self, grant: &sent_grant::Model) -> participant_relation::Model;
     async fn send_grant_req(
         &self,
         grant: &sent_grant::Model,

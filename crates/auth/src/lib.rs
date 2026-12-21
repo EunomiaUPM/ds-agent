@@ -41,4 +41,7 @@ pub mod modules;
 pub mod services;
 pub mod setup;
 pub mod types;
-pub mod workers;
+
+mod grant_expiry;
+
+pub use grant_expiry::GrantExpiryWorker;

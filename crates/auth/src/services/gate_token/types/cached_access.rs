@@ -15,13 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Event payloads of the auth flows (they were `ymir_events::schemas::identity`); same topics and
-//! payload types.
+use common::facades::auth::grants::VerifiedPeer;
+use ymir_gnap::grant_request::access::ResourceAccess;
 
-mod grant;
-mod issuance;
-mod verification;
-
-pub use grant::{GrantAction, GrantDirection, IdentityGrantPayload};
-pub use issuance::{CredentialIssuancePayload, IssuanceAction};
-pub use verification::{VerificationAction, VerificationDirection, VerificationPayload};
+/// A token whose grant is known: the grant, the peer and what it grants.
+pub struct CachedAccess {
+    pub grant_id: String,
+    pub peer: VerifiedPeer,
+    pub granted: Vec<ResourceAccess>,
+}

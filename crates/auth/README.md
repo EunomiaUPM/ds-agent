@@ -11,14 +11,14 @@ src/
 ├── lib.rs           SERVICE_NAME (`auth-agent`)
 ├── main.rs          AgentCli::<AuthBoot>
 ├── config/          The `auth` section (`AuthConfig`) and the standalone root (`AuthAgentConfig`)
-├── core/            AuthCore: wires all capabilities and shared L1 token cache
-├── modules/         Capability traits (Participant, VcRequester, PeerConnector, SentPresentation, GateKeeper, Verifier, GaiaSelfAttester)
-├── services/        GNAP gatekeeper, peer connector, VC requester, HttpSig callbacks, GNAP signer, Gaia-X self-attester, events
+├── core.rs          AuthCore: wires all capabilities and the token cache
+├── modules/         Capability traits (Participant, VcRequester, PeerConnector, PeerToken, ParticipantRecord, SentPresentation, GateKeeper, GateToken, DatasetRegistry, Verifier, GaiaSelfAttester)
+├── services/        GNAP gatekeeper and its tokens, peer connector, VC requester, HttpSig callbacks, GNAP signer, Gaia-X self-attester, events
 ├── types/           Request bodies and views shared by routers, modules and services; Gaia-X forms; token lifetimes
 ├── data/            Migrations and repositories: ymir's plus `registered_datasets`
 ├── facades/         In-process adapters (`ParticipantsLocalFacade`, `GrantsLocalFacade`, `RegistryLocalFacade`)
 ├── http/            Per-capability Axum routers mounted by `AuthRouter`
-├── workers/         `GrantExpiryWorker` sweeping expired/stale grants and pending verifications
+├── grant_expiry.rs  `GrantExpiryWorker` sweeping expired/stale grants and pending verifications
 └── setup/           `AuthModule`, `AuthSeeder`, and standalone bootstrap
 tests/
 ├── modules/         Capability, service, worker, and HTTP router tests over mocked ports
@@ -31,9 +31,13 @@ tests/
 | Module | Purpose |
 |---|---|
 | `ParticipantModule` | Participant registry (`mates`) scoped by caller role/visibility, plus `myself` derived from the active wallet identity |
+| `ParticipantRecordModule` | Stores a participant (if new) and a user's relation with it; shared by the flows that end in a known peer or authority |
 | `VcRequesterModule` | Requests credentials from authorities over GNAP, verifies counterparty OID4VP challenges (`SentPresentationModule`), and redeems OID4VCI offers |
-| `PeerConnectorModule` | Initiates GNAP access grants, widens access (`PATCH`), rotates/renews tokens, and revokes grants on disconnect |
-| `GateKeeperModule` | Validates HttpSig-bound GNAP requests/continuations/modifications/rotations/revocations and authorizes peer tokens per dataset/catalog |
+| `PeerConnectorModule` | Initiates GNAP access grants with peers, follows their answers and presentations, and revokes grants on disconnect |
+| `PeerTokenModule` | The tokens held towards peers for the other agents: kept fresh (rotated, renewed) and widened (`PATCH`) when a need is not covered |
+| `GateKeeperModule` | Answers HttpSig-bound GNAP requests, continuations and modifications from peers, granting what their presentations cover |
+| `GateTokenModule` | The tokens issued to peers: verified and authorized per dataset/catalog for the other agents, rotated and revoked by the peer |
+| `DatasetRegistryModule` | The datasets the catalog registers with the gate, and the credentials each asks for |
 | `VerifierModule` | Serves signed Request Objects and verifies single-use (`Pending`) OID4VP presentations |
 | `GaiaSelfAttesterModule` | Root-only Gaia-X certificate inspection, Notary registration VCs, LegalPerson/Terms self-issuance, Compliance, and Dispatcher flows (mounted only when `legal_person` is configured) |
 
@@ -49,8 +53,8 @@ the vault (`identity/cert`, `identity/private_key`) at each signed GNAP request.
 
 `AuthModule::local_ports()` provides `AuthPorts` to sibling modules in the monolith:
 - `ParticipantsLocalFacade` — participant resolution for `catalog-agent`, `negotiation-agent`, and `transfer-agent`.
-- `GrantsLocalFacade` — peer token verification/authorization (`GateKeeperModule`) and outbound peer token acquisition (`PeerConnectorModule`).
-- `RegistryLocalFacade` — incremental dataset registration from `catalog-agent` into the gatekeeper's dataset requirement registry.
+- `GrantsLocalFacade` — peer token verification/authorization (`GateTokenModule`) and outbound peer token acquisition (`PeerTokenModule`).
+- `RegistryLocalFacade` — incremental dataset registration from `catalog-agent` into the gate's dataset registry (`DatasetRegistryModule`).
 
 ## HTTP Surface
 

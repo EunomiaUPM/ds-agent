@@ -15,6 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-mod grant_expiry;
+use ymir_gnap::entities::received_grant::FinalRotation;
 
-pub use grant_expiry::GrantExpiryWorker;
+use super::IssuedToken;
+
+/// A new final and managing token: their hashes to store, and the tokens to hand to the peer.
+pub struct NewTokens {
+    pub stored: FinalRotation,
+    pub issued: IssuedToken,
+}

@@ -15,26 +15,15 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use ymir_wallet_client::WalletModuleTrait;
+use std::sync::Arc;
 
-use crate::modules::{
-    GaiaSelfAttesterModule, GateKeeperModule, ParticipantModule, PeerConnectorModule,
-    VcRequesterModule, VerifierModule,
-};
-use crate::services::HasAddress;
+use ymir_issuer::IssuerTrait;
 
-/// Every capability module at once, as one trait object for the routers.
-pub trait AuthOrchestratorTrait:
-    PeerConnectorModule
-    + WalletModuleTrait
-    + ParticipantModule
-    + GaiaSelfAttesterModule
-    + VerifierModule
-    + VcRequesterModule
-    + GateKeeperModule
-    + HasAddress
-    + Send
-    + Sync
-    + 'static
-{
+use super::GaiaSelfAttesterTrait;
+
+/// Gaia-X self-attestation and the local issuer that signs it, configured together.
+#[mockall::automock]
+pub trait GaiaServicesTrait: Send + Sync + 'static {
+    fn attester(&self) -> Arc<dyn GaiaSelfAttesterTrait>;
+    fn issuer(&self) -> Arc<dyn IssuerTrait>;
 }

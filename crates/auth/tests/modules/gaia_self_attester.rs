@@ -27,13 +27,13 @@ use common::test_utils::scopes::TestUsers;
 use serde_json::json;
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
+use ymir_gaiax::vc_types;
 use ymir_oauth::token_validator::MockOauthTokenValidatorTrait;
 use ymir_vc::entities::vc;
 use ymir_vc::vcs::EncodedVc;
 
 use crate::support::builders::{signed_vc, stored_vc, vc_claims};
 use crate::support::mocks::Doubles;
-use ymir_gaiax::vc_types;
 
 /// Both credentials are signed and stored in the wallet as JWTs.
 #[tokio::test]

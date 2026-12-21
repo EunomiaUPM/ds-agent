@@ -15,17 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::data::AuthRepoTrait;
-use crate::services::callback::CallbackTrait;
-use crate::services::gaia_self_attester::GaiaSelfAttesterTrait;
-use crate::services::gatekeeper::{GateKeeperTrait, TokenAuthCache};
-use crate::services::peer_connector::PeerConnectorTrait;
-use crate::services::vc_requester::VcRequesterTrait;
-use events::EventSinkTrait;
 use std::sync::Arc;
+
 use ymir_core::config::address::ApiAddress;
 use ymir_core::errors::Outcome;
-use ymir_issuer::IssuerTrait;
+
+use super::callback::CallbackTrait;
+use super::events::AuthEventsTrait;
+use super::gaia_self_attester::GaiaServicesTrait;
+use super::gate_token::{cache::TokenCacheTrait, GateTokenTrait};
+use super::gatekeeper::GateKeeperTrait;
+use super::peer_connector::PeerConnectorTrait;
+use super::vc_requester::VcRequesterTrait;
+use crate::data::AuthRepoTrait;
 
 /// Where this agent is served, for the default methods of the modules.
 pub trait HasAddress {
@@ -50,10 +52,12 @@ pub trait HasCallback {
 /// Access to the gatekeeper.
 pub trait HasGateKeeper {
     fn gatekeeper(&self) -> Arc<dyn GateKeeperTrait>;
+}
 
-    fn token_cache(&self) -> Option<&TokenAuthCache> {
-        None
-    }
+/// Access to the tokens the gate issues and their cache.
+pub trait HasGateToken {
+    fn gate_token(&self) -> Arc<dyn GateTokenTrait>;
+    fn token_cache(&self) -> Arc<dyn TokenCacheTrait>;
 }
 
 /// Access to the VC requester.
@@ -61,12 +65,12 @@ pub trait HasVcRequester {
     fn vc_requester(&self) -> Arc<dyn VcRequesterTrait>;
 }
 
-/// Access to the optional Gaia-X self-attester and local issuer.
-pub trait HasGaiaSelfAttester {
-    fn gaia(&self) -> Outcome<Arc<dyn GaiaSelfAttesterTrait>>;
-    fn try_issuer(&self) -> Outcome<Arc<dyn IssuerTrait>>;
+/// Access to Gaia-X self-attestation and its issuer; an error when they are not configured.
+pub trait HasGaia {
+    fn gaia(&self) -> Outcome<Arc<dyn GaiaServicesTrait>>;
 }
 
-pub trait HasEventSink {
-    fn event_sink(&self) -> Arc<dyn EventSinkTrait>;
+/// Access to the events of the auth flows.
+pub trait HasEvents {
+    fn events(&self) -> Arc<dyn AuthEventsTrait>;
 }

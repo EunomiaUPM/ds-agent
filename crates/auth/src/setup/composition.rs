@@ -30,7 +30,6 @@ use ymir_core::config::editable::EditableTrait;
 use ymir_core::errors::Outcome;
 use ymir_crypto::dids::{DidService, DidServiceType};
 use ymir_issuer::services::oid4vci::IssuerService;
-use ymir_issuer::IssuerTrait;
 use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, RootContext};
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use ymir_verifier::services::oid4vp::{VerifierConfig, VerifierService};
@@ -44,11 +43,13 @@ use crate::data::{self, AuthRepoForSql};
 use crate::facades::{GrantsLocalFacade, ParticipantsLocalFacade, RegistryLocalFacade};
 use crate::http::AuthRouter;
 use crate::services::callback::BasicCallbackService;
-use crate::services::gaia_self_attester::{GaiaSelfAttester, GaiaSelfAttesterTrait};
+use crate::services::events::AuthEvents;
+use crate::services::gaia_self_attester::{GaiaSelfAttester, GaiaServices, GaiaServicesTrait};
+use crate::services::gate_token::{cache::TokenAuthCache, GnapTokenService};
 use crate::services::gatekeeper::GnapGateKeeperService;
 use crate::services::peer_connector::GnapPeerConnectorService;
 use crate::services::vc_requester::VcRequesterService;
-use crate::workers::GrantExpiryWorker;
+use crate::GrantExpiryWorker;
 use crate::SERVICE_NAME;
 
 /// Auth agent as a module: wallet, gatekeeper, verifier and, optionally, issuer and Gaia-X.
@@ -108,31 +109,32 @@ impl AuthModule {
         ));
 
         // ===== OPTIONAL: GAIA-X SELF-ATTESTATION AND ISSUER ======================================
-        let (gaia, issuer) = match config.legal_person() {
-            Some(legal_person) => {
-                let attester = GaiaSelfAttester::new(legal_person.clone(), identity.clone());
-                let gaia: Arc<dyn GaiaSelfAttesterTrait> = Arc::new(attester);
-                let issuer: Arc<dyn IssuerTrait> =
-                    Arc::new(IssuerService::new(address.clone(), vault.clone(), identity));
-                (Some(gaia), Some(issuer))
-            }
-            None => (None, None),
-        };
+        let gaia = config.legal_person().map(|legal_person| {
+            let gaia: Arc<dyn GaiaServicesTrait> = Arc::new(GaiaServices::new(
+                Arc::new(GaiaSelfAttester::new(
+                    legal_person.clone(),
+                    identity.clone(),
+                )),
+                Arc::new(IssuerService::new(address.clone(), vault.clone(), identity)),
+            ));
+            gaia
+        });
 
         // ===== CORE ==============================================================================
-        let core = Arc::new(AuthCore::new(
+        let core = Arc::new(AuthCore {
             vc_requester,
             peer_connector,
             callback,
             gatekeeper,
+            gate_token: Arc::new(GnapTokenService::new(address.clone())),
             verifier,
             repo,
             wallet,
             gaia,
-            issuer,
-            address.clone(),
-            Some(events),
-        ));
+            address: address.clone(),
+            events: Arc::new(AuthEvents::new(events)),
+            token_cache: Arc::new(TokenAuthCache::default()),
+        });
 
         Ok(Self {
             core,

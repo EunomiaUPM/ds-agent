@@ -15,18 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::errors::PeerErrors;
-use crate::modules::SentPresentationModule;
-use crate::services::events::payloads::VerificationAction;
-use crate::services::events::AuthEvents;
-use crate::services::{HasCallback, HasEventSink, HasRepo, HasVcRequester};
-use crate::types::ReachAuthority;
-use crate::types::ResolvedPresentation;
 use async_trait::async_trait;
 use chrono::Utc;
 use serde_json::{json, Value};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::{UserInfo, UserTrait};
+use ymir_core::types::ParticipantType;
 use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::repo::traits::sent::SentGrantFilter;
 use ymir_data::ListSort;
@@ -40,6 +34,13 @@ use ymir_oid4vc::verification::VerificationStatus;
 use ymir_wallet_client::types::{Oid4vcUri, PresentationChoice};
 use ymir_wallet_client::HasWallet;
 
+use super::{grant_relation, participant_plan, ParticipantRecordModule, SentPresentationModule};
+use crate::errors::PeerErrors;
+use crate::services::events::types::{GrantChange, VerificationAction};
+use crate::services::{HasCallback, HasEvents, HasRepo, HasVcRequester};
+use crate::types::ReachAuthority;
+use crate::types::ResolvedPresentation;
+
 /// Requesting credentials from an authority through GNAP, then OID4VCI or OID4VP.
 ///
 /// Credentials belong to the whole connector, so VC requests are created public: every user sees
@@ -49,9 +50,10 @@ use ymir_wallet_client::HasWallet;
 pub trait VcRequesterModule:
     HasVcRequester
     + HasRepo
+    + ParticipantRecordModule
     + HasCallback
     + HasWallet
-    + HasEventSink
+    + HasEvents
     + SentPresentationModule
     + Send
     + Sync
@@ -146,7 +148,7 @@ pub trait VcRequesterModule:
 
         let grant = self.repo().sent_grant().create(grant).await?;
         let interaction = self.repo().sent_interaction().create(interaction).await?;
-        self.vc_event(&grant, "requested").await;
+        self.vc_event(&grant, GrantChange::Requested).await;
 
         let grant_resp = self
             .vc_requester()
@@ -275,7 +277,7 @@ pub trait VcRequesterModule:
         let grant = self.repo().sent_grant().update(grant).await?;
         let _interaction = self.repo().sent_interaction().update(interaction).await?;
         if grant.status == GrantStatus::Finalized {
-            self.vc_event(&grant, "rejected").await;
+            self.vc_event(&grant, GrantChange::Rejected).await;
         }
 
         match what_response? {
@@ -307,17 +309,10 @@ pub trait VcRequesterModule:
         grant.status = GrantStatus::Finalized;
         grant.ended_at = Some(Utc::now());
         let grant = self.repo().sent_grant().update(grant).await?;
-        let authority = self.vc_requester().build_authority_plan(&grant);
-        self.repo()
-            .participant()
-            .create_if_absent(authority)
+        let authority = participant_plan(&grant, ParticipantType::Authority);
+        self.record_participant(authority, grant_relation(&grant))
             .await?;
-        let relation = self.vc_requester().build_auth_relation(&grant);
-        self.repo()
-            .participant_relation()
-            .force_update(relation)
-            .await?;
-        self.vc_event(&grant, "issued").await;
+        self.vc_event(&grant, GrantChange::Issued).await;
         Ok(())
     }
 
@@ -376,12 +371,12 @@ pub trait VcRequesterModule:
         grant.status = GrantStatus::Finalized;
         grant.ended_at = Some(Utc::now());
         let grant = self.repo().sent_grant().update(grant).await?;
-        self.vc_event(&grant, "rejected").await;
+        self.vc_event(&grant, GrantChange::Rejected).await;
         Ok(())
     }
 
-    async fn vc_event(&self, grant: &sent_grant::Model, action: &str) {
-        AuthEvents::sent_grant_action(self.event_sink().as_ref(), grant, action).await;
+    async fn vc_event(&self, grant: &sent_grant::Model, change: GrantChange) {
+        self.events().sent_grant_change(grant, change).await;
     }
 
     async fn vc_presented_event(&self, verification: &sent_verification::Model) {
@@ -403,7 +398,8 @@ pub trait VcRequesterModule:
             } else {
                 VerificationAction::Failed
             };
-        AuthEvents::sent_verification(self.event_sink().as_ref(), &grant, verification, action)
+        self.events()
+            .sent_verification(&grant, verification, action)
             .await;
     }
 }

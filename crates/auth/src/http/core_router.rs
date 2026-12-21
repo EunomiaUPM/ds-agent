@@ -15,19 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::access::Access;
 use std::sync::Arc;
 
-use crate::core::AuthCore;
-use crate::http::gatekeeper_router::GateKeeperRouter;
-use crate::http::peer_connector_router::OnboarderRouter;
-use crate::http::verifier_router::VerifierRouter;
-use crate::http::{GaiaSelfAttesterRouter, ParticipantRouter, VcRequesterRouter};
-use crate::services::HasAddress;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::Router;
+use common::access::Access;
 use common::routes::auth::{docs, gaia, gate, mates, peer_connection, vc_request, wallet};
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::{DefaultOnResponse, TraceLayer};
@@ -38,6 +32,13 @@ use ymir_http::routers::OpenapiRouter;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use ymir_verifier::http::VerifierRoutes;
 use ymir_wallet_client::http::WalletRouter;
+
+use super::gatekeeper_router::GateKeeperRouter;
+use super::peer_connector_router::OnboarderRouter;
+use super::verifier_router::VerifierRouter;
+use super::{GaiaSelfAttesterRouter, ParticipantRouter, VcRequesterRouter};
+use crate::core::AuthCore;
+use crate::services::HasAddress;
 
 /// Every auth route, plus the OpenAPI document.
 pub struct AuthRouter {
@@ -67,7 +68,7 @@ impl AuthRouter {
         let wallet_r = WalletRouter::new(self.core.clone());
         let vc_router = VcRequesterRouter::new(self.core.clone());
         let gatekeeper_r = GateKeeperRouter::new(self.core.clone());
-        let mate_r = ParticipantRouter::new(self.core.clone());
+        let participant_r = ParticipantRouter::new(self.core.clone());
         let verifier_r = VerifierRouter::new(self.core.clone());
         let peer_r = OnboarderRouter::new(self.core.clone());
         let openapi_r = OpenapiRouter::new(self.openapi.clone());
@@ -103,7 +104,7 @@ impl AuthRouter {
         // ===== INTERNAL: users, behind the OAuth guard ===========================================
         let mut internal = Router::new()
             .nest(wallet::PREFIX, wallet_r.internal())
-            .nest(mates::PREFIX, mate_r.internal())
+            .nest(mates::PREFIX, participant_r.internal())
             .nest(vc_request::PREFIX, vc_router.internal())
             .nest(gate::PREFIX, gatekeeper_r.internal())
             .nest(peer_connection::PREFIX, peer_r.internal());

@@ -15,9 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::config::LegalPersonInfo;
-use crate::services::gaia_self_attester::GaiaSelfAttesterTrait;
-use crate::types::gaia::{CertificateNumber, NotaryNumber};
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
 use serde_json::Value;
@@ -35,6 +32,10 @@ use ymir_vc::types::W3cDataModelVersion;
 use ymir_vc::vcs::VcDocumentBuilder;
 use ymir_vc::vcs::VcIssuer;
 use ymir_vc::vcs::{VcJwtClaimsBuilder, VcPayload};
+
+use super::GaiaSelfAttesterTrait;
+use crate::config::LegalPersonInfo;
+use crate::types::gaia::{CertificateNumber, NotaryNumber};
 
 /// Gaia-X self-attester over the configured legal person and the wallet identity.
 pub struct GaiaSelfAttester {

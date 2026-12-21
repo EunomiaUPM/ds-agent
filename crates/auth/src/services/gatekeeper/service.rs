@@ -15,13 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use super::GateKeeperTrait;
-use crate::services::gatekeeper::IssuedToken;
-use crate::types::{FINAL_TOKEN_TTL_SECS, MANAGING_TOKEN_TTL_SECS};
 use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
-use chrono::{DateTime, Duration, Utc};
 use common::routes::auth::gate;
 use tracing::info;
 use ymir_client::http_client;
@@ -29,19 +25,14 @@ use ymir_client::ClientTrait;
 use ymir_client::HttpBody;
 use ymir_core::config::address::Transport;
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress};
-use ymir_core::entities::participant_relation::VERIFICATION_USER_ID;
-use ymir_core::entities::{participant, participant_relation};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::access::RolePath;
 use ymir_core::types::access::Visibility;
 use ymir_core::types::Live;
-use ymir_core::types::ParticipantType;
-use ymir_core::utils::{base_url, create_opaque_token, hash_token, json_headers};
+use ymir_core::utils::{create_opaque_token, json_headers};
 use ymir_crypto::capabilities::{HttpSig, SignedRequest};
 use ymir_crypto::keys::KeyMaterial;
-use ymir_gnap::access_token::{BoundToken, TokenManagement};
 use ymir_gnap::continuation::{ContinueRequest, ModifyRequest};
-use ymir_gnap::entities::received_grant::FinalRotation;
 use ymir_gnap::entities::resource_req;
 use ymir_gnap::entities::{received_grant, received_interaction};
 use ymir_gnap::finish::{
@@ -54,10 +45,13 @@ use ymir_gnap::grant_request::interact::{
 };
 use ymir_gnap::grant_request::{GrantKind, GrantRequest, GrantRequestKind};
 use ymir_http::extract::Extract;
-use ymir_http::routes::{base, fill};
+use ymir_http::routes::base;
 use ymir_vc::types::{VcRequirement, VcType};
 use ymir_vc::Rejection;
 use ymir_verifier::RequestedVcs;
+
+use super::GateKeeperTrait;
+use crate::services::constant_time_eq;
 
 /// GNAP gatekeeper.
 pub struct GnapGateKeeperService {
@@ -72,15 +66,6 @@ impl GnapGateKeeperService {
             address,
             requested_vcs,
         }
-    }
-
-    fn managing_uri(&self, managing_id: &str) -> String {
-        format!(
-            "{}{}{}",
-            self.address.base_url(Transport::Http),
-            gate::PREFIX,
-            fill(gate::TOKEN, managing_id),
-        )
     }
 
     fn interaction_plan(
@@ -154,48 +139,6 @@ impl GnapGateKeeperService {
             continuation_token,
             continuation_wait: None,
         })
-    }
-
-    fn seconds_until(at: DateTime<Utc>, now: DateTime<Utc>) -> u64 {
-        (at - now).num_seconds().max(0) as u64
-    }
-
-    /// Compares two secret byte slices without early-exit branching on byte mismatches.
-    fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-        if a.len() != b.len() {
-            return false;
-        }
-        let diff = a
-            .iter()
-            .zip(b.iter())
-            .fold(0u8, |acc, (&lhs, &rhs)| acc | (lhs ^ rhs));
-        std::hint::black_box(diff) == 0
-    }
-
-    fn new_tokens(
-        &self,
-        managing_id: &str,
-        managing_expires_at: DateTime<Utc>,
-        now: DateTime<Utc>,
-    ) -> (FinalRotation, IssuedToken) {
-        let final_token = create_opaque_token();
-        let managing_token = create_opaque_token();
-        let final_expires_at =
-            (now + Duration::seconds(FINAL_TOKEN_TTL_SECS)).min(managing_expires_at);
-
-        let rotation = FinalRotation {
-            final_token_hash: hash_token(&final_token),
-            final_expires_at,
-            managing_token_hash: hash_token(&managing_token),
-        };
-        let managing = BoundToken::new(managing_token)
-            .with_expires_in(Self::seconds_until(managing_expires_at, now));
-        let issued = IssuedToken {
-            final_token,
-            final_expires_in: Self::seconds_until(final_expires_at, now),
-            manage: TokenManagement::new(self.managing_uri(managing_id), managing),
-        };
-        (rotation, issued)
     }
 }
 
@@ -286,27 +229,6 @@ impl GateKeeperTrait for GnapGateKeeperService {
         )
     }
 
-    fn build_mate_plan(&self, holder: &str, nick: &str, url: &str) -> participant::Plan {
-        let base_url = base_url(url);
-        participant::Plan {
-            participant_id: holder.to_string(),
-            participant_nick: nick.to_string(),
-            participant_type: ParticipantType::Agent,
-            base_url,
-            extra_fields: None,
-        }
-    }
-
-    fn build_mate_rel_plan(&self, role: &RolePath, holder: &str) -> participant_relation::Model {
-        participant_relation::Model {
-            user_id: VERIFICATION_USER_ID.to_string(),
-            username: None,
-            participant_id: holder.to_string(),
-            role: role.clone(),
-            visibility: Visibility::Anonymous,
-        }
-    }
-
     fn validate_grant_req(&self, payload: &Bytes, headers: &HeaderMap) -> Outcome<GrantRequest> {
         info!("Validating grant request");
         let grant_request: GrantRequest = serde_json::from_slice(payload)?;
@@ -353,7 +275,7 @@ impl GateKeeperTrait for GnapGateKeeperService {
         };
         HttpSig::verify(headers, &interaction.key_source, &signed)?;
 
-        if !Self::constant_time_eq(
+        if !constant_time_eq(
             continue_req.interact_ref.as_bytes(),
             interaction.interact_ref.as_bytes(),
         ) {
@@ -361,7 +283,7 @@ impl GateKeeperTrait for GnapGateKeeperService {
         }
 
         let token = Extract::gnap_token(headers)?;
-        if !Self::constant_time_eq(token.as_bytes(), interaction.continuation_token.as_bytes()) {
+        if !constant_time_eq(token.as_bytes(), interaction.continuation_token.as_bytes()) {
             return Err(Errors::security("Continuation token mismatch"));
         }
         Ok(())
@@ -382,7 +304,7 @@ impl GateKeeperTrait for GnapGateKeeperService {
         HttpSig::verify(headers, &interaction.key_source, &signed)?;
 
         let token = Extract::gnap_token(headers)?;
-        if !Self::constant_time_eq(token.as_bytes(), interaction.continuation_token.as_bytes()) {
+        if !constant_time_eq(token.as_bytes(), interaction.continuation_token.as_bytes()) {
             return Err(Errors::security("Continuation token mismatch"));
         }
 
@@ -473,64 +395,5 @@ impl GateKeeperTrait for GnapGateKeeperService {
                 unreachable!("build_interaction_plan filters out this state")
             }
         }
-    }
-
-    fn issue_token(&self, grant: &mut received_grant::Model, now: DateTime<Utc>) -> IssuedToken {
-        let managing_id = create_opaque_token();
-        let managing_expires_at = now + Duration::seconds(MANAGING_TOKEN_TTL_SECS);
-        let (rotation, issued) = self.new_tokens(&managing_id, managing_expires_at, now);
-        grant.managing_id = Some(managing_id);
-        grant.final_token_hash = Some(rotation.final_token_hash);
-        grant.final_expires_at = Some(rotation.final_expires_at);
-        grant.managing_token_hash = Some(rotation.managing_token_hash);
-        grant.managing_expires_at = Some(managing_expires_at);
-        issued
-    }
-
-    fn rotate_token(
-        &self,
-        grant: &received_grant::Model,
-        now: DateTime<Utc>,
-    ) -> Outcome<(FinalRotation, IssuedToken)> {
-        let managing_expires_at = match grant.managing_expires_at {
-            Some(at) if at > now => at,
-            _ => return Err(Errors::security("Grant can no longer rotate its token")),
-        };
-        let managing_id = grant
-            .managing_id
-            .as_deref()
-            .ok_or_else(|| Errors::security("Grant has no token management"))?;
-        Ok(self.new_tokens(managing_id, managing_expires_at, now))
-    }
-
-    fn validate_managing_req(
-        &self,
-        grant: &received_grant::Model,
-        interaction: &received_interaction::Model,
-        method: &str,
-        payload: &Bytes,
-        headers: &HeaderMap,
-    ) -> Outcome<()> {
-        info!("Validating token management request");
-
-        let managing_id = grant
-            .managing_id
-            .as_deref()
-            .ok_or_else(|| Errors::security("Grant has no token management"))?;
-        let signed = SignedRequest {
-            method,
-            url: &self.managing_uri(managing_id),
-            body: payload,
-        };
-        HttpSig::verify(headers, &interaction.key_source, &signed)?;
-
-        let token = Extract::gnap_token(headers)?;
-        let token_hash = hash_token(&token);
-        if grant.managing_token_hash.as_deref().is_none_or(|expected| {
-            !Self::constant_time_eq(expected.as_bytes(), token_hash.as_bytes())
-        }) {
-            return Err(Errors::security("Managing token mismatch"));
-        }
-        Ok(())
     }
 }

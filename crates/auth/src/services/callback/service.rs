@@ -22,12 +22,10 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use sha2::{Digest, Sha256, Sha384, Sha512};
 use tracing::info;
-use ymir_client::ClientTrait;
 use ymir_client::HttpBody;
-use ymir_client::{http_client, ResponseExt};
+use ymir_client::{Method, ResponseExt};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::utils::require_field;
-use ymir_crypto::capabilities::SignedRequest;
 use ymir_gnap::continuation::ContinueRequest;
 use ymir_gnap::entities::{sent_grant, sent_interaction};
 use ymir_gnap::finish::ApprovedCallbackBody;
@@ -35,7 +33,7 @@ use ymir_gnap::grant_request::interact::HashMethod;
 use ymir_gnap::grant_response::GrantResponse;
 use ymir_vault::VaultTrait;
 
-use crate::services::callback::CallbackTrait;
+use super::CallbackTrait;
 use crate::services::GnapSigner;
 
 /// Default callback handling.
@@ -126,15 +124,10 @@ impl CallbackTrait for BasicCallbackService {
         let body = HttpBody::json_bytes(&ContinueRequest {
             interact_ref: interact_ref.clone(),
         })?;
-        let signed = SignedRequest {
-            method: "POST",
-            url,
-            body: body.as_bytes().unwrap_or_default(),
-        };
-        let headers = self.signer.headers(&signed, Some(token)).await?;
-
-        let res = http_client().post(url, Some(headers), body).await?;
-
-        res.parse_json().await
+        self.signer
+            .send(Method::POST, url, body, Some(token))
+            .await?
+            .parse_json()
+            .await
     }
 }

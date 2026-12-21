@@ -26,18 +26,18 @@ use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 use ymir_gnap::grant_request::access::AccessNeed;
 
-use crate::modules::{GateKeeperModule, PeerConnectorModule};
+use crate::modules::{GateTokenModule, PeerTokenModule};
 
 /// Grant tokens read straight from the auth modules.
 pub struct GrantsLocalFacade {
-    gatekeeper: Arc<dyn GateKeeperModule>,
-    peer_connector: Arc<dyn PeerConnectorModule>,
+    gatekeeper: Arc<dyn GateTokenModule>,
+    peer_connector: Arc<dyn PeerTokenModule>,
 }
 
 impl GrantsLocalFacade {
     pub fn new(
-        gatekeeper: Arc<dyn GateKeeperModule>,
-        peer_connector: Arc<dyn PeerConnectorModule>,
+        gatekeeper: Arc<dyn GateTokenModule>,
+        peer_connector: Arc<dyn PeerTokenModule>,
     ) -> Self {
         Self {
             gatekeeper,

@@ -80,6 +80,11 @@ catalog:
   policy_templates_folder: *policy_templates_folder
   datahub_host: null
   datahub_token: null
+  # Federated Catalog (EDC) whose cache the console browses in /admin/catalog. Without this block
+  # the console lists the participants of the authority (Heimdall) instead.
+  federated_catalog:
+    url: "http://127.0.0.1:8181/api/management"
+    api_key: "change-me-management-key"
   ssi_auth: *min_known_config
   contracts: *min_known_config
 

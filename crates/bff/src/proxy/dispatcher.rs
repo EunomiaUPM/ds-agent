@@ -123,10 +123,9 @@ impl HttpProxyDispatcher {
         match prefix {
             "catalogs" | "datasets" | "data-services" | "distributions" | "dataset-series"
             | "agents" | "catalog-records" | "odrl-policies" | "policy-templates" | "datahub"
-            | "peer-catalogs" | "dataset-offerings" => Some(Self::upstream_for(
-                self.config.catalog(),
-                &format!("catalog-agent/{prefix}"),
-            )),
+            | "peer-catalogs" | "dataset-offerings" | "federated-catalog" => Some(
+                Self::upstream_for(self.config.catalog(), &format!("catalog-agent/{prefix}")),
+            ),
             "connector" => Some(Self::upstream_for(self.config.catalog(), "connector")),
             "negotiations" => Some(Self::upstream_for(
                 self.config.contracts(),

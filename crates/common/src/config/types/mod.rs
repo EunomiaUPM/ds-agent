@@ -21,6 +21,7 @@ pub mod agreement_limits;
 pub mod cache;
 mod datahub;
 mod entity_client;
+mod federated_catalog;
 mod gaia_config;
 pub mod min_known_config;
 mod oid4vp_service;
@@ -29,5 +30,6 @@ pub mod traits;
 
 pub use datahub::DatahubConfig;
 pub use entity_client::*;
+pub use federated_catalog::FederatedCatalogConfig;
 pub use gaia_config::{AddressInfo, GaiaConfig, LegalPersonInfo};
 pub use oid4vp_service::Oid4VpService;

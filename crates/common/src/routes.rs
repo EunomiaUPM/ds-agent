@@ -198,6 +198,13 @@ pub mod catalog {
         pub const BY_PEER: &str = "/{peer_id}";
     }
 
+    /// The catalogs the configured Federated Catalog crawled, one per participant.
+    pub mod federated_catalog {
+        pub const PREFIX: &str = "/federated-catalog";
+        pub const ROOT: &str = "/";
+        pub const BY_PEER: &str = "/{peer_id}";
+    }
+
     pub mod dataset_offerings {
         pub const PREFIX: &str = "/dataset-offerings";
         pub const ROOT: &str = "/";

@@ -108,6 +108,10 @@ async fn routes_all_service_prefixes_dsp_and_well_known_rpc_to_expected_upstream
         ),
         ("datahub", "/api/v1/catalog-agent/datahub"),
         ("peer-catalogs", "/api/v1/catalog-agent/peer-catalogs"),
+        (
+            "federated-catalog",
+            "/api/v1/catalog-agent/federated-catalog",
+        ),
         ("connector/templates", "/api/v1/connector/templates"),
         ("negotiations/neg-1", "/api/v1/negotiation-agent/neg-1"),
         ("transfers/tp-1", "/api/v1/transfer-agent/tp-1"),

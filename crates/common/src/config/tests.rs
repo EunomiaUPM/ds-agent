@@ -32,6 +32,27 @@ fn dev_config_passes_monolith_validation() {
     assert!(config.gateway().is_ok());
 }
 
+/// The dev agents browse the local Federated Catalog; its API key never reaches the serialized
+/// config (logs, API).
+#[test]
+fn dev_catalog_names_the_federated_catalog_without_leaking_its_key() {
+    let config = <ApplicationConfig as ConfigLoader>::load(DEV_PROVIDER).unwrap();
+    let catalog = config.catalog().unwrap();
+
+    let fc = catalog
+        .federated_catalog()
+        .expect("dev names a federated catalog");
+
+    assert_eq!(
+        fc.catalogs_request_url(),
+        "http://127.0.0.1:8181/api/management/v4/catalogs/request"
+    );
+    assert_eq!(fc.api_key.expose(), "change-me-management-key");
+    assert!(!serde_json::to_string(catalog)
+        .unwrap()
+        .contains("change-me-management-key"));
+}
+
 /// A config without agent sections is rejected at load, naming every missing section.
 #[test]
 fn missing_sections_are_reported_together() {

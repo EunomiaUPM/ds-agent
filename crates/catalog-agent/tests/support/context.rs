@@ -38,6 +38,7 @@ use catalog_agent::profiles::shared::dcat::DcatAdapter;
 use catalog_agent::services::catalog_import::CatalogImportServiceTrait;
 use catalog_agent::services::closure::ClosureServiceTrait;
 use catalog_agent::services::doctor::DoctorServiceTrait;
+use catalog_agent::services::federated_catalog::FederatedCatalogServiceTrait;
 use catalog_agent::services::odrl_policies::OdrlPolicyServiceTrait;
 use catalog_agent::services::policy_composition::PolicyCompositionServiceTrait;
 use catalog_agent::services::policy_templates::PolicyTemplateServiceTrait;
@@ -123,6 +124,7 @@ pub struct TestContext {
     projections: Option<Arc<dyn ProjectionServiceTrait>>,
     imports: Option<Arc<dyn CatalogImportServiceTrait>>,
     schemas: Option<Arc<dyn SchemaServiceTrait>>,
+    federated_catalog: Option<Arc<dyn FederatedCatalogServiceTrait>>,
     credentials: Option<Arc<dyn PeerCredentialsTrait>>,
 }
 
@@ -152,8 +154,17 @@ impl TestContext {
             projections: None,
             imports: None,
             schemas: None,
+            federated_catalog: None,
             credentials: None,
         }
+    }
+
+    pub fn federated_catalog(
+        mut self,
+        service: impl FederatedCatalogServiceTrait + 'static,
+    ) -> Self {
+        self.federated_catalog = Some(Arc::new(service));
+        self
     }
 
     /// Where governance asks what a peer holds; without it, credentials are refused.
@@ -361,6 +372,9 @@ impl TestContext {
         }
         if let Some(schemas) = self.schemas {
             services.override_schemas(schemas);
+        }
+        if let Some(federated_catalog) = self.federated_catalog {
+            services.federated_catalog = federated_catalog;
         }
         ctx.attach(services);
         ctx.profiles.register(Arc::new(DspProfileAdapter::new()));

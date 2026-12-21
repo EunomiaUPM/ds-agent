@@ -26,7 +26,7 @@ use crate::config::types::agreement_limits::AgreementLimits;
 use crate::config::types::cache::CacheConfig;
 use crate::config::types::min_known_config::MinKnownConfig;
 use crate::config::types::traits::{CacheConfigTrait, GlobalConfigLoader};
-use crate::config::types::DatahubConfig;
+use crate::config::types::{DatahubConfig, FederatedCatalogConfig};
 use ymir_config::traits::{CommonConfigTrait, ConfigLoader};
 use ymir_config::types::CommonConfig;
 
@@ -48,6 +48,10 @@ pub struct CatalogConfig {
     /// What governance grants over a resource no policy governs.
     #[serde(default)]
     governance: GovernanceConfig,
+    /// The Federated Catalog the console browses; without it the console lists the authority's
+    /// participants.
+    #[serde(default)]
+    federated_catalog: Option<FederatedCatalogConfig>,
 }
 
 /// `catalog.governance`: open (default) grants every capability where no policy says otherwise;
@@ -77,6 +81,10 @@ impl CatalogConfig {
 
     pub fn extensions(&self) -> &ExtensionsConfig {
         &self.extensions
+    }
+
+    pub fn federated_catalog(&self) -> Option<&FederatedCatalogConfig> {
+        self.federated_catalog.as_ref()
     }
 }
 

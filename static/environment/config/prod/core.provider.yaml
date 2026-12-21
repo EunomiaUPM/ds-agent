@@ -83,6 +83,11 @@ catalog:
   policy_templates_folder: *policy_templates_folder
   datahub_host: null
   datahub_token: null
+  # Federated Catalog (EDC) whose cache the console browses in /admin/catalog; without it the
+  # console lists the participants of the authority.
+  # federated_catalog:
+  #   url: '${FEDERATED_CATALOG_URL:?FEDERATED_CATALOG_URL must be set}'
+  #   api_key: '${FEDERATED_CATALOG_API_KEY:?FEDERATED_CATALOG_API_KEY must be set}'
   ssi_auth: *min_known_config
   contracts: *min_known_config
 

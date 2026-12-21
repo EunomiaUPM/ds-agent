@@ -123,7 +123,7 @@ Each box is a crate of this workspace:
 | Dataspace Protocol | [`catalog-agent`](crates/catalog-agent), [`negotiation-agent`](crates/negotiation-agent), [`transfer-agent`](crates/transfer-agent) |
 | Identity | [`auth`](crates/auth) |
 | Data plane | [`dataplane`](crates/dataplane), [`connector`](crates/connector) |
-| Platform | [`keystore`](crates/keystore), plus external OIDC validation (`ymir-oauth` / Keycloak) and event bus (`ymir-events`) from [`ymir`](https://github.com/EunomiaUPM/ymir) |
+| Platform | [`ymir-keystore`](https://github.com/EunomiaUPM/ymir) (composed by the monolith), plus external OIDC validation (`ymir-oauth` / Keycloak) and event bus (`ymir-events`) from [`ymir`](https://github.com/EunomiaUPM/ymir) |
 | Gateway and console | [`bff`](crates/bff), [`gui/`](gui) |
 | Foundation | [`common`](crates/common): boot, composition, config, auth, anti-SSRF, RDF and DSP building blocks |
 | Extensions | [`extensions/`](extensions): pluggable compile-time packages (`policy/`, `control-plane/`, `dataplane/`) linked via `ext_*` features |

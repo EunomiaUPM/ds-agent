@@ -13,7 +13,6 @@ members = [
     "crates/negotiation-agent",
     "crates/transfer-agent",
     "crates/connector",
-    "crates/keystore",
     "crates/extensions-macros",
     "crates/policy-api",
     "crates/policy-engine",

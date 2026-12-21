@@ -480,10 +480,13 @@ dependencies = [
  "url",
  "uuid",
  "ymir-boot",
+ "ymir-client",
  "ymir-core",
- "ymir-http",
+ "ymir-data",
  "ymir-module-loader",
  "ymir-oauth",
+ "ymir-vault",
+ "ymir-wallet-client",
 ]
 
 [[package]]
@@ -981,12 +984,14 @@ dependencies = [
  "tracing",
  "urn",
  "uuid",
+ "ymir-client",
  "ymir-core",
  "ymir-data",
  "ymir-events",
  "ymir-http",
  "ymir-module-loader",
  "ymir-oauth",
+ "ymir-vault",
 ]
 
 [[package]]
@@ -1317,7 +1322,6 @@ dependencies = [
  "futures-util",
  "http-body-util",
  "hyper",
- "keystore",
  "mockall",
  "policy-api",
  "policy-engine",
@@ -1345,6 +1349,7 @@ dependencies = [
  "ymir-data",
  "ymir-events",
  "ymir-http",
+ "ymir-keystore",
  "ymir-module-loader",
  "ymir-oauth",
 ]
@@ -2878,45 +2883,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "keystore"
-version = "0.4.0"
-dependencies = [
- "arc-swap",
- "async-trait",
- "axum",
- "base64",
- "chrono",
- "common",
- "connector",
- "futures-util",
- "http-body-util",
- "hyper",
- "mockall",
- "redis",
- "sea-orm",
- "sea-orm-migration",
- "secrecy",
- "serde",
- "serde_json",
- "strum 0.26.3",
- "thiserror 2.0.18",
- "tokio",
- "tokio-util",
- "tower",
- "tracing",
- "urn",
- "uuid",
- "ymir-core",
- "ymir-crypto",
- "ymir-data",
- "ymir-events",
- "ymir-keystore",
- "ymir-module-loader",
- "ymir-oauth",
- "ymir-vault",
-]
-
-[[package]]
 name = "konst"
 version = "0.2.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3277,7 +3243,6 @@ dependencies = [
  "dataplane",
  "dataplane-remote",
  "futures-util",
- "keystore",
  "negotiation_agent",
  "odrl-ethics",
  "odrl-ovc",
@@ -3307,6 +3272,7 @@ dependencies = [
  "ymir-events",
  "ymir-gnap",
  "ymir-http",
+ "ymir-keystore",
  "ymir-module-loader",
  "ymir-oauth",
  "ymir-vault",
@@ -5488,15 +5454,6 @@ dependencies = [
  "generic-array",
  "pkcs8 0.10.2",
  "subtle",
- "zeroize",
-]
-
-[[package]]
-name = "secrecy"
-version = "0.10.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e891af845473308773346dc847b2c23ee78fe442e0472ac50e22a18a93d3ae5a"
-dependencies = [
  "zeroize",
 ]
 

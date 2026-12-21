@@ -17,33 +17,36 @@
 
 //! The catalog contract over the catalog agent's management API.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use axum::http::StatusCode;
 use urn::Urn;
-use ymir_config::types::HostType;
-use ymir_core::client::ClientExt;
+use ymir_client::http_client;
+use ymir_client::ClientExt;
+use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
 use ymir_core::errors::{BadFormat, Errors, Outcome, PetitionFailure};
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::utils::http_client;
-use ymir_http::PathId;
+use ymir_core::types::access::UserInfo;
+use ymir_http::extract::PathId;
+use ymir_vault::VaultTrait;
 
 use serde_json::Value;
+use ymir_core::types::JsonLd;
 
-use crate::config::types::min_known_config::MinKnownConfig;
-use crate::config::types::traits::MinKnownConfigTrait;
 use crate::dsp_common::odrl::OdrlPolicyInfo;
 use crate::eunomia::EunomiaProfile;
 use crate::facades::catalog::{
     CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogGovernance, CatalogOffer,
 };
-use crate::facades::service_auth::ServiceAuth;
-use crate::rdf::JsonLd;
+use crate::facades::service_headers::service_headers;
 
 /// Reads the catalog agent's API. Calls carry no user token yet, as for the auth facades.
 /// Datasets and distributions come as JSON-LD in the eunomia catalog context and are read through
 /// RDF; offers come as ODRL JSON-LD and are handed over without their context, as stored.
 pub struct CatalogRemoteFacade {
     base_url: String,
+    /// Where the deployment's service token is read, at each call.
+    vault: Arc<dyn VaultTrait>,
 }
 
 impl CatalogRemoteFacade {
@@ -53,14 +56,15 @@ impl CatalogRemoteFacade {
     const DCAT: &'static str = "http://www.w3.org/ns/dcat#";
     const PUBLICATION_STATE: &'static str = "https://w3id.org/eunomia/v1/publicationState";
 
-    pub fn new(catalog: &MinKnownConfig) -> Self {
+    pub fn new(catalog: &ApiAddress, vault: Arc<dyn VaultTrait>) -> Self {
         Self {
             base_url: format!(
                 "{}{}/{}",
-                catalog.get_host(HostType::Http),
-                catalog.get_api_version(),
+                catalog.hosts().url(Transport::Http),
+                catalog.api_path(),
                 Self::SERVICE
             ),
+            vault,
         }
     }
 
@@ -71,7 +75,10 @@ impl CatalogRemoteFacade {
         what: &str,
     ) -> Outcome<T> {
         let url = format!("{}/{path}", self.base_url);
-        match http_client().get_json(&url, ServiceAuth::headers()).await {
+        match http_client()
+            .get_json(&url, service_headers(&*self.vault).await)
+            .await
+        {
             Err(Errors::PetitionError {
                 failure: PetitionFailure::HttpStatus(StatusCode::NOT_FOUND),
                 ..

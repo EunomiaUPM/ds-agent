@@ -20,11 +20,9 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir_config::types::{CommonConfig, HostType};
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
+use ymir_module_loader::AgentModuleTrait;
 
-use crate::config::types::min_known_config::MinKnownConfig;
-use crate::config::types::traits::MinKnownConfigTrait;
 use crate::public_refs::{PublicRefsRouter, PublicResolverTrait};
 use crate::routes;
 
@@ -34,16 +32,16 @@ pub struct PublicRefsModule {
 }
 
 impl PublicRefsModule {
-    /// Canonical URLs hang from the process's exterior HTTP host in `common`.
-    pub fn new(common: &CommonConfig, resolvers: Vec<Arc<dyn PublicResolverTrait>>) -> Self {
-        let base = MinKnownConfig::from(common).get_host(HostType::Http);
+    /// Canonical URLs hang from the exterior HTTP host of `address`, this process's.
+    pub fn new(address: &ApiAddress, resolvers: Vec<Arc<dyn PublicResolverTrait>>) -> Self {
+        let base = address.hosts().url(Transport::Http);
         Self {
             router: PublicRefsRouter::new(base, resolvers).router(),
         }
     }
 }
 
-impl ServiceModuleTrait for PublicRefsModule {
+impl AgentModuleTrait for PublicRefsModule {
     fn name(&self) -> &'static str {
         "public-refs"
     }

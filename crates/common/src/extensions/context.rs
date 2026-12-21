@@ -26,7 +26,7 @@ use sea_orm::DatabaseConnection;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_module_loader::root_context::RootContext;
+use ymir_module_loader::RootContext;
 
 /// Services the composition hands to the pieces, by type.
 type Services = HashMap<TypeId, Arc<dyn Any + Send + Sync>>;

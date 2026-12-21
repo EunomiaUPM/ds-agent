@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Access doors over mocked grants, mates, OAuth validator and transfer verifier; TckGrants;
+//! Access doors over mocked grants, participants, OAuth validator and transfer verifier; TckGrants;
 //! the failure map.
 
 use std::sync::Arc;
@@ -27,11 +27,12 @@ use axum::routing::{get, post};
 use axum::Router;
 use chrono::Utc;
 use tower::ServiceExt;
+use ymir_core::entities::participant;
 use ymir_core::errors::Errors;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::{RolePath, UserInfo};
-use ymir_core::types::participants::{ParticipantType, Visibility};
-use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, UserInfo};
+use ymir_core::types::ParticipantType;
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
@@ -39,10 +40,10 @@ use crate::access::layers::PeerDoor;
 use crate::access::{
     Access, Caller, DoorFailure, EntryKind, MockTransferTokenVerifierTrait, TckGrants,
 };
-use crate::facades::grants_facade::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
-use crate::facades::mates_facade::MockMatesFacadeTrait;
-use crate::facades::registry_facade::MockRegistryFacadeTrait;
-use crate::facades::AuthPorts;
+use crate::facades::auth::grants::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
+use crate::facades::auth::participants::MockParticipantsFacadeTrait;
+use crate::facades::auth::registry::MockRegistryFacadeTrait;
+use crate::facades::auth::AuthPorts;
 
 const PEER: &str = "did:example:peer";
 const TCK: &str = "TCK_PARTICIPANT";
@@ -55,8 +56,8 @@ fn verified() -> VerifiedPeer {
     }
 }
 
-fn mate() -> Mates {
-    Mates {
+fn mate() -> participant::Model {
+    participant::Model {
         participant_id: PEER.into(),
         participant_nick: "peer".into(),
         participant_type: ParticipantType::Agent,
@@ -68,15 +69,15 @@ fn mate() -> Mates {
 }
 
 fn ports(grants: MockGrantsFacadeTrait, known_mate: bool) -> AuthPorts {
-    let mut mates = MockMatesFacadeTrait::new();
-    mates
-        .expect_get_mate_by_id()
+    let mut participants = MockParticipantsFacadeTrait::new();
+    participants
+        .expect_get_by_id()
         .returning(move |_, id| match known_mate {
             true => Ok(mate()),
             false => Err(Errors::missing_resource(id, "not a mate")),
         });
     AuthPorts {
-        mates: Arc::new(mates),
+        participants: Arc::new(participants),
         grants: Arc::new(grants),
         registry: Arc::new(MockRegistryFacadeTrait::new()),
     }

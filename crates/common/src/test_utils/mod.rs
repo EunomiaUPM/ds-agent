@@ -15,9 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Fixtures for tests in other crates, such as a ready-made `TransferConfig`, access scopes
-//! or gRPC auth doubles.
+//! Fixtures for tests in other crates: access scopes and gRPC auth doubles.
 
-pub mod config_fixtures;
 pub mod grpc;
 pub mod scopes;

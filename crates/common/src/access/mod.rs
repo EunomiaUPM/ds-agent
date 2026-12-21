@@ -42,7 +42,7 @@ use std::sync::Arc;
 use tower::Layer;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use crate::facades::AuthPorts;
+use crate::facades::auth::AuthPorts;
 
 pub use caller::Caller;
 pub use failure::{DoorFailure, EntryKind};
@@ -95,7 +95,7 @@ impl Access {
     fn peer_at(auth: &AuthPorts, entry: EntryKind) -> Self {
         Self::door(PeerDoor {
             grants: auth.grants.clone(),
-            mates: auth.mates.clone(),
+            participants: auth.participants.clone(),
             entry,
         })
     }

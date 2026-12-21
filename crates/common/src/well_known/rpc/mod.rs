@@ -22,7 +22,7 @@ pub mod rpc;
 
 use serde::{Deserialize, Serialize};
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 
 use crate::dsp_common::well_known_types::{DSPProtocolVersions, VersionPath, VersionResponse};
 

@@ -28,7 +28,7 @@
 
 /// SSI auth agent: one module per capability, each with its mount `PREFIX` and its routes.
 pub mod auth {
-    /// The agent's wallet; its routes are ymir's ([`ymir_http::routes::wallet`]).
+    /// The agent's wallet; its routes are ymir's ([`ymir_wallet_client::http::WalletRoutes`]).
     pub mod wallet {
         pub const PREFIX: &str = "/wallet";
     }
@@ -116,7 +116,7 @@ pub mod auth {
         pub const DISPATCHER_AUTHORIZE: &str = "/dispatcher/authorize";
     }
 
-    /// API documentation; its routes are ymir's ([`ymir_http::routes::openapi`]).
+    /// API documentation; its routes are ymir's ([`ymir_http::routers::OpenapiRouter`]).
     pub mod docs {
         pub const PREFIX: &str = "/docs";
     }

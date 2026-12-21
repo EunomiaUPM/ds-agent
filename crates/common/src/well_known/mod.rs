@@ -44,7 +44,7 @@
 //!
 //! ## 2. Mounting it
 //!
-//! `mates` is the process's resolved participant port; without it the router reads
+//! `participants` is the process's resolved participant port; without it the router reads
 //! participants from the auth agent over HTTP.
 //!
 //! ```rust,ignore
@@ -52,7 +52,7 @@
 //!
 //! ServiceComposer::new()
 //!     .register(agent)
-//!     .register(WellKnownModule::new(config.common(), Some(ports.auth.mates.clone()))?)
+//!     .register(WellKnownModule::new(ports.auth.participants.clone(), validator)?)
 //! ```
 //!
 //! ## 3. Finding a peer's DSP endpoint
@@ -76,9 +76,7 @@ use std::sync::Arc;
 use ymir_core::errors::Outcome;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use crate::config::types::min_known_config::MinKnownConfig;
-use crate::facades::mates_facade::remote::MatesRemoteFacade;
-use crate::facades::mates_facade::MatesFacadeTrait;
+use crate::facades::auth::participants::ParticipantsFacadeTrait;
 use crate::well_known::dspace_version::dspace_version::WellKnownDSpaceVersionService;
 use crate::well_known::router::WellKnownRouter;
 use crate::well_known::rpc::rpc::WellKnownRPCService;
@@ -93,26 +91,20 @@ pub use module::WellKnownModule;
 /// Entry point the boot uses to build the well-known router.
 pub struct WellKnownRoot;
 impl WellKnownRoot {
-    /// `mates` is the process's resolved port; `validator` guards `/rpc/.well-known/*`.
+    /// `participants` is the process's port, local or remote; `validator` guards
+    /// `/rpc/.well-known/*`.
     pub fn get_well_known_router(
-        config: &MinKnownConfig,
-        mates: Option<Arc<dyn MatesFacadeTrait>>,
+        participants: Arc<dyn ParticipantsFacadeTrait>,
         validator: Arc<dyn OauthTokenValidatorTrait>,
     ) -> Outcome<axum::Router> {
-        let mates_facade = mates.unwrap_or_else(|| Self::remote_mates(config));
-
         let dspace_version_service = WellKnownDSpaceVersionService::new();
-        let dspace_version_rpc = Arc::new(WellKnownRPCService::new(mates_facade.clone()));
+        let dspace_version_rpc = Arc::new(WellKnownRPCService::new(participants.clone()));
         let router = WellKnownRouter::new(
             dspace_version_service,
             dspace_version_rpc.clone(),
             validator,
         );
         Ok(router.router())
-    }
-
-    fn remote_mates(config: &MinKnownConfig) -> Arc<dyn MatesFacadeTrait> {
-        Arc::new(MatesRemoteFacade::new(Arc::new(config.clone())))
     }
 }
 

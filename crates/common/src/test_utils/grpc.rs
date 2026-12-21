@@ -22,7 +22,7 @@ use serde_json::Map;
 use tonic::Request;
 use ymir_core::errors::{Errors, Outcome};
 
-use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::access::{RolePath, UserInfo};
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 /// User behind the `user` token.

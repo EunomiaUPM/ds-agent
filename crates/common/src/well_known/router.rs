@@ -25,8 +25,8 @@ use axum::extract::{FromRef, Path, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use ymir_core::errors::AppResult;
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::extract::extract_payload;
+use ymir_core::types::access::UserInfo;
+use ymir_http::extract::Extract;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::dsp_common::well_known_types::{Version, VersionPath, VersionResponse};
@@ -116,7 +116,7 @@ impl WellKnownRouter {
         user: UserInfo,
         input: Result<Json<WellKnownRPCRequest>, JsonRejection>,
     ) -> AppResult<Json<VersionResponse>> {
-        let input = extract_payload(input)?;
+        let input = Extract::payload(input)?;
         let (version, _) = state
             .dspace_version_rpc
             .fetch_dataspace_well_known_as(&user, &input)
@@ -129,7 +129,7 @@ impl WellKnownRouter {
         user: UserInfo,
         input: Result<Json<WellKnownRPCRequest>, JsonRejection>,
     ) -> AppResult<Json<VersionPath>> {
-        let input = extract_payload(input)?;
+        let input = Extract::payload(input)?;
         Ok(Json(
             state
                 .dspace_version_rpc

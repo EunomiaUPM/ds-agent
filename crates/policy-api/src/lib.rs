@@ -25,6 +25,7 @@
 // The tags name this crate as `::policy_api`, also from inside it.
 extern crate self as policy_api;
 
+mod agreement_limits;
 pub mod checkpoint;
 pub mod compiled;
 pub mod entities;
@@ -32,6 +33,8 @@ pub mod extensions;
 pub mod odrl;
 pub mod services;
 pub mod setup;
+
+pub use agreement_limits::AgreementLimits;
 
 /// The tags of the policy points.
 pub use extensions_macros::{action, constraint_form, left_operand, operator};

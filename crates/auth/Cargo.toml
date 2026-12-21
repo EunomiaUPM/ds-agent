@@ -40,7 +40,6 @@ ymir-vc = { workspace = true }
 ymir-oid4vc = { workspace = true }
 ymir-gnap = { workspace = true }
 ymir-gaiax = { workspace = true }
-ymir-config = { workspace = true }
 ymir-http = { workspace = true }
 ymir-data = { workspace = true }
 ymir-vault = { workspace = true }

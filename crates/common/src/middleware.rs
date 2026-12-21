@@ -26,7 +26,7 @@
 
 use axum::{
     body::{to_bytes, Body},
-    extract::Request as ExtractRequest,
+    extract,
     http::Request,
     middleware::Next,
     response::{IntoResponse, Response},
@@ -35,7 +35,7 @@ use http::StatusCode;
 use tracing;
 
 /// Prints the raw body to stdout; for local debugging only.
-pub async fn log_raw_body(req: ExtractRequest, next: Next) -> Response {
+pub async fn log_raw_body(req: extract::Request, next: Next) -> Response {
     // Split the request into its parts (headers, uri, etc.) and the body.
     let (parts, body) = req.into_parts();
 

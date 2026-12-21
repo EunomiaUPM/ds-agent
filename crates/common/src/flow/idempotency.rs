@@ -27,8 +27,9 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, QueryResult, Statement};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use ymir_core::errors::{Errors, Outcome};
+use ymir_data::repo::sea_orm::Executor;
 
-use crate::db::Executor;
+use crate::errors::ConflictErrors;
 use crate::flow::{FlowCx, FlowError, FlowGuardTrait, FlowTrait, GuardVerdict, RollbackFuture};
 use crate::validation::{codes, violation};
 

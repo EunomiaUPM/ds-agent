@@ -18,6 +18,7 @@
 //! The remote catalog facade against a stub catalog API serving documents as the agent answers.
 
 use std::str::FromStr;
+use std::sync::Arc;
 
 use axum::http::StatusCode;
 use axum::routing::get;
@@ -25,11 +26,12 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use urn::Urn;
+use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 use ymir_core::errors::Errors;
-use ymir_core::types::oauth::UserInfo;
-use ymir_http::PathId;
+use ymir_core::types::access::UserInfo;
+use ymir_http::extract::PathId;
+use ymir_vault::FileVault;
 
-use crate::config::types::min_known_config::MinKnownConfig;
 use crate::facades::catalog::remote::CatalogRemoteFacade;
 use crate::facades::catalog::Capability;
 use crate::facades::catalog::CatalogFacadeTrait;
@@ -119,17 +121,18 @@ async fn facade() -> CatalogRemoteFacade {
         )
         .fallback(missing);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port().to_string();
+    let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let config: MinKnownConfig = serde_json::from_value(json!({
-        "hosts": {
-            "http": {"protocol": "http", "url": "127.0.0.1", "port": port, "internal_port": port},
-            "grpc": null, "graphql": null
-        },
-        "api_version": "v1"
-    }))
-    .unwrap();
-    CatalogRemoteFacade::new(&config)
+    let http = HostConfig {
+        protocol: "http".to_string(),
+        host: "127.0.0.1".to_string(),
+        port: Some(port),
+        internal_port: Some(port),
+    };
+    let config = ApiAddress::new(HostSetConfig { http, grpc: None }, "v1");
+    // A vault without the service token: the calls go without it.
+    let vault = FileVault::new(std::env::temp_dir().join("common-tests-empty-vault"));
+    CatalogRemoteFacade::new(&config, Arc::new(vault))
 }
 
 /// Governance is asked with the participant in base64url and answers its capabilities.

@@ -64,10 +64,9 @@ impl DoorFailure {
 
     /// The table of chapter "Las cuatro puertas": door x entry -> status.
     pub fn status(&self, entry: EntryKind) -> StatusCode {
-        use EntryKind as E;
         match (entry, self) {
-            (E::DspProcess, _) => StatusCode::NOT_FOUND,
-            (E::DspCatalog, _) => StatusCode::UNAUTHORIZED,
+            (EntryKind::DspProcess, _) => StatusCode::NOT_FOUND,
+            (EntryKind::DspCatalog, _) => StatusCode::UNAUTHORIZED,
             (_, Self::Identity(_)) => StatusCode::UNAUTHORIZED,
             (_, Self::Scope(_)) => StatusCode::FORBIDDEN,
             (_, Self::Unknown(_)) => StatusCode::NOT_FOUND,

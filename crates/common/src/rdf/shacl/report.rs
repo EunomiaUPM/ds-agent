@@ -143,11 +143,14 @@ impl ShaclResult {
     }
 
     fn severity(severity: &shacl::types::Severity) -> ShaclSeverity {
-        use shacl::types::Severity as Sh;
         match severity {
-            Sh::Warning => ShaclSeverity::Warning,
-            Sh::Info | Sh::Debug | Sh::Trace => ShaclSeverity::Info,
-            Sh::Violation | Sh::Generic(_) => ShaclSeverity::Violation,
+            shacl::types::Severity::Warning => ShaclSeverity::Warning,
+            shacl::types::Severity::Info
+            | shacl::types::Severity::Debug
+            | shacl::types::Severity::Trace => ShaclSeverity::Info,
+            shacl::types::Severity::Violation | shacl::types::Severity::Generic(_) => {
+                ShaclSeverity::Violation
+            }
         }
     }
 

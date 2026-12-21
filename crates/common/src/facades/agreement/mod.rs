@@ -42,3 +42,6 @@ pub trait AgreementFacadeTrait: Send + Sync {
     /// Ends the agreement because its uses ran out; it permits nothing more.
     async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()>;
 }
+
+#[cfg(test)]
+mod tests;

@@ -19,7 +19,7 @@
 
 use serde_json::Map;
 
-use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::access::{RolePath, UserInfo};
 use ymir_oauth::Owner;
 
 /// Ready-made users for service tests.

@@ -19,7 +19,6 @@
 
 use std::path::Path;
 
-use json_syntax::Value as JsonSyntaxValue;
 use locspan::{Location, Meta, Span};
 use sophia_jsonld::json_ld::future::{BoxFuture, FutureExt};
 use sophia_jsonld::json_ld::{Loader, LoadingResult, RemoteDocument};
@@ -29,7 +28,7 @@ use crate::rdf::context_cache::RdfContextCache;
 use crate::rdf::context_resolver::RdfContextResolver;
 
 /// JSON value as parsed by the JSON-LD loader, with source locations.
-pub type JsonVal = JsonSyntaxValue<Location<ArcIri, Span>>;
+pub type JsonVal = json_syntax::Value<Location<ArcIri, Span>>;
 /// `JsonVal` with its location metadata.
 pub type MetaVal = Meta<JsonVal, Location<ArcIri, Span>>;
 

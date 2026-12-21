@@ -29,7 +29,6 @@ sea-orm-migration = { workspace = true }
 mime_guess = { workspace = true }
 rust-embed = { workspace = true }
 ymir-core = { workspace = true }
-ymir-config = { workspace = true }
 ymir-http = { workspace = true }
 ymir-oauth = { workspace = true }
 ymir-module-loader = { workspace = true }

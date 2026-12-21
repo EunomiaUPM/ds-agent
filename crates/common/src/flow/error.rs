@@ -17,6 +17,7 @@
 
 //! How a flow failed, in terms a codec can map onto any transport.
 
+use crate::errors::ConflictErrors;
 use crate::validation::{codes, Violations};
 use std::fmt::{self, Display, Formatter};
 use ymir_core::errors::Errors;
@@ -77,14 +78,14 @@ impl From<Errors> for FlowError {
     fn from(err: Errors) -> Self {
         match err {
             Errors::MissingResourceError { .. } => Self::NotFound(err.reason().to_string()),
-            Errors::ConflictError { .. } => Self::Conflict(crate::validation::violation(
+            _ if err.is_conflict() => Self::Conflict(crate::validation::violation(
                 "version",
                 codes::STALE,
                 err.reason().to_string(),
             )),
-            Errors::PetitionError { ctx, reason, .. } => Self::Peer {
-                status: ctx.http_code.map(|c| c.as_u16()).unwrap_or(0),
-                answer: reason,
+            Errors::PetitionError { .. } => Self::Peer {
+                status: err.http_code().map(|c| c.as_u16()).unwrap_or(0),
+                answer: err.reason().to_string(),
             },
             Errors::FormatError { .. } | Errors::ParseError { .. } => Self::Rejected(
                 crate::validation::violation("body", codes::MALFORMED, err.reason().to_string()),

@@ -24,14 +24,14 @@ use std::sync::Arc;
 
 use axum::http::header::ACCEPT;
 use axum::http::{HeaderMap, HeaderValue};
-use json_syntax::{Parse, Value as JsonSyntaxValue};
+use json_syntax::Parse;
 use locspan::Location;
 use sophia_iri::Iri;
 use sophia_jsonld::vocabulary::ArcIri;
 
 use crate::rdf::context_cache::RdfContextCache;
 use crate::rdf::loader::{MetaVal, RdfLoaderError};
-use ymir_http::ssrf::SsrfSafeClient;
+use ymir_client::SsrfSafeClient;
 
 /// Resolves context URLs through cache, local copies and the network, in that order.
 #[derive(Clone, Debug)]
@@ -117,7 +117,7 @@ impl RdfContextResolver {
     /// Parses a context document, located at `url` for error reporting.
     pub fn parse_doc(url: &str, doc: &str) -> Result<MetaVal, RdfLoaderError> {
         let iri: ArcIri = Iri::new_unchecked(Arc::from(url));
-        JsonSyntaxValue::parse_str(doc, |span| Location::new(iri.clone(), span))
+        json_syntax::Value::parse_str(doc, |span| Location::new(iri.clone(), span))
             .map_err(|e| RdfLoaderError::Parse(url.to_string(), e.to_string()))
     }
 

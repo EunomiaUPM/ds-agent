@@ -31,15 +31,15 @@ use axum::response::Response;
 use serde_json::Value;
 use tower::Service;
 use urn::Urn;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use ymir_oauth::OauthHttpMiddleware;
 
 use crate::access::caller::Caller;
 use crate::access::failure::{DoorFailure, EntryKind};
-use crate::facades::grants_facade::GrantsFacadeTrait;
-use crate::facades::mates_facade::MatesFacadeTrait;
+use crate::facades::auth::grants::GrantsFacadeTrait;
+use crate::facades::auth::participants::ParticipantsFacadeTrait;
 
 /// Doors 1 and 2 of one kind of entry: admits a request with its `Caller` inside, or fails.
 #[async_trait]
@@ -102,7 +102,7 @@ where
 /// A peer over DSP: its GNAP token, the grant covering the endpoint, then its participant.
 pub struct PeerDoor {
     pub(crate) grants: Arc<dyn GrantsFacadeTrait>,
-    pub(crate) mates: Arc<dyn MatesFacadeTrait>,
+    pub(crate) participants: Arc<dyn ParticipantsFacadeTrait>,
     pub(crate) entry: EntryKind,
 }
 
@@ -123,8 +123,8 @@ impl DoorTrait for PeerDoor {
         };
         let peer = verified.map_err(|e| DoorFailure::from_error(&e))?;
         let mate = self
-            .mates
-            .get_mate_by_id(&UserInfo::system(), peer.participant_id.clone())
+            .participants
+            .get_by_id(&UserInfo::system(), peer.participant_id.clone())
             .await
             .inspect_err(|e| tracing::debug!(peer = %peer.participant_id, error = %e, "peer is not a known mate"))
             .ok();
@@ -194,7 +194,7 @@ impl DoorTrait for ManagementDoor {
     }
 
     async fn admit(&self, mut request: Request) -> Result<Request, DoorFailure> {
-        let token = OauthHttpMiddleware::extract_token_from(&request, self.validator.user_header());
+        let token = OauthHttpMiddleware::token(&request, self.validator.user_header());
         let user = self
             .validator
             .validate_token(token.as_deref())
@@ -203,10 +203,6 @@ impl DoorTrait for ManagementDoor {
         request.extensions_mut().insert(user.clone());
         request.extensions_mut().insert(Caller::User(user));
         Ok(request)
-    }
-
-    fn seal(&self, response: &mut Response) {
-        OauthHttpMiddleware::apply_security_headers(response);
     }
 }
 

@@ -15,13 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the ds-agent crates share beyond ymir: config sections, DSP and JSON-LD types, facades
-//! between agents, linked data and the well-known surface. Boot, errors, ownership and the other
+//! What the ds-agent crates share beyond ymir: DSP and JSON-LD types, facades
+//! between agents, linked data and the well-known surface. Boot, ownership and the other
 //! cross-cutting pieces live in ymir.
 //!
 //! Each module explains how to use it in its own docs.
 //!
-//! - Config and start-up: [`config`], [`info_banner`].
+//! - Start-up: [`info_banner`].
+//! - The conflict error (409) of every agent: [`errors`].
 //! - Doors of a request: [`access`].
 //! - Agents and DSP: [`facades`], [`well_known`], [`public_refs`], [`routes`], [`dsp_common`],
 //!   [`tck`].
@@ -33,9 +34,8 @@
 extern crate self as common;
 
 pub mod access;
-pub mod config;
-pub mod db;
 pub mod dsp_common;
+pub mod errors;
 pub mod eunomia;
 pub mod extensions;
 pub mod facades;
@@ -44,6 +44,7 @@ pub mod info_banner;
 pub mod middleware;
 pub mod public_refs;
 pub mod rdf;
+pub mod registered_dataset;
 pub mod routes;
 pub mod tck;
 pub mod test_utils;

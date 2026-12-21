@@ -24,6 +24,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use ymir_core::errors::Outcome;
+use ymir_data::repo::sea_orm::AutocommitUnitOfWorkFactory;
 
 use crate::flow::idempotency::IdempotencyVerdict;
 use crate::flow::*;

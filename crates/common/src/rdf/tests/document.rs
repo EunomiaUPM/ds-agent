@@ -18,10 +18,10 @@
 //! Plain serde JSON-LD records (`JsonLd` and `JsonLdType`): tagging on output and checking on input.
 
 use serde_json::json;
+use ymir_core::types::JsonLd;
 
 use crate::dsp_common::odrl::{OdrlPolicyInfo, ODRL_CONTEXT_URL};
 use crate::eunomia::EUNOMIA_CONTEXT_URL;
-use crate::rdf::JsonLd;
 
 /// An ODRL offer is written with the W3C context and its class.
 #[test]

@@ -17,39 +17,43 @@
 
 //! The agreement contract over the API of the process that hosts the agreements.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use axum::http::StatusCode;
 use chrono::Utc;
 use urn::Urn;
-use ymir_config::types::HostType;
-use ymir_core::client::ClientExt;
+use ymir_client::http_client;
+use ymir_client::ClientExt;
+use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
 use ymir_core::errors::{Errors, Outcome, PetitionFailure};
-use ymir_core::utils::http_client;
+use ymir_vault::VaultTrait;
 
-use crate::config::types::min_known_config::MinKnownConfig;
-use crate::config::types::traits::MinKnownConfigTrait;
 use crate::facades::agreement::{
     AgreementFacadeTrait, AgreementState, HeldAgreement, StoredAgreement,
 };
-use crate::facades::service_auth::ServiceAuth;
+use crate::facades::service_headers::service_headers;
 
 /// Reads agreements from the management API of the negotiation process, which hosts them.
 pub struct AgreementRemoteFacade {
     agreements_url: String,
+    /// Where the deployment's service token is read, at each call.
+    vault: Arc<dyn VaultTrait>,
 }
 
 impl AgreementRemoteFacade {
     /// Path segment of the process that mounts the agreements.
     const SERVICE: &'static str = "negotiation-agent";
 
-    pub fn new(contracts: &MinKnownConfig) -> Self {
+    pub fn new(contracts: &ApiAddress, vault: Arc<dyn VaultTrait>) -> Self {
         Self {
             agreements_url: format!(
                 "{}{}/{}/agreements",
-                contracts.get_host(HostType::Http),
-                contracts.get_api_version(),
+                contracts.hosts().url(Transport::Http),
+                contracts.api_path(),
                 Self::SERVICE
             ),
+            vault,
         }
     }
 }
@@ -59,7 +63,9 @@ impl AgreementFacadeTrait for AgreementRemoteFacade {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]
     async fn get_agreement(&self, agreement_id: &Urn) -> Outcome<HeldAgreement> {
         let url = format!("{}/{agreement_id}", self.agreements_url);
-        let stored: StoredAgreement = http_client().get_json(&url, ServiceAuth::headers()).await?;
+        let stored: StoredAgreement = http_client()
+            .get_json(&url, service_headers(&*self.vault).await)
+            .await?;
         stored.into_held(agreement_id, Utc::now())
     }
 
@@ -67,7 +73,7 @@ impl AgreementFacadeTrait for AgreementRemoteFacade {
     async fn get_compiled_group(&self, agreement_id: &Urn) -> Outcome<Option<serde_json::Value>> {
         let url = format!("{}/{agreement_id}/compiled-group", self.agreements_url);
         match http_client()
-            .get_json::<serde_json::Value>(&url, ServiceAuth::headers())
+            .get_json::<serde_json::Value>(&url, service_headers(&*self.vault).await)
             .await
         {
             Ok(group) => Ok(Some(group)),
@@ -86,7 +92,7 @@ impl AgreementFacadeTrait for AgreementRemoteFacade {
         let url = format!("{}/{agreement_id}", self.agreements_url);
         let body = serde_json::json!({ "state": AgreementState::Fulfilled });
         let _: serde_json::Value = http_client()
-            .put_json(&url, ServiceAuth::headers(), &body)
+            .put_json(&url, service_headers(&*self.vault).await, &body)
             .await?;
         Ok(())
     }

@@ -21,12 +21,12 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::Extensions;
 use urn::Urn;
+use ymir_core::entities::participant;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::types::access::UserInfo;
 
 use crate::dsp_common::DspActor;
-use crate::facades::grants_facade::VerifiedPeer;
+use crate::facades::auth::grants::VerifiedPeer;
 
 /// The one "who calls" of every entry point.
 #[derive(Debug, Clone)]
@@ -36,7 +36,7 @@ pub enum Caller {
     /// A peer over the protocol: its verified token and, when known, its participant record.
     Peer {
         peer: VerifiedPeer,
-        mate: Option<Mates>,
+        mate: Option<participant::Model>,
     },
     /// Whoever holds the token of one transfer, on the dataplane.
     Transfer { transfer_id: Urn },

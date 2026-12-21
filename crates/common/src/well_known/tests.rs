@@ -23,14 +23,11 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use serde_json::Map;
 use tower::ServiceExt;
-use ymir_config::traits::CommonConfigTrait;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::{RolePath, UserInfo};
+use ymir_core::types::access::{RolePath, UserInfo};
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use crate::config::types::min_known_config::MinKnownConfig;
-use crate::facades::mates_facade::MockMatesFacadeTrait;
-use crate::test_utils::config_fixtures::transfer_config_fixture;
+use crate::facades::auth::participants::MockParticipantsFacadeTrait;
 use crate::well_known::WellKnownRoot;
 
 struct TestValidator;
@@ -54,11 +51,9 @@ impl OauthTokenValidatorTrait for TestValidator {
 /// Public version routes serve `2025-1` (200) and return 404 (never 500) on unknown versions.
 #[tokio::test]
 async fn unknown_dspace_version_returns_404_not_500() {
-    let cfg = MinKnownConfig::from(transfer_config_fixture().common());
-    let mates = MockMatesFacadeTrait::new();
-    let app =
-        WellKnownRoot::get_well_known_router(&cfg, Some(Arc::new(mates)), Arc::new(TestValidator))
-            .unwrap();
+    let participants = MockParticipantsFacadeTrait::new();
+    let app = WellKnownRoot::get_well_known_router(Arc::new(participants), Arc::new(TestValidator))
+        .unwrap();
 
     let ok_resp = app
         .clone()
@@ -87,18 +82,16 @@ async fn unknown_dspace_version_returns_404_not_500() {
 /// `/rpc/.well-known/*` rejects unauthenticated callers with 401 and passes the caller's `UserInfo`.
 #[tokio::test]
 async fn rpc_well_known_requires_oauth_and_forwards_caller_user_info() {
-    let cfg = MinKnownConfig::from(transfer_config_fixture().common());
-    let mut mates = MockMatesFacadeTrait::new();
-    mates
-        .expect_get_mate_by_id()
+    let mut participants = MockParticipantsFacadeTrait::new();
+    participants
+        .expect_get_by_id()
         .withf(|user, id| {
             user.id() == "alice" && user.role().as_str() == "/admin/org-a" && id == "did:web:peer"
         })
         .returning(|_, id| Err(Errors::missing_resource(id, "not visible")));
 
-    let app =
-        WellKnownRoot::get_well_known_router(&cfg, Some(Arc::new(mates)), Arc::new(TestValidator))
-            .unwrap();
+    let app = WellKnownRoot::get_well_known_router(Arc::new(participants), Arc::new(TestValidator))
+        .unwrap();
 
     let unauth = app
         .clone()

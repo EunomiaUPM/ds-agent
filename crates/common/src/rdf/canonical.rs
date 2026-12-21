@@ -21,7 +21,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use contextual::WithContext;
-use json_syntax::{Parse, Value as JsonSyntaxValue};
+use json_syntax::Parse;
 use locspan::{Location, Span};
 use sha2::{Digest, Sha256};
 use sophia_api::quad::Spog;
@@ -29,8 +29,7 @@ use sophia_api::term::Term as _;
 use sophia_c14n::rdfc10;
 use sophia_iri::Iri;
 use sophia_jsonld::context::TryIntoContextRef;
-use sophia_jsonld::json_ld::syntax::context::Value as ContextValue;
-use sophia_jsonld::json_ld::{JsonLdProcessor, Options as JsonLdOptions, RemoteDocument};
+use sophia_jsonld::json_ld::{self, JsonLdProcessor, RemoteDocument};
 use sophia_jsonld::parser::RdfTerm;
 use sophia_jsonld::vocabulary::{ArcIri, ArcVoc};
 use sophia_term::ArcTerm;
@@ -44,7 +43,7 @@ pub const DEFAULT_EXPAND_CONTEXT: &str =
 
 type Quads = HashSet<Spog<ArcTerm>>;
 type LdMeta = Location<ArcIri, Span>;
-type LdOptions = JsonLdOptions<ArcIri, LdMeta, ContextValue<LdMeta>>;
+type LdOptions = json_ld::Options<ArcIri, LdMeta, json_ld::syntax::context::Value<LdMeta>>;
 
 /// Products of expanding a JSON-LD message: expanded document and canonical n-quads.
 pub struct RdfExpansion {
@@ -121,10 +120,11 @@ impl RdfCanonicalizer {
             .map_err(|_| Errors::format(BadFormat::Received, "message is not serializable JSON"))?;
 
         let base: ArcIri = Iri::new_unchecked(Arc::from(Self::DOCUMENT_BASE));
-        let json = JsonSyntaxValue::parse_str(&message, |span| Location::new(base.clone(), span))
-            .map_err(|e| {
-            Errors::format(BadFormat::Received, format!("body is not valid JSON: {e}"))
-        })?;
+        let json =
+            json_syntax::Value::parse_str(&message, |span| Location::new(base.clone(), span))
+                .map_err(|e| {
+                    Errors::format(BadFormat::Received, format!("body is not valid JSON: {e}"))
+                })?;
         let document = RemoteDocument::new(Some(base), None, json);
 
         let mut vocabulary = ArcVoc {};
@@ -163,7 +163,7 @@ impl RdfCanonicalizer {
         })
     }
 
-    /// Prepares JsonLdOptions including optional expand_context.
+    /// Prepares the JSON-LD options including optional expand_context.
     fn options(&self) -> Outcome<LdOptions> {
         let mut options = LdOptions::default();
         if let Some(ctx_str) = &self.expand_context {

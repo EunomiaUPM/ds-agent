@@ -21,11 +21,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::{RolePath, UserInfo};
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, UserInfo};
 use ymir_gnap::grant_request::access::AccessNeed;
 
-use crate::facades::grants_facade::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
+use crate::facades::auth::grants::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
 use crate::tck::TckPeer;
 
 /// Grants that also know the TCK: its id is its token, both ways. Nothing else asks for the TCK.

@@ -1,0 +1,30 @@
+/*
+ * Copyright (C) 2026 - Universidad Politécnica de Madrid - UPM
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! The GNAP tokens with the peers, both ways: checking the one a peer presents, and getting the one
+//! a user presents when calling a peer.
+
+mod facade;
+mod peer_token;
+mod remote;
+
+pub use facade::{
+    AuthorizeTokenRequest, GrantsFacadeTrait, HeldTokenRequest, MockGrantsFacadeTrait, PeerToken,
+    PeerTokenRequest, VerifiedPeer, VerifyTokenRequest,
+};
+pub use peer_token::GrantsFacadeExt;
+pub use remote::GrantsRemoteFacade;

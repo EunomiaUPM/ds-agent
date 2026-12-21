@@ -19,14 +19,16 @@
 //! contracts the catalog and agreement agents publish.
 //!
 //! Catalog, negotiation and transfer need two things from the SSI auth agent: the participants a
-//! user sees ([`MatesFacadeTrait`]) and the GNAP tokens with the peers ([`GrantsFacadeTrait`]):
+//! user sees ([`ParticipantsFacadeTrait`]) and the GNAP tokens with the peers ([`GrantsFacadeTrait`]):
 //! checking the one a peer presents on the DSP endpoints, and getting the one a user presents
-//! when calling a peer. [`AuthPorts`] bundles both. The remote adapters live here and call the
+//! when calling a peer. [`AuthPorts`] bundles them, with the registry of published datasets; all of
+//! it is in [`auth`]. The remote adapters live here and call the
 //! auth agent over HTTP; the in-process adapters live in the `auth` crate, which `common` cannot
 //! depend on. The composition root picks one or the other.
 //!
-//! [`MatesFacadeTrait`]: mates_facade::MatesFacadeTrait
-//! [`GrantsFacadeTrait`]: grants_facade::GrantsFacadeTrait
+//! [`ParticipantsFacadeTrait`]: auth::participants::ParticipantsFacadeTrait
+//! [`GrantsFacadeTrait`]: auth::grants::GrantsFacadeTrait
+//! [`AuthPorts`]: auth::AuthPorts
 //!
 //! ## 1. Choosing the adapters
 //!
@@ -34,11 +36,11 @@
 //! from the auth agent's address; the monolith passes the auth module's local ports.
 //!
 //! ```rust,ignore
-//! use common::facades::AuthPorts;
+//! use common::facades::auth::AuthPorts;
 //!
 //! impl CatalogPorts {
-//!     pub fn remote(config: &CatalogConfig, root: &RootContext) -> Self {
-//!         Self { auth: AuthPorts::remote(config.ssi_auth(), root) }
+//!     pub fn remote(auth_address: &ApiAddress, root: &RootContext) -> Self {
+//!         Self { auth: AuthPorts::remote(auth_address, root.vault.clone()) }
 //!     }
 //!
 //!     pub fn local(auth: AuthPorts) -> Self {
@@ -65,7 +67,7 @@
 //!
 //! The returned [`VerifiedPeer`] says who the peer is and which role handles what it opens.
 //!
-//! [`VerifiedPeer`]: grants_facade::VerifiedPeer
+//! [`VerifiedPeer`]: auth::grants::VerifiedPeer
 //!
 //! ## 3. Calling a peer
 //!
@@ -79,11 +81,12 @@
 //! ## 4. Reading participants
 //!
 //! ```rust,ignore
-//! let me = ports.mates.get_me_mate().await?;
-//! let peer = ports.mates.get_mate_by_id(&user, mate_id).await?;
+//! let me = ports.participants.myself().await?;
+//! let peer = ports.participants.get_by_id(&user, participant_id).await?;
 //! ```
 //!
-//! Both traits have `mockall` mocks (`MockMatesFacadeTrait`, `MockGrantsFacadeTrait`) for tests.
+//! The traits have `mockall` mocks (`MockParticipantsFacadeTrait`, `MockGrantsFacadeTrait`,
+//! `MockRegistryFacadeTrait`) for tests.
 //!
 //! ## 5. Reading another agent's resources
 //!
@@ -96,58 +99,17 @@
 //! use common::facades::catalog::{remote::CatalogRemoteFacade, CatalogFacadeTrait};
 //! use common::facades::agreement::remote::AgreementRemoteFacade;
 //!
-//! // Standalone transfer agent:
-//! let catalog: Arc<dyn CatalogFacadeTrait> = Arc::new(CatalogRemoteFacade::new(config.catalog()));
-//! let agreements = Arc::new(AgreementRemoteFacade::new(config.contracts()));
+//! // Standalone transfer agent, with the deployment's service token:
+//! let vault = root.vault.clone();
+//! let catalog: Arc<dyn CatalogFacadeTrait> = Arc::new(CatalogRemoteFacade::new(&catalog_address, vault.clone()));
+//! let agreements = Arc::new(AgreementRemoteFacade::new(&contracts_address, vault));
 //!
 //! // Monolith: the owners' local adapters.
 //! let catalog = catalog_module.catalog_facade();
 //! let held = agreements.get_agreement(&agreement_id).await?; // a HeldAgreement
 //! ```
 
-use serde::{Deserialize, Serialize};
-use ymir_gnap::grant_request::access::AccessNeed;
-
 pub mod agreement;
+pub mod auth;
 pub mod catalog;
-pub mod grants_facade;
-pub mod mates_facade;
-pub mod ports;
-pub mod registry_facade;
-pub mod service_auth;
-
-pub use ports::AuthPorts;
-
-/// Body of the auth agent's token verification call.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct VerifyTokenRequest {
-    pub token: String,
-}
-
-/// Body of the auth agent's call checking that a token covers what a DSP call needs.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct AuthorizeTokenRequest {
-    pub token: String,
-    pub need: AccessNeed,
-}
-
-/// Body of the auth agent's call for the token a user already holds towards a peer.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct HeldTokenRequest {
-    pub need: AccessNeed,
-}
-
-/// Body of the auth agent's calls for a token towards a peer.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct PeerTokenRequest {
-    pub need: AccessNeed,
-    #[serde(default = "requested_by_default")]
-    pub requested: bool,
-}
-
-fn requested_by_default() -> bool {
-    true
-}
-
-#[cfg(test)]
-mod tests;
+mod service_headers;

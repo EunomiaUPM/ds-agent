@@ -30,7 +30,6 @@ futures-util = { workspace = true }
 async-trait = { workspace = true }
 uuid = { workspace = true }
 ymir-core = { workspace = true }
-ymir-config = { workspace = true }
 ymir-data = { workspace = true }
 ymir-vault = { workspace = true }
 ymir-oauth = { workspace = true }

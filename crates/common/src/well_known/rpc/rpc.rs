@@ -19,34 +19,36 @@
 
 use std::sync::Arc;
 
-use ymir_core::client::ClientExt;
+use ymir_client::http_client;
+use ymir_client::ClientExt;
+use ymir_core::entities::participant;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_core::types::participants::ParticipantType;
-use ymir_core::utils::http_client;
-use ymir_data::entities::shared::participant::Model as Mates;
+use ymir_core::types::access::UserInfo;
+use ymir_core::types::ParticipantType;
 
 use crate::dsp_common::well_known_types::{VersionPath, VersionResponse};
-use crate::facades::mates_facade::MatesFacadeTrait;
+use crate::facades::auth::participants::ParticipantsFacadeTrait;
 use crate::well_known::rpc::{WellKnownRPCRequest, WellKnownRPCTrait, DSP_CURRENT_VERSION};
 
 /// Looks peers up in the participant registry and fetches their version documents.
 pub struct WellKnownRPCService {
-    mates_facade: Arc<dyn MatesFacadeTrait>,
+    participants: Arc<dyn ParticipantsFacadeTrait>,
 }
 
 impl WellKnownRPCService {
-    pub fn new(mates_facade: Arc<dyn MatesFacadeTrait>) -> Self {
-        Self { mates_facade }
+    pub fn new(participants: Arc<dyn ParticipantsFacadeTrait>) -> Self {
+        Self { participants }
     }
 
-    /// Address of peer `mate_id` visible to `user`.
-    async fn get_base_url(&self, user: &UserInfo, mate_id: &str) -> Outcome<String> {
+    /// Address of peer `participant_id` visible to `user`.
+    async fn get_base_url(&self, user: &UserInfo, participant_id: &str) -> Outcome<String> {
         let participant = self
-            .mates_facade
-            .get_mate_by_id(user, mate_id.to_string())
+            .participants
+            .get_by_id(user, participant_id.to_string())
             .await
-            .map_err(|e| Errors::missing_resource(mate_id, "Mate not found").with_source(e))?;
+            .map_err(|e| {
+                Errors::missing_resource(participant_id, "Participant not found").with_source(e)
+            })?;
         Ok(participant.base_url)
     }
 }
@@ -59,8 +61,8 @@ impl WellKnownRPCTrait for WellKnownRPCService {
         user: &UserInfo,
         input: &WellKnownRPCRequest,
     ) -> Outcome<(VersionResponse, String)> {
-        let mate_id = input.participant_id.clone();
-        let base_url = self.get_base_url(user, &mate_id).await?;
+        let participant_id = input.participant_id.clone();
+        let base_url = self.get_base_url(user, &participant_id).await?;
         let url = format!("{base_url}/.well-known/dspace-version");
         let response = http_client()
             .get_json::<VersionResponse>(url.as_str(), None)
@@ -74,11 +76,7 @@ impl WellKnownRPCTrait for WellKnownRPCService {
         user: &UserInfo,
         input: &WellKnownRPCRequest,
     ) -> Outcome<VersionPath> {
-        let known = self
-            .mates_facade
-            .get_all_mates(user)
-            .await
-            .unwrap_or_default();
+        let known = self.participants.get_all(user).await.unwrap_or_default();
         if let Some(path) = federated_dsp_base(&known, &input.participant_id).await {
             return Ok(VersionPath { path });
         }
@@ -95,7 +93,10 @@ impl WellKnownRPCTrait for WellKnownRPCService {
 }
 
 /// DSP base of `participant_id` as the authorities among `known` publish it in their federated catalog.
-pub async fn federated_dsp_base(known: &[Mates], participant_id: &str) -> Option<String> {
+pub async fn federated_dsp_base(
+    known: &[participant::Model],
+    participant_id: &str,
+) -> Option<String> {
     for authority in known
         .iter()
         .filter(|m| m.participant_type == ParticipantType::Authority)
@@ -104,7 +105,10 @@ pub async fn federated_dsp_base(known: &[Mates], participant_id: &str) -> Option
             "{}/.well-known/federated-catalog",
             authority.base_url.trim_end_matches('/')
         );
-        let Ok(catalog) = http_client().get_json::<Vec<Mates>>(&url, None).await else {
+        let Ok(catalog) = http_client()
+            .get_json::<Vec<participant::Model>>(&url, None)
+            .await
+        else {
             continue;
         };
         let base = catalog

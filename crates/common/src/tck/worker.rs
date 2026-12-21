@@ -27,7 +27,7 @@ use ymir_core::errors::Outcome;
 
 use crate::flow::FlowError;
 use crate::tck::{TckJob, TckJobs, TckStep};
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::BackgroundWorker;
 
 /// Sends one scenario message on the process with pid `pid`, usually through a flow.
 #[async_trait::async_trait]

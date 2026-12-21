@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::AgentModuleTrait;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::extensions::catalogue::Catalogue;
@@ -48,7 +48,7 @@ impl ExtensionsModule {
     }
 }
 
-impl ServiceModuleTrait for ExtensionsModule {
+impl AgentModuleTrait for ExtensionsModule {
     fn name(&self) -> &'static str {
         "extensions"
     }

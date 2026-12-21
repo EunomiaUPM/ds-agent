@@ -18,13 +18,11 @@
 use std::sync::Arc;
 
 use axum::Router;
-use ymir_config::types::CommonConfig;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::service_module::ServiceModuleTrait;
+use ymir_module_loader::AgentModuleTrait;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use crate::config::types::min_known_config::MinKnownConfig;
-use crate::facades::mates_facade::MatesFacadeTrait;
+use crate::facades::auth::participants::ParticipantsFacadeTrait;
 use crate::well_known::WellKnownRoot;
 
 /// The well-known surface as a module, mounted at the root of every agent process.
@@ -33,19 +31,18 @@ pub struct WellKnownModule {
 }
 
 impl WellKnownModule {
-    /// `mates` is the process's resolved port; `validator` guards `/rpc/.well-known/*`.
+    /// `participants` is the process's port, local or remote; `validator` guards
+    /// `/rpc/.well-known/*`.
     pub fn new(
-        common: &CommonConfig,
-        mates: Option<Arc<dyn MatesFacadeTrait>>,
+        participants: Arc<dyn ParticipantsFacadeTrait>,
         validator: Arc<dyn OauthTokenValidatorTrait>,
     ) -> Outcome<Self> {
-        let router =
-            WellKnownRoot::get_well_known_router(&MinKnownConfig::from(common), mates, validator)?;
+        let router = WellKnownRoot::get_well_known_router(participants, validator)?;
         Ok(Self { router })
     }
 }
 
-impl ServiceModuleTrait for WellKnownModule {
+impl AgentModuleTrait for WellKnownModule {
     fn name(&self) -> &'static str {
         "well-known"
     }

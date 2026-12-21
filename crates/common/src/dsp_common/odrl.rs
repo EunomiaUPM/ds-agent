@@ -22,8 +22,8 @@ use serde_json::{Map, Value};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 
-use crate::rdf::JsonLdType;
-use ymir_core::utils::get_urn;
+use ymir_core::types::JsonLdType;
+use ymir_core::utils::urn_or_new;
 // use sea_orm_migration::prelude::ValueType;
 
 /// Policy type of an ODRL document.
@@ -83,13 +83,13 @@ pub struct OdrlMessageOffer {
 impl Default for OdrlMessageOffer {
     fn default() -> Self {
         Self {
-            id: get_urn(None),
+            id: urn_or_new(None),
             profile: None,
             permission: None,
             obligation: None,
             _type: OdrlTypes::Offer,
             prohibition: None,
-            target: get_urn(None),
+            target: urn_or_new(None),
             description: None,
         }
     }
@@ -138,7 +138,7 @@ impl OdrlOffer {
 impl Default for OdrlOffer {
     fn default() -> Self {
         OdrlOffer {
-            id: get_urn(None),
+            id: urn_or_new(None),
             profile: None,
             permission: None,
             obligation: None,
@@ -220,12 +220,12 @@ impl OdrlAgreement {
 impl Default for OdrlAgreement {
     fn default() -> OdrlAgreement {
         Self {
-            id: get_urn(None),
+            id: urn_or_new(None),
             profile: None,
             permission: None,
             obligation: None,
             _type: OdrlTypes::Agreement,
-            target: get_urn(None),
+            target: urn_or_new(None),
             assigner: "".to_string(),
             assignee: "".to_string(),
             timestamp: None,

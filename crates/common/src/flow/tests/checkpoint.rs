@@ -23,7 +23,8 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
+use ymir_core::types::access::UserInfo;
+use ymir_data::repo::sea_orm::AutocommitUnitOfWorkFactory;
 use ymir_oauth::Owner;
 
 use crate::dsp_common::DspActor;

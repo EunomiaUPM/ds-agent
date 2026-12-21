@@ -1,10 +1,11 @@
 # common
 
-What the ds-agent crates share beyond ymir: the YAML config and one typed section per agent,
+What the ds-agent crates share beyond ymir: the conflict error,
 the DSP and JSON-LD building blocks, the facades between agents, linked data, validation and
 the well-known surface.
 
-It has no binary and no tables. Boot, module composition, errors, paging, ownership, telemetry,
+It has no binary and no migrations: the `registered_datasets` entity is here because several
+agents read it, but the table is auth's. Boot, module composition, errors, paging, ownership, telemetry,
 caches and the gRPC helpers live in ymir, shared with heimdall; this crate does not repeat them.
 
 Each module documents its own API in its `mod.rs`, with examples from the most common case to
@@ -18,9 +19,10 @@ cargo doc -p common --no-deps --open
 
 | Area | Module | What it gives |
 |---|---|---|
-| Config | `config` | `ApplicationConfig`, one typed section per agent and `GlobalConfigLoader` |
+| Shared | `errors` | `ConflictError` (409) and `Errors::conflict`, with `ConflictErrors` in scope |
+| | `registered_dataset` | The `registered_datasets` entity, a table of auth that other agents also read |
 | | `info_banner` | The DS-Agent ASCII banner logged at start |
-| Agents and DSP | `facades` | Ports to the auth agent (participants, peer token verification) and their HTTP adapters |
+| Agents and DSP | `facades` | `auth`: what the auth agent gives (participants, peer tokens, dataset registry) and `AuthPorts`; the catalog and agreement contracts; with their HTTP adapters |
 | | `well_known` | `/.well-known/dspace-version`, the RPC that reads it from a peer, and `WellKnownModule` |
 | | `routes` | Paths of every agent's API |
 | | `dsp_common` | DSP 2025-1 pieces shared by the agents: context, data address, ODRL, actors, namespace normalizer, rules |
@@ -30,10 +32,10 @@ cargo doc -p common --no-deps --open
 | | `validation` | Rules, stages and the failures they report, independent of any protocol |
 | | `flow` | One skeleton for every controller: extract, check, load, apply, commit, respond |
 | HTTP and tests | `middleware` | Debug middlewares that log the raw request body |
-| | `test_utils` | Fixtures for other crates' tests: a `TransferConfig`, `TestScopes`, gRPC auth stubs |
+| | `test_utils` | Fixtures for other crates' tests: `TestScopes`, gRPC auth stubs |
 
 From ymir: `ymir::boot` and `ymir::module_loader` (start-up and composition),
-`ymir::config::types::CommonConfig`, `ymir::errors`, `ymir::paginated_spec` and `ymir::query`,
+`ymir::errors`, `ymir::paginated_spec` and `ymir::query`,
 `ymir::oauth` (users, validators, `Owner`, `OwnerScope`, `GrpcAuth`), `ymir::grpc`,
 `ymir::cache`, `ymir::telemetry`, `ymir::http_tracing`, `ymir::secret`, `ymir::registry`,
 `ymir::json_schema`, `ymir::utils` and the `urn_id!`, `str_id!` and `impl_owned!` macros.

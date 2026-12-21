@@ -22,13 +22,14 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::registry::Origin as RuleOrigin;
+use ymir_core::registry;
+use ymir_data::repo::sea_orm::{UnitOfWork, UnitOfWorkFactoryTrait};
 
 use crate::extensions::Origin;
 use crate::flow::checkpoint::{CheckpointExtensions, CheckpointRule, RuleOn};
 use crate::flow::{
     FlowAdapterTrait, FlowCx, FlowError, FlowGuardTrait, FlowTrait, GuardVerdict, PolicyStageTrait,
-    RollbackFuture, UnitOfWork, UnitOfWorkFactoryTrait,
+    RollbackFuture,
 };
 use crate::validation::{Stage, ValidationRegistry, Validator};
 
@@ -116,19 +117,19 @@ impl<F: FlowTrait> FlowRunner<F> {
                 key.clone(),
                 Stage::Shape,
                 Validator::new(),
-                RuleOrigin::Core,
+                registry::Origin::Core,
             );
             facts.register(
                 key.clone(),
                 Stage::Shape,
                 Validator::new(),
-                RuleOrigin::Core,
+                registry::Origin::Core,
             );
             reply.register(
                 key.clone(),
                 Stage::Shape,
                 Validator::new(),
-                RuleOrigin::Core,
+                registry::Origin::Core,
             );
             for (rule, origin) in frozen.rules_of(checkpoint.name) {
                 let origin = Self::rule_origin(origin);
@@ -182,10 +183,12 @@ impl<F: FlowTrait> FlowRunner<F> {
     }
 
     /// Ds-agent's own rules are core; a package's rules answer with its name.
-    fn rule_origin(origin: &Origin) -> RuleOrigin {
+    fn rule_origin(origin: &Origin) -> registry::Origin {
         match origin {
-            Origin::Core => RuleOrigin::Core,
-            Origin::Package { name, version } => RuleOrigin::profile(format!("{name}@{version}")),
+            Origin::Core => registry::Origin::Core,
+            Origin::Package { name, version } => {
+                registry::Origin::profile(format!("{name}@{version}"))
+            }
         }
     }
 

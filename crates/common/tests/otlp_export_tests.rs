@@ -24,8 +24,8 @@ use std::time::Duration;
 use opentelemetry::propagation::TextMapPropagator as _;
 use opentelemetry_sdk::propagation::TraceContextPropagator;
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
-use ymir_core::client::ClientExt;
-use ymir_core::utils::http_client;
+use ymir_client::http_client;
+use ymir_client::ClientExt;
 use ymir_http::telemetry::{Telemetry, TraceParent};
 
 const SERVICE: &str = "otlp-export-smoke";

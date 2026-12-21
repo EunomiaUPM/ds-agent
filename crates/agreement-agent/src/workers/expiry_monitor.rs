@@ -24,7 +24,7 @@ use std::time::Duration;
 use chrono::Utc;
 use tokio_util::sync::CancellationToken;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::workers::BackgroundWorker;
+use ymir_module_loader::BackgroundWorker;
 
 use crate::services::agreement::AgreementServiceTrait;
 
@@ -49,7 +49,7 @@ impl ExpiryMonitor {
                 Ok(n) => {
                     total += n;
                     tracing::info!(count = n, "agreements expired");
-                    if (n as u64) < Self::BATCH {
+                    if u64::try_from(n).unwrap_or(u64::MAX) < Self::BATCH {
                         return total;
                     }
                 }

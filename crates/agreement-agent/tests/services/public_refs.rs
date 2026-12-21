@@ -20,13 +20,13 @@
 use std::str::FromStr;
 
 use agreement_agent::data::repo::agreement::MockAgreementRepoTrait;
-use agreement_agent::data::sea_orm::orm::agreement::Model as AgreementModel;
+use agreement_agent::data::sea_orm::orm::agreement;
 use agreement_agent::facades::AgreementPublicResolver;
 use common::facades::agreement::AgreementState;
 use common::public_refs::{PublicQuery, PublicResolverTrait};
 use serde_json::{Value, json};
 use urn::Urn;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
 use ymir_oauth::OwnerScope;
 
 use crate::support::context::TestContext;
@@ -34,7 +34,7 @@ use crate::support::fixtures::{row, with_content};
 
 const ID: &str = "urn:agreement:7f1c2b4e-1111-4222-8333-944444444444";
 
-fn stored(content: Value, published: bool, state: AgreementState) -> AgreementModel {
+fn stored(content: Value, published: bool, state: AgreementState) -> agreement::Model {
     let mut model = with_content(row(ID, state), content);
     model.user_id = "ana".to_string();
     model.visibility = Visibility::Public;

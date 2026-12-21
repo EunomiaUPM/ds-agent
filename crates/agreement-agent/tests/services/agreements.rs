@@ -18,10 +18,11 @@
 //! AgreementService and its local facade with a mocked repository: tenant isolation, role
 //! checks and which agreements are handed over.
 
-use crate::support::context::TestContext;
-use crate::support::fixtures::row;
+use std::str::FromStr;
+use std::sync::Arc;
+
 use agreement_agent::data::repo::agreement::{AgreementRepoErrors, MockAgreementRepoTrait};
-use agreement_agent::data::sea_orm::orm::agreement::Model as AgreementModel;
+use agreement_agent::data::sea_orm::orm::agreement;
 use agreement_agent::entities::agreement::{
     EditAgreementDto, NewAgreementDto, PublishAgreementDto,
 };
@@ -30,13 +31,14 @@ use agreement_agent::facades::AgreementLocalFacade;
 use agreement_agent::services::agreement::AgreementServiceTrait;
 use common::facades::agreement::{AgreementFacadeTrait, AgreementState};
 use common::test_utils::scopes::TestUsers;
-use std::str::FromStr;
-use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Page, Sort};
+use ymir_data::BatchRequests;
+use ymir_data::paginated_spec::{Page, Sort};
 use ymir_oauth::OwnerScope;
+
+use crate::support::context::TestContext;
+use crate::support::fixtures::row;
 
 fn test_urn(n: u32) -> Urn {
     Urn::from_str(&format!(
@@ -45,7 +47,7 @@ fn test_urn(n: u32) -> Urn {
     .unwrap()
 }
 
-fn make_agreement_model(id: &Urn, tenant_id: &str) -> AgreementModel {
+fn make_agreement_model(id: &Urn, tenant_id: &str) -> agreement::Model {
     let mut model = row(id.as_ref(), AgreementState::Requested);
     model.user_id = tenant_id.to_string();
     model
@@ -69,10 +71,11 @@ async fn get_one_foreign_tenant_returns_not_found() {
         .returning(|_, _| Ok(None));
 
     let svc = make_service(agreement_repo);
-    assert!(svc
-        .get_one(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
-        .await
-        .is_err());
+    assert!(
+        svc.get_one(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
+            .await
+            .is_err()
+    );
 }
 
 /// Narrowing a listing to another user stays within what the caller sees.
@@ -121,10 +124,11 @@ async fn edit_foreign_tenant_returns_not_found_without_mutating() {
         reason: None,
         materialize_policy_group: true,
     };
-    assert!(svc
-        .edit(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id, &cmd)
-        .await
-        .is_err());
+    assert!(
+        svc.edit(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id, &cmd)
+            .await
+            .is_err()
+    );
 }
 
 /// Publishing sets the flag within the caller's scope and returns the updated agreement.
@@ -169,10 +173,11 @@ async fn delete_foreign_tenant_returns_not_found() {
         .returning(|_, _| Err(AgreementRepoErrors::AgreementNotFound.into_errors()));
 
     let svc = make_service(agreement_repo);
-    assert!(svc
-        .delete(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
-        .await
-        .is_err());
+    assert!(
+        svc.delete(&TestUsers::user("tenant-2", "/admin/tenant-2"), &id)
+            .await
+            .is_err()
+    );
 }
 
 /// A batch read only returns records of the caller's tenant.

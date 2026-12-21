@@ -18,13 +18,13 @@
 //! Agreement management service implementation.
 
 use std::sync::Arc;
-
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use common::dsp_common::context_field::CONTEXT;
 use common::facades::agreement::{AgreementChange, AgreementState, StoredAgreement};
 use common::rdf::RdfCanonicalizer;
+use events::EventActor;
 use policy_api::compiled::CompiledPolicy;
 use policy_api::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup, PolicyFamily,
@@ -36,22 +36,23 @@ use serde_json::{Map, Value};
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_core::types::access::UserInfo;
+use ymir_data::BatchRequests;
+use ymir_data::MAX_BATCH_IDS;
 use ymir_data::paginated_spec::Cursor;
-use ymir_data::query::{Page, Paginated, QueryFilter, Sort, MAX_BATCH_IDS};
+use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_data::query::QueryFilter;
+use ymir_data::repo::sea_orm::ScopedContextTrait;
 use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::agreement::AgreementRepoTrait;
 use crate::data::sea_orm::orm::agreement::{AgreementTransition, Model, NewAgreementModel};
 use crate::entities::agreement::{EditAgreementDto, NewAgreementDto, PublishAgreementDto};
 use crate::entities::filters::AgreementFilter;
-use crate::services::agreement::views::AgreementView;
 use crate::services::agreement::AgreementServiceTrait;
+use crate::services::agreement::views::AgreementView;
 use crate::setup::context::AppContext;
 use crate::setup::events::AgreementEvents;
-use common::db::ScopedContextTrait;
-use events::EventActor;
 
 /// Agreement service over the context's repos, emitting agreement events and notices.
 pub struct AgreementService {
@@ -240,7 +241,7 @@ impl AgreementServiceTrait for AgreementService {
             .collect();
 
         Ok(Paginated::from_page(items, &page, total, |a| {
-            Cursor::encode_composite(&a.inner.created_at, &a.inner.id)
+            Cursor::encode(&a.inner.created_at, &a.inner.id)
         }))
     }
 

@@ -33,7 +33,7 @@ async fn sweep_runs_until_a_batch_is_short() {
         .expect_expire_due()
         .times(1)
         .in_sequence(&mut seq)
-        .returning(|_, limit| Ok(limit as usize));
+        .returning(|_, limit| Ok(usize::try_from(limit).unwrap()));
     service
         .expect_expire_due()
         .times(1)
@@ -50,7 +50,7 @@ async fn sweep_stops_on_failure() {
     service
         .expect_expire_due()
         .times(1)
-        .returning(|_, _| Err(Errors::conflict("busy")));
+        .returning(|_, _| Err(Errors::db("busy")));
 
     assert_eq!(ExpiryMonitor::new(Arc::new(service)).sweep().await, 0);
 }

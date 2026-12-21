@@ -29,6 +29,7 @@ dependencies = [
  "tracing",
  "urn",
  "uuid",
+ "ymir-cache",
  "ymir-core",
  "ymir-data",
  "ymir-events",
@@ -4059,10 +4060,8 @@ version = "0.4.0"
 dependencies = [
  "async-trait",
  "chrono",
- "common",
  "mockall",
  "policy-api",
- "redis",
  "sea-orm",
  "sea-orm-migration",
  "serde",
@@ -4072,8 +4071,9 @@ dependencies = [
  "tracing",
  "urn",
  "uuid",
- "ymir-boot",
+ "ymir-cache",
  "ymir-core",
+ "ymir-data",
 ]
 
 [[package]]
@@ -7783,6 +7783,8 @@ dependencies = [
  "opentelemetry_sdk",
  "rand 0.10.2",
  "rdkafka",
+ "sea-orm",
+ "sea-orm-migration",
  "serde",
  "serde_json",
  "sha2 0.10.9",

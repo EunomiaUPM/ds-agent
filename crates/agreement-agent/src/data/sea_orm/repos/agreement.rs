@@ -15,12 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::data::repo::agreement::{AgreementRepoErrors, AgreementRepoTrait};
-use crate::data::sea_orm::orm::agreement;
-use crate::data::sea_orm::orm::agreement::{AgreementTransition, Model, NewAgreementModel};
-use crate::entities::filters::AgreementFilter;
 use chrono::{DateTime, Utc};
-use common::db::Executor;
 use common::facades::agreement::AgreementState;
 use sea_orm::sea_query::{LockBehavior, LockType};
 use sea_orm::{
@@ -31,7 +26,14 @@ use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
 use ymir_data::query::FilterApplier;
+use ymir_data::repo::sea_orm::Executor;
+use ymir_data::repo::sea_orm::OwnerScopeExt;
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
+
+use crate::data::repo::agreement::{AgreementRepoErrors, AgreementRepoTrait};
+use crate::data::sea_orm::orm::agreement;
+use crate::data::sea_orm::orm::agreement::{AgreementTransition, Model, NewAgreementModel};
+use crate::entities::filters::AgreementFilter;
 
 impl FilterApplier<Select<agreement::Entity>> for AgreementFilter {
     fn apply_to(&self, mut q: Select<agreement::Entity>) -> Select<agreement::Entity> {

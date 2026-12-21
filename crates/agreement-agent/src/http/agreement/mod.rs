@@ -17,25 +17,28 @@
 
 //! HTTP router for agreement management endpoints.
 
-use crate::entities::agreement::{EditAgreementDto, NewAgreementDto, PublishAgreementDto};
-use crate::entities::filters::AgreementFilter;
-use crate::services::agreement::AgreementServiceTrait;
-use crate::services::agreement::views::AgreementView;
+use std::sync::Arc;
+
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
-use common::routes::negotiation as routes;
+use common::routes::negotiation;
 use policy_api::entities::CompiledPolicyGroup;
-use std::sync::Arc;
 use ymir_core::errors::{AppResult, NotFoundExt};
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
-use ymir_data::query::{Paginated, QuerySpec, Sort};
-use ymir_http::PathId;
-use ymir_http::extract::{extract_path_urn, extract_payload};
-use ymir_http::http_tracing::ExtractedHeaders;
+use ymir_core::types::access::UserInfo;
+use ymir_data::BatchRequests;
+use ymir_data::paginated_spec::{Paginated, Sort};
+use ymir_data::query::QuerySpec;
+use ymir_http::extract::Extract;
+use ymir_http::extract::ExtractedHeaders;
+use ymir_http::extract::PathId;
+
+use crate::entities::agreement::{EditAgreementDto, NewAgreementDto, PublishAgreementDto};
+use crate::entities::filters::AgreementFilter;
+use crate::services::agreement::AgreementServiceTrait;
+use crate::services::agreement::views::AgreementView;
 
 pub type AgreementQuery = QuerySpec<AgreementFilter, Sort>;
 
@@ -53,28 +56,34 @@ impl AgreementsRouter {
     pub fn router(self) -> Router {
         Router::new()
             .route(
-                routes::entity::ROOT,
+                negotiation::entity::ROOT,
                 get(Self::handle_get_all).post(Self::handle_create),
             )
-            .route(routes::entity::BATCH, post(Self::handle_batch))
+            .route(negotiation::entity::BATCH, post(Self::handle_batch))
             .route(
-                routes::entity::BY_ID,
+                negotiation::entity::BY_ID,
                 get(Self::handle_get_one)
                     .put(Self::handle_edit)
                     .delete(Self::handle_delete),
             )
-            .route(routes::agreements::PUBLISHED, put(Self::handle_publish))
-            .route(routes::entity::BY_PROCESS, get(Self::handle_get_by_process))
             .route(
-                routes::agreements::BY_ASSIGNEE,
+                negotiation::agreements::PUBLISHED,
+                put(Self::handle_publish),
+            )
+            .route(
+                negotiation::entity::BY_PROCESS,
+                get(Self::handle_get_by_process),
+            )
+            .route(
+                negotiation::agreements::BY_ASSIGNEE,
                 get(Self::handle_get_by_assignee),
             )
             .route(
-                routes::agreements::BY_ASSIGNER,
+                negotiation::agreements::BY_ASSIGNER,
                 get(Self::handle_get_by_assigner),
             )
             .route(
-                routes::agreements::COMPILED_GROUP,
+                negotiation::agreements::COMPILED_GROUP,
                 get(Self::handle_get_compiled_group),
             )
             .with_state(self)
@@ -86,7 +95,7 @@ impl AgreementsRouter {
         headers: ExtractedHeaders,
         Query(q): Query<AgreementQuery>,
     ) -> AppResult<(HeaderMap, Json<Paginated<AgreementView>>)> {
-        let (filter, page, sort) = q.into_domain();
+        let QuerySpec { filter, page, sort } = q;
         let result = state
             .agreements
             .get_all(&user, &filter, &page, &sort)
@@ -102,8 +111,12 @@ impl AgreementsRouter {
         Path(process_id): Path<String>,
         Query(q): Query<AgreementQuery>,
     ) -> AppResult<(HeaderMap, Json<Paginated<AgreementView>>)> {
-        let process_urn = extract_path_urn(&process_id)?;
-        let (mut filter, page, sort) = q.into_domain();
+        let process_urn = Extract::path_urn(&process_id)?;
+        let QuerySpec {
+            mut filter,
+            page,
+            sort,
+        } = q;
         filter.process_id = Some(process_urn.to_string());
         let result = state
             .agreements
@@ -121,7 +134,11 @@ impl AgreementsRouter {
         PathId(assignee): PathId,
         Query(q): Query<AgreementQuery>,
     ) -> AppResult<(HeaderMap, Json<Paginated<AgreementView>>)> {
-        let (mut filter, page, sort) = q.into_domain();
+        let QuerySpec {
+            mut filter,
+            page,
+            sort,
+        } = q;
         filter.consumer_id = Some(assignee);
         let result = state
             .agreements
@@ -138,7 +155,11 @@ impl AgreementsRouter {
         PathId(assigner): PathId,
         Query(q): Query<AgreementQuery>,
     ) -> AppResult<(HeaderMap, Json<Paginated<AgreementView>>)> {
-        let (mut filter, page, sort) = q.into_domain();
+        let QuerySpec {
+            mut filter,
+            page,
+            sort,
+        } = q;
         filter.provider_id = Some(assigner);
         let result = state
             .agreements
@@ -154,9 +175,9 @@ impl AgreementsRouter {
         headers: ExtractedHeaders,
         payload: Result<Json<BatchRequests>, JsonRejection>,
     ) -> AppResult<(HeaderMap, Json<Vec<AgreementView>>)> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let views = state.agreements.batch(&user, &payload).await?;
-        let count = views.len() as u64;
+        let count = u64::try_from(views.len()).unwrap_or(u64::MAX);
         Ok((headers.response_headers_paged(Some(count)), Json(views)))
     }
 
@@ -166,7 +187,7 @@ impl AgreementsRouter {
         headers: ExtractedHeaders,
         Path(id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<AgreementView>)> {
-        let urn = extract_path_urn(&id)?;
+        let urn = Extract::path_urn(&id)?;
         let view = state.agreements.get_one(&user, &urn).await?;
         Ok((headers.response_headers(), Json(view)))
     }
@@ -178,7 +199,7 @@ impl AgreementsRouter {
         headers: ExtractedHeaders,
         Path(id): Path<String>,
     ) -> AppResult<(HeaderMap, Json<CompiledPolicyGroup>)> {
-        let urn = extract_path_urn(&id)?;
+        let urn = Extract::path_urn(&id)?;
         // Enforce tenant visibility before returning the compiled policy group.
         state.agreements.get_one(&user, &urn).await?;
         let group = state
@@ -195,7 +216,7 @@ impl AgreementsRouter {
         headers: ExtractedHeaders,
         payload: Result<Json<NewAgreementDto>, JsonRejection>,
     ) -> AppResult<(StatusCode, HeaderMap, Json<AgreementView>)> {
-        let payload = extract_payload(payload)?;
+        let payload = Extract::payload(payload)?;
         let view = state.agreements.create(&user, &payload).await?;
         let response_headers = headers.response_headers();
         Ok((StatusCode::CREATED, response_headers, Json(view)))
@@ -208,8 +229,8 @@ impl AgreementsRouter {
         Path(id): Path<String>,
         payload: Result<Json<EditAgreementDto>, JsonRejection>,
     ) -> AppResult<(HeaderMap, Json<AgreementView>)> {
-        let urn = extract_path_urn(&id)?;
-        let payload = extract_payload(payload)?;
+        let urn = Extract::path_urn(&id)?;
+        let payload = Extract::payload(payload)?;
         let view = state.agreements.edit(&user, &urn, &payload).await?;
         Ok((headers.response_headers(), Json(view)))
     }
@@ -221,8 +242,8 @@ impl AgreementsRouter {
         Path(id): Path<String>,
         payload: Result<Json<PublishAgreementDto>, JsonRejection>,
     ) -> AppResult<(HeaderMap, Json<AgreementView>)> {
-        let urn = extract_path_urn(&id)?;
-        let payload = extract_payload(payload)?;
+        let urn = Extract::path_urn(&id)?;
+        let payload = Extract::payload(payload)?;
         let view = state.agreements.publish(&user, &urn, &payload).await?;
         Ok((headers.response_headers(), Json(view)))
     }
@@ -233,7 +254,7 @@ impl AgreementsRouter {
         headers: ExtractedHeaders,
         Path(id): Path<String>,
     ) -> AppResult<(StatusCode, HeaderMap)> {
-        let urn = extract_path_urn(&id)?;
+        let urn = Extract::path_urn(&id)?;
         state.agreements.delete(&user, &urn).await?;
         Ok((StatusCode::NO_CONTENT, headers.response_headers()))
     }

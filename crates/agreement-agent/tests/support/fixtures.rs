@@ -21,8 +21,8 @@ use agreement_agent::data::sea_orm::orm::agreement::Model;
 use chrono::Utc;
 use common::facades::agreement::AgreementState;
 use serde_json::{Value, json};
-use ymir_core::types::oauth::RolePath;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::RolePath;
+use ymir_core::types::access::Visibility;
 
 pub const TENANT: &str = "tenant-1";
 

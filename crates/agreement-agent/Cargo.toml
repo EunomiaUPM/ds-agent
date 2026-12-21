@@ -11,7 +11,7 @@ path = "src/lib.rs"
 common = { version = "0.4.0", path = "../common", default-features = false }
 policy-api = { version = "0.4.0", path = "../policy-api" }
 policy-store = { version = "0.4.0", path = "../policy-store" }
-events = { workspace = true }
+events = { workspace = true, features = ["sea-orm"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
@@ -26,6 +26,7 @@ sea-orm = { workspace = true }
 sea-orm-migration = { workspace = true }
 mockall = { workspace = true }
 async-trait = { workspace = true }
+ymir-cache = { workspace = true }
 ymir-core = { workspace = true }
 ymir-data = { workspace = true }
 ymir-http = { workspace = true }

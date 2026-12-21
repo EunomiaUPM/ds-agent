@@ -26,5 +26,11 @@ pub mod services;
 pub mod setup;
 pub mod workers;
 
+mod agreement_lifecycle;
+mod errors;
+
+pub use agreement_lifecycle::AgreementLifecyclePayload;
+pub use errors::{AgreementConflict, AgreementErrors};
+
 pub use data::sea_orm::migrations::get_agreement_agent_migrations;
 pub use services::agreement::views::AgreementView;

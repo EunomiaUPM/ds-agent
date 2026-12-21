@@ -19,16 +19,16 @@
 
 use std::sync::Arc;
 
-use common::db::{
-    AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,
-    SeaOrmUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait,
-};
-use common::facades::agreement::{notices::NoAgreementNotices, AgreementNoticesTrait};
+use common::facades::agreement::{AgreementNoticesTrait, notices::NoAgreementNotices};
 use events::EventSinkTrait;
 use policy_api::services::compiler::PolicyCompilerTrait;
 use policy_api::services::group_store::PolicyGroupStoreTrait;
 use policy_store::{InMemoryPolicyStoreFactory, PolicyStoreFactoryTrait, SeaOrmPolicyStoreFactory};
-use ymir_module_loader::root_context::RootContext;
+use ymir_data::repo::sea_orm::{
+    AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,
+    SeaOrmUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait,
+};
+use ymir_module_loader::RootContext;
 
 use crate::data::factory::DataFactory;
 use crate::data::sea_orm::factory::SeaOrmDataFactory;

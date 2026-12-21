@@ -19,7 +19,7 @@
 
 use agreement_agent::entities::agreement::AgreementValidity;
 use chrono::{TimeDelta, Utc};
-use common::config::types::agreement_limits::AgreementLimits;
+use policy_api::AgreementLimits;
 
 /// Without a policy window the agreement holds for the default duration.
 #[test]

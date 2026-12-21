@@ -17,14 +17,11 @@
 
 //! Agreement lifecycle events, under the topic the negotiation agent always used for them.
 
-use events::schemas::dataspace::AgreementLifecyclePayload;
-use events::{
-    EventActor, EventContext, EventIntegrity, EventPayload, EventSinkTrait, TypedEventSink,
-};
-use tracing::warn;
+use events::{EventActor, EventContext, EventIntegrity, EventSinkTrait, TypedEventSink};
 use urn::Urn;
 use ymir_oauth::{OwnedTrait, Owner};
 
+use crate::AgreementLifecyclePayload;
 use crate::services::agreement::views::AgreementView;
 
 /// Stateless adapter emitting agreement events with correlation and policy digests.
@@ -66,7 +63,7 @@ impl AgreementEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed agreement deletion event.
@@ -93,16 +90,6 @@ impl AgreementEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
-    }
-
-    async fn emit_typed<P: EventPayload>(
-        sink: &dyn EventSinkTrait,
-        ctx: &EventContext,
-        payload: &P,
-    ) {
-        if let Err(err) = sink.emit(ctx, payload).await {
-            warn!(topic = %payload.topic(), error = %err, "agreement event emit failed");
-        }
+        sink.emit_or_warn(&ctx, &payload).await;
     }
 }

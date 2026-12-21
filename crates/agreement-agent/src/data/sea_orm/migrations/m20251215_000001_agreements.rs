@@ -27,50 +27,103 @@ impl MigrationName for Migration {
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        use AgreementAgentAgreements as T;
         manager
             .create_table(
                 Table::create()
-                    .table(T::Table)
-                    .col(ColumnDef::new(T::Id).string().not_null().primary_key())
-                    .col(ColumnDef::new(T::UserId).string().not_null())
-                    .col(ColumnDef::new(T::UserRole).string_len(255).not_null())
-                    .col(ColumnDef::new(T::Visibility).string_len(16).not_null())
+                    .table(AgreementAgentAgreements::Table)
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::Id)
+                            .string()
+                            .not_null()
+                            .primary_key(),
+                    )
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::UserId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::UserRole)
+                            .string_len(255)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::Visibility)
+                            .string_len(16)
+                            .not_null(),
+                    )
                     // No FK: the negotiation is another context.
                     .col(
-                        ColumnDef::new(T::NegotiationAgentProcessId)
+                        ColumnDef::new(AgreementAgentAgreements::NegotiationAgentProcessId)
                             .string()
                             .not_null(),
                     )
                     .col(
-                        ColumnDef::new(T::NegotiationAgentMessageId)
+                        ColumnDef::new(AgreementAgentAgreements::NegotiationAgentMessageId)
                             .string()
                             .not_null(),
                     )
-                    .col(ColumnDef::new(T::ConsumerParticipantId).string().not_null())
-                    .col(ColumnDef::new(T::ProviderParticipantId).string().not_null())
-                    .col(ColumnDef::new(T::AgreementContent).json_binary().not_null())
-                    .col(ColumnDef::new(T::ContentDigest).string())
-                    .col(ColumnDef::new(T::Target).string().not_null())
-                    .col(ColumnDef::new(T::State).string_len(16).not_null())
                     .col(
-                        ColumnDef::new(T::Published)
+                        ColumnDef::new(AgreementAgentAgreements::ConsumerParticipantId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::ProviderParticipantId)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::AgreementContent)
+                            .json_binary()
+                            .not_null(),
+                    )
+                    .col(ColumnDef::new(AgreementAgentAgreements::ContentDigest).string())
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::Target)
+                            .string()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::State)
+                            .string_len(16)
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::Published)
                             .boolean()
                             .not_null()
                             .default(false),
                     )
-                    .col(ColumnDef::new(T::SignedAt).timestamp_with_time_zone())
-                    .col(ColumnDef::new(T::ValidUntil).timestamp_with_time_zone())
-                    .col(ColumnDef::new(T::EndedAt).timestamp_with_time_zone())
-                    .col(ColumnDef::new(T::EndReason).string())
-                    .col(ColumnDef::new(T::VocabularyVersion).string())
-                    .col(ColumnDef::new(T::Version).integer().not_null().default(1))
                     .col(
-                        ColumnDef::new(T::CreatedAt)
+                        ColumnDef::new(AgreementAgentAgreements::SignedAt)
+                            .timestamp_with_time_zone(),
+                    )
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::ValidUntil)
+                            .timestamp_with_time_zone(),
+                    )
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::EndedAt)
+                            .timestamp_with_time_zone(),
+                    )
+                    .col(ColumnDef::new(AgreementAgentAgreements::EndReason).string())
+                    .col(ColumnDef::new(AgreementAgentAgreements::VocabularyVersion).string())
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::Version)
+                            .integer()
+                            .not_null()
+                            .default(1),
+                    )
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::CreatedAt)
                             .timestamp_with_time_zone()
                             .not_null(),
                     )
-                    .col(ColumnDef::new(T::UpdatedAt).timestamp_with_time_zone())
+                    .col(
+                        ColumnDef::new(AgreementAgentAgreements::UpdatedAt)
+                            .timestamp_with_time_zone(),
+                    )
                     .to_owned(),
             )
             .await?;
@@ -79,9 +132,9 @@ impl MigrationTrait for Migration {
             .create_index(
                 Index::create()
                     .name("idx-agreement_agent_agreements-state-valid_until")
-                    .table(T::Table)
-                    .col(T::State)
-                    .col(T::ValidUntil)
+                    .table(AgreementAgentAgreements::Table)
+                    .col(AgreementAgentAgreements::State)
+                    .col(AgreementAgentAgreements::ValidUntil)
                     .to_owned(),
             )
             .await

@@ -20,17 +20,18 @@
 pub mod service;
 pub mod views;
 
-use crate::entities::agreement::{EditAgreementDto, NewAgreementDto, PublishAgreementDto};
-use crate::entities::filters::AgreementFilter;
-use crate::services::agreement::views::AgreementView;
 use chrono::{DateTime, Utc};
 use policy_api::entities::CompiledPolicyGroup;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::Outcome;
-use ymir_core::types::oauth::UserInfo;
-use ymir_data::batch_requests::BatchRequests;
+use ymir_core::types::access::UserInfo;
+use ymir_data::BatchRequests;
 use ymir_data::paginated_spec::{Page, Paginated, Sort};
+
+use crate::entities::agreement::{EditAgreementDto, NewAgreementDto, PublishAgreementDto};
+use crate::entities::filters::AgreementFilter;
+use crate::services::agreement::views::AgreementView;
 
 /// Management of agreements.
 #[mockall::automock]

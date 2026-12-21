@@ -22,15 +22,15 @@ use std::sync::Arc;
 use agreement_agent::data::factory::DataFactory;
 use agreement_agent::data::repo::agreement::{AgreementRepoTrait, MockAgreementRepoTrait};
 use agreement_agent::entities::agreement::AgreementValidity;
-use agreement_agent::services::agreement::service::AgreementService;
 use agreement_agent::services::agreement::AgreementServiceTrait;
+use agreement_agent::services::agreement::service::AgreementService;
 use agreement_agent::setup::context::AppContext;
-use common::db::AutocommitUnitOfWorkFactory;
 use common::facades::agreement::notices::{AgreementNoticesTrait, MockAgreementNoticesTrait};
 use events::NoopEventSink;
 use policy_api::services::compiler::PolicyCompilerTrait;
 use policy_api::services::group_store::PolicyGroupStoreTrait;
 use policy_store::{InMemoryPolicyStoreFactory, PolicyStoreFactoryTrait};
+use ymir_data::repo::sea_orm::AutocommitUnitOfWorkFactory;
 
 #[derive(Clone)]
 struct StubRepos {
@@ -42,7 +42,7 @@ impl DataFactory for StubRepos {
         self.agreements.clone()
     }
 
-    fn scoped(&self, _exec: &common::db::Executor) -> Arc<dyn DataFactory> {
+    fn scoped(&self, _exec: &ymir_data::repo::sea_orm::Executor) -> Arc<dyn DataFactory> {
         Arc::new(self.clone())
     }
 }

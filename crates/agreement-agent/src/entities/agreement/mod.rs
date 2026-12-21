@@ -21,12 +21,13 @@ mod validity;
 
 pub use validity::AgreementValidity;
 
-use crate::data::sea_orm::orm::agreement::NewAgreementModel;
 use common::facades::agreement::AgreementState;
 use serde::{Deserialize, Serialize};
 use urn::Urn;
-use ymir_core::types::participants::Visibility;
+use ymir_core::types::access::Visibility;
 use ymir_oauth::Owner;
+
+use crate::data::sea_orm::orm::agreement::NewAgreementModel;
 
 /// New agreement.
 #[derive(Debug, Serialize, Deserialize, Clone)]

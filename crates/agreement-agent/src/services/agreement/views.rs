@@ -17,20 +17,21 @@
 
 //! Agreement output views.
 
-use crate::data::sea_orm::orm::agreement as agreement_model;
 use serde::{Deserialize, Serialize};
+
+use crate::data::sea_orm::orm::agreement;
 
 /// Management view of an agreement.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct AgreementView {
     #[serde(flatten)]
-    pub inner: agreement_model::Model,
+    pub inner: agreement::Model,
 }
 
 impl AgreementView {
     /// Assemble view from agreement model.
-    pub fn assemble(inner: agreement_model::Model) -> Self {
+    pub fn assemble(inner: agreement::Model) -> Self {
         Self { inner }
     }
 }

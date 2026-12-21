@@ -17,9 +17,6 @@
 
 //! Agreement repository.
 
-use crate::data::sea_orm::orm::agreement;
-use crate::data::sea_orm::orm::agreement::{AgreementTransition, NewAgreementModel};
-use crate::entities::filters::AgreementFilter;
 use chrono::{DateTime, Utc};
 use thiserror::Error;
 use urn::Urn;
@@ -27,6 +24,11 @@ use ymir_core::errors::Outcome;
 use ymir_core::errors::RepoIntoErrors;
 use ymir_data::paginated_spec::{Page, Sort};
 use ymir_oauth::{Owner, OwnerScope};
+
+use crate::data::sea_orm::orm::agreement;
+use crate::data::sea_orm::orm::agreement::{AgreementTransition, NewAgreementModel};
+use crate::entities::filters::AgreementFilter;
+use crate::errors::AgreementErrors;
 
 /// Persistence of agreements, within the owner scope each call gives.
 #[mockall::automock]
@@ -120,7 +122,7 @@ impl RepoIntoErrors for AgreementRepoErrors {
         use ymir_core::errors::Errors;
         match self {
             Self::AgreementNotFound => Errors::missing_resource("agreement", self.to_string()),
-            Self::InvalidTransition { .. } => Errors::conflict(self.to_string()),
+            Self::InvalidTransition { from, to } => Errors::invalid_transition(from, to),
             other => Errors::db(other.to_string()).with_source(other),
         }
     }

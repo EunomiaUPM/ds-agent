@@ -40,8 +40,8 @@ use tower::ServiceExt;
 use ymir_config::live::Live;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::oauth::UserInfo;
-use ymir_oauth::token_validator::{MockOauthTokenValidatorTrait, OauthTokenValidatorTrait};
 use ymir_oauth::OauthHttpMiddleware;
+use ymir_oauth::token_validator::{MockOauthTokenValidatorTrait, OauthTokenValidatorTrait};
 
 #[derive(Default)]
 pub(crate) struct MemoryParameterStore {

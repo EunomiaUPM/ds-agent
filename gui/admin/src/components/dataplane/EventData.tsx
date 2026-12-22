@@ -20,7 +20,9 @@ export function EventData({ data }: { data: Record<string, unknown> }) {
   const hasAny =
     parsed.method ||
     parsed.status !== undefined ||
+    parsed.code ||
     parsed.reason ||
+    parsed.retryable !== undefined ||
     parsed.target ||
     parsed.originPath ||
     parsed.kafka ||
@@ -51,6 +53,38 @@ export function EventData({ data }: { data: Record<string, unknown> }) {
               {parsed.status === 0 ? "CONN_ERR" : `HTTP ${parsed.status}`}
             </span>
           )}
+        </span>
+      )}
+
+      {parsed.code && (
+        <span
+          className={cn(
+            "rounded border px-1.5 py-0.5 font-mono font-semibold",
+            parsed.status !== undefined && (parsed.status === 0 || parsed.status >= 500)
+              ? "border-danger-500/35 bg-danger-500/15 text-danger-700 dark:text-danger-300"
+              : "border-warn-500/35 bg-warn-500/15 text-warn-800 dark:text-warn-200",
+          )}
+        >
+          {parsed.code}
+        </span>
+      )}
+
+      {parsed.category && (
+        <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-muted-foreground">
+          {parsed.category}
+        </span>
+      )}
+
+      {parsed.retryable !== undefined && (
+        <span
+          className={cn(
+            "rounded border px-1.5 py-0.5 font-mono",
+            parsed.retryable
+              ? "border-brand-sky/35 bg-brand-sky/10 text-brand-sky"
+              : "border-line bg-surface-2 text-muted-foreground",
+          )}
+        >
+          {parsed.retryable ? "retryable" : "non-retryable"}
         </span>
       )}
 

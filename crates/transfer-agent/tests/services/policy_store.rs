@@ -137,10 +137,12 @@ async fn persisted_group_is_served_without_calling_agreement_odrl_or_compiler() 
         )
         .await
         .unwrap();
-    assert!(store
-        .policies(&PolicyTarget::Agreement(AGREEMENT_URN.into()))
-        .await
-        .is_err());
+    assert!(
+        store
+            .policies(&PolicyTarget::Agreement(AGREEMENT_URN.into()))
+            .await
+            .is_err()
+    );
 }
 
 /// Standalone transfer materializes a remote compiled group locally without invoking the compiler.
@@ -181,11 +183,13 @@ async fn remote_compiled_group_is_materialized_locally_without_jsonld_compilatio
         .await
         .unwrap();
     assert_eq!(first, second);
-    assert!(local_groups
-        .get_group(&CompiledPolicyGroup::agreement_group_id(AGREEMENT_URN))
-        .await
-        .unwrap()
-        .is_some());
+    assert!(
+        local_groups
+            .get_group(&CompiledPolicyGroup::agreement_group_id(AGREEMENT_URN))
+            .await
+            .unwrap()
+            .is_some()
+    );
 }
 
 /// `DataAccessAgreements` resolves persisted groups, reserves uses up to `FULFILLED`, and reopens on refund.

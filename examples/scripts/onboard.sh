@@ -66,7 +66,7 @@ log_ok "Consumer DID: $CONSUMER_DID"
 log_step "3. Onboarding Consumer -> Provider over GNAP + OID4VP"
 api_json POST "$CONSUMER_URL/api/v1/peer-connection/connect" "$(jq -n \
     --arg id "$PROVIDER_DID" \
-    '{"id": $id, "nick": "provider", "url": "http://provider:1200/api/v1/gate/access", "actions": ["talk"], "visibility": "Public", "auto": true}')" >/dev/null
+    '{"id": $id, "nick": "provider", "url": ($ENV.INTERNAL_PROVIDER_URL + "/api/v1/gate/access"), "actions": ["talk"], "visibility": "Public", "auto": true}')" >/dev/null
 C2P_TOKEN=$(wait_for_peer_token "$CONSUMER_URL" "$PROVIDER_DID")
 VERIFIED_C=$(api_json POST "$PROVIDER_URL/api/v1/gate/token/verify" "$(jq -n --arg t "$C2P_TOKEN" '{"token": $t}')" | jq -r '.participant_id')
 [[ "$VERIFIED_C" == "$CONSUMER_DID" ]]
@@ -75,7 +75,7 @@ log_ok "Consumer holds verified GNAP token for Provider"
 log_step "4. Onboarding Provider -> Consumer over GNAP + OID4VP"
 api_json POST "$PROVIDER_URL/api/v1/peer-connection/connect" "$(jq -n \
     --arg id "$CONSUMER_DID" \
-    '{"id": $id, "nick": "consumer", "url": "http://consumer:1100/api/v1/gate/access", "actions": ["talk"], "visibility": "Public", "auto": true}')" >/dev/null
+    '{"id": $id, "nick": "consumer", "url": ($ENV.INTERNAL_CONSUMER_URL + "/api/v1/gate/access"), "actions": ["talk"], "visibility": "Public", "auto": true}')" >/dev/null
 P2C_TOKEN=$(wait_for_peer_token "$PROVIDER_URL" "$CONSUMER_DID")
 VERIFIED_P=$(api_json POST "$CONSUMER_URL/api/v1/gate/token/verify" "$(jq -n --arg t "$P2C_TOKEN" '{"token": $t}')" | jq -r '.participant_id')
 [[ "$VERIFIED_P" == "$PROVIDER_DID" ]]

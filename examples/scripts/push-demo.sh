@@ -59,7 +59,7 @@ TEMPLATE_BODY=$(jq -n \
                 "headers": {
                     "Content-Type": "application/json"
                 },
-                "bodyTemplate": "{\"callbackUrl\":\"http://provider:1200{{__RUNTIME_INGRESS__}}\",\"topic\":\"{{__ESG_TOPIC__}}\"}"
+                "bodyTemplate": ("{\"callbackUrl\":\"" + $ENV.INTERNAL_PROVIDER_URL + "{{__RUNTIME_INGRESS__}}\",\"topic\":\"{{__ESG_TOPIC__}}\"}")
             },
             "unsubscribe": {
                 "protocol": "HTTP",
@@ -119,7 +119,7 @@ api_json POST "$PROVIDER_URL/api/v1/connector/instances" "$(jq -n \
         "templateVersion": $ver,
         "distributionId": $dist,
         "parameters": {
-            "WEBHOOK_BASE_URL": "http://mock-backend:8080/esg/webhooks",
+            "WEBHOOK_BASE_URL": ($ENV.INTERNAL_MOCK_URL + "/esg/webhooks"),
             "ESG_TOPIC": "fleet.esg.madrid"
         }
     }')" >/dev/null
@@ -142,9 +142,9 @@ REQ_RESP=$(api_json POST "$CONSUMER_URL/dsp/current/transfers/rpc/setup-request"
         "format": "http+push",
         "dataAddress": {
             "endpointType": "HTTP",
-            "endpoint": "http://mock-backend:8080/consumer-sink/events"
+            "endpoint": ($ENV.INTERNAL_MOCK_URL + "/consumer-sink/events")
         },
-        "providerAddress": "http://provider:1200/dsp/current"
+        "providerAddress": ($ENV.INTERNAL_PROVIDER_URL + "/dsp/current")
     }')")
 CONSUMER_TP_ID=$(printf '%s' "$REQ_RESP" | jq -r '.transferAgentModel.id')
 PROVIDER_PID=$(printf '%s' "$REQ_RESP" | jq -r '.transferAgentModel.correlation.providerPid')

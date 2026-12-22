@@ -103,6 +103,14 @@ task examples:down
 4. Produces 3 keyed JSON sensor events via `rpk topic produce` and verifies ordered delivery to `/consumer-sink/events` (`offsets 0..2`) alongside `X-Kafka-Topic`, `X-Kafka-Partition`, `X-Kafka-Offset`, `X-Kafka-Timestamp`, and `X-Kafka-Key` headers.
 5. Suspends (`SUSPENDED`), produces a 4th event while paused (verifying zero sink delivery while suspended), resumes (`STARTED`, verifying automatic continuation from committed offset `3` without duplicate replay), and terminates (`TERMINATED`).
 
+## Against Other Agents
+
+The scripts call the agents at `PROVIDER_URL`, `CONSUMER_URL` and `MOCK_URL` (by default `127.0.0.1:1200`, `:1100` and
+`:18080`). What the agents tell each other goes in `INTERNAL_PROVIDER_URL`, `INTERNAL_CONSUMER_URL` and
+`INTERNAL_MOCK_URL`, by default the service names of this compose (`http://provider:1200`, `http://consumer:1100`,
+`http://mock-backend:8080`). For agents run from their code: `http://127.0.0.1:1200`, `http://127.0.0.1:1100` and the
+mock's published port.
+
 ## Tear Down
 
 ```bash

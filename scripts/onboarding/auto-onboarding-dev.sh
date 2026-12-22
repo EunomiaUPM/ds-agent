@@ -160,6 +160,7 @@ request_credential() {
         | jq -e --arg id "$AUTH_DID" --arg vc "$VC_TYPE" \
             'any(.items[]?; .participant_id == $id
                        and .status == "Finalized"
+                       and (.vc_uri // "") != ""
                        and (.vc_type_config // [] | index($vc)))' >/dev/null; then
         log_info "$agent_name ya tiene la credencial, saltando"
     else
@@ -175,7 +176,7 @@ request_credential() {
 
         if ! curl_raw GET "$agent_url/api/v1/vc-request/all" \
             | jq -e --arg id "$AUTH_DID" --arg vc "$VC_TYPE" \
-                'any(.items[]?; .participant_id == $id and .status == "Finalized" and (.vc_type_config // [] | index($vc)))' >/dev/null; then
+                'any(.items[]?; .participant_id == $id and .status == "Finalized" and (.vc_uri // "") != "" and (.vc_type_config // [] | index($vc)))' >/dev/null; then
             log_error "La solicitud de credencial de $agent_name a la autoridad no se finalizó correctamente"
         fi
         log_success "$agent_name: Credential request finished"

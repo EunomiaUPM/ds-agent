@@ -11,6 +11,12 @@ address:
     internal_port: 1100
   version: 'v1'
 
+# A peer that runs from its code says it is at `127.0.0.1` or `localhost`; from this container that is the
+# machine, `host.docker.internal`.
+host_aliases:
+  '127.0.0.1': 'host.docker.internal'
+  'localhost': 'host.docker.internal'
+
 # The services of its compose. User and password: the vault (secrets/db.json, secrets/cache.json).
 db:
   engine: postgres

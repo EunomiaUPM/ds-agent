@@ -135,9 +135,9 @@ REQ_RESP=$(api_json POST "$CONSUMER_URL/dsp/current/transfers/rpc/setup-request"
         "format": "http+push",
         "dataAddress": {
             "endpointType": "HTTP",
-            "endpoint": "http://mock-backend:8080/consumer-sink/events"
+            "endpoint": ($ENV.INTERNAL_MOCK_URL + "/consumer-sink/events")
         },
-        "providerAddress": "http://provider:1200/dsp/current"
+        "providerAddress": ($ENV.INTERNAL_PROVIDER_URL + "/dsp/current")
     }')")
 CONSUMER_TP_ID=$(printf '%s' "$REQ_RESP" | jq -r '.transferAgentModel.id')
 PROVIDER_PID=$(printf '%s' "$REQ_RESP" | jq -r '.transferAgentModel.correlation.providerPid')

@@ -81,7 +81,7 @@ From its code it also needs its own ports and vault: `ADDRESS__GRPC__PORT` (`110
 | `cache.host`, `cache.port` | `localhost`, `6379` | `redis`: the server; user and password in the vault |
 | `cache.ttl_secs`, `cache.max_entries` | `86400`, `10000` | How long an entity stays cached, and how many in memory |
 | `openapi_path` | `./static/specs/openapi/merged_openapi.json` | The document of `/api/v1/docs` |
-| `host_aliases` | none; the dev YAML has one | Hosts it calls by another name. See [Host aliases](#host-aliases) |
+| `host_aliases` | none; both YAMLs have one | Hosts it calls by another name. See [Host aliases](#host-aliases) |
 | `agreements.default_duration` | `P180D` | Duration of an agreement whose terms set none |
 | `agreements.max_duration` | `P365D` | The longest an agreement may hold; an offer asking for more cannot be negotiated |
 | `auth.wallet.api.http.protocol`, `host`, `port` | `http`, `localhost`, `7001` | Its wallet |
@@ -129,8 +129,9 @@ The ones in [static/vault](../static/vault) are examples: **they are public**, u
 
 A peer on the same machine says it is at `127.0.0.1` if it runs from its code, and at `host.docker.internal` if it runs
 in Docker. `ds-agent.dev.yaml` sends `host.docker.internal` to `127.0.0.1`, so the agent from its code reaches peers in
-Docker. They only change where it connects: what it signs and publishes keeps the name of `address`. The variable
-replaces the whole list:
+Docker; `ds-agent.yaml` sends `127.0.0.1` and `localhost` to `host.docker.internal`, so the agent in Docker reaches
+peers that run from their code. They only change where it connects: what it signs and publishes keeps the name of
+`address`, so each peer is given the address the other one publishes. The variable replaces the whole list:
 
 ```yaml
 environment:

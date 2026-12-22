@@ -9,6 +9,11 @@ set -euo pipefail
 PROVIDER_URL="${PROVIDER_URL:-http://127.0.0.1:1200}"
 CONSUMER_URL="${CONSUMER_URL:-http://127.0.0.1:1100}"
 MOCK_URL="${MOCK_URL:-http://127.0.0.1:18080}"
+# How the agents reach each other and the mock backend; by default, the service names of
+# examples/docker-compose.yaml. Read inside jq as $ENV.
+export INTERNAL_PROVIDER_URL="${INTERNAL_PROVIDER_URL:-http://provider:1200}"
+export INTERNAL_CONSUMER_URL="${INTERNAL_CONSUMER_URL:-http://consumer:1100}"
+export INTERNAL_MOCK_URL="${INTERNAL_MOCK_URL:-http://mock-backend:8080}"
 
 EUNOMIA_CONTEXT="https://w3id.org/eunomia/v1/context.jsonld"
 CATALOG_CONTEXT="https://w3id.org/eunomia/v1/catalog-context.jsonld"
@@ -107,10 +112,10 @@ upsert_keystore_secret() {
         -H "Content-Type: application/json" \
         -d "$(jq -n \
             --arg ctx "$KEYSTORE_CONTEXT" \
-            --arg key "$key" \
+            --arg key "$key_no_slash" \
             --arg val "$value" \
             --arg desc "$description" \
-            '{"@context": $ctx, "@type": "Secret", "key": $key, "value": $val, "description": $desc}')" \
+            '{"@context": $ctx, "@type": "Secret", "key": ("/" + $key), "value": $val, "description": $desc}')" \
         "$agent_url/api/v1/keystore/secrets")
 
     if [[ "$code" == "201" || "$code" == "200" ]]; then
@@ -152,7 +157,7 @@ negotiate_dataset_to_finalized() {
 
     policy_id=$(printf '%s' "$dataset_json" | jq -r '.hasPolicy[0]["@id"]')
     provider_dsp=$(printf '%s' "$catalog_resp" | jq -r '.response.service[0].endpointURL')
-    callback="http://consumer:1100/dsp/current"
+    callback="$INTERNAL_CONSUMER_URL/dsp/current"
 
     local offer_obj
     offer_obj=$(jq -n --arg pid "$policy_id" --arg target "$target_dataset_id" \

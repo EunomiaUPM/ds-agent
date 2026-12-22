@@ -17,8 +17,8 @@
 
 //! The outbound RPC registries: what a body needs, and the peer's answer to an opening message.
 
-use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
-use common::flow::{CheckpointExtensions, RuleOn};
+use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use common_flow::{CheckpointExtensions, RuleOn};
 use negotiation_agent::protocols::dsp::entities::context_rpc::{
     NegotiationRpcBody, NegotiationRpcTyped,
 };

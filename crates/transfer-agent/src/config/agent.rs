@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::extensions::ExtensionsConfig;
+use common_extensions::ExtensionsConfig;
 use dataplane::config::ProxyConfig;
 use events::config::{EventsConfig, EventsConfigTrait};
 use serde::{Deserialize, Serialize};

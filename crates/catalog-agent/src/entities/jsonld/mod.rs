@@ -16,7 +16,7 @@
  */
 
 //! Compact JSON-LD for a set of terms: the `@context` they make and the nodes written with
-//! them. Expansion stays in `common::rdf`; this is the way back.
+//! them. Expansion stays in `common_rdf`; this is the way back.
 
 pub mod compactor;
 pub mod terms;

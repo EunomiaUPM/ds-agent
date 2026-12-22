@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
-use common::access::Caller;
-use common::flow::{FlowCx, FlowTrait};
+use common_access::Caller;
+use common_flow::{FlowCx, FlowTrait};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_data::repo::sea_orm::ScopedContextTrait;

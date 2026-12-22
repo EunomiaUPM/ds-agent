@@ -18,8 +18,8 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use common::extensions::{ExtensionContext, ExtensionsModule};
-use common::well_known::WellKnownModule;
+use common_extensions::{ExtensionContext, ExtensionsModule};
+use common_web::well_known::WellKnownModule;
 use dataplane_remote::configured::ConfiguredDataPlanes;
 use events::StandaloneEventsModule;
 use policy_api::setup::FrozenExtensions;
@@ -63,7 +63,7 @@ impl BootstrapServiceTrait for TransferBoot {
     type Config = TransferAgentConfig;
 
     fn banner(big_name: &str) -> String {
-        common::info_banner::banner(big_name)
+        common_web::info_banner::banner(big_name)
     }
 
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {

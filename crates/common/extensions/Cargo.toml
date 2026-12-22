@@ -1,0 +1,18 @@
+[package]
+name = "common-extensions"
+version = "0.4.0"
+edition = "2021"
+description = "The extension registry: catalogue, native and gRPC extensions, freezer and HTTP views."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+axum = { workspace = true }
+ymir-core = { workspace = true }
+ymir-oauth = { workspace = true }
+ymir-module-loader = { workspace = true }
+linkme = { workspace = true }
+extensions-macros = { version = "0.4.0", path = "../../extensions-macros" }
+sea-orm = { workspace = true }
+common-access = { workspace = true }

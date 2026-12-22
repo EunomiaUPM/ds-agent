@@ -24,9 +24,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chrono::{TimeDelta, Utc};
-use common::facades::catalog::Capability;
-use common::flow::{CheckpointExtensions, FlowTrait, PolicyStageTrait};
-use common::validation::{Violation, Violations};
+use common_access::facades::catalog::Capability;
+use common_flow::{CheckpointExtensions, FlowTrait, PolicyStageTrait};
+use common_validation::{Violation, Violations};
 use ymir_core::errors::{Errors, Outcome};
 
 use crate::checkpoint::subject::PolicySubjectTrait;
@@ -177,7 +177,7 @@ impl<F: FlowTrait> PolicyStage<F> {
     }
 
     /// The code's name leads the message, so a peer reading only reasons sees it.
-    fn violation(code: common::validation::ViolationCode, message: &str) -> Violation {
+    fn violation(code: common_validation::ViolationCode, message: &str) -> Violation {
         let name = PolicyCodes::name(code).unwrap_or("POLICY");
         Violation::new("policy", code, format!("{name}: {message}"))
     }

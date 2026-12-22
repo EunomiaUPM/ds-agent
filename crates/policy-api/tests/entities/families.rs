@@ -1,7 +1,7 @@
 //! The two families: governance compiles apart from contracts, and neither takes the other's
 //! rules; a governance denial tells a peer only what it may know.
 
-use common::validation::{Violation, ViolationCode, Violations};
+use common_validation::{Violation, ViolationCode, Violations};
 use policy_api::entities::codes::PolicyCodes;
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
 

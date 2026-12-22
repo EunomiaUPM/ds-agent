@@ -1,0 +1,25 @@
+[package]
+name = "common-flow"
+version = "0.4.0"
+edition = "2021"
+description = "One skeleton for every controller: extract, check, load, apply, commit, respond."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true }
+mockall = { workspace = true }
+async-trait = { workspace = true }
+ymir-core = { workspace = true }
+ymir-data = { workspace = true }
+ymir-oauth = { workspace = true }
+sea-orm = { workspace = true }
+linkme = { workspace = true }
+common-dsp = { workspace = true }
+common-extensions = { workspace = true }
+common-validation = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+tokio = { workspace = true }

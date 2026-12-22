@@ -20,8 +20,8 @@
 
 use std::sync::LazyLock;
 
-use common::extensions::linkme::{self, distributed_slice};
-use common::extensions::{DeclTrait, ExtensionContext, NativeDecl};
+use common_extensions::linkme::{self, distributed_slice};
+use common_extensions::{DeclTrait, ExtensionContext, NativeDecl};
 
 use crate::entities::Vocabulary;
 

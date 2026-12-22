@@ -5,10 +5,10 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use chrono::Utc;
-use common::extensions::{
+use common_access::facades::catalog::Capability;
+use common_extensions::{
     ExtensionContext, ExtensionsConfig, FindingCode, GrpcExtensionConfig, Modality, Origin,
 };
-use common::facades::catalog::Capability;
 use policy_api::compiled::CompiledGovernance;
 use policy_api::entities::{
     AgreementContext, Effect, EvalContextBuilder, PeerContext, PolicyFamily, PolicyPhase,

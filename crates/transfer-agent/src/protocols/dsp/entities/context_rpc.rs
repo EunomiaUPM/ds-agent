@@ -23,11 +23,11 @@ use axum::extract::Request;
 use dataplane_api::entities::TransferProfile;
 use std::str::FromStr;
 
-use common::dsp_common::data_address::DataAddress;
-use common::dsp_common::odrl::OdrlAgreement;
-use common::dsp_common::DspActor;
-use common::flow::{OwnedProcess, OwnedProcessTrait};
-use common::rdf::{RdfMessage, RdfProtocolTrait};
+use common_dsp::DspActor;
+use common_dsp::data_address::DataAddress;
+use common_dsp::odrl::OdrlAgreement;
+use common_flow::{OwnedProcess, OwnedProcessTrait};
+use common_rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
 use serde_json::{json, Value};
 use urn::Urn;

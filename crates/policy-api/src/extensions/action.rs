@@ -18,8 +18,8 @@
 //! `policy.action`: actions, which action includes them (`read` is included in `use`) and the
 //! family they belong to (`discover` and `negotiate` are governance capabilities).
 
-use common::extensions::linkme::distributed_slice;
-use common::extensions::NativeDecl;
+use common_extensions::linkme::distributed_slice;
+use common_extensions::NativeDecl;
 
 use crate::entities::PolicyFamily;
 

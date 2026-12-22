@@ -1,6 +1,6 @@
 //! The compiler: every problem of a policy at once, one `POLICY_*` code each.
 
-use common::validation::ViolationCode;
+use common_validation::ViolationCode;
 use policy_api::entities::codes::PolicyCodes;
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, RightOperand, Vocab};
 use serde_json::json;

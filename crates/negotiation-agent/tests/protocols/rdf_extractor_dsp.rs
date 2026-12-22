@@ -17,7 +17,7 @@
 
 //! DspNegotiation: the DSP negotiation fields read off the expanded message, with no doubles.
 
-use common::rdf::RdfMessage;
+use common_rdf::RdfMessage;
 use negotiation_agent::protocols::dsp::entities::message_types::NegotiationMessageType;
 use negotiation_agent::protocols::dsp::entities::rdf_extractor_dsp::DspNegotiation;
 use serde_json::json;

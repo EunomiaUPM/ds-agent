@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::extensions::linkme::{self, distributed_slice};
+use common_extensions::linkme::{self, distributed_slice};
 use serde_json::json;
 
 use crate::engine::bindings::{BindingDecl, BindingServices, BindingTrait, BINDINGS};

@@ -19,7 +19,7 @@
 //! extraction and the idempotency key.
 
 use axum::extract::Request;
-use common::facades::auth::grants::VerifiedPeer;
+use common_access::facades::auth::grants::VerifiedPeer;
 use transfer_agent::entities::protocol::ProtocolId;
 use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,

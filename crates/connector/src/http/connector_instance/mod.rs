@@ -23,7 +23,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use common::routes::connector;
+use common_dsp::routes::connector;
 use ymir_core::errors::Errors;
 use ymir_core::types::access::UserInfo;
 use ymir_core::types::JsonLd;

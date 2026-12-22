@@ -9,7 +9,12 @@ path = "src/lib.rs"
 
 [dependencies]
 serde_norway = { workspace = true }
-common = { version = "0.4.0", path = "../common", default-features = false }
+common-access = { workspace = true }
+common-dsp = { workspace = true }
+common-extensions = { workspace = true }
+common-flow = { workspace = true }
+common-rdf = { workspace = true }
+common-validation = { workspace = true }
 extensions-macros = { version = "0.4.0", path = "../extensions-macros" }
 async-trait = { workspace = true }
 chrono = { workspace = true }

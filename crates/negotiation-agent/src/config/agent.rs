@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::extensions::ExtensionsConfig;
+use common_extensions::ExtensionsConfig;
 use events::config::{EventsConfig, EventsConfigTrait};
 use policy_api::AgreementLimits;
 use serde::{Deserialize, Serialize};

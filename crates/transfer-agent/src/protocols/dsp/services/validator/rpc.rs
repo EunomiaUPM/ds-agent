@@ -18,8 +18,8 @@
 //! Rules of the outbound RPC flow, by checkpoint: what the RPC body needs, what the role, state and agreement
 //! allow, the shape of the message as it will go out, and the peer's answer.
 
-use common::extensions::rules;
-use common::validation::{Rule, Validator};
+use common_extensions::rules;
+use common_validation::{Rule, Validator};
 use serde_json::Value;
 use std::str::FromStr;
 

@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use common::extensions::{checkpoint, ExtensionContext, ExtensionsConfig};
-use common::flow::{FlowCx, FlowTrait, PolicyStageTrait};
+use common_extensions::{checkpoint, ExtensionContext, ExtensionsConfig};
+use common_flow::{FlowCx, FlowTrait, PolicyStageTrait};
 use policy_api::checkpoint::{PolicyStage, PolicySubjectTrait};
 use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget, VerifiedCredential};
 use policy_api::odrl::OdrlReader;

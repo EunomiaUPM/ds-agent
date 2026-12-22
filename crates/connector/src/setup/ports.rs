@@ -19,7 +19,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use common::facades::catalog::CatalogFacadeTrait;
+use common_access::facades::catalog::CatalogFacadeTrait;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 

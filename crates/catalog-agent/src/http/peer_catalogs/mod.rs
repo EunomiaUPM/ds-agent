@@ -24,7 +24,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::catalog;
+use common_dsp::routes::catalog;
 use ymir_core::errors::Errors;
 use ymir_core::types::access::UserInfo;
 use ymir_http::extract::PathId;

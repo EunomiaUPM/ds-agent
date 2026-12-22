@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
-use common::facades::auth::grants::VerifiedPeer;
-use common::flow::{FlowCx, FlowTrait};
+use common_access::facades::auth::grants::VerifiedPeer;
+use common_flow::{FlowCx, FlowTrait};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_oauth::OwnerScope;

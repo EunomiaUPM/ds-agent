@@ -33,7 +33,7 @@
 
 use std::collections::HashMap;
 
-use common::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
+use common_dsp::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
 use serde::{Deserialize, Serialize};
 use urn::Urn;
 use ymir_core::types::access::Visibility;

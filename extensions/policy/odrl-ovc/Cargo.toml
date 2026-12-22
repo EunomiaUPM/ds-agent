@@ -15,7 +15,8 @@ serde_json = { workspace = true }
 ymir-core = { workspace = true }
 
 [dev-dependencies]
-common = { version = "0.4.0", path = "../../../crates/common", default-features = false }
+common-extensions = { workspace = true }
+common-validation = { workspace = true }
 policy-engine = { version = "0.4.0", path = "../../../crates/policy-engine" }
 chrono = { workspace = true }
 tokio = { workspace = true }

@@ -20,8 +20,8 @@
 
 use std::sync::Arc;
 
-use common::flow::{FlowRunner, IdempotencyGuard};
-use common::tck::{TckMapping, TckQueue, TckWorker};
+use common_flow::{FlowRunner, IdempotencyGuard};
+use common_tck::{TckMapping, TckQueue, TckWorker};
 use policy_api::checkpoint::PolicyStage;
 use policy_api::setup::FrozenExtensions;
 use ymir_core::errors::Outcome;

@@ -20,9 +20,9 @@
 
 use std::sync::Arc;
 
-use common::facades::auth::AuthPorts;
-use common::facades::catalog::CatalogFacadeTrait;
-use common::facades::catalog::remote::CatalogRemoteFacade;
+use common_access::facades::auth::AuthPorts;
+use common_access::facades::catalog::CatalogFacadeTrait;
+use common_access::facades::catalog::remote::CatalogRemoteFacade;
 use ymir_module_loader::RootContext;
 
 use crate::config::NegotiationPeers;

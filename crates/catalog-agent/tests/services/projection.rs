@@ -21,8 +21,8 @@ use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::services::closure::MockClosureServiceTrait;
 use catalog_agent::services::projection::views::ProjectionBody;
 use catalog_agent::services::projection::ProjectionRequest;
-use common::rdf::RdfSyntax;
-use common::test_utils::scopes::TestUsers;
+use common_rdf::RdfSyntax;
+use common_test_utils::scopes::TestUsers;
 
 use crate::support::builders::{provider_set, urn};
 use crate::support::context::TestContext;

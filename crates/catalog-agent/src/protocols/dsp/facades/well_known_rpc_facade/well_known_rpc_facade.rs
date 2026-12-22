@@ -16,7 +16,7 @@
  */
 
 use crate::protocols::dsp::facades::well_known_rpc_facade::WellKnownRPCFacadeTrait;
-use common::well_known::rpc::{WellKnownRPCRequest, WellKnownRPCTrait};
+use common_web::well_known::rpc::{WellKnownRPCRequest, WellKnownRPCTrait};
 use std::sync::Arc;
 use ymir_core::errors::Outcome;
 

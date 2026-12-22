@@ -17,7 +17,7 @@
 
 //! What a check found about a resource: a profile's rules, a SHACL shape or an import plan.
 
-use common::rdf::shacl::{ShaclResult, ShaclSeverity};
+use common_rdf::shacl::{ShaclResult, ShaclSeverity};
 use serde::Serialize;
 
 /// How bad a finding is: a violation breaks conformance, the rest do not.

@@ -20,8 +20,8 @@
 use catalog_agent::protocols::dsp::entities::message_types::CatalogDspMessageType;
 use catalog_agent::protocols::dsp::entities::rdf_extractor_dsp::DspCatalog;
 use catalog_agent::protocols::dsp::entities::rdf_extractor_rpc::EunomiaCatalog;
-use common::eunomia::EUNOMIA_CONTEXT_URL;
-use common::rdf::RdfMessage;
+use common_dsp::eunomia::EUNOMIA_CONTEXT_URL;
+use common_rdf::RdfMessage;
 use serde_json::json;
 
 /// A catalog request reads the same with the DSP terms or with prefixed keys, as the TCK sends.

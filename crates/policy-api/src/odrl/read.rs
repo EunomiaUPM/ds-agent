@@ -19,9 +19,9 @@
 
 use std::collections::BTreeMap;
 
-use common::dsp_common::odrl::ODRL_CONTEXT_URL;
-use common::dsp_common::rdf::DspProfile;
-use common::rdf::{ExpandedDoc, RdfNode};
+use common_dsp::odrl::ODRL_CONTEXT_URL;
+use common_rdf::dsp::DspProfile;
+use common_rdf::{ExpandedDoc, RdfNode};
 use serde_json::{json, Value};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 

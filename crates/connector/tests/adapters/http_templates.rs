@@ -22,7 +22,7 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use common::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
+use common_dsp::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
 use connector::http::connector_template::ConnectorTemplateRouter;
 use connector::MockConnectorTemplateServiceTrait;
 use serde_json::{json, Value};

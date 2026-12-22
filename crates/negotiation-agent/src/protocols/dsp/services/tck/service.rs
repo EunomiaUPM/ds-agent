@@ -17,7 +17,7 @@
 
 //! The connector's part of each negotiation test of the DSP TCK 1.0.0-RC6.
 
-use common::tck::{TckScriptTrait, TckStep};
+use common_tck::{TckScriptTrait, TckStep};
 
 use crate::protocols::dsp::entities::tck::{TckEvent, TckMessage};
 

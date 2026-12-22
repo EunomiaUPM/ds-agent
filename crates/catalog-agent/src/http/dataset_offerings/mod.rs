@@ -25,7 +25,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use common::routes::catalog;
+use common_dsp::routes::catalog;
 use serde_json::json;
 use ymir_core::types::access::UserInfo;
 use ymir_http::extract::Extract;

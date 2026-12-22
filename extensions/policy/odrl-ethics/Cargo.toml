@@ -12,7 +12,7 @@ path = "src/lib.rs"
 policy-api = { version = "0.4.0", path = "../../../crates/policy-api" }
 
 [dev-dependencies]
-common = { version = "0.4.0", path = "../../../crates/common", default-features = false }
+common-extensions = { workspace = true }
 policy-engine = { version = "0.4.0", path = "../../../crates/policy-engine" }
 chrono = { workspace = true }
 serde_json = { workspace = true }

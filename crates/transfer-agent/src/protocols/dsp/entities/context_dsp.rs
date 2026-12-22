@@ -24,13 +24,13 @@ use std::collections::HashMap;
 
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
-use common::dsp_common::DspActor;
-use common::facades::agreement::HeldAgreement;
-use common::facades::auth::grants::VerifiedPeer;
-use common::flow::{
+use common_access::facades::agreement::HeldAgreement;
+use common_access::facades::auth::grants::VerifiedPeer;
+use common_dsp::DspActor;
+use common_flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
 };
-use common::rdf::RdfProtocolTrait;
+use common_rdf::RdfProtocolTrait;
 use policy_api::checkpoint::PolicySubjectTrait;
 use policy_api::entities::{EvalContextBuilder, PolicyTarget};
 use serde::{Deserialize, Serialize};

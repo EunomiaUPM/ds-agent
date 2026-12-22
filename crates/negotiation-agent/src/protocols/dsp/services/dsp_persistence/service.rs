@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::dsp_common::persistence::{DspPersistenceTrait, INITIAL_STATE};
+use common_dsp::persistence::{DspPersistenceTrait, INITIAL_STATE};
 use serde_json::json;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -41,7 +41,7 @@ use crate::protocols::dsp::entities::state_change::{
 };
 use crate::setup::context::AppContext;
 use agreement_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
-use common::facades::agreement::AgreementState;
+use common_access::facades::agreement::AgreementState;
 
 /// Writes negotiation processes and their history through the agent's services.
 #[derive(Clone)]

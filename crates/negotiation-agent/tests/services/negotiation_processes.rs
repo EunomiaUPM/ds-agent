@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use agreement_agent::data::repo::agreement::MockAgreementRepoTrait;
 use chrono::Utc;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use negotiation_agent::NegotiationConflict;
 use negotiation_agent::data::repo::negotiation_message::MockNegotiationMessageRepoTrait;
 use negotiation_agent::data::repo::negotiation_process::{

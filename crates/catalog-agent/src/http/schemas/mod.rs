@@ -18,7 +18,7 @@
 //! The schema API: hosted schemas and their versions, inference, checks; and the public route
 //! where anyone dereferences a version.
 
-use common::access::Access;
+use common_access::Access;
 use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
@@ -27,7 +27,7 @@ use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use common::routes::catalog;
+use common_dsp::routes::catalog;
 use ymir_core::errors::{BadFormat, Errors};
 use ymir_core::types::access::UserInfo;
 use ymir_data::json_schema::JSON_SCHEMA_MEDIA_TYPE;

@@ -18,8 +18,8 @@
 //! The inbound flow's load step: the process, agreement, connector, role and direction a
 //! typed message refers to.
 
-use common::access::Caller;
-use common::dsp_common::persistence::DspPersistenceTrait;
+use common_access::Caller;
+use common_dsp::persistence::DspPersistenceTrait;
 use std::str::FromStr;
 use std::sync::Arc;
 

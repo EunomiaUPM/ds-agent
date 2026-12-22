@@ -18,7 +18,7 @@
 use axum::body::Bytes;
 use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, Utc};
-use common::routes::auth::gate;
+use common_dsp::routes::auth::gate;
 use tracing::info;
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress, Transport};
 use ymir_core::errors::{Errors, Outcome};

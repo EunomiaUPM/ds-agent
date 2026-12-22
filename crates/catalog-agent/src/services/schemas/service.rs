@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use common::routes::catalog;
+use common_dsp::routes::catalog;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use ymir_client::SsrfSafeClient;

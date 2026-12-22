@@ -28,7 +28,7 @@ use crate::services::transfer_message::service::TransferMessageService;
 use crate::services::transfer_process::TransferProcessServiceTrait;
 use crate::services::transfer_process::service::TransferProcessService;
 use crate::setup::ports::TransferPorts;
-use common::flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
+use common_flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
 use events::EventSinkTrait;
 use ymir_data::repo::sea_orm::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,

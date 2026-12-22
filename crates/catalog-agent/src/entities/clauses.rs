@@ -19,7 +19,7 @@
 //! prohibitions and commitments. The main catalog's are the connector's base clauses.
 
 use chrono::{DateTime, Utc};
-use common::dsp_common::odrl::{OdrlConstraint, OdrlObligation, OdrlPermission, OdrlPolicyInfo};
+use common_dsp::odrl::{OdrlConstraint, OdrlObligation, OdrlPermission, OdrlPolicyInfo};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use ymir_core::errors::Outcome;

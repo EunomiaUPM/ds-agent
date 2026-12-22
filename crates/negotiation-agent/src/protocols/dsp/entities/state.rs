@@ -17,7 +17,7 @@
 
 //! The Contract Negotiation states (DSP 8.1), as they travel on the wire.
 
-use common::validation::StateMachine;
+use common_validation::StateMachine;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;

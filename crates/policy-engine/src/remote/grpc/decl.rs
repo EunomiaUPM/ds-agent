@@ -20,7 +20,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::extensions::{DeclMeta, DeclTrait, ExtensionContext, GrpcExtensionConfig, Modality};
+use common_extensions::{DeclMeta, DeclTrait, ExtensionContext, GrpcExtensionConfig, Modality};
 use policy_api::entities::{ContextPart, ValueKind};
 use policy_api::extensions::LeftOperandTrait;
 use serde_json::json;

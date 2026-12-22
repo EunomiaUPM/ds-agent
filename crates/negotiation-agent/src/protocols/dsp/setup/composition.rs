@@ -18,14 +18,14 @@
 //! The DSP plane as a module: the DSP routes peers call, the RPC and BFF routes users call, and
 //! the TCK trigger in TCK mode.
 
-use common::access::Access;
+use common_access::Access;
 use policy_api::setup::FrozenExtensions;
 use std::sync::{Arc, Mutex};
 use ymir_core::errors::Outcome;
 
 use axum::Router;
-use common::dsp_common::paths;
-use common::tck::TckWorker;
+use common_dsp::paths;
+use common_tck::TckWorker;
 use ymir_module_loader::AgentModuleTrait;
 use ymir_module_loader::BackgroundWorker;
 

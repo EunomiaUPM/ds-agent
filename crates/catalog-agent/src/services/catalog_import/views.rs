@@ -18,7 +18,7 @@
 //! What an import answers: the SHACL report, the problems of the plan and what was (or would
 //! be) written.
 
-use common::rdf::shacl::ShaclReport;
+use common_rdf::shacl::ShaclReport;
 use serde::Serialize;
 
 use crate::entities::findings::Finding;

@@ -20,7 +20,7 @@
 
 use std::borrow::Cow;
 
-use common::rdf::shacl::ShapeSource;
+use common_rdf::shacl::ShapeSource;
 use serde_json::Value;
 
 use crate::entities::graph::{ResourceGraph, Term};

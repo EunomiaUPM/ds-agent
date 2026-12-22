@@ -20,10 +20,10 @@
 
 use std::sync::Arc;
 
-use common::dsp_common::rdf::DspProfile;
-use common::facades::auth::grants::GrantsFacadeExt;
-use common::rdf::{ExpandedDoc, RdfMessage};
-use common::well_known::rpc::WellKnownRPCRequest;
+use common_access::facades::auth::grants::GrantsFacadeExt;
+use common_rdf::dsp::DspProfile;
+use common_rdf::{ExpandedDoc, RdfMessage};
+use common_web::well_known::rpc::WellKnownRPCRequest;
 use serde_json::{json, Map, Value};
 use ymir_client::http_client;
 use ymir_client::ClientExt;

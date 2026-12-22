@@ -17,7 +17,7 @@
 
 //! [`OdrlPolicy`] to compact JSON-LD in ODRL's context; reading it back gives the same policy.
 
-use common::dsp_common::odrl::ODRL_CONTEXT_URL;
+use common_dsp::odrl::ODRL_CONTEXT_URL;
 use serde_json::{json, Map, Value};
 
 use crate::odrl::model::{

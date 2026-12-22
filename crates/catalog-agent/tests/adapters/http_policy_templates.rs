@@ -29,7 +29,7 @@ use catalog_agent::http::policy_templates::PolicyTemplateEntityRouter;
 use catalog_agent::services::policy_composition::MockPolicyCompositionServiceTrait;
 use catalog_agent::services::policy_templates::views::{PolicyPreviewView, TemplateUsagesView};
 use catalog_agent::services::policy_templates::MockPolicyTemplateServiceTrait;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 

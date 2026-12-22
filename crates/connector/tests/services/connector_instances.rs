@@ -23,8 +23,8 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use common::facades::catalog::{CatalogDistribution, MockCatalogFacadeTrait};
-use common::test_utils::scopes::TestUsers;
+use common_access::facades::catalog::{CatalogDistribution, MockCatalogFacadeTrait};
+use common_test_utils::scopes::TestUsers;
 use connector::data::entities::{
     connector_distro_relation, connector_instances, connector_templates,
 };

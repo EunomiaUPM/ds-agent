@@ -16,7 +16,7 @@
  */
 
 use async_trait::async_trait;
-use common::well_known::WellKnownModule;
+use common_web::well_known::WellKnownModule;
 use events::StandaloneEventsModule;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
@@ -36,7 +36,7 @@ impl BootstrapServiceTrait for AuthBoot {
     type Config = AuthAgentConfig;
 
     fn banner(big_name: &str) -> String {
-        common::info_banner::banner(big_name)
+        common_web::info_banner::banner(big_name)
     }
 
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {

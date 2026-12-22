@@ -34,7 +34,7 @@
 //! [`InteractionConfig`]: crate::entities::interaction::InteractionConfig
 //! [`ParameterDefinition`]: crate::entities::parameters::ParameterDefinition
 
-use common::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
+use common_dsp::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
 use sea_orm::prelude::DateTimeWithTimeZone;
 use serde::{Deserialize, Serialize};
 use serde_json::json;

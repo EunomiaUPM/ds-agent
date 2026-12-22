@@ -24,9 +24,9 @@ mod versions;
 use std::sync::Arc;
 
 use axum::extract::Request;
-use common::facades::auth::grants::VerifiedPeer;
-use common::flow::idempotency::{IdempotencyRecord, IdempotencyVerdict};
-use common::flow::{IdempotencyGuard, IdempotencyKey, InMemoryIdempotencyStore};
+use common_access::facades::auth::grants::VerifiedPeer;
+use common_flow::idempotency::{IdempotencyRecord, IdempotencyVerdict};
+use common_flow::{IdempotencyGuard, IdempotencyKey, InMemoryIdempotencyStore};
 use transfer_agent::entities::protocol::ProtocolId;
 use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,

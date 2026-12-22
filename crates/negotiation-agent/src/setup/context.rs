@@ -22,7 +22,7 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use agreement_agent::services::agreement::AgreementServiceTrait;
 use agreement_agent::services::agreement::service::AgreementService;
-use common::flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
+use common_flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
 use events::EventSinkTrait;
 use ymir_data::repo::sea_orm::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,

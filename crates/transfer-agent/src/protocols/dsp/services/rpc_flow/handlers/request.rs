@@ -18,7 +18,7 @@
 //! `TransferRequestMessage` sent (DSP 9.2.1): the provider accepted it, so our consumer process
 //! is stored with both pids.
 
-use common::dsp_common::persistence::{DspPersistenceTrait, RecordedMessage};
+use common_dsp::persistence::{DspPersistenceTrait, RecordedMessage};
 use std::collections::HashMap;
 use std::str::FromStr;
 

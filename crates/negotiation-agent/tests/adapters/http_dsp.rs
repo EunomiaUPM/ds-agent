@@ -27,9 +27,9 @@ use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
 use chrono::Utc;
-use common::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
-use common::facades::auth::participants::MockParticipantsFacadeTrait;
-use common::facades::catalog::{
+use common_access::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
+use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
+use common_access::facades::catalog::{
     Capability, CatalogGovernance, CatalogOffer, MockCatalogFacadeTrait,
 };
 use http::StatusCode;

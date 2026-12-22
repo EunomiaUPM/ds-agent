@@ -18,7 +18,7 @@
 //! What DSP 2025-1 asks of a catalog, as rules over the effective graph and as the published
 //! JSON Schemas over the projection.
 
-use common::validation::{Rule, SchemaRule};
+use common_validation::{Rule, SchemaRule};
 use serde_json::Value;
 
 use crate::entities::resource_kind::ResourceKind;

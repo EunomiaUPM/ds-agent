@@ -24,7 +24,7 @@ use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
-use common::routes::dataplane;
+use common_dsp::routes::dataplane;
 use ymir_core::errors::{AppResult, Errors};
 use ymir_core::types::access::{RoleTrait, UserInfo};
 use ymir_data::paginated_spec::{Paginated, Sort};

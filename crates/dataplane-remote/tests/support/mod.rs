@@ -21,7 +21,7 @@
 
 use std::str::FromStr;
 
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use dataplane_api::entities::{
     TransferContextConnectorRole, TransferDirection, TransferProfile, TransferRole,
 };

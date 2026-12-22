@@ -21,7 +21,7 @@
 use catalog_agent::data::repo::governance::MockGovernanceRepoTrait;
 use catalog_agent::entities::governance::GovernancePolicy;
 use catalog_agent::entities::resource_kind::ResourceKind;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::json;
 use ymir_data::paginated_spec::Page;
 

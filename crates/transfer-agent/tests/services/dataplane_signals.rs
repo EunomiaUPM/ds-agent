@@ -26,12 +26,12 @@ use axum::extract::Request;
 use axum::routing::post;
 use axum::{Json, Router};
 use chrono::Utc;
-use common::dsp_common::DspActor;
-use common::dsp_common::odrl::OdrlAgreement;
-use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
-use common::facades::auth::grants::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
-use common::facades::auth::participants::MockParticipantsFacadeTrait;
-use common::test_utils::scopes::TestUsers;
+use common_access::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
+use common_access::facades::auth::grants::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
+use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
+use common_dsp::DspActor;
+use common_dsp::odrl::OdrlAgreement;
+use common_test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::DataplaneSignalSender;
 use dataplane_api::entities::DataplaneSignal;
@@ -622,7 +622,7 @@ async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_pee
 /// terminates the initialized dataplane so no orphan ingress or runtime secret leaks.
 #[tokio::test]
 async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
-    use common::access::Caller;
+    use common_access::Caller;
     use dataplane_api::entities::DataAddressDto;
     use transfer_agent::protocols::dsp::entities::context_rpc::{
         TransferRpcBody, TransferRpcTyped,
@@ -701,7 +701,7 @@ async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
         .await
         .expect_err("outbound send failure must abort flow and trigger rollback");
     assert!(
-        matches!(err, common::flow::FlowError::Peer { .. }),
+        matches!(err, common_flow::FlowError::Peer { .. }),
         "unexpected error: {err}"
     );
     drop(dsp);

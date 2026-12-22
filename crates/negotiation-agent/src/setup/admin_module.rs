@@ -18,7 +18,7 @@
 //! Management plane of the negotiation agent: the `{api}/negotiation-agent` HTTP API and its
 //! gRPC mirror.
 
-use common::access::Access;
+use common_access::Access;
 use std::sync::Arc;
 
 use axum::Router;
@@ -41,7 +41,7 @@ use crate::http::negotiation_process::NegotiationAgentProcessesRouter;
 use crate::http::offer::NegotiationAgentOffersRouter;
 use crate::setup::context::AppContext;
 use agreement_agent::http::agreement::AgreementsRouter;
-use common::routes::negotiation;
+use common_dsp::routes::negotiation;
 
 pub struct NegotiationAdminModule {
     ctx: Arc<AppContext>,

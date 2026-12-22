@@ -17,7 +17,7 @@
 
 //! The transfer TCK script: the connector's part of each test, through the seeded mapping.
 
-use common::tck::{TckMapping, TckScenarios, TckStep};
+use common_tck::{TckMapping, TckScenarios, TckStep};
 use transfer_agent::protocols::dsp::entities::tck::{TckEvent, TckMessage};
 use transfer_agent::protocols::dsp::services::tck::service::TransferTckScript;
 

@@ -19,7 +19,7 @@
 //! dataplane repositories and no-op drivers.
 
 use crate::support::settings::transfer_config_fixture;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use connector::entities::resource::KafkaSpec;
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
@@ -540,7 +540,7 @@ async fn provider_push_on_request_post_accepts_address_for_http_connector() {
 /// The native data plane is in `transfer.dataplane` and is built with the manager handed over.
 #[test]
 fn the_native_plane_registers_and_builds_with_the_manager() {
-    use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+    use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
     use dataplane_api::entities::TransferProfile;
     use dataplane_api::extensions::DataPlanes;
 

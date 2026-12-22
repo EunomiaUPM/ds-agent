@@ -130,7 +130,7 @@ async fn provider_context(auth: AuthenticationConfig) -> DataplaneContext {
         Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         DataplaneInitCommandTypes::AsProvider {
-            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id: tp_urn(),
             connector_instance: connector,
             direction: DataplaneInitCommandDirection::Pull {
@@ -224,7 +224,7 @@ pub async fn consumer_context() -> DataplaneContext {
         Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         DataplaneInitCommandTypes::AsConsumer {
-            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id: tp_urn(),
             direction: DataplaneInitCommandDirection::Pull {
                 data_address: Some(forward_address()),

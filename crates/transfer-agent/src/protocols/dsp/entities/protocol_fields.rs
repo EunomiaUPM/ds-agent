@@ -18,7 +18,7 @@
 //! The Transfer Process Protocol fields (DSP 9.2), as extracted. This is what
 //! crosses into the domain — no bytes, no graph, no HTTP.
 
-use common::dsp_common::data_address::DataAddress;
+use common_dsp::data_address::DataAddress;
 use serde::{Deserialize, Serialize};
 
 /// Every member is optional because extraction is total: which ones are

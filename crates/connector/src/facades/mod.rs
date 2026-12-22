@@ -16,6 +16,6 @@
  */
 
 //! The port the connector offers (instances) across agent boundaries; the catalog it consumes is
-//! the contract published in `common::facades::catalog`.
+//! the contract published in `common_access::facades::catalog`.
 
 pub mod connector_instance_facade;

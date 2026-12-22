@@ -176,7 +176,7 @@ async fn delete_happy_path() {
     proc_repo
         .expect_delete_transfer_process()
         .times(1)
-        .returning(|_, _| Ok(common::test_utils::scopes::TestUsers::owner("tenant-1")));
+        .returning(|_, _| Ok(common_test_utils::scopes::TestUsers::owner("tenant-1")));
     let id_repo = MockTransferIdentifierRepoTrait::new();
 
     let svc = make_svc(proc_repo, id_repo);

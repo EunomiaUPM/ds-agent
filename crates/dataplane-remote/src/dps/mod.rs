@@ -22,7 +22,7 @@ mod control_plane;
 
 pub use control_plane::{ControlPlaneTrait, DpsControlPlane, MockControlPlaneTrait};
 
-use common::extensions::{DataPlaneConfig, Modality};
+use common_extensions::{DataPlaneConfig, Modality};
 use ymir_client::http_client;
 use ymir_client::ClientExt;
 use ymir_client::HttpBody;

@@ -17,7 +17,7 @@
 
 //! The TCK script of negotiation: what each test makes the connector send, with no doubles.
 
-use common::tck::{TckScriptTrait, TckStep};
+use common_tck::{TckScriptTrait, TckStep};
 use negotiation_agent::protocols::dsp::entities::message_types::NegotiationRpcMessage;
 use negotiation_agent::protocols::dsp::entities::tck::{TckEvent, TckMessage};
 use negotiation_agent::protocols::dsp::services::tck::service::NegotiationTckScript;

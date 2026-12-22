@@ -137,7 +137,7 @@ fn empty_address() -> DataplaneAddress {
 #[tokio::test]
 async fn consumer_pull_routes_to_consumer_pull_handler() {
     let context = dummy_context(DataplaneInitCommandTypes::AsConsumer {
-        owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
         transfer_process_id: Urn::from_str("urn:tp:1").unwrap(),
         direction: DataplaneInitCommandDirection::Pull {
             data_address: Some(empty_address()),
@@ -151,7 +151,7 @@ async fn consumer_pull_routes_to_consumer_pull_handler() {
 #[tokio::test]
 async fn consumer_push_routes_to_consumer_push_handler() {
     let context = dummy_context(DataplaneInitCommandTypes::AsConsumer {
-        owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
         transfer_process_id: Urn::from_str("urn:tp:1").unwrap(),
         direction: DataplaneInitCommandDirection::Push {
             data_address: Some(empty_address()),
@@ -165,7 +165,7 @@ async fn consumer_push_routes_to_consumer_push_handler() {
 #[tokio::test]
 async fn provider_pull_routes_to_provider_pull_handler() {
     let context = dummy_context(DataplaneInitCommandTypes::AsProvider {
-        owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
         transfer_process_id: Urn::from_str("urn:tp:1").unwrap(),
         connector_instance: connector_fixture(),
         direction: DataplaneInitCommandDirection::Pull {
@@ -180,7 +180,7 @@ async fn provider_pull_routes_to_provider_pull_handler() {
 #[tokio::test]
 async fn provider_push_routes_to_provider_push_handler() {
     let context = dummy_context(DataplaneInitCommandTypes::AsProvider {
-        owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
         transfer_process_id: Urn::from_str("urn:tp:1").unwrap(),
         connector_instance: connector_fixture(),
         direction: DataplaneInitCommandDirection::Push {
@@ -195,7 +195,7 @@ async fn provider_push_routes_to_provider_push_handler() {
 #[tokio::test]
 async fn handlers_share_the_injected_driver_factory() {
     let context = dummy_context(DataplaneInitCommandTypes::AsProvider {
-        owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
         transfer_process_id: Urn::from_str("urn:tp:1").unwrap(),
         connector_instance: connector_fixture(),
         direction: DataplaneInitCommandDirection::Pull {

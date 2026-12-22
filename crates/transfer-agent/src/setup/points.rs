@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::extensions::{DeclTrait, Freezer};
+use common_extensions::{DeclTrait, Freezer};
 use dataplane::engine::bindings::Bindings;
 use dataplane_api::extensions::{DataPlaneSpec, DataPlanes};
 

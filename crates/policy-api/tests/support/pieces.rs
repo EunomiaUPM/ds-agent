@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
-use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use policy_api::compiled::PolicyCompiler;
 use policy_api::entities::Vocabulary;
 use policy_api::entities::{EvalContext, Truth, Value};

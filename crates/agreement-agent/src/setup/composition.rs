@@ -19,11 +19,11 @@
 
 use std::sync::Arc;
 
-use common::facades::agreement::AgreementFacadeTrait;
-use common::facades::agreement::notices::{
+use common_access::facades::agreement::AgreementFacadeTrait;
+use common_access::facades::agreement::notices::{
     AgreementNoticesTrait, NoAgreementNotices, RedisAgreementNotices,
 };
-use common::public_refs::PublicResolverTrait;
+use common_web::public_refs::PublicResolverTrait;
 use events::EventSinkTrait;
 use policy_api::AgreementLimits;
 use policy_api::services::compiler::PolicyCompilerTrait;

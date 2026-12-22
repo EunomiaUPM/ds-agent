@@ -26,7 +26,7 @@ pub mod verification;
 
 use std::collections::HashMap;
 
-use common::dsp_common::persistence::StateChange;
+use common_dsp::persistence::StateChange;
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;

@@ -26,7 +26,7 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use common::dsp_common::odrl::ODRL_CONTEXT_URL;
+use common_dsp::odrl::ODRL_CONTEXT_URL;
 use dataplane::DataplaneSignalSender;
 use dataplane_remote::signaling::messages::{DataFlowTransition, FlowNotice};
 use http::StatusCode;

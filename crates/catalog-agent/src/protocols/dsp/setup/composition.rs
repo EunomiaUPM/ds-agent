@@ -49,6 +49,6 @@ impl AgentModuleTrait for DspModule {
         let router = Router::new()
             .merge(DspRouter::new(self.ctx.clone()).router())
             .merge(RpcRouter::new(self.ctx.clone()).router());
-        Some((common::dsp_common::paths::CATALOG.to_string(), router))
+        Some((common_dsp::paths::CATALOG.to_string(), router))
     }
 }

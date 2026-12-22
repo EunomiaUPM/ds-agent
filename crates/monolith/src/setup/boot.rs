@@ -16,8 +16,8 @@
  */
 
 use async_trait::async_trait;
-use common::public_refs::PublicRefsModule;
-use common::well_known::WellKnownModule;
+use common_web::public_refs::PublicRefsModule;
+use common_web::well_known::WellKnownModule;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_cache::entity::CacheBackend;
@@ -37,7 +37,7 @@ impl BootstrapServiceTrait for CoreBoot {
     type Config = DsAgentConfig;
 
     fn banner(big_name: &str) -> String {
-        common::info_banner::banner(big_name)
+        common_web::info_banner::banner(big_name)
     }
 
     const MIGRATION_TABLE: &'static str = "seaql_ds_agent_migrations";

@@ -17,10 +17,10 @@
 
 //! TransferRules and the registries of the inbound DSP flow.
 
-use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
-use common::flow::CheckpointExtensions;
-use common::validation::Stage;
-use common::validation::{Rule, codes};
+use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use common_flow::CheckpointExtensions;
+use common_validation::Stage;
+use common_validation::{Rule, codes};
 use dataplane_api::entities::TransferRole::{Consumer, Provider, Relay};
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType::{
     TransferCompletionMessage, TransferRequestMessage, TransferStartMessage,

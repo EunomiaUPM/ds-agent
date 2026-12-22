@@ -18,7 +18,7 @@
 //! What catalogs pass down, over Postgres: an offer on the main catalog published on each dataset
 //! under its derived id, with the catalog's clauses, and negotiated by that id to FINALIZED.
 
-use common::dsp_common::odrl::ODRL_CONTEXT_URL;
+use common_dsp::odrl::ODRL_CONTEXT_URL;
 use serde_json::{json, Value};
 
 use crate::negotiation::{

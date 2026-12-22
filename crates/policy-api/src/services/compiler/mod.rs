@@ -17,7 +17,7 @@
 
 //! Compiler port (PAP): turns ODRL policies into engine-ready serializable [`CompiledPolicy`] plans.
 
-use common::validation::Violations;
+use common_validation::Violations;
 
 use crate::compiled::{CompiledGovernance, CompiledPolicy, PolicyCompiler};
 use crate::odrl::OdrlPolicy;

@@ -1,0 +1,33 @@
+[package]
+name = "common-rdf"
+version = "0.4.0"
+edition = "2021"
+description = "JSON-LD expansion, RDFC-1.0 canonicalization, SHACL and typed extraction, with the DSP and eunomia profiles."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+axum = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+ymir-client = { workspace = true }
+ymir-core = { workspace = true }
+sophia_api = "0.10"
+sophia_jsonld = "0.10"
+sophia_c14n = "0.10"
+sophia_term = "0.10"
+sophia_iri = "0.10"
+json-syntax = "=0.9.6"
+locspan = "0.7"
+rdf-types = "=0.15.4"
+contextual = "=0.1.6"
+sha2 = { workspace = true }
+shacl = { workspace = true }
+rudof_rdf = { workspace = true }
+oxrdf = { workspace = true }
+oxttl = { workspace = true }
+oxrdfxml = { workspace = true }
+common-dsp = { workspace = true }
+
+[dev-dependencies]
+uuid = { workspace = true }

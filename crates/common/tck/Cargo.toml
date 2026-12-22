@@ -1,0 +1,20 @@
+[package]
+name = "common-tck"
+version = "0.4.0"
+edition = "2021"
+description = "The connector's own side of each DSP TCK scenario."
+
+[dependencies]
+serde_json = { workspace = true }
+tracing = { workspace = true }
+async-trait = { workspace = true }
+tokio = { workspace = true }
+ymir-core = { workspace = true }
+ymir-module-loader = { workspace = true }
+tokio-util = { workspace = true }
+common-access = { workspace = true }
+common-flow = { workspace = true }
+
+[dev-dependencies]
+uuid = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }

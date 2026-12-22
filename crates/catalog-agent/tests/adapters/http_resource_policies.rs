@@ -22,7 +22,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::http::resource_policies::ResourcePoliciesRouter;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 

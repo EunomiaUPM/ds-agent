@@ -5,7 +5,15 @@ members = [
     "crates/dataplane",
     "crates/dataplane-api",
     "crates/dataplane-remote",
-    "crates/common",
+    "crates/common/validation",
+    "crates/common/dsp",
+    "crates/common/rdf",
+    "crates/common/access",
+    "crates/common/extensions",
+    "crates/common/flow",
+    "crates/common/tck",
+    "crates/common/web",
+    "crates/common/test-utils",
     "crates/auth",
     "crates/bff",
     "crates/catalog-agent",
@@ -30,6 +38,17 @@ resolver = "2"
 
 
 [workspace.dependencies]
+# The pieces every ds-agent crate shares (crates/common)
+common-validation = { version = "0.4.0", path = "crates/common/validation" }
+common-dsp = { version = "0.4.0", path = "crates/common/dsp" }
+common-rdf = { version = "0.4.0", path = "crates/common/rdf" }
+common-access = { version = "0.4.0", path = "crates/common/access" }
+common-extensions = { version = "0.4.0", path = "crates/common/extensions" }
+common-flow = { version = "0.4.0", path = "crates/common/flow" }
+common-tck = { version = "0.4.0", path = "crates/common/tck" }
+common-web = { version = "0.4.0", path = "crates/common/web" }
+common-test-utils = { version = "0.4.0", path = "crates/common/test-utils" }
+
 serde = { version = "1.0.203", features = ["default", "derive"] }
 serde_json = { version = "1.0.117", features = ["default"] }
 clap = { version = "4.4.9", features = [

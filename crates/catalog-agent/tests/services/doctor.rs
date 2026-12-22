@@ -19,7 +19,7 @@
 
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::services::closure::MockClosureServiceTrait;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 
 use crate::support::builders::{provider_set, urn};
 use crate::support::context::TestContext;

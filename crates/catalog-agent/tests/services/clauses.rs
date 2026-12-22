@@ -21,8 +21,8 @@
 use catalog_agent::data::repo::clauses::MockClauseRepoTrait;
 use catalog_agent::entities::clauses::CatalogClauses;
 use catalog_agent::entities::resource_kind::ResourceKind;
-use common::dsp_common::odrl::ODRL_CONTEXT_URL;
-use common::test_utils::scopes::TestUsers;
+use common_dsp::odrl::ODRL_CONTEXT_URL;
+use common_test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use ymir_core::errors::Outcome;
 

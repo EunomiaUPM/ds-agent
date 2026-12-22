@@ -19,7 +19,7 @@
 
 use axum::http::header::AUTHORIZATION;
 use axum::http::HeaderMap;
-use common::access::DoorFailure;
+use common_access::DoorFailure;
 
 /// Query parameter carrying per-transfer ingress tokens on webhook callbacks.
 const INGRESS_TOKEN_QUERY_PARAM: &str = "ingress_token";

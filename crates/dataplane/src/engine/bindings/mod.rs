@@ -23,8 +23,8 @@ mod kafka;
 
 use std::sync::Arc;
 
-use common::extensions::linkme::{self, distributed_slice};
-use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer, NativeDecl, Table};
+use common_extensions::linkme::{self, distributed_slice};
+use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer, NativeDecl, Table};
 use connector::KeystoreLookup;
 
 use crate::engine::dataplane_drivers::{DriverProxyConfiguratorTrait, DriverPubSubTrait};

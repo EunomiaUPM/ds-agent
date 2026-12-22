@@ -14,7 +14,9 @@ name = "auth"
 path = "src/main.rs"
 
 [dependencies]
-common = { version = "0.4.0", path = "../common", default-features = true }
+common-access = { workspace = true }
+common-dsp = { workspace = true }
+common-web = { workspace = true }
 events = { workspace = true, features = ["kafka"] }
 
 serde = { workspace = true }
@@ -54,6 +56,7 @@ json_value_merge = {workspace = true}
 mockall = { workspace = true }
 
 [dev-dependencies]
+common-test-utils = { workspace = true }
 tower = { workspace = true }
 ymir-crypto = { workspace = true, features = ["mock"] }
 ymir-data = { workspace = true, features = ["mock"] }

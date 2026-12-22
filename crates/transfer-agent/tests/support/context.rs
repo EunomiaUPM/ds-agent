@@ -19,13 +19,15 @@
 
 use std::sync::Arc;
 
-use common::facades::agreement::{AgreementFacadeTrait, MockAgreementFacadeTrait};
-use common::facades::auth::AuthPorts;
-use common::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
-use common::facades::auth::participants::{MockParticipantsFacadeTrait, ParticipantsFacadeTrait};
-use common::facades::auth::registry::MockRegistryFacadeTrait;
-use common::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
-use common::test_utils::grpc::StubTokenValidator;
+use common_access::facades::agreement::{AgreementFacadeTrait, MockAgreementFacadeTrait};
+use common_access::facades::auth::AuthPorts;
+use common_access::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
+use common_access::facades::auth::participants::{
+    MockParticipantsFacadeTrait, ParticipantsFacadeTrait,
+};
+use common_access::facades::auth::registry::MockRegistryFacadeTrait;
+use common_access::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
+use common_test_utils::grpc::StubTokenValidator;
 use connector::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};
 use dataplane_api::hooks::DataPlaneFacadeTrait;
 use dataplane_api::hooks::MockDataPlaneFacadeTrait;

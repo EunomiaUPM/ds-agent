@@ -19,7 +19,7 @@
 
 use crate::facade::strategy::HookContextExt;
 use crate::DataplaneManager;
-use common::extensions::ExtensionContext;
+use common_extensions::ExtensionContext;
 use dataplane_api::dataplane;
 use dataplane_api::entities::DataAddressDto;
 use dataplane_api::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};

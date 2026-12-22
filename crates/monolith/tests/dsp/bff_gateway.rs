@@ -21,7 +21,7 @@
 use std::time::Duration;
 
 use axum::http::header;
-use common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
+use common_dsp::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
 use futures_util::StreamExt;
 use serde_json::{json, Value};
 use tokio::net::TcpStream;

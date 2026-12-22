@@ -73,7 +73,7 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
         .post(
             "/api/v1/catalog-agent/datasets",
             json!({
-                "@context": common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL,
+                "@context": common_dsp::eunomia::EUNOMIA_CATALOG_CONTEXT_URL,
                 "@type": "Dataset",
                 "title": {"en": "ChargingStations"},
                 "inCatalog": main_cat["@id"],

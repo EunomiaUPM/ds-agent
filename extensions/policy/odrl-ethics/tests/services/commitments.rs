@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use common::extensions::{ExtensionContext, ExtensionsConfig};
+use common_extensions::{ExtensionContext, ExtensionsConfig};
 use policy_api::entities::codes::PolicyCodes;
 use policy_api::entities::{
     EvalContextBuilder, PeerContext, PolicyFamily, PolicyPhase, TermKind, Vocabulary,

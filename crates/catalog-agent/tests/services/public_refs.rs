@@ -24,7 +24,7 @@ use catalog_agent::data::repo::schema::MockSchemaRepoTrait;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::schemas::DataSchema;
 use catalog_agent::facades::CatalogPublicResolver;
-use common::public_refs::{PublicQuery, PublicResolverTrait};
+use common_web::public_refs::{PublicQuery, PublicResolverTrait};
 use serde_json::json;
 use urn::Urn;
 use ymir_core::types::access::RolePath;

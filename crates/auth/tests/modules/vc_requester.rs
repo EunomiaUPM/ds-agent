@@ -20,7 +20,7 @@
 use std::sync::{Arc, Mutex};
 
 use auth::modules::VcRequesterModule;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use ymir_core::types::access::UserInfo;
 use ymir_dataspace::ParticipantType;
 use ymir_gnap::grant_response::CredentialAnswer;

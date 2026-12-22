@@ -19,7 +19,7 @@
 
 use agreement_agent::data::sea_orm::orm::agreement::Model;
 use chrono::Utc;
-use common::facades::agreement::AgreementState;
+use common_access::facades::agreement::AgreementState;
 use serde_json::{Value, json};
 use ymir_core::types::access::RolePath;
 use ymir_core::types::access::Visibility;

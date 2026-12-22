@@ -17,9 +17,9 @@
 
 //! Atomic pure rules enforcing DSP 2025-1 transfer state machine and protocol invariants.
 
-use common::dsp_common::DspRules;
-use common::dsp_common::odrl::OdrlAgreement;
-use common::validation::{Path, Violations, codes, violation};
+use common_dsp::DspRules;
+use common_dsp::odrl::OdrlAgreement;
+use common_validation::{Path, Violations, codes, violation};
 use std::str::FromStr;
 
 use crate::protocols::dsp::entities::context_common::TransferContextProcessSlot;

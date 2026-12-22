@@ -25,7 +25,7 @@ use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
 use axum::response::Response;
 use axum::routing::post;
-use common::routes::transfer;
+use common_dsp::routes::transfer;
 use serde_json::Value;
 
 use crate::protocols::dsp::entities::context_rpc::TransferRpcRaw;

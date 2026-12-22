@@ -22,9 +22,9 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Once};
 
-use common::facades::auth::AuthPorts;
-use common::public_refs::PublicRefsModule;
-use common::well_known::WellKnownModule;
+use common_access::facades::auth::AuthPorts;
+use common_web::public_refs::PublicRefsModule;
+use common_web::well_known::WellKnownModule;
 use monolith::setup::MonolithModule;
 use monolith::DsAgentConfig;
 use sea_orm::DatabaseConnection;

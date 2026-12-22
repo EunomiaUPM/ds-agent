@@ -25,8 +25,8 @@ use axum::extract::{Path, Request, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
-use common::access::{Access, Caller};
-use common::dsp_common::persistence::DspPersistenceTrait;
+use common_access::{Access, Caller};
+use common_dsp::persistence::DspPersistenceTrait;
 use http::StatusCode;
 
 use crate::protocols::dsp::entities::ack::NegotiationAck;
@@ -34,7 +34,7 @@ use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
 use crate::protocols::dsp::entities::negotiation_error::NegotiationErrorDto;
 use crate::protocols::dsp::http::dsp::adapter::NegotiationDspAdapter;
 use crate::protocols::dsp::setup::context::DspContext;
-use common::routes::negotiation;
+use common_dsp::routes::negotiation;
 
 #[derive(Clone)]
 pub struct DspRouter {

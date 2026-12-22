@@ -22,7 +22,7 @@ use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::graph::ResourceGraph;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use ymir_oauth::OwnerScope;
 
 use crate::support::builders::{

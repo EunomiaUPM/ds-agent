@@ -1,0 +1,29 @@
+[package]
+name = "common-web"
+version = "0.4.0"
+edition = "2021"
+description = "The agents' shared web surface: well-known, public references and the start-up banner."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+axum = { workspace = true }
+uuid = { workspace = true }
+urn = { workspace = true }
+mockall = { workspace = true }
+async-trait = { workspace = true }
+serde_urlencoded = { workspace = true }
+ymir-client = { workspace = true }
+ymir-core = { workspace = true }
+ymir-dataspace = { workspace = true }
+ymir-http = { workspace = true }
+ymir-oauth = { workspace = true }
+ymir-module-loader = { workspace = true }
+sha2 = { workspace = true }
+common-access = { workspace = true }
+common-dsp = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+tower = { workspace = true, features = ["util"] }

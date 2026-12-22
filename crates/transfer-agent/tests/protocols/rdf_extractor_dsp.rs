@@ -17,11 +17,11 @@
 
 //! DspTransfer: typed DSP transfer fields extracted from the expanded RDF.
 
-use common::rdf::{ExpandedDoc, RdfProtocolTrait};
+use common_rdf::{ExpandedDoc, RdfProtocolTrait};
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use transfer_agent::protocols::dsp::entities::protocol_fields::TransferProtocolFields;
 
-use common::dsp_common::rdf::DspProfile;
+use common_rdf::dsp::DspProfile;
 use serde_json::json;
 use transfer_agent::protocols::dsp::entities::rdf_extractor_dsp::*;
 

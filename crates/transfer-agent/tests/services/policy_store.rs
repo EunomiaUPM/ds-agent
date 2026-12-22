@@ -22,8 +22,8 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::Utc;
-use common::facades::agreement::MockAgreementFacadeTrait;
-use common::test_utils::scopes::TestUsers;
+use common_access::facades::agreement::MockAgreementFacadeTrait;
+use common_test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::proxy::TransferPolicyPortTrait;
 use dataplane_api::entities::TransferDirection;

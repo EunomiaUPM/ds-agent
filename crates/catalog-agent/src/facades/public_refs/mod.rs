@@ -15,6 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The catalog's part of the public references (`common::public_refs`).
+//! The catalog's part of the public references (`common_web::public_refs`).
 
 pub mod local;

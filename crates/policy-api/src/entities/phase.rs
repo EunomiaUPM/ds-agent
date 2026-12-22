@@ -20,7 +20,7 @@
 
 use std::str::FromStr;
 
-use common::facades::catalog::Capability;
+use common_access::facades::catalog::Capability;
 use serde::Serialize;
 
 use crate::entities::context::ContextPart;

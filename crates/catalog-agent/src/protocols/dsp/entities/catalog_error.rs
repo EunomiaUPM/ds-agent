@@ -17,7 +17,7 @@
 
 //! The `CatalogError` a peer receives (DSP 6.2.3).
 
-use common::dsp_common::context_field::ContextField;
+use common_dsp::context_field::ContextField;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize)]

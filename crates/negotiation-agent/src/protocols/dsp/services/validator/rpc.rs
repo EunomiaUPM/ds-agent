@@ -18,8 +18,8 @@
 //! Rules of the outbound RPC flow: what the RPC body needs, what our role and state allow, the
 //! shape of the message as it will go out, and the peer's answer.
 
-use common::extensions::rules;
-use common::validation::Validator;
+use common_extensions::rules;
+use common_validation::Validator;
 use serde_json::Value;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcTyped};

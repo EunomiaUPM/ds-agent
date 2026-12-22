@@ -19,7 +19,7 @@
 
 use crate::support::context::TestContext;
 use chrono::Utc;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use negotiation_agent::data::repo::offer::{MockOfferRepoTrait, OfferRepoErrors};
 use negotiation_agent::data::sea_orm::orm::offer;
 use negotiation_agent::entities::filters::OfferFilter;

@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::extensions::{ExtensionContext, ExtensionsConfig};
+use common_extensions::{ExtensionContext, ExtensionsConfig};
 use policy_api::setup::FrozenExtensions;
 use policy_engine::PolicyEngine;
 

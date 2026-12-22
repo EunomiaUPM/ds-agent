@@ -18,7 +18,7 @@
 use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
-use common::routes::auth::gate;
+use common_dsp::routes::auth::gate;
 use tracing::info;
 use ymir_client::http_client;
 use ymir_client::ClientTrait;

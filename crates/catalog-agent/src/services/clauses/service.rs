@@ -20,8 +20,8 @@
 use std::sync::Arc;
 
 use chrono::Utc;
-use common::dsp_common::odrl::ODRL_CONTEXT_URL;
-use common::validation::{Violation, Violations};
+use common_dsp::odrl::ODRL_CONTEXT_URL;
+use common_validation::{Violation, Violations};
 use policy_api::entities::codes::PolicyCodes;
 use serde_json::Value;
 use urn::Urn;

@@ -27,9 +27,9 @@ pub mod shared;
 use std::sync::{Arc, RwLock};
 
 use axum::Router;
-use common::eunomia::EunomiaProfile;
-use common::rdf::shacl::ShapeSet;
-use common::rdf::RdfEngine;
+use common_rdf::eunomia::EunomiaProfile;
+use common_rdf::shacl::ShapeSet;
+use common_rdf::RdfEngine;
 use serde::Serialize;
 use serde_json::Value;
 use tonic::service::RoutesBuilder;

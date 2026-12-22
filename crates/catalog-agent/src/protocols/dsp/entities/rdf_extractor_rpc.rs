@@ -17,8 +17,9 @@
 
 //! Reading a catalog RPC body, typed with the eunomia context, off its expansion.
 
-use common::eunomia::{EunomiaProfile, EUNOMIA_CONTEXT_URL, EUNOMIA_NS};
-use common::rdf::{RdfEngine, RdfNode, RdfProtocolTrait};
+use common_dsp::eunomia::{EUNOMIA_CONTEXT_URL, EUNOMIA_NS};
+use common_rdf::eunomia::EunomiaProfile;
+use common_rdf::{RdfEngine, RdfNode, RdfProtocolTrait};
 use serde_json::{json, Value};
 use ymir_core::errors::Outcome;
 

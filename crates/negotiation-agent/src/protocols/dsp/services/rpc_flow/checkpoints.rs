@@ -18,7 +18,7 @@
 //! The checkpoints of the outbound RPC flow: one per message a user makes us send. Offering
 //! and agreeing as provider need negotiation granted by governance.
 
-use common::extensions::checkpoint;
+use common_extensions::checkpoint;
 
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
 use crate::protocols::dsp::services::rpc_flow::service::NegotiationRpcFlow;

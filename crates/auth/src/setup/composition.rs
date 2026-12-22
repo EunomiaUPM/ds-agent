@@ -20,8 +20,8 @@
 use std::sync::Arc;
 
 use axum::Router;
-use common::facades::auth::AuthPorts;
-use common::routes::auth::gate;
+use common_access::facades::auth::AuthPorts;
+use common_dsp::routes::auth::gate;
 use events::config::EventNodeIdentity;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;

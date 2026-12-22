@@ -27,7 +27,7 @@ use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use common::routes::negotiation;
+use common_dsp::routes::negotiation;
 use std::sync::Arc;
 use ymir_core::errors::AppResult;
 use ymir_core::types::access::UserInfo;

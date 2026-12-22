@@ -24,7 +24,7 @@ use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::governance::GovernancePolicy;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::http::governance::GovernanceRouter;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 use ymir_http::extract::PathId;

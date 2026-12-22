@@ -23,7 +23,7 @@ pub mod start;
 pub mod suspension;
 pub mod termination;
 
-use common::dsp_common::persistence::{DspPersistenceTrait, StateChange};
+use common_dsp::persistence::{DspPersistenceTrait, StateChange};
 use ymir_core::errors::{Errors, Outcome};
 
 use crate::entities::message_envelope::MessageEnvelope;

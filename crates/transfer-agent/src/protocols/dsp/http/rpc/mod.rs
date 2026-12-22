@@ -28,8 +28,8 @@ use axum::extract::{Request, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use common::access::Caller;
-use common::dsp_common::paths;
+use common_access::Caller;
+use common_dsp::paths;
 use http::header::HOST;
 use http::{HeaderMap, StatusCode};
 use serde::Deserialize;
@@ -39,7 +39,7 @@ use crate::protocols::dsp::entities::context_rpc::TransferRpcBody;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::http::rpc::adapter::TransferRpcAdapter;
 use crate::protocols::dsp::setup::context::DspContext;
-use common::routes::transfer;
+use common_dsp::routes::transfer;
 
 /// What the TCK posts to `dataspacetck.dsp.connector.transfer.initiate.url`.
 #[derive(Debug, Deserialize)]

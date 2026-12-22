@@ -20,7 +20,7 @@
 
 use std::time::Duration;
 
-use common::flow::{
+use common_flow::{
     ClaimOutcome, IdempotencyKey, IdempotencyRecord, IdempotencyStoreTrait,
     PostgresIdempotencyStore,
 };

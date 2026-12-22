@@ -23,7 +23,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use catalog_agent::http::schemas::{PublicSchemaRouter, SchemaRouter};
 use catalog_agent::services::schemas::MockSchemaServiceTrait;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 use ymir_core::errors::Errors;

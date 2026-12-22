@@ -1,7 +1,7 @@
 //! Terms the connector cannot know yet are refused when saved (R7), and accepted once it fills
 //! them; with the test pieces and the test compiler.
 
-use common::validation::ViolationCode;
+use common_validation::ViolationCode;
 use policy_api::entities::codes::PolicyCodes;
 use policy_api::entities::ContextPart;
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
@@ -18,7 +18,7 @@ fn holds(credential: &str) -> OdrlConstraint {
     OdrlConstraint::atomic("eunomia:credentialType", "odrl:eq", credential)
 }
 
-fn codes(result: Result<(), common::validation::Violations>) -> Vec<ViolationCode> {
+fn codes(result: Result<(), common_validation::Violations>) -> Vec<ViolationCode> {
     match result {
         Ok(()) => Vec::new(),
         Err(found) => found.iter().map(|v| v.code).collect(),

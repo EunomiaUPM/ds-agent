@@ -21,10 +21,10 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use common::access::Caller;
-use common::dsp_common::paths;
-use common::dsp_common::DspActor;
-use common::rdf::RdfMessage;
+use common_access::Caller;
+use common_dsp::DspActor;
+use common_dsp::paths;
+use common_rdf::RdfMessage;
 use serde_json::{json, Map, Value};
 use urn::Urn;
 use ymir_core::config::address::HostSetConfigTrait;

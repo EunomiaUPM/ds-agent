@@ -17,7 +17,7 @@
 
 //! Canonical event adapters translating transfer-agent writes into typed `ymir-events` envelopes.
 
-use common::dsp_common::{MessageDirection, ProtocolMessagePayload};
+use common_dsp::{MessageDirection, ProtocolMessagePayload};
 use events::{EventActor, EventContext, EventSinkTrait, TypedEventSink};
 use urn::Urn;
 use ymir_oauth::Owner;

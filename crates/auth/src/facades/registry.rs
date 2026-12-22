@@ -20,8 +20,8 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use common::facades::auth::registry::RegistryFacadeTrait;
-use common::registered_dataset;
+use common_access::facades::auth::registry::RegistryFacadeTrait;
+use common_access::registered_dataset;
 use ymir_core::errors::Outcome;
 
 use crate::modules::DatasetRegistryModule;

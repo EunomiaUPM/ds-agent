@@ -24,11 +24,13 @@ use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
 use chrono::Utc;
-use common::dsp_common::odrl::{OdrlAgreement, OdrlPermission};
-use common::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
-use common::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
-use common::facades::auth::participants::MockParticipantsFacadeTrait;
-use common::facades::catalog::{CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait};
+use common_access::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
+use common_access::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
+use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
+use common_access::facades::catalog::{
+    CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait,
+};
+use common_dsp::odrl::{OdrlAgreement, OdrlPermission};
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle, TemplateVecString,

@@ -20,7 +20,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use connector::event_payloads::PolicyDecisionOutcome;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::transfer_event::{MockTransferEventRepo, TransferEventRepo};

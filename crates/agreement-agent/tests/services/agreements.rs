@@ -29,8 +29,8 @@ use agreement_agent::entities::agreement::{
 use agreement_agent::entities::filters::AgreementFilter;
 use agreement_agent::facades::AgreementLocalFacade;
 use agreement_agent::services::agreement::AgreementServiceTrait;
-use common::facades::agreement::{AgreementFacadeTrait, AgreementState};
-use common::test_utils::scopes::TestUsers;
+use common_access::facades::agreement::{AgreementFacadeTrait, AgreementState};
+use common_test_utils::scopes::TestUsers;
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;
 use ymir_data::BatchRequests;

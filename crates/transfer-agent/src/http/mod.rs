@@ -16,7 +16,7 @@
  */
 
 use axum::Router;
-use common::access::Access;
+use common_access::Access;
 use std::sync::Arc;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 

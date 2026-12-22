@@ -29,7 +29,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::catalog;
+use common_dsp::routes::catalog;
 use serde::Deserialize;
 use serde_json::Value;
 use urn::Urn;

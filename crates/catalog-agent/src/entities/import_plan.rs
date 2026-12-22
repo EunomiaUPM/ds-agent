@@ -22,7 +22,7 @@
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
 
-use common::rdf::RdfGraph;
+use common_rdf::RdfGraph;
 use oxrdf::{NamedOrBlankNode, NamedOrBlankNodeRef};
 use serde_json::{Map, Value};
 use urn::Urn;

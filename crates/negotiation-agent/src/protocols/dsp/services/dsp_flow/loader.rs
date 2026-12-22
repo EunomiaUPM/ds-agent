@@ -20,8 +20,8 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use common::access::Caller;
-use common::facades::catalog::CatalogOffer;
+use common_access::Caller;
+use common_access::facades::catalog::CatalogOffer;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 
@@ -127,7 +127,7 @@ impl NegotiationDspLoader {
                         .await?
                 }
                 Err(_) => {
-                    use common::dsp_common::persistence::DspPersistenceTrait;
+                    use common_dsp::persistence::DspPersistenceTrait;
                     self.persistence.hydrate_process(pid).await?
                 }
             };

@@ -22,7 +22,8 @@ use catalog_agent::entities::jsonld::{Compactor, TermTable};
 use catalog_agent::profiles::dcat3::Dcat3;
 use catalog_agent::profiles::dcat_ap::DcatAp;
 use catalog_agent::profiles::shared::dcat::DcatProfileSpec;
-use common::eunomia::{EunomiaProfile, EUNOMIA_CATALOG_CONTEXT_URL};
+use common_dsp::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
+use common_rdf::eunomia::EunomiaProfile;
 use serde_json::{json, Value};
 
 /// An expanded dataset touching every coercion: languages, IRIs, typed and plain literals,

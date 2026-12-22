@@ -22,7 +22,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
-use common::registered_dataset;
+use common_access::registered_dataset;
 use urn::Urn;
 use ymir_core::config::address::{HostSetConfigTrait, Transport};
 use ymir_core::errors::{Errors, Outcome};
@@ -49,7 +49,7 @@ impl RegistryService {
         format!(
             "{}{}/datasets",
             self.ctx.config.contracts().hosts.url(Transport::Http),
-            common::dsp_common::paths::CATALOG
+            common_dsp::paths::CATALOG
         )
     }
 

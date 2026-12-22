@@ -21,11 +21,11 @@
 use std::sync::Arc;
 
 use chrono::Utc;
-use common::facades::auth::grants::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
-use common::facades::auth::participants::ParticipantsFacadeTrait;
-use common::facades::auth::registry::RegistryFacadeTrait;
-use common::facades::auth::AuthPorts;
-use common::registered_dataset;
+use common_access::facades::auth::grants::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
+use common_access::facades::auth::participants::ParticipantsFacadeTrait;
+use common_access::facades::auth::registry::RegistryFacadeTrait;
+use common_access::facades::auth::AuthPorts;
+use common_access::registered_dataset;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::Visibility;
 use ymir_core::types::access::{RolePath, UserInfo};

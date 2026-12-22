@@ -17,7 +17,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
-use common::well_known::rpc::rpc::federated_dsp_base;
+use common_web::well_known::rpc::rpc::federated_dsp_base;
 use serde_json::{json, Value};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::{UserInfo, UserTrait};

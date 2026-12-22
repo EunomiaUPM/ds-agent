@@ -18,8 +18,8 @@
 //! Contract negotiation over DSP, from the consumer's request to FINALIZED, as the tutorial's
 //! pull flow walks it: offers and counter-offers, acceptance, agreement, verification.
 
-use common::dsp_common::odrl::ODRL_CONTEXT_URL;
-use common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
+use common_dsp::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
+use common_dsp::odrl::ODRL_CONTEXT_URL;
 use serde_json::{json, Value};
 
 use crate::support::dataspace::{Dataspace, CONSUMER_DID, PROVIDER_DID};

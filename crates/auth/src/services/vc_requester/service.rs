@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use common::routes::auth::vc_request;
+use common_dsp::routes::auth::vc_request;
 use tracing::info;
 use ymir_client::HttpBody;
 use ymir_client::{Method, ResponseExt};

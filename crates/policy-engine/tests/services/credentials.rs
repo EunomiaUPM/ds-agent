@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
-use common::facades::catalog::Capability;
+use common_access::facades::catalog::Capability;
+use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use policy_api::compiled::{CompiledGovernance, PolicyCompiler};
 use policy_api::entities::Vocabulary;
 use policy_api::entities::{

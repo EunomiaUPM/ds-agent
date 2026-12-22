@@ -21,7 +21,7 @@ use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::transfer_message::Direction;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::state::TransferDSPState;
-use common::dsp_common::persistence::{RecordedMessage, StateChange};
+use common_dsp::persistence::{RecordedMessage, StateChange};
 
 /// A message as kept in the process history: which one, which way and how it read.
 #[derive(Debug, Clone)]

@@ -20,7 +20,7 @@
 
 use std::collections::HashMap;
 
-use common::dsp_common::odrl::OdrlPolicyInfo;
+use common_dsp::odrl::OdrlPolicyInfo;
 use urn::{Urn, UrnBuilder};
 use uuid::Uuid;
 use ymir_core::errors::{Errors, Outcome};

@@ -17,11 +17,11 @@
 
 //! The data address the hooks take and return; the wire form is `common`'s `DataAddress`.
 
-use common::dsp_common::data_address::{DataAddress, EndpointProperty};
+use common_dsp::data_address::{DataAddress, EndpointProperty};
 use serde::{Deserialize, Serialize};
 
 /// Internal DTO for RPC bodies and the data-plane facades. The wire form is
-/// `common::dsp_common::data_address::DataAddress`.
+/// `common_dsp::data_address::DataAddress`.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct DataAddressDto {

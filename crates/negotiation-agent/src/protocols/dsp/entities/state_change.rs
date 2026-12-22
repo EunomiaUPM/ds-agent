@@ -19,7 +19,7 @@
 
 use std::fmt;
 
-use common::dsp_common::persistence::{RecordedMessage, StateChange};
+use common_dsp::persistence::{RecordedMessage, StateChange};
 use serde_json::Value;
 use urn::Urn;
 

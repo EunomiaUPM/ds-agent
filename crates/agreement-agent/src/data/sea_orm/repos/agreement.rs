@@ -16,7 +16,7 @@
  */
 
 use chrono::{DateTime, Utc};
-use common::facades::agreement::AgreementState;
+use common_access::facades::agreement::AgreementState;
 use sea_orm::sea_query::{LockBehavior, LockType};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter,

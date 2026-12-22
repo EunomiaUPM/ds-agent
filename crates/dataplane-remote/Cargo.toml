@@ -8,7 +8,7 @@ name = "dataplane_remote"
 path = "src/lib.rs"
 
 [dependencies]
-common = { version = "0.4.0", path = "../common", default-features = false }
+common-extensions = { workspace = true }
 dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
 async-trait = { workspace = true }
 mockall = { workspace = true }
@@ -28,6 +28,7 @@ ymir-core = { workspace = true }
 tonic-prost-build = { workspace = true }
 
 [dev-dependencies]
+common-test-utils = { workspace = true }
 axum = { workspace = true }
 ymir-oauth = { workspace = true }
 

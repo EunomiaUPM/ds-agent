@@ -19,8 +19,8 @@
 
 use std::path::PathBuf;
 
-use common::eunomia::EunomiaProfile;
-use common::rdf::{RdfGraph, RdfSyntax};
+use common_rdf::eunomia::EunomiaProfile;
+use common_rdf::{RdfGraph, RdfSyntax};
 use serde_json::Value;
 
 fn dir() -> PathBuf {

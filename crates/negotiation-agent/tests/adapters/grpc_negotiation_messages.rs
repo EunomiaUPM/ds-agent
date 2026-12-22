@@ -18,7 +18,7 @@
 //! NegotiationAgentMessagesGrpc: auth, parsing, by-process paging and nested offer and
 //! agreement.
 
-use common::test_utils::grpc::GrpcRequests;
+use common_test_utils::grpc::GrpcRequests;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_messages_service_server::NegotiationAgentMessagesService;
 use negotiation_agent::grpc::api::negotiation_agent::{
     CreateNegotiationMessageRequest, GetMessagesByProcessIdRequest,

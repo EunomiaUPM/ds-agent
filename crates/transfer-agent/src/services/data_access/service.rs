@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use common::facades::agreement::{AgreementFacadeTrait, HeldAgreement};
+use common_access::facades::agreement::{AgreementFacadeTrait, HeldAgreement};
 use dataplane::proxy::{ResolvedTransferPolicies, TransferPolicyPortTrait};
 use policy_api::entities::{
     AgreementContext, CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup,

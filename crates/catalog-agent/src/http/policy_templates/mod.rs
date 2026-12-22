@@ -32,7 +32,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use common::routes::catalog;
+use common_dsp::routes::catalog;
 use serde::Deserialize;
 use std::sync::Arc;
 use ymir_data::query::QuerySpec;

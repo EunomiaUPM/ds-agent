@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::well_known::rpc::WellKnownRPCRequest;
+use common_web::well_known::rpc::WellKnownRPCRequest;
 use ymir_core::errors::Outcome;
 
 #[allow(clippy::module_inception)]

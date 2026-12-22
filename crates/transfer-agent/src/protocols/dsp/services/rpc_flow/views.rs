@@ -19,7 +19,7 @@
 
 use std::collections::HashMap;
 
-use common::eunomia::EUNOMIA_CONTEXT_URL;
+use common_dsp::eunomia::EUNOMIA_CONTEXT_URL;
 use serde::Serialize;
 use serde_json::Value;
 

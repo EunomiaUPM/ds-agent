@@ -18,7 +18,7 @@
 //! The ten hooks a data plane implements, one `_pre` and one `_post` per DSP transfer message,
 //! and the context each one gets.
 
-use common::dsp_common::data_address::DataAddress;
+use common_dsp::data_address::DataAddress;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_oauth::Owner;

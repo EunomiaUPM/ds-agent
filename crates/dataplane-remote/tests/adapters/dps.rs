@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex};
 use axum::extract::{Path, State};
 use axum::routing::post;
 use axum::{Json, Router};
-use common::extensions::{DataPlaneConfig, DataPlaneModality, ExtensionContext, Modality};
+use common_extensions::{DataPlaneConfig, DataPlaneModality, ExtensionContext, Modality};
 use dataplane_api::entities::{TransferProfile, TransferRole};
 use dataplane_api::hooks::DataPlaneFacadeTrait;
 use dataplane_remote::configured::ConfiguredDataPlanes;

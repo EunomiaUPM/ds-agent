@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::validation::{Violation, Violations};
+use common_validation::{Violation, Violations};
 use policy_api::entities::codes::PolicyCodes;
 
 use urn::{Urn, UrnBuilder};

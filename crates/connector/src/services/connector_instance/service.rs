@@ -20,7 +20,7 @@ use std::str::FromStr;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use common::facades::catalog::CatalogFacadeTrait;
+use common_access::facades::catalog::CatalogFacadeTrait;
 use events::ResourceAction;
 use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink, TypedEventSink};
 use urn::Urn;

@@ -44,7 +44,7 @@ impl MainCatalogService {
         format!(
             "{}{}",
             self.ctx.config.contracts().hosts.url(Transport::Http),
-            common::dsp_common::paths::DSP_CURRENT
+            common_dsp::paths::DSP_CURRENT
         )
     }
 

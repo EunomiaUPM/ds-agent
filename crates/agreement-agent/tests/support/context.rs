@@ -25,7 +25,9 @@ use agreement_agent::entities::agreement::AgreementValidity;
 use agreement_agent::services::agreement::AgreementServiceTrait;
 use agreement_agent::services::agreement::service::AgreementService;
 use agreement_agent::setup::context::AppContext;
-use common::facades::agreement::notices::{AgreementNoticesTrait, MockAgreementNoticesTrait};
+use common_access::facades::agreement::notices::{
+    AgreementNoticesTrait, MockAgreementNoticesTrait,
+};
 use events::NoopEventSink;
 use policy_api::services::compiler::PolicyCompilerTrait;
 use policy_api::services::group_store::PolicyGroupStoreTrait;

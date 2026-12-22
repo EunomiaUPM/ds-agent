@@ -28,7 +28,7 @@ use axum::routing::post;
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;
 use crate::protocols::dsp::http::rpc::NegotiationRpcRouter;
 use crate::protocols::dsp::setup::context::DspContext;
-use common::routes::negotiation;
+use common_dsp::routes::negotiation;
 
 #[derive(Clone)]
 pub struct NegotiationBffRouter {

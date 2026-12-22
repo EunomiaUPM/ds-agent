@@ -209,7 +209,7 @@ impl VocabularyTerm {
 impl Vocabulary {
     /// The core vocabulary shipped in `common/assets/eunomia`.
     pub fn core() -> Self {
-        Self::read(common::eunomia::EUNOMIA_ODRL_PROFILE).expect("the core vocabulary is valid")
+        Self::read(common_dsp::eunomia::EUNOMIA_ODRL_PROFILE).expect("the core vocabulary is valid")
     }
 
     /// Admits every term.

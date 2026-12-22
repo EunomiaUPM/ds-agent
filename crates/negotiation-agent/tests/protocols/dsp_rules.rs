@@ -17,7 +17,7 @@
 
 //! The DSP message shapes and the pure negotiation rules, with no doubles.
 
-use common::facades::catalog::CatalogOffer;
+use common_access::facades::catalog::CatalogOffer;
 use negotiation_agent::protocols::dsp::entities::message_types::NegotiationMessageType;
 use negotiation_agent::protocols::dsp::entities::protocol_fields::{
     AgreementFields, NegotiationProtocolFields, OfferFields,

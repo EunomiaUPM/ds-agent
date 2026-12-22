@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use ymir_data::repo::sea_orm::AutocommitUnitOfWorkFactory;
 
-use common::flow::FlowRunner;
-use common::well_known::rpc::rpc::WellKnownRPCService;
+use common_flow::FlowRunner;
+use common_web::well_known::rpc::rpc::WellKnownRPCService;
 use policy_api::checkpoint::PolicyStage;
 use ymir_core::errors::Outcome;
 

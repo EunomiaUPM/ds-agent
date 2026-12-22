@@ -90,7 +90,7 @@ async fn create_forces_caller_tenant_for_non_admin() {
     let mut proc_repo = MockTransferProcessRepoTrait::new();
     proc_repo
         .expect_create_transfer_process()
-        .withf(|cmd| cmd.owner == Some(common::test_utils::scopes::TestUsers::owner("tenant-2")))
+        .withf(|cmd| cmd.owner == Some(common_test_utils::scopes::TestUsers::owner("tenant-2")))
         .returning(move |_| Ok(pc.clone()));
     let mut id_repo = MockTransferIdentifierRepoTrait::new();
     id_repo.expect_upsert_identifier().times(0);

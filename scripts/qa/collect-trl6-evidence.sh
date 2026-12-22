@@ -240,7 +240,7 @@ EOF
   cat <<EOF
 
 - **Artefactos adicionales adjuntos (\`L1\`/\`L2\`/\`L3\`/\`L4\`/\`OTLP\`):** \`${COPIED_ARTIFACTS}\`
-- **Correlación distribuida OTLP:** Verificada mediante \`crates/common/tests/otlp_export_tests.rs\` (\`trace_id\` W3C \`traceparent\` continuo entre \`dsp.negotiation.request\`, \`dsp.transfer.start\` y \`dataplane.proxy.forward\`, más enlace asíncrono \`events.webhook.deliver\`).
+- **Correlación distribuida OTLP:** Verificada mediante \`crates/monolith/tests/otlp_export_tests.rs\` (\`trace_id\` W3C \`traceparent\` continuo entre \`dsp.negotiation.request\`, \`dsp.transfer.start\` y \`dataplane.proxy.forward\`, más enlace asíncrono \`events.webhook.deliver\`).
 
 ## 5. Declaración de Nivel y Alcance
 - **Nivel acreditado por la evidencia:** **TRL 6** para la distribución **Monolito** integrada.

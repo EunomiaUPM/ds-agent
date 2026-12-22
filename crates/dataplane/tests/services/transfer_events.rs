@@ -21,7 +21,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::Utc;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::transfer_event::{MockTransferEventRepo, TransferEventRepo};
 use dataplane::data::sea_orm::orm::transfer_event::{self, LogLevel};

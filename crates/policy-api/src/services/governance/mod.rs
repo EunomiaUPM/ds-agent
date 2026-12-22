@@ -20,7 +20,7 @@
 
 pub mod facade;
 
-use common::facades::catalog::CatalogGovernance;
+use common_access::facades::catalog::CatalogGovernance;
 use ymir_core::errors::Outcome;
 
 pub use facade::CatalogGovernanceGate;

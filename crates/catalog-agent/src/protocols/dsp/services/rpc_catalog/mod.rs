@@ -20,7 +20,7 @@
 pub mod service;
 pub mod views;
 
-use common::rdf::RdfMessage;
+use common_rdf::RdfMessage;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 

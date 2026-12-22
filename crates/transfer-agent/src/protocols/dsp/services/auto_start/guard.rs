@@ -17,8 +17,8 @@
 
 //! The guard that queues a provider process to start when its request asked for it.
 
-use common::access::Caller;
-use common::flow::FlowGuardTrait;
+use common_access::Caller;
+use common_flow::FlowGuardTrait;
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use ymir_core::errors::Outcome;
 

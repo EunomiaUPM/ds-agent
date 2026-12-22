@@ -25,7 +25,7 @@ mod isolation;
 mod list_filters;
 mod list_paging;
 
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use transfer_agent::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
 use transfer_agent::entities::filters::TransferProcessFilter;
 use urn::Urn;
@@ -70,7 +70,7 @@ fn make_process(n: u32) -> TransferProcess {
     let now = Utc::now();
     TransferProcess::rehydrate(
         TransferProcessId::new(p_urn(n)),
-        common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        common_test_utils::scopes::TestUsers::owner("tenant-1"),
         TransferRole::Provider,
         now - Duration::seconds(i64::from(n) * 10),
         now - Duration::seconds(i64::from(n) * 5),
@@ -109,7 +109,7 @@ fn make_new_cmd(identifiers: Option<HashMap<String, String>>) -> NewTransferProc
     NewTransferProcessCommand {
         id: None,
         visibility: None,
-        owner: Some(common::test_utils::scopes::TestUsers::owner("tenant-1")),
+        owner: Some(common_test_utils::scopes::TestUsers::owner("tenant-1")),
         role: TransferRole::Consumer,
         protocol: ProtocolId::Dsp2024,
         initial_state: ProtocolState(CompactString::from("INITIATED")),

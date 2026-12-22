@@ -19,7 +19,7 @@
 //! idempotency key, with no doubles.
 
 use axum::extract::Request;
-use common::facades::auth::grants::VerifiedPeer;
+use common_access::facades::auth::grants::VerifiedPeer;
 use negotiation_agent::protocols::dsp::entities::context_dsp::{
     NegotiationDspParsed, NegotiationDspRaw, NegotiationDspRdf, NegotiationDspTyped,
 };

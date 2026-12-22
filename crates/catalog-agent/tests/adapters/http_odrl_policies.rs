@@ -24,8 +24,8 @@ use catalog_agent::entities::effective_offer::EffectiveOffer;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::http::odrl_policies::OdrlOfferEntityRouter;
 use catalog_agent::services::odrl_policies::MockOdrlPolicyServiceTrait;
-use common::dsp_common::odrl::ODRL_CONTEXT_URL;
-use common::test_utils::scopes::TestUsers;
+use common_dsp::odrl::ODRL_CONTEXT_URL;
+use common_test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 

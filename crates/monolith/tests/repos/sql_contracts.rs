@@ -22,8 +22,8 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use common::dsp_common::odrl::ODRL_CONTEXT_URL;
-use common::eunomia::{EUNOMIA_CATALOG_CONTEXT_URL, EUNOMIA_CONNECTOR_CONTEXT_URL};
+use common_dsp::eunomia::{EUNOMIA_CATALOG_CONTEXT_URL, EUNOMIA_CONNECTOR_CONTEXT_URL};
+use common_dsp::odrl::ODRL_CONTEXT_URL;
 use sea_orm::{ConnectionTrait, Statement};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;

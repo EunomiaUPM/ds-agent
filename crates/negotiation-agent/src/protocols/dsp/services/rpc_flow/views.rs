@@ -17,7 +17,7 @@
 
 //! What the outbound negotiation RPC answers, as a eunomia `RpcNegotiationResult`.
 
-use common::eunomia::EUNOMIA_CONTEXT_URL;
+use common_dsp::eunomia::EUNOMIA_CONTEXT_URL;
 use serde::Serialize;
 use serde_json::Value;
 

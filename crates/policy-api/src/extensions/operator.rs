@@ -17,8 +17,8 @@
 
 //! `policy.operator`: how a measured value compares with the one the policy states.
 
-use common::extensions::linkme::distributed_slice;
-use common::extensions::NativeDecl;
+use common_extensions::linkme::distributed_slice;
+use common_extensions::NativeDecl;
 
 use crate::entities::{Truth, Value, ValueKinds};
 

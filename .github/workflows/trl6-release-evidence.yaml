@@ -42,7 +42,7 @@ jobs:
           JAEGER_QUERY_URL: http://127.0.0.1:16686
         run: |
           mkdir -p artifacts/otlp
-          cargo test -p common --test otlp_export_tests --locked -- --ignored --nocapture | tee artifacts/otlp/otlp-test.log
+          cargo test -p monolith --test otlp_export_tests --locked -- --ignored --nocapture | tee artifacts/otlp/otlp-test.log
           curl -sf "http://127.0.0.1:16686/api/traces?service=otlp-export-smoke&limit=5" > artifacts/otlp/jaeger-traces.json
           jq -e '.data | length >= 1' artifacts/otlp/jaeger-traces.json >/dev/null
 

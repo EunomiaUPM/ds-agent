@@ -17,7 +17,7 @@
 
 //! The checkpoints of the inbound DSP flow: one per message, all acting on a stored process.
 
-use common::extensions::checkpoint;
+use common_extensions::checkpoint;
 
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::services::dsp_flow::service::TransferDspFlow;

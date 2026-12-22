@@ -21,7 +21,7 @@ use axum::extract::Query;
 use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use common::routes::auth::gaia;
+use common_dsp::routes::auth::gaia;
 use ymir_core::errors::AppResult;
 use ymir_core::types::access::UserInfo;
 use ymir_vc::entities::vc;

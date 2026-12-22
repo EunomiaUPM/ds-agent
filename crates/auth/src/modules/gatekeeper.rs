@@ -19,7 +19,7 @@ use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, Utc};
-use common::registered_dataset;
+use common_access::registered_dataset;
 use events::EventActor;
 use serde_json::{json, Value};
 use ymir_core::errors::Errors;

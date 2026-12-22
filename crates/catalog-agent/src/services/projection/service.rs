@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::rdf::{RdfGraph, RdfSyntax};
+use common_rdf::{RdfGraph, RdfSyntax};
 use serde_json::{json, Value};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};

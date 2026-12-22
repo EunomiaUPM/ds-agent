@@ -24,8 +24,8 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::access::Caller;
-use common::flow::{FlowError, FlowRunner};
+use common_access::Caller;
+use common_flow::{FlowError, FlowRunner};
 use dataplane::DataplaneSignalReceiver;
 use dataplane_api::entities::DataplaneSignal;
 use serde_json::json;

@@ -26,9 +26,9 @@ use catalog_agent::protocols::dsp::entities::rdf_extractor_rpc::EunomiaCatalog;
 use catalog_agent::protocols::dsp::facades::well_known_rpc_facade::MockWellKnownRPCFacadeTrait;
 use catalog_agent::protocols::dsp::services::rpc_catalog::service::RpcCatalogService;
 use catalog_agent::protocols::dsp::services::rpc_catalog::RpcCatalogServiceTrait;
-use common::eunomia::EUNOMIA_CONTEXT_URL;
-use common::rdf::RdfMessage;
-use common::test_utils::scopes::TestUsers;
+use common_dsp::eunomia::EUNOMIA_CONTEXT_URL;
+use common_rdf::RdfMessage;
+use common_test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 
 use crate::support::context::TestContext;

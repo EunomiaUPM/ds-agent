@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use common::extensions::{ExtensionContext, ExtensionsConfig};
-use common::validation::ViolationCode;
+use common_extensions::{ExtensionContext, ExtensionsConfig};
+use common_validation::ViolationCode;
 use policy_api::compiled::CompiledPolicy;
 use policy_api::entities::codes::PolicyCodes;
 use policy_api::entities::{

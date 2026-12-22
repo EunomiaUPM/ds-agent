@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 
 use chrono::Utc;
-use common::test_utils::grpc::{GrpcRequests, TENANT};
+use common_test_utils::grpc::{GrpcRequests, TENANT};
 use negotiation_agent::data::sea_orm::orm::negotiation_process;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_processes_service_server::NegotiationAgentProcessesService;
 use negotiation_agent::grpc::api::negotiation_agent::{

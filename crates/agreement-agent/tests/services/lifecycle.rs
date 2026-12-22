@@ -22,9 +22,9 @@ use agreement_agent::data::repo::agreement::MockAgreementRepoTrait;
 use agreement_agent::data::sea_orm::orm::agreement::AgreementTransition;
 use agreement_agent::entities::agreement::EditAgreementDto;
 use chrono::TimeDelta;
-use common::facades::agreement::AgreementState;
-use common::facades::agreement::notices::MockAgreementNoticesTrait;
-use common::test_utils::scopes::TestUsers;
+use common_access::facades::agreement::AgreementState;
+use common_access::facades::agreement::notices::MockAgreementNoticesTrait;
+use common_test_utils::scopes::TestUsers;
 use urn::Urn;
 
 use crate::support::context::TestContext;
@@ -175,7 +175,7 @@ async fn activation_persists_compiled_policy_group_and_revocation_updates_status
     use std::sync::Arc;
 
     use agreement_agent::facades::AgreementLocalFacade;
-    use common::facades::agreement::AgreementFacadeTrait;
+    use common_access::facades::agreement::AgreementFacadeTrait;
     use policy_api::compiled::{CompiledPolicy, CustomEnginePlan};
     use policy_api::entities::{ContextPart, PolicyGroupStatus};
     use policy_api::odrl::PolicyKind;

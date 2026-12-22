@@ -23,7 +23,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::keystore::config;
+use common_dsp::routes::keystore::config;
 use serde_json::Value;
 use ymir_core::errors::AppResult;
 use ymir_core::types::access::{RoleTrait, UserInfo};

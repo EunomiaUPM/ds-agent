@@ -48,11 +48,13 @@ use catalog_agent::services::resources::ResourceServiceTrait;
 use catalog_agent::services::schemas::SchemaServiceTrait;
 use catalog_agent::setup::context::{AppContext, CatalogPolicy, CatalogServices};
 use catalog_agent::setup::CatalogPorts;
-use common::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
-use common::facades::auth::participants::{MockParticipantsFacadeTrait, ParticipantsFacadeTrait};
-use common::facades::auth::registry::{MockRegistryFacadeTrait, RegistryFacadeTrait};
-use common::facades::auth::AuthPorts;
-use common::test_utils::grpc::StubTokenValidator;
+use common_access::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
+use common_access::facades::auth::participants::{
+    MockParticipantsFacadeTrait, ParticipantsFacadeTrait,
+};
+use common_access::facades::auth::registry::{MockRegistryFacadeTrait, RegistryFacadeTrait};
+use common_access::facades::auth::AuthPorts;
+use common_test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
 use policy_api::services::credentials::PeerCredentialsTrait;
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};

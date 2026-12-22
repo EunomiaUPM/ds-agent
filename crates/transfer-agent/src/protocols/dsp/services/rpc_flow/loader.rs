@@ -21,12 +21,12 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use common::access::Caller;
-use common::dsp_common::data_address::DataAddress;
-use common::dsp_common::odrl::OdrlAgreement;
-use common::dsp_common::paths;
-use common::dsp_common::DspActor;
-use common::rdf::{RdfMessage, RdfProtocolTrait};
+use common_access::Caller;
+use common_dsp::DspActor;
+use common_dsp::data_address::DataAddress;
+use common_dsp::odrl::OdrlAgreement;
+use common_dsp::paths;
+use common_rdf::{RdfMessage, RdfProtocolTrait};
 use dataplane_api::entities::TransferProfile;
 use serde_json::{json, Map, Value};
 use url::Url;

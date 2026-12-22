@@ -15,12 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! URNs and stored rows of the stub tenant. Auth doubles come from `common::test_utils::grpc`.
+//! URNs and stored rows of the stub tenant. Auth doubles come from `common_test_utils::grpc`.
 
 use agreement_agent::data::sea_orm::orm::agreement;
 use chrono::Utc;
-use common::facades::agreement::AgreementState;
-use common::test_utils::grpc::TENANT;
+use common_access::facades::agreement::AgreementState;
+use common_test_utils::grpc::TENANT;
 use negotiation_agent::data::sea_orm::orm::{
     negotiation_message, negotiation_process, negotiation_process_identifier, offer,
 };

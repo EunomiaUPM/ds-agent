@@ -20,7 +20,7 @@
 use crate::support::context::TestContext;
 use agreement_agent::data::repo::agreement::MockAgreementRepoTrait;
 use chrono::Utc;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use negotiation_agent::data::repo::negotiation_message::{
     MockNegotiationMessageRepoTrait, NegotiationMessageRepoErrors,
 };

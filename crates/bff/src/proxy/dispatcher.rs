@@ -24,7 +24,7 @@ use axum::extract::Request;
 use axum::http::header::HeaderName;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use common::routes::auth;
+use common_dsp::routes::auth;
 use futures_util::TryStreamExt;
 use tracing::error;
 use uuid::Uuid;

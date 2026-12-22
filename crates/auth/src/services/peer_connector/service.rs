@@ -18,9 +18,9 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use common::dsp_common::paths;
-use common::dsp_common::well_known_types::VersionResponse;
-use common::routes::auth::{gate, peer_connection};
+use common_dsp::paths;
+use common_dsp::routes::auth::{gate, peer_connection};
+use common_dsp::well_known_types::VersionResponse;
 use serde_json::Value;
 use tracing::info;
 use ymir_client::ClientExt;

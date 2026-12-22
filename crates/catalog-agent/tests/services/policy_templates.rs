@@ -24,7 +24,7 @@ use catalog_agent::entities::policy_composition::TemplatePreviewDto;
 use catalog_agent::entities::policy_templates::{
     ControlPoint, NewPolicyTemplateDto, PolicyTemplateDto,
 };
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::json;
 use ymir_oauth::OwnerScope;
 

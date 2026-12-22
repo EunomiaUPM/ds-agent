@@ -20,14 +20,14 @@
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
-use common::facades::agreement::AgreementFacadeTrait;
-use common::facades::agreement::notices::{
+use common_access::facades::agreement::AgreementFacadeTrait;
+use common_access::facades::agreement::notices::{
     AgreementNoticesTrait, NoAgreementNotices, RedisAgreementNotices,
 };
-use common::facades::agreement::remote::AgreementRemoteFacade;
-use common::facades::auth::AuthPorts;
-use common::facades::catalog::remote::CatalogRemoteFacade;
-use common::facades::catalog::{CatalogDistribution, CatalogFacadeTrait};
+use common_access::facades::agreement::remote::AgreementRemoteFacade;
+use common_access::facades::auth::AuthPorts;
+use common_access::facades::catalog::remote::CatalogRemoteFacade;
+use common_access::facades::catalog::{CatalogDistribution, CatalogFacadeTrait};
 use connector::{
     ConnectorInstanceDto, ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade,
 };

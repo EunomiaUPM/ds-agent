@@ -16,11 +16,11 @@
  */
 
 //! Reading the Contract Negotiation Protocol fields (DSP 8.2, 8.3) off an expanded message.
-//! Everything protocol-agnostic lives in `common::rdf`.
+//! Everything protocol-agnostic lives in `common_rdf`.
 
-use common::dsp_common::context_field::ContextField;
-use common::dsp_common::rdf::DspProfile;
-use common::rdf::{RdfCanonicalizer, RdfEngine, RdfNode, RdfProtocolTrait};
+use common_dsp::context_field::ContextField;
+use common_rdf::dsp::DspProfile;
+use common_rdf::{RdfCanonicalizer, RdfEngine, RdfNode, RdfProtocolTrait};
 use serde_json::{Map, Value};
 use ymir_core::errors::Outcome;
 

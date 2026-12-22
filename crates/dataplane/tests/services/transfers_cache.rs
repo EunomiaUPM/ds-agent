@@ -22,7 +22,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::Utc;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::dataplane_field::{
     DataplaneFieldRepoTrait, MockDataplaneFieldRepoTrait,

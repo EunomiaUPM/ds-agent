@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use common::access::Access;
+use common_access::Access;
 use sea_orm_migration::MigrationTrait;
 use ymir_cache::entity::CacheConfig;
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
@@ -40,7 +40,7 @@ use crate::proxy::HttpDataProxy;
 use crate::relay::KafkaRecoveryWorker;
 use crate::setup::context::AppContext;
 use crate::setup::ports::DataplanePorts;
-use common::routes::dataplane;
+use common_dsp::routes::dataplane;
 
 /// Dataplane as a module: control API under its prefix and the data proxy.
 #[derive(Clone)]

@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use common::extensions::{ExtensionContext, ExtensionsConfig};
+use common_extensions::{ExtensionContext, ExtensionsConfig};
 use dataplane::proxy::{DataAccessGate, ResolvedTransferPolicies, TransferPolicyPortTrait};
 use policy_api::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, ContextPart, HeldCredentials, NewCompiledPolicyGroup,

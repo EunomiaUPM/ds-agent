@@ -20,7 +20,7 @@
 use std::fmt::Display;
 use std::time::Duration;
 
-use common::extensions::{DataPlaneConfig, Modality};
+use common_extensions::{DataPlaneConfig, Modality};
 use tonic::transport::{Channel, Endpoint};
 use ymir_core::errors::{Errors, Outcome};
 

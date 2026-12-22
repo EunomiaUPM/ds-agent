@@ -22,7 +22,7 @@ use catalog_agent::grpc::api::catalog_agent::catalog_resource_service_server::Ca
 use catalog_agent::grpc::api::catalog_agent::{CreateResourceRequest, ResourceRef};
 use catalog_agent::grpc::resources::CatalogResourceGrpc;
 use catalog_agent::services::resources::MockResourceServiceTrait;
-use common::test_utils::grpc::GrpcRequests;
+use common_test_utils::grpc::GrpcRequests;
 use tonic::Code;
 
 use crate::support::builders::{dataset, id};

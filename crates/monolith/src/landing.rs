@@ -22,7 +22,7 @@ use axum::http::header;
 use axum::response::{Html, IntoResponse};
 use axum::routing::get;
 use axum::Router;
-use common::routes::{auth, bff};
+use common_dsp::routes::{auth, bff};
 use ymir_http::routers::OpenapiRouter;
 
 const LANDING_HTML: &str = include_str!("../assets/landing.html");

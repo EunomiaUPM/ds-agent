@@ -16,13 +16,13 @@
  */
 
 //! Reading the Transfer Process Protocol fields (DSP 9.2) off an expanded
-//! message. Everything protocol-agnostic lives in `common::rdf`.
+//! message. Everything protocol-agnostic lives in `common_rdf`.
 
-use common::dsp_common::context_field::ContextField;
-use common::dsp_common::data_address::{DataAddress, EndpointProperty};
-use common::dsp_common::rdf::DspProfile;
-use common::eunomia::EUNOMIA_NS;
-use common::rdf::{RdfCanonicalizer, RdfEngine, RdfNode, RdfProtocolTrait};
+use common_dsp::context_field::ContextField;
+use common_dsp::data_address::{DataAddress, EndpointProperty};
+use common_dsp::eunomia::EUNOMIA_NS;
+use common_rdf::dsp::DspProfile;
+use common_rdf::{RdfCanonicalizer, RdfEngine, RdfNode, RdfProtocolTrait};
 use serde_json::{Value, json};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 

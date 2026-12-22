@@ -8,7 +8,8 @@ name = "dataplane_api"
 path = "src/lib.rs"
 
 [dependencies]
-common = { version = "0.4.0", path = "../common", default-features = false }
+common-dsp = { workspace = true }
+common-extensions = { workspace = true }
 connector = { version = "0.4.0", path = "../connector", default-features = false }
 extensions-macros = { version = "0.4.0", path = "../extensions-macros" }
 async-trait = { workspace = true }

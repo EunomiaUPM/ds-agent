@@ -18,7 +18,7 @@
 //! Violation codes of policies, 2000 to 2099; the number never changes, the name is what the API
 //! and the GUI show.
 
-use common::validation::{ViolationCode, Violations};
+use common_validation::{ViolationCode, Violations};
 
 /// The codes and their names.
 pub struct PolicyCodes;

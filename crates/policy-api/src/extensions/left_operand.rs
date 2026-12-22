@@ -17,8 +17,8 @@
 
 //! `policy.left_operand`: the pieces that measure. Together they are the PIP.
 
-use common::extensions::linkme::distributed_slice;
-use common::extensions::NativeDecl;
+use common_extensions::linkme::distributed_slice;
+use common_extensions::NativeDecl;
 use ymir_core::errors::Outcome;
 
 use crate::entities::{ContextPart, EvalContext, Value, ValueKind};

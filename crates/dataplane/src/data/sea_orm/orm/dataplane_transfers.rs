@@ -17,7 +17,7 @@
 
 //! Dataplane processes table.
 
-use common::dsp_common::RoleConfig;
+use common_dsp::RoleConfig;
 use sea_orm::entity::prelude::*;
 use sea_orm::ActiveValue;
 use serde::{Deserialize, Serialize};

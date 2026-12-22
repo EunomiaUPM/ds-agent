@@ -16,7 +16,7 @@
  */
 
 //! The tags that register extension pieces: each one keeps the code as written and adds its
-//! declaration to the list of its point (`linkme`). See `common::extensions`.
+//! declaration to the list of its point (`linkme`). See `common_extensions`.
 
 mod decl;
 mod expand;

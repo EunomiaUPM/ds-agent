@@ -17,7 +17,7 @@
 
 //! The checkpoints of the inbound DSP flow: one per message a peer sends us.
 
-use common::extensions::checkpoint;
+use common_extensions::checkpoint;
 
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;
 use crate::protocols::dsp::services::dsp_flow::service::NegotiationDspFlow;

@@ -17,7 +17,7 @@
 
 //! The `transfer.dataplane` entries the configuration declares.
 
-use common::extensions::{DataPlaneConfig, DataPlaneModality, DeclTrait};
+use common_extensions::{DataPlaneConfig, DataPlaneModality, DeclTrait};
 use dataplane_api::extensions::DataPlaneSpec;
 use ymir_core::errors::Outcome;
 

@@ -27,7 +27,7 @@ use axum::extract::{FromRef, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::transfer;
+use common_dsp::routes::transfer;
 use ymir_core::errors::AppResult;
 use ymir_core::types::access::UserInfo;
 use ymir_data::paginated_spec::{Paginated, Sort};

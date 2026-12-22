@@ -18,7 +18,7 @@
 //! The checkpoints of the outbound RPC flow: one per message; all but a request act on a stored
 //! process.
 
-use common::extensions::checkpoint;
+use common_extensions::checkpoint;
 
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;

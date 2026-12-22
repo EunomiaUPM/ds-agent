@@ -17,7 +17,7 @@
 
 //! A projection ready to serve: the document, its media type and what the preview left out.
 
-use common::rdf::RdfSyntax;
+use common_rdf::RdfSyntax;
 use serde_json::Value;
 
 use crate::entities::resource_set::Truncation;

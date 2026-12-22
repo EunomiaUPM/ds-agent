@@ -1,66 +1,46 @@
 # common
 
-What the ds-agent crates share beyond ymir: the conflict error,
-the DSP and JSON-LD building blocks, the facades between agents, linked data, validation and
-the well-known surface.
+What the ds-agent crates share beyond ymir, split into nine crates so each agent builds only what
+it uses: RDF and SHACL, `jsonschema`, `sea-orm`, `redis` and `tonic` stay with the crates that
+need them. There is no umbrella crate: each agent depends on the ones it uses.
 
-It has no binary and no migrations: the `registered_datasets` entity is here because several
-agents read it, but the table is auth's. Boot, module composition, errors, paging, ownership, telemetry,
-caches and the gRPC helpers live in ymir, shared with heimdall; this crate does not repeat them.
-
-Each module documents its own API in its `mod.rs`, with examples from the most common case to
-the most advanced. This README only maps them:
+Each crate documents its own API in its `lib.rs`. This README only maps them:
 
 ```
-cargo doc -p common --no-deps --open
+cargo doc -p common-flow --no-deps --open
 ```
 
-## Modules
+## Crates
 
-| Area | Module | What it gives |
+From the bottom up; each depends only on those above it.
+
+| Crate | What it gives | Heavy dependencies |
 |---|---|---|
-| Shared | `errors` | `ConflictError` (409) and `Errors::conflict`, with `ConflictErrors` in scope |
-| | `registered_dataset` | The `registered_datasets` entity, a table of auth that other agents also read |
-| | `info_banner` | The DS-Agent ASCII banner logged at start |
-| Agents and DSP | `facades` | `auth`: what the auth agent gives (participants, peer tokens, dataset registry) and `AuthPorts`; the catalog and agreement contracts; with their HTTP adapters |
-| | `well_known` | `/.well-known/dspace-version`, the RPC that reads it from a peer, and `WellKnownModule` |
-| | `routes` | Paths of every agent's API |
-| | `dsp_common` | DSP 2025-1 pieces shared by the agents: context, data address, ODRL, actors, namespace normalizer, rules, and `ProtocolMessagePayload` (the event of a DSP message, emitted by negotiation and transfer; `ymir-events` without Kafka) |
-| | `tck` | The connector's own side of each DSP TCK scenario |
-| Linked data | `rdf` | JSON-LD expansion, RDFC-1.0 canonicalization and typed extraction (`FromRdf`) |
-| | `eunomia` | JSON-LD context of the agents' own RPC messages |
-| | `validation` | Rules, stages and the failures they report, independent of any protocol |
-| | `flow` | One skeleton for every controller: extract, check, load, apply, commit, respond |
-| HTTP and tests | `middleware` | Debug middlewares that log the raw request body |
-| | `test_utils` | Fixtures for other crates' tests: `TestScopes`, gRPC auth stubs |
+| `common-validation` | Rules, stages and violations, independent of any protocol; the keyed `registry` they are kept in | `jsonschema` |
+| `common-dsp` | DSP 2025-1 pieces shared by the agents (context, data address, ODRL, actors, namespace normalizer, rules, `ProtocolMessagePayload`), the agents' HTTP `routes` and the eunomia context URLs | `ymir-events` (no Kafka) |
+| `common-rdf` | JSON-LD expansion, RDFC-1.0 canonicalization, SHACL and typed extraction (`FromRdf`), with the DSP and eunomia profiles | sophia, oxrdf, shacl, rudof |
+| `common-access` | The doors of a request and the facades between agents (auth, catalog, agreement), the `registered_datasets` entity (a table of auth) and the TCK peer | `sea-orm`, `redis` |
+| `common-extensions` | The extension registry: catalogue, native and gRPC extensions, freezer, HTTP views | `linkme`, `sea-orm` |
+| `common-flow` | One skeleton for every controller: extract, check, load, apply, commit, respond; and the conflict error (409) | `sea-orm` |
+| `common-tck` | The connector's own side of each DSP TCK scenario | |
+| `common-web` | `/.well-known/dspace-version` and its RPC, the public references and the start-up banner | |
+| `common-test-utils` | Fixtures for other crates' tests: `TestScopes`, gRPC auth stubs. Only as a dev-dependency | `tonic` |
 
-From ymir: `ymir::boot` and `ymir::module_loader` (start-up and composition),
-`ymir::errors`, `ymir::paginated_spec` and `ymir::query`,
-`ymir::oauth` (users, validators, `Owner`, `OwnerScope`, `GrpcAuth`), `ymir::grpc`,
-`ymir::cache`, `ymir::telemetry`, `ymir::http_tracing`, `ymir::secret`, `ymir::registry`,
-`ymir::json_schema`, `ymir::utils` and the `urn_id!`, `str_id!` and `impl_owned!` macros.
+`common-access` has one feature, `catalog-remote`: the HTTP adapter of the catalog facade, which
+reads JSON-LD through the eunomia RDF profile and so pulls `common-rdf`. Only negotiation and
+transfer turn it on.
 
-## How an agent uses it
-
-An agent binary's `main` is one line: `AgentCli::<XxxBoot>::run(SERVICE_NAME, SERVICE_BIG_NAME)`.
-`XxxBoot` implements ymir's `BootstrapServiceTrait` with its config type, its migrations, the
-DS-Agent banner and `compose`, which returns a `ServiceComposer` with its modules and a
-`WellKnownModule`. ymir's `Bootstrapper` serves the HTTP and gRPC planes, runs every worker, and
-stops everything on SIGINT or SIGTERM.
+The `#[rule]`, `#[rules]` and `#[checkpoint]` macros (`extensions-macros`, re-exported by
+`common-extensions`) expand to paths in `common-flow`, `common-extensions` and
+`common-validation`: a crate that uses them depends on the three.
 
 ## Tests
 
 ```
-cargo test -p common
+cargo test -p common-validation -p common-dsp -p common-rdf -p common-access -p common-extensions \
+  -p common-flow -p common-tck -p common-web
 ```
 
-Each module with tests has a `tests.rs` declared last in its `mod.rs`; `rdf` keeps them in
-`rdf/tests/`. They need no infrastructure.
-
-`tests/otlp_export_tests.rs` is the only separate target, because it touches global telemetry
-state. It is `#[ignore]` and needs the dev observability stack:
-
-```
-docker compose -f deployment/dev/docker-compose.observability.yaml up -d
-cargo test -p common --test otlp_export_tests -- --ignored
-```
+Each module with tests has a `tests.rs` declared last; `rdf` and `flow` keep them in `tests/`.
+They need no infrastructure. The end-to-end OTLP test is in the monolith
+(`crates/monolith/tests/otlp_export_tests.rs`).

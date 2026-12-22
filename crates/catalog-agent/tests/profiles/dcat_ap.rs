@@ -23,7 +23,7 @@ use catalog_agent::entities::vocab::Vocab;
 use catalog_agent::profiles::dcat_ap::DcatAp;
 use catalog_agent::profiles::shared::dcat::DcatAdapter;
 use catalog_agent::profiles::{ProfileAdapterTrait, Severity};
-use common::eunomia::EunomiaProfile;
+use common_rdf::eunomia::EunomiaProfile;
 use serde_json::json;
 
 use crate::support::builders::{agent, distribution, id, provider_set, resource};

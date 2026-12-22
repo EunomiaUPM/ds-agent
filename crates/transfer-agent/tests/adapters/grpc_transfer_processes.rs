@@ -19,7 +19,7 @@
 //! response shaping.
 
 use crate::support::context::TestContext;
-use common::test_utils::grpc::{GrpcRequests, TENANT};
+use common_test_utils::grpc::{GrpcRequests, TENANT};
 use transfer_agent::grpc::api::transfer_processes::{
     BatchTransferProcessesRequest, CreateTransferProcessRequest, EditTransferProcessRequest,
     ListTransferProcessesRequest, ResourceIdRequest,

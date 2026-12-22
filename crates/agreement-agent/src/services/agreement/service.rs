@@ -21,9 +21,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use common::dsp_common::context_field::CONTEXT;
-use common::facades::agreement::{AgreementChange, AgreementState, StoredAgreement};
-use common::rdf::RdfCanonicalizer;
+use common_access::facades::agreement::{AgreementChange, AgreementState, StoredAgreement};
+use common_dsp::context_field::CONTEXT;
+use common_rdf::RdfCanonicalizer;
 use events::EventActor;
 use policy_api::compiled::CompiledPolicy;
 use policy_api::entities::{

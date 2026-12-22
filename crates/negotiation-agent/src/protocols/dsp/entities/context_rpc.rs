@@ -19,9 +19,9 @@
 //! (RDF) and read (typed), then everything resolved to send it (domain), and what it produced.
 
 use axum::extract::Request;
-use common::dsp_common::DspActor;
-use common::flow::{OwnedProcess, OwnedProcessTrait};
-use common::rdf::{RdfMessage, RdfProtocolTrait};
+use common_dsp::DspActor;
+use common_flow::{OwnedProcess, OwnedProcessTrait};
+use common_rdf::{RdfMessage, RdfProtocolTrait};
 use policy_api::checkpoint::{Governed, PolicySubjectTrait};
 use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use serde::Serialize;

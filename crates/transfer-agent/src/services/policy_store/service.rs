@@ -22,7 +22,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use chrono::Utc;
-use common::facades::agreement::AgreementFacadeTrait;
+use common_access::facades::agreement::AgreementFacadeTrait;
 use policy_api::compiled::{CacheKey, CompiledCache, CompiledPolicy};
 use policy_api::entities::{CompiledPolicyGroup, NewCompiledPolicyGroup, PolicyTarget};
 use policy_api::odrl::OdrlReader;

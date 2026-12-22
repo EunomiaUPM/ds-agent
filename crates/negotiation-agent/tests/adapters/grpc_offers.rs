@@ -17,7 +17,7 @@
 
 //! NegotiationAgentOfferGrpc: auth, URN parsing, content mapping and paging.
 
-use common::test_utils::grpc::GrpcRequests;
+use common_test_utils::grpc::GrpcRequests;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_offers_service_server::NegotiationAgentOffersService;
 use negotiation_agent::grpc::api::negotiation_agent::{
     CreateOfferRequest, GetBatchOffersRequest, GetOfferByIdRequest,

@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::rdf::{RdfMessage, RdfProtocolTrait};
+use common_rdf::{RdfMessage, RdfProtocolTrait};
 use sea_orm::prelude::Json;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

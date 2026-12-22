@@ -26,7 +26,7 @@ use catalog_agent::entities::policy_instantiation::NewPolicyInstantiationDto;
 use catalog_agent::entities::policy_templates::ControlPoint;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::services::odrl_policies::views::OdrlPolicyView;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::json;
 
 use crate::support::builders::{dataset, offer, piece, urn};

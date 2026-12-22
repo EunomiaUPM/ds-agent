@@ -21,7 +21,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::facades::agreement::{AgreementChange, AgreementNoticesTrait};
+use common_access::facades::agreement::{AgreementChange, AgreementNoticesTrait};
 use dataplane::proxy::DataAccessGate;
 use dataplane_api::entities::DataplaneSignal;
 use futures_util::StreamExt;
@@ -38,7 +38,7 @@ use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::services::dataplane_signals::DataplaneSignalWorker;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
 use crate::setup::context::AppContext;
-use common::flow::FlowRunner;
+use common_flow::FlowRunner;
 use dataplane_api::entities::TransferRole;
 
 pub struct AgreementEndsWorker {

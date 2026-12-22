@@ -18,7 +18,7 @@
 //! The policy stage of the DSP transfer request: the agreement's policy decides, with our engine
 //! and the agreement served by a mocked negotiation facade.
 
-use common::dsp_common::odrl::{
+use common_dsp::odrl::{
     OdrlAtomicConstraint, OdrlConstraint, OdrlPermission, OdrlRightOperand, Operator,
 };
 use dataplane_api::entities::TransferProfile;

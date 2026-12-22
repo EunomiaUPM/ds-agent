@@ -9,7 +9,9 @@ path = "src/lib.rs"
 
 
 [dependencies]
-common = { version = "0.4.0", path = "../common", default-features = true }
+common-access = { workspace = true }
+common-dsp = { workspace = true }
+common-extensions = { workspace = true }
 connector = { version = "0.4.0", path = "../connector", default-features = true }
 ymir-keystore = { workspace = true }
 dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
@@ -52,6 +54,7 @@ strum = { workspace = true }
 mockall = { workspace = true }
 
 [dev-dependencies]
+common-test-utils = { workspace = true }
 events = { workspace = true, features = ["mock"] }
 policy-engine = { version = "0.4.0", path = "../policy-engine" }
 policy-api = { version = "0.4.0", path = "../policy-api", features = ["builder"] }

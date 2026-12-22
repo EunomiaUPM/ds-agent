@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use common::facades::auth::participants::ParticipantsFacadeTrait;
+use common_access::facades::auth::participants::ParticipantsFacadeTrait;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 use ymir_data::query::QuerySpec;

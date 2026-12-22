@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::extensions::{DataPlaneConfig, DeclMeta, DeclTrait, ExtensionContext, Modality};
+use common_extensions::{DataPlaneConfig, DeclMeta, DeclTrait, ExtensionContext, Modality};
 use dataplane_api::entities::TransferProfile;
 use dataplane_api::extensions::DataPlaneSpec;
 use dataplane_api::hooks::DataPlaneFacadeTrait;

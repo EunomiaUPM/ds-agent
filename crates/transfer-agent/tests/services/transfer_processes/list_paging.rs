@@ -126,7 +126,7 @@ async fn get_all_cursor_uses_updated_at_for_sort_updated_at_desc() {
     let updated = now - Duration::hours(1);
     let process = TransferProcess::rehydrate(
         TransferProcessId::new(p_urn(1)),
-        common::test_utils::scopes::TestUsers::owner("t"),
+        common_test_utils::scopes::TestUsers::owner("t"),
         TransferRole::Provider,
         created,
         updated,
@@ -175,7 +175,7 @@ async fn get_all_cursor_uses_created_at_for_sort_created_at_asc() {
     let updated = now - Duration::hours(1);
     let process = TransferProcess::rehydrate(
         TransferProcessId::new(p_urn(1)),
-        common::test_utils::scopes::TestUsers::owner("tenant-2"),
+        common_test_utils::scopes::TestUsers::owner("tenant-2"),
         TransferRole::Provider,
         created,
         updated,
@@ -292,7 +292,7 @@ async fn get_all_cursor_includes_process_id_for_tie_breaking() {
     let ts = Utc::now();
     let p1 = TransferProcess::rehydrate(
         TransferProcessId::new(p_urn(1)),
-        common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        common_test_utils::scopes::TestUsers::owner("tenant-1"),
         TransferRole::Provider,
         ts,
         ts,
@@ -306,7 +306,7 @@ async fn get_all_cursor_includes_process_id_for_tie_breaking() {
     );
     let p2 = TransferProcess::rehydrate(
         TransferProcessId::new(p_urn(2)),
-        common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        common_test_utils::scopes::TestUsers::owner("tenant-1"),
         TransferRole::Provider,
         ts,
         ts,

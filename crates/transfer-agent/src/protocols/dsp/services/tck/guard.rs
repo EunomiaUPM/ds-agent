@@ -17,10 +17,10 @@
 
 //! The guard that tells the TCK queue what just committed, so a scenario can carry on.
 
-use common::access::Caller;
+use common_access::Caller;
 
-use common::flow::FlowGuardTrait;
-use common::tck::TckQueue;
+use common_flow::FlowGuardTrait;
+use common_tck::TckQueue;
 use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::context_dsp::TransferDspOutcome;

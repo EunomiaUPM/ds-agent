@@ -17,9 +17,9 @@
 
 //! Rules of the inbound DSP flow, by checkpoint: shape over the input, then the loaded facts.
 
-use common::dsp_common::DspRules;
-use common::extensions::rules;
-use common::validation::{Rule, Validator, Violations};
+use common_dsp::DspRules;
+use common_extensions::rules;
+use common_validation::{Rule, Validator, Violations};
 use std::str::FromStr;
 
 use crate::protocols::dsp::entities::context_common::TransferContextProcessSlot;

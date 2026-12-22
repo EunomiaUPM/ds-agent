@@ -17,9 +17,9 @@
 
 //! Rules of the inbound DSP flow: shape over the input, then the loaded facts.
 
-use common::dsp_common::DspRules;
-use common::extensions::rules;
-use common::validation::{Validator, Violations};
+use common_dsp::DspRules;
+use common_extensions::rules;
+use common_validation::{Validator, Violations};
 
 use crate::protocols::dsp::entities::context_dsp::{NegotiationDspDomain, NegotiationDspTyped};
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;

@@ -18,7 +18,7 @@
 //! The `TransferProcess` ACK a peer returns when a state change succeeded
 //! (DSP 9.3.1). All five members are REQUIRED, so none of them is an `Option`.
 
-use common::dsp_common::context_field::ContextField;
+use common_dsp::context_field::ContextField;
 use serde::{Deserialize, Serialize};
 
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;

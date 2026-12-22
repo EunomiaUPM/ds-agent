@@ -21,7 +21,7 @@ use std::collections::HashSet;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use common::validation::{Violation, Violations};
+use common_validation::{Violation, Violations};
 use policy_api::odrl::OdrlReader;
 use serde_json::Value;
 use urn::Urn;

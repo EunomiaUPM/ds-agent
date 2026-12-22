@@ -22,8 +22,8 @@ use catalog_agent::entities::commands::{NewResourceCommand, ReplaceResourceComma
 use catalog_agent::entities::graph::ResourceGraph;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
-use common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
-use common::test_utils::scopes::TestUsers;
+use common_dsp::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
+use common_test_utils::scopes::TestUsers;
 use serde_json::json;
 use ymir_core::errors::Errors;
 use ymir_core::types::access::Visibility;

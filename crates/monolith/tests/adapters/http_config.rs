@@ -24,7 +24,7 @@ use axum::http::header::AUTHORIZATION;
 use axum::http::{Request, StatusCode};
 use axum::middleware::from_fn_with_state;
 use axum::Router;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use http_body_util::BodyExt;
 use monolith::ConfigRouter;
 use serde_json::{json, Value};

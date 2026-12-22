@@ -23,7 +23,7 @@ mod validation;
 
 use std::sync::Arc;
 
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use connector::data::entities::connector_templates;
 use connector::data::factory_trait::MockConnectorRepoTrait;
 use connector::data::repo_traits::connector_repo_errors::ConnectorTemplateRepoErrors;

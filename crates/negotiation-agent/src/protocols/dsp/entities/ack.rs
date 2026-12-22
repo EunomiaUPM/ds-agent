@@ -17,7 +17,7 @@
 
 //! The `ContractNegotiation` ACK a peer gets when a message was applied (DSP 8.3.1).
 
-use common::dsp_common::context_field::ContextField;
+use common_dsp::context_field::ContextField;
 use serde::{Deserialize, Serialize};
 
 use crate::protocols::dsp::entities::state::NegotiationState;

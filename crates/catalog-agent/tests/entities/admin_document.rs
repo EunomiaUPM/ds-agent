@@ -21,7 +21,7 @@ use catalog_agent::entities::admin_document::AdminDocument;
 use catalog_agent::entities::graph::Term;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
-use common::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
+use common_dsp::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
 use serde_json::json;
 
 use crate::support::builders::{distribution, id, resource, titled};

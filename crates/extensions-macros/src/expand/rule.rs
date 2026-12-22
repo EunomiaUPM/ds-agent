@@ -102,20 +102,20 @@ impl RuleTag {
         let statics = self.checkpoints.iter().map(|checkpoint| {
             let ident = Names::static_ident(&["rule", owner, name, &checkpoint.value()]);
             quote! {
-                #[::common::extensions::linkme::distributed_slice(::common::flow::RULES)]
-                #[linkme(crate = ::common::extensions::linkme)]
+                #[::common_extensions::linkme::distributed_slice(::common_flow::RULES)]
+                #[linkme(crate = ::common_extensions::linkme)]
                 #[allow(non_upper_case_globals)]
-                static #ident: ::common::flow::RuleDecl = ::common::flow::RuleDecl {
+                static #ident: ::common_flow::RuleDecl = ::common_flow::RuleDecl {
                     checkpoint: #checkpoint,
                     name: #name,
-                    stage: ::common::validation::Stage::#stage,
-                    on: ::common::flow::RuleOn::#on,
+                    stage: ::common_validation::Stage::#stage,
+                    on: ::common_flow::RuleOn::#on,
                     crate_name: ::core::env!("CARGO_PKG_NAME"),
                     crate_version: ::core::env!("CARGO_PKG_VERSION"),
                     replaces: #replaces,
                     description: #description,
                     subject: #subject,
-                    build: || ::std::sync::Arc::new(#call) as ::common::flow::BuiltRule,
+                    build: || ::std::sync::Arc::new(#call) as ::common_flow::BuiltRule,
                 };
             }
         });

@@ -17,7 +17,7 @@
 
 //! What the catalog RPC answers, as a eunomia `RpcCatalogResult`.
 
-use common::eunomia::EUNOMIA_CONTEXT_URL;
+use common_dsp::eunomia::EUNOMIA_CONTEXT_URL;
 use serde::Serialize;
 use serde_json::Value;
 

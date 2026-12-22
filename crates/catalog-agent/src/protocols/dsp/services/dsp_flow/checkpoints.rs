@@ -17,7 +17,7 @@
 
 //! The checkpoints of the inbound catalog protocol.
 
-use common::extensions::checkpoint;
+use common_extensions::checkpoint;
 
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
 use crate::protocols::dsp::services::dsp_flow::service::CatalogDspFlow;

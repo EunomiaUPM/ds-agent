@@ -20,8 +20,8 @@
 use std::sync::Arc;
 
 use axum::Router;
-use common::access::Access;
-use common::routes::connector;
+use common_access::Access;
+use common_dsp::routes::connector;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress};

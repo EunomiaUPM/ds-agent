@@ -17,9 +17,9 @@
 
 //! Reading the DSP catalog messages (DSP 6.2) off their expansion.
 
-use common::dsp_common::context_field::ContextField;
-use common::dsp_common::rdf::DspProfile;
-use common::rdf::{RdfCanonicalizer, RdfEngine, RdfNode, RdfProtocolTrait};
+use common_dsp::context_field::ContextField;
+use common_rdf::dsp::DspProfile;
+use common_rdf::{RdfCanonicalizer, RdfEngine, RdfNode, RdfProtocolTrait};
 use serde_json::Value;
 use ymir_core::errors::Outcome;
 

@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use common::routes;
+use common_dsp::routes;
 use tonic::service::RoutesBuilder;
 use ymir_core::config::address::AddressConfigTrait;
 use ymir_module_loader::AgentModuleTrait;

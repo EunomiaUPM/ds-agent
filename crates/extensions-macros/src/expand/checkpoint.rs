@@ -85,38 +85,38 @@ impl Checkpoint {
         let owned_rule = owned.then(|| {
             let rule = Names::static_ident(&["rule", "owned", &name.value()]);
             quote! {
-                #[::common::extensions::linkme::distributed_slice(::common::flow::RULES)]
-                #[linkme(crate = ::common::extensions::linkme)]
+                #[::common_extensions::linkme::distributed_slice(::common_flow::RULES)]
+                #[linkme(crate = ::common_extensions::linkme)]
                 #[allow(non_upper_case_globals)]
-                static #rule: ::common::flow::RuleDecl = ::common::flow::RuleDecl {
+                static #rule: ::common_flow::RuleDecl = ::common_flow::RuleDecl {
                     checkpoint: #name,
                     name: "owned",
-                    stage: ::common::validation::Stage::Integrity,
-                    on: ::common::flow::RuleOn::Facts,
+                    stage: ::common_validation::Stage::Integrity,
+                    on: ::common_flow::RuleOn::Facts,
                     crate_name: ::core::env!("CARGO_PKG_NAME"),
                     crate_version: ::core::env!("CARGO_PKG_VERSION"),
                     replaces: false,
                     description: "The process belongs to whoever acts on it.",
                     subject: "Validator<Facts>",
                     build: || ::std::sync::Arc::new(
-                        ::common::flow::Ownership::validator::<<#flow as ::common::flow::FlowTrait>::Facts>()
-                    ) as ::common::flow::BuiltRule,
+                        ::common_flow::Ownership::validator::<<#flow as ::common_flow::FlowTrait>::Facts>()
+                    ) as ::common_flow::BuiltRule,
                 };
             }
         });
         quote! {
-            #[::common::extensions::linkme::distributed_slice(::common::flow::CHECKPOINTS)]
-            #[linkme(crate = ::common::extensions::linkme)]
+            #[::common_extensions::linkme::distributed_slice(::common_flow::CHECKPOINTS)]
+            #[linkme(crate = ::common_extensions::linkme)]
             #[allow(non_upper_case_globals)]
-            static #ident: ::common::flow::CheckpointDecl = ::common::flow::CheckpointDecl {
+            static #ident: ::common_flow::CheckpointDecl = ::common_flow::CheckpointDecl {
                 name: #name,
                 crate_name: ::core::env!("CARGO_PKG_NAME"),
                 crate_version: ::core::env!("CARGO_PKG_VERSION"),
                 description: #description,
                 flow: ::core::any::TypeId::of::<#flow>,
                 flow_name: ::core::any::type_name::<#flow>,
-                input: ::common::flow::CheckpointDecl::input_of::<#flow>,
-                facts: ::common::flow::CheckpointDecl::facts_of::<#flow>,
+                input: ::common_flow::CheckpointDecl::input_of::<#flow>,
+                facts: ::common_flow::CheckpointDecl::facts_of::<#flow>,
                 key: || ::std::boxed::Box::new(#key) as ::std::boxed::Box<dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync>,
                 policy: #policy,
             };

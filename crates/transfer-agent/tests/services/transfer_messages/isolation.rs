@@ -111,7 +111,7 @@ async fn create_forces_caller_tenant_for_non_admin() {
     let mc = msg.clone();
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_create_transfer_message()
-        .withf(|cmd| cmd.owner == Some(common::test_utils::scopes::TestUsers::owner("tenant-2")))
+        .withf(|cmd| cmd.owner == Some(common_test_utils::scopes::TestUsers::owner("tenant-2")))
         .returning(move |_| Ok(mc.clone()));
 
     let svc = make_svc(repo);

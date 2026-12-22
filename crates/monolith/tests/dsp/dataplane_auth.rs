@@ -29,7 +29,7 @@ use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Form, Json, Router};
 use base64::Engine;
-use common::eunomia::{
+use common_dsp::eunomia::{
     EUNOMIA_CATALOG_CONTEXT_URL, EUNOMIA_CONNECTOR_CONTEXT_URL, EUNOMIA_CONTEXT_URL,
 };
 use sea_orm::{ConnectionTrait, Statement};

@@ -20,8 +20,9 @@
 
 use std::str::FromStr;
 
-use common::eunomia::{EunomiaProfile, EUNOMIA_CATALOG_CONTEXT_URL};
-use common::rdf::RdfCanonicalizer;
+use common_dsp::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
+use common_rdf::eunomia::EunomiaProfile;
+use common_rdf::RdfCanonicalizer;
 use serde_json::{json, Map, Value};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};

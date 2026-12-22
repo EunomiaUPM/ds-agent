@@ -30,7 +30,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use axum::Router;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use connector::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, InteractionConfig,
     KafkaOffsetReset, KafkaSpec, MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle,

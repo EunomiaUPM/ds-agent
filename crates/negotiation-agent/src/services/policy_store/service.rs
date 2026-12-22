@@ -21,7 +21,7 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use common::facades::catalog::{CatalogFacadeTrait, CatalogOffer};
+use common_access::facades::catalog::{CatalogFacadeTrait, CatalogOffer};
 use policy_api::compiled::{CacheKey, CompiledCache, CompiledPolicy, PolicyCompiler};
 use policy_api::entities::PolicyTarget;
 use policy_api::odrl::OdrlReader;

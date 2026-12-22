@@ -20,10 +20,10 @@
 
 use std::sync::Arc;
 
-use common::access::Caller;
-use common::facades::auth::grants::GrantsFacadeExt;
-use common::flow::{FlowCx, FlowTrait};
-use common::rdf::RdfMessage;
+use common_access::Caller;
+use common_access::facades::auth::grants::GrantsFacadeExt;
+use common_flow::{FlowCx, FlowTrait};
+use common_rdf::RdfMessage;
 use serde_json::{Value, json};
 use ymir_client::ClientTrait;
 use ymir_client::HttpBody;

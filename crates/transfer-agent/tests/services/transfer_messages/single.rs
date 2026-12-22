@@ -159,7 +159,7 @@ async fn delete_happy_path() {
     let mut repo = MockTransferMessageRepoTrait::new();
     repo.expect_delete_transfer_message()
         .times(1)
-        .returning(|_, _| Ok(common::test_utils::scopes::TestUsers::owner("tenant-1")));
+        .returning(|_, _| Ok(common_test_utils::scopes::TestUsers::owner("tenant-1")));
 
     let svc = make_svc(repo);
     assert!(

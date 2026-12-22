@@ -23,7 +23,7 @@ use catalog_agent::entities::vocab::Vocab;
 use catalog_agent::profiles::dsp::rules::DspRules;
 use catalog_agent::profiles::dsp::DspProfileAdapter;
 use catalog_agent::profiles::{ProfileAdapterTrait, Severity};
-use common::dsp_common::rdf::DspProfile;
+use common_rdf::dsp::DspProfile;
 use serde_json::{json, Value};
 
 use crate::support::builders::{

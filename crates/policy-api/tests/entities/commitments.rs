@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use common::validation::ViolationCode;
+use common_validation::ViolationCode;
 use policy_api::compiled::{CommitmentKind, PolicyCompiler};
 use policy_api::entities::codes::PolicyCodes;
 use policy_api::entities::Vocabulary;

@@ -25,8 +25,8 @@ use std::sync::Arc;
 
 use crate::config::GovernanceDefault;
 use chrono::Utc;
-use common::facades::catalog::{Capability, CatalogGovernance};
-use common::validation::{Violation, Violations};
+use common_access::facades::catalog::{Capability, CatalogGovernance};
+use common_validation::{Violation, Violations};
 use policy_api::compiled::{CacheKey, CompiledGovernance};
 use policy_api::entities::codes::PolicyCodes;
 use policy_api::entities::{EvalContext, EvalContextBuilder, PeerContext};

@@ -15,7 +15,11 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
- "common",
+ "common-access",
+ "common-dsp",
+ "common-rdf",
+ "common-test-utils",
+ "common-web",
  "mockall",
  "policy-api",
  "policy-store",
@@ -295,7 +299,10 @@ dependencies = [
  "axum",
  "base64",
  "chrono",
- "common",
+ "common-access",
+ "common-dsp",
+ "common-test-utils",
+ "common-web",
  "json_value_merge",
  "mockall",
  "sea-orm",
@@ -463,7 +470,9 @@ dependencies = [
  "async-trait",
  "axum",
  "bytes",
- "common",
+ "common-access",
+ "common-dsp",
+ "common-web",
  "futures-util",
  "http-body-util",
  "mime_guess",
@@ -679,7 +688,14 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
- "common",
+ "common-access",
+ "common-dsp",
+ "common-extensions",
+ "common-flow",
+ "common-rdf",
+ "common-test-utils",
+ "common-validation",
+ "common-web",
  "connector",
  "convert_case",
  "hex",
@@ -867,46 +883,108 @@ dependencies = [
 ]
 
 [[package]]
-name = "common"
+name = "common-access"
 version = "0.4.0"
 dependencies = [
- "arc-swap",
  "async-trait",
  "axum",
- "axum-server",
- "base64",
- "bytes",
  "chrono",
- "clap",
- "contextual",
- "extensions-macros",
+ "common-dsp",
+ "common-rdf",
  "futures-util",
- "http",
- "json-syntax",
- "json_to_table",
- "jsonschema",
- "linkme",
- "locspan",
  "mockall",
- "once_cell",
- "opentelemetry",
- "opentelemetry-otlp",
- "opentelemetry_sdk",
+ "redis",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tracing",
+ "urn",
+ "ymir-client",
+ "ymir-core",
+ "ymir-data",
+ "ymir-dataspace",
+ "ymir-gnap",
+ "ymir-http",
+ "ymir-oauth",
+ "ymir-vault",
+ "ymir-vc",
+]
+
+[[package]]
+name = "common-dsp"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "common-validation",
+ "http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "urn",
+ "ymir-core",
+ "ymir-events",
+ "ymir-oauth",
+]
+
+[[package]]
+name = "common-extensions"
+version = "0.4.0"
+dependencies = [
+ "axum",
+ "common-access",
+ "extensions-macros",
+ "linkme",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tracing",
+ "ymir-core",
+ "ymir-module-loader",
+ "ymir-oauth",
+]
+
+[[package]]
+name = "common-flow"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "common-dsp",
+ "common-extensions",
+ "common-validation",
+ "linkme",
+ "mockall",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "ymir-core",
+ "ymir-data",
+ "ymir-oauth",
+]
+
+[[package]]
+name = "common-rdf"
+version = "0.4.0"
+dependencies = [
+ "axum",
+ "common-dsp",
+ "contextual",
+ "json-syntax",
+ "locspan",
  "oxrdf",
  "oxrdfxml",
  "oxttl",
- "prost-types",
  "rdf-types",
- "redis",
- "reqwest 0.13.4",
  "rudof_rdf",
- "rustls",
- "sea-orm",
- "sea-orm-migration",
  "serde",
  "serde_json",
- "serde_norway",
- "serde_urlencoded",
  "sha2 0.10.9",
  "shacl",
  "sophia_api",
@@ -916,31 +994,75 @@ dependencies = [
  "sophia_term",
  "thiserror 2.0.18",
  "tokio",
+ "uuid",
+ "ymir-client",
+ "ymir-core",
+]
+
+[[package]]
+name = "common-tck"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "common-access",
+ "common-flow",
+ "serde_json",
+ "tokio",
  "tokio-util",
- "tonic",
- "tonic-reflection",
- "tower",
- "tower-http",
  "tracing",
- "tracing-opentelemetry",
- "tracing-subscriber",
+ "uuid",
+ "ymir-core",
+ "ymir-module-loader",
+]
+
+[[package]]
+name = "common-test-utils"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "serde_json",
+ "tonic",
+ "ymir-core",
+ "ymir-oauth",
+]
+
+[[package]]
+name = "common-validation"
+version = "0.4.0"
+dependencies = [
+ "arc-swap",
+ "jsonschema",
+ "serde",
+ "serde_json",
+ "tracing",
  "url",
+ "ymir-core",
+]
+
+[[package]]
+name = "common-web"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "common-access",
+ "common-dsp",
+ "mockall",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "sha2 0.10.9",
+ "tokio",
+ "tower",
+ "tracing",
  "urn",
  "uuid",
  "ymir-client",
  "ymir-core",
- "ymir-data",
  "ymir-dataspace",
- "ymir-events",
- "ymir-gnap",
  "ymir-http",
- "ymir-issuer",
  "ymir-module-loader",
  "ymir-oauth",
- "ymir-vault",
- "ymir-vc",
- "ymir-verifier",
- "ymir-wallet-client",
 ]
 
 [[package]]
@@ -975,7 +1097,9 @@ dependencies = [
  "axum",
  "base64",
  "chrono",
- "common",
+ "common-access",
+ "common-dsp",
+ "common-test-utils",
  "futures-util",
  "jaq-interpret",
  "jaq-parse",
@@ -1324,7 +1448,10 @@ dependencies = [
  "axum",
  "base64",
  "chrono",
- "common",
+ "common-access",
+ "common-dsp",
+ "common-extensions",
+ "common-test-utils",
  "connector",
  "dataplane-api",
  "futures-util",
@@ -1370,7 +1497,8 @@ name = "dataplane-api"
 version = "0.4.0"
 dependencies = [
  "async-trait",
- "common",
+ "common-dsp",
+ "common-extensions",
  "connector",
  "extensions-macros",
  "linkme",
@@ -1389,7 +1517,8 @@ version = "0.4.0"
 dependencies = [
  "async-trait",
  "axum",
- "common",
+ "common-extensions",
+ "common-test-utils",
  "dataplane-api",
  "mockall",
  "prost",
@@ -3250,7 +3379,12 @@ dependencies = [
  "bytes",
  "catalog_agent",
  "chrono",
- "common",
+ "common-access",
+ "common-dsp",
+ "common-extensions",
+ "common-flow",
+ "common-test-utils",
+ "common-web",
  "connector",
  "dataplane",
  "dataplane-remote",
@@ -3259,6 +3393,8 @@ dependencies = [
  "negotiation_agent",
  "odrl-ethics",
  "odrl-ovc",
+ "opentelemetry",
+ "opentelemetry_sdk",
  "policy-api",
  "policy-engine",
  "rdkafka",
@@ -3274,6 +3410,7 @@ dependencies = [
  "tower",
  "tower-http",
  "tracing",
+ "tracing-opentelemetry",
  "tracing-subscriber",
  "transfer_agent",
  "url",
@@ -3322,7 +3459,15 @@ dependencies = [
  "axum",
  "bytes",
  "chrono",
- "common",
+ "common-access",
+ "common-dsp",
+ "common-extensions",
+ "common-flow",
+ "common-rdf",
+ "common-tck",
+ "common-test-utils",
+ "common-validation",
+ "common-web",
  "hex",
  "http",
  "log",
@@ -3525,7 +3670,7 @@ name = "odrl-ethics"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "common",
+ "common-extensions",
  "policy-api",
  "policy-engine",
  "serde_json",
@@ -3538,7 +3683,8 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "chrono",
- "common",
+ "common-extensions",
+ "common-validation",
  "policy-api",
  "policy-engine",
  "serde_json",
@@ -4042,7 +4188,12 @@ version = "0.4.0"
 dependencies = [
  "async-trait",
  "chrono",
- "common",
+ "common-access",
+ "common-dsp",
+ "common-extensions",
+ "common-flow",
+ "common-rdf",
+ "common-validation",
  "extensions-macros",
  "linkme",
  "mockall",
@@ -4062,7 +4213,9 @@ version = "0.4.0"
 dependencies = [
  "async-trait",
  "chrono",
- "common",
+ "common-access",
+ "common-extensions",
+ "common-flow",
  "policy-api",
  "prost",
  "serde_json",
@@ -6896,7 +7049,15 @@ dependencies = [
  "base64",
  "bytes",
  "chrono",
- "common",
+ "common-access",
+ "common-dsp",
+ "common-extensions",
+ "common-flow",
+ "common-rdf",
+ "common-tck",
+ "common-test-utils",
+ "common-validation",
+ "common-web",
  "compact_str",
  "connector",
  "dataplane",

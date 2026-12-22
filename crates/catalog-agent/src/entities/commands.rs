@@ -18,7 +18,7 @@
 //! Write intents: a resource to create or replace, an offer, a template version.
 
 use chrono::{DateTime, FixedOffset};
-use common::dsp_common::odrl::OdrlPolicyInfo;
+use common_dsp::odrl::OdrlPolicyInfo;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use urn::Urn;

@@ -19,10 +19,10 @@
 //! `dataset`, `distribution`, `service`, `hasPolicy`, `format`, `accessService`, `endpointURL`),
 //! every other property as a `dct:` / `dcat:` compact IRI, so the output stays RDF.
 
-use common::dsp_common::context_field::ContextField;
-use common::dsp_common::odrl::{OdrlOffer, OdrlPolicyInfo, OdrlTypes};
-use common::dsp_common::rdf::DspProfile;
-use common::rdf::RdfEngine;
+use common_dsp::context_field::ContextField;
+use common_dsp::odrl::{OdrlOffer, OdrlPolicyInfo, OdrlTypes};
+use common_rdf::dsp::DspProfile;
+use common_rdf::RdfEngine;
 use serde_json::{json, Map, Value};
 use ymir_core::errors::Outcome;
 

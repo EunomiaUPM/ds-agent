@@ -19,7 +19,7 @@
 //! each one (a relation per user, with its visibility).
 
 use auth::modules::ParticipantModule;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::json;
 use ymir_core::types::access::Visibility;
 

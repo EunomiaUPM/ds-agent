@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use chrono::Utc;
-use common::facades::agreement::{
+use common_access::facades::agreement::{
     AgreementFacadeTrait, AgreementState, HeldAgreement, StoredAgreement,
 };
 use urn::Urn;

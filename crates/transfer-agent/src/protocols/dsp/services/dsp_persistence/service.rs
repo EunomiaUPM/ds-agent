@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::dsp_common::persistence::{DspPersistenceTrait, INITIAL_STATE};
+use common_dsp::persistence::{DspPersistenceTrait, INITIAL_STATE};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::access::UserInfo;

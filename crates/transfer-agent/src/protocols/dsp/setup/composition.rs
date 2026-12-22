@@ -18,7 +18,7 @@
 //! The DSP plane as a module: the DSP, RPC and BFF routes, the auto-start worker, and the TCK
 //! worker in TCK mode.
 
-use common::access::Access;
+use common_access::Access;
 use std::sync::{Arc, Mutex};
 
 use crate::protocols::dsp::grpc::dataflow::DataflowCallbackService;
@@ -29,7 +29,7 @@ use crate::protocols::dsp::http::rpc::TransferRpcRouter;
 use crate::protocols::dsp::setup::context::DspContext;
 use crate::setup::context::AppContext;
 use axum::Router;
-use common::dsp_common::paths;
+use common_dsp::paths;
 use policy_api::setup::FrozenExtensions;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;

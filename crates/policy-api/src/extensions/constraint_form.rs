@@ -20,8 +20,8 @@
 
 use std::sync::Arc;
 
-use common::extensions::linkme::distributed_slice;
-use common::extensions::NativeDecl;
+use common_extensions::linkme::distributed_slice;
+use common_extensions::NativeDecl;
 use serde_json::Value;
 
 use crate::extensions::LeftOperandTrait;

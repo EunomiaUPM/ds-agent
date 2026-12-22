@@ -20,7 +20,7 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use common::facades::catalog::{CatalogFacadeTrait, CatalogGovernance};
+use common_access::facades::catalog::{CatalogFacadeTrait, CatalogGovernance};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 

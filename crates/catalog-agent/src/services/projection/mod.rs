@@ -21,7 +21,7 @@
 pub mod service;
 pub mod views;
 
-use common::rdf::RdfSyntax;
+use common_rdf::RdfSyntax;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;

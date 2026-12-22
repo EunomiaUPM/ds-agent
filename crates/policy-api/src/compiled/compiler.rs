@@ -23,9 +23,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use chrono::TimeDelta;
-use common::extensions::Modality;
-use common::facades::catalog::Capability;
-use common::validation::{Violation, Violations};
+use common_access::facades::catalog::Capability;
+use common_extensions::Modality;
+use common_validation::{Violation, Violations};
 
 use crate::compiled::coherence::Coherence;
 use crate::compiled::governance::CompiledGovernance;

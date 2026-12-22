@@ -245,7 +245,7 @@ async fn set_subscribing_persists_subscription_and_unsubscribe_resolves_runtime_
     manager
         .execute_command(DataplaneCommand::SetInit(
             DataplaneInitCommandTypes::AsProvider {
-                owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+                owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
                 transfer_process_id: tp_urn.clone(),
                 connector_instance: connector,
                 direction: DataplaneInitCommandDirection::Push {
@@ -384,7 +384,7 @@ async fn build_http_pubsub_context(
         Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_allowing_local(),
         DataplaneInitCommandTypes::AsProvider {
-            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id: tp_urn,
             connector_instance: connector,
             direction: DataplaneInitCommandDirection::Push { data_address: None },
@@ -585,7 +585,7 @@ async fn subscribe_blocks_loopback_and_metadata_ssrf_when_private_egress_disable
         Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         DataplaneInitCommandTypes::AsProvider {
-            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id: tp_urn,
             connector_instance: connector,
             direction: DataplaneInitCommandDirection::Push { data_address: None },
@@ -712,7 +712,7 @@ async fn pubsub_preserves_non_json_post_body_and_sends_delete_body() {
         Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_allowing_local(),
         DataplaneInitCommandTypes::AsProvider {
-            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id: tp_urn,
             connector_instance: connector,
             direction: DataplaneInitCommandDirection::Push { data_address: None },

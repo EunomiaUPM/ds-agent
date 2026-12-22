@@ -26,8 +26,8 @@ use axum::extract::{Path, Request, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
-use common::access::{Access, Caller};
-use common::dsp_common::persistence::DspPersistenceTrait;
+use common_access::{Access, Caller};
+use common_dsp::persistence::DspPersistenceTrait;
 use http::StatusCode;
 
 use crate::protocols::dsp::entities::ack::TransferProcessAck;
@@ -36,7 +36,7 @@ use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::entities::transfer_error::TransferErrorDto;
 use crate::protocols::dsp::http::dsp::adapter::TransferDspAdapter;
 use crate::protocols::dsp::setup::context::DspContext;
-use common::routes;
+use common_dsp::routes;
 
 #[derive(Clone)]
 pub struct DspRouter {

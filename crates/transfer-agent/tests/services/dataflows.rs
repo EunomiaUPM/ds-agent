@@ -21,8 +21,8 @@
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
-use common::facades::agreement::MockAgreementFacadeTrait;
-use common::facades::catalog::{CatalogDistribution, MockCatalogFacadeTrait};
+use common_access::facades::agreement::MockAgreementFacadeTrait;
+use common_access::facades::catalog::{CatalogDistribution, MockCatalogFacadeTrait};
 use connector::{ConnectorInstanceDto, MockConnectorInstanceFacadeTrait};
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, EditDataplaneTransferDto, TransferState,

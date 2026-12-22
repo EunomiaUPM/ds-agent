@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use common::public_refs::{PublicDocument, PublicQuery, PublicResolverTrait};
+use common_web::public_refs::{PublicDocument, PublicQuery, PublicResolverTrait};
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_data::json_schema::JSON_SCHEMA_MEDIA_TYPE;

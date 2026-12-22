@@ -20,7 +20,7 @@
 
 use std::borrow::Cow;
 
-use common::rdf::shacl::ShapeSource;
+use common_rdf::shacl::ShapeSource;
 
 use crate::entities::jsonld::{Coercion, TermDef, TermTable};
 use crate::entities::resource_kind::ResourceKind;

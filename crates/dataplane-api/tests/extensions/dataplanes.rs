@@ -1,6 +1,6 @@
 //! Two data planes serving `http-pull` with the same labels: freezing must refuse them.
 
-use common::extensions::{ExtensionContext, ExtensionsConfig, FindingCode, Freezer};
+use common_extensions::{ExtensionContext, ExtensionsConfig, FindingCode, Freezer};
 use dataplane_api::dataplane;
 use dataplane_api::entities::DataAddressDto;
 use dataplane_api::extensions::DataPlanes;

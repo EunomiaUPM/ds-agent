@@ -16,7 +16,7 @@
  */
 
 //! TCK mode: the transfer script table, the guard that queues what follows a commit and the
-//! player that sends it, over `common::tck`.
+//! player that sends it, over `common_tck`.
 
 pub mod guard;
 pub mod player;

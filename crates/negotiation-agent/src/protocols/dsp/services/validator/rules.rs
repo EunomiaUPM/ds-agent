@@ -17,9 +17,9 @@
 
 //! Atomic rules of the DSP 2025-1 contract negotiation: state machine, roles, pids and offers.
 
-use common::dsp_common::DspRules;
-use common::facades::catalog::CatalogOffer;
-use common::validation::{Path, Violations, codes, violation};
+use common_access::facades::catalog::CatalogOffer;
+use common_dsp::DspRules;
+use common_validation::{Path, Violations, codes, violation};
 use serde_json::Value;
 
 use crate::protocols::dsp::entities::message_types::NegotiationMessageType;

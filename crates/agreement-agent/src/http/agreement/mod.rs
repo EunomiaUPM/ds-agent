@@ -24,7 +24,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
-use common::routes::negotiation;
+use common_dsp::routes::negotiation;
 use policy_api::entities::CompiledPolicyGroup;
 use ymir_core::errors::{AppResult, NotFoundExt};
 use ymir_core::types::access::UserInfo;

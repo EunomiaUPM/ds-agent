@@ -18,7 +18,7 @@
 use auth::config::AuthConfig;
 use bff::config::{GatewayConfig, GatewaySettings};
 use catalog_agent::config::{CatalogConfig, CatalogSettings};
-use common::extensions::ExtensionsConfig;
+use common_extensions::ExtensionsConfig;
 use dataplane::config::ProxyConfig;
 use events::config::{EventsConfig, EventsConfigTrait};
 use negotiation_agent::config::NegotiationSettings;

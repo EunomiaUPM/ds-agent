@@ -21,7 +21,7 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use common::routes::auth::vc_request;
+use common_dsp::routes::auth::vc_request;
 use serde_json::Value;
 use ymir_core::errors::AppResult;
 use ymir_core::types::access::UserInfo;

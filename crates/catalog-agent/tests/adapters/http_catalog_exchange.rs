@@ -28,9 +28,9 @@ use catalog_agent::http::catalog_exchange::CatalogExchangeRouter;
 use catalog_agent::services::catalog_import::views::ImportReport;
 use catalog_agent::services::catalog_import::MockCatalogImportServiceTrait;
 use catalog_agent::services::closure::MockClosureServiceTrait;
-use common::rdf::shacl::ShaclReport;
-use common::rdf::RdfSyntax;
-use common::test_utils::scopes::TestUsers;
+use common_rdf::shacl::ShaclReport;
+use common_rdf::RdfSyntax;
+use common_test_utils::scopes::TestUsers;
 use serde_json::Value;
 use tower::ServiceExt;
 

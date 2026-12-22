@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::dsp_common::data_address::{DataAddress, EndpointProperty};
+use common_dsp::data_address::{DataAddress, EndpointProperty};
 
 pub mod dataplane_commands;
 pub mod dataplane_context;

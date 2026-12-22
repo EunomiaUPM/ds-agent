@@ -21,8 +21,8 @@
 use axum::Json;
 use axum::extract::Request;
 use axum::response::{IntoResponse, Response};
-use common::access::Caller;
-use common::flow::{FlowAdapterTrait, FlowError};
+use common_access::Caller;
+use common_flow::{FlowAdapterTrait, FlowError};
 use http::StatusCode;
 
 use crate::entities::protocol::ProtocolId;

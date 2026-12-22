@@ -25,7 +25,7 @@ use axum::extract::{FromRef, Path, State};
 use axum::http::HeaderMap;
 use axum::routing::get;
 use axum::{Json, Router};
-use common::routes::dataplane;
+use common_dsp::routes::dataplane;
 use ymir_core::errors::AppResult;
 use ymir_core::types::access::UserInfo;
 use ymir_http::extract::Extract;

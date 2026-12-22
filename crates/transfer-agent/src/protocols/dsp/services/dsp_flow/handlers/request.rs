@@ -17,7 +17,7 @@
 
 //! `TransferRequestMessage` received by the provider (DSP 9.2.1): opens the process.
 
-use common::dsp_common::persistence::{DspPersistenceTrait, RecordedMessage};
+use common_dsp::persistence::{DspPersistenceTrait, RecordedMessage};
 use std::collections::HashMap;
 
 use serde_json::json;

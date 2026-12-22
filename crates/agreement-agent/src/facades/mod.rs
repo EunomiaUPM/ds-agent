@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The agreement contract (`common::facades::agreement`) served in-process, and the agreements'
+//! The agreement contract (`common_access::facades::agreement`) served in-process, and the agreements'
 //! public references.
 
 pub mod agreement_facade;

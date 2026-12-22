@@ -21,8 +21,8 @@
 use std::sync::Arc;
 
 use axum::Router;
-use common::facades::catalog::CatalogFacadeTrait;
-use common::public_refs::PublicResolverTrait;
+use common_access::facades::catalog::CatalogFacadeTrait;
+use common_web::public_refs::PublicResolverTrait;
 use connector::{ConnectorInstanceFacadeTrait, ConnectorModule, ConnectorPorts};
 use events::EventSinkTrait;
 use policy_api::setup::FrozenExtensions;

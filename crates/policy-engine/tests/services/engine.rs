@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
-use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use policy_api::compiled::{CompiledPolicy, PolicyCompiler};
 use policy_api::entities::Vocabulary;
 use policy_api::entities::{AgreementContext, EvalContextBuilder, PolicyFamily, PolicyPhase};
@@ -383,7 +383,7 @@ fn uncovered_terms_are_reported_at_boot() {
         .catalogue
         .findings
         .iter()
-        .filter(|f| f.code == common::extensions::FindingCode::TermNotCovered)
+        .filter(|f| f.code == common_extensions::FindingCode::TermNotCovered)
         .map(|f| f.entry.as_str())
         .collect();
     assert!(

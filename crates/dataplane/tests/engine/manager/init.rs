@@ -58,7 +58,7 @@ async fn set_init_consumer_pull() {
     )
     .execute_command(DataplaneCommand::SetInit(
         DataplaneInitCommandTypes::AsConsumer {
-            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id,
             direction: DataplaneInitCommandDirection::Pull { data_address: None },
         },
@@ -124,7 +124,7 @@ async fn set_init_consumer_push() {
     )
     .execute_command(DataplaneCommand::SetInit(
         DataplaneInitCommandTypes::AsConsumer {
-            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id: tp_id,
             direction: DataplaneInitCommandDirection::Push {
                 data_address: Some(DataplaneAddress {
@@ -226,7 +226,7 @@ async fn set_init_provider_pull() {
     )
     .execute_command(DataplaneCommand::SetInit(
         DataplaneInitCommandTypes::AsProvider {
-            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id: tp_id,
             connector_instance: connector,
             direction: DataplaneInitCommandDirection::Pull {
@@ -301,7 +301,7 @@ async fn set_init_provider_push() {
     )
     .execute_command(DataplaneCommand::SetInit(
         DataplaneInitCommandTypes::AsProvider {
-            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id: tp_id,
             connector_instance: connector,
             direction: DataplaneInitCommandDirection::Push {

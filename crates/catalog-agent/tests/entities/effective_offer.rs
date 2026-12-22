@@ -20,7 +20,7 @@
 use catalog_agent::entities::clauses::ClauseRules;
 use catalog_agent::entities::effective_offer::{EffectiveOffer, Inheritance};
 use catalog_agent::entities::resource_kind::ResourceKind;
-use common::dsp_common::odrl::OdrlPolicyInfo;
+use common_dsp::odrl::OdrlPolicyInfo;
 use serde_json::json;
 
 use crate::support::builders::{id, offer, urn};

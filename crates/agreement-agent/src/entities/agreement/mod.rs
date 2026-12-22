@@ -21,7 +21,7 @@ mod validity;
 
 pub use validity::AgreementValidity;
 
-use common::facades::agreement::AgreementState;
+use common_access::facades::agreement::AgreementState;
 use serde::{Deserialize, Serialize};
 use urn::Urn;
 use ymir_core::types::access::Visibility;

@@ -20,11 +20,11 @@
 
 use std::sync::Arc;
 
-use common::extensions::{
+use common_extensions::{
     Catalogue, DeclTrait, ExtensionContext, ExtensionsConfig, Finding, FindingCode, Freezer,
     Modality,
 };
-use common::flow::CheckpointExtensions;
+use common_flow::CheckpointExtensions;
 use ymir_core::errors::{Errors, Outcome};
 
 use crate::compiled::{CompiledCache, PolicyCompiler};

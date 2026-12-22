@@ -23,7 +23,7 @@ use serde_json::Value;
 use ymir_core::types::access::RolePath;
 use ymir_core::types::access::Visibility;
 
-use common::dsp_common::odrl::OdrlPolicyInfo;
+use common_dsp::odrl::OdrlPolicyInfo;
 use ymir_core::types::JsonLd;
 
 use crate::entities::odrl_offer::OdrlOffer;

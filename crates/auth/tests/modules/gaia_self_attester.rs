@@ -23,7 +23,7 @@ use auth::http::AuthRouter;
 use auth::modules::GaiaSelfAttesterModule;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::json;
 use tower::ServiceExt;
 use ymir_core::errors::Errors;

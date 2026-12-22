@@ -19,7 +19,7 @@ use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
-use common::facades::auth::grants::VerifiedPeer;
+use common_access::facades::auth::grants::VerifiedPeer;
 use events::EventActor;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::utils::{hash_token, require_field};

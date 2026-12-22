@@ -137,7 +137,7 @@ async fn init_context(
         Arc::new(MockConnectorInstanceFacadeTrait::new()),
         transfer_config_fixture(),
         DataplaneInitCommandTypes::AsProvider {
-            owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+            owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
             transfer_process_id: Urn::from_str(TP_URN).unwrap(),
             connector_instance: connector_fixture(),
             direction: DataplaneInitCommandDirection::Push {

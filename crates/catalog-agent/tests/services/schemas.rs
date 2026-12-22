@@ -25,7 +25,7 @@ use catalog_agent::entities::schemas::{
     CheckSchemaUrlDto, DataSchema, InferSchemaDto, NewSchemaDto, NewSchemaVersionDto,
     ValidateSchemaDto,
 };
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use ymir_core::errors::Errors;
 use ymir_core::types::access::RolePath;

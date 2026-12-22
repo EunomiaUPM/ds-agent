@@ -21,9 +21,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use common::eunomia::EunomiaProfile;
-use common::rdf::shacl::ShapeSet;
-use common::rdf::{RdfGraph, RdfSyntax};
+use common_rdf::eunomia::EunomiaProfile;
+use common_rdf::shacl::ShapeSet;
+use common_rdf::{RdfGraph, RdfSyntax};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::access::UserInfo;

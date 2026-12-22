@@ -8,7 +8,10 @@ name = "agreement_agent"
 path = "src/lib.rs"
 
 [dependencies]
-common = { version = "0.4.0", path = "../common", default-features = false }
+common-access = { workspace = true }
+common-dsp = { workspace = true }
+common-rdf = { workspace = true }
+common-web = { workspace = true }
 policy-api = { version = "0.4.0", path = "../policy-api" }
 policy-store = { version = "0.4.0", path = "../policy-store" }
 events = { workspace = true, features = ["kafka", "sea-orm"] }
@@ -34,6 +37,7 @@ ymir-oauth = { workspace = true }
 ymir-module-loader = { workspace = true }
 
 [dev-dependencies]
+common-test-utils = { workspace = true }
 tokio = { workspace = true }
 
 [[test]]

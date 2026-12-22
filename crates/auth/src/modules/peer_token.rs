@@ -17,8 +17,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
-use common::facades::auth::grants::PeerToken;
-use common::well_known::rpc::rpc::federated_dsp_base;
+use common_access::facades::auth::grants::PeerToken;
+use common_web::well_known::rpc::rpc::federated_dsp_base;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::{UserInfo, UserTrait, Visibility};
 use ymir_gnap::entities::sent_grant;

@@ -28,7 +28,7 @@ use catalog_agent::profiles::dcat3::Dcat3;
 use catalog_agent::profiles::dcat_ap::DcatAp;
 use catalog_agent::profiles::shared::dcat::DcatAdapter;
 use catalog_agent::profiles::ProfileAdapterTrait;
-use common::rdf::RdfGraph;
+use common_rdf::RdfGraph;
 use serde_json::Value;
 use urn::Urn;
 use ymir_oauth::Owner;

@@ -43,7 +43,7 @@ pub use extensions_macros::{action, constraint_form, left_operand, operator};
 #[doc(hidden)]
 pub mod __private {
     pub use async_trait::async_trait;
-    pub use common::extensions::NativeDecl;
+    pub use common_extensions::NativeDecl;
     pub use linkme;
     pub use serde_json;
     pub use ymir_core::errors::Errors;

@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::extensions::{DeclTrait, Finding, FindingCode, Freezer, Table};
+use common_extensions::{DeclTrait, Finding, FindingCode, Freezer, Table};
 
 use crate::compiled::MeasureSource;
 use crate::entities::Vocabulary;

@@ -29,7 +29,7 @@ use axum::http::header::{
 use axum::http::{Request, StatusCode};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use tower::ServiceExt;
 use ymir_gnap::GrantStatus;
 use ymir_oauth::token_validator::MockOauthTokenValidatorTrait;
@@ -129,7 +129,7 @@ async fn peer_token_route_maps_ready_and_pending_and_verifier_route_maps_replay_
         });
 
     let router = build_router(d);
-    let token_body = serde_json::to_vec(&common::facades::auth::grants::PeerTokenRequest {
+    let token_body = serde_json::to_vec(&common_access::facades::auth::grants::PeerTokenRequest {
         need: ymir_gnap::grant_request::access::AccessNeed::Catalog {
             base: "http://peer/dsp/current".to_string(),
         },

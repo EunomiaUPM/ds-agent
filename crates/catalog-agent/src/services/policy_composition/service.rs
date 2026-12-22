@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use common::dsp_common::odrl::OdrlPolicyInfo;
+use common_dsp::odrl::OdrlPolicyInfo;
 use serde_json::{json, Value};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};

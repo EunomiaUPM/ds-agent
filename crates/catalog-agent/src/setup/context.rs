@@ -20,7 +20,7 @@
 
 use std::sync::{Arc, OnceLock, Weak};
 
-use common::flow::CheckpointExtensions;
+use common_flow::CheckpointExtensions;
 use events::EventSinkTrait;
 use policy_api::compiled::{CompiledCache, CompiledGovernance, PolicyCompiler};
 use policy_api::services::credentials::CredentialSource;

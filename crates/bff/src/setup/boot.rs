@@ -18,9 +18,9 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use common::facades::auth::participants::ParticipantsRemoteFacade;
-use common::public_refs::{PublicRefsModule, RemotePublicResolver};
-use common::well_known::WellKnownModule;
+use common_access::facades::auth::participants::ParticipantsRemoteFacade;
+use common_web::public_refs::{PublicRefsModule, RemotePublicResolver};
+use common_web::well_known::WellKnownModule;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_core::config::address::{AddressConfigTrait, HostSetConfigTrait, Transport};
@@ -38,7 +38,7 @@ impl BootstrapServiceTrait for GatewayBoot {
     type Config = GatewayAgentConfig;
 
     fn banner(big_name: &str) -> String {
-        common::info_banner::banner(big_name)
+        common_web::info_banner::banner(big_name)
     }
 
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {

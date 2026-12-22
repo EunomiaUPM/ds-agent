@@ -17,7 +17,7 @@
 
 //! The catalog RPC (internal: users): eunomia bodies in, `RpcCatalogResult` out.
 
-use common::access::Access;
+use common_access::Access;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -25,8 +25,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use common::rdf::RdfMessage;
-use common::routes::catalog;
+use common_dsp::routes::catalog;
+use common_rdf::RdfMessage;
 use serde_json::Value;
 use ymir_core::types::access::UserInfo;
 

@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common::facades::auth::grants::VerifiedPeer;
+use common_access::facades::auth::grants::VerifiedPeer;
 use ymir_gnap::entities::received_grant;
 use ymir_gnap::grant_request::access::ResourceAccess;
 

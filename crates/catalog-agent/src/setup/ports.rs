@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common::facades::auth::AuthPorts;
+use common_access::facades::auth::AuthPorts;
 use connector::ActiveTransferGuard;
 use ymir_core::config::address::ApiAddress;
 use ymir_module_loader::RootContext;

@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use common::extensions::DataPlaneConfig;
+use common_extensions::DataPlaneConfig;
 use dataplane_api::entities::{DataAddressDto, TransferRole};
 use dataplane_api::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
 use ymir_core::errors::Outcome;

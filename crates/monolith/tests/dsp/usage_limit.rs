@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::routing::get;
 use axum::{Json, Router};
-use common::eunomia::{EUNOMIA_CONNECTOR_CONTEXT_URL, EUNOMIA_CONTEXT_URL};
+use common_dsp::eunomia::{EUNOMIA_CONNECTOR_CONTEXT_URL, EUNOMIA_CONTEXT_URL};
 use serde_json::json;
 use tokio::net::TcpListener;
 

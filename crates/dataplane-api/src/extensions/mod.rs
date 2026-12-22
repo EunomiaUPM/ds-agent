@@ -22,8 +22,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use common::extensions::linkme::distributed_slice;
-use common::extensions::{
+use common_extensions::linkme::distributed_slice;
+use common_extensions::{
     DeclTrait, ExtensionContext, Finding, FindingCode, Freezer, Modality, NativeDecl, Table,
 };
 use ymir_core::errors::Outcome;

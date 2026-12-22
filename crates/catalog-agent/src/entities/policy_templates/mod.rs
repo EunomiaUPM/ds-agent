@@ -24,7 +24,7 @@ pub mod validator;
 use std::collections::HashMap;
 use std::fmt::Display;
 
-use common::dsp_common::odrl::OdrlPolicyInfo;
+use common_dsp::odrl::OdrlPolicyInfo;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};

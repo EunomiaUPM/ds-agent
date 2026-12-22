@@ -15,6 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The agreements' part of the public references (`common::public_refs`).
+//! The agreements' part of the public references (`common_web::public_refs`).
 
 pub mod local;

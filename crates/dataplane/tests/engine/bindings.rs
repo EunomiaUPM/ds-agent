@@ -20,7 +20,7 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use common::extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use dataplane::engine::bindings::{BindingTrait, Bindings, MockBindingTrait};
 use dataplane::engine::dataplane_drivers::configuration::no_op::NoOpProxyConfigurator;
 use dataplane::engine::dataplane_manager::dataplane_driver_factory::{
@@ -34,7 +34,7 @@ use crate::handlers_strategy::{connector_fixture, dummy_context};
 async fn provider_pull() -> dataplane::engine::dataplane_manager::dataplane_context::DataplaneContext
 {
     dummy_context(DataplaneInitCommandTypes::AsProvider {
-        owner: common::test_utils::scopes::TestUsers::owner("tenant-1"),
+        owner: common_test_utils::scopes::TestUsers::owner("tenant-1"),
         transfer_process_id: Urn::from_str("urn:tp:1").unwrap(),
         connector_instance: connector_fixture(),
         direction: DataplaneInitCommandDirection::Pull { data_address: None },

@@ -28,7 +28,7 @@ use auth::services::gatekeeper::GateKeeperTrait;
 use auth::services::gatekeeper::GnapGateKeeperService;
 use axum::body::{Body, Bytes};
 use axum::http::{header::AUTHORIZATION, HeaderMap, HeaderValue, Request, StatusCode};
-use common::test_utils::scopes::TestUsers;
+use common_test_utils::scopes::TestUsers;
 use serde_json::json;
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
@@ -390,7 +390,7 @@ async fn unknown_token_is_rejected() {
 #[tokio::test]
 async fn incremental_dataset_registration_delegates_to_upsert_and_delete() {
     let mut d = Doubles::default();
-    let sample = common::registered_dataset::Model {
+    let sample = common_access::registered_dataset::Model {
         id: "urn:dataset:1".into(),
         catalog_id: "urn:catalog:1".into(),
         location: "https://provider.example/dsp/catalog/datasets".into(),
@@ -658,7 +658,7 @@ async fn patch_missing_vcs_without_interact_fails_without_overwriting_resource_r
         .registered_dataset
         .expect_get_by_ids()
         .returning(|_| {
-            Ok(vec![common::registered_dataset::Model {
+            Ok(vec![common_access::registered_dataset::Model {
                 id: "urn:dataset:restricted".to_string(),
                 catalog_id: "urn:catalog:1".to_string(),
                 location: "http://me/dsp/current/catalog/datasets".to_string(),

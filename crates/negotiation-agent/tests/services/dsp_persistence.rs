@@ -19,8 +19,8 @@
 
 use std::collections::HashMap;
 
-use agreement_agent::services::agreement::views::AgreementView;
 use agreement_agent::services::agreement::MockAgreementServiceTrait;
+use agreement_agent::services::agreement::views::AgreementView;
 use common_dsp::persistence::INITIAL_STATE;
 use common_dsp::persistence::{DspPersistenceTrait, StateChange};
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
@@ -33,12 +33,12 @@ use negotiation_agent::protocols::dsp::entities::state_change::{
     AgreementRecord, MessageDirection, NegotiationAttachment, NegotiationMessageRecord, OfferRecord,
 };
 use negotiation_agent::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence;
-use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
 use negotiation_agent::services::negotiation_message::MockNegotiationMessageServiceTrait;
-use negotiation_agent::services::negotiation_process::views::NegotiationProcessView;
+use negotiation_agent::services::negotiation_message::views::NegotiationMessageView;
 use negotiation_agent::services::negotiation_process::MockNegotiationProcessServiceTrait;
-use negotiation_agent::services::offer::views::OfferView;
+use negotiation_agent::services::negotiation_process::views::NegotiationProcessView;
 use negotiation_agent::services::offer::MockOfferServiceTrait;
+use negotiation_agent::services::offer::views::OfferView;
 use serde_json::json;
 
 use crate::support::context::TestContext;

@@ -36,7 +36,11 @@ fn contract_codes(policy: &OdrlPolicy) -> Vec<ViolationCode> {
 fn a_governance_grant_compiles() {
     let policy = governance().permit(
         "eunomia:negotiate",
-        vec![OdrlConstraint::atomic("odrl:dateTime", "odrl:lt", "2027-01-01")],
+        vec![OdrlConstraint::atomic(
+            "odrl:dateTime",
+            "odrl:lt",
+            "2027-01-01",
+        )],
     );
     let compiled = TestPieces::compiler().governance(DATASET, &policy).unwrap();
     assert_eq!(compiled.resource(), DATASET);
@@ -87,10 +91,17 @@ fn a_set_is_not_a_contract() {
 fn governance_cannot_read_the_offer() {
     let policy = governance().permit(
         "eunomia:negotiate",
-        vec![OdrlConstraint::atomic("eunomia:offerOnly", "odrl:isAnyOf", "x")],
+        vec![OdrlConstraint::atomic(
+            "eunomia:offerOnly",
+            "odrl:isAnyOf",
+            "x",
+        )],
     );
     let codes = governance_codes(&policy);
-    assert!(codes.contains(&PolicyCodes::POLICY_OPERAND_NOT_PLACEABLE), "{codes:?}");
+    assert!(
+        codes.contains(&PolicyCodes::POLICY_OPERAND_NOT_PLACEABLE),
+        "{codes:?}"
+    );
 }
 
 /// A peer that may not discover sees a 404, one that may a 403, and other denials stay.
@@ -104,5 +115,8 @@ fn a_peer_learns_only_what_governance_lets_it() {
     let (status, message) = PolicyCodes::peer_view(&one(PolicyCodes::POLICY_NOT_GRANTED)).unwrap();
     assert_eq!(status, 403);
     assert!(!message.contains("in full"));
-    assert_eq!(PolicyCodes::peer_view(&one(PolicyCodes::POLICY_DENIED)), None);
+    assert_eq!(
+        PolicyCodes::peer_view(&one(PolicyCodes::POLICY_DENIED)),
+        None
+    );
 }

@@ -25,7 +25,7 @@ use common_access::Caller;
 use common_dsp::DspActor;
 use common_dsp::paths;
 use common_rdf::RdfMessage;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use urn::Urn;
 use ymir_core::config::address::HostSetConfigTrait;
 use ymir_core::config::address::Transport;

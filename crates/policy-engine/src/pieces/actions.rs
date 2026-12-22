@@ -39,7 +39,11 @@ impl ActionTrait for Read {}
 #[derive(Default)]
 pub struct Discover;
 
-#[action("eunomia:discover", included_in = "eunomia:negotiate", family = "governance")]
+#[action(
+    "eunomia:discover",
+    included_in = "eunomia:negotiate",
+    family = "governance"
+)]
 impl ActionTrait for Discover {}
 
 /// Asking for an agreement over the asset.

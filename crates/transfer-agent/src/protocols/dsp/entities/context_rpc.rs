@@ -29,7 +29,7 @@ use common_dsp::odrl::OdrlAgreement;
 use common_flow::{OwnedProcess, OwnedProcessTrait};
 use common_rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_dataspace::entities::participant::Model;

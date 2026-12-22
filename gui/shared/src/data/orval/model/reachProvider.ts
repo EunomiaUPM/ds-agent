@@ -23,15 +23,9 @@ export interface ReachProvider {
   url: string;
   /** GNAP4DS access to ask for; the peer's catalog when empty. */
   access?: AccessItem[];
-  /**
-     * Run the manual steps automatically.
-     * @nullable
-     */
-  auto?: boolean | null;
+  /** Run the manual steps automatically. */
+  auto?: boolean;
   visibility: Visibility;
-  /**
-     * Whether this side requested the grant.
-     * @nullable
-     */
-  requested?: boolean | null;
+  /** Whether this side requested the grant. */
+  requested?: boolean;
 }

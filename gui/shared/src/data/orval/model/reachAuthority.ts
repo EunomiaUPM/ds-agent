@@ -23,9 +23,6 @@ export interface ReachAuthority {
   vc_type: VcTypeConfig;
   /** Interaction start method. */
   method: string;
-  /**
-     * Run the manual steps automatically.
-     * @nullable
-     */
-  auto?: boolean | null;
+  /** Run the manual steps automatically. */
+  auto?: boolean;
 }

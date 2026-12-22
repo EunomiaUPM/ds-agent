@@ -6,13 +6,18 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$ROOT_DIR/deployment/dev"
 
 # 1. Environment variables
-export VAULT_PATH="./../../static/vault/consumer/secrets"
-export VAULT_APP_DB="db.json.example"
-export VAULT_APP_WALLET="wallet.json.example"
-export VAULT_APP_PRIV_KEY="private_key.json.example"
-export VAULT_APP_PUB_PKEY="public_key.json.example"
-export VAULT_APP_CERT="cert.json.example"
 export RUST_BACKTRACE="1"
+# The role over config/ds-agent.dev.yaml (see config/README.md).
+export EUNOMIA_DS_AGENT__ADDRESS__HTTP__PORT="1100"
+export EUNOMIA_DS_AGENT__ADDRESS__GRPC__PORT="1101"
+export EUNOMIA_DS_AGENT__DB__PORT="1300"
+export EUNOMIA_DS_AGENT__DB__NAME="mini_consumer"
+export EUNOMIA_DS_AGENT__CACHE__PORT="6380"
+export EUNOMIA_DS_AGENT__AUTH__WALLET__API__HTTP__PORT="7001"
+export EUNOMIA_DS_AGENT__AUTH__CLIENT__CLASS_ID="Consumer"
+export EUNOMIA_DS_AGENT__AUTH__LEGAL_PERSON__NAME="EunomiaConsumer"
+export EUNOMIA_DS_AGENT__VAULT__DIR="./../../static/vault/consumer/store"
+export EUNOMIA_DS_AGENT__VAULT__SEED_DIR="./../../static/vault/consumer"
 if [ -n "${OTEL_EXPORTER_OTLP_ENDPOINT:-}" ]; then
     export OTEL_RESOURCE_ATTRIBUTES="${OTEL_RESOURCE_ATTRIBUTES:-participant=consumer}"
 fi
@@ -29,7 +34,7 @@ trap cleanup EXIT INT TERM
 
 # 2. Start dependencies
 echo -e "\033[0;36mStarting dependencies (consumer)...\033[0m"
-docker compose -f docker-compose.mini.dev.consumer.yaml up -d
+docker compose -f docker-compose.consumer.yaml up -d
 
 # 3. Wait for DB
 echo -e "\033[0;36mWaiting for DB to be ready...\033[0m"
@@ -64,7 +69,7 @@ echo -e "\033[0;32mfafnir-wallet ready\033[0m"
 # 6. Backend setup & live start
 echo -e "\033[0;36mRunning setup...\033[0m"
 cd "$ROOT_DIR/crates/monolith"
-cargo run setup -e ../../static/environment/config/dev/dev.consumer.yaml
+cargo run setup -e ../../config/ds-agent.dev.yaml
 
 echo -e "\033[0;36mStarting consumer...\033[0m"
-cargo watch -i "vault/*" -x "run start -e ../../static/environment/config/dev/dev.consumer.yaml"
+cargo watch -i "vault/*" -x "run start -e ../../config/ds-agent.dev.yaml"

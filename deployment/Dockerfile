@@ -91,7 +91,16 @@ RUN adduser \
 COPY --from=builder /bin/monolith /usr/local/bin/monolith
 RUN chmod +x /usr/local/bin/monolith
 
+# Its config, its OpenAPI document and the policy templates: the image runs as it is.
+WORKDIR /app
+COPY config/ ./config/
+COPY static/specs/openapi/merged_openapi.json ./static/specs/openapi/merged_openapi.json
+COPY static/policy_templates/ ./static/policy_templates/
+# The vault: seeds mounted in secrets/, the secrets themselves in a volume on store/, owned by its user.
+RUN mkdir -p /app/vault/secrets /app/vault/store && chown -R appuser:appuser /app/vault
+
 USER appuser
 
-# Entrypoint: subcommand (setup / start) and -e <config> are passed by docker-compose
+# `setup` or `start`, with the config: config/ds-agent.yaml unless another is given.
 ENTRYPOINT ["/usr/local/bin/monolith"]
+CMD ["start", "--env-file", "config/ds-agent.yaml"]

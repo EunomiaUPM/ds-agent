@@ -8206,7 +8206,7 @@ paths:
       summary: Replace the certificate and its private key
       description: |
         Both in PEM. The agent checks that the certificate holds this key and is valid now, writes
-        them where the boot loaded the old ones (VAULT_APP_CERT, VAULT_APP_PRIV_KEY) and records the
+        them where the boot loaded the old ones (vault: identity/cert, identity/private_key) and records the
         change as the system parameter /identity/certificate; on its audit event the wallet gets a
         new key and a DID over it. Root only.
       requestBody:
@@ -8254,55 +8254,91 @@ paths:
     get:
       tags:
       - Keystore Config
-      operationId: getRuntimeConfig
-      summary: Settings that change without a restart
+      operationId: getConfigSections
+      summary: Sections of the config that change without a restart
       description: |
-        The values in use and, once saved, their version. Saved as the system parameter
-        `/config/live`; until then, the config file's. Root only.
+        Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
       responses:
         '200':
-          description: The runtime settings
+          description: The names
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/KeystoreLiveConfigView'
+                type: array
+                items:
+                  type: string
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /v1/keystore/live/{section}:
+    parameters:
+    - name: section
+      in: path
+      required: true
+      schema:
+        type: string
+        enum:
+        - client
+        - proxy
+        - requested_vcs
+        - legal_person
+    get:
+      tags:
+      - Keystore Config
+      operationId: getConfigSection
+      summary: A section of the config, as it is in use
+      description: |
+        The value in use and, once saved, its version. Saved as the system parameter
+        `/config/{section}`; until then, the config file's. Root only.
+      responses:
+        '200':
+          description: The section
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeystoreLiveSectionView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     put:
       tags:
       - Keystore Config
-      operationId: putRuntimeConfig
-      summary: Change the settings that apply without a restart
+      operationId: putConfigSection
+      summary: Change a section without a restart
       description: |
-        The whole value is validated, saved (audited like any parameter) and applied at once.
+        The whole section is validated, saved (audited like any parameter) and applied at once.
         `expectedVersion` is the version it replaces, absent the first time. Root only.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/KeystoreLiveConfigEdit'
+              $ref: '#/components/schemas/KeystoreLiveSectionEdit'
       responses:
         '200':
-          description: The settings now in use
+          description: The section, with its new version
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/KeystoreLiveConfigView'
+                $ref: '#/components/schemas/KeystoreLiveSectionView'
         '400':
-          description: Not valid, or `expectedVersion` is not the saved one (changed meanwhile)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorInfo'
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /v1/keystore/config:
@@ -12339,55 +12375,75 @@ components:
         privateKey:
           type: string
           description: Its PEM private key; never returned
-    KeystoreLiveConfig:
-      type: object
-      description: What changes at runtime in the monolith; the rest of the config needs a restart.
-      required:
-      - vcs_requested
-      - class_id
-      - proxy_max_retries
-      properties:
-        vcs_requested:
-          type: array
-          description: Credentials asked to peers, as `ssi_auth.verify_req_config.vcs_requested`
-          items: {}
-        class_id:
-          type: string
-          description: Class this participant claims as a GNAP client
-        legal_person:
-          type:
-          - object
-          - 'null'
-          description: Gaia-X legal person, as `ssi_auth.gaia_config.legal_person`; null without Gaia-X
-        proxy_max_retries:
-          type: integer
-          minimum: 0
-          description: Default retries of the dataplane proxy
-        policy_cache_ttl_secs:
-          type: integer
-          minimum: 0
-          maximum: 3600
-          default: 10
-          description: Default L1 policy cache TTL in seconds for the dataplane PEP
-    KeystoreLiveConfigView:
+    KeystoreLiveSection:
+      description: The value of a section; the rest of the config needs a restart.
+      oneOf:
+      - type: object
+        title: client
+        description: How this agent introduces itself as a GNAP client
+        required:
+        - class_id
+        properties:
+          class_id:
+            type: string
+            description: Class this participant claims as a GNAP client
+          display:
+            type:
+            - object
+            - 'null'
+      - type: object
+        title: proxy
+        description: Defaults of the dataplane proxy
+        properties:
+          max_retries:
+            type: integer
+            minimum: 0
+            default: 3
+            description: Default retries of the dataplane proxy
+          policy_cache_ttl_secs:
+            type: integer
+            minimum: 0
+            maximum: 3600
+            default: 10
+            description: Default L1 policy cache TTL in seconds for the dataplane PEP
+          accept_invalid_certs:
+            type: boolean
+            default: false
+          allow_private_egress:
+            type: boolean
+            default: false
+      - type: object
+        title: requested_vcs
+        description: Credentials asked to peers
+        required:
+        - vcs_requested
+        properties:
+          vcs_requested:
+            type: array
+            description: Every entry a type, [A, B] (any one), or one_of options
+            items: {}
+      - type: object
+        title: legal_person
+        description: Gaia-X legal person; only with Gaia-X
+    KeystoreLiveSectionView:
       type: object
       required:
       - value
       properties:
         value:
-          $ref: '#/components/schemas/KeystoreLiveConfig'
+          $ref: '#/components/schemas/KeystoreLiveSection'
         version:
           type:
           - integer
           - 'null'
-          description: Null while the values are still the config file's
-    KeystoreLiveConfigEdit:
+          description: Null while the value is still the config file's
+    KeystoreLiveSectionEdit:
       type: object
       required:
       - value
       properties:
         value:
-          $ref: '#/components/schemas/KeystoreLiveConfig'
+          $ref: '#/components/schemas/KeystoreLiveSection'
         expectedVersion:
           type:
           - integer
@@ -12395,7 +12451,10 @@ components:
           description: Version it replaces; absent or null the first time
     KeystoreApplicationConfig:
       type: object
-      description: One optional section per agent, as loaded from the config file.
+      description: |
+        The monolith's config as loaded: defaults, then the config file, then the
+        `EUNOMIA_DS_AGENT__…` variables. Secrets are not in it (they live in the vault).
+      additionalProperties: true
       properties:
         '@context':
           description: '`https://w3id.org/eunomia/v1/keystore-context.jsonld`. Optional on input, where
@@ -12412,30 +12471,38 @@ components:
           type: string
           const: ApplicationConfig
           description: '`ApplicationConfig`. Optional on input; another type is refused.'
-        monolith:
-          type:
-          - object
-          - 'null'
-        transfer:
-          type:
-          - object
-          - 'null'
-        contracts:
-          type:
-          - object
-          - 'null'
+        address:
+          type: object
+          description: Public HTTP (and gRPC) address and API version
+        connection:
+          type: object
+        db:
+          type: object
+        vault:
+          type: object
+        oauth:
+          type: object
+        events:
+          type: object
+        host_aliases:
+          type: object
+        openapi_path:
+          type: string
+        cache:
+          type: object
+        agreements:
+          type: object
+        extensions:
+          type: object
+        proxy:
+          type: object
+        auth:
+          type: object
+          description: Wallet, DID, GNAP client, requested credentials and Gaia-X legal person
         catalog:
-          type:
-          - object
-          - 'null'
-        ssi_auth:
-          type:
-          - object
-          - 'null'
+          type: object
         gateway:
-          type:
-          - object
-          - 'null'
+          type: object
     KeystoreEditParameterCommand:
       type: object
       required:

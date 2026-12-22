@@ -777,14 +777,14 @@ task examples:push`,
     ],
   },
   {
-    id: 'mini',
-    label: 'Published Images (Mini)',
-    subtitle: 'Run pre-built Quay / GHCR containers with Postgres, Redis & Fafnir Wallet',
-    commands: `./scripts/run/run-mini.sh all
+    id: 'docker',
+    label: 'Docker Image',
+    subtitle: 'Run the image with Postgres, Redis & Fafnir Wallet, one compose per role',
+    commands: `./scripts/run/run-docker.sh all
 # Provider Admin UI -> http://localhost:1200/admin/
 # Consumer Admin UI -> http://localhost:1100/admin/`,
     output: [
-      'Levantando provider (mini) -> quay.io/eunomia_upm/ds-agent:0.4.0',
+      'Levantando provider (docker) -> ds-agent',
       'provider listo: http://localhost:1200/admin/',
       'consumer listo: http://localhost:1100/admin/',
     ],

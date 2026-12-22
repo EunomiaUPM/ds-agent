@@ -55,10 +55,9 @@ interface ServiceMeta {
 }
 
 const SERVICE_REGISTRY: Record<string, ServiceMeta> = {
-  monolith: {
+  address: {
     title: "Monolith Core",
-    description:
-      "Core node runtime: HTTP routing, SQL persistence, credentials, and network topology",
+    description: "Public HTTP and gRPC address of the node, and its API version",
     icon: Server,
     accentColor: "text-blue-500 bg-blue-500/10 border-blue-500/20",
     tag: "Core",
@@ -70,7 +69,7 @@ const SERVICE_REGISTRY: Record<string, ServiceMeta> = {
     accentColor: "text-purple-500 bg-purple-500/10 border-purple-500/20",
     tag: "Catalog",
   },
-  ssi_auth: {
+  auth: {
     title: "SSI & Identity",
     description:
       "Self-sovereign identity management, DIDs (Jwk/Web), Verifiable Credentials, and Gaia-X",
@@ -78,17 +77,16 @@ const SERVICE_REGISTRY: Record<string, ServiceMeta> = {
     accentColor: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20",
     tag: "Security",
   },
-  contracts: {
+  agreements: {
     title: "Contract Negotiation",
-    description:
-      "DSP data contract negotiation protocol, contract agreements, and policy evaluation",
+    description: "Default and maximum duration of the contract agreements this node signs",
     icon: FileText,
     accentColor: "text-amber-500 bg-amber-500/10 border-amber-500/20",
     tag: "DSP",
   },
-  transfer: {
+  proxy: {
     title: "Data Transfer Plane",
-    description: "Data planes, streaming pipelines, and transfer process lifecycle management",
+    description: "Dataplane proxy: retries, policy cache, certificates and private egress",
     icon: ArrowLeftRight,
     accentColor: "text-cyan-500 bg-cyan-500/10 border-cyan-500/20",
     tag: "Transfer",
@@ -110,11 +108,11 @@ const SERVICE_REGISTRY: Record<string, ServiceMeta> = {
   },
 };
 
-/** Detects the configured L2 cache backend (`redis`, `noop`, etc.) from a `cache` config object. */
+/** Detects the configured L2 cache backend (`redis`, `memory`, `none`) from a `cache` config object. */
 function detectCacheBackend(data: unknown): string | undefined {
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
   const rec = data as Record<string, unknown>;
-  const raw = rec.cache_type ?? rec.cacheType ?? rec.type;
+  const raw = rec.backend;
   if (typeof raw === "string" && raw.trim()) return raw.trim().toLowerCase();
   return undefined;
 }
@@ -635,12 +633,12 @@ function ServiceConfigCard({
                     Primary: PostgreSQL
                   </Badge>
                   <Badge
-                    variant={detectCacheBackend(data) === "noop" ? "secondary" : "info"}
+                    variant={detectCacheBackend(data) === "none" ? "secondary" : "info"}
                     size="xs"
                     className="font-mono"
                   >
-                    {detectCacheBackend(data) === "noop"
-                      ? "L2 Cache: Noop (Redis opt-out)"
+                    {detectCacheBackend(data) === "none"
+                      ? "L2 Cache: none (Redis opt-out)"
                       : `L2 Cache: ${(detectCacheBackend(data) ?? "redis").toUpperCase()}`}
                   </Badge>
                 </>
@@ -778,44 +776,34 @@ function ServiceConfigCard({
 // =============================================================================
 
 type Port = string | number;
-type CacheSummary = { cache_type?: string; port?: Port };
 
 /** The parts of the agent config the header cards read; any of them may be missing. */
 interface ConfigSummary {
-  monolith?: {
-    common?: {
-      hosts?: { http?: { protocol?: string; url?: string; port?: Port } };
-      db?: { db_type?: string; port?: Port };
-      connection?: { is_local?: boolean; is_prod?: boolean };
-      api?: { version?: string };
-    };
-    cache?: CacheSummary;
-  };
-  catalog?: { cache?: CacheSummary };
-  ssi_auth?: { wallet_config?: { wallet?: string }; did_config?: { type?: string } };
+  address?: { http?: { protocol?: string; host?: string; port?: Port }; version?: string };
+  db?: { engine?: string; port?: Port };
+  connection?: { is_prod?: boolean };
+  cache?: { backend?: string; port?: Port };
+  auth?: { wallet?: { wallet?: string }; did?: { type?: string } };
 }
 
 function MetricsOverview({ cfg }: { cfg: ConfigSummary }) {
   const servicesCount = Object.keys(cfg).length;
 
-  const monolithCommon = cfg?.monolith?.common;
-  const httpHost = monolithCommon?.hosts?.http;
-  const dbInfo = monolithCommon?.db;
-  const connection = monolithCommon?.connection;
-  const cacheInfo = cfg?.monolith?.cache || cfg?.catalog?.cache;
-  const ssiAuth = cfg?.ssi_auth;
+  const httpHost = cfg?.address?.http;
+  const dbInfo = cfg?.db;
+  const cacheInfo = cfg?.cache;
 
-  const isLocal = connection?.is_local ?? true;
-  const isProd = connection?.is_prod ?? false;
-  const hostUrl = httpHost?.url
-    ? `${httpHost.protocol || "http"}://${httpHost.url}:${httpHost.port || "1100"}`
+  const isProd = cfg?.connection?.is_prod ?? false;
+  const isLocal = !isProd && (!httpHost?.host || httpHost.host === "127.0.0.1");
+  const hostUrl = httpHost?.host
+    ? `${httpHost.protocol || "http"}://${httpHost.host}:${httpHost.port || "1100"}`
     : "127.0.0.1:1100";
-  const dbLabel = dbInfo?.db_type ? `${dbInfo.db_type} (${dbInfo.port || "1300"})` : "Postgres";
-  const cacheLabel = cacheInfo?.cache_type
-    ? `${cacheInfo.cache_type} (${cacheInfo.port || "6380"})`
-    : "Redis";
-  const walletType = ssiAuth?.wallet_config?.wallet || "Fafnir";
-  const didType = ssiAuth?.did_config?.type || "Jwk";
+  const dbLabel = dbInfo?.engine ? `${dbInfo.engine} (${dbInfo.port || "1300"})` : "Postgres";
+  const cacheLabel = cacheInfo?.backend
+    ? `${cacheInfo.backend}${cacheInfo.port ? ` (${cacheInfo.port})` : ""}`
+    : "none";
+  const walletType = cfg?.auth?.wallet?.wallet || "Fafnir";
+  const didType = cfg?.auth?.did?.type || "Jwk";
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6 w-full">
@@ -832,10 +820,10 @@ function MetricsOverview({ cfg }: { cfg: ConfigSummary }) {
         <div className="mt-3">
           <div className="text-2xl font-bold text-foreground tracking-tight">
             {servicesCount}{" "}
-            <span className="text-sm font-normal text-muted-foreground">Services</span>
+            <span className="text-sm font-normal text-muted-foreground">Sections</span>
           </div>
           <p className="text-xs text-foreground-300 mt-1 line-clamp-1">
-            Monolith, Catalog, SSI, Contracts, Transfer, Gateway
+            Address, database, vault, cache, auth, catalog, gateway…
           </p>
         </div>
       </div>
@@ -854,7 +842,7 @@ function MetricsOverview({ cfg }: { cfg: ConfigSummary }) {
           <div className="text-lg font-bold font-mono text-brand-sky truncate">{hostUrl}</div>
           <p className="text-xs text-foreground-300 mt-1 flex items-center gap-1.5">
             <Badge variant="outline" className="text-2xs px-1 py-0 h-4 border-line">
-              API {monolithCommon?.api?.version || "v1"}
+              API {cfg?.address?.version || "v1"}
             </Badge>
             <span>Active HTTP port</span>
           </p>

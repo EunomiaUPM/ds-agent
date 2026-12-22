@@ -17,9 +17,10 @@
 
 //! The event of a DSP message sent or received, which negotiation and transfer emit.
 
-use events::{EntityRef, EventCategory, EventOutcome, EventSeverity, FlowRefs, Topic, EventPayloadTrait};
+use events::{
+    EntityRef, EventCategory, EventOutcome, EventPayloadTrait, EventSeverity, FlowRefs, Topic,
+};
 use serde::{Deserialize, Serialize};
-
 
 /// Direction of a DSP or dataspace protocol exchange.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

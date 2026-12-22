@@ -12,31 +12,46 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { KeystoreApplicationConfigAddress } from './keystoreApplicationConfigAddress';
+import type { KeystoreApplicationConfigAgreements } from './keystoreApplicationConfigAgreements';
+import type { KeystoreApplicationConfigAuth } from './keystoreApplicationConfigAuth';
+import type { KeystoreApplicationConfigCache } from './keystoreApplicationConfigCache';
 import type { KeystoreApplicationConfigCatalog } from './keystoreApplicationConfigCatalog';
-import type { KeystoreApplicationConfigContracts } from './keystoreApplicationConfigContracts';
+import type { KeystoreApplicationConfigConnection } from './keystoreApplicationConfigConnection';
+import type { KeystoreApplicationConfigDb } from './keystoreApplicationConfigDb';
+import type { KeystoreApplicationConfigEvents } from './keystoreApplicationConfigEvents';
+import type { KeystoreApplicationConfigExtensions } from './keystoreApplicationConfigExtensions';
 import type { KeystoreApplicationConfigGateway } from './keystoreApplicationConfigGateway';
-import type { KeystoreApplicationConfigMonolith } from './keystoreApplicationConfigMonolith';
-import type { KeystoreApplicationConfigSsiAuth } from './keystoreApplicationConfigSsiAuth';
-import type { KeystoreApplicationConfigTransfer } from './keystoreApplicationConfigTransfer';
+import type { KeystoreApplicationConfigHostAliases } from './keystoreApplicationConfigHostAliases';
+import type { KeystoreApplicationConfigOauth } from './keystoreApplicationConfigOauth';
+import type { KeystoreApplicationConfigProxy } from './keystoreApplicationConfigProxy';
+import type { KeystoreApplicationConfigVault } from './keystoreApplicationConfigVault';
 
 /**
- * One optional section per agent, as loaded from the config file.
+ * The monolith's config as loaded: defaults, then the config file, then the
+ * `EUNOMIA_DS_AGENT__…` variables. Secrets are not in it (they live in the vault).
  */
 export interface KeystoreApplicationConfig {
   /** `https://w3id.org/eunomia/v1/keystore-context.jsonld`. Optional on input, where it is assumed; another context is refused. */
   '@context'?: 'https://w3id.org/eunomia/v1/keystore-context.jsonld' | string[];
   /** `ApplicationConfig`. Optional on input; another type is refused. */
   '@type'?: 'ApplicationConfig';
-  /** @nullable */
-  monolith?: KeystoreApplicationConfigMonolith;
-  /** @nullable */
-  transfer?: KeystoreApplicationConfigTransfer;
-  /** @nullable */
-  contracts?: KeystoreApplicationConfigContracts;
-  /** @nullable */
+  /** Public HTTP (and gRPC) address and API version */
+  address?: KeystoreApplicationConfigAddress;
+  connection?: KeystoreApplicationConfigConnection;
+  db?: KeystoreApplicationConfigDb;
+  vault?: KeystoreApplicationConfigVault;
+  oauth?: KeystoreApplicationConfigOauth;
+  events?: KeystoreApplicationConfigEvents;
+  host_aliases?: KeystoreApplicationConfigHostAliases;
+  openapi_path?: string;
+  cache?: KeystoreApplicationConfigCache;
+  agreements?: KeystoreApplicationConfigAgreements;
+  extensions?: KeystoreApplicationConfigExtensions;
+  proxy?: KeystoreApplicationConfigProxy;
+  /** Wallet, DID, GNAP client, requested credentials and Gaia-X legal person */
+  auth?: KeystoreApplicationConfigAuth;
   catalog?: KeystoreApplicationConfigCatalog;
-  /** @nullable */
-  ssi_auth?: KeystoreApplicationConfigSsiAuth;
-  /** @nullable */
   gateway?: KeystoreApplicationConfigGateway;
-}
+  [key: string]: unknown;
+ }

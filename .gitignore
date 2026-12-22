@@ -40,14 +40,12 @@ static/vault/**
 !static/vault/**/*.example
 !static/vault/**/*.gitkeep
 
+# Local key files of the old format: never commit them.
 cert.json.example
 private_key.json.example
 public_key.json.example
-*.ps1
 
-# ENVIRONMENT
-static/environment/envs/**
-!static/environment/envs/**/*.example
+*.ps1
 
 .claude
 .codegraph/

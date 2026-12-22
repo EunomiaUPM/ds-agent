@@ -7,7 +7,7 @@
 #   --agents=standalone|docker|local
 #             standalone: self-contained examples stack (Provider + Consumer + Fafnir + Mock Backend,
 #                         no external Heimdall repo checkout needed — recommended for CI)
-#             docker:     start heimdall + mini provider/consumer with compose
+#             docker:     start heimdall + the provider/consumer composes
 #             local:      use agents already running on this machine (cargo, IDE)
 #   --tck=docker|jar
 #             docker:     run eclipsedataspacetck/dsp-tck-runtime:1.0.0-RC6
@@ -173,10 +173,10 @@ write_override() {
   {
     echo "services:"
     if [[ -n "$AGENT_IMAGE" ]]; then
-      echo "  ${service}-setup:"
+      echo "  setup:"
       echo "    image: \"${AGENT_IMAGE}\""
     fi
-    echo "  ${service}:"
+    echo "  agent:"
     [[ -n "$AGENT_IMAGE" ]] && echo "    image: \"${AGENT_IMAGE}\""
     echo "    environment:"
     echo "      DSP_TCK_MAPPING: \"${TCK_MAPPING_IN_CONTAINER}\""
@@ -233,9 +233,9 @@ start_stacks() {
   [[ -n "$AGENT_IMAGE" ]] || warn "AGENT_IMAGE not set: the compose image must already include TCK mode"
 
   docker compose -f "$HEIMDALL_DIR/docker-compose.yml" up -d
-  docker compose -f "$DEPLOYMENT_DIR/docker-compose.mini.provider.yaml" \
+  docker compose -f "$DEPLOYMENT_DIR/docker-compose.provider.yaml" \
     -f "$(write_override provider)" up -d
-  docker compose -f "$DEPLOYMENT_DIR/docker-compose.mini.consumer.yaml" \
+  docker compose -f "$DEPLOYMENT_DIR/docker-compose.consumer.yaml" \
     -f "$(write_override consumer)" up -d
   ok "Containers started"
 }

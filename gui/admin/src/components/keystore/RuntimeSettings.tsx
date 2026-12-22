@@ -33,7 +33,7 @@ type LegalPerson = {
   headquarters_address: Address;
 };
 
-/** What changes at runtime in the monolith (`AgentLive`). */
+/** What changes at runtime in the monolith, as the form edits it. */
 type AgentLive = {
   vcs_requested: VcRequirement[];
   class_id: string;
@@ -42,10 +42,56 @@ type AgentLive = {
   policy_cache_ttl_secs?: number;
 };
 
-/** What `GET /keystore/live` answers: the values in use and, once saved, their version. */
-type LiveView = { value: AgentLive; version: number | null };
+/** What `GET /keystore/live/{section}` answers: the section in use and, once saved, its version. */
+type SectionView<T> = { value: T; version: number | null };
+
+/** The editable sections the monolith serves; `legal_person` only with Gaia-X. */
+type LiveSections = {
+  client: SectionView<{ class_id: string; display?: string | null }>;
+  requested_vcs: SectionView<{ vcs_requested: VcRequirement[] }>;
+  proxy: SectionView<
+    { max_retries: number; policy_cache_ttl_secs?: number } & Record<string, unknown>
+  >;
+  legal_person?: SectionView<LegalPerson>;
+};
 
 const URL = "/v1/keystore/live";
+
+/** Every section, each from `{api}/keystore/live/{section}`; `null` if the agent does not serve them. */
+const fetchSections = async (): Promise<LiveSections | null> => {
+  const names = await customInstance<{ status: number; data: string[] }>(URL);
+  if (names.status !== 200) return null;
+  const entries = await Promise.all(
+    names.data.map(async (name) => {
+      const res = await customInstance<{ status: number; data: SectionView<unknown> }>(
+        `${URL}/${name}`,
+      );
+      return [name, res.data] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as unknown as LiveSections;
+};
+
+/** The sections as the form shows them. */
+const toForm = (sections: LiveSections): AgentLive => ({
+  vcs_requested: sections.requested_vcs.value.vcs_requested,
+  class_id: sections.client.value.class_id,
+  legal_person: sections.legal_person?.value ?? null,
+  proxy_max_retries: sections.proxy.value.max_retries,
+  policy_cache_ttl_secs: sections.proxy.value.policy_cache_ttl_secs,
+});
+
+/** The form back as sections, keeping what it does not edit. */
+const fromForm = (draft: AgentLive, sections: LiveSections): Record<string, unknown> => ({
+  client: { ...sections.client.value, class_id: draft.class_id },
+  requested_vcs: { ...sections.requested_vcs.value, vcs_requested: draft.vcs_requested },
+  proxy: {
+    ...sections.proxy.value,
+    max_retries: draft.proxy_max_retries,
+    policy_cache_ttl_secs: draft.policy_cache_ttl_secs,
+  },
+  ...(sections.legal_person && draft.legal_person ? { legal_person: draft.legal_person } : {}),
+});
 
 /** Types the agents know, offered while typing. */
 const KNOWN_TYPES = [
@@ -72,14 +118,17 @@ const LIVE_QUERY_KEY = ["keystore-live"];
 export const RuntimeSettings = () => {
   const queryClient = useQueryClient();
   // `null` when the agent does not serve them (no root, or no keystore).
-  const { data: view = null, refetch } = useQuery({
+  const { data: sections = null, refetch } = useQuery({
     queryKey: LIVE_QUERY_KEY,
-    queryFn: async () => {
-      const res = await customInstance<{ status: number; data: LiveView }>(URL);
-      return res.status === 200 ? res.data : null;
-    },
+    queryFn: fetchSections,
     retry: false,
   });
+  const view = sections && { value: toForm(sections) };
+  // The newest saved section's version; `0` while all are the config file's.
+  const savedVersion = Math.max(
+    0,
+    ...Object.values(sections ?? {}).map((section) => section?.version ?? 0),
+  );
   // The user's edits; `null` while the form shows what is saved.
   const [edits, setDraft] = useState<AgentLive | null>(null);
   const draft = edits ?? view?.value ?? null;
@@ -90,26 +139,28 @@ export const RuntimeSettings = () => {
     setDraft(null);
   };
 
-  /** Saves over `expectedVersion` (the one loaded, unless saving over a newer one). */
-  const save = async (expectedVersion: number | null = view?.version ?? null) => {
-    if (!draft) return;
+  /** Saves the changed sections, each over its version in `base` (the loaded ones, unless saving over newer ones). */
+  const save = async (base: LiveSections | null = sections) => {
+    if (!draft || !base) return;
     setIsSaving(true);
     try {
-      const res = await customInstance<{ status: number; data: LiveView }>(URL, {
-        method: "PUT",
-        data: { value: draft, expectedVersion },
-      });
-      queryClient.setQueryData(LIVE_QUERY_KEY, res.data);
+      const values = fromForm(draft, base);
+      const bases = base as unknown as Record<string, SectionView<unknown>>;
+      for (const [name, value] of Object.entries(values)) {
+        if (same(value, bases[name].value)) continue;
+        await customInstance(`${URL}/${name}`, {
+          method: "PUT",
+          data: { value, expectedVersion: bases[name].version },
+        });
+      }
+      await queryClient.invalidateQueries({ queryKey: LIVE_QUERY_KEY });
       setDraft(null);
-      toast.success(`Runtime settings saved (version ${res.data.version})`);
+      toast.success("Runtime settings saved");
     } catch (err) {
       if (isConflict(err)) {
         conflictToast(
           () => load(),
-          async () => {
-            const res = await customInstance<{ status: number; data: LiveView }>(URL);
-            if (res.status === 200) save(res.data.version);
-          },
+          async () => save(await fetchSections()),
         );
       } else {
         toast.error(err instanceof Error ? err.message : "The settings were not saved");
@@ -132,8 +183,8 @@ export const RuntimeSettings = () => {
           <p className="text-sm font-semibold">Runtime settings</p>
           <p className="text-xs text-muted-foreground">
             They apply at once, without a restart.{" "}
-            {view.version
-              ? `Saved, version ${view.version}.`
+            {savedVersion
+              ? `Saved, version ${savedVersion}.`
               : "Still the ones of the config file."}
           </p>
         </div>

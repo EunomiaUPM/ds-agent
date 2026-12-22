@@ -52,8 +52,10 @@ import, SSI authority & peer onboarding, reactive DSP negotiation/transfer over 
 WebSockets, and signed event webhooks + DLQ management — asserting **0 JS runtime errors** and
 **0 HTTP 5xx responses** with `trace: 'retain-on-failure'`.
 
+They run against the full SSI stack (Keycloak, heimdall, Vault, both agents), which is moving to
+[eunomia-deployment](https://github.com/EunomiaUPM/eunomia-deployment); with it up:
+
 ```bash
-docker compose -f deployment/qa/docker-compose.full-ssi.yaml up -d --build --wait
 cd gui
 npm install --no-save @playwright/test@1.51.1
 npx playwright install chromium

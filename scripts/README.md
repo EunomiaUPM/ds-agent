@@ -6,7 +6,7 @@ it can be launched from any working directory. Most tasks of the root `Taskfile.
 
 | Folder | Scripts | What they do |
 |---|---|---|
-| `run/` | `run-mini.sh` | Brings up the containerized mini stacks (`provider`, `consumer`, or `all`, plus `--down`) and waits until `/.well-known/dspace-version` responds. |
+| `run/` | `run-docker.sh` | Brings up the Docker composes (`provider`, `consumer`, or `all`, plus `--down`) and waits until `/.well-known/dspace-version` responds. |
 | | `run-provider-dev.sh`, `run-consumer-dev.sh` | Dev mode: starts Postgres, Redis and Fafnir in Docker (`deployment/dev`), spawns the Vite admin console, runs `monolith setup`, and watches `monolith start` from source. |
 | `onboarding/` | `auto-onboarding-dev.sh`, `auto-onboarding-mini.sh` | Full bidirectional SSI onboarding against an authority on `:1500`: preflight check, wallet link, OID4VCI credentials for both consumer and provider, and mutual GNAP + OID4VP peer authentication (`Consumer <-> Provider`). |
 | `data/` | `populate_all.sh`, `populate_mock_*.sh`, `populate_peer_catalogs.sh` | Seed mock catalogs, data schemas, contracts, transfers, known mates and cached peer catalogs into a running agent. |

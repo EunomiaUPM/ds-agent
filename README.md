@@ -141,18 +141,19 @@ Every crate has its own README with its structure, API and tests.
 
 ### Try it with the published images
 
-The mini stacks start a database, Redis, a wallet and the agent for one participant:
+One compose per role starts a database, Redis, a wallet and the agent (the image, built from the
+repository unless `EUNOMIA_IMAGE` names one):
 
 ```bash
-task deployment:mini:provider   # provider on http://localhost:1200
-task deployment:mini:consumer   # consumer on http://localhost:1100
+task deployment:docker:provider   # provider on http://localhost:1200
+task deployment:docker:consumer   # consumer on http://localhost:1100
 ```
 
-`scripts/run/run-mini.sh [provider|consumer|all] [--down]` brings up the same stacks and waits until
-each agent answers on `/.well-known/dspace-version`. The mini stacks use the `static` identity
-(local evaluation only: no sign-in, every request acts as the root system user). For production
-deployments with Vault mTLS, persistent volumes, TLS reverse proxy, and Keycloak OIDC, see
-[`deployment/prod/README.md`](deployment/prod/README.md).
+`scripts/run/run-docker.sh [provider|consumer|all] [--down]` brings up the same composes and waits until
+each agent answers on `/.well-known/dspace-version`. They use the `static` identity (local evaluation
+only: no sign-in, every request acts as the root system user). How to configure it, what services it
+takes and what production needs is in [`config/README.md`](config/README.md); the production deployment
+itself is in [eunomia-deployment](https://github.com/EunomiaUPM/eunomia-deployment).
 
 To run a whole dataspace (authority, provider and consumer), optionally behind Keycloak, use the
 mini deployment of [eunomia-deployment](https://github.com/EunomiaUPM/eunomia-deployment).
@@ -174,14 +175,15 @@ task deployment:dev:consumer
 task env:onboard:dev
 ```
 
-Every agent binary has two commands, both driven by a YAML config under
-`static/environment/config`. Paths inside the dev configs are relative to `crates/monolith`,
-so run them from there:
+The agent has two commands, both driven by a YAML config: [`config/ds-agent.dev.yaml`](config/ds-agent.dev.yaml)
+when it runs from its code. Its paths are relative to `crates/monolith`, and it holds the consumer: the
+provider takes a few `EUNOMIA_DS_AGENT__…` variables, which `task env:dev:provider:setup` and
+`task env:dev:provider:start` set (see [`config/README.md`](config/README.md#roles)):
 
 ```bash
 cd crates/monolith
-cargo run setup -e ../../static/environment/config/dev/dev.provider.yaml   # vault secrets and migrations
-cargo run start -e ../../static/environment/config/dev/dev.provider.yaml   # seed, then serve
+cargo run setup --env-file ../../config/ds-agent.dev.yaml   # vault secrets and migrations
+cargo run start --env-file ../../config/ds-agent.dev.yaml   # seed, then serve
 ```
 
 `setup` writes only the vault secrets that are missing, from their file or, without it, from its

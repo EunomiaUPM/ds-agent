@@ -34,6 +34,7 @@ use uuid::Uuid;
 use ymir_client::http_client;
 use ymir_client::HttpBody;
 use ymir_client::{ClientService, ClientTrait};
+use ymir_core::errors::Errors;
 use ymir_core::utils::bearer_headers;
 
 use crate::negotiation::negotiate_to_finalized;
@@ -411,11 +412,22 @@ pub(crate) async fn proxy_get(url: &str, token: Option<&str>) -> (u16, String) {
             let text = resp.text().await.unwrap_or_default();
             (status, text)
         }
-        Err(e @ ymir_core::errors::Errors::PetitionError { .. }) => {
-            let status = e.http_code().map(|c| c.as_u16()).unwrap_or(502);
-            (status, e.reason().to_string())
+        Err(e) => {
+            // A 5xx comes as a third party's failure, with the petition as its source.
+            let petition = match &e {
+                Errors::PetitionError { .. } => Some(&e),
+                Errors::RelayedError { .. } => e
+                    .base()
+                    .source()
+                    .and_then(|source| source.downcast_ref::<Errors>()),
+                _ => None,
+            };
+            let Some(petition) = petition else {
+                panic!("unexpected GET error on {url}: {e:?}")
+            };
+            let status = petition.http_code().map(|c| c.as_u16()).unwrap_or(502);
+            (status, petition.reason().to_string())
         }
-        Err(other) => panic!("unexpected GET error on {url}: {other:?}"),
     }
 }
 

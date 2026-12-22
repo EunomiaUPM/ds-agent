@@ -205,14 +205,14 @@ jq -n \
 # Acta de Trazabilidad y Evidencia TRL 6 — Eunomia DS-Agent (Topología Monolito)
 
 ## 1. Identificación
-- **Caso / Alcance:** Certificación integrada TRL 6 del conector Eunomia DS-Agent (Catálogo DCAT-AP/SHACL, Negociación DSP \`2025-1\`, Transferencia y Data Plane HTTP Pull/Finite/Push + Kafka Push, Identidad SSI OID4VCI/OID4VP/GNAP/Gaia-X con Fafnir \`v0.5.0\`, Vault mTLS, Keycloak OIDC \`strict=true\`, Event Bus con Outbox/DLQ y Consola Web \`/admin\`).
+- **Caso / Alcance:** Certificación integrada TRL 6 del conector Eunomia DS-Agent (Catálogo DCAT-AP/SHACL, Negociación DSP \`2025-1\`, Transferencia y Data Plane HTTP Pull/Finite/Push + Kafka Push, Identidad SSI OID4VCI/OID4VP/GNAP/Gaia-X con Fafnir \`v0.6.0\`, Vault mTLS, Keycloak OIDC \`strict=true\`, Event Bus con Outbox/DLQ y Consola Web \`/admin\`).
 - **Fecha de generación (UTC):** \`${ISO_DATE_UTC}\` (zona local del ejecutor: \`UTC${LOCAL_TZ}\`)
 - **Organización Proveedora / Operador:** \`[Completar en piloto / CI Release]\`
 - **Organización Consumidora / Operador:** \`[Completar en piloto / CI Release]\`
 - **Responsable de aceptación:** \`[Completar firma y fecha]\`
 
 ## 2. Sistema Ensayado
-- **Topología certificada:** **Monolito** (\`crates/monolith\` + \`deployment/Dockerfile\` + \`deployment/prod/\`)
+- **Topología certificada:** **Monolito** (\`crates/monolith\` + \`deployment/Dockerfile\` + \`config/\`; despliegue de producción en \`eunomia-deployment\`)
 - **Revisión \`ds-protocol\`:** \`${DS_SHA}\` (rama \`${DS_BRANCH}\`, árbol \`${DS_DIRTY}\`)
 - **Revisión \`ymir\` (fijada en \`Cargo.toml\`):** \`${YMIR_PINNED_REV:-${YMIR_PINNED_BRANCH:-ver Cargo.toml}}\`
 - **Checkout local \`ymir\`:** \`${YMIR_LOCAL_SHA}\`
@@ -224,8 +224,8 @@ jq -n \
 - **Toolchain y plataforma:** \`${RUSTC_VER}\` · \`${CARGO_VER}\` · Node \`${NODE_VER}\` · \`${TSC_VER}\` · \`${HOST_OS}\`
 
 ## 3. Entorno y Datos
-- **Componentes reales en el cinturón E2E (\`L1\`–\`L4\`):** PostgreSQL \`16-alpine\`, Redis \`7-alpine\`, HashiCorp Vault \`1.21\` (KV v2 + mTLS), Fafnir Wallet \`v0.5.0\`, Keycloak \`26.1\` (\`strict=true\` multi-rol), Redpanda \`v24.2.8\` (Kafka), OpenTelemetry Collector \`0.136.0\` + Jaeger \`2.10.0\` y Eclipse DSP TCK \`1.0.0-RC6\`.
-- **Componentes simulados en QA automatizado:** Upstream de datos HTTP Pull/Push, servidor OAuth2 de rotación rápida (TTL 2–3 s) y endpoints Gaia-X Notary/Compliance en \`deployment/qa/mock-services/server.py\` y \`examples/mock-backend/server.py\`.
+- **Componentes reales en el cinturón E2E (\`L1\`–\`L4\`):** PostgreSQL \`16-alpine\`, Redis \`8-alpine\`, HashiCorp Vault \`1.21\` (KV v2 + mTLS), Fafnir Wallet \`v0.6.0\`, Keycloak \`26.1\` (\`strict=true\` multi-rol), Redpanda \`v24.2.8\` (Kafka), OpenTelemetry Collector \`0.136.0\` + Jaeger \`2.10.0\` y Eclipse DSP TCK \`1.0.0-RC6\`.
+- **Componentes simulados en QA automatizado:** Upstream de datos HTTP Pull/Push, servidor OAuth2 de rotación rápida (TTL 2–3 s) y endpoints Gaia-X Notary/Compliance en \`examples/mock-backend/server.py\` (el stack de QA completo pasa a \`eunomia-deployment\`).
 
 ## 4. Resultados Registrados en este Paquete
 

@@ -52,7 +52,12 @@ async fn monolith_bff_proxies_domain_prefixes_and_streams_live_utf8_events_over_
     assert!(negs["items"].is_array());
 
     let ks_live = p.get("/admin/api/keystore/live").await;
-    assert!(ks_live["value"].is_object());
+    assert!(
+        ks_live
+            .as_array()
+            .is_some_and(|names| names.iter().any(|name| name == "proxy")),
+        "{ks_live}"
+    );
 
     let unread = p.get("/admin/api/events/unread-count").await;
     assert!(unread["unreadCount"].is_number() || unread["count"].is_number() || unread.is_object());

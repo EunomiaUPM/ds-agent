@@ -6,13 +6,18 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$ROOT_DIR/deployment/dev"
 
 # 1. Environment variables
-export VAULT_PATH="./../../static/vault/provider/secrets"
-export VAULT_APP_DB="db.json.example"
-export VAULT_APP_WALLET="wallet.json.example"
-export VAULT_APP_PRIV_KEY="private_key.json.example"
-export VAULT_APP_PUB_PKEY="public_key.json.example"
-export VAULT_APP_CERT="cert.json.example"
 export RUST_BACKTRACE="1"
+# The role over config/ds-agent.dev.yaml (see config/README.md).
+export EUNOMIA_DS_AGENT__ADDRESS__HTTP__PORT="1200"
+export EUNOMIA_DS_AGENT__ADDRESS__GRPC__PORT="1201"
+export EUNOMIA_DS_AGENT__DB__PORT="1400"
+export EUNOMIA_DS_AGENT__DB__NAME="mini_provider"
+export EUNOMIA_DS_AGENT__CACHE__PORT="6379"
+export EUNOMIA_DS_AGENT__AUTH__WALLET__API__HTTP__PORT="7002"
+export EUNOMIA_DS_AGENT__AUTH__CLIENT__CLASS_ID="Provider"
+export EUNOMIA_DS_AGENT__AUTH__LEGAL_PERSON__NAME="EunomiaProvider"
+export EUNOMIA_DS_AGENT__VAULT__DIR="./../../static/vault/provider/store"
+export EUNOMIA_DS_AGENT__VAULT__SEED_DIR="./../../static/vault/provider"
 # Tracing/metrics (opt-in): start docker-compose.observability.yaml and export OTEL_EXPORTER_OTLP_ENDPOINT.
 if [ -n "${OTEL_EXPORTER_OTLP_ENDPOINT:-}" ]; then
     export OTEL_RESOURCE_ATTRIBUTES="${OTEL_RESOURCE_ATTRIBUTES:-participant=provider}"
@@ -30,7 +35,7 @@ trap cleanup EXIT INT TERM
 
 # 2. Start dependencies
 echo -e "\033[0;36mStarting dependencies (provider)...\033[0m"
-docker compose -f docker-compose.mini.dev.provider.yaml up -d
+docker compose -f docker-compose.provider.yaml up -d
 
 # 3. Wait for DB
 echo -e "\033[0;36mWaiting for DB to be ready...\033[0m"
@@ -65,7 +70,7 @@ echo -e "\033[0;32mfafnir-wallet ready\033[0m"
 # 6. Backend setup & live start
 echo -e "\033[0;36mRunning setup...\033[0m"
 cd "$ROOT_DIR/crates/monolith"
-cargo run setup -e ../../static/environment/config/dev/dev.provider.yaml
+cargo run setup -e ../../config/ds-agent.dev.yaml
 
 echo -e "\033[0;36mStarting provider...\033[0m"
-cargo watch -i "vault/*" -x "run start -e ../../static/environment/config/dev/dev.provider.yaml"
+cargo watch -i "vault/*" -x "run start -e ../../config/ds-agent.dev.yaml"

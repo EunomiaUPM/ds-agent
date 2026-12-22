@@ -6,21 +6,21 @@ vars:
   DEPLOYMENT_DIR: deployment
 
 # ─────────────────────────────────────────────────────────────────────────────
-# MINI — launch full Consumer/Provider stacks (db + redis + setup + service)
+# DOCKER — the Consumer or the Provider with its image (db + redis + wallet + setup + agent)
 # Usage:
-#   task mini:consumer
-#   task mini:provider
+#   task docker:consumer
+#   task docker:provider
 # ─────────────────────────────────────────────────────────────────────────────
 tasks:
-  mini:consumer:
-    desc: "Start Consumer mini stack (db + redis + setup + service)"
+  docker:consumer:
+    desc: "Start the Consumer with its image (db + redis + wallet + setup + agent)"
     cmds:
-      - docker compose -f {{.DEPLOYMENT_DIR}}/docker-compose.mini.consumer.yaml up
+      - docker compose -f {{.DEPLOYMENT_DIR}}/docker-compose.consumer.yaml up --build
 
-  mini:provider:
-    desc: "Start Provider mini stack (db + redis + setup + service)"
+  docker:provider:
+    desc: "Start the Provider with its image (db + redis + wallet + setup + agent)"
     cmds:
-      - docker compose -f {{.DEPLOYMENT_DIR}}/docker-compose.mini.provider.yaml up
+      - docker compose -f {{.DEPLOYMENT_DIR}}/docker-compose.provider.yaml up --build
 
   # ─────────────────────────────────────────────────────────────────────────
   # DEV — launch infra only (db + redis) for local development

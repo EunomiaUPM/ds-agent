@@ -1,0 +1,74 @@
+# The agent in its container: the config of the image and of deployment/docker-compose.<role>.yaml.
+# What is not here keeps its default, and a variable EUNOMIA_DS_AGENT__… goes over it; the compose
+# sets the four that make it the consumer or the provider. Every option is in config/README.md.
+
+# Where the others reach it: containers, and the machine itself through Docker. `port` is the one
+# published on the machine (the compose sets it); inside its container it always listens on 1100.
+address:
+  http:
+    host: 'host.docker.internal'
+    port: 1100
+    internal_port: 1100
+  version: 'v1'
+
+# The services of its compose. User and password: the vault (secrets/db.json, secrets/cache.json).
+db:
+  engine: postgres
+  host: 'db'
+  port: 5432
+  name: 'mini_consumer'
+
+cache:
+  backend: redis
+  host: 'redis'
+  port: 6379
+
+openapi_path: '/app/static/specs/openapi/merged_openapi.json'
+
+agreements:
+  default_duration: P180D
+  max_duration: P365D
+
+# The data sources of a development machine are private addresses.
+proxy:
+  allow_private_egress: true
+
+auth:
+  wallet:
+    api:
+      http:
+        host: 'wallet'
+        port: 7001
+  did:
+    type: Jwk
+  client:
+    class_id: 'Consumer'
+  requested_vcs:
+    vcs_requested: [DataSpaceParticipant]
+  # The company in its Gaia-X LegalPerson credential.
+  legal_person:
+    name: 'EunomiaConsumer'
+    description: 'Node of the Eunomia data space'
+    legal_address: &address
+      country_code: 'ES'
+      country_name: 'Spain'
+      locality: 'Madrid'
+      postal_code: '28040'
+      street_address: 'Av. Complutense, 30, Moncloa - Aravaca'
+    headquarters_address: *address
+
+catalog:
+  policy_templates_folder: '/app/static/policy_templates'
+
+# The console's calls go to the agent inside its container, not out to its public name and back.
+gateway:
+  upstreams:
+    auth: &self
+      http:
+        host: 'agent'
+        port: 1100
+      version: 'v1'
+    catalog: *self
+    contracts: *self
+    transfer: *self
+  discovery_allow_private_egress: true

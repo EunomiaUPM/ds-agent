@@ -1,0 +1,73 @@
+# The agent from its code, with deployment/dev/docker-compose.<role>.yaml: Postgres, Redis and its
+# wallet on 127.0.0.1. The scripts (scripts/run) start it from crates/monolith, so the paths are
+# relative to that folder, and they set the EUNOMIA_DS_AGENT__… variables of its role: ports, database,
+# class, company and vault. Every option is in config/README.md.
+
+address:
+  http:
+    host: '127.0.0.1'
+    port: 1100
+  grpc:
+    protocol: 'grpc'
+    host: '127.0.0.1'
+    port: 1101
+  version: 'v1'
+
+db:
+  engine: postgres
+  host: '127.0.0.1'
+  port: 1300
+  name: 'mini_consumer'
+
+# Files in clear, seeded from static/vault/<role> by `setup`.
+vault:
+  backend: file
+  dir: './../../static/vault/consumer/store'
+  seed_dir: './../../static/vault/consumer'
+
+cache:
+  backend: redis
+  host: '127.0.0.1'
+  port: 6380
+
+# An agent in Docker says it is at `host.docker.internal`.
+host_aliases:
+  'host.docker.internal': '127.0.0.1'
+
+openapi_path: './../../static/specs/openapi/merged_openapi.json'
+
+agreements:
+  default_duration: P180D
+  max_duration: P365D
+
+proxy:
+  allow_private_egress: true
+
+auth:
+  wallet:
+    api:
+      http:
+        host: '127.0.0.1'
+        port: 7001
+  did:
+    type: Jwk
+  client:
+    class_id: 'Consumer'
+  requested_vcs:
+    vcs_requested: [DataSpaceParticipant]
+  legal_person:
+    name: 'EunomiaConsumer'
+    description: 'Node of the Eunomia data space'
+    legal_address: &address
+      country_code: 'ES'
+      country_name: 'Spain'
+      locality: 'Madrid'
+      postal_code: '28040'
+      street_address: 'Av. Complutense, 30, Moncloa - Aravaca'
+    headquarters_address: *address
+
+catalog:
+  policy_templates_folder: './../../static/policy_templates'
+
+gateway:
+  discovery_allow_private_egress: true

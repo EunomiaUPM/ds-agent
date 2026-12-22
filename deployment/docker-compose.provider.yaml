@@ -1,0 +1,96 @@
+# The provider with its image: Postgres, Redis, its wallet and the agent. The config is config/ds-agent.yaml,
+# in the image; the variables below make it the provider. With `--build` it builds the image from this
+# repository. Peers reach it at host.docker.internal:1200, and so does the machine.
+name: ds-agent-provider
+
+x-agent: &agent
+  image: ${EUNOMIA_IMAGE:-ds-agent}
+  build:
+    context: ..
+    dockerfile: deployment/Dockerfile
+  environment:
+    EUNOMIA_DS_AGENT__ADDRESS__HTTP__PORT: 1200
+    EUNOMIA_DS_AGENT__DB__NAME: mini_provider
+    EUNOMIA_DS_AGENT__AUTH__CLIENT__CLASS_ID: Provider
+    EUNOMIA_DS_AGENT__AUTH__LEGAL_PERSON__NAME: EunomiaProvider
+  volumes:
+    - ../static/vault/provider/secrets:/app/vault/secrets:ro
+    - agent-vault:/app/vault/store
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: mini_provider
+      POSTGRES_PASSWORD: mini_provider
+      POSTGRES_DB: mini_provider
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mini_provider"]
+      interval: 5s
+      retries: 10
+
+  # Redis 8: the cache needs its JSON module. The password is the one of secrets/cache.json.
+  redis:
+    image: redis:8-alpine
+    restart: always
+    command: ["redis-server", "--requirepass", "ds_core_provider_redis"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "ds_core_provider_redis", "ping"]
+      interval: 5s
+      retries: 10
+
+  wallet-setup:
+    image: rmenendez8/fafnir:v0.6.0
+    command: ["setup", "--env-file", "config/fafnir.yaml"]
+    volumes: &wallet-volumes
+      - wallet-data:/app/data
+      - wallet-keys:/app/vault/store
+
+  # It has no authentication: its port is not published.
+  wallet:
+    image: rmenendez8/fafnir:v0.6.0
+    restart: always
+    depends_on:
+      wallet-setup: { condition: service_completed_successfully }
+    volumes: *wallet-volumes
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:7001/readiness"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  setup:
+    <<: *agent
+    command: ["setup", "--env-file", "config/ds-agent.yaml"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: "no"
+
+  agent:
+    <<: *agent
+    command: ["start", "--env-file", "config/ds-agent.yaml"]
+    restart: unless-stopped
+    ports:
+      - "1200:1100"
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      wallet: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:1100/.well-known/dspace-version"]
+      interval: 5s
+      retries: 20
+
+# Delete them together to start from scratch: the agent's identity is in its vault and its wallet.
+volumes:
+  db-data:
+  agent-vault:
+  wallet-data:
+  wallet-keys:

@@ -62,7 +62,7 @@ Navigate to **Agent → Wallet** in the left sidebar. The **Info** tab displays 
 
 ## Step 2: Obtain Verifiable Credentials (Heimdall OID4VCI or Gaia-X)
 
-Peers verify each other's Verifiable Credentials during onboarding. Choose **Option A** when running with a **[Heimdall](https://github.com/EunomiaUPM/heimdall)** Trust Authority (`:1500`), or **Option B** when running a standalone two-node environment (`examples/` or `mini` with `gaia_config`).
+Peers verify each other's Verifiable Credentials during onboarding. Choose **Option A** when running with a **[Heimdall](https://github.com/EunomiaUPM/heimdall)** Trust Authority (`:1500`), or **Option B** when running a standalone two-node environment (`examples/` or `mini` with `auth.legal_person`).
 
 <Tabs items={["Option A: Request VC from Heimdall (:1500)", "Option B: Self-Attest Gaia-X LegalPerson VC"]}>
   <Tab value="Option A: Request VC from Heimdall (:1500)">
@@ -107,7 +107,7 @@ Peers verify each other's Verifiable Credentials during onboarding. Choose **Opt
   <Tab value="Option B: Self-Attest Gaia-X LegalPerson VC">
     ### Zero-Authority Gaia-X Compliance Wizard & Self-Attestation
 
-    When `ssi_auth.gaia_config.legal_person` is configured in the agent's YAML file (enabled by default in `core.*.mini.yaml` and `examples/config/*.yaml`), each agent can self-issue a signed Gaia-X `LegalPerson` credential directly into its Fafnir wallet:
+    When `auth.legal_person` is configured in the agent's YAML file (enabled by default in `config/ds-agent.yaml`, `config/ds-agent.dev.yaml` and `examples/config/*.yaml`), each agent can self-issue a signed Gaia-X `LegalPerson` credential directly into its Fafnir wallet:
 
     ```bash
     # Self-issue Gaia-X LegalPerson VCs into Provider and Consumer wallets
@@ -178,7 +178,7 @@ curl -s "$PROVIDER_URL/api/v1/mates/all" | jq
 Now establish bidirectional trust between **Consumer (`:1100`)** and **Provider (`:1200`)**. With `"auto": true`, the calling agent automatically resolves the peer's **OID4VP** presentation challenge using its Fafnir wallet and stores the resulting **GNAP** peer access token.
 
 <Callout type="info" title="Host vs. Docker Gate URLs">
-  Use `http://127.0.0.1:1200/api/v1/gate/access` when both agents run natively on your host (`dev`), `http://host.docker.internal:1200/api/v1/gate/access` in `mini`, or `http://provider:1200/api/v1/gate/access` inside the `examples` Docker network.
+  Use `http://127.0.0.1:1200/api/v1/gate/access` when both agents run natively on your host (`dev`), `http://host.docker.internal:1200/api/v1/gate/access` with the Docker composes, or `http://provider:1200/api/v1/gate/access` inside the `examples` Docker network.
 </Callout>
 
 ### Via `curl`

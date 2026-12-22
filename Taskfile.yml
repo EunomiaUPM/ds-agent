@@ -72,7 +72,7 @@ tasks:
       DATABASE_URL: '{{.DATABASE_URL | default "postgres://mini_provider:mini_provider@localhost:1400/mini_provider"}}'
       REDIS_URL: '{{.REDIS_URL | default "redis://:ds_core_provider_redis@localhost:6379"}}'
     cmds:
-      - docker compose -f deployment/dev/docker-compose.mini.dev.provider.yaml up -d --wait provider-db provider-redis
+      - docker compose -f deployment/dev/docker-compose.provider.yaml up -d --wait provider-db provider-redis
       - cargo test -p monolith --test repos --test security --test dsp --test cache -- --ignored
 
   test:onboarding:

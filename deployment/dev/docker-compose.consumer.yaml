@@ -1,0 +1,72 @@
+# What the consumer needs when it runs from its code (scripts/run/run-consumer-dev.*): Postgres, Redis and its
+# wallet (this one only on 127.0.0.1), on the ports of config/ds-agent.dev.yaml.
+name: consumer-dev
+
+services:
+  consumer-db:
+    container_name: "consumer-db"
+    image: "postgres:16-alpine"
+    restart: always
+    environment:
+      POSTGRES_USER: mini_consumer
+      POSTGRES_PASSWORD: mini_consumer
+      POSTGRES_DB: mini_consumer
+    ports:
+      - "1300:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U mini_consumer" ]
+      interval: 10s
+      retries: 10
+
+  consumer-redis:
+    image: redis:8-alpine
+    restart: always
+    container_name: consumer-redis
+    ports:
+      - "6380:6379"
+    command: >
+      redis-server 
+      --requirepass ds_core_consumer_redis
+      --user admin on >ds_core_consumer_redis ~* +@all
+    healthcheck:
+      test: [ "CMD", "redis-cli", "-a", "ds_core_consumer_redis", "ping" ]
+      interval: 10s
+      retries: 10
+
+  fafnir-setup:
+    container_name: "consumer-fafnir-setup"
+    image: "rmenendez8/fafnir:v0.6.0"
+    volumes:
+      - consumer-fafnir-data:/app/data
+      - consumer-fafnir-keys:/app/vault/store
+    environment:
+      RUST_BACKTRACE: 1
+    command: ["setup", "--env-file", "config/fafnir.yaml"]
+
+  fafnir-wallet:
+    container_name: "consumer-fafnir-wallet"
+    image: "rmenendez8/fafnir:v0.6.0"
+    restart: always
+    depends_on:
+      fafnir-setup:
+        condition: service_completed_successfully
+    volumes:
+      - consumer-fafnir-data:/app/data
+      - consumer-fafnir-keys:/app/vault/store
+    environment:
+      RUST_BACKTRACE: 1
+    ports:
+      - "127.0.0.1:7001:7001"
+    command: ["start", "--env-file", "config/fafnir.yaml"]
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "--spider", "http://localhost:7001/readiness" ]
+      interval: 10s
+      timeout: 2s
+      retries: 10
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+# The wallets' data and keys (fafnir v0.6.0).
+volumes:
+  consumer-fafnir-data:
+  consumer-fafnir-keys:

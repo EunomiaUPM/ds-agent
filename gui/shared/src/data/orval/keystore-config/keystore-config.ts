@@ -38,14 +38,15 @@ import type {
 
 import type {
   BadRequestResponse,
-  ErrorInfo,
+  ConflictResponse,
   ForbiddenResponse,
   InternalServerErrorResponse,
   KeystoreApplicationConfig,
   KeystoreCertificateInfo,
   KeystoreCertificateUpload,
-  KeystoreLiveConfigEdit,
-  KeystoreLiveConfigView,
+  KeystoreLiveSectionEdit,
+  KeystoreLiveSectionView,
+  NotFoundResponse,
   UnauthorizedResponse
 } from '../model';
 
@@ -342,7 +343,7 @@ export const getPutIdentityCertificateUrl = () => {
 
 /**
  * Both in PEM. The agent checks that the certificate holds this key and is valid now, writes
- * them where the boot loaded the old ones (VAULT_APP_CERT, VAULT_APP_PRIV_KEY) and records the
+ * them where the boot loaded the old ones (vault: identity/cert, identity/private_key) and records the
  * change as the system parameter /identity/certificate; on its audit event the wallet gets a
  * new key and a DID over it. Root only.
  * @summary Replace the certificate and its private key
@@ -412,7 +413,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Both in PEM. The agent checks that the certificate holds this key and is valid now, writes
- * them where the boot loaded the old ones (VAULT_APP_CERT, VAULT_APP_PRIV_KEY) and records the
+ * them where the boot loaded the old ones (vault: identity/cert, identity/private_key) and records the
  * change as the system parameter /identity/certificate; on its audit event the wallet gets a
  * new key and a DID over it. Root only.
  * @summary Replace the certificate and its private key
@@ -531,36 +532,36 @@ export const useKeepTestCertificate = <TError = UnauthorizedResponse | Forbidden
       > => {
       return useMutation(getKeepTestCertificateMutationOptions(options), queryClient);
     }
-    export type getRuntimeConfigResponse200 = {
-  data: KeystoreLiveConfigView
+    export type getConfigSectionsResponse200 = {
+  data: string[]
   status: 200
 }
 
-export type getRuntimeConfigResponse401 = {
+export type getConfigSectionsResponse401 = {
   data: UnauthorizedResponse
   status: 401
 }
 
-export type getRuntimeConfigResponse403 = {
+export type getConfigSectionsResponse403 = {
   data: ForbiddenResponse
   status: 403
 }
 
-export type getRuntimeConfigResponse500 = {
+export type getConfigSectionsResponse500 = {
   data: InternalServerErrorResponse
   status: 500
 }
 
-export type getRuntimeConfigResponseSuccess = (getRuntimeConfigResponse200) & {
+export type getConfigSectionsResponseSuccess = (getConfigSectionsResponse200) & {
   headers: Headers;
 };
-export type getRuntimeConfigResponseError = (getRuntimeConfigResponse401 | getRuntimeConfigResponse403 | getRuntimeConfigResponse500) & {
+export type getConfigSectionsResponseError = (getConfigSectionsResponse401 | getConfigSectionsResponse403 | getConfigSectionsResponse500) & {
   headers: Headers;
 };
 
-export type getRuntimeConfigResponse = (getRuntimeConfigResponseSuccess | getRuntimeConfigResponseError)
+export type getConfigSectionsResponse = (getConfigSectionsResponseSuccess | getConfigSectionsResponseError)
 
-export const getGetRuntimeConfigUrl = () => {
+export const getGetConfigSectionsUrl = () => {
 
 
 
@@ -569,13 +570,12 @@ export const getGetRuntimeConfigUrl = () => {
 }
 
 /**
- * The values in use and, once saved, their version. Saved as the system parameter
- * `/config/live`; until then, the config file's. Root only.
- * @summary Settings that change without a restart
+ * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * @summary Sections of the config that change without a restart
  */
-export const getRuntimeConfig = async ( options?: Parameters<typeof customInstance>[1]): Promise<getRuntimeConfigResponse> => {
+export const getConfigSections = async ( options?: Parameters<typeof customInstance>[1]): Promise<getConfigSectionsResponse> => {
 
-  return customInstance<getRuntimeConfigResponse>(getGetRuntimeConfigUrl(),
+  return customInstance<getConfigSectionsResponse>(getGetConfigSectionsUrl(),
   {
     ...options,
     method: 'GET'
@@ -588,91 +588,87 @@ export const getRuntimeConfig = async ( options?: Parameters<typeof customInstan
 
 
 
-export const getGetRuntimeConfigInfiniteQueryKey = () => {
+export const getGetConfigSectionsInfiniteQueryKey = () => {
     return [
     'infinite', `/v1/keystore/live`
     ] as const;
     }
 
-export const getGetRuntimeConfigQueryKey = () => {
+export const getGetConfigSectionsQueryKey = () => {
     return [
     `/v1/keystore/live`
     ] as const;
     }
 
 
-export const getGetRuntimeConfigInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getRuntimeConfig>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>( options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetConfigSectionsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getConfigSections>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>( options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetRuntimeConfigInfiniteQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetConfigSectionsInfiniteQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRuntimeConfig>>> = ({ signal }) => getRuntimeConfig({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getConfigSections>>> = ({ signal }) => getConfigSections({ signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type GetRuntimeConfigInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getRuntimeConfig>>>
-export type GetRuntimeConfigInfiniteQueryError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse
+export type GetConfigSectionsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getConfigSections>>>
+export type GetConfigSectionsInfiniteQueryError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse
 
 
 /**
- * The values in use and, once saved, their version. Saved as the system parameter
- * `/config/live`; until then, the config file's. Root only.
- * @summary Settings that change without a restart
+ * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * @summary Sections of the config that change without a restart
  */
-export function useGetRuntimeConfigInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRuntimeConfig>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
-  options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData>> & Pick<
+export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSections>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
+  options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getRuntimeConfig>>,
+          Awaited<ReturnType<typeof getConfigSections>>,
           TError,
-          Awaited<ReturnType<typeof getRuntimeConfig>>
+          Awaited<ReturnType<typeof getConfigSections>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The values in use and, once saved, their version. Saved as the system parameter
- * `/config/live`; until then, the config file's. Root only.
- * @summary Settings that change without a restart
+ * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * @summary Sections of the config that change without a restart
  */
-export function useGetRuntimeConfigInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRuntimeConfig>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
-  options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData>> & Pick<
+export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSections>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
+  options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getRuntimeConfig>>,
+          Awaited<ReturnType<typeof getConfigSections>>,
           TError,
-          Awaited<ReturnType<typeof getRuntimeConfig>>
+          Awaited<ReturnType<typeof getConfigSections>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The values in use and, once saved, their version. Saved as the system parameter
- * `/config/live`; until then, the config file's. Root only.
- * @summary Settings that change without a restart
+ * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * @summary Sections of the config that change without a restart
  */
-export function useGetRuntimeConfigInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRuntimeConfig>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
-  options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSections>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
+  options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The values in use and, once saved, their version. Saved as the system parameter
- * `/config/live`; until then, the config file's. Root only.
- * @summary Settings that change without a restart
+ * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * @summary Sections of the config that change without a restart
  */
-export function useGetRuntimeConfigInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getRuntimeConfig>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
-  options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSections>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
+  options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetRuntimeConfigInfiniteQueryOptions(options)
+  const queryOptions = getGetConfigSectionsInfiniteQueryOptions(options)
 
   const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -684,78 +680,74 @@ export function useGetRuntimeConfigInfinite<TData = InfiniteData<Awaited<ReturnT
 
 
 
-export const getGetRuntimeConfigQueryOptions = <TData = Awaited<ReturnType<typeof getRuntimeConfig>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetConfigSectionsQueryOptions = <TData = Awaited<ReturnType<typeof getConfigSections>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetRuntimeConfigQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetConfigSectionsQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRuntimeConfig>>> = ({ signal }) => getRuntimeConfig({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getConfigSections>>> = ({ signal }) => getConfigSections({ signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type GetRuntimeConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getRuntimeConfig>>>
-export type GetRuntimeConfigQueryError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse
+export type GetConfigSectionsQueryResult = NonNullable<Awaited<ReturnType<typeof getConfigSections>>>
+export type GetConfigSectionsQueryError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse
 
 
 /**
- * The values in use and, once saved, their version. Saved as the system parameter
- * `/config/live`; until then, the config file's. Root only.
- * @summary Settings that change without a restart
+ * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * @summary Sections of the config that change without a restart
  */
-export function useGetRuntimeConfig<TData = Awaited<ReturnType<typeof getRuntimeConfig>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData>> & Pick<
+export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfigSections>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getRuntimeConfig>>,
+          Awaited<ReturnType<typeof getConfigSections>>,
           TError,
-          Awaited<ReturnType<typeof getRuntimeConfig>>
+          Awaited<ReturnType<typeof getConfigSections>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The values in use and, once saved, their version. Saved as the system parameter
- * `/config/live`; until then, the config file's. Root only.
- * @summary Settings that change without a restart
+ * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * @summary Sections of the config that change without a restart
  */
-export function useGetRuntimeConfig<TData = Awaited<ReturnType<typeof getRuntimeConfig>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData>> & Pick<
+export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfigSections>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getRuntimeConfig>>,
+          Awaited<ReturnType<typeof getConfigSections>>,
           TError,
-          Awaited<ReturnType<typeof getRuntimeConfig>>
+          Awaited<ReturnType<typeof getConfigSections>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The values in use and, once saved, their version. Saved as the system parameter
- * `/config/live`; until then, the config file's. Root only.
- * @summary Settings that change without a restart
+ * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * @summary Sections of the config that change without a restart
  */
-export function useGetRuntimeConfig<TData = Awaited<ReturnType<typeof getRuntimeConfig>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfigSections>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The values in use and, once saved, their version. Saved as the system parameter
- * `/config/live`; until then, the config file's. Root only.
- * @summary Settings that change without a restart
+ * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * @summary Sections of the config that change without a restart
  */
-export function useGetRuntimeConfig<TData = Awaited<ReturnType<typeof getRuntimeConfig>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRuntimeConfig>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfigSections>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSections>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetRuntimeConfigQueryOptions(options)
+  const queryOptions = getGetConfigSectionsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -767,54 +759,306 @@ export function useGetRuntimeConfig<TData = Awaited<ReturnType<typeof getRuntime
 
 
 
-export type putRuntimeConfigResponse200 = {
-  data: KeystoreLiveConfigView
+export type getConfigSectionResponse200 = {
+  data: KeystoreLiveSectionView
   status: 200
 }
 
-export type putRuntimeConfigResponse400 = {
-  data: ErrorInfo
-  status: 400
-}
-
-export type putRuntimeConfigResponse401 = {
+export type getConfigSectionResponse401 = {
   data: UnauthorizedResponse
   status: 401
 }
 
-export type putRuntimeConfigResponse403 = {
+export type getConfigSectionResponse403 = {
   data: ForbiddenResponse
   status: 403
 }
 
-export type putRuntimeConfigResponse500 = {
+export type getConfigSectionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getConfigSectionResponse500 = {
   data: InternalServerErrorResponse
   status: 500
 }
 
-export type putRuntimeConfigResponseSuccess = (putRuntimeConfigResponse200) & {
+export type getConfigSectionResponseSuccess = (getConfigSectionResponse200) & {
   headers: Headers;
 };
-export type putRuntimeConfigResponseError = (putRuntimeConfigResponse400 | putRuntimeConfigResponse401 | putRuntimeConfigResponse403 | putRuntimeConfigResponse500) & {
+export type getConfigSectionResponseError = (getConfigSectionResponse401 | getConfigSectionResponse403 | getConfigSectionResponse404 | getConfigSectionResponse500) & {
   headers: Headers;
 };
 
-export type putRuntimeConfigResponse = (putRuntimeConfigResponseSuccess | putRuntimeConfigResponseError)
+export type getConfigSectionResponse = (getConfigSectionResponseSuccess | getConfigSectionResponseError)
 
-export const getPutRuntimeConfigUrl = () => {
-
-
+export const getGetConfigSectionUrl = (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
 
 
-  return `/v1/keystore/live`
+
+
+  return `/v1/keystore/live/${section}`
 }
 
 /**
- * The whole value is validated, saved (audited like any parameter) and applied at once.
- * `expectedVersion` is the version it replaces, absent the first time. Root only.
- * @summary Change the settings that apply without a restart
+ * The value in use and, once saved, its version. Saved as the system parameter
+ * `/config/{section}`; until then, the config file's. Root only.
+ * @summary A section of the config, as it is in use
  */
-export const putRuntimeConfig = async (keystoreLiveConfigEdit: KeystoreLiveConfigEdit, options?: Parameters<typeof customInstance>[1]): Promise<putRuntimeConfigResponse> => {
+export const getConfigSection = async (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: Parameters<typeof customInstance>[1]): Promise<getConfigSectionResponse> => {
+
+  return customInstance<getConfigSectionResponse>(getGetConfigSectionUrl(section),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetConfigSectionInfiniteQueryKey = (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
+    return [
+    'infinite', `/v1/keystore/live/${section}`
+    ] as const;
+    }
+
+export const getGetConfigSectionQueryKey = (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
+    return [
+    `/v1/keystore/live/${section}`
+    ] as const;
+    }
+
+
+export const getGetConfigSectionInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetConfigSectionInfiniteQueryKey(section);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getConfigSection>>> = ({ signal }) => getConfigSection(section, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: section !== null && section !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetConfigSectionInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getConfigSection>>>
+export type GetConfigSectionInfiniteQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse
+
+
+/**
+ * The value in use and, once saved, its version. Saved as the system parameter
+ * `/config/{section}`; until then, the config file's. Root only.
+ * @summary A section of the config, as it is in use
+ */
+export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
+ section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getConfigSection>>,
+          TError,
+          Awaited<ReturnType<typeof getConfigSection>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The value in use and, once saved, its version. Saved as the system parameter
+ * `/config/{section}`; until then, the config file's. Root only.
+ * @summary A section of the config, as it is in use
+ */
+export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
+ section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getConfigSection>>,
+          TError,
+          Awaited<ReturnType<typeof getConfigSection>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The value in use and, once saved, its version. Saved as the system parameter
+ * `/config/{section}`; until then, the config file's. Root only.
+ * @summary A section of the config, as it is in use
+ */
+export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
+ section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The value in use and, once saved, its version. Saved as the system parameter
+ * `/config/{section}`; until then, the config file's. Root only.
+ * @summary A section of the config, as it is in use
+ */
+export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
+ section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetConfigSectionInfiniteQueryOptions(section,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetConfigSectionQueryOptions = <TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetConfigSectionQueryKey(section);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getConfigSection>>> = ({ signal }) => getConfigSection(section, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: section !== null && section !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetConfigSectionQueryResult = NonNullable<Awaited<ReturnType<typeof getConfigSection>>>
+export type GetConfigSectionQueryError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse
+
+
+/**
+ * The value in use and, once saved, its version. Saved as the system parameter
+ * `/config/{section}`; until then, the config file's. Root only.
+ * @summary A section of the config, as it is in use
+ */
+export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
+ section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getConfigSection>>,
+          TError,
+          Awaited<ReturnType<typeof getConfigSection>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The value in use and, once saved, its version. Saved as the system parameter
+ * `/config/{section}`; until then, the config file's. Root only.
+ * @summary A section of the config, as it is in use
+ */
+export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
+ section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getConfigSection>>,
+          TError,
+          Awaited<ReturnType<typeof getConfigSection>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The value in use and, once saved, its version. Saved as the system parameter
+ * `/config/{section}`; until then, the config file's. Root only.
+ * @summary A section of the config, as it is in use
+ */
+export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
+ section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The value in use and, once saved, its version. Saved as the system parameter
+ * `/config/{section}`; until then, the config file's. Root only.
+ * @summary A section of the config, as it is in use
+ */
+export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
+ section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetConfigSectionQueryOptions(section,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type putConfigSectionResponse200 = {
+  data: KeystoreLiveSectionView
+  status: 200
+}
+
+export type putConfigSectionResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
+export type putConfigSectionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putConfigSectionResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type putConfigSectionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type putConfigSectionResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type putConfigSectionResponse500 = {
+  data: InternalServerErrorResponse
+  status: 500
+}
+
+export type putConfigSectionResponseSuccess = (putConfigSectionResponse200) & {
+  headers: Headers;
+};
+export type putConfigSectionResponseError = (putConfigSectionResponse400 | putConfigSectionResponse401 | putConfigSectionResponse403 | putConfigSectionResponse404 | putConfigSectionResponse409 | putConfigSectionResponse500) & {
+  headers: Headers;
+};
+
+export type putConfigSectionResponse = (putConfigSectionResponseSuccess | putConfigSectionResponseError)
+
+export const getPutConfigSectionUrl = (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
+
+
+
+
+  return `/v1/keystore/live/${section}`
+}
+
+/**
+ * The whole section is validated, saved (audited like any parameter) and applied at once.
+ * `expectedVersion` is the version it replaces, absent the first time. Root only.
+ * @summary Change a section without a restart
+ */
+export const putConfigSection = async (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person',
+    keystoreLiveSectionEdit: KeystoreLiveSectionEdit, options?: Parameters<typeof customInstance>[1]): Promise<putConfigSectionResponse> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -830,12 +1074,12 @@ export const putRuntimeConfig = async (keystoreLiveConfigEdit: KeystoreLiveConfi
     }
     return headers;
   };
-return customInstance<putRuntimeConfigResponse>(getPutRuntimeConfigUrl(),
+return customInstance<putConfigSectionResponse>(getPutConfigSectionUrl(section),
   {
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(keystoreLiveConfigEdit)
+    body: JSON.stringify(keystoreLiveSectionEdit)
   }
 );}
 
@@ -843,13 +1087,13 @@ return customInstance<putRuntimeConfigResponse>(getPutRuntimeConfigUrl(),
 
 
 
-export const getPutRuntimeConfigMutationKey = () => ['putRuntimeConfig'] as const;
+export const getPutConfigSectionMutationKey = () => ['putConfigSection'] as const;
 
-export const getPutRuntimeConfigMutationOptions = <TError = ErrorInfo | UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putRuntimeConfig>>, TError,PutRuntimeConfigMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof putRuntimeConfig>>, TError,PutRuntimeConfigMutationVariables, TContext> => {
+export const getPutConfigSectionMutationOptions = <TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalServerErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putConfigSection>>, TError,PutConfigSectionMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof putConfigSection>>, TError,PutConfigSectionMutationVariables, TContext> => {
 
-const mutationKey = getPutRuntimeConfigMutationKey();
+const mutationKey = getPutConfigSectionMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -859,10 +1103,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putRuntimeConfig>>, PutRuntimeConfigMutationVariables> = (props) => {
-          const {data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putConfigSection>>, PutConfigSectionMutationVariables> = (props) => {
+          const {section,data} = props ?? {};
 
-          return  putRuntimeConfig(data,requestOptions)
+          return  putConfigSection(section,data,requestOptions)
         }
 
 
@@ -872,25 +1116,25 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type PutRuntimeConfigMutationResult = NonNullable<Awaited<ReturnType<typeof putRuntimeConfig>>>
-    export type PutRuntimeConfigMutationBody = KeystoreLiveConfigEdit
-    export type PutRuntimeConfigMutationError = ErrorInfo | UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse
-    export type PutRuntimeConfigMutationVariables = {data: KeystoreLiveConfigEdit}
+    export type PutConfigSectionMutationResult = NonNullable<Awaited<ReturnType<typeof putConfigSection>>>
+    export type PutConfigSectionMutationBody = KeystoreLiveSectionEdit
+    export type PutConfigSectionMutationError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalServerErrorResponse
+    export type PutConfigSectionMutationVariables = {section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person';data: KeystoreLiveSectionEdit}
 
     /**
- * The whole value is validated, saved (audited like any parameter) and applied at once.
+ * The whole section is validated, saved (audited like any parameter) and applied at once.
  * `expectedVersion` is the version it replaces, absent the first time. Root only.
- * @summary Change the settings that apply without a restart
+ * @summary Change a section without a restart
  */
-export const usePutRuntimeConfig = <TError = ErrorInfo | UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putRuntimeConfig>>, TError,PutRuntimeConfigMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+export const usePutConfigSection = <TError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalServerErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putConfigSection>>, TError,PutConfigSectionMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof putRuntimeConfig>>,
+        Awaited<ReturnType<typeof putConfigSection>>,
         TError,
-        PutRuntimeConfigMutationVariables,
+        PutConfigSectionMutationVariables,
         TContext
       > => {
-      return useMutation(getPutRuntimeConfigMutationOptions(options), queryClient);
+      return useMutation(getPutConfigSectionMutationOptions(options), queryClient);
     }
     export type getApplicationConfigResponse200 = {
   data: KeystoreApplicationConfig

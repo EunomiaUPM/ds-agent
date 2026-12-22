@@ -27,8 +27,10 @@ services:
     image: postgres:16-alpine
     container_name: examples-provider-db
     restart: unless-stopped
-    env_file:
-      - ../static/environment/envs/provider.db.env.example
+    environment:
+      POSTGRES_USER: mini_provider
+      POSTGRES_PASSWORD: mini_provider
+      POSTGRES_DB: mini_provider
     ports:
       - "1400:5432"
     healthcheck:
@@ -37,7 +39,7 @@ services:
       retries: 15
 
   provider-redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: examples-provider-redis
     restart: unless-stopped
     ports:
@@ -52,33 +54,24 @@ services:
       retries: 15
 
   provider-fafnir-setup:
-    image: rmenendez8/fafnir:v0.5.0
-    platform: linux/amd64
+    image: rmenendez8/fafnir:v0.6.0
     container_name: examples-provider-fafnir-setup
-    depends_on:
-      provider-db:
-        condition: service_healthy
     volumes:
-      - ../static/environment/fafnir/provider-wallet.yaml:/app/static/fafnir/config.yaml:ro
-      - ../static/vault/provider/secrets/db.json.example:/app/vault/secrets/db.json.example:ro
-    env_file:
-      - ../static/environment/fafnir/env.example
-    command: ["setup", "--env-file", "/app/static/fafnir/config.yaml"]
+      - provider-fafnir-data:/app/data
+      - provider-fafnir-keys:/app/vault/store
+    command: ["setup", "--env-file", "config/fafnir.yaml"]
 
   provider-fafnir-wallet:
-    image: rmenendez8/fafnir:v0.5.0
-    platform: linux/amd64
+    image: rmenendez8/fafnir:v0.6.0
     container_name: examples-provider-fafnir-wallet
     restart: unless-stopped
     depends_on:
       provider-fafnir-setup:
         condition: service_completed_successfully
     volumes:
-      - ../static/environment/fafnir/provider-wallet.yaml:/app/static/fafnir/config.yaml:ro
-      - ../static/vault/provider/secrets/db.json.example:/app/vault/secrets/db.json.example:ro
-    env_file:
-      - ../static/environment/fafnir/env.example
-    command: ["start", "--env-file", "/app/static/fafnir/config.yaml"]
+      - provider-fafnir-data:/app/data
+      - provider-fafnir-keys:/app/vault/store
+    command: ["start", "--env-file", "config/fafnir.yaml"]
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:7001/readiness"]
       interval: 5s
@@ -94,15 +87,14 @@ services:
     command: ["setup", "-e", "/app/examples-config/provider.yaml"]
     volumes:
       - ../static:/app/static:ro
-      - ../static/vault/provider:/app/vault:ro
+      - ../static/vault/provider/secrets:/app/vault/secrets:ro
+      - provider-vault:/app/vault/store
       - ./config:/app/examples-config:ro
     depends_on:
       provider-db:
         condition: service_healthy
       provider-redis:
         condition: service_healthy
-    env_file:
-      - ../static/environment/envs/core.provider.env.example
     restart: "no"
 
   provider:
@@ -114,7 +106,8 @@ services:
       - "1200:1200"
     volumes:
       - ../static:/app/static:ro
-      - ../static/vault/provider:/app/vault:ro
+      - ../static/vault/provider/secrets:/app/vault/secrets:ro
+      - provider-vault:/app/vault/store
       - ./config:/app/examples-config:ro
     depends_on:
       provider-setup:
@@ -123,8 +116,6 @@ services:
         condition: service_healthy
       mock-backend:
         condition: service_healthy
-    env_file:
-      - ../static/environment/envs/core.provider.env.example
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:1200/.well-known/dspace-version"]
       interval: 5s
@@ -138,8 +129,10 @@ services:
     image: postgres:16-alpine
     container_name: examples-consumer-db
     restart: unless-stopped
-    env_file:
-      - ../static/environment/envs/consumer.db.env.example
+    environment:
+      POSTGRES_USER: mini_consumer
+      POSTGRES_PASSWORD: mini_consumer
+      POSTGRES_DB: mini_consumer
     ports:
       - "1300:5432"
     healthcheck:
@@ -148,7 +141,7 @@ services:
       retries: 15
 
   consumer-redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: examples-consumer-redis
     restart: unless-stopped
     ports:
@@ -163,33 +156,24 @@ services:
       retries: 15
 
   consumer-fafnir-setup:
-    image: rmenendez8/fafnir:v0.5.0
-    platform: linux/amd64
+    image: rmenendez8/fafnir:v0.6.0
     container_name: examples-consumer-fafnir-setup
-    depends_on:
-      consumer-db:
-        condition: service_healthy
     volumes:
-      - ../static/environment/fafnir/consumer-wallet.yaml:/app/static/fafnir/config.yaml:ro
-      - ../static/vault/consumer/secrets/db.json.example:/app/vault/secrets/db.json.example:ro
-    env_file:
-      - ../static/environment/fafnir/env.example
-    command: ["setup", "--env-file", "/app/static/fafnir/config.yaml"]
+      - consumer-fafnir-data:/app/data
+      - consumer-fafnir-keys:/app/vault/store
+    command: ["setup", "--env-file", "config/fafnir.yaml"]
 
   consumer-fafnir-wallet:
-    image: rmenendez8/fafnir:v0.5.0
-    platform: linux/amd64
+    image: rmenendez8/fafnir:v0.6.0
     container_name: examples-consumer-fafnir-wallet
     restart: unless-stopped
     depends_on:
       consumer-fafnir-setup:
         condition: service_completed_successfully
     volumes:
-      - ../static/environment/fafnir/consumer-wallet.yaml:/app/static/fafnir/config.yaml:ro
-      - ../static/vault/consumer/secrets/db.json.example:/app/vault/secrets/db.json.example:ro
-    env_file:
-      - ../static/environment/fafnir/env.example
-    command: ["start", "--env-file", "/app/static/fafnir/config.yaml"]
+      - consumer-fafnir-data:/app/data
+      - consumer-fafnir-keys:/app/vault/store
+    command: ["start", "--env-file", "config/fafnir.yaml"]
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:7001/readiness"]
       interval: 5s
@@ -202,7 +186,8 @@ services:
     command: ["setup", "-e", "/app/examples-config/consumer.yaml"]
     volumes:
       - ../static:/app/static:ro
-      - ../static/vault/consumer:/app/vault:ro
+      - ../static/vault/consumer/secrets:/app/vault/secrets:ro
+      - consumer-vault:/app/vault/store
       - ./config:/app/examples-config:ro
     depends_on:
       consumer-db:
@@ -211,8 +196,6 @@ services:
         condition: service_healthy
       provider-setup:
         condition: service_completed_successfully
-    env_file:
-      - ../static/environment/envs/core.consumer.env.example
     restart: "no"
 
   consumer:
@@ -224,7 +207,8 @@ services:
       - "1100:1100"
     volumes:
       - ../static:/app/static:ro
-      - ../static/vault/consumer:/app/vault:ro
+      - ../static/vault/consumer/secrets:/app/vault/secrets:ro
+      - consumer-vault:/app/vault/store
       - ./config:/app/examples-config:ro
     depends_on:
       consumer-setup:
@@ -233,8 +217,6 @@ services:
         condition: service_healthy
       mock-backend:
         condition: service_healthy
-    env_file:
-      - ../static/environment/envs/core.consumer.env.example
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:1100/.well-known/dspace-version"]
       interval: 5s
@@ -264,3 +246,12 @@ services:
       interval: 5s
       timeout: 3s
       retries: 15
+
+# The wallets' data and keys (fafnir v0.6.0).
+volumes:
+  consumer-vault:
+  provider-vault:
+  consumer-fafnir-data:
+  consumer-fafnir-keys:
+  provider-fafnir-data:
+  provider-fafnir-keys:

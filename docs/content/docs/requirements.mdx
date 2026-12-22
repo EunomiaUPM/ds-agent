@@ -24,9 +24,9 @@ Eunomia DS-Agent supports four operational profiles—from a **zero-toolchain Do
     | Requirement | Minimum Version | Purpose |
     | :--- | :--- | :--- |
     | **Docker Engine** | `>= 24.0` | Runs `ds-agent`, PostgreSQL, Redis, Fafnir Wallet, and optional mock backends. |
-    | **Docker Compose** | `v2.20+` (`docker compose`) | Orchestrates multi-container stacks (`examples/`, `deployment/docker-compose.mini.*.yaml`). |
+    | **Docker Compose** | `v2.20+` (`docker compose`) | Orchestrates multi-container stacks (`examples/`, `deployment/docker-compose.<role>.yaml`). |
     | **`curl` & `jq`** | Standard OS packages | Required by onboarding, seeding, and end-to-end demo scripts. |
-    | **`task`** *(optional)* | [Taskfile v3](https://taskfile.dev) | Convenient task runner (`task examples:up`, `task deployment:mini:provider`). All tasks also have direct `bash` / `docker compose` equivalents. |
+    | **`task`** *(optional)* | [Taskfile v3](https://taskfile.dev) | Convenient task runner (`task examples:up`, `task deployment:docker:provider`). All tasks also have direct `bash` / `docker compose` equivalents. |
     | **System Resources** | **2 vCPU · 4 GB RAM · 5 GB disk** | Runs both Provider (`:1200`) and Consumer (`:1100`) stacks concurrently (~200 MB RAM per participant at rest; extra headroom for initial image pulls/builds). |
 
     ```bash
@@ -70,19 +70,19 @@ Eunomia DS-Agent supports four operational profiles—from a **zero-toolchain Do
   </Tab>
 
   <Tab value="4. Production Topology">
-    ### Hardened multi-organization deployment (`deployment/prod/`)
+    ### Hardened multi-organization deployment
 
-    For production participants joining a live dataspace:
+    For production participants joining a live dataspace (deployed from [eunomia-deployment](https://github.com/EunomiaUPM/eunomia-deployment)):
 
     | Component | Production Requirement |
     | :--- | :--- |
     | **Container Image** | Pinned immutable image tag/digest (`quay.io/eunomia_upm/ds-agent:<version>` or `ghcr.io/eunomiaupm/ds-agent:<version>`). |
     | **PostgreSQL** | `PostgreSQL 16` with persistent storage and automated backups (internal network only). |
-    | **Redis** | `Redis 7` with `--requirepass`, AOF persistence (`appendonly yes`), and internal network isolation (powers catalog cache & distributed Kafka relay leases). |
-    | **HashiCorp Vault** | `Vault 1.21+` configured with **mandatory mTLS** (`tls_require_and_verify_client_cert: true`) and persistent storage (`is_vault_real: true`). |
-    | **Fafnir SSI Wallet** | `rmenendez8/fafnir:v0.5.0` connected to dedicated Postgres schema and Vault mTLS. |
+    | **Redis** | `Redis 8` (the cache needs its JSON module) with `--requirepass`, AOF persistence (`appendonly yes`), and internal network isolation (powers catalog cache & distributed Kafka relay leases). |
+    | **HashiCorp Vault** | `Vault 1.21+` configured with **mandatory mTLS** (`tls_require_and_verify_client_cert: true`) and persistent storage (`vault.backend: hashicorp`). |
+    | **Fafnir SSI Wallet** | `rmenendez8/fafnir:v0.6.0` connected to dedicated Postgres schema and Vault mTLS. |
     | **Identity Provider (OIDC)** | **Keycloak `26.1+`** (with `strict: true` JWT issuer verification and/or `oauth2-proxy v7.8+`) protecting `/admin` and `/api/v1` while leaving `/dsp`, `/.well-known`, `/dataplane/proxy`, and `/open` accessible to protocol peers. |
-    | **TLS Edge Reverse Proxy** | **Caddy `2.9+`** (`--profile tls`) or Kubernetes Ingress terminating **TLS 1.3** on a public DNS hostname (`EUNOMIA_PUBLIC_HOST`) with streaming enabled (`flush_interval -1`) for SSE event feeds. |
+    | **TLS Edge Reverse Proxy** | **Caddy `2.9+`** (`--profile tls`) or Kubernetes Ingress terminating **TLS 1.3** on a public DNS hostname (`address.http.host`) with streaming enabled (`flush_interval -1`) for SSE event feeds. |
   </Tab>
 </Tabs>
 

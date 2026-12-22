@@ -56,7 +56,7 @@ The repository ships a shared, ready-to-run observability backend in `deployment
 
     Choose the tab matching how you run your agents:
 
-    <Tabs items={["Local Rust Dev (Host)", "Docker Mini / Examples", "Production (deployment/prod)"]}>
+    <Tabs items={["Local Rust Dev (Host)", "Docker / Examples", "Production"]}>
       <Tab value="Local Rust Dev (Host)">
         `scripts/run/run-provider-dev.sh` and `run-consumer-dev.sh` automatically detect `OTEL_EXPORTER_OTLP_ENDPOINT` and attach `OTEL_RESOURCE_ATTRIBUTES=participant=provider` (or `participant=consumer`):
 
@@ -73,25 +73,25 @@ The repository ships a shared, ready-to-run observability backend in `deployment
         ```
       </Tab>
 
-      <Tab value="Docker Mini / Examples">
+      <Tab value="Docker / Examples">
         When `provider` and `consumer` run inside Docker containers while `otel-collector` exposes `:4317` on the host, point `OTEL_EXPORTER_OTLP_ENDPOINT` to `http://host.docker.internal:4317` (already mapped via `extra_hosts` in the compose files):
 
         ```bash
-        # Add to static/environment/envs/core.provider.env.example (or pass via environment):
+        # Add to the `environment` of the agent in deployment/docker-compose.provider.yaml:
         OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4317
         OTEL_SERVICE_NAME=ds-agent-provider
         OTEL_RESOURCE_ATTRIBUTES=participant=provider
         ```
 
-        Then restart the mini stack:
+        Then restart it:
 
         ```bash
-        ./scripts/run/run-mini.sh all
+        ./scripts/run/run-docker.sh all
         ```
       </Tab>
 
-      <Tab value="Production (deployment/prod)">
-        In `static/environment/envs/prod.provider.env`, point to your organization's internal OpenTelemetry Collector over the Docker/Kubernetes network:
+      <Tab value="Production">
+        In the agent's environment (see [eunomia-deployment](https://github.com/EunomiaUPM/eunomia-deployment)), point to your organization's internal OpenTelemetry Collector over the Docker/Kubernetes network:
 
         ```dotenv
         OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317

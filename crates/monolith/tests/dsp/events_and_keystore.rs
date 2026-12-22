@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-//! Full-monolith verification of signed event webhooks + DLQ replay, `PUT /api/v1/keystore/live`
+//! Full-monolith verification of signed event webhooks + DLQ replay, `PUT /api/v1/keystore/live/{section}`
 //! hot-reload and restart persistence, public `/open/urn:schema:*` dereferencing and
 //! `/open/urn:agreement:*` visibility.
 
@@ -34,7 +34,7 @@ use crate::support::dataspace::{Dataspace, CONSUMER_DID, PROVIDER_DID, TO_CONSUM
 use crate::support::participant::{Participant, ParticipantOptions};
 
 /// Verifies `/open/urn:schema:*` resolution once published, an active agreement at `/open` once published,
-/// plus `PUT /api/v1/keystore/live` immediate effect, 409 CAS, and boot persistence across restarts.
+/// plus `PUT /api/v1/keystore/live/{section}` immediate effect, 409 CAS, and boot persistence across restarts.
 #[tokio::test]
 #[ignore = "needs DATABASE_URL"]
 async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_across_restart() {
@@ -118,19 +118,31 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
     assert_eq!(a_open, 200, "{open_agr}");
     assert_eq!(open_agr["@id"], agr_id, "{open_agr}");
 
-    // 3. `GET /api/v1/keystore/live` -> `PUT /api/v1/keystore/live` -> `409` on stale version -> restart persistence.
-    let initial_live = provider.get("/api/v1/keystore/live").await;
-    let expected_ver = initial_live["version"].clone();
-    let mut updated_val = initial_live["value"].clone();
-    updated_val["class_id"] = json!("ProdProviderNode");
-    updated_val["proxy_max_retries"] = json!(7);
+    // 3. `GET /api/v1/keystore/live/{section}` -> `PUT` -> `409` on stale version -> restart persistence.
+    let client = provider.get("/api/v1/keystore/live/client").await;
+    let mut client_val = client["value"].clone();
+    client_val["class_id"] = json!("ProdProviderNode");
+    let (client_status, client_view) = provider
+        .put_raw(
+            "/api/v1/keystore/live/client",
+            &json!({
+                "value": client_val,
+                "expectedVersion": client["version"]
+            }),
+        )
+        .await;
+    assert_eq!(client_status, 200, "{client_view}");
+
+    let proxy = provider.get("/api/v1/keystore/live/proxy").await;
+    let mut updated_val = proxy["value"].clone();
+    updated_val["max_retries"] = json!(7);
 
     let (put_status, put_view) = provider
         .put_raw(
-            "/api/v1/keystore/live",
+            "/api/v1/keystore/live/proxy",
             &json!({
                 "value": updated_val,
-                "expectedVersion": expected_ver
+                "expectedVersion": proxy["version"]
             }),
         )
         .await;
@@ -139,7 +151,7 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
 
     let (conflict_status, _) = provider
         .put_raw(
-            "/api/v1/keystore/live",
+            "/api/v1/keystore/live/proxy",
             &json!({
                 "value": updated_val,
                 "expectedVersion": null
@@ -148,8 +160,8 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
         .await;
     assert_eq!(conflict_status, 409);
 
-    // Restart participant on the same database and assert `LiveConfig::saved_or` recovers `proxy_max_retries = 7`;
-    // no other participant may install its own `AgentLive` until the value is read back.
+    // Restart participant on the same database and assert the saved sections come back (`max_retries = 7`);
+    // no other participant may compose its own sections until the values are read back.
     let _only_us = Participant::exclusive_live_config().await;
     let tenant = provider.tenant.clone();
     let db = provider.into_database();
@@ -177,10 +189,11 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
         db,
     )
     .await;
-    let after_restart = restarted.get("/api/v1/keystore/live").await;
-    assert_eq!(after_restart["version"], json!(new_ver));
-    assert_eq!(after_restart["value"]["class_id"], "ProdProviderNode");
-    assert_eq!(after_restart["value"]["proxy_max_retries"], 7);
+    let after_client = restarted.get("/api/v1/keystore/live/client").await;
+    assert_eq!(after_client["value"]["class_id"], "ProdProviderNode");
+    let after_proxy = restarted.get("/api/v1/keystore/live/proxy").await;
+    assert_eq!(after_proxy["version"], json!(new_ver));
+    assert_eq!(after_proxy["value"]["max_retries"], 7);
 }
 
 type WebhookCapture = Vec<(Option<String>, Value)>;

@@ -140,7 +140,7 @@ impl MonolithModule {
     fn sections(config: &DsAgentConfig, stores: &KeystoreStores) -> ConfigSections {
         let auth = config.auth();
         let sections = ConfigSections::new(stores.parameters.clone())
-            .with("client", auth.client().clone())
+            .with("display", auth.display().clone())
             .with("requested_vcs", auth.requested_vcs().clone())
             .with("proxy", config.proxy().clone());
         match auth.legal_person() {

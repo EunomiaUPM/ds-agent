@@ -570,7 +570,7 @@ export const getGetConfigSectionsUrl = () => {
 }
 
 /**
- * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * Their names: `display`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
  * @summary Sections of the config that change without a restart
  */
 export const getConfigSections = async ( options?: Parameters<typeof customInstance>[1]): Promise<getConfigSectionsResponse> => {
@@ -624,7 +624,7 @@ export type GetConfigSectionsInfiniteQueryError = UnauthorizedResponse | Forbidd
 
 
 /**
- * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * Their names: `display`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
  * @summary Sections of the config that change without a restart
  */
 export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSections>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
@@ -638,7 +638,7 @@ export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<Return
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * Their names: `display`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
  * @summary Sections of the config that change without a restart
  */
 export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSections>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
@@ -652,7 +652,7 @@ export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<Return
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * Their names: `display`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
  * @summary Sections of the config that change without a restart
  */
 export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSections>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
@@ -660,7 +660,7 @@ export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<Return
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * Their names: `display`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
  * @summary Sections of the config that change without a restart
  */
 export function useGetConfigSectionsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSections>>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
@@ -703,7 +703,7 @@ export type GetConfigSectionsQueryError = UnauthorizedResponse | ForbiddenRespon
 
 
 /**
- * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * Their names: `display`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
  * @summary Sections of the config that change without a restart
  */
 export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfigSections>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
@@ -717,7 +717,7 @@ export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfig
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * Their names: `display`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
  * @summary Sections of the config that change without a restart
  */
 export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfigSections>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
@@ -731,7 +731,7 @@ export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfig
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * Their names: `display`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
  * @summary Sections of the config that change without a restart
  */
 export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfigSections>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
@@ -739,7 +739,7 @@ export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfig
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Their names: `client`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
+ * Their names: `display`, `proxy`, `requested_vcs` and, with Gaia-X, `legal_person`. Root only.
  * @summary Sections of the config that change without a restart
  */
 export function useGetConfigSections<TData = Awaited<ReturnType<typeof getConfigSections>>, TError = UnauthorizedResponse | ForbiddenResponse | InternalServerErrorResponse>(
@@ -793,7 +793,7 @@ export type getConfigSectionResponseError = (getConfigSectionResponse401 | getCo
 
 export type getConfigSectionResponse = (getConfigSectionResponseSuccess | getConfigSectionResponseError)
 
-export const getGetConfigSectionUrl = (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
+export const getGetConfigSectionUrl = (section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
 
 
 
@@ -806,7 +806,7 @@ export const getGetConfigSectionUrl = (section: 'client' | 'proxy' | 'requested_
  * `/config/{section}`; until then, the config file's. Root only.
  * @summary A section of the config, as it is in use
  */
-export const getConfigSection = async (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: Parameters<typeof customInstance>[1]): Promise<getConfigSectionResponse> => {
+export const getConfigSection = async (section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options?: Parameters<typeof customInstance>[1]): Promise<getConfigSectionResponse> => {
 
   return customInstance<getConfigSectionResponse>(getGetConfigSectionUrl(section),
   {
@@ -821,20 +821,20 @@ export const getConfigSection = async (section: 'client' | 'proxy' | 'requested_
 
 
 
-export const getGetConfigSectionInfiniteQueryKey = (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
+export const getGetConfigSectionInfiniteQueryKey = (section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
     return [
     'infinite', `/v1/keystore/live/${section}`
     ] as const;
     }
 
-export const getGetConfigSectionQueryKey = (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
+export const getGetConfigSectionQueryKey = (section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
     return [
     `/v1/keystore/live/${section}`
     ] as const;
     }
 
 
-export const getGetConfigSectionInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetConfigSectionInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -862,7 +862,7 @@ export type GetConfigSectionInfiniteQueryError = UnauthorizedResponse | Forbidde
  * @summary A section of the config, as it is in use
  */
 export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
- section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
+ section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getConfigSection>>,
           TError,
@@ -877,7 +877,7 @@ export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnT
  * @summary A section of the config, as it is in use
  */
 export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
- section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
+ section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getConfigSection>>,
           TError,
@@ -892,7 +892,7 @@ export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnT
  * @summary A section of the config, as it is in use
  */
 export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
- section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -901,7 +901,7 @@ export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnT
  * @summary A section of the config, as it is in use
  */
 export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getConfigSection>>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
- section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -917,7 +917,7 @@ export function useGetConfigSectionInfinite<TData = InfiniteData<Awaited<ReturnT
 
 
 
-export const getGetConfigSectionQueryOptions = <TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetConfigSectionQueryOptions = <TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -945,7 +945,7 @@ export type GetConfigSectionQueryError = UnauthorizedResponse | ForbiddenRespons
  * @summary A section of the config, as it is in use
  */
 export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
- section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
+ section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getConfigSection>>,
           TError,
@@ -960,7 +960,7 @@ export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigS
  * @summary A section of the config, as it is in use
  */
 export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
- section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
+ section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getConfigSection>>,
           TError,
@@ -975,7 +975,7 @@ export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigS
  * @summary A section of the config, as it is in use
  */
 export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
- section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -984,7 +984,7 @@ export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigS
  * @summary A section of the config, as it is in use
  */
 export function useGetConfigSection<TData = Awaited<ReturnType<typeof getConfigSection>>, TError = UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | InternalServerErrorResponse>(
- section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person', options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConfigSection>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -1044,7 +1044,7 @@ export type putConfigSectionResponseError = (putConfigSectionResponse400 | putCo
 
 export type putConfigSectionResponse = (putConfigSectionResponseSuccess | putConfigSectionResponseError)
 
-export const getPutConfigSectionUrl = (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
+export const getPutConfigSectionUrl = (section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person',) => {
 
 
 
@@ -1057,7 +1057,7 @@ export const getPutConfigSectionUrl = (section: 'client' | 'proxy' | 'requested_
  * `expectedVersion` is the version it replaces, absent the first time. Root only.
  * @summary Change a section without a restart
  */
-export const putConfigSection = async (section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person',
+export const putConfigSection = async (section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person',
     keystoreLiveSectionEdit: KeystoreLiveSectionEdit, options?: Parameters<typeof customInstance>[1]): Promise<putConfigSectionResponse> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -1119,7 +1119,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PutConfigSectionMutationResult = NonNullable<Awaited<ReturnType<typeof putConfigSection>>>
     export type PutConfigSectionMutationBody = KeystoreLiveSectionEdit
     export type PutConfigSectionMutationError = BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ConflictResponse | InternalServerErrorResponse
-    export type PutConfigSectionMutationVariables = {section: 'client' | 'proxy' | 'requested_vcs' | 'legal_person';data: KeystoreLiveSectionEdit}
+    export type PutConfigSectionMutationVariables = {section: 'display' | 'proxy' | 'requested_vcs' | 'legal_person';data: KeystoreLiveSectionEdit}
 
     /**
  * The whole section is validated, saved (audited like any parameter) and applied at once.

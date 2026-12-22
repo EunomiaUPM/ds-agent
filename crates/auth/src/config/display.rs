@@ -18,26 +18,23 @@
 use serde::{Deserialize, Serialize};
 use ymir_core::config::editable::{EditableTrait, InvalidSectionErrors};
 use ymir_core::errors::{Errors, Outcome};
-use ymir_gnap::grant_request::client::{Client, ClientKey, KeyProof};
+use ymir_gnap::grant_request::client::{Client, ClientDisplay, ClientKey, KeyProof};
 
-/// How this participant presents itself in its GNAP requests. Editable at runtime.
+/// The GNAP client class of this software (RFC 9635 §2.3): every ds-agent sends it.
+pub const CLASS_ID: &str = "eunomia-ds-agent";
+
+/// How this participant presents itself in its GNAP requests (`client.display`): `name`, the
+/// company, is the nick its peers keep. Editable at runtime.
 #[derive(Deserialize, Serialize, Clone, Debug, Default)]
-pub struct EntityClientConfig {
-    /// What the participant calls itself; the authority keeps it as its nick.
-    pub class_id: String,
-    /// Read but not sent yet.
-    pub display: Option<DisplayInfo>,
-}
-
-/// Name and links shown to the authority.
-#[derive(Deserialize, Serialize, Clone, Debug)]
-pub struct DisplayInfo {
+pub struct DisplayConfig {
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uri: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logo_uri: Option<String>,
 }
 
-impl EntityClientConfig {
+impl DisplayConfig {
     /// GNAP client bound to `cert` (without its PEM armour) with HTTP signature proofs.
     pub fn gnap_client(&self, cert: &str) -> Client {
         let cert = cert
@@ -46,16 +43,20 @@ impl EntityClientConfig {
             .collect::<String>();
         Client {
             key: ClientKey::from_cert(KeyProof::HttpSig, cert),
-            class_id: Some(self.class_id.clone()),
-            display: None,
+            class_id: Some(CLASS_ID.to_string()),
+            display: Some(ClientDisplay {
+                name: self.name.clone(),
+                uri: self.uri.clone(),
+                logo_uri: self.logo_uri.clone(),
+            }),
         }
     }
 }
 
-impl EditableTrait for EntityClientConfig {
+impl EditableTrait for DisplayConfig {
     fn validate(&self) -> Outcome<()> {
-        if self.class_id.trim().is_empty() {
-            return Err(Errors::invalid_section("client needs a class_id"));
+        if self.name.trim().is_empty() {
+            return Err(Errors::invalid_section("display needs a name"));
         }
         Ok(())
     }

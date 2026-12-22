@@ -19,7 +19,6 @@ use std::sync::Arc;
 
 use common::registered_dataset;
 use sea_orm::DatabaseConnection;
-use ymir_core::entities::{participant, participant_relation};
 use ymir_data::repo::sea_orm::SeaOrmRepo;
 use ymir_data::repo::traits::received::{
     RecvGrantRepoTrait, RecvInteractionRepoTrait, RecvVerificationRepoTrait,
@@ -30,6 +29,7 @@ use ymir_data::repo::traits::sent::{
 use ymir_data::repo::traits::shared::{
     ParticipantRelationRepoTrait, ParticipantRepoTrait, ResourceReqRepoTrait,
 };
+use ymir_dataspace::entities::{participant, participant_relation};
 use ymir_gnap::entities::{
     received_grant, received_interaction, resource_req, sent_grant, sent_interaction,
 };

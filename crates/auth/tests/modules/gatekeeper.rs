@@ -101,8 +101,8 @@ async fn grant_request_is_stored_and_answered_with_the_verification_uri() {
         .returning(|_, _| Ok(grant_request()));
     d.gatekeeper
         .expect_build_grant_plan()
-        .withf(|role, visibility, class| {
-            role.is_none() && visibility.is_none() && class.as_deref() == Some("agent")
+        .withf(|role, visibility, client| {
+            role.is_none() && visibility.is_none() && client.name() == Some("agent")
         })
         .returning(|_, _, _| Ok(recv_grant_plan("/admin", "g-1")));
     d.gatekeeper

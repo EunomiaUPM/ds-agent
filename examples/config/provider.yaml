@@ -33,8 +33,9 @@ auth:
         port: 7001
   did:
     type: Jwk
-  client:
-    class_id: 'Provider'
+  # How it presents itself to its peers: the company, kept as its nick.
+  display:
+    name: 'EunomiaDemoProvider'
   requested_vcs:
     vcs_requested: [LegalPerson]
   legal_person:

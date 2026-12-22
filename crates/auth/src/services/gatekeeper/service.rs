@@ -159,12 +159,12 @@ impl GateKeeperTrait for GnapGateKeeperService {
         &self,
         role: Option<RolePath>,
         visibility: Option<Visibility>,
-        class_id: Option<String>,
+        client: &Client,
     ) -> Outcome<received_grant::Plan> {
-        let class_id = class_id.ok_or_else(|| {
+        let nick = client.name().ok_or_else(|| {
             Errors::format(
                 BadFormat::Received,
-                "Missing field class_id (used for nick) in the petition",
+                "Missing field client.display.name (used for nick) in the petition",
             )
         })?;
 
@@ -174,7 +174,8 @@ impl GateKeeperTrait for GnapGateKeeperService {
             id: id.clone(),
             role: role.unwrap_or_else(RolePath::root),
             visibility: visibility.unwrap_or(Visibility::Private),
-            participant_nick: class_id,
+            participant_nick: nick.to_string(),
+            extra_fields: Some(client.extra_fields()),
             vc_type_config: None,
             kind: GrantKind::AccessToken,
         })

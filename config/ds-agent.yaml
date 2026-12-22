@@ -41,8 +41,9 @@ auth:
         port: 7001
   did:
     type: Jwk
-  client:
-    class_id: 'Consumer'
+  # How it presents itself to its peers: the company, kept as its nick.
+  display:
+    name: 'EunomiaConsumer'
   requested_vcs:
     vcs_requested: [DataSpaceParticipant]
   # The company in its Gaia-X LegalPerson credential.

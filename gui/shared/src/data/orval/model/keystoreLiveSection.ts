@@ -17,10 +17,12 @@
  * The value of a section; the rest of the config needs a restart.
  */
 export type KeystoreLiveSection = {
-  /** Class this participant claims as a GNAP client */
-  class_id: string;
+  /** The company, which its peers keep as its nick */
+  name: string;
   /** @nullable */
-  display?: { [key: string]: unknown } | null;
+  uri?: string | null;
+  /** @nullable */
+  logo_uri?: string | null;
 } | {
   /**
      * Default retries of the dataplane proxy

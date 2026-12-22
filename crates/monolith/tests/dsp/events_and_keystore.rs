@@ -119,12 +119,12 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
     assert_eq!(open_agr["@id"], agr_id, "{open_agr}");
 
     // 3. `GET /api/v1/keystore/live/{section}` -> `PUT` -> `409` on stale version -> restart persistence.
-    let client = provider.get("/api/v1/keystore/live/client").await;
+    let client = provider.get("/api/v1/keystore/live/display").await;
     let mut client_val = client["value"].clone();
-    client_val["class_id"] = json!("ProdProviderNode");
+    client_val["name"] = json!("ProdProviderNode");
     let (client_status, client_view) = provider
         .put_raw(
-            "/api/v1/keystore/live/client",
+            "/api/v1/keystore/live/display",
             &json!({
                 "value": client_val,
                 "expectedVersion": client["version"]
@@ -189,8 +189,8 @@ async fn public_open_schema_and_agreement_refs_and_keystore_live_hot_reload_acro
         db,
     )
     .await;
-    let after_client = restarted.get("/api/v1/keystore/live/client").await;
-    assert_eq!(after_client["value"]["class_id"], "ProdProviderNode");
+    let after_client = restarted.get("/api/v1/keystore/live/display").await;
+    assert_eq!(after_client["value"]["name"], "ProdProviderNode");
     let after_proxy = restarted.get("/api/v1/keystore/live/proxy").await;
     assert_eq!(after_proxy["version"], json!(new_ver));
     assert_eq!(after_proxy["value"]["max_retries"], 7);

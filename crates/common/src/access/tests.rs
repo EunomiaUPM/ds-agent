@@ -27,12 +27,12 @@ use axum::routing::{get, post};
 use axum::Router;
 use chrono::Utc;
 use tower::ServiceExt;
-use ymir_core::entities::participant;
 use ymir_core::errors::Errors;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::Visibility;
 use ymir_core::types::access::{RolePath, UserInfo};
-use ymir_core::types::ParticipantType;
+use ymir_dataspace::entities::participant;
+use ymir_dataspace::ParticipantType;
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 

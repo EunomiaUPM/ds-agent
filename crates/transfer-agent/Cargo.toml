@@ -52,6 +52,7 @@ tower-http = { workspace = true }
 ymir-cache = { workspace = true }
 ymir-client = { workspace = true }
 ymir-core = { workspace = true }
+ymir-dataspace = { workspace = true }
 ymir-gnap = { workspace = true }
 ymir-http = { workspace = true }
 ymir-data = { workspace = true }

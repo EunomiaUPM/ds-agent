@@ -36,14 +36,14 @@ use ymir_vc::types::{VcRequirement, VcType};
 pub trait GateKeeperTrait: Send + Sync + 'static {
     /// The credentials asked of every peer (the base), followed by `extras` not already in it.
     fn required_vcs(&self, extras: &[VcType]) -> Vec<VcRequirement>;
-    /// New received grant; `class_id` is the class the peer claims (its nick). Without a `role`
-    /// the root handles it, and without a `visibility` it is public: once stored, a grant always
-    /// has both.
+    /// New received grant; its nick is the `display.name` the peer's `client` gives, and the rest
+    /// of the client goes to its extra fields. Without a `role` the root handles it, and without a
+    /// `visibility` it is public: once stored, a grant always has both.
     fn build_grant_plan(
         &self,
         role: Option<RolePath>,
         visibility: Option<Visibility>,
-        class_id: Option<String>,
+        client: &Client,
     ) -> Outcome<received_grant::Plan>;
     fn build_resource_req_plan(
         &self,

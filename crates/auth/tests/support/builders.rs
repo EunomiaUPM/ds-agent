@@ -23,7 +23,7 @@
 
 use chrono::Utc;
 use serde_json::json;
-use ymir_core::entities::participant;
+use ymir_dataspace::entities::participant;
 use ymir_gnap::access_token::{BoundToken, TokenManagement};
 use ymir_gnap::entities::received_grant;
 use ymir_gnap::entities::received_interaction;
@@ -32,7 +32,7 @@ use ymir_gnap::entities::sent_grant;
 use ymir_gnap::entities::sent_interaction;
 use ymir_gnap::finish::InteractionSecrets;
 use ymir_gnap::grant_request::access::ResourceAccess;
-use ymir_gnap::grant_request::client::{Client, ClientKey, KeyProof};
+use ymir_gnap::grant_request::client::{Client, ClientDisplay, ClientKey, KeyProof};
 use ymir_gnap::grant_request::interact::{FinishMethod, HashMethod, InteractStart};
 use ymir_gnap::grant_request::{GrantKind, GrantRequest};
 use ymir_gnap::grant_response::GrantResponse;
@@ -44,10 +44,10 @@ use ymir_vc::vcs::EncodedVc;
 // use ymir_vc::VCJwtClaims;
 use ymir_core::types::access::RolePath;
 use ymir_core::types::access::Visibility;
-use ymir_core::types::ParticipantType;
 use ymir_core::utils::encode_url_safe_no_pad;
 use ymir_crypto::jwt::{Jwt, JwtClaims};
 use ymir_crypto::keys::KeyMaterial;
+use ymir_dataspace::ParticipantType;
 use ymir_oid4vc::verification::{PresentedVcs, VerificationStatus};
 use ymir_vc::types::{VcFormat, VcTypeConfig};
 use ymir_vc::vcs::VcPayload;
@@ -217,6 +217,7 @@ pub fn recv_grant(role_path: &str, id: &str) -> received_grant::Model {
         role: role(role_path),
         visibility: Visibility::Public,
         participant_nick: "peer".to_string(),
+        extra_fields: json!({}),
         participant_id: None,
         kind: GrantKind::AccessToken,
         final_token_hash: None,
@@ -237,6 +238,7 @@ pub fn recv_grant_plan(role_path: &str, id: &str) -> received_grant::Plan {
         role: role(role_path),
         visibility: Visibility::Public,
         participant_nick: "peer".to_string(),
+        extra_fields: None,
         vc_type_config: None,
         kind: GrantKind::AccessToken,
     }
@@ -372,8 +374,12 @@ pub fn reach_authority() -> ReachAuthority {
 pub fn grant_request() -> GrantRequest {
     let client = Client {
         key: ClientKey::from_jwk(KeyProof::HttpSig, json!({})),
-        class_id: Some("agent".to_string()),
-        display: None,
+        class_id: Some("eunomia-ds-agent".to_string()),
+        display: Some(ClientDisplay {
+            name: "agent".to_string(),
+            uri: None,
+            logo_uri: None,
+        }),
     };
     GrantRequest::new_token(
         client,

@@ -22,25 +22,25 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use common::access::Caller;
-use common::dsp_common::DspActor;
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
 use common::dsp_common::paths;
+use common::dsp_common::DspActor;
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use dataplane_api::entities::TransferProfile;
-use serde_json::{Map, Value, json};
+use serde_json::{json, Map, Value};
 use url::Url;
 use urn::Urn;
 use ymir_core::config::address::HostSetConfigTrait;
 use ymir_core::config::address::Transport;
-use ymir_core::entities::participant::Model;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::access::UserInfo;
+use ymir_dataspace::entities::participant::Model;
 use ymir_oauth::Owner;
 
 use crate::entities::ids::TransferProcessId;
-use crate::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;
 use crate::protocols::dsp::entities::context_common::StoredProfile;
+use crate::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;
 use crate::protocols::dsp::entities::context_rpc::{
     HookFacts, TransferRpcDomain, TransferRpcTyped,
 };

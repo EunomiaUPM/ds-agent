@@ -22,7 +22,7 @@ use ymir_verifier::RequestedVcs;
 use ymir_wallet_client::config::{DidConfig, WalletConfig};
 use ymir_wallet_client::services::fafnir::FafnirConfig;
 
-use super::{EntityClientConfig, LegalPersonInfo};
+use super::{DisplayConfig, LegalPersonInfo};
 
 /// The `auth` section: wallet, identity towards peers and what it asks of them. The `Live` parts can
 /// change while it runs.
@@ -31,7 +31,8 @@ use super::{EntityClientConfig, LegalPersonInfo};
 pub struct AuthConfig {
     wallet: WalletConfig,
     did: DidConfig,
-    client: Live<EntityClientConfig>,
+    /// How it presents itself to its peers; `class_id` is fixed ([`super::CLASS_ID`]).
+    display: Live<DisplayConfig>,
     /// How the presentation requests reach the peer's wallet.
     request_passing: RequestPassing,
     requested_vcs: Live<RequestedVcs>,
@@ -43,8 +44,8 @@ impl AuthConfig {
     pub fn fafnir(&self) -> FafnirConfig {
         FafnirConfig::new(self.wallet.clone(), self.did.clone())
     }
-    pub fn client(&self) -> &Live<EntityClientConfig> {
-        &self.client
+    pub fn display(&self) -> &Live<DisplayConfig> {
+        &self.display
     }
     pub fn request_passing(&self) -> RequestPassing {
         self.request_passing

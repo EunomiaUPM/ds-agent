@@ -26,11 +26,11 @@ use common::facades::auth::participants::ParticipantsFacadeTrait;
 use common::facades::auth::registry::RegistryFacadeTrait;
 use common::facades::auth::AuthPorts;
 use common::registered_dataset;
-use ymir_core::entities::participant;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::Visibility;
 use ymir_core::types::access::{RolePath, UserInfo};
-use ymir_core::types::ParticipantType;
+use ymir_dataspace::entities::participant;
+use ymir_dataspace::ParticipantType;
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 

@@ -1209,7 +1209,7 @@
                 "url": "{{provider}}/api/v1/gate/access",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n    \"access_token\": {\n        \"access\": [\n            {\n                \"type\": \"api-access\",\n                \"actions\": [\n                    \"talk\"\n                ]\n            }\n        ]\n    },\n    \"client\": {\n        \"key\": {\n            \"proof\": \"httpsig\",\n            \"jwk\": {}\n        },\n        \"class_id\": \"Consumer\"\n    },\n    \"interact\": {\n        \"start\": [\n            \"oid4vp\"\n        ],\n        \"finish\": {\n            \"method\": \"push\",\n            \"uri\": \"{{consumerPeer}}/api/v1/peer-connection/callback/...\",\n            \"nonce\": \"...\"\n        }\n    }\n}",
+                  "raw": "{\n    \"access_token\": {\n        \"access\": [\n            {\n                \"type\": \"api-access\",\n                \"actions\": [\n                    \"talk\"\n                ]\n            }\n        ]\n    },\n    \"client\": {\n        \"key\": {\n            \"proof\": \"httpsig\",\n            \"jwk\": {}\n        },\n        \"class_id\": \"eunomia-ds-agent\",\n        \"display\": {\n            \"name\": \"EunomiaConsumer\"\n        }\n    },\n    \"interact\": {\n        \"start\": [\n            \"oid4vp\"\n        ],\n        \"finish\": {\n            \"method\": \"push\",\n            \"uri\": \"{{consumerPeer}}/api/v1/peer-connection/callback/...\",\n            \"nonce\": \"...\"\n        }\n    }\n}",
                   "options": {
                     "raw": {
                       "language": "json"

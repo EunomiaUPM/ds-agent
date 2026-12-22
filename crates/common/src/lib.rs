@@ -45,6 +45,7 @@ pub mod middleware;
 pub mod public_refs;
 pub mod rdf;
 pub mod registered_dataset;
+pub mod registry;
 pub mod routes;
 pub mod tck;
 pub mod test_utils;

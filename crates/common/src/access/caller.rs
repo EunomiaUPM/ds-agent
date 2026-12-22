@@ -21,9 +21,9 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::Extensions;
 use urn::Urn;
-use ymir_core::entities::participant;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;
+use ymir_dataspace::entities::participant;
 
 use crate::dsp_common::DspActor;
 use crate::facades::auth::grants::VerifiedPeer;

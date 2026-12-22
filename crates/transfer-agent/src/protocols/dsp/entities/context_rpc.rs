@@ -23,16 +23,16 @@ use axum::extract::Request;
 use dataplane_api::entities::TransferProfile;
 use std::str::FromStr;
 
-use common::dsp_common::DspActor;
 use common::dsp_common::data_address::DataAddress;
 use common::dsp_common::odrl::OdrlAgreement;
+use common::dsp_common::DspActor;
 use common::flow::{OwnedProcess, OwnedProcessTrait};
 use common::rdf::{RdfMessage, RdfProtocolTrait};
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use urn::Urn;
-use ymir_core::entities::participant::Model;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_dataspace::entities::participant::Model;
 use ymir_oauth::Owner;
 
 use dataplane_api::entities::TransferDirection;

@@ -11,7 +11,7 @@ x-agent: &agent
   environment:
     EUNOMIA_DS_AGENT__ADDRESS__HTTP__PORT: 1200
     EUNOMIA_DS_AGENT__DB__NAME: mini_provider
-    EUNOMIA_DS_AGENT__AUTH__CLIENT__CLASS_ID: Provider
+    EUNOMIA_DS_AGENT__AUTH__DISPLAY__NAME: EunomiaProvider
     EUNOMIA_DS_AGENT__AUTH__LEGAL_PERSON__NAME: EunomiaProvider
   volumes:
     - ../static/vault/provider/secrets:/app/vault/secrets:ro

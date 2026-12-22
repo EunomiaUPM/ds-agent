@@ -35,14 +35,13 @@ volumes:
 
 ## Roles
 
-Consumer and provider run the same code; what tells them apart is their address, their database, their class and their
-company. The compose files and the scripts set them:
+Consumer and provider run the same code; what tells them apart is their address, their database and their company. The compose files and the scripts set them:
 
 | Variable | Consumer | Provider |
 |---|---|---|
 | `EUNOMIA_DS_AGENT__ADDRESS__HTTP__PORT` | `1100` | `1200` |
 | `EUNOMIA_DS_AGENT__DB__NAME` | `mini_consumer` | `mini_provider` |
-| `EUNOMIA_DS_AGENT__AUTH__CLIENT__CLASS_ID` | `Consumer` | `Provider` |
+| `EUNOMIA_DS_AGENT__AUTH__DISPLAY__NAME` | `EunomiaConsumer` | `EunomiaProvider` |
 | `EUNOMIA_DS_AGENT__AUTH__LEGAL_PERSON__NAME` | `EunomiaConsumer` | `EunomiaProvider` |
 
 From its code it also needs its own ports and vault: `ADDRESS__GRPC__PORT` (`1101` / `1201`), `DB__PORT` (`1300` /
@@ -105,7 +104,7 @@ replaces. Once edited, what was saved wins over the file; `start --overwrite-con
 
 | Section | Options | What it is |
 |---|---|---|
-| `client` | `auth.client.class_id` (required), `display` | How it presents itself as a GNAP client; peers show the class as its nick |
+| `display` | `auth.display.name` (required), `uri`, `logo_uri` | How it presents itself in its GNAP requests (`client.display`): the company, which its peers keep as its nick. Its `class_id` is always `eunomia-ds-agent` |
 | `requested_vcs` | `auth.requested_vcs.vcs_requested` | What a peer has to present to get access: a type, `[A, B]` (any one) or `one_of` options |
 | `proxy` | `proxy.max_retries` (`3`), `policy_cache_ttl_secs` (`10`, at most `3600`), `accept_invalid_certs` (`false`), `allow_private_egress` (`false`) | The data proxy: retries, how long the PEP reuses a policy load, and the anti-SSRF guard, which blocks private and loopback addresses unless `allow_private_egress` |
 | `legal_person` | `auth.legal_person` | Only when the file has one |

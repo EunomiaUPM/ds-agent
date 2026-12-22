@@ -18,11 +18,11 @@
 //! The `auth` section, and the config of the agent run on its own.
 
 mod agent;
-mod entity_client;
+mod display;
 mod legal_person;
 mod section;
 
 pub use agent::AuthAgentConfig;
-pub use entity_client::{DisplayInfo, EntityClientConfig};
+pub use display::{DisplayConfig, CLASS_ID};
 pub use legal_person::{AddressInfo, LegalPersonInfo};
 pub use section::AuthConfig;

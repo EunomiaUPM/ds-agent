@@ -25,9 +25,9 @@ use common::rdf::{RdfMessage, RdfProtocolTrait};
 use policy_api::checkpoint::{Governed, PolicySubjectTrait};
 use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use serde::Serialize;
-use serde_json::{Value, json};
-use ymir_core::entities::participant;
+use serde_json::{json, Value};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_dataspace::entities::participant;
 use ymir_oauth::Owner;
 
 use crate::protocols::dsp::entities::message_types::NegotiationRpcMessage;

@@ -16,13 +16,13 @@
  */
 
 use async_trait::async_trait;
-use ymir_core::entities::participant_relation::VERIFICATION_USER_ID;
-use ymir_core::entities::{participant, participant_relation};
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::{RolePath, Visibility};
-use ymir_core::types::ParticipantType;
 use ymir_core::utils::base_url;
-use ymir_gnap::entities::sent_grant;
+use ymir_dataspace::entities::participant_relation::VERIFICATION_USER_ID;
+use ymir_dataspace::entities::{participant, participant_relation};
+use ymir_dataspace::ParticipantType;
+use ymir_gnap::entities::{received_grant, sent_grant};
 
 use crate::services::HasRepo;
 
@@ -66,14 +66,19 @@ pub fn grant_relation(grant: &sent_grant::Model) -> participant_relation::Model 
     }
 }
 
-/// The agent `holder` of an approved grant, reached at `callback`.
-pub fn holder_plan(holder: &str, nick: &str, callback: &str) -> participant::Plan {
+/// The agent `holder` of the approved `grant`, reached at `callback`: its nick and what else its
+/// client said of itself, from the grant.
+pub fn holder_plan(
+    holder: &str,
+    grant: &received_grant::Model,
+    callback: &str,
+) -> participant::Plan {
     participant::Plan {
         participant_id: holder.to_string(),
-        participant_nick: nick.to_string(),
+        participant_nick: grant.participant_nick.clone(),
         participant_type: ParticipantType::Agent,
         base_url: base_url(callback),
-        extra_fields: None,
+        extra_fields: Some(grant.extra_fields.clone()),
     }
 }
 

@@ -263,11 +263,9 @@ pub trait GateKeeperModule:
     ) -> Outcome<GrantResponse> {
         let grant_request = self.gatekeeper().validate_grant_req(&payload, &headers)?;
 
-        let grant = self.gatekeeper().build_grant_plan(
-            None,
-            None,
-            grant_request.client.class_id.clone(),
-        )?;
+        let grant = self
+            .gatekeeper()
+            .build_grant_plan(None, None, &grant_request.client)?;
         let interaction = self.gatekeeper().build_interaction_plan(
             &grant.id,
             grant_request.client,
@@ -342,8 +340,7 @@ pub trait GateKeeperModule:
             false => GrantChange::Modified,
         };
         let issued = if first {
-            let participant =
-                holder_plan(&holder, &grant.participant_nick, &interaction.callback_uri);
+            let participant = holder_plan(&holder, &grant, &interaction.callback_uri);
             self.record_participant(participant, holder_relation(&grant.role, &holder))
                 .await?;
 

@@ -36,7 +36,7 @@ type LegalPerson = {
 /** What changes at runtime in the monolith, as the form edits it. */
 type AgentLive = {
   vcs_requested: VcRequirement[];
-  class_id: string;
+  name: string;
   legal_person: LegalPerson | null;
   proxy_max_retries: number;
   policy_cache_ttl_secs?: number;
@@ -47,7 +47,7 @@ type SectionView<T> = { value: T; version: number | null };
 
 /** The editable sections the monolith serves; `legal_person` only with Gaia-X. */
 type LiveSections = {
-  client: SectionView<{ class_id: string; display?: string | null }>;
+  display: SectionView<{ name: string; uri?: string | null; logo_uri?: string | null }>;
   requested_vcs: SectionView<{ vcs_requested: VcRequirement[] }>;
   proxy: SectionView<
     { max_retries: number; policy_cache_ttl_secs?: number } & Record<string, unknown>
@@ -75,7 +75,7 @@ const fetchSections = async (): Promise<LiveSections | null> => {
 /** The sections as the form shows them. */
 const toForm = (sections: LiveSections): AgentLive => ({
   vcs_requested: sections.requested_vcs.value.vcs_requested,
-  class_id: sections.client.value.class_id,
+  name: sections.display.value.name,
   legal_person: sections.legal_person?.value ?? null,
   proxy_max_retries: sections.proxy.value.max_retries,
   policy_cache_ttl_secs: sections.proxy.value.policy_cache_ttl_secs,
@@ -83,7 +83,7 @@ const toForm = (sections: LiveSections): AgentLive => ({
 
 /** The form back as sections, keeping what it does not edit. */
 const fromForm = (draft: AgentLive, sections: LiveSections): Record<string, unknown> => ({
-  client: { ...sections.client.value, class_id: draft.class_id },
+  display: { ...sections.display.value, name: draft.name },
   requested_vcs: { ...sections.requested_vcs.value, vcs_requested: draft.vcs_requested },
   proxy: {
     ...sections.proxy.value,
@@ -219,17 +219,12 @@ export const RuntimeSettings = () => {
         title="GNAP client"
         text="How this agent introduces itself to the agents it calls."
       >
-        <Field label="Class" hint="Sent as the client's class_id; peers show it as its nick.">
+        <Field label="Company" hint="Sent as the client's display name; peers show it as its nick.">
           <Input
-            list="class-ids"
-            value={draft.class_id}
-            onChange={(e) => set("class_id", e.target.value)}
+            value={draft.name}
+            onChange={(e) => set("name", e.target.value)}
             className="max-w-xs"
           />
-          <datalist id="class-ids">
-            <option value="Consumer" />
-            <option value="Provider" />
-          </datalist>
         </Field>
       </Section>
 

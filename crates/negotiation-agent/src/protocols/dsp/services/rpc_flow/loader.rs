@@ -22,16 +22,16 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use common::access::Caller;
-use common::dsp_common::DspActor;
 use common::dsp_common::paths;
+use common::dsp_common::DspActor;
 use common::rdf::RdfMessage;
-use serde_json::{Map, Value, json};
+use serde_json::{json, Map, Value};
 use urn::Urn;
 use ymir_core::config::address::HostSetConfigTrait;
 use ymir_core::config::address::Transport;
-use ymir_core::entities::participant;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::access::UserInfo;
+use ymir_dataspace::entities::participant;
 use ymir_oauth::Owner;
 
 use crate::protocols::dsp::entities::context_rpc::{NegotiationRpcDomain, NegotiationRpcTyped};

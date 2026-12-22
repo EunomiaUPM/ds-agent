@@ -62,6 +62,7 @@ ymir-boot = { workspace = true }
 serde = { workspace = true }
 
 [dev-dependencies]
+ymir-dataspace = { workspace = true }
 http-body-util = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 ymir-oauth = { workspace = true, features = ["mock"] }

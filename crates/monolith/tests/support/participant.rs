@@ -380,7 +380,7 @@ impl Participant {
                     "api": {"http": {"protocol": "http", "host": "127.0.0.1", "port": 7001}, "grpc": null}
                 },
                 "did": {"type": "Jwk"},
-                "client": {"class_id": "IntegrationParticipant", "display": null},
+                "display": {"name": "IntegrationParticipant"},
                 "requested_vcs": {"vcs_requested": ["DataSpaceParticipant"]}
             }
         });

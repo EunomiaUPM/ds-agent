@@ -39,7 +39,7 @@ use ymir_oid4vc::entities::sent_verification;
 use ymir_vault::VaultTrait;
 
 use super::VcRequesterTrait;
-use crate::config::EntityClientConfig;
+use crate::config::DisplayConfig;
 use crate::errors::PeerErrors;
 use crate::services::GnapSigner;
 use crate::types::ReachAuthority;
@@ -47,19 +47,19 @@ use crate::types::ReachAuthority;
 pub struct VcRequesterService {
     signer: GnapSigner,
     address: ApiAddress,
-    client: Live<EntityClientConfig>,
+    display: Live<DisplayConfig>,
 }
 
 impl VcRequesterService {
     pub fn new(
         vault: Arc<dyn VaultTrait>,
         address: ApiAddress,
-        client: Live<EntityClientConfig>,
+        display: Live<DisplayConfig>,
     ) -> Self {
         VcRequesterService {
             signer: GnapSigner::new(vault),
             address,
-            client,
+            display,
         }
     }
 }
@@ -120,7 +120,7 @@ impl VcRequesterTrait for VcRequesterService {
 
         let vc_type_config = require_field(grant.vc_type_config.as_ref(), "vc_type_config")?;
         let cert = self.signer.cert().await?;
-        let client = self.client.get().gnap_client(&cert);
+        let client = self.display.get().gnap_client(&cert);
 
         let grant_request = GrantRequest::new_vc(
             client,

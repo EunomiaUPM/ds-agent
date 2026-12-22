@@ -71,7 +71,7 @@ impl AuthModule {
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
     ) -> Outcome<Self> {
-        config.client().get().validate()?;
+        config.display().get().validate()?;
         if let Some(legal_person) = config.legal_person() {
             legal_person.get().validate()?;
         }
@@ -84,16 +84,16 @@ impl AuthModule {
         let wallet: Arc<dyn WalletTrait> = Arc::new(wallet);
 
         // ===== SERVICES ==========================================================================
-        let client = config.client().clone();
+        let display = config.display().clone();
         let vc_requester = Arc::new(VcRequesterService::new(
             vault.clone(),
             address.clone(),
-            client.clone(),
+            display.clone(),
         ));
         let peer_connector = Arc::new(GnapPeerConnectorService::new(
             vault.clone(),
             address.clone(),
-            client,
+            display,
         ));
         let callback = Arc::new(BasicCallbackService::new(vault.clone()));
         let repo = Arc::new(AuthRepoForSql::new(root.db.clone()));

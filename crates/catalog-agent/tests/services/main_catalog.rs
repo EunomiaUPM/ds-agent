@@ -22,8 +22,8 @@ use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
 use common::facades::auth::participants::MockParticipantsFacadeTrait;
 use common::test_utils::scopes::TestUsers;
-use ymir_core::entities::participant;
-use ymir_core::types::ParticipantType;
+use ymir_dataspace::entities::participant;
+use ymir_dataspace::ParticipantType;
 
 use crate::support::builders::{data_service, main_catalog};
 use crate::support::context::TestContext;

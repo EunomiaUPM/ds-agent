@@ -18,9 +18,9 @@
 //! Participants known by the connector.
 
 use async_trait::async_trait;
-use ymir_core::entities::participant;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
+use ymir_dataspace::entities::participant;
 
 /// Participants of the connector, as `user` sees them; tokens live in the grants facade.
 #[mockall::automock]

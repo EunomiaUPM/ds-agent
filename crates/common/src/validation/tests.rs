@@ -347,8 +347,8 @@ fn validator_merge_combines_stages() {
 mod staged_registry {
     //! ValidationRegistry: global stages across origins, fail-closed keys and attribution.
 
+    use crate::registry::{Origin, PluginRef};
     use crate::validation::{codes, violation, Stage, ValidationRegistry, Validator};
-    use ymir_core::registry::{Origin, PluginRef};
 
     fn plugin() -> Origin {
         Origin::Plugin(PluginRef {

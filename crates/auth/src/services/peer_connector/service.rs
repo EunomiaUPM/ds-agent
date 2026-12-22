@@ -47,7 +47,7 @@ use ymir_vault::VaultTrait;
 use ymir_wallet_client::http::WalletRoutes;
 
 use super::PeerConnectorTrait;
-use crate::config::EntityClientConfig;
+use crate::config::DisplayConfig;
 use crate::errors::PeerErrors;
 use crate::services::GnapSigner;
 use crate::types::ReachProvider;
@@ -58,19 +58,19 @@ const DSPACE_VERSION: &str = "/.well-known/dspace-version";
 pub struct GnapPeerConnectorService {
     signer: GnapSigner,
     address: ApiAddress,
-    client: Live<EntityClientConfig>,
+    display: Live<DisplayConfig>,
 }
 
 impl GnapPeerConnectorService {
     pub fn new(
         vault: Arc<dyn VaultTrait>,
         address: ApiAddress,
-        client: Live<EntityClientConfig>,
+        display: Live<DisplayConfig>,
     ) -> GnapPeerConnectorService {
         GnapPeerConnectorService {
             signer: GnapSigner::new(vault),
             address,
-            client,
+            display,
         }
     }
 
@@ -148,7 +148,7 @@ impl PeerConnectorTrait for GnapPeerConnectorService {
         info!("Sending request to establish connection with peer");
 
         let cert = self.signer.cert().await?;
-        let client = self.client.get().gnap_client(&cert);
+        let client = self.display.get().gnap_client(&cert);
 
         let grant_request = GrantRequest::new_token(
             client,

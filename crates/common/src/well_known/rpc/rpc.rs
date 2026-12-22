@@ -21,10 +21,10 @@ use std::sync::Arc;
 
 use ymir_client::http_client;
 use ymir_client::ClientExt;
-use ymir_core::entities::participant;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;
-use ymir_core::types::ParticipantType;
+use ymir_dataspace::entities::participant;
+use ymir_dataspace::ParticipantType;
 
 use crate::dsp_common::well_known_types::{VersionPath, VersionResponse};
 use crate::facades::auth::participants::ParticipantsFacadeTrait;

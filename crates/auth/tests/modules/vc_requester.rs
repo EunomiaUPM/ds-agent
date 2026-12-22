@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex};
 use auth::modules::VcRequesterModule;
 use common::test_utils::scopes::TestUsers;
 use ymir_core::types::access::UserInfo;
-use ymir_core::types::ParticipantType;
+use ymir_dataspace::ParticipantType;
 use ymir_gnap::grant_response::CredentialAnswer;
 use ymir_gnap::GrantStatus;
 use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};

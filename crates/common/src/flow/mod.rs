@@ -65,8 +65,9 @@ use std::pin::Pin;
 
 use serde_json::Value;
 use ymir_core::errors::Outcome;
-use ymir_core::registry::RegistryKey;
 use ymir_data::repo::sea_orm::UnitOfWork;
+
+use crate::registry::RegistryKey;
 
 /// Lazy cleanup or compensation callback awaited only when a flow run aborts or rolls back.
 pub type RollbackFuture = Pin<Box<dyn Future<Output = Outcome<()>> + Send>>;

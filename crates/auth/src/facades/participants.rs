@@ -21,11 +21,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use common::facades::auth::participants::ParticipantsFacadeTrait;
-use ymir_core::entities::participant;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 use ymir_data::query::QuerySpec;
 use ymir_data::repo::traits::shared::ParticipantFilter;
+use ymir_dataspace::entities::participant;
 
 use crate::modules::ParticipantModule;
 

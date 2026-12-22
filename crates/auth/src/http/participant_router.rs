@@ -23,8 +23,6 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use common::routes::auth::mates;
 use serde::Deserialize;
-use ymir_core::entities::participant::{Model, Plan};
-use ymir_core::entities::participant_relation;
 use ymir_core::errors::AppResult;
 use ymir_core::types::access::UserInfo;
 use ymir_core::types::access::Visibility;
@@ -32,6 +30,8 @@ use ymir_data::paginated_spec::Paginated;
 use ymir_data::query::{QueryFilter, QuerySpec};
 use ymir_data::repo::traits::shared::ParticipantFilter;
 use ymir_data::BatchRequests;
+use ymir_dataspace::entities::participant::{Model, Plan};
+use ymir_dataspace::entities::participant_relation;
 use ymir_http::extract::Extract;
 use ymir_http::extract::PathId;
 

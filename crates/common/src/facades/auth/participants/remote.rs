@@ -29,8 +29,8 @@ use ymir_http::extract::PathId;
 use ymir_http::routes::fill;
 use ymir_vault::VaultTrait;
 
-use ymir_core::entities::participant;
 use ymir_data::paginated_spec::Paginated;
+use ymir_dataspace::entities::participant;
 
 use super::ParticipantsFacadeTrait;
 use crate::facades::service_headers::service_headers;

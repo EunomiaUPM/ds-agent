@@ -42,7 +42,7 @@ The config is read in three layers: the defaults, then the YAML file, then the e
 | Variable | Overrides | Used for |
 | :--- | :--- | :--- |
 | `EUNOMIA_DS_AGENT__ADDRESS__HTTP__PORT` | `address.http.port` | The role: `1100` consumer, `1200` provider |
-| `EUNOMIA_DS_AGENT__AUTH__CLIENT__CLASS_ID` | `auth.client.class_id` | The role: `Consumer` or `Provider` |
+| `EUNOMIA_DS_AGENT__AUTH__DISPLAY__NAME` | `auth.display.name` | The role's company: `EunomiaConsumer` or `EunomiaProvider` |
 | `EUNOMIA_DS_AGENT__ADDRESS__HTTP__HOST` | `address.http.host` | A public DNS name in production |
 | `EUNOMIA_DS_AGENT__OAUTH__ISSUER` | `oauth.issuer` | The Keycloak realm in production |
 
@@ -127,8 +127,8 @@ auth:
     # For did:web on a public domain, switch to:
     # type: Web
     # domain: 'provider.dataspace.example.org'
-  client:                    # Changes at runtime (keystore `live/client`)
-    class_id: 'Provider'
+  display:                   # Changes at runtime (keystore `live/display`); the nick its peers keep
+    name: 'Example Data S.L.'
   requested_vcs:             # Changes at runtime (keystore `live/requested_vcs`)
     vcs_requested: [DataSpaceParticipant]
   # legal_person: { name, description, legal_address, headquarters_address }  for Gaia-X
@@ -210,7 +210,7 @@ Once DS-Agent is running, you can inspect the resolved config and adjust hot-rel
 # Inspect effective monolith configuration (JSON-LD ApplicationConfig)
 curl -s http://localhost:1200/api/v1/keystore/config | jq
 
-# The sections that change at runtime: client, proxy, requested_vcs (and legal_person with Gaia-X)
+# The sections that change at runtime: display, proxy, requested_vcs (and legal_person with Gaia-X)
 curl -s http://localhost:1200/api/v1/keystore/live | jq
 
 # One section, with its version (null until edited)

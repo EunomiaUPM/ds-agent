@@ -72,6 +72,27 @@ const originOf = (url: string | null | undefined) => {
   }
 };
 
+/** Where a dataset of a participant is shown from. */
+export type DatasetSource =
+  /** The participant offers it now: it can be negotiated. */
+  | "live"
+  /** Only in the federated copy: the participant answered without it. */
+  | "withdrawn"
+  /** The federated copy; the participant was not asked, or did not answer. */
+  | "copy"
+  | "none";
+
+/** `answered`: whether the participant was read; `live`: what it said of the dataset. */
+export const datasetSource = (read: {
+  live?: unknown;
+  answered: boolean;
+  copy?: unknown;
+}): DatasetSource => {
+  if (read.live) return "live";
+  if (!read.copy) return "none";
+  return read.answered ? "withdrawn" : "copy";
+};
+
 /** The participants of the listing, as the catalog browser shows them. */
 export const listedParticipants = (listing: FederatedCatalog): ListedParticipant[] =>
   listing.participants.map((p) => ({

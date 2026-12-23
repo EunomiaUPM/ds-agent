@@ -1,5 +1,5 @@
 // The federated catalog this connector is configured with (G1 enrollment, G3 read), through the
-// catalog agent. Not configured: the catalog browser keeps the authority's directory.
+// catalog agent. Not configured: there is no catalog to browse.
 
 import type { FederatedCatalog } from "./orval/model/federatedCatalog";
 import type { Federation } from "./orval/model/federation";

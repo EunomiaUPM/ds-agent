@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ENROLLMENT_TYPE,
   accessFor,
+  datasetSource,
   listedParticipants,
   standingOf,
 } from "shared/src/lib/federation";
@@ -53,6 +54,24 @@ describe("federation standing (federation.ts)", () => {
     const reader = standingOf([grant("g1", "Approved", [read])], false);
     assert.deepEqual(accessFor(federation, "enroll", reader), [enroll, read]);
     assert.deepEqual(accessFor(federation, "enroll", standingOf([], false)), [enroll]);
+  });
+});
+
+describe("dataset source (federation.ts)", () => {
+  const copy = { "@id": "urn:dataset:1" };
+
+  it("prefers what the participant offers now", () => {
+    assert.equal(datasetSource({ live: copy, answered: true, copy }), "live");
+    assert.equal(datasetSource({ live: copy, answered: true }), "live");
+  });
+
+  it("shows the copy until the participant is read", () => {
+    assert.equal(datasetSource({ answered: false, copy }), "copy");
+  });
+
+  it("tells a dataset the participant no longer offers", () => {
+    assert.equal(datasetSource({ answered: true, copy }), "withdrawn");
+    assert.equal(datasetSource({ answered: true }), "none");
   });
 });
 

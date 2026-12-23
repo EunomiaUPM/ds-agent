@@ -5,7 +5,7 @@ import { Avatar } from "@eunomia/ui";
 import { Heading } from "@eunomia/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { FormatDate } from "@eunomia/ui";
-import { Lock, Database, Calendar, ArrowUpRight, Copy } from "lucide-react";
+import { Lock, Database, Calendar, ArrowUpRight } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@eunomia/ui";
 import { Badge } from "@eunomia/ui";
 import { useRpcSetupCatalogRequest } from "shared/src/data/orval/catalog-rp-c/catalog-rp-c";
@@ -26,7 +26,7 @@ interface CatalogItemProps {
   connection?: PeerConnection;
   /** This user's latest approved grant with the peer, widened instead of asking for a new one. */
   approvedGrant?: SentGrant;
-  /** The peer as its authority lists it; needed to ask for access. */
+  /** The peer as the federated catalog lists it; needed to ask for access. */
   participant?: ListedParticipant;
   /** This user's grant with the peer still on its way, resumed from the card. */
   pendingGrantId?: string;
@@ -47,9 +47,14 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
 }) => {
   const navigate = useNavigate();
   const connected = ownCatalog || connection === "catalog";
+  // The copy the federated catalog crawled is what the card shows; without one, the peer is asked.
+  const copy = !ownCatalog && id !== null ? participant?.federated_catalog : undefined;
+  const crawl = ownCatalog ? undefined : participant?.crawl;
+  const readsDirectly = !!id && !ownCatalog && !copy && connection === "catalog";
   const canConnect =
     id !== null &&
     !ownCatalog &&
+    !copy &&
     (connection === "none" || (connection === "pending" && !!pendingGrantId)) &&
     !!participant;
 
@@ -61,30 +66,19 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
   // Only with a grant of this user that covers the catalog: reading never asks for more access.
   // The own catalog is local: there is no peer to ask through DSP.
   React.useEffect(() => {
-    if (id && !ownCatalog && connection === "catalog") {
-      mutate({
-        data: CatalogRpc.catalog(id),
-      });
-    }
-  }, [id, ownCatalog, connection, mutate]);
+    if (readsDirectly) mutate({ data: CatalogRpc.catalog(id!) });
+  }, [id, readsDirectly, mutate]);
 
-  const liveCatalog =
-    connection === "catalog" && data?.status === 200 ? CatalogRpc.response(data.data) : undefined;
-  const liveTitle = liveCatalog ? dspTitle(liveCatalog) : undefined;
-  const liveDate = liveCatalog ? dspIssued(liveCatalog) : undefined;
-  const liveDatasetNr = liveCatalog ? DspViews.datasets(liveCatalog).length : undefined;
+  const direct = readsDirectly && data?.status === 200 ? CatalogRpc.response(data.data) : undefined;
+  const catalog = copy ?? direct;
 
-  const displayTitle = liveTitle || title;
-  const displayDate = liveDate || date;
-  const displayDatasetNr = liveDatasetNr ?? datasetNumber;
+  const displayTitle = (catalog && dspTitle(catalog)) || title;
+  const displayDate = (catalog && dspIssued(catalog)) || date;
+  const displayDatasetNr = catalog
+    ? DspViews.datasets(catalog).filter((d) => d["@type"] !== "Catalog").length
+    : datasetNumber;
 
   const headingText = displayTitle ? displayTitle : `${organizationName}'s Catalog`;
-  // The federated catalog's crawled copy, kept apart from what the peer answers directly.
-  const copy = !ownCatalog && id !== null ? participant?.federated_catalog : undefined;
-  const crawl = ownCatalog ? undefined : participant?.crawl;
-  const copyDatasets = copy
-    ? DspViews.datasets(copy).filter((d) => d["@type"] !== "Catalog").length
-    : 0;
   const headingNode = (
     <div className="group/title flex items-center justify-between gap-2">
       <Heading
@@ -144,7 +138,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
     );
   } else if (ownCatalog) {
     headingLink = <Link to={"/my-catalog"}>{headingNode}</Link>;
-  } else if (id !== null && connection !== "none") {
+  } else if (id !== null && (copy || connection !== "none")) {
     headingLink = (
       <Link to={"/catalog/participant/$participantId"} params={{ participantId: id }}>
         {headingNode}
@@ -203,18 +197,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {copy ? (
-            <Link
-              to="/catalog/participant/$participantId"
-              params={{ participantId: id! }}
-              search={{ view: "federated" }}
-              className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground hover:text-brand-sky hover:underline"
-              title="The copy the federated catalog crawled"
-            >
-              <Copy className="h-3 w-3" />
-              Federated copy · {copyDatasets}
-            </Link>
-          ) : crawl && crawl.state !== "ok" ? (
+          {crawl && crawl.state !== "ok" && (
             <span
               className="whitespace-nowrap text-muted-foreground"
               title={crawl.error ?? undefined}
@@ -225,7 +208,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
                   ? "Crawl failed"
                   : "Not crawled yet"}
             </span>
-          ) : null}
+          )}
           {/* Unknown until the catalog is asked for: no count rather than a guess. */}
           {displayDatasetNr !== undefined && (
             <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md bg-surface-2 text-xs text-muted-foreground">

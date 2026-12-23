@@ -1,102 +1,82 @@
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { getGetMyselfQueryOptions } from "shared/src/data/orval/participants/participants";
 import { useRpcSetupCatalogRequest } from "shared/src/data/orval/catalog-rp-c/catalog-rp-c";
-import { CatalogRpc, DspViews, dspIssued, dspTitle, text } from "shared/src/data/catalog";
-import { PageLayout } from "@eunomia/ui";
-import { PageHeader } from "@eunomia/ui";
-import { FieldGrid, Identifier } from "@eunomia/ui";
-import { FormatDate } from "@eunomia/ui";
-import { encodePathId, formatUrn, pathIdParams } from "@eunomia/ui";
-import { useEffect, useState, useMemo } from "react";
-import { Skeleton } from "@eunomia/ui";
+import { CatalogRpc, DspViews, dspTitle, text } from "shared/src/data/catalog";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Button,
+  Card,
+  CardDescription,
+  CardTitle,
+  CountBadge,
+  encodePathId,
+  FieldGrid,
+  FormatDate,
+  formatUrn,
+  Identifier,
+  Input,
+  PageHeader,
+  PageLayout,
+  pathIdParams,
+  Skeleton,
+} from "@eunomia/ui";
 import DatasetItem from "shared/src/components/ui/dataset-item";
-import { CountBadge } from "@eunomia/ui";
 import { useParticipantList } from "shared/data/useParticipantList";
-import { Button } from "@eunomia/ui";
-import { Input, SegmentedControl } from "@eunomia/ui";
-import { Card, CardTitle, CardDescription } from "@eunomia/ui";
 import { ExternalLink, Loader2, ShieldCheck } from "lucide-react";
 import { coversDataset, grantedDatasets, usePeerConnections } from "shared/src/data/peerConnection";
 import { ConnectPeerForm } from "shared/src/components/ConnectPeerForm";
 
-type View = "direct" | "federated";
+/** What the user is asking the participant for: its catalog, or one more dataset. */
+type Asking = { dataset?: { id: string; title: string } };
 
+/** A participant's catalog: the copy the federated catalog crawled. Its live offers are read when a
+ *  dataset is opened, with access. A participant without a copy (reached by its URL, or not
+ *  crawled) is read directly instead. */
 function RouteComponent() {
   const { participantId } = Route.useParams();
-  const { view: askedView } = Route.useSearch();
-  const listed = useParticipantList();
+  const list = useParticipantList();
   const { mutate, data, isPending, error } = useRpcSetupCatalogRequest();
   const [searchQuery, setSearchQuery] = useState("");
+  const [asking, setAsking] = useState<Asking | null>(null);
 
-  const navigate = useNavigate();
   const connections = usePeerConnections();
   const connection = connections.statusOf(participantId);
   const grant = connections.approvedGrantOf(participantId);
   const pendingGrant = connections.pendingGrantOf(participantId);
   const granted = grant?.granted ?? [];
-  const [widening, setWidening] = useState<{ id: string; title: string } | null>(null);
 
   const participant =
-    listed.state === "ok"
-      ? listed.agents.find((p) => p.participant_id === participantId)
-      : undefined;
-
-  // The federated catalog's crawled copy is a separate view: a failed or missing direct read never
-  // falls back to it.
+    list.state === "ok" ? list.agents.find((p) => p.participant_id === participantId) : undefined;
+  const nick = participant?.participant_nick || "Participant";
   const copy = participant?.federated_catalog;
-  const view: View = !copy
-    ? "direct"
-    : (askedView ?? (connection === "catalog" ? "direct" : "federated"));
-  const switcher = copy ? (
-    <SegmentedControl
-      ariaLabel="Source"
-      value={view}
-      onChange={(next) =>
-        navigate({
-          to: ".",
-          search: { view: next as View },
-          replace: true,
-        })
-      }
-      options={[
-        { value: "direct", label: "Direct" },
-        { value: "federated", label: "Federated copy" },
-      ]}
-    />
-  ) : null;
 
   // Only with a grant of this user that covers the catalog; reading never asks for more access.
+  const readsDirectly = list.state !== "loading" && !copy && connection === "catalog";
   useEffect(() => {
-    if (connection !== "catalog" || view !== "direct") return;
-    mutate({
-      data: CatalogRpc.catalog(participantId),
-    });
-  }, [participantId, connection, view, mutate]);
+    if (readsDirectly) mutate({ data: CatalogRpc.catalog(participantId) });
+  }, [participantId, readsDirectly, mutate]);
 
-  const catalog = data?.status === 200 ? CatalogRpc.response(data.data) : undefined;
-  const datasets = DspViews.datasets(catalog).map((node) => ({ ...DspViews.resource(node), node }));
-  const service = DspViews.service(catalog);
-  const dataservice = service && {
-    "@id": String(service["@id"] ?? ""),
-    title: dspTitle(service),
-    endpointURL: text(service.endpointURL),
-  };
+  const direct = data?.status === 200 ? CatalogRpc.response(data.data) : undefined;
+  const catalog = copy ?? direct;
 
-  const filteredDatasets = useMemo(() => {
-    if (!searchQuery.trim()) return datasets;
-    const q = searchQuery.toLowerCase();
-    return datasets.filter(
-      (d) =>
-        d.title.toLowerCase().includes(q) ||
-        d.description.toLowerCase().includes(q) ||
-        d.id.toLowerCase().includes(q),
+  const datasets = useMemo(
+    () =>
+      DspViews.datasets(catalog)
+        .filter((node) => node["@type"] !== "Catalog")
+        .map((node) => ({ ...DspViews.resource(node), node })),
+    [catalog],
+  );
+  const shown = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return datasets.filter((d) =>
+      [d.title, d.description, d.id].some((field) => field.toLowerCase().includes(q)),
     );
   }, [datasets, searchQuery]);
 
-  if (listed.state === "loading" || connections.isLoading || isPending) {
+  if (list.state === "loading" || connections.isLoading || (readsDirectly && isPending)) {
     return (
       <PageLayout>
-        <PageHeader eyebrow="Peer catalog" title={<Skeleton className="h-7 w-64" />} />
+        <PageHeader eyebrow="Participant catalog" title={<Skeleton className="h-7 w-64" />} />
         <Skeleton className="h-16 w-full rounded-lg" />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
           <Skeleton className="h-36 w-full rounded-xl" />
@@ -106,26 +86,13 @@ function RouteComponent() {
     );
   }
 
-  if (listed.state === "no-authority") {
+  if (!catalog && (error || list.state === "error")) {
     return (
       <PageLayout>
-        <Card className="p-8 text-center max-w-lg mx-auto">
-          <CardTitle>No Authority Found</CardTitle>
-          <CardDescription className="mt-2">
-            Connect to an authority node to browse the catalogs of its participants.
-          </CardDescription>
-        </Card>
-      </PageLayout>
-    );
-  }
-
-  if (error || listed.state === "error") {
-    return (
-      <PageLayout>
-        <Card className="p-8 text-center max-w-lg mx-auto border-destructive/40">
-          <CardTitle className="text-destructive">Catalog Discovery Failed</CardTitle>
+        <Card className="mx-auto max-w-lg border-destructive/40 p-8 text-center">
+          <CardTitle className="text-destructive">Catalog not available</CardTitle>
           <CardDescription className="mt-2 text-muted-foreground">
-            {error?.message || "Failed to find this participant."}
+            {error?.message || "Could not load this participant's catalog."}
           </CardDescription>
           <Button variant="outline" className="mt-4" onClick={() => window.location.reload()}>
             Retry
@@ -135,147 +102,105 @@ function RouteComponent() {
     );
   }
 
-  if (view === "federated" && copy) {
-    const copyDatasets = DspViews.datasets(copy)
-      .filter((node) => node["@type"] !== "Catalog")
-      .map((node) => ({ ...DspViews.resource(node), node }));
-    const copyService = DspViews.service(copy);
-    return (
-      <PageLayout>
-        <PageHeader
-          eyebrow="Federated copy"
-          title={dspTitle(copy) || `${participant?.participant_nick || "Participant"}'s catalog`}
-        />
-        {switcher}
-        <p className="text-sm text-muted-foreground">
-          The copy the federated catalog crawled. Datasets, offers and contracts are asked for to
-          the participant directly.
-        </p>
-        <FieldGrid
-          columns={4}
-          fields={[
-            {
-              label: "Participant",
-              value: <span className="capitalize">{participant?.participant_nick}</span>,
-            },
-            {
-              label: "Crawled",
-              value: <FormatDate date={participant?.crawl?.crawled_at ?? undefined} />,
-            },
-            {
-              label: "Data service",
-              value: copyService && <Identifier value={String(copyService["@id"] ?? "")} />,
-            },
-            {
-              label: "DSP endpoint",
-              value: copyService && (
-                <span className="break-all font-mono text-xs">{text(copyService.endpointURL)}</span>
-              ),
-            },
-          ]}
-        />
-        <h2 className="flex items-center gap-2 pt-2 text-xs font-semibold uppercase tracking-wide text-foreground-300">
-          Datasets in the copy <CountBadge n={copyDatasets.length} showZero />
-        </h2>
-        {copyDatasets.length > 0 ? (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-            {copyDatasets.map((dataset) => (
-              <DatasetItem
-                key={dataset.id}
-                title={dataset.title}
-                description={dataset.description}
-                date={dataset.issued}
-                prevRoute={participantId}
-                datasetId={dataset.id}
-                ownDataset={false}
-                dataset={dataset.node}
-              />
+  const access =
+    connection === "catalog" ? null : (
+      <Card className="max-w-lg p-6">
+        <CardTitle className="mb-4">Request access to {nick}</CardTitle>
+        {connection === "datasets" && !copy && (
+          <div className="mb-4 space-y-1">
+            <CardDescription>
+              You can open these datasets. Ask below to browse the whole catalog.
+            </CardDescription>
+            {grantedDatasets(granted).map((id) => (
+              <Link
+                key={id}
+                to={`/catalog/participant/${encodePathId(participantId)}/dataset/${id}`}
+                className="block font-mono text-xs underline"
+              >
+                {formatUrn(id)}
+              </Link>
             ))}
           </div>
-        ) : (
-          <p className="rounded-lg border border-dashed border-line py-8 text-center text-sm text-foreground-300">
-            The crawled copy has no datasets.
-          </p>
         )}
-      </PageLayout>
+        {connection === "pending" && participant && pendingGrant ? (
+          <ConnectPeerForm
+            key={pendingGrant.id}
+            participant={participant}
+            pending={pendingGrant.id}
+          />
+        ) : connection === "pending" ? (
+          <CardDescription className="flex items-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Waiting for {nick} to accept your request.
+          </CardDescription>
+        ) : participant ? (
+          <ConnectPeerForm
+            participant={participant}
+            widen={grant ? { grantId: grant.id } : undefined}
+            onCancel={copy ? () => setAsking(null) : undefined}
+          />
+        ) : (
+          <CardDescription>
+            This participant is not in the federated catalog. Connect with it by its URL in{" "}
+            <Link to="/connections/sent/new" className="underline">
+              Connections
+            </Link>
+            .
+          </CardDescription>
+        )}
+      </Card>
     );
-  }
 
-  if (connection !== "catalog") {
-    const nick = participant?.participant_nick || "this participant";
+  if (!catalog) {
     return (
       <PageLayout>
-        <PageHeader title={`${participant?.participant_nick || "Participant"}'s Catalog`} />
-        {switcher}
-        <Card className="p-6 max-w-lg">
-          <CardTitle className="mb-4">Request access to {nick}</CardTitle>
-          {connection === "datasets" && (
-            <div className="mb-4 space-y-1">
-              <CardDescription>
-                You can open these datasets. Ask below to browse the whole catalog.
-              </CardDescription>
-              {grantedDatasets(granted).map((id) => (
-                <Link
-                  key={id}
-                  to={`/catalog/participant/${encodePathId(participantId)}/dataset/${id}`}
-                  className="block font-mono text-xs underline"
-                >
-                  {formatUrn(id)}
-                </Link>
-              ))}
-            </div>
-          )}
-          {connection === "pending" && participant && pendingGrant ? (
-            <ConnectPeerForm
-              key={pendingGrant.id}
-              participant={participant}
-              pending={pendingGrant.id}
-              onCancel={() => navigate({ to: "/catalog" })}
-            />
-          ) : connection === "pending" ? (
-            <CardDescription className="flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Waiting for {nick} to accept your request; the catalog opens once it does.
-            </CardDescription>
-          ) : participant ? (
-            <ConnectPeerForm
-              participant={participant}
-              widen={grant ? { grantId: grant.id } : undefined}
-              onCancel={() => navigate({ to: "/catalog" })}
-            />
-          ) : (
-            <CardDescription>
-              This participant is not one of those your authority lists.
-            </CardDescription>
-          )}
-        </Card>
+        <PageHeader title={`${nick}'s catalog`} />
+        {participant?.crawl && participant.crawl.state !== "ok" && (
+          <p className="text-sm text-muted-foreground">
+            The federated catalog has no copy of this catalog
+            {participant.crawl.error ? `: ${participant.crawl.error}` : " yet"}.
+          </p>
+        )}
+        {access}
       </PageLayout>
     );
   }
 
-  if (!catalog) return null;
-
-  const nick = participant?.participant_nick || "Participant";
+  const service = DspViews.service(catalog);
   const homepage = DspViews.homepage(catalog);
 
   return (
     <PageLayout>
-      <PageHeader eyebrow="Peer catalog" title={dspTitle(catalog) || `${nick}'s catalog`} />
-      {switcher}
+      <PageHeader
+        eyebrow="Participant catalog"
+        title={dspTitle(catalog) || `${nick}'s catalog`}
+        actions={
+          connection !== "catalog" && !asking ? (
+            <Button size="sm" onClick={() => setAsking({})}>
+              <ShieldCheck className="mr-1 h-3.5 w-3.5" />
+              {connection === "pending" ? "Continue request" : "Request access"}
+            </Button>
+          ) : undefined
+        }
+      />
 
       <FieldGrid
         columns={4}
         fields={[
           { label: "Participant", value: <span className="capitalize">{nick}</span> },
-          { label: "Issued", value: <FormatDate date={dspIssued(catalog)} /> },
+          {
+            label: "Updated",
+            hidden: !copy,
+            value: <FormatDate date={participant?.crawl?.crawled_at ?? undefined} />,
+          },
           {
             label: "Data service",
-            value: dataservice && <Identifier value={dataservice["@id"]} />,
+            value: service && <Identifier value={String(service["@id"] ?? "")} />,
           },
           {
             label: "DSP endpoint",
-            value: dataservice?.endpointURL && (
-              <span className="break-all font-mono text-xs">{dataservice.endpointURL}</span>
+            value: service && (
+              <span className="break-all font-mono text-xs">{text(service.endpointURL)}</span>
             ),
           },
           {
@@ -297,9 +222,26 @@ function RouteComponent() {
         ]}
       />
 
+      {asking && !asking.dataset && access}
+      {asking?.dataset && participant && grant && (
+        <Card className="max-w-lg p-4">
+          <ConnectPeerForm
+            key={asking.dataset.id}
+            participant={participant}
+            widen={{
+              grantId: grant.id,
+              datasetId: asking.dataset.id,
+              title: asking.dataset.title,
+            }}
+            onSent={() => setAsking(null)}
+            onCancel={() => setAsking(null)}
+          />
+        </Card>
+      )}
+
       <div className="flex items-center justify-between gap-3 pt-2">
         <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-foreground-300">
-          Offered datasets <CountBadge n={filteredDatasets.length} showZero />
+          Offered datasets <CountBadge n={shown.length} showZero />
         </h2>
         <Input
           placeholder="Filter datasets..."
@@ -310,20 +252,9 @@ function RouteComponent() {
         />
       </div>
 
-      {widening && participant && grant && (
-        <Card className="p-4">
-          <ConnectPeerForm
-            participant={participant}
-            widen={{ grantId: grant.id, datasetId: widening.id, title: widening.title }}
-            onSent={() => setWidening(null)}
-            onCancel={() => setWidening(null)}
-          />
-        </Card>
-      )}
-
-      {filteredDatasets.length > 0 ? (
+      {shown.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-          {filteredDatasets.map((dataset) => (
+          {shown.map((dataset) => (
             <div key={dataset.id} className="flex flex-col gap-2">
               <DatasetItem
                 title={dataset.title}
@@ -334,12 +265,13 @@ function RouteComponent() {
                 ownDataset={false}
                 dataset={dataset.node}
               />
-              {!coversDataset(granted, dataset.id) && (
+              {/* Without any grant, the request in the header comes first. */}
+              {grant && participant && !coversDataset(granted, dataset.id) && (
                 <Button
                   size="sm"
                   variant="outline"
                   className="self-start text-xs"
-                  onClick={() => setWidening({ id: dataset.id, title: dataset.title })}
+                  onClick={() => setAsking({ dataset: { id: dataset.id, title: dataset.title } })}
                 >
                   <ShieldCheck className="mr-1 h-3.5 w-3.5" />
                   Request access
@@ -361,9 +293,6 @@ function RouteComponent() {
 
 export const Route = createFileRoute("/catalog/participant/$participantId/")({
   params: pathIdParams("participantId"),
-  validateSearch: (q: Record<string, unknown>): { view?: View } => ({
-    view: q.view === "direct" || q.view === "federated" ? q.view : undefined,
-  }),
   component: RouteComponent,
   // This connector is not among its own peers: its catalog is the local one.
   beforeLoad: async ({ params, context: { queryClient } }) => {

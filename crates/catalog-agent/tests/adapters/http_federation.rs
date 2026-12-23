@@ -16,7 +16,7 @@
  */
 
 //! The federation API: without a federated catalog configured both routes answer 404, which the
-//! GUI reads as "use the authority's directory".
+//! GUI reads as "nothing to browse".
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};

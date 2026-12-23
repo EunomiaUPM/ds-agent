@@ -14,8 +14,7 @@ import { useFederation } from "shared/src/data/useFederation";
 import { FederationPanel } from "shared/src/components/FederationPanel";
 
 const TITLE = "Catalog Browser";
-const DESCRIPTION =
-  "Public catalogs of the dataspace and the catalogs of the participants you have access to.";
+const DESCRIPTION = "The catalogs of the participants enrolled in the federated catalog.";
 
 const RouteComponent = () => {
   const header = (
@@ -86,6 +85,22 @@ const RouteComponent = () => {
     );
   }
 
+  if (listed.state === "no-catalog") {
+    return (
+      <PageLayout>
+        {header}
+        <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted-foreground">
+          This connector has no federated catalog configured, so there is nothing to browse. You can
+          still{" "}
+          <Link to="/connections/sent/new" className="underline">
+            connect with a participant by its URL
+          </Link>
+          .
+        </div>
+      </PageLayout>
+    );
+  }
+
   // Joined, with a federated catalog this user may not read yet: nothing to browse until it lets
   // them, and no other directory in its stead.
   if (listed.state === "no-read") {
@@ -120,10 +135,7 @@ const RouteComponent = () => {
           className="flex flex-wrap items-center gap-3 rounded-md border border-line p-4 text-sm"
         >
           <span>
-            {reason}{" "}
-            {status && status !== 200 && (
-              <span className="text-muted-foreground">HTTP {status}</span>
-            )}
+            {reason} {!!status && <span className="text-muted-foreground">HTTP {status}</span>}
           </span>
           <Button size="sm" onClick={() => listed.retry()}>
             Retry
@@ -158,7 +170,7 @@ const RouteComponent = () => {
         </div>
       </PageLayout>
     );
-  const { agents, source } = listed;
+  const { agents } = listed;
 
   const isOwn = (participantId: string) => participantId === myAgent?.participant_id;
   const visibleAgents = agents.filter((p) => {
@@ -185,7 +197,6 @@ const RouteComponent = () => {
     <PageLayout>
       {header}
       {panel}
-      {listed.stale && <p role="alert">Refresh failed. Showing the previous catalog.</p>}
       {agents.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -211,14 +222,12 @@ const RouteComponent = () => {
       )}
       {firstPeer && (
         <p className="text-sm text-muted-foreground">
-          Pick a participant to request access and browse its catalog.
+          Open a participant to browse its catalog and request access to it.
         </p>
       )}
       {agents.length === 0 ? (
         <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted-foreground">
-          {source === "federation"
-            ? "No participant is enrolled in the federated catalog yet."
-            : "The authority lists no participants yet."}
+          No participant is enrolled in the federated catalog yet.
         </div>
       ) : visibleAgents.length === 0 ? (
         <div role="status">

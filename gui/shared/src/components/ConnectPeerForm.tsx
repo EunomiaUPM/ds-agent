@@ -1,14 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  Button,
-  FormatDate,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eunomia/ui";
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import { FormatDid } from "shared/src/components/ui/format-did";
 import { Visibility } from "shared/src/data/orval/model/visibility";
 import { connectToPeer } from "shared/src/data/orval/onboard/onboard";
@@ -23,7 +15,7 @@ import { blocks } from "shared/src/lib/presentation";
 
 import { useQueryClient } from "@tanstack/react-query";
 
-import type { FederatedParticipant } from "shared/src/data/useFederatedCatalog";
+import type { ListedParticipant } from "shared/src/data/useParticipantList";
 
 /** What each visibility means for a connection. */
 export const VISIBILITY_HELP: Record<Visibility, string> = {
@@ -40,7 +32,7 @@ export interface WidenAccess {
 }
 
 interface ConnectPeerFormProps {
-  participant: FederatedParticipant;
+  participant: ListedParticipant;
   /** Widens this grant instead of asking for a new one. */
   widen?: WidenAccess;
   /** Resumes this pending grant: shows what it asks for instead of asking again. */
@@ -181,10 +173,7 @@ export const ConnectPeerForm = ({
             </>
           )}
         </p>
-        <p
-          aria-hidden={!resolved}
-          className={`[grid-area:1/1] ${fade(!!resolved)}`}
-        >
+        <p aria-hidden={!resolved} className={`[grid-area:1/1] ${fade(!!resolved)}`}>
           <strong>{nick}</strong> asks for these credentials before granting access.
         </p>
       </div>
@@ -198,20 +187,6 @@ export const ConnectPeerForm = ({
         <dd className="font-mono break-all">{participant.base_url}</dd>
         <dt className="text-muted-foreground">Type</dt>
         <dd>{participant.participant_type}</dd>
-        {participant.saved_at && (
-          <>
-            <dt className="text-muted-foreground">Member since</dt>
-            <dd>
-              <FormatDate date={participant.saved_at} />
-            </dd>
-          </>
-        )}
-        {participant.is_vc_issued != null && (
-          <>
-            <dt className="text-muted-foreground">Credential</dt>
-            <dd>{participant.is_vc_issued ? "Issued by the authority" : "Not issued yet"}</dd>
-          </>
-        )}
         {/* Once sent, the visibility chosen can no longer change: it becomes one more row. */}
         <div
           aria-hidden={!visibilityRow}

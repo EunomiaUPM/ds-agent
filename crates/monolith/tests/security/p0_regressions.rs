@@ -359,10 +359,10 @@ async fn p0_3_and_p0_4_anti_ssrf_matrix_and_non_proxy_dataplane_rejection() {
             .await;
         assert_eq!(did_status, 403, "BFF did-json must block {vector}");
 
-        let (cat_status, _) = provider
-            .get_raw(&format!("/admin/api/federated-catalog/{encoded}"))
+        let (list_status, _) = provider
+            .get_raw(&format!("/admin/api/participant-list/{encoded}"))
             .await;
-        assert_eq!(cat_status, 403, "BFF federated-catalog must block {vector}");
+        assert_eq!(list_status, 403, "BFF participant-list must block {vector}");
 
         let (sub_status, _) = provider
             .post_raw(

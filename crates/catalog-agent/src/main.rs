@@ -25,5 +25,6 @@ include!(concat!(env!("OUT_DIR"), "/extensions.rs"));
 
 #[tokio::main]
 async fn main() -> Outcome<()> {
-    AgentCli::<CatalogAgentBoot>::run(SERVICE_NAME, SERVICE_BIG_NAME).await
+    AgentCli::<CatalogAgentBoot>::run(SERVICE_NAME, SERVICE_BIG_NAME, env!("CARGO_PKG_VERSION"))
+        .await
 }

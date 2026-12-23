@@ -474,6 +474,6 @@ pub mod bff {
     pub const LIVE: &str = "/live";
     /// A peer's DID document, fetched server side.
     pub const DID_JSON: &str = "/did-json/{url}";
-    /// An authority's federated catalog, fetched server side.
-    pub const FEDERATED_CATALOG: &str = "/federated-catalog/{url}";
+    /// An authority's list of participants, fetched server side.
+    pub const PARTICIPANT_LIST: &str = "/participant-list/{url}";
 }

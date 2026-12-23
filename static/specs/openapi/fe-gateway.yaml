@@ -4256,13 +4256,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FeConfig'
-  /federated-catalog/{url}:
+  /participant-list/{url}:
     get:
       tags:
       - Discovery
-      operationId: getFederatedCatalogFromUrl
-      summary: Fetch a remote agent's federated catalog
-      description: Fetches `<url>/.well-known/federated-catalog` server side.
+      operationId: getParticipantListFromUrl
+      summary: Fetch the participants that an authority lists
+      description: Fetches `<url>/.well-known/participants` server side.
       parameters:
       - name: url
         in: path
@@ -11398,7 +11398,7 @@ components:
           examples:
           - AuthorizationServer
           - CredentialIssuer
-          - FederatedCatalog
+          - ParticipantList
         type:
           type: string
         serviceEndpoint:

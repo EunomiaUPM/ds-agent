@@ -20,7 +20,7 @@ src/
 │   ├── router.rs        GatewayHttpRouter: API routes, proxy routes, SPA fallback, CORS policy
 │   ├── frontend.rs      Embedded SPA and its runtime config
 │   ├── live.rs          WebSocket-to-SSE live event bridge (`GET /admin/api/live`)
-│   └── discovery.rs     DID document and federated catalog of a remote connector (SSRF-guarded)
+│   └── discovery.rs     DID document and list of participants of a remote node (SSRF-guarded)
 ├── proxy/
 │   └── dispatcher.rs    HttpProxyDispatcher: path prefix to agent, streaming forward
 ├── setup/           BffModule, AppContext, GatewayBoot
@@ -42,7 +42,7 @@ under `/admin` serves the SPA, falling back to `index.html` for client-side rout
 | `GET /me` | Authenticated caller's `userId`, `username`, `email`, `role` and `root` flag (`ymir_oauth::SessionRouter`) |
 | `GET /live` | WebSocket live event bridge relayed from `/api/v1/events/stream` (forwards the proxy user header and `Authorization: Bearer`; no `?token=`; byte-reassembles UTF-8 across SSE chunks up to 1 MiB per frame) |
 | `GET /did-json/{url}` | The remote connector's `{url}/api/v1/wallet/did.json`; bearer required and SSRF-guarded |
-| `GET /federated-catalog/{url}` | The remote connector's `{url}/.well-known/federated-catalog`; bearer required and SSRF-guarded |
+| `GET /participant-list/{url}` | The authority's `{url}/.well-known/participants`; bearer required and SSRF-guarded |
 | `ANY /dsp/current/{catalogs\|negotiations\|transfers}/{*path}` | The owning agent's DSP endpoints |
 | `ANY /well-known/rpc/{*path}` | `{own host}/rpc/.well-known/{path}` |
 | `ANY /{prefix}[/{*path}]` | The agent API in the table below |

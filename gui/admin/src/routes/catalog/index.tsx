@@ -7,7 +7,7 @@ import CatalogItem from "shared/src/components/ui/catalog-item";
 import { PageHeader } from "@eunomia/ui";
 import { Button } from "@eunomia/ui";
 import { PageLayout } from "@eunomia/ui";
-import { useFederatedCatalog } from "shared/src/data/useFederatedCatalog";
+import { useParticipantList } from "shared/src/data/useParticipantList";
 import { usePeerConnections } from "shared/src/data/peerConnection";
 import { useGetMyself } from "shared/src/data/orval/participants/participants";
 
@@ -31,14 +31,14 @@ const RouteComponent = () => {
   );
   const [query, setQuery] = useState("");
   const [access, setAccess] = useState("all");
-  const federated = useFederatedCatalog();
+  const listed = useParticipantList();
   const connections = usePeerConnections();
 
   // Until this connector is known, its own card would pass for a peer.
   const myself = useGetMyself();
   const myAgent = myself.data?.status === 200 ? myself.data.data : undefined;
 
-  if (federated.state === "loading" || connections.isLoading || myself.isLoading) {
+  if (listed.state === "loading" || connections.isLoading || myself.isLoading) {
     return (
       <PageLayout>
         {header}
@@ -47,7 +47,7 @@ const RouteComponent = () => {
     );
   }
 
-  if (federated.state === "no-authority") {
+  if (listed.state === "no-authority") {
     return (
       <PageLayout>
         {header}
@@ -68,16 +68,16 @@ const RouteComponent = () => {
     );
   }
 
-  if (federated.state === "error") {
-    const status = federated.error instanceof HttpError ? federated.error.status : undefined;
+  if (listed.state === "error") {
+    const status = listed.error instanceof HttpError ? listed.error.status : undefined;
     const reason =
       status === 403
-        ? "The gateway denied access to the federated catalog."
+        ? "The gateway denied access to the list of participants."
         : status === 502
-          ? "The gateway could not reach the catalog authority."
+          ? "The gateway could not reach the authority."
           : status === 200
-            ? "The authority returned an unexpected catalog format."
-            : "Could not load the federated catalog.";
+            ? "The authority returned an unexpected list of participants."
+            : "Could not load the participants.";
     return (
       <PageLayout>
         {header}
@@ -91,7 +91,7 @@ const RouteComponent = () => {
               <span className="text-muted-foreground">HTTP {status}</span>
             )}
           </span>
-          <Button size="sm" onClick={() => federated.retry()}>
+          <Button size="sm" onClick={() => listed.retry()}>
             Retry
           </Button>
         </div>
@@ -124,7 +124,7 @@ const RouteComponent = () => {
         </div>
       </PageLayout>
     );
-  const { agents } = federated;
+  const { agents } = listed;
 
   const isOwn = (participantId: string) => participantId === myAgent?.participant_id;
   const visibleAgents = agents.filter((p) => {
@@ -150,7 +150,7 @@ const RouteComponent = () => {
   return (
     <PageLayout>
       {header}
-      {federated.stale && <p role="alert">Refresh failed. Showing the previous catalog.</p>}
+      {listed.stale && <p role="alert">Refresh failed. Showing the previous participants.</p>}
       {agents.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Input

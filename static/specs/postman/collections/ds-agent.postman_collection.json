@@ -8656,12 +8656,12 @@
           }
         },
         {
-          "name": "Federated catalog",
+          "name": "Participants of an authority",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{provider}}/admin/api/federated-catalog/{{authorityPeerEncoded}}",
-            "description": "An authority's `/.well-known/federated-catalog`, fetched server side."
+            "url": "{{provider}}/admin/api/participant-list/{{authorityPeerEncoded}}",
+            "description": "An authority's `/.well-known/participants`, fetched server side."
           }
         },
         {

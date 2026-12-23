@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Anti-SSRF protection on BFF `/did-json/{*url}` and `/federated-catalog/{*url}` routes.
+//! Anti-SSRF protection on BFF `/did-json/{*url}` and `/participant-list/{*url}` routes.
 
 use std::sync::Arc;
 
@@ -61,7 +61,7 @@ async fn discovery_routes_block_private_loopback_ipv6_and_metadata_ssrf() {
 
         let cat_resp = http_client()
             .get(
-                &format!("{base}/admin/api/federated-catalog/{target}"),
+                &format!("{base}/admin/api/participant-list/{target}"),
                 Some(headers.clone()),
             )
             .await
@@ -93,7 +93,7 @@ async fn discovery_routes_reject_malformed_or_non_http_urls() {
 
     let ftp = http_client()
         .get(
-            &format!("{base}/admin/api/federated-catalog/ftp%3A%2F%2Fexample.com"),
+            &format!("{base}/admin/api/participant-list/ftp%3A%2F%2Fexample.com"),
             Some(headers),
         )
         .await
@@ -119,7 +119,7 @@ async fn discovery_routes_require_authentication() {
 
     for route in [
         "did-json/https%3A%2F%2Fpeer.example.org",
-        "federated-catalog/https%3A%2F%2Fpeer.example.org",
+        "participant-list/https%3A%2F%2Fpeer.example.org",
     ] {
         let resp = http_client()
             .get(&format!("{base}/admin/api/{route}"), None)
@@ -129,12 +129,12 @@ async fn discovery_routes_require_authentication() {
     }
 }
 
-/// With `discovery_allow_private_egress` on, the federated catalog of a loopback peer is fetched.
+/// With `discovery_allow_private_egress` on, the participants of a loopback authority is fetched.
 #[tokio::test]
-async fn private_egress_allows_loopback_federated_catalog() {
+async fn private_egress_allows_loopback_participant_list() {
     let peer = Router::new().route(
-        "/.well-known/federated-catalog",
-        get(|| async { Json(serde_json::json!({ "@type": "Catalog" })) }),
+        "/.well-known/participants",
+        get(|| async { Json(serde_json::json!([])) }),
     );
     let peer_port = serve(peer).await;
 
@@ -151,7 +151,7 @@ async fn private_egress_allows_loopback_federated_catalog() {
     let resp = http_client()
         .get(
             &format!(
-                "http://127.0.0.1:{port}/admin/api/federated-catalog/http%3A%2F%2F127.0.0.1%3A{peer_port}"
+                "http://127.0.0.1:{port}/admin/api/participant-list/http%3A%2F%2F127.0.0.1%3A{peer_port}"
             ),
             Some(headers),
         )

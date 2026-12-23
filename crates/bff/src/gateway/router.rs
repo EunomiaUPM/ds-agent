@@ -123,8 +123,8 @@ impl GatewayHttpRouter {
             .route(bff::LIVE, get(LiveHandlers::live))
             .route(bff::DID_JSON, get(DiscoveryHandlers::did_json))
             .route(
-                bff::FEDERATED_CATALOG,
-                get(DiscoveryHandlers::federated_catalog),
+                bff::PARTICIPANT_LIST,
+                get(DiscoveryHandlers::participant_list),
             )
             .route_layer(Access::management(validator))
     }

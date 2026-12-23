@@ -18,7 +18,7 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
 use common_access::facades::auth::grants::PeerToken;
-use common_web::well_known::rpc::rpc::federated_dsp_base;
+use common_web::well_known::rpc::rpc::listed_dsp_base;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::{UserInfo, UserTrait, Visibility};
 use ymir_gnap::entities::sent_grant;
@@ -153,7 +153,7 @@ pub trait PeerTokenModule: PeerConnectorModule + Send + Sync + 'static {
             return Err(Errors::missing_resource(id, "no approved grant"));
         }
         let known = self.repo().participant().get_all(None, None).await?;
-        let base = match federated_dsp_base(&known, &grant.participant_id).await {
+        let base = match listed_dsp_base(&known, &grant.participant_id).await {
             Some(base) => base,
             None => {
                 self.peer_connector()

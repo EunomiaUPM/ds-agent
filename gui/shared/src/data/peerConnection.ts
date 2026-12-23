@@ -2,7 +2,7 @@
 //
 // What this user (not someone else of the organization) can read of each peer, from what its
 // latest approved grant covers: a grant for offers or replies gives no access to the catalog. The
-// federated catalog lists the peers; the grant is asked for from the catalog browser, and once it
+// authority lists the peers; the grant is asked for from the catalog browser, and once it
 // completes the peer is stored as a mate with the chosen visibility.
 
 import { useMemo } from "react";

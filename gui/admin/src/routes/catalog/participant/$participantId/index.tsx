@@ -11,7 +11,7 @@ import { useEffect, useState, useMemo } from "react";
 import { Skeleton } from "@eunomia/ui";
 import DatasetItem from "shared/src/components/ui/dataset-item";
 import { CountBadge } from "@eunomia/ui";
-import { useFederatedCatalog } from "shared/data/useFederatedCatalog";
+import { useParticipantList } from "shared/data/useParticipantList";
 import { Button } from "@eunomia/ui";
 import { Input } from "@eunomia/ui";
 import { Card, CardTitle, CardDescription } from "@eunomia/ui";
@@ -21,7 +21,7 @@ import { ConnectPeerForm } from "shared/src/components/ConnectPeerForm";
 
 function RouteComponent() {
   const { participantId } = Route.useParams();
-  const federated = useFederatedCatalog();
+  const listed = useParticipantList();
   const { mutate, data, isPending, error } = useRpcSetupCatalogRequest();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -34,8 +34,8 @@ function RouteComponent() {
   const [widening, setWidening] = useState<{ id: string; title: string } | null>(null);
 
   const participant =
-    federated.state === "ok"
-      ? federated.agents.find((p) => p.participant_id === participantId)
+    listed.state === "ok"
+      ? listed.agents.find((p) => p.participant_id === participantId)
       : undefined;
 
   // Only with a grant of this user that covers the catalog; reading never asks for more access.
@@ -66,7 +66,7 @@ function RouteComponent() {
     );
   }, [datasets, searchQuery]);
 
-  if (federated.state === "loading" || connections.isLoading || isPending) {
+  if (listed.state === "loading" || connections.isLoading || isPending) {
     return (
       <PageLayout>
         <PageHeader eyebrow="Peer catalog" title={<Skeleton className="h-7 w-64" />} />
@@ -79,26 +79,26 @@ function RouteComponent() {
     );
   }
 
-  if (federated.state === "no-authority") {
+  if (listed.state === "no-authority") {
     return (
       <PageLayout>
         <Card className="p-8 text-center max-w-lg mx-auto">
           <CardTitle>No Authority Found</CardTitle>
           <CardDescription className="mt-2">
-            Connect to an authority node to browse federated catalogs.
+            Connect to an authority node to browse the catalogs of its participants.
           </CardDescription>
         </Card>
       </PageLayout>
     );
   }
 
-  if (error || federated.state === "error") {
+  if (error || listed.state === "error") {
     return (
       <PageLayout>
         <Card className="p-8 text-center max-w-lg mx-auto border-destructive/40">
           <CardTitle className="text-destructive">Catalog Discovery Failed</CardTitle>
           <CardDescription className="mt-2 text-muted-foreground">
-            {error?.message || "Failed to resolve federated catalog for this participant."}
+            {error?.message || "Failed to find this participant."}
           </CardDescription>
           <Button variant="outline" className="mt-4" onClick={() => window.location.reload()}>
             Retry
@@ -151,7 +151,7 @@ function RouteComponent() {
             />
           ) : (
             <CardDescription>
-              This participant is not in the federated catalog of your authority.
+              This participant is not one of those your authority lists.
             </CardDescription>
           )}
         </Card>

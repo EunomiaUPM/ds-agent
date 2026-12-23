@@ -20997,7 +20997,7 @@
             "examples": [
               "AuthorizationServer",
               "CredentialIssuer",
-              "FederatedCatalog"
+              "ParticipantList"
             ]
           },
           "type": {

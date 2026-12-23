@@ -35,13 +35,15 @@ use dataplane::engine::dataplane_manager::dataplane_runtime::{
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
-use dataplane::proxy::HttpDataProxy;
+use dataplane::proxy::{DataAccessGate, HttpDataProxy, MockTransferPolicyPortTrait};
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::DataplaneSignalSender;
 use dataplane_api::entities::DataplaneSignal;
 use events::{DeliveryClass, EventCategory, EventEnvelope, EventOutcome, EventSinkTrait};
 use futures_util::stream;
 use http_body_util::BodyExt;
+use policy_api::odrl::OdrlConstraint;
+use policy_api::services::credentials::CredentialSource;
 use reqwest::dns::Resolve;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -54,6 +56,9 @@ use tokio::net::TcpListener;
 use tower::ServiceExt;
 use urn::Urn;
 use ymir_client::{DnsSafetyError, HostDnsLookup, SsrfSafeDnsResolver};
+use ymir_core::errors::Errors;
+
+use crate::support::gates::{frozen, gate_over, gate_with_window};
 
 const DP_ID: &str = "urn:dataplane-transfer:proxy-sec-1";
 const TEST_CAP_TOKEN: &str = "test-ingress-cap-token";
@@ -1394,4 +1399,391 @@ async fn preserves_multivalue_headers_and_retries_once_on_upstream_oauth2_401() 
         .map(|v| v.to_str().unwrap())
         .collect();
     assert_eq!(cookies, vec!["a=1; Path=/", "b=2; Path=/"]);
+}
+
+/// End-to-end two-hop Consumer -> Provider -> Private Backend test verifying semantic error
+/// propagation (`POLICY_QUOTA_EXHAUSTED`, `PROVIDER_ORIGIN_REJECTED`, `PROVIDER_ORIGIN_AUTH_ERROR`),
+/// private origin body masking, no false consumer auth failure on origin 401, and Consumer `TransferEvent` enrichment.
+#[tokio::test]
+async fn propagates_typed_policy_and_origin_errors_to_consumer_while_masking_private_bodies() {
+    use dataplane::proxy::http::DATAPLANE_ERROR_HEADER;
+
+    // 1. Private backend origin returning scripted responses with sensitive internal details.
+    let step = Arc::new(AtomicUsize::new(0));
+    let step_handler = step.clone();
+    let origin_app = Router::new().route(
+        "/orders",
+        any(move || {
+            let s = step_handler.fetch_add(1, Ordering::SeqCst);
+            async move {
+                match s {
+                    0 => (StatusCode::OK, "order-payload-1"),
+                    1 => (
+                        StatusCode::NOT_FOUND,
+                        "SQL error on table internal_secret_orders: row missing",
+                    ),
+                    _ => (
+                        StatusCode::UNAUTHORIZED,
+                        "internal vault api_key=super-secret-xyz expired",
+                    ),
+                }
+            }
+        }),
+    );
+    let origin_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin_addr = origin_listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(origin_listener, origin_app).await;
+    });
+
+    // 2. Provider Dataplane Proxy #1: quota-bounded (`odrl:count lteq 1`) to test 410 propagation.
+    const PROV_QUOTA_DP: &str = "urn:dataplane-transfer:prov-quota-1";
+    const PROV_TOKEN: &str = "provider-peer-cap-token";
+    let (quota_gate, _store, _) = gate_with_window(
+        vec![OdrlConstraint::atomic("odrl:count", "odrl:lteq", 1_u64)],
+        None,
+        None,
+    );
+    let mut prov_quota_dto = build_transfer_dto(
+        TransferRole::Provider,
+        InteractionMode::Pull,
+        DataplaneProxyIngress::HttpListener {
+            path: format!("/dataplane/proxy/{PROV_QUOTA_DP}"),
+            token_type: Some("Bearer".to_string()),
+            token: Some(PROV_TOKEN.to_string()),
+        },
+        DataplaneProxyEgress::HttpProxy {
+            path: format!("http://{origin_addr}/orders"),
+            token_type: None,
+            token: None,
+        },
+        None,
+    );
+    prov_quota_dto.inner.id = PROV_QUOTA_DP.to_string();
+    prov_quota_dto.inner.transfer_process_id = "urn:transfer-process:gate-1".to_string();
+
+    // Provider Dataplane Proxy #2: ungated to exercise private origin 404 and 401 -> 502 masking.
+    const PROV_ORIGIN_DP: &str = "urn:dataplane-transfer:prov-origin-2";
+    let mut prov_origin_dto = prov_quota_dto.clone();
+    prov_origin_dto.inner.id = PROV_ORIGIN_DP.to_string();
+    prov_origin_dto.inner.transfer_process_id = "urn:transfer-process:origin-2".to_string();
+
+    let mut prov_quota_svc = MockDataplaneTransferServiceTrait::new();
+    prov_quota_svc
+        .expect_get_one()
+        .returning(move |_, _| Ok(prov_quota_dto.clone()));
+    let prov_quota_router = HttpDataProxy::new(
+        Arc::new(prov_quota_svc),
+        mock_repo_recording_events(Arc::new(Mutex::new(Vec::new()))),
+    )
+    .with_allow_private_egress(true)
+    .with_gate(Some(Arc::new(quota_gate)))
+    .router();
+    let prov_quota_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let prov_quota_addr = prov_quota_listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(prov_quota_listener, prov_quota_router).await;
+    });
+
+    let mut prov_origin_svc = MockDataplaneTransferServiceTrait::new();
+    prov_origin_svc
+        .expect_get_one()
+        .returning(move |_, _| Ok(prov_origin_dto.clone()));
+    let (prov_sig_tx, mut prov_sig_rx) = DataplaneSignalSender::open(8);
+    let prov_origin_router = HttpDataProxy::new(
+        Arc::new(prov_origin_svc),
+        mock_repo_recording_events(Arc::new(Mutex::new(Vec::new()))),
+    )
+    .with_allow_private_egress(true)
+    .with_signals(prov_sig_tx)
+    .router();
+    let prov_origin_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let prov_origin_addr = prov_origin_listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(prov_origin_listener, prov_origin_router).await;
+    });
+
+    // 3. Consumer Dataplane Proxy routing to the two provider endpoints.
+    const CONS_QUOTA_DP: &str = "urn:dataplane-transfer:cons-quota-1";
+    const CONS_ORIGIN_DP: &str = "urn:dataplane-transfer:cons-origin-2";
+    let mut cons_quota_dto = build_transfer_dto(
+        TransferRole::Consumer,
+        InteractionMode::Pull,
+        authed_ingress(),
+        DataplaneProxyEgress::HttpProxy {
+            path: format!("http://{prov_quota_addr}/{PROV_QUOTA_DP}"),
+            token_type: Some("Bearer".to_string()),
+            token: Some(PROV_TOKEN.to_string()),
+        },
+        None,
+    );
+    cons_quota_dto.inner.id = CONS_QUOTA_DP.to_string();
+
+    let mut cons_origin_dto = build_transfer_dto(
+        TransferRole::Consumer,
+        InteractionMode::Pull,
+        authed_ingress(),
+        DataplaneProxyEgress::HttpProxy {
+            path: format!("http://{prov_origin_addr}/{PROV_ORIGIN_DP}"),
+            token_type: Some("Bearer".to_string()),
+            token: Some(PROV_TOKEN.to_string()),
+        },
+        None,
+    );
+    cons_origin_dto.inner.id = CONS_ORIGIN_DP.to_string();
+
+    let mut cons_svc = MockDataplaneTransferServiceTrait::new();
+    cons_svc.expect_get_one().returning(move |_, id| {
+        if id.as_str() == CONS_QUOTA_DP {
+            Ok(cons_quota_dto.clone())
+        } else {
+            Ok(cons_origin_dto.clone())
+        }
+    });
+    let cons_events = Arc::new(Mutex::new(Vec::new()));
+    let (cons_sig_tx, mut cons_sig_rx) = DataplaneSignalSender::open(8);
+    let cons_router = HttpDataProxy::new(
+        Arc::new(cons_svc),
+        mock_repo_recording_events(cons_events.clone()),
+    )
+    .with_allow_private_egress(true)
+    .with_signals(cons_sig_tx)
+    .router();
+
+    // Hop A1: First pull within `count lteq 1` -> 200 OK.
+    let ok_res = cons_router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{CONS_QUOTA_DP}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ok_res.status(), StatusCode::OK);
+
+    // Hop A2: Second pull exceeds quota -> Consumer receives 410 POLICY_QUOTA_EXHAUSTED (not "upstream error"!).
+    let quota_res = cons_router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{CONS_QUOTA_DP}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(quota_res.status(), StatusCode::GONE);
+    assert_eq!(
+        quota_res.headers().get(DATAPLANE_ERROR_HEADER).unwrap(),
+        "POLICY_QUOTA_EXHAUSTED"
+    );
+    let quota_json: Value =
+        serde_json::from_slice(&quota_res.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert_eq!(quota_json["error"], "POLICY_QUOTA_EXHAUSTED");
+    assert_eq!(quota_json["category"], "policy");
+    assert_eq!(quota_json["origin"], "provider_dataplane");
+    assert_eq!(quota_json["via"], "consumer_dataplane");
+    assert_eq!(quota_json["retryable"], false);
+
+    // Hop B1: Provider private origin returns 404 with SQL leak -> Consumer gets sanitized 404 envelope.
+    let not_found_res = cons_router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{CONS_ORIGIN_DP}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(not_found_res.status(), StatusCode::NOT_FOUND);
+    let nf_text = String::from_utf8(
+        not_found_res
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(
+        !nf_text.contains("internal_secret_orders"),
+        "private origin body leaked across dataspace: {nf_text}"
+    );
+    let nf_json: Value = serde_json::from_str(&nf_text).unwrap();
+    assert_eq!(nf_json["error"], "PROVIDER_ORIGIN_REJECTED");
+    assert_eq!(nf_json["category"], "origin");
+    assert_eq!(nf_json["via"], "consumer_dataplane");
+
+    // Hop B2: Provider private origin returns 401 -> translated to 502 PROVIDER_ORIGIN_AUTH_ERROR,
+    // failing the provider dataplane WITHOUT tricking the consumer into DATAPLANE_PEER_AUTH_REJECTED.
+    let auth_err_res = cons_router
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{CONS_ORIGIN_DP}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(auth_err_res.status(), StatusCode::BAD_GATEWAY);
+    let auth_text = String::from_utf8(
+        auth_err_res
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(
+        !auth_text.contains("super-secret-xyz"),
+        "private origin secret leaked across dataspace: {auth_text}"
+    );
+    let auth_json: Value = serde_json::from_str(&auth_text).unwrap();
+    assert_eq!(auth_json["error"], "PROVIDER_ORIGIN_AUTH_ERROR");
+    assert_eq!(auth_json["retryable"], false);
+
+    match prov_sig_rx
+        .try_recv()
+        .expect("provider emits DATAPLANE_UPSTREAM_AUTH_REJECTED")
+    {
+        DataplaneSignal::Failed { code, .. } => {
+            assert_eq!(code, "DATAPLANE_UPSTREAM_AUTH_REJECTED");
+        }
+        other => panic!("unexpected provider signal: {other:?}"),
+    }
+    assert!(
+        cons_sig_rx.try_recv().is_err(),
+        "consumer must not mistake provider-origin 401 for DATAPLANE_PEER_AUTH_REJECTED"
+    );
+
+    // Consumer TransferEvents carry Warn/Error severity and structured semantic codes for the GUI.
+    let recorded = cons_events.lock().unwrap();
+    assert_eq!(recorded.len(), 4);
+    assert_eq!(recorded[0].level, transfer_event::LogLevel::Info);
+    assert_eq!(recorded[1].level, transfer_event::LogLevel::Warn);
+    assert_eq!(
+        recorded[1].data.as_ref().unwrap()["code"],
+        "POLICY_QUOTA_EXHAUSTED"
+    );
+    assert_eq!(recorded[2].level, transfer_event::LogLevel::Warn);
+    assert_eq!(
+        recorded[2].data.as_ref().unwrap()["code"],
+        "PROVIDER_ORIGIN_REJECTED"
+    );
+    assert_eq!(recorded[3].level, transfer_event::LogLevel::Error);
+    assert_eq!(
+        recorded[3].data.as_ref().unwrap()["code"],
+        "PROVIDER_ORIGIN_AUTH_ERROR"
+    );
+}
+
+/// What a provider answers and records when it refuses a pull of `path` under `gate`: the answer's
+/// envelope and the event's data.
+async fn refused_by_provider(gate: DataAccessGate, path: &str) -> (Value, Value) {
+    let mut dto = build_transfer_dto(
+        TransferRole::Provider,
+        InteractionMode::Pull,
+        authed_ingress(),
+        DataplaneProxyEgress::HttpProxy {
+            path: "http://origin.test/orders".to_string(),
+            token_type: None,
+            token: None,
+        },
+        None,
+    );
+    dto.inner.transfer_process_id = "urn:transfer-process:gate-1".to_string();
+    let mut svc = MockDataplaneTransferServiceTrait::new();
+    svc.expect_get_one().returning(move |_, _| Ok(dto.clone()));
+    let recorded = Arc::new(Mutex::new(Vec::new()));
+    let router = HttpDataProxy::new(Arc::new(svc), mock_repo_recording_events(recorded.clone()))
+        .with_gate(Some(Arc::new(gate)))
+        .router();
+
+    let res = router
+        .oneshot(
+            Request::builder()
+                .uri(format!("/{DP_ID}{path}"))
+                .header("Authorization", format!("Bearer {TEST_CAP_TOKEN}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let events = recorded.lock().unwrap();
+    assert_eq!(events.len(), 1, "one refusal, one event");
+    assert_eq!(events[0].level, transfer_event::LogLevel::Warn);
+    (
+        serde_json::from_slice(&body).unwrap(),
+        events[0].data.clone().unwrap(),
+    )
+}
+
+/// The provider's event of a refusal says the same as its answer: code, category, origin, status
+/// and whether to retry.
+#[tokio::test]
+async fn provider_refusals_are_recorded_as_they_are_answered() {
+    let count = |uses: u64| vec![OdrlConstraint::atomic("odrl:count", "odrl:lteq", uses)];
+    let expired = Some(chrono::Utc::now() - chrono::TimeDelta::minutes(1));
+    let mut unloadable = MockTransferPolicyPortTrait::new();
+    unloadable
+        .expect_resolve_group()
+        .returning(|_| Err(Errors::crazy("agreement is not finalized")));
+    let unloadable = DataAccessGate::new(
+        Arc::new(unloadable),
+        frozen().pdp.clone(),
+        CredentialSource::default(),
+    );
+    let stranger = vec![OdrlConstraint::atomic(
+        "eunomia:participant",
+        "odrl:eq",
+        "did:x",
+    )];
+
+    let cases = [
+        (gate_over(stranger).0, "", "POLICY_DENIED", "policy", false),
+        (
+            gate_with_window(count(5), None, expired).0,
+            "",
+            "AGREEMENT_INACTIVE",
+            "policy",
+            false,
+        ),
+        (unloadable, "", "POLICY_UNAVAILABLE", "policy", true),
+        (
+            gate_over(count(0)).0,
+            "",
+            "POLICY_QUOTA_EXHAUSTED",
+            "policy",
+            false,
+        ),
+        (
+            gate_over(vec![]).0,
+            "/../admin",
+            "INVALID_REQUEST_PATH",
+            "request",
+            false,
+        ),
+    ];
+    for (gate, path, code, category, retryable) in cases {
+        let (answer, event) = refused_by_provider(gate, path).await;
+        assert_eq!(answer["error"], code);
+        assert_eq!(event["code"], code);
+        assert_eq!(event["category"], category, "{code}");
+        assert_eq!(event["retryable"], retryable, "{code}");
+        for field in ["category", "origin", "status", "retryable"] {
+            assert_eq!(event[field], answer[field], "{code}: {field}");
+        }
+    }
 }

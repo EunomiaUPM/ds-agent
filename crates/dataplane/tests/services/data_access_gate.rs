@@ -25,7 +25,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use dataplane::proxy::{
-    Admission, DataAccessGate, MockTransferPolicyPortTrait, ResolvedTransferPolicies,
+    Admission, DataAccessGate, Denial, MockTransferPolicyPortTrait, ResolvedTransferPolicies,
 };
 use policy_api::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, ContextPart, HeldCredentials, NewCompiledPolicyGroup,
@@ -180,7 +180,7 @@ async fn an_unloadable_agreement_denies() {
         CredentialSource::default(),
     );
     let admission = gate.admit(DataAccessGate::HTTP_PULL, &tp()).await;
-    assert!(matches!(admission, Admission::Denied(_)));
+    assert_eq!(admission, Admission::Denied(Denial::AgreementNotLoaded));
 }
 
 /// An agreement past its `valid_until` denies without reserving uses.
@@ -188,7 +188,7 @@ async fn an_unloadable_agreement_denies() {
 async fn an_agreement_past_its_window_denies() {
     let (gate, store, _) = gate_until(10, Some(Utc::now() - TimeDelta::minutes(1)));
     let admission = gate.admit(DataAccessGate::HTTP_PULL, &tp()).await;
-    assert!(matches!(admission, Admission::Denied(_)));
+    assert_eq!(admission, Admission::Denied(Denial::AgreementInactive));
     assert_eq!(current_uses(&store).await, 0);
 }
 
@@ -218,7 +218,10 @@ async fn the_participant_is_the_assignee() {
     let ours = only("did:c").admit(DataAccessGate::HTTP_PULL, &tp()).await;
     let other = only("did:x").admit(DataAccessGate::HTTP_PULL, &tp()).await;
     assert_eq!(ours, Admission::Admitted(None));
-    assert!(matches!(other, Admission::Denied(_)), "{other:?}");
+    assert!(
+        matches!(other, Admission::Denied(Denial::Policy(_))),
+        "{other:?}"
+    );
 }
 
 /// Past the count of one alternative the other still permits, and denied uses are refunded.

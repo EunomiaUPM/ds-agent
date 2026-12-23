@@ -390,7 +390,7 @@ async fn infinite_pull_functional_404_never_fails_but_backend_401_fails_immediat
         .with_signals(tx)
         .router();
 
-    // 404 on INFINITE pull: functional client query error -> NO signal.
+    // 404 on INFINITE pull: functional client query error -> sanitized envelope, NO signal.
     let res_404 = router
         .clone()
         .oneshot(
@@ -403,9 +403,20 @@ async fn infinite_pull_functional_404_never_fails_but_backend_401_fails_immediat
         .await
         .unwrap();
     assert_eq!(res_404.status(), StatusCode::NOT_FOUND);
+    let body_404: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(res_404.into_body(), 8192)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(body_404["error"], "PROVIDER_ORIGIN_REJECTED");
+    assert!(
+        !body_404.to_string().contains("missing item"),
+        "raw private origin body must remain masked"
+    );
     assert!(rx.try_recv().is_err());
 
-    // 401 on (Provider, Pull): backend rejected connector credentials -> immediate Failed!
+    // 401 on (Provider, Pull): backend rejected connector credentials -> translated to 502 + immediate Failed!
     let res_401 = router
         .oneshot(
             Request::builder()
@@ -416,7 +427,19 @@ async fn infinite_pull_functional_404_never_fails_but_backend_401_fails_immediat
         )
         .await
         .unwrap();
-    assert_eq!(res_401.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(res_401.status(), StatusCode::BAD_GATEWAY);
+    let body_401: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(res_401.into_body(), 8192)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(body_401["error"], "PROVIDER_ORIGIN_AUTH_ERROR");
+    assert_eq!(body_401["retryable"], false);
+    assert!(
+        !body_401.to_string().contains("revoked api key"),
+        "raw private origin auth error must remain masked"
+    );
     match rx.try_recv().expect("immediate Failed on backend 401") {
         DataplaneSignal::Failed { code, .. } => {
             assert_eq!(code, "DATAPLANE_UPSTREAM_AUTH_REJECTED");

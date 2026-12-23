@@ -23,20 +23,38 @@ tasks:
       - docker compose -f {{.DEPLOYMENT_DIR}}/docker-compose.provider.yaml up --build
 
   # ─────────────────────────────────────────────────────────────────────────
-  # DEV — launch infra only (db + redis) for local development
+  # DEV — launch infra (db + redis + wallet), Vite, and local monolith
   # Usage:
-  #   task dev:consumer
-  #   task dev:provider
+  #   task deployment:dev:consumer
+  #   task deployment:dev:provider
+  #   task deployment:dev:consumer -- --clean-db
+  #   task deployment:dev:provider -- --clean-db
+  #   task deployment:dev:consumer:clean
+  #   task deployment:dev:provider:clean
   # ─────────────────────────────────────────────────────────────────────────
   dev:consumer:
-    desc: "Start Consumer dev infra (db + redis) for local development"
+    desc: "Start Consumer dev stack (pass '-- --clean-db' or CLEAN_DB=1 to recreate DB/Redis/wallet)"
+    env:
+      CLEAN_DB: '{{.CLEAN_DB | default "0"}}'
     cmds:
-      - bash {{.SCRIPTS_DIR}}/run/run-consumer-dev.sh
+      - bash {{.SCRIPTS_DIR}}/run/run-consumer-dev.sh {{.CLI_ARGS}}
 
   dev:provider:
-    desc: "Start Provider dev infra (db + redis) for local development"
+    desc: "Start Provider dev stack (pass '-- --clean-db' or CLEAN_DB=1 to recreate DB/Redis/wallet)"
+    env:
+      CLEAN_DB: '{{.CLEAN_DB | default "0"}}'
     cmds:
-      - bash {{.SCRIPTS_DIR}}/run/run-provider-dev.sh
+      - bash {{.SCRIPTS_DIR}}/run/run-provider-dev.sh {{.CLI_ARGS}}
+
+  dev:consumer:clean:
+    desc: "Reset Consumer dev DB/Redis/wallet volumes and start Consumer dev stack"
+    cmds:
+      - bash {{.SCRIPTS_DIR}}/run/run-consumer-dev.sh --clean-db
+
+  dev:provider:clean:
+    desc: "Reset Provider dev DB/Redis/wallet volumes and start Provider dev stack"
+    cmds:
+      - bash {{.SCRIPTS_DIR}}/run/run-provider-dev.sh --clean-db
 
   # ─────────────────────────────────────────────────────────────────────────
   # DEV in TCK mode — same as dev:consumer / dev:provider, with DSP_TCK_MAPPING set so the
@@ -44,17 +62,21 @@ tasks:
   # Usage:
   #   task deployment:dev:consumer:tck
   #   task deployment:dev:provider:tck
+  #   task deployment:dev:consumer:tck -- --clean-db
+  #   task deployment:dev:provider:tck -- --clean-db
   # ─────────────────────────────────────────────────────────────────────────
   dev:consumer:tck:
     desc: "Start Consumer dev (db + redis + agent) in DSP TCK mode"
     env:
       DSP_TCK_MAPPING: "{{.ROOT_DIR}}/tck/tck_mapping.json"
+      CLEAN_DB: '{{.CLEAN_DB | default "0"}}'
     cmds:
-      - bash {{.SCRIPTS_DIR}}/run/run-consumer-dev.sh
+      - bash {{.SCRIPTS_DIR}}/run/run-consumer-dev.sh {{.CLI_ARGS}}
 
   dev:provider:tck:
     desc: "Start Provider dev (db + redis + agent) in DSP TCK mode"
     env:
       DSP_TCK_MAPPING: "{{.ROOT_DIR}}/tck/tck_mapping.json"
+      CLEAN_DB: '{{.CLEAN_DB | default "0"}}'
     cmds:
-      - bash {{.SCRIPTS_DIR}}/run/run-provider-dev.sh
+      - bash {{.SCRIPTS_DIR}}/run/run-provider-dev.sh {{.CLI_ARGS}}

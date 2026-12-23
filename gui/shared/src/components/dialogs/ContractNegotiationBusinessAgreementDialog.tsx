@@ -45,8 +45,7 @@ export const ContractNegotiationBusinessAgreementDialog = ({
         <>
           You are about to agree to the contract negotiation terms.
           <br />
-          This will automatically complete the negotiation (Agreement - Verification -
-          Finalization).
+          This will send the contract agreement to the consumer for verification and finalization.
         </>
       }
       infoItems={mapCNProcessToInfoItemsForProvider(process)}

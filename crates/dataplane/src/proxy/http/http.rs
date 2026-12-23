@@ -24,6 +24,7 @@ use std::sync::{Arc, RwLock};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
+use super::envelope::{DataplaneErrorCategory, DataplaneErrorEnvelope, DATAPLANE_ERROR_HEADER};
 use axum::body::{to_bytes, Body, Bytes};
 use axum::extract::{FromRef, FromRequestParts, Path, RawPathParams, Request, State};
 use axum::http::header::{CONTENT_LENGTH, TRANSFER_ENCODING};
@@ -31,7 +32,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
-use axum::{Json, Router};
+use axum::Router;
 use chrono::{DateTime, FixedOffset};
 use common_access::{Access, Caller, DoorFailure, EntryKind, TransferTokenVerifierTrait};
 use common_dsp::routes::dataplane;
@@ -68,7 +69,7 @@ use crate::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
 use crate::proxy::audit::ProxyAuditSender;
-use crate::proxy::gate::{Admission, DataAccessGate, UseReservation};
+use crate::proxy::gate::{Admission, DataAccessGate, Denial, UseReservation};
 use crate::proxy::http::ingress::IngressAuthPolicy;
 use crate::proxy::tracker::{DeliveryTracker, ReserveOutcome};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
@@ -110,58 +111,151 @@ const HOP_BY_HOP_HEADERS: [&str; 8] = [
     "upgrade",
 ];
 
+/// Why a caller's path with `..` segments is refused.
+const PATH_TRAVERSAL: &str = "path traversal segment '..' is not allowed";
+
 /// Early-exit conditions while proxying, each mapped to an HTTP status.
 enum ProxyError {
     NoTransferDoor,
     InvalidEgressConfig,
     UnsupportedEgress,
     InvalidTargetUrl,
+    /// The caller's path has `..` segments.
+    PathTraversal,
     ForbiddenTarget(&'static str),
     TargetResolutionFailed,
     BodyTooLarge,
     TransferCompleted,
-    PolicyDenied(String),
+    PolicyDenied(Denial),
     UsesExhausted,
 }
 
-impl IntoResponse for ProxyError {
-    fn into_response(self) -> Response {
-        let (status, message) = match self {
-            ProxyError::NoTransferDoor => (
+impl ProxyError {
+    /// The canonical [`DataplaneErrorEnvelope`] of this error, met by `origin`.
+    fn envelope(&self, origin: &'static str) -> DataplaneErrorEnvelope {
+        match self {
+            ProxyError::NoTransferDoor => DataplaneErrorEnvelope::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                "error fetching dataplane".to_string(),
+                "DATAPLANE_INTERNAL_ERROR",
+                DataplaneErrorCategory::Internal,
+                origin,
+                "Dataplane transfer context is missing.",
+                false,
             ),
-            ProxyError::InvalidEgressConfig => (
+            ProxyError::InvalidEgressConfig => DataplaneErrorEnvelope::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                "Invalid or missing egress_config".to_string(),
+                "DATAPLANE_CONFIG_ERROR",
+                DataplaneErrorCategory::Internal,
+                origin,
+                "Dataplane egress configuration is missing or invalid.",
+                false,
             ),
-            ProxyError::UnsupportedEgress => (
+            ProxyError::UnsupportedEgress => DataplaneErrorEnvelope::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                "Connector egress not handled by HTTP proxy".to_string(),
+                "UNSUPPORTED_EGRESS_PROTOCOL",
+                DataplaneErrorCategory::Internal,
+                origin,
+                "Connector egress protocol is not handled by the HTTP proxy.",
+                false,
             ),
-            ProxyError::InvalidTargetUrl => (
+            ProxyError::InvalidTargetUrl => DataplaneErrorEnvelope::new(
                 StatusCode::BAD_REQUEST,
-                "invalid upstream target URL".to_string(),
+                "INVALID_TARGET_URL",
+                DataplaneErrorCategory::Request,
+                origin,
+                "Invalid upstream target URL.",
+                false,
             ),
-            ProxyError::ForbiddenTarget(reason) => (StatusCode::FORBIDDEN, reason.to_string()),
-            ProxyError::TargetResolutionFailed => (
+            ProxyError::PathTraversal => DataplaneErrorEnvelope::new(
+                StatusCode::FORBIDDEN,
+                "INVALID_REQUEST_PATH",
+                DataplaneErrorCategory::Request,
+                origin,
+                "Request path contains disallowed traversal segments.",
+                false,
+            )
+            .with_detail_opt(Some(PATH_TRAVERSAL.to_string())),
+            ProxyError::ForbiddenTarget(_) => DataplaneErrorEnvelope::new(
+                StatusCode::FORBIDDEN,
+                "FORBIDDEN_UPSTREAM_TARGET",
+                if origin == "consumer_dataplane" {
+                    DataplaneErrorCategory::Peer
+                } else {
+                    DataplaneErrorCategory::Origin
+                },
+                origin,
+                "Upstream target address is not permitted.",
+                false,
+            ),
+            ProxyError::TargetResolutionFailed => DataplaneErrorEnvelope::new(
                 StatusCode::BAD_GATEWAY,
-                "unable to resolve upstream target host".to_string(),
+                "UPSTREAM_RESOLUTION_FAILED",
+                if origin == "consumer_dataplane" {
+                    DataplaneErrorCategory::Peer
+                } else {
+                    DataplaneErrorCategory::Origin
+                },
+                origin,
+                "Unable to resolve upstream target host.",
+                true,
             ),
-            ProxyError::BodyTooLarge => (StatusCode::BAD_REQUEST, "body too big".to_string()),
-            ProxyError::TransferCompleted => (
+            ProxyError::BodyTooLarge => DataplaneErrorEnvelope::new(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "PAYLOAD_TOO_LARGE",
+                DataplaneErrorCategory::Request,
+                origin,
+                "Request body exceeds the maximum dataplane payload size.",
+                false,
+            ),
+            ProxyError::TransferCompleted => DataplaneErrorEnvelope::new(
                 StatusCode::GONE,
-                "finite transfer already completed".to_string(),
+                "FINITE_TRANSFER_COMPLETED",
+                DataplaneErrorCategory::Lifecycle,
+                "provider_dataplane",
+                "Single-shot FINITE transfer has already completed.",
+                false,
             ),
-            ProxyError::PolicyDenied(reason) => {
-                (StatusCode::FORBIDDEN, format!("POLICY_DENIED: {reason}"))
-            }
-            ProxyError::UsesExhausted => (
+            ProxyError::PolicyDenied(Denial::AgreementInactive) => DataplaneErrorEnvelope::new(
+                StatusCode::FORBIDDEN,
+                "AGREEMENT_INACTIVE",
+                DataplaneErrorCategory::Policy,
+                "provider_dataplane",
+                "The contract agreement is no longer active.",
+                false,
+            )
+            .with_detail_opt(Some(
+                "Agreement has expired, been revoked, or is outside its validity window."
+                    .to_string(),
+            )),
+            ProxyError::PolicyDenied(
+                denial @ (Denial::AgreementNotLoaded | Denial::UseNotReserved),
+            ) => DataplaneErrorEnvelope::new(
+                StatusCode::FORBIDDEN,
+                "POLICY_UNAVAILABLE",
+                DataplaneErrorCategory::Policy,
+                "provider_dataplane",
+                "Contract policy state could not be verified at this time.",
+                true,
+            )
+            .with_detail_opt(Some(denial.to_string())),
+            ProxyError::PolicyDenied(Denial::Policy(reasons)) => DataplaneErrorEnvelope::new(
+                StatusCode::FORBIDDEN,
+                "POLICY_DENIED",
+                DataplaneErrorCategory::Policy,
+                "provider_dataplane",
+                "Access denied by contract policy.",
+                false,
+            )
+            .with_detail_opt(Some(reasons.join("; "))),
+            ProxyError::UsesExhausted => DataplaneErrorEnvelope::new(
                 StatusCode::GONE,
-                "the agreement has no uses left".to_string(),
+                "POLICY_QUOTA_EXHAUSTED",
+                DataplaneErrorCategory::Policy,
+                "provider_dataplane",
+                "Agreement usage quota has been exhausted.",
+                false,
             ),
-        };
-        (status, message).into_response()
+        }
     }
 }
 
@@ -793,17 +887,30 @@ impl HttpDataProxy {
         Self::handle_request(state, data_plane_id, Some(path), req).await
     }
 
+    /// Canonical origin identifier for error envelopes emitted by `role`.
+    const fn role_origin(role: &TransferRole) -> &'static str {
+        match role {
+            TransferRole::Provider => "provider_dataplane",
+            TransferRole::Consumer => "consumer_dataplane",
+        }
+    }
+
     /// Axum entry point: runs the proxy pipeline and turns an early
-    /// `ProxyError` into its HTTP response.
+    /// `ProxyError` into its typed HTTP error envelope.
     async fn handle_request(
         state: HttpDataProxy,
         data_plane_id: String,
         path: Option<String>,
         req: Request,
     ) -> Response {
+        let origin = req
+            .extensions()
+            .get::<DataplaneTransferDto>()
+            .map(|d| Self::role_origin(&d.inner.role))
+            .unwrap_or("dataplane");
         match state.proxy(&data_plane_id, path.as_deref(), req).await {
             Ok(response) => response,
-            Err(err) => err.into_response(),
+            Err(err) => err.envelope(origin).into_http_response(),
         }
     }
 
@@ -858,18 +965,20 @@ impl HttpDataProxy {
         );
         match gate.admit_with_ttl(checkpoint, &tp, ttl).await {
             Admission::Admitted(reservation) => Ok(reservation),
-            Admission::Denied(reason) => {
-                self.record_rejection_event(
+            Admission::Denied(denial) => {
+                let reason = denial.to_string();
+                let err = ProxyError::PolicyDenied(denial);
+                self.record_refusal(
                     &dataplane,
                     data_plane_id,
                     path,
                     &method,
-                    403,
                     None,
                     &reason,
+                    &err,
                 )
                 .await;
-                Err(ProxyError::PolicyDenied(reason))
+                Err(err)
             }
             Admission::Exhausted { agreement_id } => {
                 gate.forget(&tp);
@@ -877,17 +986,18 @@ impl HttpDataProxy {
                     transfer_process_id: tp,
                     agreement_id,
                 });
-                self.record_rejection_event(
+                let err = ProxyError::UsesExhausted;
+                self.record_refusal(
                     &dataplane,
                     data_plane_id,
                     path,
                     &method,
-                    410,
                     None,
                     "the agreement has no uses left",
+                    &err,
                 )
                 .await;
-                Err(ProxyError::UsesExhausted)
+                Err(err)
             }
         }
     }
@@ -946,17 +1056,18 @@ impl HttpDataProxy {
                 Some("finite transfer quota exhausted".to_string()),
             )
             .await;
-            self.record_rejection_event(
+            let err = ProxyError::TransferCompleted;
+            self.record_refusal(
                 &dataplane,
                 data_plane_id,
                 path,
                 &req_method,
-                410,
                 None,
                 "finite transfer quota exhausted",
+                &err,
             )
             .await;
-            return Err(ProxyError::TransferCompleted);
+            return Err(err);
         }
 
         let Some((egress, egress_label)) = route.egress.as_ref() else {
@@ -965,17 +1076,18 @@ impl HttpDataProxy {
                 "DATAPLANE_CONFIG_ERROR",
                 "invalid or missing egress_config",
             );
-            self.record_rejection_event(
+            let err = ProxyError::InvalidEgressConfig;
+            self.record_refusal(
                 &dataplane,
                 data_plane_id,
                 path,
                 &req_method,
-                500,
                 None,
                 "invalid or missing egress_config",
+                &err,
             )
             .await;
-            return Err(ProxyError::InvalidEgressConfig);
+            return Err(err);
         };
         let outbound = match Self::extract_outbound(req).await {
             Ok(outbound) => outbound,
@@ -990,18 +1102,18 @@ impl HttpDataProxy {
 
         let target = match Self::build_target_url(egress, path, clean_query.as_deref()) {
             Ok(target) => target,
-            Err(err @ ProxyError::ForbiddenTarget(reason)) => {
+            Err(err @ ProxyError::PathTraversal) => {
                 if is_provider_finite {
                     self.tracker.release_finite_slot(&dataplane.inner.id).await;
                 }
-                self.record_rejection_event(
+                self.record_refusal(
                     &dataplane,
                     data_plane_id,
                     path,
                     &outbound.method,
-                    403,
                     None,
-                    reason,
+                    PATH_TRAVERSAL,
+                    &err,
                 )
                 .await;
                 return Err(err);
@@ -1012,14 +1124,14 @@ impl HttpDataProxy {
                     "DATAPLANE_CONFIG_ERROR",
                     "connector egress not handled by HTTP proxy",
                 );
-                self.record_rejection_event(
+                self.record_refusal(
                     &dataplane,
                     data_plane_id,
                     path,
                     &outbound.method,
-                    500,
                     None,
                     "connector egress not handled by HTTP proxy",
+                    &err,
                 )
                 .await;
                 return Err(err);
@@ -1058,14 +1170,14 @@ impl HttpDataProxy {
                     Some(reason.to_string()),
                 )
                 .await;
-                self.record_rejection_event(
+                self.record_refusal(
                     &dataplane,
                     data_plane_id,
                     path,
                     &outbound.method,
-                    status_code,
                     Some(&safe_target),
                     reason,
+                    &err,
                 )
                 .await;
                 match &err {
@@ -1198,8 +1310,17 @@ impl HttpDataProxy {
             Some(reason.to_string()),
         )
         .await;
-        self.record_rejection_event(dataplane, data_plane_id, path, method, status, None, reason)
-            .await;
+        self.record_rejection_event(
+            dataplane,
+            data_plane_id,
+            path,
+            method,
+            status,
+            None,
+            reason,
+            None,
+        )
+        .await;
     }
 
     /// Extracts method, owned headers, and streaming/size-bounded body without cloning headers.
@@ -1272,9 +1393,7 @@ impl HttpDataProxy {
         };
         if let Some(p) = path {
             if Self::has_path_traversal(p) {
-                return Err(ProxyError::ForbiddenTarget(
-                    "path traversal segment '..' is not allowed",
-                ));
+                return Err(ProxyError::PathTraversal);
             }
         }
 
@@ -1597,19 +1716,6 @@ impl HttpDataProxy {
 
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
 
-        self.record_event(
-            dataplane,
-            data_plane_id,
-            path,
-            ingress_label,
-            egress_label,
-            &safe_target,
-            &method,
-            &response,
-            duration_ms,
-        )
-        .await;
-
         let auth_preview = auth_preview.unwrap_or_else(|| {
             if matches!(
                 &response,
@@ -1622,12 +1728,17 @@ impl HttpDataProxy {
         });
         self.evaluate_and_map_response(
             dataplane,
+            data_plane_id,
+            path,
+            ingress_label,
+            egress_label,
             policy,
             is_provider_finite,
             response,
             &method,
             &safe_target,
             &auth_preview,
+            duration_ms,
         )
         .await
     }
@@ -1643,7 +1754,7 @@ impl HttpDataProxy {
         DataplaneEvents::emit_envelope(self.events.as_ref(), envelope).await;
     }
 
-    /// Persists a best-effort transfer event describing this proxied request.
+    /// Persists a best-effort transfer event describing this proxied request (or structured rejection).
     #[allow(clippy::too_many_arguments)]
     async fn record_event(
         &self,
@@ -1654,23 +1765,18 @@ impl HttpDataProxy {
         egress_type: &'static str,
         safe_target: &str,
         method: &Method,
-        response: &Outcome<ProxyUpstreamResponse>,
+        status: u16,
+        envelope: Option<&DataplaneErrorEnvelope>,
+        transport_failure: Option<&str>,
         duration_ms: u64,
     ) {
         let role = &dataplane.inner.role;
         let mode = &dataplane.inner.interaction_mode;
-        let status = response
-            .as_ref()
-            .map(|r| r.response.status().as_u16())
-            .unwrap_or(0);
-        let allowed = matches!(response, Ok(r) if r.response.status().as_u16() < 400);
-        let denial_reason = match response {
-            Ok(r) if r.response.status().as_u16() >= 400 => {
-                Some(format!("upstream HTTP {}", r.response.status().as_u16()))
-            }
-            Err(e) => Some(e.reason().to_string()),
-            _ => None,
-        };
+        let allowed = (200..400).contains(&status) && envelope.is_none();
+        let denial_reason = envelope
+            .map(DataplaneErrorEnvelope::summary_reason)
+            .or_else(|| transport_failure.map(ToString::to_string))
+            .or_else(|| (!allowed && status != 0).then(|| format!("upstream HTTP {status}")));
 
         self.emit_telemetry_envelope(DataplaneEvents::build_http_data_access_envelope(
             dataplane,
@@ -1679,35 +1785,101 @@ impl HttpDataProxy {
             (status != 0).then_some(status),
             Some(duration_ms),
             allowed,
-            denial_reason,
+            denial_reason.clone(),
         ))
         .await;
+
+        let (level, message, data) = match envelope {
+            None => (
+                LogLevel::Info,
+                format!(
+                    "Transfer [{role}|{mode}] from {data_plane_id} to {safe_target} | Ingress: {ingress_type} | Egress: {egress_type}"
+                ),
+                json!({
+                    "role": role,
+                    "mode": mode,
+                    "ingress": ingress_type,
+                    "egress": egress_type,
+                    "origin_path": path,
+                    "method": method.as_str(),
+                    "target": safe_target,
+                    "status": status,
+                }),
+            ),
+            Some(env) => {
+                let lvl = if status == 0 || env.status >= 500 {
+                    LogLevel::Error
+                } else {
+                    LogLevel::Warn
+                };
+                let reason = env.summary_reason();
+                (
+                    lvl,
+                    format!(
+                        "Rejected [{role}|{mode}] from {data_plane_id} to {safe_target}: {reason}"
+                    ),
+                    json!({
+                        "role": role,
+                        "mode": mode,
+                        "ingress": ingress_type,
+                        "egress": egress_type,
+                        "origin_path": path,
+                        "method": method.as_str(),
+                        "target": safe_target,
+                        "status": status,
+                        "code": env.error,
+                        "category": env.category,
+                        "origin": env.origin,
+                        "reason": reason,
+                        "detail": env.detail,
+                        "retryable": env.retryable,
+                    }),
+                )
+            }
+        };
 
         let event = NewTransferEvent {
             owner: dataplane.inner.owner(),
             transfer_id: dataplane.inner.id.clone(),
-            level: LogLevel::Info,
+            level,
             component: "DataProxy".to_string(),
-            message: format!(
-                "Transfer [{role}|{mode}] from {data_plane_id} to {safe_target} | Ingress: {ingress_type} | Egress: {egress_type}"
-            ),
-            data: Some(json!({
-                "role": role,
-                "mode": mode,
-                "ingress": ingress_type,
-                "egress": egress_type,
-                "origin_path": path,
-                "method": method.as_str(),
-                "target": safe_target,
-                "status": status,
-            })),
+            message,
+            data: Some(data),
         };
 
         // Fire-and-forget: queue when background batch worker is active; sync in unit tests.
         self.persist_transfer_event(event, "transfer").await;
     }
 
-    /// Persists a best-effort warning event when a request is rejected before forwarding.
+    /// Records the refusal `err` of a request before forwarding it, with the code, category and
+    /// retryability its caller is answered.
+    #[allow(clippy::too_many_arguments)]
+    async fn record_refusal(
+        &self,
+        dataplane: &DataplaneTransferDto,
+        data_plane_id: &str,
+        path: Option<&str>,
+        method: &Method,
+        safe_target: Option<&str>,
+        reason: &str,
+        err: &ProxyError,
+    ) {
+        let envelope = err.envelope(Self::role_origin(&dataplane.inner.role));
+        self.record_rejection_event(
+            dataplane,
+            data_plane_id,
+            path,
+            method,
+            envelope.status,
+            safe_target,
+            reason,
+            Some(&envelope),
+        )
+        .await;
+    }
+
+    /// Persists a best-effort warning event when a request is rejected before forwarding; without
+    /// an `envelope` when the door rejected it, as it answers in plain text.
     #[allow(clippy::too_many_arguments)]
     async fn record_rejection_event(
         &self,
@@ -1718,6 +1890,7 @@ impl HttpDataProxy {
         status: u16,
         safe_target: Option<&str>,
         reason: &str,
+        envelope: Option<&DataplaneErrorEnvelope>,
     ) {
         let role = dataplane.inner.role.clone();
         let mode = dataplane.inner.interaction_mode.clone();
@@ -1727,21 +1900,28 @@ impl HttpDataProxy {
             }
             None => format!("Rejected [{role}|{mode}] for {data_plane_id}: {reason}"),
         };
+        let mut data = json!({
+            "role": role,
+            "mode": mode,
+            "origin_path": path,
+            "method": method.to_string(),
+            "target": safe_target,
+            "status": status,
+            "reason": reason,
+        });
+        if let Some(envelope) = envelope {
+            data["code"] = json!(envelope.error);
+            data["category"] = json!(envelope.category);
+            data["origin"] = json!(envelope.origin);
+            data["retryable"] = json!(envelope.retryable);
+        }
         let event = NewTransferEvent {
             owner: dataplane.inner.owner(),
             transfer_id: dataplane.inner.id.clone(),
             level: LogLevel::Warn,
             component: "DataProxy".to_string(),
             message,
-            data: Some(json!({
-                "role": role,
-                "mode": mode,
-                "origin_path": path,
-                "method": method.to_string(),
-                "target": safe_target,
-                "status": status,
-                "reason": reason,
-            })),
+            data: Some(data),
         };
 
         self.persist_transfer_event(event, "rejection transfer")
@@ -1789,18 +1969,23 @@ impl HttpDataProxy {
         text
     }
 
-    /// Evaluates control-plane signaling (`Completed` / `Failed` with `maxRetries`) and maps
-    /// the upstream result to the client HTTP response, masking upstream error bodies.
+    /// Evaluates control-plane signaling (`Completed` / `Failed` with `maxRetries`), records the
+    /// transfer event, and maps upstream errors across private-origin vs dataspace-peer boundaries.
     #[allow(clippy::too_many_arguments)]
     async fn evaluate_and_map_response(
         &self,
         dataplane: &DataplaneTransferDto,
+        data_plane_id: &str,
+        path: Option<&str>,
+        ingress_label: &'static str,
+        egress_label: &'static str,
         policy: DeliveryPolicy,
         is_provider_finite: bool,
         result: Outcome<ProxyUpstreamResponse>,
         method: &Method,
         safe_target: &str,
         auth_preview: &str,
+        duration_ms: u64,
     ) -> Response {
         let dp_id = &dataplane.inner.id;
         let role = &dataplane.inner.role;
@@ -1814,14 +1999,31 @@ impl HttpDataProxy {
                     permits: _permits,
                 } = up;
                 let status = res.status();
+                let has_marker = res.headers().contains_key(DATAPLANE_ERROR_HEADER);
                 let body_text = Self::read_bounded_error_body(res).await;
                 error!(
-                    "Upstream {} {} -> {} | sent=[{}] keystore={} | body: {}",
-                    method, safe_target, status, auth_preview, keystore_present, body_text
+                    "Upstream {} {} -> {} | sent=[{}] keystore={}",
+                    method, safe_target, status, auth_preview, keystore_present
                 );
+                let envelope =
+                    Self::build_upstream_error_envelope(role, mode, status, has_marker, &body_text);
                 self.classify_upstream_client_error(dataplane, policy, is_provider_finite, status)
                     .await;
-                (status, Json(json!({"error": "upstream error"}))).into_response()
+                self.record_event(
+                    dataplane,
+                    data_plane_id,
+                    path,
+                    ingress_label,
+                    egress_label,
+                    safe_target,
+                    method,
+                    envelope.status,
+                    Some(&envelope),
+                    None,
+                    duration_ms,
+                )
+                .await;
+                envelope.into_http_response()
             }
             Ok(up) if up.response.status().is_server_error() => {
                 let ProxyUpstreamResponse {
@@ -1829,27 +2031,63 @@ impl HttpDataProxy {
                     permits: _permits,
                 } = up;
                 let status = res.status();
+                let has_marker = res.headers().contains_key(DATAPLANE_ERROR_HEADER);
                 let body_text = Self::read_bounded_error_body(res).await;
                 error!(
-                    "Upstream {} {} -> {} | sent=[{}] keystore={} | body: {}",
-                    method, safe_target, status, auth_preview, keystore_present, body_text
+                    "Upstream {} {} -> {} | sent=[{}] keystore={}",
+                    method, safe_target, status, auth_preview, keystore_present
                 );
-                if self
-                    .tracker
-                    .record_transient_failure(dp_id, policy.max_retries)
-                    .await
+                let envelope =
+                    Self::build_upstream_error_envelope(role, mode, status, has_marker, &body_text);
+                let should_count_retry = !matches!(
+                    (role, mode),
+                    (TransferRole::Consumer, InteractionMode::Pull) if !envelope.retryable
+                );
+                if should_count_retry
+                    && self
+                        .tracker
+                        .record_transient_failure(dp_id, policy.max_retries)
+                        .await
                 {
                     self.emit_failed(
                         dataplane,
                         "DATAPLANE_MAX_RETRIES_EXCEEDED",
-                        format!("upstream returned {status}"),
+                        format!("upstream returned {status} ({})", envelope.error),
                     );
                 } else if is_provider_finite {
                     self.tracker.release_finite_slot(dp_id).await;
                 }
-                (status, Json(json!({"error": "upstream error"}))).into_response()
+                self.record_event(
+                    dataplane,
+                    data_plane_id,
+                    path,
+                    ingress_label,
+                    egress_label,
+                    safe_target,
+                    method,
+                    envelope.status,
+                    Some(&envelope),
+                    None,
+                    duration_ms,
+                )
+                .await;
+                envelope.into_http_response()
             }
             Ok(up) => {
+                self.record_event(
+                    dataplane,
+                    data_plane_id,
+                    path,
+                    ingress_label,
+                    egress_label,
+                    safe_target,
+                    method,
+                    up.response.status().as_u16(),
+                    None,
+                    None,
+                    duration_ms,
+                )
+                .await;
                 if is_provider_finite {
                     match (role, mode) {
                         (TransferRole::Provider, InteractionMode::Pull) => {
@@ -1897,11 +2135,145 @@ impl HttpDataProxy {
                 } else if is_provider_finite {
                     self.tracker.release_finite_slot(dp_id).await;
                 }
-                (
-                    StatusCode::BAD_GATEWAY,
-                    Json(json!({"error": "proxy error"})),
+                let envelope = match (role, mode) {
+                    (TransferRole::Consumer, InteractionMode::Pull) => DataplaneErrorEnvelope::new(
+                        StatusCode::BAD_GATEWAY,
+                        "PROVIDER_DATAPLANE_UNREACHABLE",
+                        DataplaneErrorCategory::Peer,
+                        "consumer_dataplane",
+                        "Could not reach provider dataplane endpoint.",
+                        true,
+                    ),
+                    (TransferRole::Provider, InteractionMode::Pull) => DataplaneErrorEnvelope::new(
+                        StatusCode::BAD_GATEWAY,
+                        "PROVIDER_ORIGIN_UNAVAILABLE",
+                        DataplaneErrorCategory::Origin,
+                        "provider_dataplane",
+                        "Provider data source is temporarily unavailable.",
+                        true,
+                    ),
+                    (_, InteractionMode::Push) => DataplaneErrorEnvelope::new(
+                        StatusCode::BAD_GATEWAY,
+                        "PUSH_SINK_UNREACHABLE",
+                        DataplaneErrorCategory::Peer,
+                        Self::role_origin(role),
+                        "Could not reach push sink endpoint.",
+                        true,
+                    ),
+                };
+                let err_reason = e.reason();
+                self.record_event(
+                    dataplane,
+                    data_plane_id,
+                    path,
+                    ingress_label,
+                    egress_label,
+                    safe_target,
+                    method,
+                    0,
+                    Some(&envelope),
+                    Some(err_reason),
+                    duration_ms,
                 )
-                    .into_response()
+                .await;
+                envelope.into_http_response()
+            }
+        }
+    }
+
+    /// Maps an upstream HTTP 4xx/5xx into a sanitized [`DataplaneErrorEnvelope`] on the provider
+    /// origin boundary, or preserves a canonical peer envelope on the consumer dataspace boundary.
+    fn build_upstream_error_envelope(
+        role: &TransferRole,
+        mode: &InteractionMode,
+        status: StatusCode,
+        has_marker: bool,
+        body_text: &str,
+    ) -> DataplaneErrorEnvelope {
+        match (role, mode) {
+            (TransferRole::Consumer, InteractionMode::Pull) => {
+                if let Some(peer_env) =
+                    DataplaneErrorEnvelope::from_peer_body(status, has_marker, body_text)
+                {
+                    return peer_env.with_via("consumer_dataplane");
+                }
+                let retryable = status.is_server_error() || status == StatusCode::TOO_MANY_REQUESTS;
+                let msg = if status.is_server_error() {
+                    format!(
+                        "Peer dataplane returned an error (HTTP {}).",
+                        status.as_u16()
+                    )
+                } else {
+                    format!(
+                        "Peer dataplane rejected the request (HTTP {}).",
+                        status.as_u16()
+                    )
+                };
+                DataplaneErrorEnvelope::new(
+                    status,
+                    "PEER_DATAPLANE_ERROR",
+                    DataplaneErrorCategory::Peer,
+                    "provider_dataplane",
+                    msg,
+                    retryable,
+                )
+                .with_via("consumer_dataplane")
+            }
+            (TransferRole::Provider, InteractionMode::Pull) => {
+                // Internal backend 401/403 is a provider-side credential misconfiguration, not a
+                // failure of the consumer's DSP capability token: translate to 502 Bad Gateway.
+                if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
+                    DataplaneErrorEnvelope::new(
+                        StatusCode::BAD_GATEWAY,
+                        "PROVIDER_ORIGIN_AUTH_ERROR",
+                        DataplaneErrorCategory::Origin,
+                        "provider_dataplane",
+                        "Provider could not authenticate to its upstream data source.",
+                        false,
+                    )
+                } else if status.is_client_error() {
+                    DataplaneErrorEnvelope::new(
+                        status,
+                        "PROVIDER_ORIGIN_REJECTED",
+                        DataplaneErrorCategory::Origin,
+                        "provider_dataplane",
+                        format!(
+                            "Provider data source rejected the request (HTTP {}).",
+                            status.as_u16()
+                        ),
+                        status == StatusCode::TOO_MANY_REQUESTS,
+                    )
+                } else {
+                    DataplaneErrorEnvelope::new(
+                        status,
+                        "PROVIDER_ORIGIN_UNAVAILABLE",
+                        DataplaneErrorCategory::Origin,
+                        "provider_dataplane",
+                        "Provider data source is temporarily unavailable.",
+                        true,
+                    )
+                }
+            }
+            (_, InteractionMode::Push) => {
+                if status.is_client_error() {
+                    DataplaneErrorEnvelope::new(
+                        status,
+                        "PUSH_SINK_REJECTED",
+                        DataplaneErrorCategory::Peer,
+                        Self::role_origin(role),
+                        format!("Push sink rejected delivery (HTTP {}).", status.as_u16()),
+                        status == StatusCode::TOO_MANY_REQUESTS,
+                    )
+                } else {
+                    DataplaneErrorEnvelope::new(
+                        status,
+                        "PUSH_SINK_UNAVAILABLE",
+                        DataplaneErrorCategory::Peer,
+                        Self::role_origin(role),
+                        "Push sink is temporarily unavailable.",
+                        true,
+                    )
+                }
             }
         }
     }

@@ -519,7 +519,17 @@
             "description": "Upstream response, relayed as is (any status)"
           },
           "400": {
-            "description": "Id is not a URN, or body too large (plain text)",
+            "description": "Invalid upstream target URL or provider origin rejected request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired dataplane capability token",
             "content": {
               "text/plain": {
                 "schema": {
@@ -529,31 +539,76 @@
             }
           },
           "403": {
-            "description": "Transfer is not STARTED (plain text)",
+            "description": "Transfer inactive, access denied, or policy rejected the request",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
           },
           "404": {
-            "description": "Unknown dataplane process (plain text)",
+            "description": "Unknown dataplane process or provider origin resource not found",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Agreement usage quota exhausted (`POLICY_QUOTA_EXHAUSTED`) or single-shot FINITE transfer completed (`FINITE_TRANSFER_COMPLETED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB (`PAYLOAD_TOO_LARGE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
               }
             }
           },
           "500": {
-            "description": "Lookup failed or egress not proxyable (plain text)",
+            "description": "Internal dataplane configuration or state lookup error",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Peer dataplane unreachable, provider origin unavailable, or provider origin credential failure (`PROVIDER_DATAPLANE_UNREACHABLE`, `PROVIDER_ORIGIN_UNAVAILABLE`, `PROVIDER_ORIGIN_AUTH_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
@@ -573,7 +628,17 @@
             "description": "Upstream response, relayed as is (any status)"
           },
           "400": {
-            "description": "Id is not a URN, or body too large (plain text)",
+            "description": "Invalid upstream target URL or provider origin rejected request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired dataplane capability token",
             "content": {
               "text/plain": {
                 "schema": {
@@ -583,31 +648,76 @@
             }
           },
           "403": {
-            "description": "Transfer is not STARTED (plain text)",
+            "description": "Transfer inactive, access denied, or policy rejected the request",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
           },
           "404": {
-            "description": "Unknown dataplane process (plain text)",
+            "description": "Unknown dataplane process or provider origin resource not found",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Agreement usage quota exhausted (`POLICY_QUOTA_EXHAUSTED`) or single-shot FINITE transfer completed (`FINITE_TRANSFER_COMPLETED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB (`PAYLOAD_TOO_LARGE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
               }
             }
           },
           "500": {
-            "description": "Lookup failed or egress not proxyable (plain text)",
+            "description": "Internal dataplane configuration or state lookup error",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Peer dataplane unreachable, provider origin unavailable, or provider origin credential failure (`PROVIDER_DATAPLANE_UNREACHABLE`, `PROVIDER_ORIGIN_UNAVAILABLE`, `PROVIDER_ORIGIN_AUTH_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
@@ -627,7 +737,17 @@
             "description": "Upstream response, relayed as is (any status)"
           },
           "400": {
-            "description": "Id is not a URN, or body too large (plain text)",
+            "description": "Invalid upstream target URL or provider origin rejected request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired dataplane capability token",
             "content": {
               "text/plain": {
                 "schema": {
@@ -637,31 +757,76 @@
             }
           },
           "403": {
-            "description": "Transfer is not STARTED (plain text)",
+            "description": "Transfer inactive, access denied, or policy rejected the request",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
           },
           "404": {
-            "description": "Unknown dataplane process (plain text)",
+            "description": "Unknown dataplane process or provider origin resource not found",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Agreement usage quota exhausted (`POLICY_QUOTA_EXHAUSTED`) or single-shot FINITE transfer completed (`FINITE_TRANSFER_COMPLETED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB (`PAYLOAD_TOO_LARGE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
               }
             }
           },
           "500": {
-            "description": "Lookup failed or egress not proxyable (plain text)",
+            "description": "Internal dataplane configuration or state lookup error",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Peer dataplane unreachable, provider origin unavailable, or provider origin credential failure (`PROVIDER_DATAPLANE_UNREACHABLE`, `PROVIDER_ORIGIN_UNAVAILABLE`, `PROVIDER_ORIGIN_AUTH_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
@@ -681,7 +846,17 @@
             "description": "Upstream response, relayed as is (any status)"
           },
           "400": {
-            "description": "Id is not a URN, or body too large (plain text)",
+            "description": "Invalid upstream target URL or provider origin rejected request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired dataplane capability token",
             "content": {
               "text/plain": {
                 "schema": {
@@ -691,31 +866,76 @@
             }
           },
           "403": {
-            "description": "Transfer is not STARTED (plain text)",
+            "description": "Transfer inactive, access denied, or policy rejected the request",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
           },
           "404": {
-            "description": "Unknown dataplane process (plain text)",
+            "description": "Unknown dataplane process or provider origin resource not found",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Agreement usage quota exhausted (`POLICY_QUOTA_EXHAUSTED`) or single-shot FINITE transfer completed (`FINITE_TRANSFER_COMPLETED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB (`PAYLOAD_TOO_LARGE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
               }
             }
           },
           "500": {
-            "description": "Lookup failed or egress not proxyable (plain text)",
+            "description": "Internal dataplane configuration or state lookup error",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Peer dataplane unreachable, provider origin unavailable, or provider origin credential failure (`PROVIDER_DATAPLANE_UNREACHABLE`, `PROVIDER_ORIGIN_UNAVAILABLE`, `PROVIDER_ORIGIN_AUTH_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
@@ -735,7 +955,17 @@
             "description": "Upstream response, relayed as is (any status)"
           },
           "400": {
-            "description": "Id is not a URN, or body too large (plain text)",
+            "description": "Invalid upstream target URL or provider origin rejected request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired dataplane capability token",
             "content": {
               "text/plain": {
                 "schema": {
@@ -745,31 +975,76 @@
             }
           },
           "403": {
-            "description": "Transfer is not STARTED (plain text)",
+            "description": "Transfer inactive, access denied, or policy rejected the request",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
           },
           "404": {
-            "description": "Unknown dataplane process (plain text)",
+            "description": "Unknown dataplane process or provider origin resource not found",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Agreement usage quota exhausted (`POLICY_QUOTA_EXHAUSTED`) or single-shot FINITE transfer completed (`FINITE_TRANSFER_COMPLETED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB (`PAYLOAD_TOO_LARGE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
               }
             }
           },
           "500": {
-            "description": "Lookup failed or egress not proxyable (plain text)",
+            "description": "Internal dataplane configuration or state lookup error",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Peer dataplane unreachable, provider origin unavailable, or provider origin credential failure (`PROVIDER_DATAPLANE_UNREACHABLE`, `PROVIDER_ORIGIN_UNAVAILABLE`, `PROVIDER_ORIGIN_AUTH_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
@@ -805,7 +1080,17 @@
             "description": "Upstream response, relayed as is (any status)"
           },
           "400": {
-            "description": "Id is not a URN, or body too large (plain text)",
+            "description": "Invalid upstream target URL or provider origin rejected request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired dataplane capability token",
             "content": {
               "text/plain": {
                 "schema": {
@@ -815,31 +1100,76 @@
             }
           },
           "403": {
-            "description": "Transfer is not STARTED (plain text)",
+            "description": "Transfer inactive, access denied, or policy rejected the request",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
           },
           "404": {
-            "description": "Unknown dataplane process (plain text)",
+            "description": "Unknown dataplane process or provider origin resource not found",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Agreement usage quota exhausted (`POLICY_QUOTA_EXHAUSTED`) or single-shot FINITE transfer completed (`FINITE_TRANSFER_COMPLETED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB (`PAYLOAD_TOO_LARGE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
               }
             }
           },
           "500": {
-            "description": "Lookup failed or egress not proxyable (plain text)",
+            "description": "Internal dataplane configuration or state lookup error",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Peer dataplane unreachable, provider origin unavailable, or provider origin credential failure (`PROVIDER_DATAPLANE_UNREACHABLE`, `PROVIDER_ORIGIN_UNAVAILABLE`, `PROVIDER_ORIGIN_AUTH_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
@@ -859,7 +1189,17 @@
             "description": "Upstream response, relayed as is (any status)"
           },
           "400": {
-            "description": "Id is not a URN, or body too large (plain text)",
+            "description": "Invalid upstream target URL or provider origin rejected request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired dataplane capability token",
             "content": {
               "text/plain": {
                 "schema": {
@@ -869,31 +1209,76 @@
             }
           },
           "403": {
-            "description": "Transfer is not STARTED (plain text)",
+            "description": "Transfer inactive, access denied, or policy rejected the request",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
           },
           "404": {
-            "description": "Unknown dataplane process (plain text)",
+            "description": "Unknown dataplane process or provider origin resource not found",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Agreement usage quota exhausted (`POLICY_QUOTA_EXHAUSTED`) or single-shot FINITE transfer completed (`FINITE_TRANSFER_COMPLETED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB (`PAYLOAD_TOO_LARGE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
               }
             }
           },
           "500": {
-            "description": "Lookup failed or egress not proxyable (plain text)",
+            "description": "Internal dataplane configuration or state lookup error",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Peer dataplane unreachable, provider origin unavailable, or provider origin credential failure (`PROVIDER_DATAPLANE_UNREACHABLE`, `PROVIDER_ORIGIN_UNAVAILABLE`, `PROVIDER_ORIGIN_AUTH_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
@@ -913,7 +1298,17 @@
             "description": "Upstream response, relayed as is (any status)"
           },
           "400": {
-            "description": "Id is not a URN, or body too large (plain text)",
+            "description": "Invalid upstream target URL or provider origin rejected request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired dataplane capability token",
             "content": {
               "text/plain": {
                 "schema": {
@@ -923,31 +1318,76 @@
             }
           },
           "403": {
-            "description": "Transfer is not STARTED (plain text)",
+            "description": "Transfer inactive, access denied, or policy rejected the request",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
           },
           "404": {
-            "description": "Unknown dataplane process (plain text)",
+            "description": "Unknown dataplane process or provider origin resource not found",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Agreement usage quota exhausted (`POLICY_QUOTA_EXHAUSTED`) or single-shot FINITE transfer completed (`FINITE_TRANSFER_COMPLETED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB (`PAYLOAD_TOO_LARGE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
               }
             }
           },
           "500": {
-            "description": "Lookup failed or egress not proxyable (plain text)",
+            "description": "Internal dataplane configuration or state lookup error",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Peer dataplane unreachable, provider origin unavailable, or provider origin credential failure (`PROVIDER_DATAPLANE_UNREACHABLE`, `PROVIDER_ORIGIN_UNAVAILABLE`, `PROVIDER_ORIGIN_AUTH_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
@@ -967,7 +1407,17 @@
             "description": "Upstream response, relayed as is (any status)"
           },
           "400": {
-            "description": "Id is not a URN, or body too large (plain text)",
+            "description": "Invalid upstream target URL or provider origin rejected request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired dataplane capability token",
             "content": {
               "text/plain": {
                 "schema": {
@@ -977,31 +1427,76 @@
             }
           },
           "403": {
-            "description": "Transfer is not STARTED (plain text)",
+            "description": "Transfer inactive, access denied, or policy rejected the request",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
           },
           "404": {
-            "description": "Unknown dataplane process (plain text)",
+            "description": "Unknown dataplane process or provider origin resource not found",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Agreement usage quota exhausted (`POLICY_QUOTA_EXHAUSTED`) or single-shot FINITE transfer completed (`FINITE_TRANSFER_COMPLETED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB (`PAYLOAD_TOO_LARGE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
               }
             }
           },
           "500": {
-            "description": "Lookup failed or egress not proxyable (plain text)",
+            "description": "Internal dataplane configuration or state lookup error",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Peer dataplane unreachable, provider origin unavailable, or provider origin credential failure (`PROVIDER_DATAPLANE_UNREACHABLE`, `PROVIDER_ORIGIN_UNAVAILABLE`, `PROVIDER_ORIGIN_AUTH_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
@@ -1021,7 +1516,17 @@
             "description": "Upstream response, relayed as is (any status)"
           },
           "400": {
-            "description": "Id is not a URN, or body too large (plain text)",
+            "description": "Invalid upstream target URL or provider origin rejected request parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or expired dataplane capability token",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1031,31 +1536,76 @@
             }
           },
           "403": {
-            "description": "Transfer is not STARTED (plain text)",
+            "description": "Transfer inactive, access denied, or policy rejected the request",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
           },
           "404": {
-            "description": "Unknown dataplane process (plain text)",
+            "description": "Unknown dataplane process or provider origin resource not found",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Agreement usage quota exhausted (`POLICY_QUOTA_EXHAUSTED`) or single-shot FINITE transfer completed (`FINITE_TRANSFER_COMPLETED`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body exceeds 2 MiB (`PAYLOAD_TOO_LARGE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
               }
             }
           },
           "500": {
-            "description": "Lookup failed or egress not proxyable (plain text)",
+            "description": "Internal dataplane configuration or state lookup error",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Peer dataplane unreachable, provider origin unavailable, or provider origin credential failure (`PROVIDER_DATAPLANE_UNREACHABLE`, `PROVIDER_ORIGIN_UNAVAILABLE`, `PROVIDER_ORIGIN_AUTH_ERROR`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataplaneErrorEnvelope"
                 }
               }
             }
@@ -1228,6 +1778,66 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "DataplaneErrorEnvelope": {
+        "type": "object",
+        "description": "Typed dataplane error payload propagated across dataspace proxies while sanitizing private provider origin bodies.",
+        "required": [
+          "error",
+          "category",
+          "origin",
+          "status",
+          "message",
+          "retryable"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Stable semantic error code (e.g. `POLICY_QUOTA_EXHAUSTED`, `POLICY_DENIED`, `PROVIDER_ORIGIN_AUTH_ERROR`)."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "auth",
+              "lifecycle",
+              "policy",
+              "request",
+              "origin",
+              "peer",
+              "internal"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "description": "Dataplane hop where the error originated (`provider_dataplane`, `consumer_dataplane`, `dataplane`)."
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Intermediate dataplane hop that relayed this envelope (`consumer_dataplane`)."
+          },
+          "status": {
+            "type": "integer",
+            "description": "HTTP status code associated with this error."
+          },
+          "message": {
+            "type": "string",
+            "description": "Safe human-readable summary suitable for peers, CLI clients, and UI banners."
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional safe diagnostic detail (e.g. unmet contract constraint); never raw private backend bodies."
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Whether repeating the same request later can succeed without renegotiating or reconfiguring."
           }
         }
       },

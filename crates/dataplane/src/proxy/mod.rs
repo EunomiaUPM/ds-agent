@@ -24,7 +24,7 @@ pub mod tracker;
 
 pub use audit::{ProxyAuditSender, ProxyAuditWorker};
 pub use gate::{
-    Admission, DataAccessGate, MockTransferPolicyPortTrait, ResolvedTransferPolicies,
+    Admission, DataAccessGate, Denial, MockTransferPolicyPortTrait, ResolvedTransferPolicies,
     TransferPolicyPortTrait, UseReservation,
 };
 pub use http::http::HttpDataProxy;

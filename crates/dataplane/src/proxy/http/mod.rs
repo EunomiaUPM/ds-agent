@@ -17,6 +17,9 @@
 
 //! HTTP data proxy.
 
+mod envelope;
+pub use envelope::DATAPLANE_ERROR_HEADER;
+
 #[allow(clippy::module_inception)]
 pub mod http;
 pub(crate) mod ingress;

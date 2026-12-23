@@ -16,10 +16,10 @@ const queryOptions = (query: CredentialQuery): Requirement =>
 
 /** The credentials a request asks for. With `credential_sets`, one per required set. */
 export const requestedCredentials = (resolved: ResolvedPresentation): Requirement[] => {
-  const requested = resolved.request?.requested;
-  const queries = requested?.dcql?.credentials;
-  if (!queries) return requested?.definition?.input_descriptors?.map((d) => [[d.id]]) ?? [];
-  const sets = requested?.dcql?.credential_sets;
+  const dcql = resolved.request?.dcql_query;
+  const queries = dcql?.credentials;
+  if (!queries) return [];
+  const sets = dcql.credential_sets;
   if (!sets) return queries.map(queryOptions);
   const byId = new Map(queries.map((query) => [query.id, query]));
   return sets
@@ -74,7 +74,7 @@ const together = (parts: Way[][]): Way => {
 
 /** The entries of a DCQL request: one per query, or one per credential set. */
 export const requestEntries = (resolved: ResolvedPresentation): Entry[] | null => {
-  const dcql = resolved.request?.requested?.dcql;
+  const dcql = resolved.request?.dcql_query;
   const preview = resolved.preview;
   if (!dcql?.credentials || !preview) return null;
   const kind = (ways: Way[], required = true): Entry["kind"] =>

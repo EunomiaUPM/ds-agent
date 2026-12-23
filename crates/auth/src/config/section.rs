@@ -31,7 +31,7 @@ use super::{DisplayConfig, LegalPersonInfo};
 pub struct AuthConfig {
     wallet: WalletConfig,
     did: DidConfig,
-    /// How it presents itself to its peers; `class_id` is fixed ([`super::CLASS_ID`]).
+    /// How it presents itself to its peers; its `class_id` is of each binary.
     display: Live<DisplayConfig>,
     /// How the presentation requests reach the peer's wallet.
     request_passing: RequestPassing,

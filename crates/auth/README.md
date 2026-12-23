@@ -44,9 +44,10 @@ tests/
 ## Config
 
 The `auth` section (`AuthConfig`): `wallet`, `did`, `request_passing`, and, editable at runtime, `display`
-(its `name`, the company, is the nick its peers give it; the GNAP `class_id` is always `eunomia-ds-agent`), `requested_vcs` and `legal_person` (with it, Gaia-X
+(its `name`, the company, is the nick its peers give it; the GNAP `class_id` is `eunomia-ds-agent`), `requested_vcs` and `legal_person` (with it, Gaia-X
 self-attestation and the local issuer). Run on its own (`AuthBoot`), the agent reads `AuthAgentConfig`: the
-same flat file as the monolith, `EUNOMIA_DS_AGENT__…` variables on top. Its certificate and key are read from
+same flat file as the monolith, `EUNOMIA_DS_AGENT__…` variables on top. Its `class_id` is `eunomia-auth`, and in its image only the service
+token gets in ([config/README.md](../../config/README.md#the-auth-agent-on-its-own)). Its certificate and key are read from
 the vault (`identity/cert`, `identity/private_key`) at each signed GNAP request.
 
 ## In-Process Integration (Monolith)

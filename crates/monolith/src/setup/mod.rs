@@ -17,8 +17,12 @@
 
 //! The monolith module and its boot.
 
+mod agents;
 mod boot;
 mod composition;
+mod extensions;
+mod own_auth;
+mod shared;
 
 pub use boot::CoreBoot;
 pub use composition::MonolithModule;

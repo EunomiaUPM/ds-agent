@@ -20,9 +20,6 @@ use ymir_core::config::editable::{EditableTrait, InvalidSectionErrors};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_gnap::grant_request::client::{Client, ClientDisplay, ClientKey, KeyProof};
 
-/// The GNAP client class of this software (RFC 9635 §2.3): every ds-agent sends it.
-pub const CLASS_ID: &str = "eunomia-ds-agent";
-
 /// How this participant presents itself in its GNAP requests (`client.display`): `name`, the
 /// company, is the nick its peers keep. Editable at runtime.
 #[derive(Deserialize, Serialize, Clone, Debug, Default)]
@@ -35,15 +32,16 @@ pub struct DisplayConfig {
 }
 
 impl DisplayConfig {
-    /// GNAP client bound to `cert` (without its PEM armour) with HTTP signature proofs.
-    pub fn gnap_client(&self, cert: &str) -> Client {
+    /// GNAP client of class `class_id` (RFC 9635 §2.3: the software) bound to `cert` (without its PEM armour), with HTTP signature
+    /// proofs.
+    pub fn gnap_client(&self, class_id: &str, cert: &str) -> Client {
         let cert = cert
             .lines()
             .filter(|line| !line.starts_with("-----"))
             .collect::<String>();
         Client {
             key: ClientKey::from_cert(KeyProof::HttpSig, cert),
-            class_id: Some(CLASS_ID.to_string()),
+            class_id: Some(class_id.to_string()),
             display: Some(ClientDisplay {
                 name: self.name.clone(),
                 uri: self.uri.clone(),

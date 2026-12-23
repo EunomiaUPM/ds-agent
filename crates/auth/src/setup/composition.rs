@@ -62,10 +62,12 @@ pub struct AuthModule {
 
 impl AuthModule {
     /// Builds the auth core on the shared root context: connects to the wallet, wires every
-    /// service and takes the token validator from the root. Fails if the config is not valid or
+    /// service and takes the token validator from the root. `class_id` is the software it presents
+    /// itself as. Fails if the config is not valid or
     /// the wallet cannot be reached.
     pub async fn compose(
         address: &ApiAddress,
+        class_id: &str,
         config: &AuthConfig,
         openapi: String,
         root: &RootContext,
@@ -88,11 +90,13 @@ impl AuthModule {
         let vc_requester = Arc::new(VcRequesterService::new(
             vault.clone(),
             address.clone(),
+            class_id,
             display.clone(),
         ));
         let peer_connector = Arc::new(GnapPeerConnectorService::new(
             vault.clone(),
             address.clone(),
+            class_id,
             display,
         ));
         let callback = Arc::new(BasicCallbackService::new(vault.clone()));

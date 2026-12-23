@@ -28,6 +28,9 @@ use ymir_module_loader::{AgentComposer, RootContext};
 use super::AuthModule;
 use crate::config::AuthAgentConfig;
 
+/// The GNAP client class it presents itself with (RFC 9635 §2.3): this software, whoever it works for.
+const CLASS_ID: &str = "eunomia-auth";
+
 /// Standalone auth agent: wallet, GNAP gatekeeper, verifier and issuer.
 pub struct AuthBoot;
 
@@ -49,6 +52,7 @@ impl BootstrapServiceTrait for AuthBoot {
         let openapi = read(config.openapi_path())?;
         let auth = AuthModule::compose(
             config.address(),
+            CLASS_ID,
             config.auth(),
             openapi,
             root,

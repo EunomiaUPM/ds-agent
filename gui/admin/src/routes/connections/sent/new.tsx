@@ -20,7 +20,7 @@ import { Checkbox } from "@eunomia/ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@eunomia/ui";
 import { customInstance } from "shared/src/data/orval-mutator";
 import { toast } from "sonner";
-import { useFederatedCatalog } from "shared/src/data/useFederatedCatalog";
+import { useParticipantList } from "shared/src/data/useParticipantList";
 import { DiscoveredPeer, discoverPeer } from "shared/src/data/peerConnection";
 import * as z from "zod";
 
@@ -62,8 +62,8 @@ function NewSentConnection() {
   const localParticipants =
     participantsResponse?.status === 200 ? participantsResponse.data.items : [];
 
-  const federated = useFederatedCatalog();
-  const knownProviders = federated.state === "ok" ? federated.agents : [];
+  const listed = useParticipantList();
+  const knownProviders = listed.state === "ok" ? listed.agents : [];
 
   const labelURLRef = useRef<HTMLElement | null>(null);
   const [wizardURLOpen, setWizardURLOpen] = useState(true);

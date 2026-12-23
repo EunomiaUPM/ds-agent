@@ -26,7 +26,7 @@ use ymir_client::ClientExt;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;
 use ymir_dataspace::entities::participant;
-use ymir_dataspace::ParticipantType;
+use ymir_dataspace::{ListedParticipant, ParticipantType, PARTICIPANT_LIST_PATH};
 
 use crate::well_known::rpc::{WellKnownRPCRequest, WellKnownRPCTrait, DSP_CURRENT_VERSION};
 
@@ -77,7 +77,7 @@ impl WellKnownRPCTrait for WellKnownRPCService {
         input: &WellKnownRPCRequest,
     ) -> Outcome<VersionPath> {
         let known = self.participants.get_all(user).await.unwrap_or_default();
-        if let Some(path) = federated_dsp_base(&known, &input.participant_id).await {
+        if let Some(path) = listed_dsp_base(&known, &input.participant_id).await {
             return Ok(VersionPath { path });
         }
         let (wk, base_url) = self.fetch_dataspace_well_known_as(user, input).await?;
@@ -92,35 +92,28 @@ impl WellKnownRPCTrait for WellKnownRPCService {
     }
 }
 
-/// DSP base of `participant_id` as the authorities among `known` publish it in their federated catalog.
-pub async fn federated_dsp_base(
-    known: &[participant::Model],
-    participant_id: &str,
-) -> Option<String> {
+/// DSP base of `participant_id` as the authorities among `known` list it.
+pub async fn listed_dsp_base(known: &[participant::Model], participant_id: &str) -> Option<String> {
     for authority in known
         .iter()
         .filter(|m| m.participant_type == ParticipantType::Authority)
     {
         let url = format!(
-            "{}/.well-known/federated-catalog",
+            "{}{PARTICIPANT_LIST_PATH}",
             authority.base_url.trim_end_matches('/')
         );
-        let Ok(catalog) = http_client()
-            .get_json::<Vec<participant::Model>>(&url, None)
+        let Ok(listed) = http_client()
+            .get_json::<Vec<ListedParticipant>>(&url, None)
             .await
         else {
             continue;
         };
-        let base = catalog
+        let dsp = listed
             .into_iter()
             .find(|participant| participant.participant_id == participant_id)
-            .and_then(|participant| {
-                participant.extra_fields["dsp"]["base"]
-                    .as_str()
-                    .map(str::to_string)
-            });
-        if base.is_some() {
-            return base;
+            .and_then(|participant| participant.dsp);
+        if let Some(dsp) = dsp {
+            return Some(dsp.base);
         }
     }
     None

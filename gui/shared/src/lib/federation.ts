@@ -5,7 +5,7 @@ import type { AccessItem } from "shared/src/data/orval/model/accessItem";
 import type { FederatedCatalog } from "shared/src/data/orval/model/federatedCatalog";
 import type { Federation } from "shared/src/data/orval/model/federation";
 import type { SentGrant } from "shared/src/data/orval/model/sentGrant";
-import type { FederatedParticipant } from "shared/src/data/useFederatedCatalog";
+import type { ListedParticipant } from "shared/src/data/useParticipantList";
 
 export const ENROLLMENT_TYPE = "https://w3id.org/gnap4ds/enrollment";
 
@@ -73,13 +73,13 @@ const originOf = (url: string | null | undefined) => {
 };
 
 /** The participants of the listing, as the catalog browser shows them. */
-export const listedParticipants = (listing: FederatedCatalog): FederatedParticipant[] =>
+export const listedParticipants = (listing: FederatedCatalog): ListedParticipant[] =>
   listing.participants.map((p) => ({
     participant_id: p.participant_id,
     participant_nick: p.name || p.participant_id,
     participant_type: "Agent",
     base_url: originOf(p.dsp_url),
-    saved_at: p.enrolled_at ?? undefined,
+    enrolled_at: p.enrolled_at ?? undefined,
     crawl: p.crawl,
     federated_catalog: (p.catalog as Record<string, unknown> | undefined) ?? undefined,
   }));

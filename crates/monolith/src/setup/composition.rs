@@ -22,33 +22,30 @@ use std::sync::Arc;
 use auth::setup::{AuthModule, AuthSeeder};
 use axum::Router;
 use bff::BffModule;
-use catalog_agent::setup::{CatalogAgentModule, CatalogPorts};
+use catalog_agent::setup::CatalogAgentModule;
 use common_access::facades::auth::AuthPorts;
-use common_dsp::routes::keystore::config;
-use common_extensions::{ExtensionContext, ExtensionsModule};
+use common_extensions::ExtensionsModule;
 use common_web::public_refs::PublicResolverTrait;
-use dataplane_remote::configured::ConfiguredDataPlanes;
+use connector::LateBoundTransferGuard;
 use events::config::EventNodeIdentity;
 use events::EventsModule;
-use negotiation_agent::setup::{NegotiationAgentModule, NegotiationPorts};
-use policy_api::setup::FrozenExtensions;
-use policy_engine::remote::grpc::GrpcExtensions;
-use policy_engine::PolicyEngine;
+use negotiation_agent::setup::NegotiationAgentModule;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
-use transfer_agent::setup::{TransferAgentModule, TransferPoints, TransferPorts};
+use transfer_agent::setup::TransferAgentModule;
 use ymir_core::config::address::AddressConfigTrait;
-use ymir_core::errors::{Errors, Outcome};
-use ymir_core::utils::read;
-use ymir_keystore::{
-    ConfigSections, KeystoreListener, KeystoreModule, KeystoreStores, IDENTITY_KEY,
-};
+use ymir_core::errors::Outcome;
+use ymir_keystore::KeystoreModule;
 use ymir_module_loader::config::ConnectionConfigTrait;
 use ymir_module_loader::{
     AgentModuleTrait, BackgroundWorker, BootSeeder, ModuleGroup, RootContext,
 };
 
-use crate::{ConfigRouter, DsAgentConfig, LandingRouter};
+use super::agents::Agents;
+use super::extensions::Extensions;
+use super::own_auth::OwnAuth;
+use super::shared::Shared;
+use crate::{DsAgentConfig, LandingRouter};
 
 /// Every agent module of the process, plus the auth ports and the own-wallet onboarding.
 pub struct MonolithModule {
@@ -56,244 +53,97 @@ pub struct MonolithModule {
     api_base: String,
     auth_ports: AuthPorts,
     public_resolvers: Vec<Arc<dyn PublicResolverTrait>>,
-    self_participant: Option<AuthSeeder>,
+    onboarder: Option<AuthSeeder>,
     node_identity: Arc<EventNodeIdentity>,
 }
 
-/// What the composition of the agents shares, beyond the config and the root context.
-struct Shared {
-    events: EventsModule,
-    stores: KeystoreStores,
-    sections: ConfigSections,
-}
-
 impl MonolithModule {
-    /// Providers are built before their consumers so every facade resolves in-process;
-    /// registration order is kept as before.
     pub async fn compose(config: &DsAgentConfig, root: &RootContext) -> Outcome<Self> {
-        let shared = Self::shared(config, root).await?;
-        let sink = shared.events.event_sink();
-        let openapi = read(config.openapi_path())?;
-        let auth =
-            AuthModule::compose(config.address(), config.auth(), openapi, root, sink).await?;
-        let auth_ports = auth.local_ports().with_tck(config.connection().is_prod);
-        // When the certificate changes (`{api}/keystore/identity`), the wallet takes the new key.
-        let wallet = auth.wallet_handle();
-        let rebind = KeystoreListener::new(
-            "identity-rebind",
-            shared.events.event_bus(),
-            IDENTITY_KEY,
-            move || {
-                let wallet = wallet.clone();
-                async move { wallet.rebind_identity().await }
-            },
-        );
-        let self_participant = Some(auth.seeder(shared.events.node_identity()));
-        Self::compose_inner(
-            config,
-            root,
-            shared,
-            Some(auth),
-            auth_ports,
-            Some(rebind),
-            self_participant,
-            true,
-        )
-        .await
+        let shared = Shared::compose(config, root).await?;
+        let auth = OwnAuth::compose(config, root, &shared.events).await?;
+        let ports = auth
+            .module
+            .local_ports()
+            .with_tck(config.connection().is_prod);
+        Self::compose_over(config, root, shared, ports, Some(auth), true).await
     }
 
-    /// Composes the full monolith graph with pre-built `AuthPorts` (for in-process integration tests).
+    /// The same over pre-built `auth_ports`, without the auth agent (for in-process integration
+    /// tests).
     pub async fn compose_with_auth_ports(
         config: &DsAgentConfig,
         root: &RootContext,
         auth_ports: AuthPorts,
         include_transfer: bool,
     ) -> Outcome<Self> {
-        let shared = Self::shared(config, root).await?;
-        Self::compose_inner(
-            config,
-            root,
-            shared,
-            None,
-            auth_ports,
-            None,
-            None,
-            include_transfer,
-        )
-        .await
+        let shared = Shared::compose(config, root).await?;
+        Self::compose_over(config, root, shared, auth_ports, None, include_transfer).await
     }
 
-    /// The event bus, the keystore stores and the editable sections, with what was saved loaded.
-    async fn shared(config: &DsAgentConfig, root: &RootContext) -> Outcome<Shared> {
-        let events = EventsModule::compose(root, config)?;
-        let stores = KeystoreStores::build(root, events.event_sink());
-        let sections = Self::sections(config, &stores);
-        sections.load_saved(root.overwrite_config).await?;
-        Ok(Shared {
-            events,
-            stores,
-            sections,
-        })
-    }
-
-    /// What can change at runtime, under `{api}/keystore/live`; the legal person only with Gaia-X.
-    fn sections(config: &DsAgentConfig, stores: &KeystoreStores) -> ConfigSections {
-        let auth = config.auth();
-        let sections = ConfigSections::new(stores.parameters.clone())
-            .with("display", auth.display().clone())
-            .with("requested_vcs", auth.requested_vcs().clone())
-            .with("proxy", config.proxy().clone());
-        match auth.legal_person() {
-            Some(legal_person) => sections.with("legal_person", legal_person.clone()),
-            None => sections,
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn compose_inner(
+    /// Every other agent, each after the ones whose facades it uses, and the modules of the process.
+    async fn compose_over(
         config: &DsAgentConfig,
         root: &RootContext,
         shared: Shared,
-        auth_module: Option<AuthModule>,
         auth_ports: AuthPorts,
-        rebind: Option<KeystoreListener>,
-        self_participant: Option<AuthSeeder>,
+        own_auth: Option<OwnAuth>,
         include_transfer: bool,
     ) -> Outcome<Self> {
-        let Shared {
-            events,
-            stores,
-            sections,
-        } = shared;
-        let sink = events.event_sink();
-        let node_identity = events.node_identity();
-        let (extensions, points) = Self::extensions(config, root).await?;
-        let transfer_guard = Arc::new(connector::LateBoundTransferGuard::new());
-        let catalog_ports =
-            CatalogPorts::local(auth_ports.clone()).with_transfer_guard(transfer_guard.clone());
-        let catalog = CatalogAgentModule::compose(
-            &config.catalog(),
-            config.cache(),
+        // ===== AGENTS ============================================================================
+        let extensions = Extensions::freeze(config, root).await?;
+        let agents = Agents {
+            config,
             root,
-            sink.clone(),
-            &catalog_ports,
-            &extensions,
-        )
-        .await?;
-        let negotiation_ports =
-            NegotiationPorts::local(auth_ports.clone(), catalog.catalog_facade());
-        let negotiation = NegotiationAgentModule::compose(
-            &config.negotiation(),
-            config.cache(),
-            root,
-            sink.clone(),
-            &negotiation_ports,
-            &extensions,
-        )
-        .await?;
+            shared: &shared,
+            auth: &auth_ports,
+            extensions: &extensions,
+        };
+        let guard = Arc::new(LateBoundTransferGuard::new());
+        let catalog = agents.catalog(&guard).await?;
+        let negotiation = agents.negotiation(&catalog).await?;
+        let transfer = match include_transfer {
+            true => Some(agents.transfer(&catalog, &negotiation, &guard).await?),
+            false => None,
+        };
         // Agreements first: their URNs are typed, the catalog's may be any.
         let public_resolvers = vec![negotiation.public_resolver(), catalog.public_resolver()];
 
-        let catalog_facade = catalog.catalog_facade();
-        let connector_facade = catalog.local_connector_instances();
-        let agreement_facade = negotiation.agreement_facade();
-        let policy_groups = negotiation.policy_groups();
+        // ===== MODULES OF THE PROCESS ============================================================
+        let api_base = config.api_path();
+        let node_identity = shared.events.node_identity();
+        let (events, mut keystore) = shared.into_modules(config, root)?;
+        let catalogue = ExtensionsModule::new(
+            extensions.frozen.catalogue.clone(),
+            &api_base,
+            root.validator.clone(),
+        );
+        let gateway = BffModule::compose(config.gateway(), root).without_root();
 
+        // ===== ALL TOGETHER ======================================================================
+        let mut onboarder = None;
         let mut modules = ModuleGroup::new("monolith").register(catalog);
-        if let Some(auth) = auth_module {
-            modules = modules.register(auth);
+        if let Some(auth) = own_auth {
+            modules = modules.register(auth.module);
+            keystore = keystore.with_listener(auth.rebind);
+            onboarder = Some(auth.onboarder);
         }
         modules = modules.register(negotiation);
-
-        if include_transfer {
-            let transfer = config.transfer();
-            let transfer_ports = TransferPorts::local(
-                &transfer,
-                root,
-                sink.clone(),
-                &extensions,
-                &points,
-                auth_ports.clone(),
-                agreement_facade,
-                policy_groups,
-                catalog_facade,
-                connector_facade,
-                Some(stores.clone()),
-            )
-            .await?;
-            if let Some(dp) = transfer_ports.dataplane_module() {
-                transfer_guard.bind(dp.active_transfer_guard());
-            }
-            modules = modules.register(TransferAgentModule::compose(
-                &transfer,
-                root,
-                sink,
-                &transfer_ports,
-                &extensions,
-            )?);
+        if let Some(transfer) = transfer {
+            modules = modules.register(transfer);
         }
-
-        let keystore = Self::keystore(config, root, stores, sections)?;
-        let keystore = match rebind {
-            Some(listener) => keystore.with_listener(listener),
-            None => keystore,
-        };
-
-        let api_base = config.api_path();
         let modules = modules
-            .register(ExtensionsModule::new(
-                extensions.catalogue.clone(),
-                &api_base,
-                root.validator.clone(),
-            ))
+            .register(catalogue)
             .register(events)
-            .register(BffModule::compose(config.gateway(), root).without_root())
+            .register(gateway)
             .register(keystore);
         Ok(Self {
             modules,
             api_base,
             auth_ports,
             public_resolvers,
-            self_participant,
+            onboarder,
             node_identity,
         })
-    }
-
-    /// Parameters and secrets, the agent's certificate, the editable sections and the config it
-    /// booted with (`/config`).
-    fn keystore(
-        config: &DsAgentConfig,
-        root: &RootContext,
-        stores: KeystoreStores,
-        sections: ConfigSections,
-    ) -> Outcome<KeystoreModule> {
-        let booted = serde_json::to_value(config)
-            .map_err(|e| Errors::crazy("config does not serialize").with_source(e))?;
-        Ok(KeystoreModule::compose_with_stores(config, root, stores)
-            .with_identity()
-            .with_sections(sections)
-            .with_routes(config::PREFIX, ConfigRouter::new(booted).router()))
-    }
-
-    /// Freezes the extension points once for every agent of the process, with our engine.
-    async fn extensions(
-        config: &DsAgentConfig,
-        root: &RootContext,
-    ) -> Outcome<(FrozenExtensions, TransferPoints)> {
-        let sections = serde_json::to_value(config)
-            .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
-        let extensions = config.extensions();
-        let remote = GrpcExtensions::describe(&extensions.grpc).await?;
-        let configured = ConfiguredDataPlanes::declare(&extensions.dataplanes).await?;
-        let (frozen, points) = FrozenExtensions::freeze_remote(
-            ExtensionContext::new(Arc::new(root.clone()), sections),
-            extensions.clone(),
-            remote,
-            |tables| Arc::new(PolicyEngine::new(tables)),
-            |freezer| TransferPoints::freeze(freezer, configured),
-        )?;
-        let max = &config.agreements().max_duration;
-        Ok((frozen.with_max_duration(max)?, points))
     }
 
     /// Auth ports resolved in-process, reused by the process-wide surfaces.
@@ -361,7 +211,7 @@ impl AgentModuleTrait for MonolithModule {
     /// The own-wallet onboarding (monolith only) first, then every module's seeders.
     fn seeders(&self) -> Vec<Box<dyn BootSeeder>> {
         let mut seeders: Vec<Box<dyn BootSeeder>> = Vec::new();
-        if let Some(onboarder) = &self.self_participant {
+        if let Some(onboarder) = &self.onboarder {
             seeders.push(Box::new(onboarder.clone()));
         }
         seeders.extend(self.modules.seeders());

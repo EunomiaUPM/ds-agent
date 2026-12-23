@@ -22,6 +22,10 @@ src/
 ├── landing.rs       LandingRouter: `GET /` (the HTML is `assets/landing.html`)
 └── setup/
     ├── composition.rs   MonolithModule: builds and groups every module in-process
+    ├── shared.rs        The event bus, the keystore and the editable sections, for every agent
+    ├── own_auth.rs      The auth agent, with its key rebinding and its onboarding
+    ├── extensions.rs    The extension points, frozen once
+    ├── agents.rs        Catalog, negotiation and transfer, each over the ones before
     └── boot.rs          CoreBoot: config, migrations, PublicRefsModule, WellKnownModule, seeders
 tests/
 ├── dsp/             End-to-end DSP catalog, negotiation, HTTP pull/push, Kafka, dataplane auth, events/keystore and BFF gateway flows

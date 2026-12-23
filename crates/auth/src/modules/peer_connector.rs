@@ -17,7 +17,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
-use common_web::well_known::rpc::rpc::federated_dsp_base;
+use common_web::well_known::rpc::rpc::listed_dsp_base;
 use serde_json::{json, Value};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::{UserInfo, UserTrait};
@@ -165,7 +165,7 @@ pub trait PeerConnectorModule:
         let access = match payload.access.is_empty() {
             true => {
                 let known = self.repo().participant().get_all(None, None).await?;
-                let base = match federated_dsp_base(&known, &payload.id).await {
+                let base = match listed_dsp_base(&known, &payload.id).await {
                     Some(base) => base,
                     None => self.peer_connector().discover_dsp_base(&payload.url).await,
                 };

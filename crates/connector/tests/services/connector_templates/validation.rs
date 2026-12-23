@@ -139,7 +139,7 @@ async fn declared_but_unused_parameter_is_rejected() {
         .await
         .unwrap_err();
 
-    assert_eq!(err.to_string(), "Error validating connector template");
+    assert_eq!(err.to_string(), "Validation failed");
     let full = format!("{err:#}");
     assert!(
         full.contains("Declared parameters not found in template"),
@@ -194,7 +194,7 @@ async fn used_but_undeclared_parameter_is_rejected() {
         .await
         .unwrap_err();
 
-    assert_eq!(err.to_string(), "Error validating connector template");
+    assert_eq!(err.to_string(), "Validation failed");
     let full = format!("{err:#}");
     assert!(
         full.contains("Undeclared parameters found in template"),
@@ -251,7 +251,7 @@ async fn declaring_sys_or_runtime_parameters_is_rejected() {
         .await
         .unwrap_err();
 
-    assert_eq!(err.to_string(), "Error validating connector template");
+    assert_eq!(err.to_string(), "Validation failed");
     let full = format!("{err:#}");
     assert!(
         full.contains("Undeclared parameters found in template"),
@@ -306,7 +306,7 @@ async fn undeclared_unused_and_mistyped_parameters_are_reported_together() {
         .await
         .unwrap_err();
 
-    assert_eq!(err.to_string(), "Error validating connector template");
+    assert_eq!(err.to_string(), "Validation failed");
     let full = format!("{err:#}");
     assert!(
         full.contains("Undeclared parameters found in template"),

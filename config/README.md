@@ -4,8 +4,9 @@
 |---|---|---|
 | [ds-agent.yaml](ds-agent.yaml) | The image, and [docker-compose.consumer.yaml](../deployment/docker-compose.consumer.yaml) / [docker-compose.provider.yaml](../deployment/docker-compose.provider.yaml) | `host.docker.internal` |
 | [ds-agent.dev.yaml](ds-agent.dev.yaml) | Running it from its code, with [deployment/dev](../deployment/dev) and [scripts/run](../scripts/run) | `127.0.0.1` |
+| [auth.yaml](auth.yaml) | The image of the [auth agent on its own](#the-auth-agent-on-its-own) | `host.docker.internal` |
 
-Both files hold the consumer; the provider is the same file with a few variables (see [Roles](#roles)). The demo of
+The first two hold the consumer; the provider is the same file with a few variables (see [Roles](#roles)). The demo of
 [examples/](../examples) has its own two, in [examples/config](../examples/config).
 
 ## Where each value comes from
@@ -55,7 +56,7 @@ From its code it also needs its own ports and vault: `ADDRESS__GRPC__PORT` (`110
 | Database | Postgres (the only one the agents are tested with) | `db` |
 | Vault | Files in clear in a folder, or HashiCorp Vault (KV v2) | `vault` |
 | Cache | None, in memory, or Redis with its JSON module (Redis 8, or Redis Stack) | `cache` |
-| Users of the console | All of them root (`static`), or Keycloak behind an authenticating proxy | `oauth` |
+| Users of the console | All of them root (`static`), Keycloak behind an authenticating proxy, or none: only the service token (`service`) | `oauth` |
 | Wallet | [Fafnir](https://github.com/EunomiaUPM/fafnir-wallet) v0.6, only for this agent | `auth.wallet` |
 | Events | Stored in its database; also OpenTelemetry, the log, Kafka or another node's bus | `events` |
 | Policy operands, data planes | gRPC services and remote data planes | `extensions` |
@@ -138,6 +139,24 @@ peers that run from their code. They only change where it connects: what it sign
 environment:
   EUNOMIA_DS_AGENT__HOST_ALIASES: '{"agent.test": "agent"}'
 ```
+
+## The auth agent on its own
+
+The `auth` crate also runs without the rest of the agent, so another service (a federated catalog, for example) gets its
+credentials, its tokens and the checks on whoever calls it over HTTP, instead of speaking GNAP and OpenID4VP itself:
+
+```bash
+docker build -f deployment/Dockerfile --target auth -t ds-agent-auth .
+```
+
+It needs its own Postgres, its own wallet and the `secrets/` of its identity. Its config is [auth.yaml](auth.yaml), with
+the sections of these tables. It sets `oauth: { provider: service }`: there are no users, and its API only takes the
+service token (`secrets/service_token.txt`, 32 characters or more) as `Authorization: Bearer`. Without the token it does
+not start. A config of your own needs that section too: without it, `oauth` is `static` and every request acts as root.
+Its `class_id` is always `eunomia-auth`.
+
+What peers, authorities and wallets call (`/.well-known`, `gate/access`, the callbacks…) does not take that token: the
+protocols authenticate it.
 
 ## Production
 

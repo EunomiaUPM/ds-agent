@@ -21,5 +21,5 @@ use ymir_core::errors::Outcome;
 
 #[tokio::main]
 async fn main() -> Outcome<()> {
-    AgentCli::<GatewayBoot>::run(SERVICE_NAME, SERVICE_BIG_NAME).await
+    AgentCli::<GatewayBoot>::run(SERVICE_NAME, SERVICE_BIG_NAME, env!("CARGO_PKG_VERSION")).await
 }

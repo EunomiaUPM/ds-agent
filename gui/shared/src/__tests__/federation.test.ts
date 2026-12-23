@@ -74,7 +74,7 @@ describe("federated listing (federation.ts)", () => {
     });
     assert.equal(provider.participant_nick, "Provider");
     assert.equal(provider.base_url, "https://provider.example:8443");
-    assert.equal(provider.saved_at, "2026-12-22T10:00:00Z");
+    assert.equal(provider.enrolled_at, "2026-12-22T10:00:00Z");
     assert.deepEqual(provider.federated_catalog, { "@type": "Catalog" });
     assert.equal(refused.participant_nick, "did:jwk:x");
     assert.equal(refused.base_url, "");

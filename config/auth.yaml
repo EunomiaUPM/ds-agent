@@ -1,0 +1,41 @@
+# The auth agent on its own, in its container: GNAP, the credentials and the wallet, for a service that
+# is not a ds-agent. What is not here keeps its default, and a variable EUNOMIA_DS_AGENT__… goes over it.
+# See "The auth agent on its own" in config/README.md.
+
+# Where peers and the authority reach it.
+address:
+  http:
+    host: 'host.docker.internal'
+    port: 1100
+    internal_port: 1100
+  version: 'v1'
+
+host_aliases:
+  '127.0.0.1': 'host.docker.internal'
+  'localhost': 'host.docker.internal'
+
+db:
+  engine: postgres
+  host: 'db'
+  port: 5432
+  name: 'auth'
+
+# No users: its API only takes the service token, secrets/service_token.txt.
+oauth:
+  provider: service
+
+openapi_path: '/app/static/specs/openapi/merged_openapi.json'
+
+auth:
+  wallet:
+    api:
+      http:
+        host: 'wallet'
+        port: 7001
+  did:
+    type: Jwk
+  # The company, kept by its peers as its nick.
+  display:
+    name: 'EunomiaAuth'
+  requested_vcs:
+    vcs_requested: [DataSpaceParticipant]

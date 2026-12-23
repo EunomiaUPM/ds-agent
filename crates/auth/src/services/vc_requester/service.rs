@@ -47,6 +47,7 @@ use crate::types::ReachAuthority;
 pub struct VcRequesterService {
     signer: GnapSigner,
     address: ApiAddress,
+    class_id: String,
     display: Live<DisplayConfig>,
 }
 
@@ -54,11 +55,13 @@ impl VcRequesterService {
     pub fn new(
         vault: Arc<dyn VaultTrait>,
         address: ApiAddress,
+        class_id: &str,
         display: Live<DisplayConfig>,
     ) -> Self {
         VcRequesterService {
             signer: GnapSigner::new(vault),
             address,
+            class_id: class_id.to_string(),
             display,
         }
     }
@@ -120,7 +123,7 @@ impl VcRequesterTrait for VcRequesterService {
 
         let vc_type_config = require_field(grant.vc_type_config.as_ref(), "vc_type_config")?;
         let cert = self.signer.cert().await?;
-        let client = self.display.get().gnap_client(&cert);
+        let client = self.display.get().gnap_client(&self.class_id, &cert);
 
         let grant_request = GrantRequest::new_vc(
             client,

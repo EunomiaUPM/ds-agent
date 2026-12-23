@@ -13066,7 +13066,7 @@ components:
           examples:
           - AuthorizationServer
           - CredentialIssuer
-          - FederatedCatalog
+          - ParticipantList
         type:
           type: string
         serviceEndpoint:

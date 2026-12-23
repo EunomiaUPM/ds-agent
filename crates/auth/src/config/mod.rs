@@ -23,6 +23,6 @@ mod legal_person;
 mod section;
 
 pub use agent::AuthAgentConfig;
-pub use display::{DisplayConfig, CLASS_ID};
+pub use display::DisplayConfig;
 pub use legal_person::{AddressInfo, LegalPersonInfo};
 pub use section::AuthConfig;

@@ -26,6 +26,7 @@ use axum::Json;
 use serde_json::Value;
 use ymir_client::SsrfSafeClient;
 use ymir_core::errors::Errors;
+use ymir_dataspace::PARTICIPANT_LIST_PATH;
 use ymir_wallet_client::http::WalletRoutes;
 
 use crate::setup::AppContext;
@@ -42,16 +43,13 @@ impl DiscoveryHandlers {
         Self::fetch_json(&ctx.discovery_client, &target, "DID document").await
     }
 
-    /// The federated catalog a peer publishes under its well-known path.
-    pub async fn federated_catalog(
+    /// The participants of its data space that an authority publishes.
+    pub async fn participant_list(
         State(ctx): State<Arc<AppContext>>,
         Path(url): Path<String>,
     ) -> Response {
-        let target = format!(
-            "{}/.well-known/federated-catalog",
-            url.trim_end_matches('/')
-        );
-        Self::fetch_json(&ctx.discovery_client, &target, "federated catalog").await
+        let target = format!("{}{PARTICIPANT_LIST_PATH}", url.trim_end_matches('/'));
+        Self::fetch_json(&ctx.discovery_client, &target, "list of participants").await
     }
 
     async fn fetch_json(client: &SsrfSafeClient, target: &str, what: &str) -> Response {

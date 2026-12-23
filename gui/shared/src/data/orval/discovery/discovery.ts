@@ -33,7 +33,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  GetFederatedCatalogFromUrl200,
+  GetParticipantListFromUrl200,
   UnauthorizedResponse
 } from '../model';
 
@@ -59,45 +59,45 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export type getFederatedCatalogFromUrlResponse200 = {
-  data: GetFederatedCatalogFromUrl200
+export type getParticipantListFromUrlResponse200 = {
+  data: GetParticipantListFromUrl200
   status: 200
 }
 
-export type getFederatedCatalogFromUrlResponse401 = {
+export type getParticipantListFromUrlResponse401 = {
   data: UnauthorizedResponse
   status: 401
 }
 
-export type getFederatedCatalogFromUrlResponse502 = {
+export type getParticipantListFromUrlResponse502 = {
   data: string
   status: 502
 }
 
-export type getFederatedCatalogFromUrlResponseSuccess = (getFederatedCatalogFromUrlResponse200) & {
+export type getParticipantListFromUrlResponseSuccess = (getParticipantListFromUrlResponse200) & {
   headers: Headers;
 };
-export type getFederatedCatalogFromUrlResponseError = (getFederatedCatalogFromUrlResponse401 | getFederatedCatalogFromUrlResponse502) & {
+export type getParticipantListFromUrlResponseError = (getParticipantListFromUrlResponse401 | getParticipantListFromUrlResponse502) & {
   headers: Headers;
 };
 
-export type getFederatedCatalogFromUrlResponse = (getFederatedCatalogFromUrlResponseSuccess | getFederatedCatalogFromUrlResponseError)
+export type getParticipantListFromUrlResponse = (getParticipantListFromUrlResponseSuccess | getParticipantListFromUrlResponseError)
 
-export const getGetFederatedCatalogFromUrlUrl = (url: string,) => {
-
-
+export const getGetParticipantListFromUrlUrl = (url: string,) => {
 
 
-  return `/federated-catalog/${url}`
+
+
+  return `/participant-list/${url}`
 }
 
 /**
- * Fetches `<url>/.well-known/federated-catalog` server side.
- * @summary Fetch a remote agent's federated catalog
+ * Fetches `<url>/.well-known/participants` server side.
+ * @summary Fetch the participants that an authority lists
  */
-export const getFederatedCatalogFromUrl = async (url: string, options?: Parameters<typeof customInstance>[1]): Promise<getFederatedCatalogFromUrlResponse> => {
+export const getParticipantListFromUrl = async (url: string, options?: Parameters<typeof customInstance>[1]): Promise<getParticipantListFromUrlResponse> => {
 
-  return customInstance<getFederatedCatalogFromUrlResponse>(getGetFederatedCatalogFromUrlUrl(url),
+  return customInstance<getParticipantListFromUrlResponse>(getGetParticipantListFromUrlUrl(url),
   {
     ...options,
     method: 'GET'
@@ -110,87 +110,87 @@ export const getFederatedCatalogFromUrl = async (url: string, options?: Paramete
 
 
 
-export const getGetFederatedCatalogFromUrlInfiniteQueryKey = (url: string,) => {
+export const getGetParticipantListFromUrlInfiniteQueryKey = (url: string,) => {
     return [
-    'infinite', `/federated-catalog/${url}`
+    'infinite', `/participant-list/${url}`
     ] as const;
     }
 
-export const getGetFederatedCatalogFromUrlQueryKey = (url: string,) => {
+export const getGetParticipantListFromUrlQueryKey = (url: string,) => {
     return [
-    `/federated-catalog/${url}`
+    `/participant-list/${url}`
     ] as const;
     }
 
 
-export const getGetFederatedCatalogFromUrlInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>>, TError = UnauthorizedResponse | string>(url: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetParticipantListFromUrlInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof getParticipantListFromUrl>>>, TError = UnauthorizedResponse | string>(url: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetFederatedCatalogFromUrlInfiniteQueryKey(url);
+  const queryKey =  queryOptions?.queryKey ?? getGetParticipantListFromUrlInfiniteQueryKey(url);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>> = ({ signal }) => getFederatedCatalogFromUrl(url, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getParticipantListFromUrl>>> = ({ signal }) => getParticipantListFromUrl(url, { signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, enabled: url !== null && url !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: url !== null && url !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type GetFederatedCatalogFromUrlInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>>
-export type GetFederatedCatalogFromUrlInfiniteQueryError = UnauthorizedResponse | string
+export type GetParticipantListFromUrlInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getParticipantListFromUrl>>>
+export type GetParticipantListFromUrlInfiniteQueryError = UnauthorizedResponse | string
 
 
 /**
- * Fetches `<url>/.well-known/federated-catalog` server side.
- * @summary Fetch a remote agent's federated catalog
+ * Fetches `<url>/.well-known/participants` server side.
+ * @summary Fetch the participants that an authority lists
  */
-export function useGetFederatedCatalogFromUrlInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>>, TError = UnauthorizedResponse | string>(
- url: string, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData>> & Pick<
+export function useGetParticipantListFromUrlInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getParticipantListFromUrl>>>, TError = UnauthorizedResponse | string>(
+ url: string, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>,
+          Awaited<ReturnType<typeof getParticipantListFromUrl>>,
           TError,
-          Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>
+          Awaited<ReturnType<typeof getParticipantListFromUrl>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Fetches `<url>/.well-known/federated-catalog` server side.
- * @summary Fetch a remote agent's federated catalog
+ * Fetches `<url>/.well-known/participants` server side.
+ * @summary Fetch the participants that an authority lists
  */
-export function useGetFederatedCatalogFromUrlInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>>, TError = UnauthorizedResponse | string>(
- url: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData>> & Pick<
+export function useGetParticipantListFromUrlInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getParticipantListFromUrl>>>, TError = UnauthorizedResponse | string>(
+ url: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>,
+          Awaited<ReturnType<typeof getParticipantListFromUrl>>,
           TError,
-          Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>
+          Awaited<ReturnType<typeof getParticipantListFromUrl>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Fetches `<url>/.well-known/federated-catalog` server side.
- * @summary Fetch a remote agent's federated catalog
+ * Fetches `<url>/.well-known/participants` server side.
+ * @summary Fetch the participants that an authority lists
  */
-export function useGetFederatedCatalogFromUrlInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>>, TError = UnauthorizedResponse | string>(
- url: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetParticipantListFromUrlInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getParticipantListFromUrl>>>, TError = UnauthorizedResponse | string>(
+ url: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Fetches `<url>/.well-known/federated-catalog` server side.
- * @summary Fetch a remote agent's federated catalog
+ * Fetches `<url>/.well-known/participants` server side.
+ * @summary Fetch the participants that an authority lists
  */
-export function useGetFederatedCatalogFromUrlInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>>, TError = UnauthorizedResponse | string>(
- url: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetParticipantListFromUrlInfinite<TData = InfiniteData<Awaited<ReturnType<typeof getParticipantListFromUrl>>>, TError = UnauthorizedResponse | string>(
+ url: string, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetFederatedCatalogFromUrlInfiniteQueryOptions(url,options)
+  const queryOptions = getGetParticipantListFromUrlInfiniteQueryOptions(url,options)
 
   const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -202,74 +202,74 @@ export function useGetFederatedCatalogFromUrlInfinite<TData = InfiniteData<Await
 
 
 
-export const getGetFederatedCatalogFromUrlQueryOptions = <TData = Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError = UnauthorizedResponse | string>(url: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetParticipantListFromUrlQueryOptions = <TData = Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError = UnauthorizedResponse | string>(url: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetFederatedCatalogFromUrlQueryKey(url);
+  const queryKey =  queryOptions?.queryKey ?? getGetParticipantListFromUrlQueryKey(url);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>> = ({ signal }) => getFederatedCatalogFromUrl(url, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getParticipantListFromUrl>>> = ({ signal }) => getParticipantListFromUrl(url, { signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, enabled: url !== null && url !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: url !== null && url !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type GetFederatedCatalogFromUrlQueryResult = NonNullable<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>>
-export type GetFederatedCatalogFromUrlQueryError = UnauthorizedResponse | string
+export type GetParticipantListFromUrlQueryResult = NonNullable<Awaited<ReturnType<typeof getParticipantListFromUrl>>>
+export type GetParticipantListFromUrlQueryError = UnauthorizedResponse | string
 
 
 /**
- * Fetches `<url>/.well-known/federated-catalog` server side.
- * @summary Fetch a remote agent's federated catalog
+ * Fetches `<url>/.well-known/participants` server side.
+ * @summary Fetch the participants that an authority lists
  */
-export function useGetFederatedCatalogFromUrl<TData = Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError = UnauthorizedResponse | string>(
- url: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData>> & Pick<
+export function useGetParticipantListFromUrl<TData = Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError = UnauthorizedResponse | string>(
+ url: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>,
+          Awaited<ReturnType<typeof getParticipantListFromUrl>>,
           TError,
-          Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>
+          Awaited<ReturnType<typeof getParticipantListFromUrl>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Fetches `<url>/.well-known/federated-catalog` server side.
- * @summary Fetch a remote agent's federated catalog
+ * Fetches `<url>/.well-known/participants` server side.
+ * @summary Fetch the participants that an authority lists
  */
-export function useGetFederatedCatalogFromUrl<TData = Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError = UnauthorizedResponse | string>(
- url: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData>> & Pick<
+export function useGetParticipantListFromUrl<TData = Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError = UnauthorizedResponse | string>(
+ url: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>,
+          Awaited<ReturnType<typeof getParticipantListFromUrl>>,
           TError,
-          Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>
+          Awaited<ReturnType<typeof getParticipantListFromUrl>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Fetches `<url>/.well-known/federated-catalog` server side.
- * @summary Fetch a remote agent's federated catalog
+ * Fetches `<url>/.well-known/participants` server side.
+ * @summary Fetch the participants that an authority lists
  */
-export function useGetFederatedCatalogFromUrl<TData = Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError = UnauthorizedResponse | string>(
- url: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetParticipantListFromUrl<TData = Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError = UnauthorizedResponse | string>(
+ url: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Fetches `<url>/.well-known/federated-catalog` server side.
- * @summary Fetch a remote agent's federated catalog
+ * Fetches `<url>/.well-known/participants` server side.
+ * @summary Fetch the participants that an authority lists
  */
-export function useGetFederatedCatalogFromUrl<TData = Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError = UnauthorizedResponse | string>(
- url: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFederatedCatalogFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetParticipantListFromUrl<TData = Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError = UnauthorizedResponse | string>(
+ url: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getParticipantListFromUrl>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetFederatedCatalogFromUrlQueryOptions(url,options)
+  const queryOptions = getGetParticipantListFromUrlQueryOptions(url,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

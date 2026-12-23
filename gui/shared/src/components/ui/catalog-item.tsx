@@ -12,7 +12,7 @@ import { useRpcSetupCatalogRequest } from "shared/src/data/orval/catalog-rp-c/ca
 import { ConnectPeerForm } from "shared/src/components/ConnectPeerForm";
 import { accessLabel, type PeerConnection } from "shared/src/data/peerConnection";
 import type { SentGrant } from "shared/src/data/orval/model/sentGrant";
-import type { FederatedParticipant } from "shared/src/data/useFederatedCatalog";
+import type { ListedParticipant } from "shared/src/data/useParticipantList";
 import { Card, CardHeader, CardFooter } from "@eunomia/ui";
 
 interface CatalogItemProps {
@@ -26,8 +26,8 @@ interface CatalogItemProps {
   connection?: PeerConnection;
   /** This user's latest approved grant with the peer, widened instead of asking for a new one. */
   approvedGrant?: SentGrant;
-  /** The peer as the federated catalog lists it; needed to ask for access. */
-  participant?: FederatedParticipant;
+  /** The peer as its authority lists it; needed to ask for access. */
+  participant?: ListedParticipant;
   /** This user's grant with the peer still on its way, resumed from the card. */
   pendingGrantId?: string;
   ownCatalog?: boolean;

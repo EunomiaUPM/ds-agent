@@ -40,7 +40,7 @@ async fn spans_reach_jaeger_with_continuous_distributed_trace_id() {
         std::env::var("JAEGER_QUERY_URL").unwrap_or_else(|_| "http://127.0.0.1:16686".to_string());
     std::env::set_var("OTEL_EXPORTER_OTLP_ENDPOINT", &endpoint);
 
-    let telemetry = Telemetry::init(SERVICE);
+    let telemetry = Telemetry::init(SERVICE, env!("CARGO_PKG_VERSION"));
 
     let (traceparent, expected_trace_id) = {
         let root = tracing::info_span!(

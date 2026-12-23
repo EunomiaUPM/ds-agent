@@ -227,6 +227,7 @@ export * from './getNegotiationProcessesRole';
 export * from './getNegotiationProcessesState';
 export * from './getOffersByOfferIdParams';
 export * from './getOffersByProcessIdParams';
+export * from './getParticipantListFromUrl200';
 export * from './getParticipantRelations200Item';
 export * from './getPeerConnectionRequestDetails200';
 export * from './getPolicyDependentsParams';

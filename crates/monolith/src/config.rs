@@ -24,11 +24,13 @@ use events::config::{EventsConfig, EventsConfigTrait};
 use negotiation_agent::config::NegotiationSettings;
 use policy_api::AgreementLimits;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use transfer_agent::config::TransferSettings;
 use ymir_cache::entity::{CacheBackend, CacheConfig};
 use ymir_client::config::{HostAliases, HostAliasesConfigTrait};
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostConfig, HostSetConfig};
 use ymir_core::config::loader::ConfigLoader;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::Live;
 use ymir_data::config::{DatabaseConfig, DatabaseConfigTrait};
 use ymir_module_loader::config::{ConnectionConfig, ConnectionConfigTrait};
@@ -93,6 +95,11 @@ impl Default for DsAgentConfig {
 }
 
 impl DsAgentConfig {
+    /// As the extensions read their sections, and as root sees what it booted with.
+    pub fn to_json(&self) -> Outcome<Value> {
+        serde_json::to_value(self)
+            .map_err(|e| Errors::crazy("config does not serialize").with_source(e))
+    }
     pub fn openapi_path(&self) -> &str {
         &self.openapi_path
     }

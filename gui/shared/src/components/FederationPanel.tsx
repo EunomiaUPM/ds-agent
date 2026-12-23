@@ -10,7 +10,7 @@ import { customInstance } from "shared/src/data/orval-mutator";
 import type { CrawlStatus } from "shared/src/data/orval/model/crawlStatus";
 import { usePeerConnections } from "shared/src/data/peerConnection";
 import { getGetFederatedParticipantsQueryKey } from "shared/src/data/orval/federation/federation";
-import type { FederatedParticipant } from "shared/src/data/useFederatedCatalog";
+import type { ListedParticipant } from "shared/src/data/useParticipantList";
 import type { FederationState } from "shared/src/data/useFederation";
 import { accessFor, standingOf, type EnrollmentState } from "shared/src/lib/federation";
 
@@ -74,7 +74,7 @@ export const FederationPanel = ({ federation, myParticipantId }: FederationPanel
   }, [done]);
 
   const enrollment = ENROLLMENT[standing.enrollment];
-  const peer: FederatedParticipant = {
+  const peer: ListedParticipant = {
     participant_id: info.did,
     participant_nick: info.name,
     participant_type: "Federated catalog",

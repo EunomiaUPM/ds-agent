@@ -66,6 +66,10 @@ auth:
 
 catalog:
   policy_templates_folder: '/app/static/policy_templates'
+  # The federated catalog (EDC, `participant-registry`) to enroll in and read.
+  # federation:
+  #   url: 'http://host.docker.internal:8383'
+  #   name: 'Eunomia federated catalog'
 
 # The console's calls go to the agent inside its container, not out to its public name and back.
 gateway:

@@ -50,6 +50,8 @@ use crate::services::doctor::service::DoctorService;
 use crate::services::doctor::DoctorServiceTrait;
 use crate::services::effective_offers::service::EffectiveOffersService;
 use crate::services::effective_offers::EffectiveOffersServiceTrait;
+use crate::services::federation::service::FederationService;
+use crate::services::federation::FederationServiceTrait;
 use crate::services::governance::service::GovernanceService;
 use crate::services::governance::GovernanceServiceTrait;
 use crate::services::main_catalog::service::MainCatalogService;
@@ -145,6 +147,7 @@ pub struct CatalogServices {
     pub composition: Arc<dyn PolicyCompositionServiceTrait>,
     pub offerings: Arc<dyn DatasetOfferingServiceTrait>,
     pub peer_catalogs: Arc<dyn PeerCatalogServiceTrait>,
+    pub federation: Arc<dyn FederationServiceTrait>,
     pub main_catalog: Arc<dyn MainCatalogServiceTrait>,
     pub doctor: Arc<dyn DoctorServiceTrait>,
     pub governance: Arc<dyn GovernanceServiceTrait>,
@@ -172,6 +175,7 @@ impl CatalogServices {
             composition: Arc::new(PolicyCompositionService::new(ctx.clone())),
             offerings: Arc::new(DatasetOfferingService::new(ctx.clone())),
             peer_catalogs: Arc::new(PeerCatalogService::new(ctx.clone())),
+            federation: Arc::new(FederationService::new(ctx.clone())),
             main_catalog: Arc::new(MainCatalogService::new(ctx.clone())),
             doctor: Arc::new(DoctorService::new(ctx.clone())),
             governance: Arc::new(GovernanceService::new(ctx.clone())),
@@ -230,6 +234,7 @@ impl CatalogServices {
             templates: self.templates.clone(),
             composition: self.composition.clone(),
             peer_catalogs: self.peer_catalogs.clone(),
+            federation: self.federation.clone(),
             main_catalog: self.main_catalog.clone(),
             doctor: self.doctor.clone(),
             governance: self.governance.clone(),
@@ -333,6 +338,10 @@ impl AppContext {
 
     pub fn peer_catalogs(&self) -> &Arc<dyn PeerCatalogServiceTrait> {
         &self.services().peer_catalogs
+    }
+
+    pub fn federation(&self) -> &Arc<dyn FederationServiceTrait> {
+        &self.services().federation
     }
 
     pub fn main_catalog(&self) -> &Arc<dyn MainCatalogServiceTrait> {

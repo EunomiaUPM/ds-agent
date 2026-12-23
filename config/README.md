@@ -90,6 +90,7 @@ From its code it also needs its own ports and vault: `ADDRESS__GRPC__PORT` (`110
 | `auth.legal_person` | none | `name`, `description`, `legal_address`, `headquarters_address`: with it, it issues its own Gaia-X `LegalPerson` credential |
 | `catalog.policy_templates_folder` | none | The ODRL templates seeded at boot (`use`, `members-only`, `credential-type`…) |
 | `catalog.governance.default` | `open` | Without a policy, every capability is granted (`open`) or none (`closed`) |
+| `catalog.federation` | none | The federated catalog to enroll in and read: `url` (its base; the DID document is at `{url}/.well-known/did.json`), optional `did` it must present and `name` shown in the console. Without it the catalog browser lists the authority's directory |
 | `gateway.upstreams` | `address` | Where the console's gateway sends `auth`, `catalog`, `contracts` and `transfer`: in a container, the agent itself |
 | `gateway.discovery_allow_private_egress` | `false` | The console may discover participants at private addresses |
 | `extensions.grpc` | none | Services that measure policy operands (`name`, `endpoint`, `timeout_ms`, `replaces`); it does not start if one does not answer |

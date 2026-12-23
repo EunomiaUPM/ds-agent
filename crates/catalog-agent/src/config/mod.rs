@@ -19,6 +19,7 @@
 
 mod agent;
 mod datahub;
+mod federation;
 mod governance;
 mod peers;
 mod section;
@@ -26,6 +27,7 @@ mod settings;
 
 pub use agent::CatalogAgentConfig;
 pub use datahub::DatahubConfig;
+pub use federation::FederationConfig;
 pub use governance::{GovernanceConfig, GovernanceDefault};
 pub use peers::CatalogPeers;
 pub use section::CatalogConfig;

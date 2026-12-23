@@ -16,8 +16,8 @@
  */
 
 //! Catalog-agent use cases over mocked repositories: resources, closures, the doctor, offers,
-//! offerings, templates and their composition, the main catalog, projections, imports and the
-//! public references.
+//! offerings, templates and their composition, the main catalog, projections, imports, the
+//! public references and the federated catalog.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -29,6 +29,7 @@ mod closure;
 mod dataset_offerings;
 mod doctor;
 mod effective_offers;
+mod federation;
 mod governance;
 mod main_catalog;
 mod odrl_policies;

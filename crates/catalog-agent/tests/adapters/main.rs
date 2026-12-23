@@ -16,7 +16,7 @@
  */
 
 //! The driving adapters over mocked services: the management API, catalog import and export,
-//! the DSP routes, the public profile routes and the gRPC mirror.
+//! the DSP routes, the public profile routes, the federated catalog and the gRPC mirror.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -25,6 +25,7 @@ mod grpc_resources;
 mod http_catalog_exchange;
 mod http_clauses;
 mod http_dsp;
+mod http_federation;
 mod http_governance;
 mod http_odrl_policies;
 mod http_policy_templates;

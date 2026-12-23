@@ -37,6 +37,7 @@ use crate::grpc::resources::CatalogResourceGrpc;
 use crate::http::catalog_exchange::CatalogExchangeRouter;
 use crate::http::clauses::ClauseRouter;
 use crate::http::dataset_offerings::DatasetOfferingRouter;
+use crate::http::federation::FederationRouter;
 use crate::http::governance::GovernanceRouter;
 use crate::http::odrl_policies::OdrlOfferEntityRouter;
 use crate::http::peer_catalogs::PeerCatalogRouter;
@@ -107,6 +108,10 @@ impl AgentModuleTrait for CatalogAdminModule {
             .nest(
                 catalog::peer_catalogs::PREFIX,
                 PeerCatalogRouter::new(ctx.clone()).router(),
+            )
+            .nest(
+                catalog::federation::PREFIX,
+                FederationRouter::new(ctx.clone()).router(),
             )
             .nest(
                 catalog::dataset_offerings::PREFIX,

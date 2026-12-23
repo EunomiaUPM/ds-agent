@@ -127,6 +127,7 @@ pub struct TestContext {
     imports: Option<Arc<dyn CatalogImportServiceTrait>>,
     schemas: Option<Arc<dyn SchemaServiceTrait>>,
     credentials: Option<Arc<dyn PeerCredentialsTrait>>,
+    section: CatalogConfig,
 }
 
 impl TestContext {
@@ -156,6 +157,7 @@ impl TestContext {
             imports: None,
             schemas: None,
             credentials: None,
+            section: CatalogConfig::default(),
         }
     }
 
@@ -248,6 +250,12 @@ impl TestContext {
         self
     }
 
+    /// The `catalog` section, from its YAML shape.
+    pub fn section(mut self, section: serde_json::Value) -> Self {
+        self.section = serde_json::from_value(section).unwrap();
+        self
+    }
+
     pub fn grants(mut self, grants: impl GrantsFacadeTrait + 'static) -> Self {
         self.grants = Arc::new(grants);
         self
@@ -318,7 +326,7 @@ impl TestContext {
             extensions = extensions.with_credentials(source);
         }
         let ctx = AppContext::with_units(
-            catalog_config_fixture(),
+            catalog_config_fixture(&self.section),
             Arc::new(self.repos),
             self.cache,
             Arc::new(NoopEventSink),
@@ -376,7 +384,7 @@ impl TestContext {
 }
 
 /// The catalog at `http://localhost`, every other agent there too, default `catalog` section.
-fn catalog_config_fixture() -> Arc<CatalogSettings> {
+fn catalog_config_fixture(section: &CatalogConfig) -> Arc<CatalogSettings> {
     let http = HostConfig {
         protocol: "http".to_string(),
         host: "localhost".to_string(),
@@ -384,5 +392,5 @@ fn catalog_config_fixture() -> Arc<CatalogSettings> {
         internal_port: None,
     };
     let address = ApiAddress::new(HostSetConfig { http, grpc: None }, "v1");
-    Arc::new(CatalogSettings::new(&address, &CatalogConfig::default()))
+    Arc::new(CatalogSettings::new(&address, section))
 }

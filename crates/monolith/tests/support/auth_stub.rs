@@ -174,6 +174,15 @@ impl GrantsFacadeTrait for StubAuth {
         }
     }
 
+    async fn pending_peer_token(
+        &self,
+        user: &UserInfo,
+        participant_id: String,
+        need: AccessNeed,
+    ) -> Outcome<PeerToken> {
+        self.peer_token(user, participant_id, need, true).await
+    }
+
     async fn refresh_peer_token(
         &self,
         user: &UserInfo,

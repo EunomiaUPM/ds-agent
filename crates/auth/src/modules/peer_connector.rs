@@ -29,7 +29,7 @@ use ymir_gnap::entities::{sent_grant, sent_interaction};
 use ymir_gnap::finish::{ApprovedCallbackBody, CallbackBody};
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_gnap::grant_request::GrantKind;
-use ymir_gnap::grant_response::{GrantResponse, TokenAnswer};
+use ymir_gnap::grant_response::{ErrorCode, GrantResponse, TokenAnswer};
 use ymir_gnap::GrantStatus;
 use ymir_oid4vc::entities::sent_verification;
 use ymir_oid4vc::verification::VerificationStatus;
@@ -365,10 +365,13 @@ pub trait PeerConnectorModule:
             }
             TokenAnswer::Presentation(uri) => self.manage_auto_oid4vp(&grant, &uri).await,
             TokenAnswer::Wait => Ok(()),
-            TokenAnswer::Refused(error) => Err(Errors::provider_grant(format!(
-                "Provider said {}",
-                error.code()
-            ))),
+            TokenAnswer::Refused(error) => {
+                let reason = format!("Provider said {}", error.code());
+                Err(match error.code() {
+                    ErrorCode::UserDenied | ErrorCode::RequestDenied => Errors::forbidden(reason),
+                    _ => Errors::provider_grant(reason),
+                })
+            }
         }
     }
 

@@ -2447,6 +2447,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "description": "The peer refused the access; `details` says why"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           }
@@ -2500,8 +2503,72 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "description": "The peer refused the access; `details` says why"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/peer-connection/token/{id}/pending": {
+      "post": {
+        "tags": [
+          "Peer Connection"
+        ],
+        "operationId": "getPendingPeerToken",
+        "summary": "How the caller's pending grant with a peer goes",
+        "description": "For who got a `202` from `/token/{id}`. It never requests another grant: once the pending one ends without access it answers `403`. `id` is the peer participant id (DID) in base64url without padding.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StringPathId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "need"
+                ],
+                "properties": {
+                  "need": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Access token towards the peer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Not ready yet; retry after the `Retry-After` seconds",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The peer refused the access; `details` says why"
           }
         }
       }

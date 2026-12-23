@@ -76,7 +76,7 @@ Eunomia DS-Agent supports four operational profiles—from a **zero-toolchain Do
 
     | Component | Production Requirement |
     | :--- | :--- |
-    | **Container Image** | Pinned immutable image tag/digest (`quay.io/eunomia_upm/ds-agent:<version>` or `ghcr.io/eunomiaupm/ds-agent:<version>`). |
+    | **Container Image** | Pinned immutable image tag/digest (`ghcr.io/eunomiaupm/ds-agent:<version>`). |
     | **PostgreSQL** | `PostgreSQL 16` with persistent storage and automated backups (internal network only). |
     | **Redis** | `Redis 8` (the cache needs its JSON module) with `--requirepass`, AOF persistence (`appendonly yes`), and internal network isolation (powers catalog cache & distributed Kafka relay leases). |
     | **HashiCorp Vault** | `Vault 1.21+` configured with **mandatory mTLS** (`tls_require_and_verify_client_cert: true`) and persistent storage (`vault.backend: hashicorp`). |

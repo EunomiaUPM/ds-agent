@@ -1,13 +1,12 @@
 name: Build and publish an image
 
-# One image of deployment/Dockerfile, for build-containers.yaml: to GitHub Container Registry (always)
-# and to Quay (when its secrets are configured). Each architecture builds on a native runner; a final
-# job joins them in one manifest list.
+# One image of deployment/Dockerfile, for build-containers.yaml: to GitHub Container Registry. Each
+# architecture builds on a native runner; a final job joins them in one manifest list.
 on:
   workflow_call:
     inputs:
       image:
-        description: Its name in the registries
+        description: Its name in the registry
         required: true
         type: string
       target:
@@ -36,8 +35,6 @@ jobs:
           - arch: arm64
             platform: linux/arm64
             runner: ubuntu-24.04-arm
-    env:
-      QUAY_ENABLED: ${{ secrets.QUAY_TOKEN != '' && vars.QUAY_NAMESPACE != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -50,21 +47,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Login to Quay
-        if: env.QUAY_ENABLED == 'true'
-        uses: docker/login-action@v3
-        with:
-          registry: quay.io
-          username: ${{ secrets.QUAY_USERNAME }}
-          password: ${{ secrets.QUAY_TOKEN }}
-
-      - name: Image names
-        id: images
-        run: |
-          names="$GHCR_IMAGE"
-          if [ "$QUAY_ENABLED" = "true" ]; then names="$names,quay.io/${{ vars.QUAY_NAMESPACE }}/${{ inputs.image }}"; fi
-          echo "csv=$names" >> "$GITHUB_OUTPUT"
 
       - name: Extract labels
         id: meta
@@ -82,7 +64,7 @@ jobs:
           target: ${{ inputs.target }}
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
-          outputs: type=image,"name=${{ steps.images.outputs.csv }}",push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ env.GHCR_IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ inputs.image }}-${{ matrix.arch }}
           cache-to: type=gha,scope=${{ inputs.image }}-${{ matrix.arch }},mode=max
 
@@ -107,8 +89,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    env:
-      QUAY_ENABLED: ${{ secrets.QUAY_TOKEN != '' && vars.QUAY_NAMESPACE != '' }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -126,29 +106,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Login to Quay
-        if: env.QUAY_ENABLED == 'true'
-        uses: docker/login-action@v3
-        with:
-          registry: quay.io
-          username: ${{ secrets.QUAY_USERNAME }}
-          password: ${{ secrets.QUAY_TOKEN }}
-
-      - name: Image names
-        id: images
-        run: |
-          {
-            echo "list<<EOF"
-            echo "$GHCR_IMAGE"
-            if [ "$QUAY_ENABLED" = "true" ]; then echo "quay.io/${{ vars.QUAY_NAMESPACE }}/${{ inputs.image }}"; fi
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ steps.images.outputs.list }}
+          images: ${{ env.GHCR_IMAGE }}
           tags: |
             type=ref,event=branch
             type=sha,prefix=dev-,format=short,enable=${{ github.ref == 'refs/heads/dev' }}
@@ -157,19 +119,13 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
-      # One manifest list per registry, holding the amd64 and arm64 digests.
-      - name: Create manifest lists and push
+      # One manifest list, holding the amd64 and arm64 digests.
+      - name: Create manifest list and push
         working-directory: ${{ runner.temp }}/digests
-        env:
-          IMAGES: ${{ steps.images.outputs.list }}
         run: |
-          for image in $IMAGES; do
-            tags=$(jq -cr --arg img "$image" \
-              '.tags | map(select(startswith($img + ":")) | "-t " + .) | join(" ")' \
-              <<< "$DOCKER_METADATA_OUTPUT_JSON")
-            # shellcheck disable=SC2046,SC2059,SC2086
-            docker buildx imagetools create $tags $(printf "$image@sha256:%s " *)
-          done
+          tags=$(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          # shellcheck disable=SC2046,SC2059,SC2086
+          docker buildx imagetools create $tags $(printf "$GHCR_IMAGE@sha256:%s " *)
 
       - name: Inspect
         run: docker buildx imagetools inspect "$GHCR_IMAGE:${{ steps.meta.outputs.version }}"

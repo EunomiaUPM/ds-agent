@@ -83,7 +83,7 @@ Every interaction between two organizations follows four deterministic phases: *
 | **Governed Data Plane** | `crates/connector`<br/>`crates/dataplane` | Declarative `ConnectorTemplate` & `ConnectorInstance` DSL (`HTTP` and `KAFKA`, `PULL` and `PUSH`, `NO_AUTH`, `API_KEY`, `BEARER_TOKEN`, `BASIC`, `OAUTH2`), capability-gated `HttpDataProxy`, and supervised `KafkaRelayWorker`. |
 | **Platform & Secrets** | `ymir-keystore`<br/>`ymir-events`<br/>`ymir-oauth` | Optimistically versioned parameters, write-only secrets backed by HashiCorp Vault (mTLS in production), runtime live config, X.509 certificate management, transactional outbox SSE/webhook event bus with DLQ, and Keycloak OIDC multi-tenancy. |
 | **Gateway & Console** | `crates/bff`<br/>`gui/admin` & `gui/shared` | Backend-for-Frontend reverse proxy and embedded React Admin Console (`/admin/`) built with TanStack Router and `@eunomia/ui`. |
-| **Foundation & Distribution** | `crates/common`<br/>`crates/monolith` | Shared configuration loader (`${VAR}` expansion), anti-SSRF HTTP client, RDF/JSON-LD engine, `/.well-known/dspace-version`, DSP TCK harness, and single-binary `monolith` composition (`quay.io/eunomia_upm/ds-agent`). |
+| **Foundation & Distribution** | `crates/common`<br/>`crates/monolith` | Shared configuration loader (`${VAR}` expansion), anti-SSRF HTTP client, RDF/JSON-LD engine, `/.well-known/dspace-version`, DSP TCK harness, and single-binary `monolith` composition (`ghcr.io/eunomiaupm/ds-agent`). |
 
 ---
 

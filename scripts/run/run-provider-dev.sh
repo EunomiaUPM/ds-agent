@@ -1,6 +1,23 @@
 #!/bin/bash
 set -euo pipefail
 
+CLEAN_DB="${CLEAN_DB:-0}"
+for arg in "$@"; do
+    case "$arg" in
+        --clean-db)
+            CLEAN_DB="1"
+            ;;
+        -h|--help)
+            echo "Usage: $(basename "$0") [--clean-db]"
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $arg (supported: --clean-db)" >&2
+            exit 1
+            ;;
+    esac
+done
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$ROOT_DIR/deployment/dev"
@@ -33,7 +50,11 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# 2. Start dependencies
+# 2. Start dependencies (optionally wiping volumes first)
+if [ "$CLEAN_DB" = "1" ] || [ "$CLEAN_DB" = "true" ]; then
+    echo -e "\033[0;33mResetting provider database, Redis, and wallet volumes (--clean-db)...\033[0m"
+    docker compose -f docker-compose.provider.yaml down -v --remove-orphans
+fi
 echo -e "\033[0;36mStarting dependencies (provider)...\033[0m"
 docker compose -f docker-compose.provider.yaml up -d
 

@@ -311,7 +311,8 @@ impl KafkaRelayWorker {
                         .record_transient_failure(&self.spec.dataplane_id, max_retries)
                         .await
                     {
-                        self.emit_failed("DATAPLANE_POLICY_DENIED", reason).await;
+                        self.emit_failed("DATAPLANE_POLICY_DENIED", reason.to_string())
+                            .await;
                         return Err(());
                     }
                     if self.backoff_with_heartbeats(cancel, hb, attempt).await {

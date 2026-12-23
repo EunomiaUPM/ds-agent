@@ -33,7 +33,7 @@ use urn::Urn;
 use ymir_core::errors::Outcome;
 
 use crate::proxy::gate::{
-    Admission, ResolvedTransferPolicies, TransferPolicyPortTrait, UseReservation,
+    Admission, Denial, ResolvedTransferPolicies, TransferPolicyPortTrait, UseReservation,
 };
 
 pub struct DataAccessGate {
@@ -86,9 +86,7 @@ impl DataAccessGate {
             Ok(resolved) => resolved,
             Err(e) => {
                 tracing::warn!(checkpoint, transfer = %tp, error = %e, "agreement not loaded");
-                return Admission::Denied(
-                    "the agreement of this transfer could not be loaded".into(),
-                );
+                return Admission::Denied(Denial::AgreementNotLoaded);
             }
         };
         let agreement_id = resolved.agreement_id.clone();
@@ -100,7 +98,7 @@ impl DataAccessGate {
         let now = Utc::now();
         if !resolved.group.holds_at(now) {
             self.forget(tp);
-            return Admission::Denied("the agreement no longer holds".into());
+            return Admission::Denied(Denial::AgreementInactive);
         }
 
         // Reserve atomically before `pdp.decide` (1 DB round-trip, race-free on `Or`); compensate on deny.
@@ -127,7 +125,7 @@ impl DataAccessGate {
                 }
                 Ok(UseReservationOutcome::Inactive { .. }) => {
                     self.forget(tp);
-                    return Admission::Denied("the agreement no longer holds".into());
+                    return Admission::Denied(Denial::AgreementInactive);
                 }
                 Err(e) => {
                     tracing::warn!(
@@ -136,7 +134,7 @@ impl DataAccessGate {
                         error = %e,
                         "no reservation"
                     );
-                    return Admission::Denied("the use could not be reserved".into());
+                    return Admission::Denied(Denial::UseNotReserved);
                 }
             }
         } else {
@@ -183,16 +181,8 @@ impl DataAccessGate {
             if let Some(res) = reservation {
                 self.refund(res).await;
             }
-            let reasons: Vec<&str> = decision
-                .reasons
-                .iter()
-                .map(|r| r.message.as_str())
-                .collect();
-            return Admission::Denied(if reasons.is_empty() {
-                "denied by policy".into()
-            } else {
-                reasons.join("; ")
-            });
+            let reasons = decision.reasons.iter().map(|r| r.message.clone()).collect();
+            return Admission::Denied(Denial::Policy(reasons));
         }
 
         Admission::Admitted(reservation)

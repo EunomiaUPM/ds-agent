@@ -107,6 +107,10 @@ static credentials are kept as resolved.
 - Outbound credentials come from `flow_control.auth` on `(Provider, Pull)` and strictly from the
   peer/sink `egress` configuration on all other combinations, preventing provider backend secrets
   from leaking to consumer sinks.
+- Ingress rejections keep their plain-text responses. Proxy errors carry JSON with
+  `x-eunomia-error-code`. A private origin's `401` or `403` on provider pull becomes
+  `502 PROVIDER_ORIGIN_AUTH_ERROR` so the consumer can distinguish it from a rejected
+  capability. The proxy masks private response bodies.
 - Bodies are limited to 2 MiB; the upstream connection times out after 10 s and the exchange
   after 30 s.
 - `FINITE` transfers reserve a single atomic delivery slot via `DeliveryTracker` (PostgreSQL

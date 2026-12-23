@@ -21,6 +21,8 @@ pub mod service;
 
 pub use service::DataAccessGate;
 
+use std::fmt::{self, Display, Formatter};
+
 use policy_api::entities::{CompiledPolicyGroup, UseReservationOutcome};
 use urn::Urn;
 use ymir_core::errors::Outcome;
@@ -58,13 +60,40 @@ pub struct UseReservation {
     pub group_id: String,
 }
 
+/// Why the gate refuses an access; its text is the reason recorded in events.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Denial {
+    /// The agreement could not be read: the same access may be admitted later.
+    AgreementNotLoaded,
+    /// The use could not be counted: the same access may be admitted later.
+    UseNotReserved,
+    /// The agreement expired, was revoked or is outside its validity window.
+    AgreementInactive,
+    /// The policies of the agreement deny it, for these reasons (it may give none).
+    Policy(Vec<String>),
+}
+
+impl Display for Denial {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Denial::AgreementNotLoaded => {
+                f.write_str("the agreement of this transfer could not be loaded")
+            }
+            Denial::UseNotReserved => f.write_str("the use could not be reserved"),
+            Denial::AgreementInactive => f.write_str("the agreement no longer holds"),
+            Denial::Policy(reasons) if reasons.is_empty() => f.write_str("denied by policy"),
+            Denial::Policy(reasons) => f.write_str(&reasons.join("; ")),
+        }
+    }
+}
+
 /// Gate decision on an incoming data access or push record.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Admission {
     /// Serve; carries a reservation when the agreement tracks `uses` in `runtime_state`.
     Admitted(Option<UseReservation>),
-    /// 403, with the evaluation reasons.
-    Denied(String),
+    /// 403, with why.
+    Denied(Denial),
     /// 410: the agreement exhausted its allowed uses.
     Exhausted { agreement_id: String },
 }

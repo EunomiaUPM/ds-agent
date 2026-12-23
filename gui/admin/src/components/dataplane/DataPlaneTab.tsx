@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import {
+  AlertTriangle,
   ArrowDownToLine,
   ArrowRight,
   ArrowUpFromLine,
@@ -222,8 +223,12 @@ export function DataPlaneTab({
 
   const diagnosticBanner = useMemo(() => {
     if (!dp) return null;
+    const sortedEvents = [...events].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    );
     const latestFailureLog = [...logs].reverse().find((l) => isFailureLog(l));
-    const latestProblemEvent = events.find((e) => e.level === "Error" || e.level === "Warn");
+    const latestProblemEvent = sortedEvents.find((e) => e.level === "Error" || e.level === "Warn");
+    const mostRecentEvent = sortedEvents[0];
     const lastLog = logs[logs.length - 1];
     const isTerminal = dp.state === "Terminated" || dp.state === "Error";
     const isFailed =
@@ -238,13 +243,17 @@ export function DataPlaneTab({
         : undefined;
       return {
         tone: "danger" as const,
-        code: parsed.code,
+        title: "Dataplane failure diagnosed",
+        code: parsed.code ?? eventDetails?.code,
+        category: eventDetails?.category,
+        retryable: eventDetails?.retryable,
         message:
           parsed.message ||
+          eventDetails?.reason ||
           latestProblemEvent?.message ||
           "The dataplane entered a terminal failure state.",
         trigger: latestFailureLog?.trigger ?? lastLog?.trigger,
-        when: latestFailureLog?.created_at ?? lastLog?.created_at,
+        when: latestFailureLog?.created_at ?? latestProblemEvent?.created_at ?? lastLog?.created_at,
         eventHint: eventDetails?.target
           ? `${eventDetails.method ?? "REQ"}${eventDetails.status ? ` ${eventDetails.status}` : ""} -> ${eventDetails.target}`
           : undefined,
@@ -255,11 +264,36 @@ export function DataPlaneTab({
       const parsed = parseReason(lastLog?.reason);
       return {
         tone: "success" as const,
+        title: "Dataplane completed",
         code: parsed.code,
+        category: undefined,
+        retryable: undefined,
         message: parsed.message || "Dataplane session finished cleanly.",
         trigger: lastLog?.trigger,
         when: lastLog?.created_at,
         eventHint: undefined,
+      };
+    }
+
+    // Active transfer whose latest proxied hop was rejected (e.g. policy denial, quota, 404, or blip).
+    if (
+      mostRecentEvent &&
+      (mostRecentEvent.level === "Error" || mostRecentEvent.level === "Warn")
+    ) {
+      const eventDetails = parseTransferEventData(mostRecentEvent.data);
+      const fallbackParsed = parseReason(mostRecentEvent.message);
+      return {
+        tone: mostRecentEvent.level === "Error" ? ("danger" as const) : ("warn" as const),
+        title: "Latest data request rejected",
+        code: eventDetails.code ?? fallbackParsed.code,
+        category: eventDetails.category,
+        retryable: eventDetails.retryable,
+        message: eventDetails.reason || fallbackParsed.message || mostRecentEvent.message,
+        trigger: undefined,
+        when: mostRecentEvent.created_at,
+        eventHint: eventDetails.target
+          ? `${eventDetails.method ?? "REQ"}${eventDetails.status ? ` ${eventDetails.status}` : ""} -> ${eventDetails.target}`
+          : undefined,
       };
     }
 
@@ -305,12 +339,16 @@ export function DataPlaneTab({
             "rounded-lg border p-4",
             diagnosticBanner.tone === "danger"
               ? "border-danger-500/30 bg-danger-500/10"
-              : "border-success-500/30 bg-success-500/10",
+              : diagnosticBanner.tone === "warn"
+                ? "border-warn-500/30 bg-warn-500/10"
+                : "border-success-500/30 bg-success-500/10",
           )}
         >
           <div className="flex items-start gap-3">
             {diagnosticBanner.tone === "danger" ? (
               <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-600 dark:text-danger-400" />
+            ) : diagnosticBanner.tone === "warn" ? (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn-600 dark:text-warn-400" />
             ) : (
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success-700 dark:text-success-400" />
             )}
@@ -321,14 +359,24 @@ export function DataPlaneTab({
                     "text-sm font-semibold",
                     diagnosticBanner.tone === "danger"
                       ? "text-danger-800 dark:text-danger-200"
-                      : "text-success-800 dark:text-success-200",
+                      : diagnosticBanner.tone === "warn"
+                        ? "text-warn-800 dark:text-warn-200"
+                        : "text-success-800 dark:text-success-200",
                   )}
                 >
-                  {diagnosticBanner.tone === "danger"
-                    ? "Dataplane failure diagnosed"
-                    : "Dataplane completed"}
+                  {diagnosticBanner.title}
                 </span>
                 {diagnosticBanner.code && <Badge variant="code">{diagnosticBanner.code}</Badge>}
+                {diagnosticBanner.category && (
+                  <Badge variant="outline" size="xs" className="font-mono">
+                    {diagnosticBanner.category}
+                  </Badge>
+                )}
+                {diagnosticBanner.retryable !== undefined && (
+                  <Badge variant={diagnosticBanner.retryable ? "info" : "secondary"} size="xs">
+                    {diagnosticBanner.retryable ? "Retryable" : "Non-retryable"}
+                  </Badge>
+                )}
                 {diagnosticBanner.trigger && (
                   <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-foreground-300">
                     {diagnosticBanner.trigger}

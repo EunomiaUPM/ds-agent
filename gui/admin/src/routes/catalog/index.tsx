@@ -13,7 +13,7 @@ import { useGetMyself } from "shared/src/data/orval/participants/participants";
 import { useFederation } from "shared/src/data/useFederation";
 import { FederationPanel } from "shared/src/components/FederationPanel";
 
-const TITLE = "Catalog Browser";
+const TITLE = "Dataspace Catalog";
 const DESCRIPTION = "The catalogs of the participants enrolled in the federated catalog.";
 
 const RouteComponent = () => {

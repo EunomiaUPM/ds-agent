@@ -183,7 +183,7 @@ function NewSentConnection() {
                   Enter the participant base URL to discover its DID and initiate onboarding.
                 </CardDescription>
                 <CardDescription>
-                  Participants of the dataspace are usually connected from the catalog browser; this
+                  Participants of the dataspace are usually connected from the dataspace catalog; this
                   page is for one you know by its URL.
                 </CardDescription>
               </CardHeader>

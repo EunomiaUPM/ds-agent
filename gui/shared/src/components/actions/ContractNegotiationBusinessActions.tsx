@@ -2,7 +2,9 @@ import { Button } from "@eunomia/ui";
 import { cva } from "class-variance-authority";
 import { ContractNegotiationBusinessAgreementDialog } from "../dialogs/ContractNegotiationBusinessAgreementDialog";
 import { ContractNegotiationBusinessAcceptanceDialog } from "../dialogs/ContractNegotiationBusinessAcceptanceDialog";
+import { ContractNegotiationFinalizationDialog } from "../dialogs/ContractNegotiationFinalizationDialog";
 import { ContractNegotiationTerminationDialog } from "../dialogs/ContractNegotiationTerminationDialog";
+import { ContractNegotiationVerificationDialog } from "../dialogs/ContractNegotiationVerificationDialog";
 import { NoFurtherActions } from "@eunomia/ui";
 import { ProcessActionDialog } from "./ProcessActionDialog";
 import { NegotiationProcessDto } from "shared/src/data/orval/model/negotiationProcessDto";
@@ -51,6 +53,19 @@ export const ContractNegotiationBusinessActions = ({
               Component: ContractNegotiationTerminationDialog,
             },
           ];
+        case "VERIFIED":
+          return [
+            {
+              label: "Finalize",
+              variant: "default",
+              Component: ContractNegotiationFinalizationDialog,
+            },
+            {
+              label: "Terminate",
+              variant: "destructive",
+              Component: ContractNegotiationTerminationDialog,
+            },
+          ];
         default:
           return [];
       }
@@ -77,6 +92,19 @@ export const ContractNegotiationBusinessActions = ({
               Component: ContractNegotiationTerminationDialog,
             },
           ];
+        case "AGREED":
+          return [
+            {
+              label: "Verify",
+              variant: "default",
+              Component: ContractNegotiationVerificationDialog,
+            },
+            {
+              label: "Terminate",
+              variant: "destructive",
+              Component: ContractNegotiationTerminationDialog,
+            },
+          ];
         default:
           return [];
       }
@@ -88,10 +116,10 @@ export const ContractNegotiationBusinessActions = ({
 
   const isTerminalState = () =>
     process.state === "TERMINATED" ||
-    process.state === "AGREED" ||
-    process.state === "VERIFIED" ||
     process.state === "FINALIZED" ||
-    (process.role === "Consumer" && process.state === "ACCEPTED");
+    (process.role === "Provider" && process.state === "AGREED") ||
+    (process.role === "Consumer" &&
+      (process.state === "ACCEPTED" || process.state === "VERIFIED"));
 
   const showGoToAgreement = () => process.state === "FINALIZED" && !!agreementId;
 

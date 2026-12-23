@@ -17,13 +17,14 @@ import { outcomeFailure, reportOutcome, type AgentResponse } from "shared/src/da
 import { discoverPeer } from "shared/src/data/peerConnection";
 import { PresentationReview } from "shared/src/components/PresentationReview";
 import { fade, Reveal } from "shared/src/components/ui/reveal";
-import type { ResolvedPresentation } from "shared/src/data/presentation";
+import { presentBody, type ResolvedPresentation } from "shared/src/data/presentation";
 import { usePresentationChoice } from "shared/src/hooks/usePresentationChoice";
 import { blocks } from "shared/src/lib/presentation";
 
 import { useQueryClient } from "@tanstack/react-query";
 
 import type { FederatedParticipant } from "shared/src/data/useFederatedCatalog";
+import type { AccessItem } from "shared/src/data/orval/model/accessItem";
 
 /** What each visibility means for a connection. */
 export const VISIBILITY_HELP: Record<Visibility, string> = {
@@ -39,8 +40,20 @@ export interface WidenAccess {
   title?: string;
 }
 
+/** A peer whose DID and grant endpoint are already known, so its DID document is not fetched. */
+export interface KnownPeer {
+  id: string;
+  accessUrl: string;
+}
+
 interface ConnectPeerFormProps {
   participant: FederatedParticipant;
+  /** Skips discovering the peer from its base URL. */
+  known?: KnownPeer;
+  /** What to ask for; the peer's catalog when absent. */
+  access?: AccessItem[];
+  /** What the request is for, in place of "access to its catalog". */
+  purpose?: string;
   /** Widens this grant instead of asking for a new one. */
   widen?: WidenAccess;
   /** Resumes this pending grant: shows what it asks for instead of asking again. */
@@ -53,6 +66,9 @@ interface ConnectPeerFormProps {
 /** Asks `participant` for a grant, then shows who asks for which credentials before presenting. */
 export const ConnectPeerForm = ({
   participant,
+  known,
+  access,
+  purpose,
   widen,
   pending,
   onSent,
@@ -119,11 +135,12 @@ export const ConnectPeerForm = ({
 
   const connect = () =>
     run(async () => {
-      const peer = await discoverPeer(participant.base_url);
+      const peer = known ?? (await discoverPeer(participant.base_url));
       const answer = await connectToPeer({
         id: peer.id,
         nick,
         url: peer.accessUrl,
+        ...(access ? { access } : {}),
         visibility,
         auto: false,
         requested: true,
@@ -144,7 +161,7 @@ export const ConnectPeerForm = ({
     run(async () => {
       const res = await customInstance<AgentResponse>(
         `/peer-connection/oid4vp/${encodeURIComponent(grantId!)}/${action}`,
-        { method: "POST", data: action === "present" && choice ? { choice } : undefined },
+        { method: "POST", data: action === "present" ? presentBody(choice) : undefined },
       );
       // Toasted before the refresh: a failed presentation ends the grant, and the page then
       // swaps this form for a new one, losing the inline error.
@@ -177,7 +194,7 @@ export const ConnectPeerForm = ({
             </>
           ) : (
             <>
-              You're asking <strong>{nick}</strong> for access to its catalog.
+              You're asking <strong>{nick}</strong> {purpose ?? "for access to its catalog"}.
             </>
           )}
         </p>

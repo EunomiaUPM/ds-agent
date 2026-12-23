@@ -13,14 +13,17 @@ import DatasetItem from "shared/src/components/ui/dataset-item";
 import { CountBadge } from "@eunomia/ui";
 import { useFederatedCatalog } from "shared/data/useFederatedCatalog";
 import { Button } from "@eunomia/ui";
-import { Input } from "@eunomia/ui";
+import { Input, SegmentedControl } from "@eunomia/ui";
 import { Card, CardTitle, CardDescription } from "@eunomia/ui";
 import { ExternalLink, Loader2, ShieldCheck } from "lucide-react";
 import { coversDataset, grantedDatasets, usePeerConnections } from "shared/src/data/peerConnection";
 import { ConnectPeerForm } from "shared/src/components/ConnectPeerForm";
 
+type View = "direct" | "federated";
+
 function RouteComponent() {
   const { participantId } = Route.useParams();
+  const { view: askedView } = Route.useSearch();
   const federated = useFederatedCatalog();
   const { mutate, data, isPending, error } = useRpcSetupCatalogRequest();
   const [searchQuery, setSearchQuery] = useState("");
@@ -38,13 +41,37 @@ function RouteComponent() {
       ? federated.agents.find((p) => p.participant_id === participantId)
       : undefined;
 
+  // The federated catalog's crawled copy is a separate view: a failed or missing direct read never
+  // falls back to it.
+  const copy = participant?.federated_catalog;
+  const view: View = !copy
+    ? "direct"
+    : (askedView ?? (connection === "catalog" ? "direct" : "federated"));
+  const switcher = copy ? (
+    <SegmentedControl
+      ariaLabel="Source"
+      value={view}
+      onChange={(next) =>
+        navigate({
+          to: ".",
+          search: { view: next as View },
+          replace: true,
+        })
+      }
+      options={[
+        { value: "direct", label: "Direct" },
+        { value: "federated", label: "Federated copy" },
+      ]}
+    />
+  ) : null;
+
   // Only with a grant of this user that covers the catalog; reading never asks for more access.
   useEffect(() => {
-    if (connection !== "catalog") return;
+    if (connection !== "catalog" || view !== "direct") return;
     mutate({
       data: CatalogRpc.catalog(participantId),
     });
-  }, [participantId, connection, mutate]);
+  }, [participantId, connection, view, mutate]);
 
   const catalog = data?.status === 200 ? CatalogRpc.response(data.data) : undefined;
   const datasets = DspViews.datasets(catalog).map((node) => ({ ...DspViews.resource(node), node }));
@@ -108,11 +135,78 @@ function RouteComponent() {
     );
   }
 
+  if (view === "federated" && copy) {
+    const copyDatasets = DspViews.datasets(copy)
+      .filter((node) => node["@type"] !== "Catalog")
+      .map((node) => ({ ...DspViews.resource(node), node }));
+    const copyService = DspViews.service(copy);
+    return (
+      <PageLayout>
+        <PageHeader
+          eyebrow="Federated copy"
+          title={dspTitle(copy) || `${participant?.participant_nick || "Participant"}'s catalog`}
+        />
+        {switcher}
+        <p className="text-sm text-muted-foreground">
+          The copy the federated catalog crawled. Datasets, offers and contracts are asked for to
+          the participant directly.
+        </p>
+        <FieldGrid
+          columns={4}
+          fields={[
+            {
+              label: "Participant",
+              value: <span className="capitalize">{participant?.participant_nick}</span>,
+            },
+            {
+              label: "Crawled",
+              value: <FormatDate date={participant?.crawl?.crawled_at ?? undefined} />,
+            },
+            {
+              label: "Data service",
+              value: copyService && <Identifier value={String(copyService["@id"] ?? "")} />,
+            },
+            {
+              label: "DSP endpoint",
+              value: copyService && (
+                <span className="break-all font-mono text-xs">{text(copyService.endpointURL)}</span>
+              ),
+            },
+          ]}
+        />
+        <h2 className="flex items-center gap-2 pt-2 text-xs font-semibold uppercase tracking-wide text-foreground-300">
+          Datasets in the copy <CountBadge n={copyDatasets.length} showZero />
+        </h2>
+        {copyDatasets.length > 0 ? (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            {copyDatasets.map((dataset) => (
+              <DatasetItem
+                key={dataset.id}
+                title={dataset.title}
+                description={dataset.description}
+                date={dataset.issued}
+                prevRoute={participantId}
+                datasetId={dataset.id}
+                ownDataset={false}
+                dataset={dataset.node}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-lg border border-dashed border-line py-8 text-center text-sm text-foreground-300">
+            The crawled copy has no datasets.
+          </p>
+        )}
+      </PageLayout>
+    );
+  }
+
   if (connection !== "catalog") {
     const nick = participant?.participant_nick || "this participant";
     return (
       <PageLayout>
         <PageHeader title={`${participant?.participant_nick || "Participant"}'s Catalog`} />
+        {switcher}
         <Card className="p-6 max-w-lg">
           <CardTitle className="mb-4">Request access to {nick}</CardTitle>
           {connection === "datasets" && (
@@ -167,6 +261,7 @@ function RouteComponent() {
   return (
     <PageLayout>
       <PageHeader eyebrow="Peer catalog" title={dspTitle(catalog) || `${nick}'s catalog`} />
+      {switcher}
 
       <FieldGrid
         columns={4}
@@ -266,6 +361,9 @@ function RouteComponent() {
 
 export const Route = createFileRoute("/catalog/participant/$participantId/")({
   params: pathIdParams("participantId"),
+  validateSearch: (q: Record<string, unknown>): { view?: View } => ({
+    view: q.view === "direct" || q.view === "federated" ? q.view : undefined,
+  }),
   component: RouteComponent,
   // This connector is not among its own peers: its catalog is the local one.
   beforeLoad: async ({ params, context: { queryClient } }) => {

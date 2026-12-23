@@ -10,6 +10,8 @@ import { PageLayout } from "@eunomia/ui";
 import { useFederatedCatalog } from "shared/src/data/useFederatedCatalog";
 import { usePeerConnections } from "shared/src/data/peerConnection";
 import { useGetMyself } from "shared/src/data/orval/participants/participants";
+import { useFederation } from "shared/src/data/useFederation";
+import { FederationPanel } from "shared/src/components/FederationPanel";
 
 const TITLE = "Catalog Browser";
 const DESCRIPTION =
@@ -32,11 +34,25 @@ const RouteComponent = () => {
   const [query, setQuery] = useState("");
   const [access, setAccess] = useState("all");
   const federated = useFederatedCatalog();
+  const federation = useFederation();
   const connections = usePeerConnections();
 
   // Until this connector is known, its own card would pass for a peer.
   const myself = useGetMyself();
   const myAgent = myself.data?.status === 200 ? myself.data.data : undefined;
+
+  const panel =
+    federation.state === "ready" ? (
+      <FederationPanel federation={federation} myParticipantId={myAgent?.participant_id} />
+    ) : federation.state === "error" ? (
+      <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+        Could not reach the federated catalog
+        {federation.status ? ` (HTTP ${federation.status})` : ""}.
+        <Button size="sm" variant="outline" onClick={federation.retry}>
+          Retry
+        </Button>
+      </div>
+    ) : null;
 
   if (federated.state === "loading" || connections.isLoading || myself.isLoading) {
     return (
@@ -47,6 +63,8 @@ const RouteComponent = () => {
     );
   }
 
+  // Not joined yet (the authority is recorded once its credential is in the wallet): the
+  // federated catalog asks for that credential, so it is offered only after joining.
   if (federated.state === "no-authority") {
     return (
       <PageLayout>
@@ -68,6 +86,21 @@ const RouteComponent = () => {
     );
   }
 
+  // Joined, with a federated catalog this user may not read yet: nothing to browse until it lets
+  // them, and no other directory in its stead.
+  if (federated.state === "no-read") {
+    return (
+      <PageLayout>
+        {header}
+        {panel}
+        <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted-foreground">
+          Request read access to the federated catalog to browse its participants. Peers you are
+          already connected with stay under Connections.
+        </div>
+      </PageLayout>
+    );
+  }
+
   if (federated.state === "error") {
     const status = federated.error instanceof HttpError ? federated.error.status : undefined;
     const reason =
@@ -81,6 +114,7 @@ const RouteComponent = () => {
     return (
       <PageLayout>
         {header}
+        {panel}
         <div
           role="alert"
           className="flex flex-wrap items-center gap-3 rounded-md border border-line p-4 text-sm"
@@ -124,7 +158,7 @@ const RouteComponent = () => {
         </div>
       </PageLayout>
     );
-  const { agents } = federated;
+  const { agents, source } = federated;
 
   const isOwn = (participantId: string) => participantId === myAgent?.participant_id;
   const visibleAgents = agents.filter((p) => {
@@ -150,6 +184,7 @@ const RouteComponent = () => {
   return (
     <PageLayout>
       {header}
+      {panel}
       {federated.stale && <p role="alert">Refresh failed. Showing the previous catalog.</p>}
       {agents.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -181,7 +216,9 @@ const RouteComponent = () => {
       )}
       {agents.length === 0 ? (
         <div className="rounded-lg border border-dashed border-line px-6 py-10 text-center text-sm text-muted-foreground">
-          The authority lists no participants yet.
+          {source === "federation"
+            ? "No participant is enrolled in the federated catalog yet."
+            : "The authority lists no participants yet."}
         </div>
       ) : visibleAgents.length === 0 ? (
         <div role="status">

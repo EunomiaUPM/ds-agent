@@ -21,8 +21,34 @@ use catalog_agent::cache::{CatalogCacheTrait, ProjectionKey, RedisCatalogCache};
 use serde_json::json;
 use uuid::Uuid;
 
+/// The cache of an agent no other test uses.
 async fn cache() -> RedisCatalogCache {
-    RedisCatalogCache::new(super::redis().await)
+    let agent = format!("http://{}.example", Uuid::new_v4().simple());
+    RedisCatalogCache::new(super::redis().await, &agent)
+}
+
+/// Two agents on one Redis share neither projections, nor generation, nor their peers' catalogs.
+#[tokio::test]
+#[ignore = "needs REDIS_URL"]
+async fn agents_do_not_share_entries() {
+    let (one, other) = (cache().await, cache().await);
+    let catalog = json!({"@type": "Catalog"});
+    let key = ProjectionKey::of("dsp", "main", "public", 0);
+    one.put_projection(&key, &catalog).await;
+    one.put_peer_catalog("ana", "did:web:peer.example", &catalog)
+        .await
+        .unwrap();
+
+    let versioned = other
+        .get_versioned_projection("dsp", "main", "public")
+        .await;
+    assert_eq!(versioned, (0, None));
+    assert_eq!(other.get_projection(&key).await, None);
+    let peer = other.get_peer_catalog("ana", "did:web:peer.example").await;
+    assert_eq!(peer.unwrap(), None);
+
+    one.invalidate().await;
+    assert_eq!((one.generation().await, other.generation().await), (1, 0));
 }
 
 /// A projection stored under the current generation is read back; after an invalidation the

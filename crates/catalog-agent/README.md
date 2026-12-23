@@ -26,7 +26,8 @@ src/
 │                    main_catalog, peer_catalogs, registry
 ├── data/            DataFactory, repository traits, SeaORM repositories (`Executor`-aware) and migrations
 ├── cache/           Redis Lua or no-op cache for projections and peer catalogs (`cache.backend: redis | none`,
-│                    Redis credentials from the vault; `memory` is refused)
+│                    Redis credentials from the vault; `memory` is refused); keys carry the agent's public
+│                    address, so agents on the same Redis never read each other's catalog
 ├── http/            Management and `/open` public REST routers
 ├── grpc/            gRPC mirror of the management API
 ├── protocols/dsp/   DSP 2025-1 catalog endpoints, outbound RPC queries, schema/normalizer checks

@@ -29,6 +29,7 @@ use policy_api::setup::FrozenExtensions;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
 use ymir_cache::entity::CacheConfig;
+use ymir_core::config::address::{HostSetConfigTrait, Transport};
 use ymir_core::errors::Outcome;
 use ymir_module_loader::AgentModuleTrait;
 use ymir_module_loader::BackgroundWorker;
@@ -72,7 +73,8 @@ impl CatalogAgentModule {
         extensions: &FrozenExtensions,
     ) -> Outcome<Self> {
         let secrets = root.cache_secrets().await;
-        let cache = CatalogCacheFactory::from_config(cache, secrets.as_ref()).await?;
+        let agent = config.address().hosts.url(Transport::Http);
+        let cache = CatalogCacheFactory::from_config(&agent, cache, secrets.as_ref()).await?;
         let policy = CatalogPolicy::of(extensions);
         let ctx = AppContext::build(config, root, cache, events.clone(), ports.clone(), policy);
         let catalog_facade: Arc<dyn CatalogFacadeTrait> =

@@ -21,7 +21,6 @@ jobs:
     with:
       image: ds-agent
       target: final
-    secrets: inherit
 
   auth:
     uses: ./.github/workflows/build-image.yaml
@@ -31,4 +30,3 @@ jobs:
     with:
       image: ds-agent-auth
       target: auth
-    secrets: inherit

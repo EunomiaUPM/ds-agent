@@ -127,7 +127,7 @@ Each box is a crate of this workspace:
 | Gateway and console | [`bff`](crates/bff), [`gui/`](gui) |
 | Foundation | [`common`](crates/common): nine crates the agents share (validation, DSP, RDF, access and facades, extensions, flow, TCK, web, test fixtures) |
 | Extensions | [`extensions/`](extensions): pluggable compile-time packages (`policy/`, `control-plane/`, `dataplane/`) linked via `ext_*` features |
-| Certified distribution | [`monolith`](crates/monolith): every agent composed in one process (`quay.io/eunomia_upm/ds-agent`) |
+| Certified distribution | [`monolith`](crates/monolith): every agent composed in one process (`ghcr.io/eunomiaupm/ds-agent`) |
 
 Every crate has its own README with its structure, API and tests.
 

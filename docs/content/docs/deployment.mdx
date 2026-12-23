@@ -9,7 +9,7 @@ description: "Step-by-step instructions to launch Eunomia DS-Agent across the 15
   time="10 min read"
 />
 
-Eunomia DS-Agent ships as a single-binary executable (`monolith`) packaged into the official container image (`quay.io/eunomia_upm/ds-agent` and `ghcr.io/eunomiaupm/ds-agent`). Every deployment—from local development to Kubernetes/Docker production—follows the exact same **two-phase lifecycle**:
+Eunomia DS-Agent ships as a single-binary executable (`monolith`) packaged into the official container image (`ghcr.io/eunomiaupm/ds-agent`). Every deployment—from local development to Kubernetes/Docker production—follows the exact same **two-phase lifecycle**:
 
 1. **`monolith setup --env-file <config.yaml>`** *(idempotent one-shot init job)*: Seeds missing bootstrap secrets into Vault and runs all SQL migrations on PostgreSQL (`SeaORM`).
 2. **`monolith start --env-file <config.yaml>`** *(runtime daemon)*: Runs boot seeders (such as the default ODRL policy library and main DCAT catalog), mounts the HTTP/gRPC routers and embedded Admin Console (`/admin/`), and supervises all background workers (`WorkerSet`) with graceful `SIGINT`/`SIGTERM` shutdown.

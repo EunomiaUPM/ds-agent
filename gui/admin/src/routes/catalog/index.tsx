@@ -215,14 +215,14 @@ const RouteComponent = () => {
               { value: "catalog", label: "Full catalog" },
               { value: "datasets", label: "Selected datasets" },
               { value: "pending", label: "Pending" },
-              { value: "none", label: "No access" },
+              { value: "none", label: "No live access" },
             ]}
           />
         </div>
       )}
       {firstPeer && (
         <p className="text-sm text-muted-foreground">
-          Open a participant to browse its catalog and request access to it.
+          Open a participant to browse its catalog. To negotiate its offers, request access there.
         </p>
       )}
       {agents.length === 0 ? (

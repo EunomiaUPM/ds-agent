@@ -91,6 +91,8 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
     </div>
   );
 
+  // Stretches the heading's link over the card, so a click anywhere on it opens the participant.
+  const stretched = "after:absolute after:inset-0 after:rounded-xl";
   let headingLink: React.ReactNode;
   const [openForm, setOpenForm] = useState(false);
   // Fixed when the form opens: a grant sent from it turns the connection pending meanwhile.
@@ -106,7 +108,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
     headingLink = (
       <Popover open={openForm} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
-          <button type="button" className="p-0 m-0 text-left w-full">
+          <button type="button" className={`p-0 m-0 text-left w-full ${stretched}`}>
             {headingNode}
           </button>
         </PopoverTrigger>
@@ -137,10 +139,18 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
       </Popover>
     );
   } else if (ownCatalog) {
-    headingLink = <Link to={"/my-catalog"}>{headingNode}</Link>;
+    headingLink = (
+      <Link to={"/my-catalog"} className={stretched}>
+        {headingNode}
+      </Link>
+    );
   } else if (id !== null && (copy || connection !== "none")) {
     headingLink = (
-      <Link to={"/catalog/participant/$participantId"} params={{ participantId: id }}>
+      <Link
+        to={"/catalog/participant/$participantId"}
+        params={{ participantId: id }}
+        className={stretched}
+      >
         {headingNode}
       </Link>
     );
@@ -151,7 +161,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
   return (
     <Card
       variant="interactive"
-      className={`h-full flex flex-col justify-between transition-all duration-200 ${unavailableCatalogClasses} ${
+      className={`relative h-full flex flex-col justify-between transition-all duration-200 ${unavailableCatalogClasses} ${
         connected && !ownCatalog ? "border-emerald-500/30 hover:border-emerald-500/60" : ""
       }`}
     >
@@ -179,6 +189,14 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
           ) : connection === "pending" ? (
             <Badge variant="status" state="pending" className="text-xs">
               Awaiting response
+            </Badge>
+          ) : copy ? (
+            <Badge
+              variant="outline"
+              className="text-xs"
+              title="You can browse this copy. Request access to read the live offers and negotiate."
+            >
+              No live access
             </Badge>
           ) : (
             <Badge variant="status" state="error" className="text-xs">

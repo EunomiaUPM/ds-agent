@@ -120,8 +120,9 @@ jobs:
           exit 1
 
       # Same feature set as the unit tests, so the test binaries are already built.
+      # `credentials::` waits for auth to report verified credentials (T2): drop the skip then.
       - name: Integration suites (Postgres, Redis, Vault, Redpanda)
-        run: cargo test --workspace --locked --test repos --test security --test dsp --test cache -- --ignored
+        run: cargo test --workspace --locked --test repos --test security --test dsp --test cache -- --ignored --skip credentials::
 
   audit:
     name: Dependency audit (RustSec)

@@ -90,6 +90,20 @@ impl GrantsFacadeTrait for TckGrants {
             .await
     }
 
+    async fn pending_peer_token(
+        &self,
+        user: &UserInfo,
+        participant_id: String,
+        need: AccessNeed,
+    ) -> Outcome<PeerToken> {
+        if Self::is_tck(&participant_id) {
+            return Ok(PeerToken::Ready(participant_id));
+        }
+        self.inner
+            .pending_peer_token(user, participant_id, need)
+            .await
+    }
+
     async fn refresh_peer_token(
         &self,
         user: &UserInfo,

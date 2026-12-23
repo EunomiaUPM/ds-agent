@@ -88,6 +88,11 @@ impl From<Errors> for FlowError {
                 status: err.http_code().map(|c| c.as_u16()).unwrap_or(0),
                 answer: err.reason().to_string(),
             },
+            Errors::ForbiddenError { .. } => Self::Denied(common_validation::violation(
+                "access",
+                codes::NOT_ALLOWED,
+                err.reason().to_string(),
+            )),
             Errors::FormatError { .. } | Errors::ParseError { .. } => Self::Rejected(
                 common_validation::violation("body", codes::MALFORMED, err.reason().to_string()),
             ),

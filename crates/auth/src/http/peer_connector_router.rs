@@ -25,7 +25,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use common_access::facades::auth::grants::PeerToken;
-use common_access::facades::auth::grants::{HeldTokenRequest, PeerTokenRequest};
+use common_access::facades::auth::grants::{
+    HeldTokenRequest, PeerTokenRequest, PendingTokenRequest,
+};
 use common_dsp::routes::auth::peer_connection;
 use serde_json::Value;
 use ymir_core::errors::AppResult;
@@ -93,6 +95,10 @@ impl OnboarderRouter {
             .route(
                 peer_connection::TOKEN_REFRESH,
                 post(Self::refresh_peer_token),
+            )
+            .route(
+                peer_connection::TOKEN_PENDING,
+                post(Self::pending_peer_token),
             )
             .route(peer_connection::TOKEN_HELD, post(Self::held_peer_token))
             .with_state(self.peer_connector.clone())
@@ -175,6 +181,22 @@ impl OnboarderRouter {
         let payload = Extract::payload(payload)?;
         let token = peer_connector
             .peer_token(&user, &id, &payload.need, payload.requested)
+            .await?;
+        Ok(Self::token_response(token))
+    }
+
+    /// How the caller's pending grant with peer `id` goes: `200` with the token, `202` while it is
+    /// pending and `403` once it ends without access.
+    async fn pending_peer_token(
+        State(peer_connector): State<Arc<dyn PeerTokenModule>>,
+        user: UserInfo,
+        Path(id): Path<String>,
+        payload: Result<Json<PendingTokenRequest>, JsonRejection>,
+    ) -> AppResult<Response> {
+        let id = PathId::decode(&id)?;
+        let payload = Extract::payload(payload)?;
+        let token = peer_connector
+            .pending_peer_token(&user, &id, &payload.need)
             .await?;
         Ok(Self::token_response(token))
     }

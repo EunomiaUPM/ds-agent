@@ -82,6 +82,23 @@ impl GrantsFacadeTrait for GrantsLocalFacade {
         err,
         fields(peer.service = "auth", user = %user.id())
     )]
+    async fn pending_peer_token(
+        &self,
+        user: &UserInfo,
+        participant_id: String,
+        need: AccessNeed,
+    ) -> Outcome<PeerToken> {
+        self.peer_connector
+            .pending_peer_token(user, &participant_id, &need)
+            .await
+    }
+
+    #[tracing::instrument(
+        level = "info",
+        skip_all,
+        err,
+        fields(peer.service = "auth", user = %user.id())
+    )]
     async fn refresh_peer_token(
         &self,
         user: &UserInfo,

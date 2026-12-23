@@ -85,6 +85,16 @@ pub trait GrantsFacadeTrait: Send + Sync {
         requested: bool,
     ) -> Outcome<PeerToken>;
 
+    /// How the grant that `peer_token` left `Pending` goes, for who waits for it. It never requests
+    /// another grant: one that ended without access is a forbidden error with the reason, instead
+    /// of being asked for again.
+    async fn pending_peer_token(
+        &self,
+        user: &UserInfo,
+        participant_id: String,
+        need: AccessNeed,
+    ) -> Outcome<PeerToken>;
+
     async fn refresh_peer_token(
         &self,
         user: &UserInfo,
@@ -125,6 +135,12 @@ pub struct AuthorizeTokenRequest {
 /// Body of the auth agent's call for the token a user already holds towards a peer.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct HeldTokenRequest {
+    pub need: AccessNeed,
+}
+
+/// Body of the auth agent's call following a grant that is still pending.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PendingTokenRequest {
     pub need: AccessNeed,
 }
 

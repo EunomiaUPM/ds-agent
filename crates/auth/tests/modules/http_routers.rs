@@ -176,3 +176,42 @@ async fn peer_token_route_maps_ready_and_pending_and_verifier_route_maps_replay_
     let replay_resp = router.oneshot(replay_req).await.unwrap();
     assert_eq!(replay_resp.status(), StatusCode::CONFLICT);
 }
+
+/// Following a grant the peer refused answers `403` with the reason in `details`, which the remote
+/// facade reads back.
+#[tokio::test]
+async fn pending_peer_token_route_answers_403_when_the_grant_was_refused() {
+    let mut d = Doubles::default();
+    d.repos
+        .sent_grant
+        .expect_get_active_access()
+        .returning(|_, _| Ok(None));
+    d.repos
+        .sent_grant
+        .expect_has_open_access()
+        .returning(|_, _, _| Ok(false));
+    let encoded_peer = URL_SAFE_NO_PAD.encode("did:web:peer");
+    let body = serde_json::json!({
+        "need": ymir_gnap::grant_request::access::AccessNeed::Catalog {
+            base: "http://peer/dsp/current".to_string(),
+        }
+    });
+
+    let request = Request::builder()
+        .method("POST")
+        .uri(format!(
+            "/api/v1/peer-connection/token/{encoded_peer}/pending"
+        ))
+        .header(AUTHORIZATION, "Bearer ana-token")
+        .header(CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let response = build_router(d).oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(body["details"], "did:web:peer did not grant the access");
+}

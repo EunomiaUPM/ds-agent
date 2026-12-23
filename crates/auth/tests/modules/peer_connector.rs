@@ -24,7 +24,7 @@ use common_test_utils::scopes::TestUsers;
 use ymir_core::errors::Errors;
 use ymir_gnap::finish::{ApprovedCallbackBody, CallbackBody, RejectedCallbackBody};
 use ymir_gnap::grant_request::access::AccessNeed;
-use ymir_gnap::grant_response::TokenAnswer;
+use ymir_gnap::grant_response::{ErrorCode, ErrorValue, TokenAnswer};
 use ymir_gnap::GrantStatus;
 use ymir_oid4vc::verification::{VerificationStatus, VerifierProof};
 use ymir_wallet_client::types::Oid4vcUri;
@@ -447,4 +447,270 @@ async fn no_own_grant_waits_for_the_one_in_progress() {
         .unwrap();
 
     assert_eq!(token, PeerToken::Pending);
+}
+
+/// Ana has no approved grant with the peer, which she knows; whether she has one open.
+fn without_grant(d: &mut Doubles, open: bool) {
+    d.repos
+        .sent_grant
+        .expect_get_active_access()
+        .returning(|_, _| Ok(None));
+    d.repos
+        .sent_grant
+        .expect_has_open_access()
+        .returning(move |_, _, _| Ok(open));
+    d.repos
+        .participant
+        .expect_get_by_id()
+        .returning(|id| Ok(participant(id)));
+    d.peer_connector
+        .expect_discover_gate()
+        .returning(|_| Ok("http://peer/gnap/grant".to_string()));
+}
+
+/// Ana's approved grant with the peer, whose token does not cover what she needs.
+fn grant_without_the_need(d: &mut Doubles) {
+    let approved = |id: &str| {
+        let mut grant = sent_grant("ana", "/admin/upm", id, true);
+        grant.status = GrantStatus::Approved;
+        grant.final_token = Some("old-token".to_string());
+        grant
+    };
+    d.repos
+        .sent_grant
+        .expect_get_active_access()
+        .returning(move |_, _| Ok(Some(approved("g-1"))));
+    d.repos
+        .sent_grant
+        .expect_get_by_id()
+        .returning(move |id| Ok(approved(id)));
+    d.repos
+        .resource_req
+        .expect_get_by_id()
+        .returning(|id| Ok(resource_req(id)));
+}
+
+/// The last presentation of the grant, ended with `status` and `reason`.
+fn last_presentation(d: &mut Doubles, status: VerificationStatus, reason: Option<&'static str>) {
+    d.repos
+        .sent_verification
+        .expect_get_latest_by_grant()
+        .returning(move |id| {
+            let mut verification = sent_verification(id);
+            verification.status = status.clone();
+            verification.reason = reason.map(str::to_string);
+            Ok(verification)
+        });
+}
+
+/// One `PATCH` of the grant, which the peer answers with `what`.
+fn widening(d: &mut Doubles, what: TokenAnswer) {
+    d.repos.resource_req.expect_update().returning(Ok);
+    d.repos
+        .sent_interaction
+        .expect_get_latest_by_grant()
+        .returning(|id| Ok(sent_interaction(id)));
+    d.peer_connector
+        .expect_build_interaction_plan()
+        .returning(sent_interaction_plan);
+    d.repos
+        .sent_interaction
+        .expect_create()
+        .returning(|plan| Ok(sent_interaction(&plan.grant_id)));
+    d.peer_connector
+        .expect_send_modify_req()
+        .times(1)
+        .returning(|_, _, req| Ok(issued_token_response("old-token", req)));
+    d.peer_connector
+        .expect_manage_grant_resp()
+        .return_once(move |_, _, _| Ok(what));
+    d.repos.sent_grant.expect_update().returning(Ok);
+    d.repos.sent_interaction.expect_update().returning(Ok);
+}
+
+/// A grant the peer approves within the request gives its token at once.
+#[tokio::test]
+async fn grant_approved_at_once_gives_its_token() {
+    let mut d = Doubles::default();
+    without_grant(&mut d, false);
+    connection(
+        &mut d,
+        true,
+        TokenAnswer::Granted(Box::new(resource_req("g-1").access_token("final"))),
+    );
+    d.repos.resource_req.expect_get_by_id().returning(|id| {
+        let mut req = resource_req(id);
+        req.granted = Some(req.access.clone());
+        Ok(req)
+    });
+    d.repos.resource_req.expect_update().returning(Ok);
+    d.repos
+        .participant
+        .expect_create_if_absent()
+        .returning(|plan| Ok(participant(&plan.participant_id)));
+    d.repos
+        .participant_relation
+        .expect_force_update()
+        .returning(Ok);
+    d.repos.sent_grant.expect_get_by_id().returning(|id| {
+        let mut grant = sent_grant("ana", "/admin/upm", id, true);
+        grant.status = GrantStatus::Approved;
+        grant.final_token = Some("final".to_string());
+        Ok(grant)
+    });
+
+    let token = d
+        .core()
+        .peer_token(&ana(), "did:web:peer", &catalog(), true)
+        .await
+        .unwrap();
+
+    assert_eq!(token, PeerToken::Ready("final".to_string()));
+}
+
+/// A grant whose presentation fails is refused with the reason, and finalized so that the next
+/// call can request another.
+#[tokio::test]
+async fn failed_presentation_refuses_the_token_and_ends_the_grant() {
+    let mut d = Doubles::default();
+    without_grant(&mut d, false);
+    d.repos
+        .sent_grant
+        .expect_update()
+        .withf(|grant| grant.status == GrantStatus::Finalized)
+        .times(1)
+        .returning(Ok);
+    connection(
+        &mut d,
+        true,
+        TokenAnswer::Presentation("openid4vp://peer".to_string()),
+    );
+    presentation_requested(&mut d);
+    d.wallet.expect_resolve_oid4vp().returning(|_| {
+        Ok(presentation_request(
+            VerifierProof::SignedBy {
+                did: "did:web:peer".to_string(),
+            },
+            "http://peer/verify",
+        ))
+    });
+    d.wallet
+        .expect_process_oid4vp()
+        .returning(|_| Err(Errors::forbidden("no DataSpaceParticipant")));
+    d.repos.sent_verification.expect_update().returning(Ok);
+    d.repos
+        .sent_grant
+        .expect_get_by_id()
+        .returning(|id| Ok(sent_grant("ana", "/admin/upm", id, true)));
+    last_presentation(
+        &mut d,
+        VerificationStatus::Failed,
+        Some("no DataSpaceParticipant"),
+    );
+
+    let error = d
+        .core()
+        .peer_token(&ana(), "did:web:peer", &catalog(), true)
+        .await
+        .expect_err("the access was not given");
+
+    assert!(matches!(error, Errors::ForbiddenError { .. }));
+    assert!(error.reason().contains("no DataSpaceParticipant"));
+}
+
+/// A peer that denies the request outright refuses the token.
+#[tokio::test]
+async fn denied_request_refuses_the_token() {
+    let mut d = Doubles::default();
+    without_grant(&mut d, false);
+    connection(
+        &mut d,
+        true,
+        TokenAnswer::Refused(ErrorValue::Code(ErrorCode::RequestDenied)),
+    );
+
+    let error = d
+        .core()
+        .peer_token(&ana(), "did:web:peer", &catalog(), true)
+        .await
+        .expect_err("the access was not given");
+
+    assert!(matches!(error, Errors::ForbiddenError { .. }));
+}
+
+/// A widening the peer does not give is refused: the token of before does not cover the need.
+#[tokio::test]
+async fn widening_not_given_refuses_the_old_token() {
+    let mut d = Doubles::default();
+    grant_without_the_need(&mut d);
+    last_presentation(
+        &mut d,
+        VerificationStatus::Failed,
+        Some("no dataset credential"),
+    );
+    widening(&mut d, TokenAnswer::Wait);
+
+    let error = d
+        .core()
+        .peer_token(&ana(), "did:web:peer", &catalog(), true)
+        .await
+        .expect_err("the old token does not serve");
+
+    assert!(matches!(error, Errors::ForbiddenError { .. }));
+    assert!(error.reason().contains("no dataset credential"));
+}
+
+/// Following a grant that ended without access is a refusal, and requests nothing: the doubles
+/// expect no grant request.
+#[tokio::test]
+async fn following_a_refused_grant_does_not_request_another() {
+    let mut d = Doubles::default();
+    without_grant(&mut d, false);
+
+    let error = d
+        .core()
+        .pending_peer_token(&ana(), "did:web:peer", &catalog())
+        .await
+        .expect_err("the grant ended without access");
+
+    assert!(matches!(error, Errors::ForbiddenError { .. }));
+}
+
+/// Following a grant that is still open keeps waiting.
+#[tokio::test]
+async fn following_an_open_grant_keeps_waiting() {
+    let mut d = Doubles::default();
+    without_grant(&mut d, true);
+
+    let token = d
+        .core()
+        .pending_peer_token(&ana(), "did:web:peer", &catalog())
+        .await
+        .unwrap();
+
+    assert_eq!(token, PeerToken::Pending);
+}
+
+/// The grant waited for may be another call's, approved without what this one needs: it is widened
+/// once, and a presentation it did not pass is not asked for again.
+#[tokio::test]
+async fn following_a_grant_without_the_need_widens_it_unless_refused() {
+    let mut d = Doubles::default();
+    grant_without_the_need(&mut d);
+    last_presentation(&mut d, VerificationStatus::Verified, None);
+    widening(&mut d, TokenAnswer::Wait);
+    let widened = d
+        .core()
+        .pending_peer_token(&ana(), "did:web:peer", &catalog())
+        .await;
+    assert!(matches!(widened, Err(Errors::ForbiddenError { .. })));
+
+    let mut d = Doubles::default();
+    grant_without_the_need(&mut d);
+    last_presentation(&mut d, VerificationStatus::Refused, None);
+    let refused = d
+        .core()
+        .pending_peer_token(&ana(), "did:web:peer", &catalog())
+        .await;
+    assert!(matches!(refused, Err(Errors::ForbiddenError { .. })));
 }

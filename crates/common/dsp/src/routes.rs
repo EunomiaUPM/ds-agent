@@ -77,6 +77,8 @@ pub mod auth {
         /// The caller's token towards a peer, by the peer's participant id (grants facade).
         pub const TOKEN: &str = "/token/{id}";
         pub const TOKEN_REFRESH: &str = "/token/{id}/refresh";
+        /// How the caller's pending grant with a peer goes, without requesting another.
+        pub const TOKEN_PENDING: &str = "/token/{id}/pending";
         /// The token the caller already holds towards a peer, if it covers what is read.
         pub const TOKEN_HELD: &str = "/token/{id}/held";
     }

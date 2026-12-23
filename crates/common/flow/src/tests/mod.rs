@@ -21,6 +21,7 @@ use common_validation::registry::{Origin, RegistryKey};
 use common_validation::{Stage, ValidationRegistry, Validator};
 
 mod checkpoint;
+mod error;
 mod idempotency;
 mod runner;
 

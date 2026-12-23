@@ -22,11 +22,13 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use axum::http::StatusCode;
 use common_dsp::routes::auth::{gate, peer_connection};
+use serde::Serialize;
+use serde_json::Value;
 use ymir_client::HttpBody;
 use ymir_client::{http_client, ResponseExt};
 use ymir_client::{ClientExt, ClientTrait};
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_http::extract::PathId;
@@ -35,7 +37,7 @@ use ymir_vault::VaultTrait;
 
 use super::{
     AuthorizeTokenRequest, GrantsFacadeTrait, HeldTokenRequest, PeerToken, PeerTokenRequest,
-    VerifiedPeer, VerifyTokenRequest,
+    PendingTokenRequest, VerifiedPeer, VerifyTokenRequest,
 };
 use crate::facades::service_headers::service_headers;
 
@@ -73,24 +75,37 @@ impl GrantsRemoteFacade {
         )
     }
 
-    async fn post_token(
+    async fn post_token<B: Serialize + Sync>(
         &self,
         route: &str,
         participant_id: &str,
-        need: AccessNeed,
-        requested: bool,
+        body: &B,
     ) -> Outcome<PeerToken> {
         let url = self.token_url(route, participant_id);
-        let body = HttpBody::json(&PeerTokenRequest { need, requested })?;
         let response = http_client()
-            .post(&url, service_headers(&*self.vault).await, body)
-            .await?
-            .ensure_success()
+            .post(
+                &url,
+                service_headers(&*self.vault).await,
+                HttpBody::json(body)?,
+            )
             .await?;
+        if response.status() == StatusCode::FORBIDDEN {
+            return Err(Self::refusal(response.parse_json().await.ok()));
+        }
+        let response = response.ensure_success().await?;
         if response.status() == StatusCode::ACCEPTED {
             return Ok(PeerToken::Pending);
         }
         Ok(PeerToken::Ready(response.parse_json().await?))
+    }
+
+    /// The refusal the auth agent answers with a 403, as the local facade gives it.
+    fn refusal(body: Option<Value>) -> Errors {
+        let reason = body
+            .as_ref()
+            .and_then(|body| body["details"].as_str())
+            .unwrap_or("the peer refused the access");
+        Errors::forbidden(reason)
     }
 }
 
@@ -137,8 +152,28 @@ impl GrantsFacadeTrait for GrantsRemoteFacade {
         need: AccessNeed,
         requested: bool,
     ) -> Outcome<PeerToken> {
-        self.post_token(peer_connection::TOKEN, &participant_id, need, requested)
-            .await
+        self.post_token(
+            peer_connection::TOKEN,
+            &participant_id,
+            &PeerTokenRequest { need, requested },
+        )
+        .await
+    }
+
+    /// `participant_id` travels as in `peer_token`, and `user` does not travel yet either.
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "auth"))]
+    async fn pending_peer_token(
+        &self,
+        _user: &UserInfo,
+        participant_id: String,
+        need: AccessNeed,
+    ) -> Outcome<PeerToken> {
+        self.post_token(
+            peer_connection::TOKEN_PENDING,
+            &participant_id,
+            &PendingTokenRequest { need },
+        )
+        .await
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "auth"))]
@@ -152,8 +187,7 @@ impl GrantsFacadeTrait for GrantsRemoteFacade {
         self.post_token(
             peer_connection::TOKEN_REFRESH,
             &participant_id,
-            need,
-            requested,
+            &PeerTokenRequest { need, requested },
         )
         .await
     }

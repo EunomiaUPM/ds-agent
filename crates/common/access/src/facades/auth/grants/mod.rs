@@ -24,7 +24,10 @@ mod remote;
 
 pub use facade::{
     AuthorizeTokenRequest, GrantsFacadeTrait, HeldTokenRequest, MockGrantsFacadeTrait, PeerToken,
-    PeerTokenRequest, VerifiedPeer, VerifyTokenRequest,
+    PeerTokenRequest, PendingTokenRequest, VerifiedPeer, VerifyTokenRequest,
 };
 pub use peer_token::GrantsFacadeExt;
 pub use remote::GrantsRemoteFacade;
+
+#[cfg(test)]
+mod tests;

@@ -25,6 +25,7 @@ use ymir_gnap::entities::sent_grant;
 use ymir_gnap::grant_request::access::{AccessNeed, ResourceAccess};
 use ymir_gnap::grant_response::RotationAnswer;
 use ymir_gnap::GrantStatus;
+use ymir_oid4vc::entities::sent_verification;
 use ymir_oid4vc::verification::VerificationStatus;
 
 use super::PeerConnectorModule;
@@ -66,6 +67,42 @@ pub trait PeerTokenModule: PeerConnectorModule + Send + Sync + 'static {
                     .await
             }
         }
+    }
+
+    /// How the grant that `peer_token` left pending goes: its token once approved, or a forbidden
+    /// error once it ends without access. It never requests another grant, so polling it does not
+    /// ask again what the peer refused; it only widens the grant if it came without `need`.
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id()))]
+    async fn pending_peer_token(
+        &self,
+        user: &UserInfo,
+        participant_id: &str,
+        need: &AccessNeed,
+    ) -> Outcome<PeerToken> {
+        if let Some(grant) = self.usable_access(user, participant_id).await? {
+            if self.covers(&grant.id, need).await? {
+                return Ok(grant
+                    .final_token
+                    .map_or(PeerToken::Pending, PeerToken::Ready));
+            }
+            let latest = self.latest_verification(&grant.id).await;
+            return match latest.filter(not_presented) {
+                Some(refused) => Err(access_refused(participant_id, Some(refused))),
+                None => self.widen_access(grant, need).await,
+            };
+        }
+
+        let processing_since = Utc::now() - Duration::seconds(EXPIRY_MARGIN_SECS);
+        let open = self
+            .repo()
+            .sent_grant()
+            .has_open_access(user.id(), participant_id, processing_since)
+            .await?;
+        // The peer may have approved it between both reads: the next poll takes its token.
+        if open || self.usable_access(user, participant_id).await?.is_some() {
+            return Ok(PeerToken::Pending);
+        }
+        Err(access_refused(participant_id, None))
     }
 
     /// The token `user` holds towards `participant_id`, if its grant already covers `need`.
@@ -288,8 +325,40 @@ pub trait PeerTokenModule: PeerConnectorModule + Send + Sync + 'static {
             auto: true,
             requested,
         };
-        self.req_peer_connection(user, payload).await?;
-        Ok(PeerToken::Pending)
+        let id = self
+            .req_peer_connection(user, payload)
+            .await
+            .map_err(untrusted_as_refused)?;
+        self.settle_access(&id, need).await
+    }
+
+    /// How the automatic grant `id`, just requested, ended. The peer pushes its callback before it
+    /// answers the presentation, so by now the grant is usually approved or refused.
+    ///
+    /// One whose presentation failed is finalized: nothing can complete it, and while it stays open
+    /// no other is requested.
+    #[tracing::instrument(level = "info", skip_all, err)]
+    async fn settle_access(&self, id: &str, need: &AccessNeed) -> Outcome<PeerToken> {
+        let grant = self.repo().sent_grant().get_by_id(id).await?;
+        let peer = grant.participant_id.clone();
+        match grant.status {
+            GrantStatus::Approved if self.covers(id, need).await? => Ok(grant
+                .final_token
+                .map_or(PeerToken::Pending, PeerToken::Ready)),
+            GrantStatus::Approved | GrantStatus::Finalized => {
+                Err(access_refused(&peer, self.latest_verification(id).await))
+            }
+            GrantStatus::Pending | GrantStatus::Processing => {
+                match self.latest_verification(id).await.filter(not_presented) {
+                    Some(failed) => {
+                        let grant = self.finalize_sent(grant).await?;
+                        self.peer_event(&grant, GrantChange::Finalized).await;
+                        Err(access_refused(&peer, Some(failed)))
+                    }
+                    None => Ok(PeerToken::Pending),
+                }
+            }
+        }
     }
 
     #[tracing::instrument(level = "info", skip_all, err)]
@@ -307,13 +376,37 @@ pub trait PeerTokenModule: PeerConnectorModule + Send + Sync + 'static {
         self.req_peer_connection(user, payload).await.map(|_| ())
     }
 
+    /// `user`'s approved grant with `participant_id`, if its token has not expired.
+    async fn usable_access(
+        &self,
+        user: &UserInfo,
+        participant_id: &str,
+    ) -> Outcome<Option<sent_grant::Model>> {
+        let active = self
+            .repo()
+            .sent_grant()
+            .get_active_access(user.id(), participant_id)
+            .await?;
+        Ok(active.filter(|grant| is_valid_at(grant.final_expires_at, Utc::now())))
+    }
+
+    /// The last presentation the peer asked for in grant `id`, if it asked for any.
+    async fn latest_verification(&self, id: &str) -> Option<sent_verification::Model> {
+        self.repo()
+            .sent_verification()
+            .get_latest_by_grant(id)
+            .await
+            .ok()
+    }
+
     /// Whether what grant `id` was granted covers `need`.
     async fn covers(&self, id: &str, need: &AccessNeed) -> Outcome<bool> {
         let granted = self.repo().resource_req().get_by_id(id).await?.granted;
         Ok(need.covered_by(granted.as_deref().unwrap_or_default()))
     }
 
-    /// Widens an approved grant to `need` (`PATCH`), unless a widening is still pending.
+    /// Widens an approved grant to `need` (`PATCH`), unless a widening is still pending. A grant
+    /// left without `need` is a forbidden error: its token does not serve for it.
     #[tracing::instrument(level = "info", skip_all, err)]
     async fn widen_access(
         &self,
@@ -321,32 +414,29 @@ pub trait PeerTokenModule: PeerConnectorModule + Send + Sync + 'static {
         need: &AccessNeed,
     ) -> Outcome<PeerToken> {
         let since = Utc::now() - Duration::seconds(PENDING_GRANT_TTL_SECS);
-        let latest = self
-            .repo()
-            .sent_verification()
-            .get_latest_by_grant(&grant.id)
+        let widening = self
+            .latest_verification(&grant.id)
             .await
-            .ok();
-        let widening =
-            latest.is_some_and(|v| v.status == VerificationStatus::Pending && v.created_at > since);
+            .is_some_and(|v| v.status == VerificationStatus::Pending && v.created_at > since);
         if !widening {
-            self.modify_access(grant.clone(), need.to_request()).await?;
+            self.modify_access(grant.clone(), need.to_request())
+                .await
+                .map_err(untrusted_as_refused)?;
         }
         let grant = self.repo().sent_grant().get_by_id(&grant.id).await?;
-        let pending = self
-            .repo()
-            .sent_verification()
-            .get_latest_by_grant(&grant.id)
-            .await
-            .is_ok_and(|v| v.status == VerificationStatus::Pending);
-        match (
-            self.covers(&grant.id, need).await?,
-            pending,
-            grant.final_token,
-        ) {
-            (false, true, _) | (_, _, None) => Ok(PeerToken::Pending),
-            (_, _, Some(token)) => Ok(PeerToken::Ready(token)),
+        if self.covers(&grant.id, need).await? {
+            return Ok(grant
+                .final_token
+                .map_or(PeerToken::Pending, PeerToken::Ready));
         }
+        let latest = self.latest_verification(&grant.id).await;
+        let presenting = latest
+            .as_ref()
+            .is_some_and(|v| v.status == VerificationStatus::Pending);
+        if presenting || grant.status == GrantStatus::Processing {
+            return Ok(PeerToken::Pending);
+        }
+        Err(access_refused(&grant.participant_id, latest))
     }
 
     /// Asks the peer for what grant `grant` has plus `more`, and follows its answer.
@@ -398,5 +488,33 @@ fn is_valid_at(at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
     match at {
         Some(at) => at > now,
         None => true,
+    }
+}
+
+/// Whether `verification` ended without the peer accepting what it asked for.
+fn not_presented(verification: &sent_verification::Model) -> bool {
+    matches!(
+        verification.status,
+        VerificationStatus::Failed | VerificationStatus::Refused | VerificationStatus::Expired
+    )
+}
+
+/// A request that is not the peer's gives no access either, so its error is a refusal too.
+fn untrusted_as_refused(error: Errors) -> Errors {
+    match error {
+        Errors::SecurityError { .. } => {
+            Errors::forbidden(error.reason().to_string()).with_source(error)
+        }
+        error => error,
+    }
+}
+
+/// The error for access `participant_id` did not give, with the reason of its `last` presentation.
+fn access_refused(participant_id: &str, last: Option<sent_verification::Model>) -> Errors {
+    match last.and_then(|verification| verification.reason) {
+        Some(reason) => Errors::forbidden(format!(
+            "{participant_id} did not grant the access: {reason}"
+        )),
+        None => Errors::forbidden(format!("{participant_id} did not grant the access")),
     }
 }

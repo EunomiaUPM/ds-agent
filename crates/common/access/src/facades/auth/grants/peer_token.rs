@@ -41,7 +41,7 @@ const PEER_TOKEN_POLL: Duration = Duration::from_secs(1);
 #[async_trait]
 pub trait GrantsFacadeExt: GrantsFacadeTrait {
     /// The token `user` presents to `participant_id`, waiting up to 20 seconds while its grant is
-    /// pending; `None` if it is still pending then.
+    /// pending; `None` if it is still pending then, and a forbidden error if the peer refuses it.
     async fn obtain_peer_token(
         &self,
         user: &UserInfo,
@@ -52,11 +52,12 @@ pub trait GrantsFacadeExt: GrantsFacadeTrait {
         let first = self
             .peer_token(user, participant_id.to_string(), need.clone(), requested)
             .await?;
-        wait_peer_token(self, user, participant_id, need, requested, first).await
+        wait_peer_token(self, user, participant_id, need, first).await
     }
 
     /// Sends with the token towards `participant_id` (without one if it cannot be had) and, if the
-    /// peer answers 401, once more with a refreshed one.
+    /// peer answers 401, once more with a refreshed one. If the peer refuses the access, nothing is
+    /// sent: the error is its refusal.
     async fn send_with_peer_token<T, F, Fut>(
         &self,
         user: &UserInfo,
@@ -75,6 +76,7 @@ pub trait GrantsFacadeExt: GrantsFacadeTrait {
             .await
         {
             Ok(token) => token,
+            Err(e) if is_refusal(&e) => return Err(e),
             Err(e) => {
                 tracing::warn!("No token towards {participant_id}, sending without one: {e}");
                 None
@@ -90,12 +92,13 @@ pub trait GrantsFacadeExt: GrantsFacadeTrait {
             .refresh_peer_token(user, participant_id.to_string(), need.clone(), requested)
             .await
         {
-            Ok(first) => wait_peer_token(self, user, participant_id, need, requested, first).await,
+            Ok(first) => wait_peer_token(self, user, participant_id, need, first).await,
             Err(e) => Err(e),
         };
         match refreshed {
             Ok(Some(token)) => send(Some(bearer_headers(&token)?)).await,
             Ok(None) => result,
+            Err(e) if is_refusal(&e) => Err(e),
             Err(e) => {
                 tracing::warn!("Could not refresh the token towards {participant_id}: {e}");
                 result
@@ -131,13 +134,12 @@ pub trait GrantsFacadeExt: GrantsFacadeTrait {
 
 impl<G: GrantsFacadeTrait + ?Sized> GrantsFacadeExt for G {}
 
-/// Asks again every [`PEER_TOKEN_POLL`] while the grant is pending, up to [`PEER_TOKEN_WAIT`].
+/// Follows a pending grant every [`PEER_TOKEN_POLL`], up to [`PEER_TOKEN_WAIT`].
 async fn wait_peer_token<G: GrantsFacadeTrait + ?Sized>(
     grants: &G,
     user: &UserInfo,
     participant_id: &str,
     need: &AccessNeed,
-    requested: bool,
     first: PeerToken,
 ) -> Outcome<Option<String>> {
     let deadline = Instant::now() + PEER_TOKEN_WAIT;
@@ -148,12 +150,17 @@ async fn wait_peer_token<G: GrantsFacadeTrait + ?Sized>(
             PeerToken::Pending if Instant::now() + PEER_TOKEN_POLL <= deadline => {
                 tokio::time::sleep(PEER_TOKEN_POLL).await;
                 state = grants
-                    .peer_token(user, participant_id.to_string(), need.clone(), requested)
+                    .pending_peer_token(user, participant_id.to_string(), need.clone())
                     .await?;
             }
             PeerToken::Pending => return Ok(None),
         }
     }
+}
+
+/// Whether the peer refused the access, unlike a token that could not be asked for.
+fn is_refusal(error: &Errors) -> bool {
+    matches!(error, Errors::ForbiddenError { .. })
 }
 
 fn is_unauthorized(error: &Errors) -> bool {

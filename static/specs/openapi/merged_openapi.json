@@ -181,6 +181,10 @@
       "description": "Catalogs of peers, cached from DSP catalog requests"
     },
     {
+      "name": "Federation",
+      "description": "The federated catalog the agent enrols in and reads"
+    },
+    {
       "name": "Catalog Protocol",
       "description": "DSP endpoints called by peers"
     },
@@ -12339,6 +12343,78 @@
         ]
       }
     },
+    "/api/v1/catalog-agent/federation": {
+      "get": {
+        "tags": [
+          "Federation"
+        ],
+        "operationId": "getFederation",
+        "summary": "The federated catalog this agent may enrol in",
+        "description": "Read from the catalog's DID document. Enrolling (G1) and read access (G3) are asked with `/peer-connection/connect`, giving the catalog's `did`, `url` and the matching access.",
+        "responses": {
+          "200": {
+            "description": "The federated catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Federation"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "No federated catalog is configured"
+          },
+          "502": {
+            "description": "The catalog's DID document is unreachable, malformed or presents another DID"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/catalog-agent/federation/participants": {
+      "get": {
+        "tags": [
+          "Federation"
+        ],
+        "operationId": "getFederatedParticipants",
+        "summary": "Participants enrolled in the federated catalog, with their crawled catalogs",
+        "description": "Read with the token of the caller's grant with the catalog; reading never asks for access.",
+        "responses": {
+          "200": {
+            "description": "The federated catalog's listing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FederatedCatalog"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The caller holds no read access to the federated catalog, or it was refused"
+          },
+          "404": {
+            "description": "No federated catalog is configured"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/catalog-agent/dataset-offerings": {
       "post": {
         "tags": [
@@ -18360,6 +18436,36 @@
       }
     },
     "schemas": {
+      "AccessItem": {
+        "type": "object",
+        "description": "One element of a GNAP `access` (GNAP4DS catalog, dataset, callback or offer).",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "examples": [
+              "https://w3id.org/gnap4ds/dataset"
+            ]
+          },
+          "locations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "identifier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "ActorType": {
         "type": "string",
         "enum": [
@@ -19929,6 +20035,37 @@
           "validity",
           "duties"
         ]
+      },
+      "CrawlStatus": {
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "failed",
+              "pending",
+              "no_access"
+            ],
+            "description": "`no_access`: the participant has not granted the crawl."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "crawled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
       },
       "CreateClientCommand": {
         "type": "object",
@@ -22250,6 +22387,126 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ExtensionFinding"
+            }
+          }
+        }
+      },
+      "FederatedCatalog": {
+        "type": "object",
+        "required": [
+          "catalog",
+          "participants"
+        ],
+        "properties": {
+          "catalog": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FederatedParticipant"
+            }
+          }
+        }
+      },
+      "FederatedParticipant": {
+        "type": "object",
+        "required": [
+          "participant_id",
+          "crawl"
+        ],
+        "properties": {
+          "participant_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dsp_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enrolled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "crawl": {
+            "$ref": "#/components/schemas/CrawlStatus"
+          },
+          "catalog": {
+            "description": "The crawled copy of the participant's catalog, as the federated catalog compacts it; absent until crawled or when the participant refused the crawl grant.",
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "Federation": {
+        "type": "object",
+        "required": [
+          "url",
+          "did",
+          "name",
+          "access_url",
+          "read_url",
+          "registry_url",
+          "enrollment_access",
+          "read_access"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Base URL of the catalog, the one to connect to."
+          },
+          "did": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "access_url": {
+            "type": "string",
+            "description": "The catalog's GNAP grant endpoint."
+          },
+          "read_url": {
+            "type": "string"
+          },
+          "registry_url": {
+            "type": "string"
+          },
+          "enrollment_access": {
+            "type": "array",
+            "description": "What to ask for to enrol (G1).",
+            "items": {
+              "$ref": "#/components/schemas/AccessItem"
+            }
+          },
+          "read_access": {
+            "type": "array",
+            "description": "What to ask for to read the catalog (G3).",
+            "items": {
+              "$ref": "#/components/schemas/AccessItem"
             }
           }
         }

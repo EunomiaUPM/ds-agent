@@ -26,7 +26,7 @@ interface CatalogItemProps {
   connection?: PeerConnection;
   /** This user's latest approved grant with the peer, widened instead of asking for a new one. */
   approvedGrant?: SentGrant;
-  /** The peer as its authority lists it; needed to ask for access. */
+  /** The peer as the federated catalog lists it; needed to ask for access. */
   participant?: ListedParticipant;
   /** This user's grant with the peer still on its way, resumed from the card. */
   pendingGrantId?: string;
@@ -47,9 +47,14 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
 }) => {
   const navigate = useNavigate();
   const connected = ownCatalog || connection === "catalog";
+  // The copy the federated catalog crawled is what the card shows; without one, the peer is asked.
+  const copy = !ownCatalog && id !== null ? participant?.federated_catalog : undefined;
+  const crawl = ownCatalog ? undefined : participant?.crawl;
+  const readsDirectly = !!id && !ownCatalog && !copy && connection === "catalog";
   const canConnect =
     id !== null &&
     !ownCatalog &&
+    !copy &&
     (connection === "none" || (connection === "pending" && !!pendingGrantId)) &&
     !!participant;
 
@@ -61,22 +66,17 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
   // Only with a grant of this user that covers the catalog: reading never asks for more access.
   // The own catalog is local: there is no peer to ask through DSP.
   React.useEffect(() => {
-    if (id && !ownCatalog && connection === "catalog") {
-      mutate({
-        data: CatalogRpc.catalog(id),
-      });
-    }
-  }, [id, ownCatalog, connection, mutate]);
+    if (readsDirectly) mutate({ data: CatalogRpc.catalog(id!) });
+  }, [id, readsDirectly, mutate]);
 
-  const liveCatalog =
-    connection === "catalog" && data?.status === 200 ? CatalogRpc.response(data.data) : undefined;
-  const liveTitle = liveCatalog ? dspTitle(liveCatalog) : undefined;
-  const liveDate = liveCatalog ? dspIssued(liveCatalog) : undefined;
-  const liveDatasetNr = liveCatalog ? DspViews.datasets(liveCatalog).length : undefined;
+  const direct = readsDirectly && data?.status === 200 ? CatalogRpc.response(data.data) : undefined;
+  const catalog = copy ?? direct;
 
-  const displayTitle = liveTitle || title;
-  const displayDate = liveDate || date;
-  const displayDatasetNr = liveDatasetNr ?? datasetNumber;
+  const displayTitle = (catalog && dspTitle(catalog)) || title;
+  const displayDate = (catalog && dspIssued(catalog)) || date;
+  const displayDatasetNr = catalog
+    ? DspViews.datasets(catalog).filter((d) => d["@type"] !== "Catalog").length
+    : datasetNumber;
 
   const headingText = displayTitle ? displayTitle : `${organizationName}'s Catalog`;
   const headingNode = (
@@ -91,6 +91,8 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
     </div>
   );
 
+  // Stretches the heading's link over the card, so a click anywhere on it opens the participant.
+  const stretched = "after:absolute after:inset-0 after:rounded-xl";
   let headingLink: React.ReactNode;
   const [openForm, setOpenForm] = useState(false);
   // Fixed when the form opens: a grant sent from it turns the connection pending meanwhile.
@@ -106,7 +108,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
     headingLink = (
       <Popover open={openForm} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
-          <button type="button" className="p-0 m-0 text-left w-full">
+          <button type="button" className={`p-0 m-0 text-left w-full ${stretched}`}>
             {headingNode}
           </button>
         </PopoverTrigger>
@@ -137,10 +139,18 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
       </Popover>
     );
   } else if (ownCatalog) {
-    headingLink = <Link to={"/my-catalog"}>{headingNode}</Link>;
-  } else if (id !== null && connection !== "none") {
     headingLink = (
-      <Link to={"/catalog/participant/$participantId"} params={{ participantId: id }}>
+      <Link to={"/my-catalog"} className={stretched}>
+        {headingNode}
+      </Link>
+    );
+  } else if (id !== null && (copy || connection !== "none")) {
+    headingLink = (
+      <Link
+        to={"/catalog/participant/$participantId"}
+        params={{ participantId: id }}
+        className={stretched}
+      >
         {headingNode}
       </Link>
     );
@@ -151,7 +161,7 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
   return (
     <Card
       variant="interactive"
-      className={`h-full flex flex-col justify-between transition-all duration-200 ${unavailableCatalogClasses} ${
+      className={`relative h-full flex flex-col justify-between transition-all duration-200 ${unavailableCatalogClasses} ${
         connected && !ownCatalog ? "border-emerald-500/30 hover:border-emerald-500/60" : ""
       }`}
     >
@@ -180,6 +190,14 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
             <Badge variant="status" state="pending" className="text-xs">
               Awaiting response
             </Badge>
+          ) : copy ? (
+            <Badge
+              variant="outline"
+              className="text-xs"
+              title="You can browse this copy. Request access to read the live offers and negotiate."
+            >
+              No live access
+            </Badge>
           ) : (
             <Badge variant="status" state="error" className="text-xs">
               No access
@@ -197,6 +215,18 @@ const CatalogItem: React.FC<CatalogItemProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {crawl && crawl.state !== "ok" && (
+            <span
+              className="whitespace-nowrap text-muted-foreground"
+              title={crawl.error ?? undefined}
+            >
+              {crawl.state === "no_access"
+                ? "Crawl not granted"
+                : crawl.state === "failed"
+                  ? "Crawl failed"
+                  : "Not crawled yet"}
+            </span>
+          )}
           {/* Unknown until the catalog is asked for: no count rather than a guess. */}
           {displayDatasetNr !== undefined && (
             <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md bg-surface-2 text-xs text-muted-foreground">

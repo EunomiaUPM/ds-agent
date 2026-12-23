@@ -69,6 +69,10 @@ auth:
 
 catalog:
   policy_templates_folder: './../../static/policy_templates'
+  # The federated catalog (EDC, `participant-registry`) to enroll in and read.
+  # federation:
+  #   url: 'http://127.0.0.1:8383'
+  #   name: 'Eunomia federated catalog'
 
 gateway:
   discovery_allow_private_egress: true

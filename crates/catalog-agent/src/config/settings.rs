@@ -17,7 +17,7 @@
 
 use ymir_core::config::address::ApiAddress;
 
-use super::{CatalogConfig, CatalogPeers, GovernanceConfig};
+use super::{CatalogConfig, CatalogPeers, FederationConfig, GovernanceConfig};
 
 /// What the catalog runs with: its own address, the other agents and the `catalog` section.
 #[derive(Clone, Debug)]
@@ -55,5 +55,8 @@ impl CatalogSettings {
     }
     pub fn policy_templates_folder(&self) -> &str {
         self.section.policy_templates_folder()
+    }
+    pub fn federation(&self) -> Option<&FederationConfig> {
+        self.section.federation()
     }
 }

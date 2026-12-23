@@ -126,6 +126,9 @@ export const usePeerConnections = () => {
     /** This user's latest approved grant with the peer. */
     approvedGrantOf: (participantId: string | undefined): SentGrant | undefined =>
       ownGrants(data).find((g) => g.participant_id === participantId && g.status === "Approved"),
+    /** This user's grants with the peer, newest first. */
+    grantsOf: (participantId: string | undefined): SentGrant[] =>
+      ownGrants(data).filter((g) => g.participant_id === participantId),
     /** This user's latest grant with the peer still on its way. */
     pendingGrantOf: (participantId: string | undefined): SentGrant | undefined =>
       ownGrants(data).find(

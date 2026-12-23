@@ -117,8 +117,7 @@ export const PolicyWrapperShow = ({
   // Render
   // ---------------------------------------------------------------------------
 
-  const descriptionText = description ? description : "No description available for this policy.";
-  const generatedTitle = descriptionText
+  const generatedTitle = (description || "Usage policy")
     .split(" ")
     .slice(0, 2)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -158,7 +157,9 @@ export const PolicyWrapperShow = ({
               </Dialog>
             )}
           </div>
-          <p className="text-sm text-foreground-300 mb-6 leading-5"> {descriptionText} </p>
+          {description && (
+            <p className="text-sm text-foreground-300 mb-6 leading-5">{description}</p>
+          )}
         </div>
         {/* ODRL Content section */}
         <div className="policies-requestButton-container w-full">

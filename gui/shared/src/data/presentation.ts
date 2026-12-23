@@ -13,12 +13,8 @@ export type VerifierCheck =
 
 export interface ResolvedPresentation {
   uri: string;
-  request: {
-    requested?: {
-      dcql?: { credentials?: CredentialQuery[]; credential_sets?: CredentialSet[] };
-      definition?: { input_descriptors?: { id: string }[] };
-    };
-  } | null;
+  /** The OpenID4VP request as the wallet read it; `null` when it could not. */
+  request: { client_id: string; dcql_query: DcqlQuery } | null;
   verifier: VerifierCheck;
   /** What the wallet holds for the request and presents by default, when it can tell. */
   preview?: Preview | null;
@@ -29,6 +25,12 @@ export interface Preview {
   available: Record<string, { id: string; types: string[] }[]>;
   /** Per credential query, the credentials the wallet presents unless told otherwise. */
   default?: Record<string, string[]> | null;
+}
+
+/** What a request asks for, as a DCQL query (OpenID4VP 1.0 §6). */
+export interface DcqlQuery {
+  credentials: CredentialQuery[];
+  credential_sets?: CredentialSet[];
 }
 
 export interface CredentialQuery {
@@ -61,12 +63,16 @@ export const resolvePending = (path: string): Promise<ResolvedPresentation | nul
     .then(resolved)
     .catch(() => null);
 
+/** The body of a presentation: the holder's `choice`, or `{}` for the wallet's own. Never empty,
+ *  as the client always sends it as JSON. */
+export const presentBody = (choice?: Choice) => (choice ? { choice } : {});
+
 /** Presents to the pending request under `path` with `choice` (the wallet's own without it), or
  *  refuses it. */
 export const answerPending = (path: string, action: "present" | "refuse", choice?: Choice) =>
   customInstance<AgentResponse>(`${path}/${action}`, {
     method: "POST",
-    data: action === "present" && choice ? { choice } : undefined,
+    data: action === "present" ? presentBody(choice) : undefined,
   });
 
 /** A Gaia-X Dispatcher's request `uri`, unanswered; `null` if it cannot be read. */

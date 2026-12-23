@@ -17,7 +17,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{CatalogPeers, DatahubConfig, GovernanceConfig};
+use super::{CatalogPeers, DatahubConfig, FederationConfig, GovernanceConfig};
 
 /// The `catalog` section.
 #[derive(Deserialize, Serialize, Clone, Debug, Default)]
@@ -29,6 +29,8 @@ pub struct CatalogConfig {
     governance: GovernanceConfig,
     /// Where the other agents are; without it, every agent is this process (the monolith).
     peers: Option<CatalogPeers>,
+    /// The federated catalog this agent enrolls in; none without it.
+    federation: Option<FederationConfig>,
 }
 
 impl CatalogConfig {
@@ -43,5 +45,8 @@ impl CatalogConfig {
     }
     pub fn peers(&self) -> Option<&CatalogPeers> {
         self.peers.as_ref()
+    }
+    pub fn federation(&self) -> Option<&FederationConfig> {
+        self.federation.as_ref()
     }
 }

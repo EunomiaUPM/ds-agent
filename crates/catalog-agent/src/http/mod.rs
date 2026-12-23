@@ -22,6 +22,7 @@ pub mod catalog_exchange;
 pub mod clauses;
 pub mod common;
 pub mod dataset_offerings;
+pub mod federation;
 pub mod governance;
 pub mod odrl_policies;
 pub mod peer_catalogs;

@@ -24,6 +24,7 @@ pub mod closure;
 pub mod dataset_offerings;
 pub mod doctor;
 pub mod effective_offers;
+pub mod federation;
 pub mod governance;
 pub mod main_catalog;
 pub mod odrl_policies;

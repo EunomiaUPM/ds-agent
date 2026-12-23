@@ -198,6 +198,12 @@ pub mod catalog {
         pub const BY_PEER: &str = "/{peer_id}";
     }
 
+    pub mod federation {
+        pub const PREFIX: &str = "/federation";
+        pub const ROOT: &str = "/";
+        pub const PARTICIPANTS: &str = "/participants";
+    }
+
     pub mod dataset_offerings {
         pub const PREFIX: &str = "/dataset-offerings";
         pub const ROOT: &str = "/";

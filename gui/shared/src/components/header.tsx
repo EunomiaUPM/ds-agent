@@ -39,7 +39,7 @@ export const Header = ({
         oidc4vci: "Receive credential",
         info: "Overview",
         did: "Identifiers (DID)",
-        catalog: "Catalog Browser",
+        catalog: "Dataspace Catalog",
         "my-catalog": "My Catalog",
         connectors: "Connector Templates",
         schemas: "Data Schemas",

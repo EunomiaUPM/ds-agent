@@ -34,8 +34,11 @@ struct L1ProjectionState {
     projections: HashMap<String, Value>,
 }
 
+/// Catalog cache of one agent; agents on the same Redis never read each other's entries.
 pub struct RedisCatalogCache {
     connection: MultiplexedConnection,
+    /// `ds_agent_catalog:{agent}`, in front of every key.
+    namespace: String,
     l1: RwLock<L1ProjectionState>,
 }
 
@@ -47,23 +50,25 @@ impl RedisCatalogCache {
     /// What a peer published is kept a day.
     const PEER_CATALOG_TTL: u64 = 86400;
 
-    pub fn new(connection: MultiplexedConnection) -> Self {
+    /// Cache of `agent`, named the same by all its replicas.
+    pub fn new(connection: MultiplexedConnection, agent: &str) -> Self {
         Self {
             connection,
+            namespace: format!("{}:{agent}", Self::NAMESPACE),
             l1: RwLock::new(L1ProjectionState::default()),
         }
     }
 
-    fn generation_key() -> String {
-        format!("{}:projections:generation", Self::NAMESPACE)
+    fn generation_key(&self) -> String {
+        format!("{}:projections:generation", self.namespace)
     }
 
-    fn projection_key(key: &str) -> String {
-        format!("{}:projections:{key}", Self::NAMESPACE)
+    fn projection_key(&self, key: &str) -> String {
+        format!("{}:projections:{key}", self.namespace)
     }
 
-    fn peer_key(user_id: &str, peer_id: &str) -> String {
-        format!("{}:peer-catalogs:{user_id}:{peer_id}", Self::NAMESPACE)
+    fn peer_key(&self, user_id: &str, peer_id: &str) -> String {
+        format!("{}:peer-catalogs:{user_id}:{peer_id}", self.namespace)
     }
 
     fn failed(e: redis::RedisError) -> Errors {
@@ -128,7 +133,7 @@ impl RedisCatalogCache {
 impl CatalogCacheTrait for RedisCatalogCache {
     async fn generation(&self) -> u64 {
         let mut conn = self.connection.clone();
-        conn.get::<_, Option<u64>>(Self::generation_key())
+        conn.get::<_, Option<u64>>(self.generation_key())
             .await
             .inspect_err(|e| warn!(error = %e, "catalog cache: generation unreadable"))
             .ok()
@@ -139,7 +144,7 @@ impl CatalogCacheTrait for RedisCatalogCache {
     async fn invalidate(&self) {
         self.clear_l1();
         let mut conn = self.connection.clone();
-        if let Err(e) = conn.incr::<_, _, u64>(Self::generation_key(), 1).await {
+        if let Err(e) = conn.incr::<_, _, u64>(self.generation_key(), 1).await {
             warn!(error = %e, "catalog cache: generation not bumped");
         }
     }
@@ -149,7 +154,7 @@ impl CatalogCacheTrait for RedisCatalogCache {
             return Some(cached);
         }
         let mut conn = self.connection.clone();
-        let cached: Option<String> = conn.get(Self::projection_key(key)).await.ok().flatten();
+        let cached: Option<String> = conn.get(self.projection_key(key)).await.ok().flatten();
         let parsed = cached.and_then(|json| serde_json::from_str(&json).ok());
         if let Some(value) = &parsed {
             let gen = key
@@ -168,7 +173,7 @@ impl CatalogCacheTrait for RedisCatalogCache {
     ) -> (u64, Option<Value>) {
         let known = self.known_l1_generation(profile, root, reader);
         let prefix = ProjectionKey::prefix(profile, root, reader);
-        let prefix_redis_key = Self::projection_key(&prefix);
+        let prefix_redis_key = self.projection_key(&prefix);
         let known_arg = known
             .as_ref()
             .map(|(gen, _)| gen.to_string())
@@ -188,7 +193,7 @@ impl CatalogCacheTrait for RedisCatalogCache {
         );
         let mut conn = self.connection.clone();
         let result: redis::RedisResult<(u64, u8, String)> = script
-            .key(Self::generation_key())
+            .key(self.generation_key())
             .key(prefix_redis_key)
             .arg(known_arg)
             .invoke_async(&mut conn)
@@ -233,7 +238,7 @@ impl CatalogCacheTrait for RedisCatalogCache {
         let mut conn = self.connection.clone();
         let result: redis::RedisResult<()> = conn
             .set_ex(
-                Self::projection_key(key),
+                self.projection_key(key),
                 projection.to_string(),
                 Self::PROJECTION_TTL,
             )
@@ -246,7 +251,7 @@ impl CatalogCacheTrait for RedisCatalogCache {
     async fn get_peer_catalog(&self, user_id: &str, peer_id: &str) -> Outcome<Option<Value>> {
         let mut conn = self.connection.clone();
         let cached: Option<String> = conn
-            .get(Self::peer_key(user_id, peer_id))
+            .get(self.peer_key(user_id, peer_id))
             .await
             .map_err(Self::failed)?;
         Ok(cached.and_then(|json| serde_json::from_str(&json).ok()))
@@ -255,7 +260,7 @@ impl CatalogCacheTrait for RedisCatalogCache {
     async fn put_peer_catalog(&self, user_id: &str, peer_id: &str, catalog: &Value) -> Outcome<()> {
         let mut conn = self.connection.clone();
         conn.set_ex::<_, _, ()>(
-            Self::peer_key(user_id, peer_id),
+            self.peer_key(user_id, peer_id),
             catalog.to_string(),
             Self::PEER_CATALOG_TTL,
         )

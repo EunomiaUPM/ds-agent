@@ -43,8 +43,9 @@ async fn redis_conn() -> redis::aio::MultiplexedConnection {
 #[tokio::test]
 #[ignore = "needs REDIS_URL"]
 async fn redis_catalog_cache_lua_generation_coherence_across_two_instances() {
-    let replica_a = RedisCatalogCache::new(redis_conn().await);
-    let replica_b = RedisCatalogCache::new(redis_conn().await);
+    let agent = format!("http://{}.example", Uuid::new_v4().simple());
+    let replica_a = RedisCatalogCache::new(redis_conn().await, &agent);
+    let replica_b = RedisCatalogCache::new(redis_conn().await, &agent);
 
     let root = format!("urn:catalog:{}", Uuid::new_v4());
     let gen0 = replica_a.generation().await;

@@ -71,8 +71,10 @@ impl ProjectionKey {
 pub struct CatalogCacheFactory;
 
 impl CatalogCacheFactory {
-    /// Redis, or no cache at all, as `cache.backend` says; `secrets` are Redis's, from the vault.
+    /// Redis, or no cache at all, as `cache.backend` says; `secrets` are Redis's, from the vault,
+    /// and `agent` tells this agent's entries from those of others on the same Redis.
     pub async fn from_config(
+        agent: &str,
         cache: &CacheConfig,
         secrets: Option<&CacheSecrets>,
     ) -> Outcome<Arc<dyn CatalogCacheTrait>> {
@@ -83,7 +85,7 @@ impl CatalogCacheFactory {
                     .get_multiplexed_async_connection()
                     .await
                     .map_err(|e| Errors::crazy("Redis connection failed").with_source(e))?;
-                Ok(Arc::new(RedisCatalogCache::new(connection)))
+                Ok(Arc::new(RedisCatalogCache::new(connection, agent)))
             }
             CacheBackend::None => Ok(Arc::new(NoopCatalogCache)),
             CacheBackend::Memory => Err(Errors::crazy(

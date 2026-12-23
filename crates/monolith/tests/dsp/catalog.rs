@@ -19,7 +19,8 @@
 
 use serde_json::json;
 
-use crate::support::dataspace::{Dataspace, PROVIDER_DID};
+use crate::support::dataspace::{Dataspace, PROVIDER_DID, TO_CONSUMER, TO_PROVIDER};
+use crate::support::participant::Participant;
 
 /// A fresh provider has a main catalog and data service, and the consumer reads them over DSP.
 #[tokio::test]
@@ -48,6 +49,37 @@ async fn consumer_reads_the_provider_catalog() {
         "{found}"
     );
     assert_eq!(found["@type"], "RpcCatalogResult", "{found}");
+}
+
+/// The DSP endpoint `participant` announces in its catalog to the peer that presents `token`.
+async fn announced_endpoint(participant: &Participant, token: &str) -> String {
+    let request = json!({
+        "@context": ["https://w3id.org/dspace/2025/1/context.jsonld"],
+        "@type": "CatalogRequestMessage"
+    });
+    let (status, catalog) = participant
+        .post_dsp("/dsp/current/catalog/request", token, &request)
+        .await;
+    assert_eq!(status, 200, "{catalog}");
+    catalog["service"][0]["endpointURL"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no endpoint in {catalog}"))
+        .to_string()
+}
+
+/// Both participants cache their catalog in the same Redis, and each one serves its own.
+#[tokio::test]
+#[ignore = "needs DATABASE_URL"]
+async fn agents_on_the_same_redis_serve_their_own_catalog() {
+    let ds = Dataspace::start().await;
+
+    // Twice, so the second round is served from the cache.
+    for _ in 0..2 {
+        let provider = announced_endpoint(&ds.provider, TO_PROVIDER).await;
+        let consumer = announced_endpoint(&ds.consumer, TO_CONSUMER).await;
+        assert!(provider.starts_with(&ds.provider.base_url), "{provider}");
+        assert!(consumer.starts_with(&ds.consumer.base_url), "{consumer}");
+    }
 }
 
 /// A published dataset reaches the consumer over DSP, and the provider's doctor and public

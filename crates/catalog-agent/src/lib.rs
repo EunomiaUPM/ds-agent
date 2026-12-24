@@ -35,6 +35,7 @@ pub mod grpc;
 pub mod http;
 pub mod profiles;
 pub mod protocols;
+pub mod seeders;
 pub mod services;
 pub mod setup;
 pub mod workers;

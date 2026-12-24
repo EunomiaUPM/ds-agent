@@ -21,15 +21,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use crate::config::AgentSettings;
-use crate::data::factory::DataFactory;
-use crate::data::sea_orm::factory::SeaOrmDataFactory;
-use crate::services::events::AgentEvents;
-use crate::services::transfer_message::TransferMessageServiceTrait;
-use crate::services::transfer_message::service::TransferMessageService;
-use crate::services::transfer_process::TransferProcessServiceTrait;
-use crate::services::transfer_process::service::TransferProcessService;
-use crate::setup::ports::AgentPorts;
 use common_flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
 use dataplane_spi::entities::TransferProfile;
 use dataplane_spi::hooks::DataPlaneFacadeTrait;
@@ -40,6 +31,16 @@ use ymir_data::repo::sea_orm::{
 };
 use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
+
+use crate::config::AgentSettings;
+use crate::data::factory::DataFactory;
+use crate::data::sea_orm::factory::SeaOrmDataFactory;
+use crate::services::events::AgentEvents;
+use crate::services::transfer_message::TransferMessageServiceTrait;
+use crate::services::transfer_message::service::TransferMessageService;
+use crate::services::transfer_process::TransferProcessServiceTrait;
+use crate::services::transfer_process::service::TransferProcessService;
+use crate::setup::ports::AgentPorts;
 
 /// The transfer agent's context; every service, router, flow and loader keeps it whole.
 pub struct AppContext {
@@ -86,7 +87,7 @@ impl TransferServices {
 impl AppContext {
     /// SeaORM repos on the shared pool, transactional UoW, Postgres idempotency, and own services.
     pub fn build(
-        config: &AgentSettings,
+        settings: &AgentSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: AgentPorts,
@@ -94,7 +95,7 @@ impl AppContext {
         unenforced: Vec<TransferProfile>,
     ) -> Arc<Self> {
         let ctx = Self::with_persistence(
-            Arc::new(config.clone()),
+            Arc::new(settings.clone()),
             Arc::new(SeaOrmDataFactory::new(root.db.clone())),
             events,
             ports,

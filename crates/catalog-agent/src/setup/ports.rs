@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the other agents give this one: over their APIs when it runs alone, in-process in the
+//! What the other agents give the catalog: over their APIs when it runs alone, in-process in the
 //! monolith.
 
 use auth_api::AuthPorts;
@@ -31,15 +31,12 @@ pub struct AgentPorts {
 }
 
 impl AgentPorts {
-    /// Auth through its API, with the service token of the vault.
+    /// Every agent through its API, with the service token of the vault.
     pub fn remote(config: &AgentConfig, root: &RootContext) -> Self {
-        let settings = config.settings();
+        let peers = config.peers();
         let is_prod = config.connection().is_prod;
         Self {
-            auth: TckGrants::over(
-                AuthPorts::remote(settings.auth(), root.vault.clone()),
-                is_prod,
-            ),
+            auth: TckGrants::over(AuthPorts::remote(&peers.auth, root.vault.clone()), is_prod),
         }
     }
 }

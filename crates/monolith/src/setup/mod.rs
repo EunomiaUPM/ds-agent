@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Builds every agent in one process. Read in this order: `boot`, `composition`, `shared`,
-//! `extensions`, `own_auth`, `agents`.
+//! Builds every agent in one process, as a module and as a binary. Read in this order: `boot`,
+//! `composition`, `shared`, `extensions`, `own_auth`, `agents`.
 
 mod agents;
 mod boot;

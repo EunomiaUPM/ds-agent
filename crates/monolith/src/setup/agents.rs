@@ -23,7 +23,7 @@ use transfer_agent::setup::AgentExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
 
-use super::shared::Shared;
+use crate::setup::shared::Shared;
 use crate::AgentConfig;
 
 /// What all of them are composed with.

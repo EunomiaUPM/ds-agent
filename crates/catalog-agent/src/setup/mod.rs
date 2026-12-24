@@ -16,17 +16,15 @@
  */
 
 //! Builds the agent, as a module and as a binary. Read in this order: `boot`, `ports`, `context`,
-//! `composition`, `seeders`. `admin_module` is the door of its users; peers and public readers
-//! come through `protocols::dsp` and `profiles`.
+//! `composition`. Each `*_module` is a door into the agent; peers come through the one in
+//! `protocols::dsp`, and public readers through `profiles`.
 
 pub mod admin_module;
 mod boot;
 mod composition;
 pub mod context;
 mod ports;
-mod seeders;
 
 pub use boot::AgentBoot;
 pub use composition::AgentModule;
 pub use ports::AgentPorts;
-pub use seeders::{MainCatalogProvisioner, PolicyTemplateLoader, RegistrySync};

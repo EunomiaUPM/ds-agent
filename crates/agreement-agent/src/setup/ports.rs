@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the process that hosts the agreements gives them.
+//! What the negotiation agent, which mounts the agreements, gives them.
 
 use std::sync::Arc;
 

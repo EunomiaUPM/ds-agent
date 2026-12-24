@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! How the store is mounted.
+//! Builds the store: the tables behind the configured cache.
 
 mod composition;
 

@@ -15,14 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the connector gets from others: the catalog that hosts it.
+//! What the catalog agent, which mounts the connector, gives it.
 
 use std::sync::Arc;
 
 use catalog_api::CatalogFacadeTrait;
 
-/// What the catalog gives the connector.
 #[derive(Clone)]
 pub struct ConnectorPorts {
+    /// The distributions its instances are bound to.
     pub catalog: Arc<dyn CatalogFacadeTrait>,
 }

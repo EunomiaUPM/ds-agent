@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Wires the connector repository and its template/instance services once.
+//! What the connector uses: its config and its services.
 
 use std::sync::Arc;
 
@@ -25,18 +25,19 @@ use ymir_data::repo::sea_orm::SeaOrmUnitOfWorkFactory;
 use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use super::ConnectorPorts;
 use crate::config::ConnectorSettings;
 use crate::data::factory_sql::ConnectorRepoForSql;
 use crate::services::connector_instance::service::ConnectorInstanceService;
 use crate::services::connector_instance::ConnectorInstanceServiceTrait;
 use crate::services::connector_template::service::ConnectorTemplateService;
 use crate::services::connector_template::ConnectorTemplateServiceTrait;
+use crate::setup::ports::ConnectorPorts;
 
-#[derive(Clone)]
+/// The connector's context, over one repository.
 pub struct AppContext {
-    pub template_svc: Arc<dyn ConnectorTemplateServiceTrait>,
-    pub instance_svc: Arc<dyn ConnectorInstanceServiceTrait>,
+    pub config: Arc<ConnectorSettings>,
+    pub templates: Arc<dyn ConnectorTemplateServiceTrait>,
+    pub instances: Arc<dyn ConnectorInstanceServiceTrait>,
     pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
 }
 
@@ -45,22 +46,22 @@ impl AppContext {
         settings: &ConnectorSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
-        ports: &ConnectorPorts,
-    ) -> Self {
+        ports: ConnectorPorts,
+    ) -> Arc<Self> {
         let repo = Arc::new(ConnectorRepoForSql::create_repo(root.db.clone()));
-        let instance_svc = ConnectorInstanceService::new(
+        let instances = ConnectorInstanceService::new(
             repo.clone(),
-            ports.catalog.clone(),
+            ports.catalog,
             settings.address().hosts.url(Transport::Http),
         )
         .with_units(Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())))
         .with_event_sink(events.clone());
-        let instance_svc = Arc::new(instance_svc);
-        let template_svc = Arc::new(ConnectorTemplateService::new(repo).with_event_sink(events));
-        Self {
-            template_svc,
-            instance_svc,
+        let templates = ConnectorTemplateService::new(repo).with_event_sink(events);
+        Arc::new(Self {
+            config: Arc::new(settings.clone()),
+            templates: Arc::new(templates),
+            instances: Arc::new(instances),
             oauth_validator: root.validator.clone(),
-        }
+        })
     }
 }

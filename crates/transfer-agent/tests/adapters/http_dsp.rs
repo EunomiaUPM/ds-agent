@@ -50,7 +50,7 @@ use transfer_agent::entities::protocol::{
 use transfer_agent::entities::transfer_message::Direction;
 use transfer_agent::entities::transfer_process::TransferProcess;
 use transfer_agent::protocols::dsp::http::dsp::DspRouter;
-use transfer_agent::protocols::dsp::setup::DspContext;
+use transfer_agent::protocols::dsp::setup::context::DspContext;
 use transfer_agent::services::transfer_message::MockTransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::views::TransferMessageView;
 use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;

@@ -15,6 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+//! What the gateway uses: config, reverse proxy, discovery client and token validator.
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -25,10 +27,9 @@ use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use crate::config::AgentSettings;
 use crate::proxy::HttpProxyDispatcher;
 
-/// Configuration, reverse proxy, discovery client and, when a database is available, the OAuth validator.
-#[derive(Clone)]
+/// The gateway's context; its router keeps it whole.
 pub struct AppContext {
-    pub settings: AgentSettings,
+    pub config: Arc<AgentSettings>,
     pub oauth_validator: Option<Arc<dyn OauthTokenValidatorTrait>>,
     pub proxy: Arc<HttpProxyDispatcher>,
     pub discovery_client: Arc<SsrfSafeClient>,
@@ -37,9 +38,8 @@ pub struct AppContext {
 impl AppContext {
     const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(15);
 
-    /// Wires the proxy dispatcher and the frontend settings from `settings`.
-    pub fn build(settings: &AgentSettings, root: &RootContext) -> Self {
-        Self::new(settings.clone(), Some(root.validator.clone()))
+    pub fn build(settings: &AgentSettings, root: &RootContext) -> Arc<Self> {
+        Arc::new(Self::new(settings.clone(), Some(root.validator.clone())))
     }
 
     /// Without a validator the discovery helpers stay unguarded; meant for tests.
@@ -54,7 +54,7 @@ impl AppContext {
             Self::DISCOVERY_TIMEOUT,
         ));
         Self {
-            settings,
+            config: Arc::new(settings),
             oauth_validator,
             proxy,
             discovery_client,

@@ -326,12 +326,12 @@ impl TestContext {
         if let Some(source) = self.credentials {
             extensions = extensions.with_credentials(source);
         }
-        let ctx = AppContext::with_units(
+        let ctx = AppContext::with_persistence(
             catalog_config_fixture(&self.section),
             Arc::new(self.repos),
-            self.cache,
             Arc::new(NoopEventSink),
             ports,
+            self.cache,
             CatalogPolicy::of(&extensions),
             Arc::new(StubTokenValidator),
             self.units,

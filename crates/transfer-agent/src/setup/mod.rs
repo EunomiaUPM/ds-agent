@@ -16,7 +16,8 @@
  */
 
 //! Builds the agent, as a module and as a binary. Read in this order: `boot`, `extensions`,
-//! `ports`, `dataplane_links`, `context`, `composition`. Each `*_module` is a door into the agent.
+//! `ports`, `dataplane_links`, `context`, `composition`. Each `*_module` is a door into the
+//! agent; peers come through the one in `protocols::dsp`.
 
 mod admin_module;
 mod boot;

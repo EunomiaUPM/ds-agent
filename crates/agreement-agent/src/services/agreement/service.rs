@@ -95,10 +95,9 @@ impl AgreementService {
         row: &Model,
         signed_at: DateTime<Utc>,
     ) -> (Option<Arc<CompiledPolicy>>, DateTime<Utc>) {
-        let compiled = match &ctx.compiler {
-            Some(compiler) => Self::compile(compiler.as_ref(), row).await.map(Arc::new),
-            None => None,
-        };
+        let compiled = Self::compile(ctx.ports.compiler.as_ref(), row)
+            .await
+            .map(Arc::new);
         let valid_until = ctx.validity.valid_until(compiled.as_deref(), signed_at);
         (compiled, valid_until)
     }
@@ -425,10 +424,7 @@ impl AgreementServiceTrait for AgreementService {
                         AgreementTransition::Activate {
                             signed_at: now,
                             valid_until,
-                            vocabulary_version: ctx
-                                .compiler
-                                .as_ref()
-                                .map(|c| c.vocabulary_version()),
+                            vocabulary_version: Some(ctx.ports.compiler.vocabulary_version()),
                         },
                         group,
                         None,

@@ -15,10 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The DSP plane of transfer: what it builds once (the context) and what it serves (the module).
+//! The DSP plane: what it uses, in `context`, and the door of the peers, in `dsp_module`.
 
 pub mod context;
 mod dsp_module;
 
-pub use context::DspContext;
 pub use dsp_module::{DspLinks, DspModule};

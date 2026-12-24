@@ -19,8 +19,8 @@
 //! to the agents.
 //!
 //! [`GatewayHttpRouter`] mounts the app under `/admin` and [`HttpProxyDispatcher`] sends each
-//! path prefix to the agent that owns it. [`AgentModule`] composes the gateway into a larger
-//! process and [`AgentBoot`] runs it as its own service.
+//! path prefix to the agent that owns it. [`setup::AgentModule`] composes the gateway into a larger
+//! process and [`setup::AgentBoot`] runs it as its own service.
 //!
 //! Modules: [`gateway`] (app, discovery and router), [`proxy`], [`setup`].
 
@@ -31,7 +31,6 @@ pub mod setup;
 
 pub use gateway::GatewayHttpRouter;
 pub use proxy::HttpProxyDispatcher;
-pub use setup::{AgentBoot, AgentModule, AppContext};
 
 /// Service id used in logs and telemetry.
 pub const SERVICE_NAME: &str = "gateway-agent";

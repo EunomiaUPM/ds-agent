@@ -15,20 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use std::sync::Arc;
+//! The gateway on its own: the other agents over HTTP, and its modules.
 
 use async_trait::async_trait;
-use auth_api::ParticipantsRemoteFacade;
-use common_web::public_refs::{PublicRefsModule, RemotePublicResolver};
+use common_web::public_refs::PublicRefsModule;
 use common_web::well_known::WellKnownModule;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
-use ymir_core::config::address::{AddressConfigTrait, HostSetConfigTrait, Transport};
+use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentComposer, RootContext};
 
-use super::AgentModule;
 use crate::config::AgentConfig;
+use crate::setup::{AgentModule, AgentPorts};
 
 /// Standalone gateway: owns no migrations, but validates tokens against the shared DB.
 pub struct AgentBoot;
@@ -45,29 +44,13 @@ impl BootstrapServiceTrait for AgentBoot {
         vec![]
     }
 
-    /// The remote facades read the deployment's service token from the vault at each call.
     async fn compose(config: &AgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
         let settings = config.settings();
+        let ports = AgentPorts::remote(config, root);
         let agent = AgentModule::compose(&settings, root);
 
-        let upstreams = settings.upstreams();
-        // Agreements first, as in the monolith; the gateway holds no URNs of its own.
-        let public_refs = PublicRefsModule::new(
-            config.address(),
-            vec![
-                Arc::new(RemotePublicResolver::new(
-                    upstreams.contracts.hosts.url(Transport::Http),
-                )),
-                Arc::new(RemotePublicResolver::new(
-                    upstreams.catalog.hosts.url(Transport::Http),
-                )),
-            ],
-        );
-        let participants = Arc::new(ParticipantsRemoteFacade::new(
-            upstreams.auth.clone(),
-            root.vault.clone(),
-        ));
-        let well_known = WellKnownModule::new(participants, root.validator.clone())?;
+        let public_refs = PublicRefsModule::new(config.address(), ports.public_resolvers);
+        let well_known = WellKnownModule::new(ports.participants, root.validator.clone())?;
         Ok(AgentComposer::new()
             .register(agent)
             .register(public_refs)

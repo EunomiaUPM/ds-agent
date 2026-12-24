@@ -28,7 +28,7 @@ use rust_embed::Embed;
 use serde_json::json;
 use ymir_core::config::address::{HostSetConfigTrait, Transport};
 
-use crate::setup::AppContext;
+use crate::setup::context::AppContext;
 
 #[derive(Embed)]
 #[folder = "src/static/admin/dist"]
@@ -68,7 +68,7 @@ impl FrontendHandlers {
     }
 
     pub async fn fe_config(State(ctx): State<Arc<AppContext>>) -> impl IntoResponse {
-        let gateway_base = ctx.settings.address().hosts.url(Transport::Http);
+        let gateway_base = ctx.config.address().hosts.url(Transport::Http);
         Json(json!({ "gateway_base": gateway_base }))
     }
 }

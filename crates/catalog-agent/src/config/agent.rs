@@ -28,7 +28,7 @@ use ymir_module_loader::config::{ConnectionConfig, ConnectionConfigTrait};
 use ymir_oauth::config::{OauthConfig, OauthConfigTrait};
 use ymir_vault::config::{VaultConfig, VaultConfigTrait};
 
-use super::{AgentSettings, CatalogConfig};
+use super::{AgentSettings, CatalogConfig, CatalogPeers};
 
 /// The catalog agent run on its own: defaults, then the YAML file, then the `EUNOMIA_DS_AGENT__…`
 /// variables. The same flat file as the monolith; it reads only what it needs.
@@ -86,6 +86,10 @@ impl AgentConfig {
     }
     pub fn catalog(&self) -> &CatalogConfig {
         &self.catalog
+    }
+    /// Where auth and negotiation are; without peers in `catalog`, at this agent's address.
+    pub fn peers(&self) -> CatalogPeers {
+        self.catalog.peers_at(&self.address)
     }
     /// What the catalog runs with.
     pub fn settings(&self) -> AgentSettings {

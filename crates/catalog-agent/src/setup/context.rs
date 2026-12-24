@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What every catalog module uses: config, repos, events, cache, ports, the profile registry and
-//! the services built on them.
+//! What every catalog module uses: config, repos, events, ports, the cache, the policies, the
+//! profile registry and the services built on them.
 
 use std::sync::{Arc, OnceLock};
 
@@ -109,9 +109,9 @@ pub struct AppContext {
     pub config: Arc<AgentSettings>,
     pub repos: Arc<dyn DataFactory>,
     pub events: AgentEvents,
-    pub cache: Arc<dyn CatalogCacheTrait>,
     /// What the other agents give us.
     pub ports: AgentPorts,
+    pub cache: Arc<dyn CatalogCacheTrait>,
     pub policy: CatalogPolicy,
     pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
     pub units: Arc<dyn UnitOfWorkFactoryTrait>,
@@ -237,21 +237,21 @@ impl CatalogServices {
 }
 
 impl AppContext {
-    /// SeaORM repos on the shared pool, transactional UoW, cache, events, ports, and own services.
+    /// SeaORM repos on the shared pool, transactional UoW and own services.
     pub fn build(
-        config: &AgentSettings,
+        settings: &AgentSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: AgentPorts,
         cache: Arc<dyn CatalogCacheTrait>,
         policy: CatalogPolicy,
     ) -> Arc<Self> {
-        let ctx = Self::with_units(
-            Arc::new(config.clone()),
+        let ctx = Self::with_persistence(
+            Arc::new(settings.clone()),
             Arc::new(SeaOrmDataFactory::new(root.db.clone())),
-            cache,
             events,
             ports,
+            cache,
             policy,
             root.validator.clone(),
             Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())),
@@ -262,12 +262,12 @@ impl AppContext {
 
     /// Builds a context with an explicit unit-of-work factory; `attach` completes it.
     #[allow(clippy::too_many_arguments)]
-    pub fn with_units(
+    pub fn with_persistence(
         config: Arc<AgentSettings>,
         repos: Arc<dyn DataFactory>,
-        cache: Arc<dyn CatalogCacheTrait>,
         events: Arc<dyn EventSinkTrait>,
         ports: AgentPorts,
+        cache: Arc<dyn CatalogCacheTrait>,
         policy: CatalogPolicy,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
         units: Arc<dyn UnitOfWorkFactoryTrait>,
@@ -276,8 +276,8 @@ impl AppContext {
             config,
             repos,
             events: AgentEvents::new(events),
-            cache,
             ports,
+            cache,
             policy,
             oauth_validator,
             units,
@@ -381,8 +381,8 @@ impl ScopedContextTrait for AppContext {
             config: self.config.clone(),
             repos,
             events: self.events.within(uow),
-            cache: self.cache.clone(),
             ports: self.ports.clone(),
+            cache: self.cache.clone(),
             policy: self.policy.clone(),
             oauth_validator: self.oauth_validator.clone(),
             units: Arc::new(JoinedUnitOfWorkFactory::new(uow)),

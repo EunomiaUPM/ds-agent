@@ -32,7 +32,7 @@ use ymir_oauth::SessionRouter;
 use super::discovery::DiscoveryHandlers;
 use super::frontend::FrontendHandlers;
 use super::live::LiveHandlers;
-use crate::setup::AppContext;
+use crate::setup::context::AppContext;
 
 /// Gateway routes. Proxied calls are authenticated by the agents they reach.
 #[derive(Clone)]
@@ -85,8 +85,8 @@ impl GatewayHttpRouter {
             .allow_methods(methods)
             .allow_headers(Any)
             .expose_headers(Any);
-        if self.ctx.settings.is_prod() {
-            let host = self.ctx.settings.address().hosts.url(Transport::Http);
+        if self.ctx.config.is_prod() {
+            let host = self.ctx.config.address().hosts.url(Transport::Http);
             let origin_str = url::Url::parse(&host)
                 .ok()
                 .map(|u| u.origin().ascii_serialization())

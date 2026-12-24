@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the dataplane needs from the agent that hosts it.
+//! What the transfer agent, which mounts the dataplane, gives it.
 
 use std::sync::Arc;
 

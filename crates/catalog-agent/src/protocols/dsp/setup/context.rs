@@ -19,12 +19,11 @@
 
 use std::sync::Arc;
 
-use ymir_data::repo::sea_orm::AutocommitUnitOfWorkFactory;
-
 use common_flow::FlowRunner;
 use common_web::well_known::rpc::rpc::WellKnownRPCService;
 use policy_core::PolicyStage;
 use ymir_core::errors::Outcome;
+use ymir_data::repo::sea_orm::AutocommitUnitOfWorkFactory;
 
 use crate::protocols::dsp::facades::well_known_rpc_facade::well_known_rpc_facade::WellKnownRPCFacadeForDSProtocol;
 use crate::protocols::dsp::services::dsp_catalog::service::DspCatalogService;
@@ -40,7 +39,7 @@ pub struct DspContext {
     /// Answering peers.
     pub catalog: Arc<dyn DspCatalogServiceTrait>,
     /// The inbound protocol, through its checkpoints.
-    pub flow: FlowRunner<CatalogDspFlow>,
+    pub inbound: FlowRunner<CatalogDspFlow>,
     /// Asking peers for a user.
     pub rpc: Arc<dyn RpcCatalogServiceTrait>,
 }
@@ -67,7 +66,7 @@ impl DspContext {
             Arc::new(GovernanceService::new(app.clone())),
             checkpoints,
         )?;
-        let flow = FlowRunner::from_checkpoints(
+        let inbound = FlowRunner::from_checkpoints(
             Arc::new(CatalogDspFlow::new(app.clone(), catalog.clone())),
             Arc::new(AutocommitUnitOfWorkFactory),
             checkpoints,
@@ -77,8 +76,8 @@ impl DspContext {
         Ok(Arc::new(Self {
             app,
             catalog,
+            inbound,
             rpc,
-            flow,
         }))
     }
 }

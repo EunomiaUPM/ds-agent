@@ -15,16 +15,18 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+//! The gateway as a module: its context and its door, the admin app with the proxy to every agent.
+
 use std::sync::Arc;
 
 use axum::Router;
 use ymir_module_loader::{AgentModuleTrait, RootContext};
 
-use super::AppContext;
 use crate::config::AgentSettings;
 use crate::gateway::GatewayHttpRouter;
+use crate::setup::context::AppContext;
 
-/// The gateway as a module: the admin app and the proxy to every agent.
+/// Gateway as a module.
 pub struct AgentModule {
     ctx: Arc<AppContext>,
     redirect_root: bool,
@@ -32,7 +34,7 @@ pub struct AgentModule {
 
 impl AgentModule {
     pub fn compose(settings: &AgentSettings, root: &RootContext) -> Self {
-        Self::new(Arc::new(AppContext::build(settings, root)))
+        Self::new(AppContext::build(settings, root))
     }
 
     /// Wraps an already initialized context with root redirect enabled.

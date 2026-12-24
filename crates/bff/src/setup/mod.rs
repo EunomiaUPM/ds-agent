@@ -15,13 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Builds the gateway, as a module and as a binary. Read in this order: `boot`, `context`,
-//! `composition`.
+//! Builds the gateway, as a module and as a binary. Read in this order: `boot`, `ports`,
+//! `context`, `composition`.
 
 mod boot;
 mod composition;
 pub mod context;
+mod ports;
 
 pub use boot::AgentBoot;
 pub use composition::AgentModule;
-pub use context::AppContext;
+pub use ports::AgentPorts;

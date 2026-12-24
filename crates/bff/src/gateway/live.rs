@@ -29,7 +29,7 @@ use tracing::{debug, warn};
 use ymir_client::{stream_client, ClientTrait, Method, StreamBody};
 use ymir_core::types::access::USER_TOKEN_HEADER;
 
-use crate::setup::AppContext;
+use crate::setup::context::AppContext;
 
 /// Relays the bus to the browser; the bus applies the caller's scope, so nothing is filtered here.
 pub struct LiveHandlers;

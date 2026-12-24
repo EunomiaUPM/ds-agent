@@ -103,7 +103,7 @@ impl DspRouter {
 
     /// Governance never explains itself to a peer: what it denies does not exist (404).
     async fn run(&self, peer: &VerifiedPeer, input: CatalogDspInput) -> Response {
-        match self.ctx.flow.run(peer, input).await {
+        match self.ctx.inbound.run(peer, input).await {
             Ok(answer) => (StatusCode::OK, Json(answer)).into_response(),
             Err(FlowError::Denied(_)) => {
                 Self::catalog_error(StatusCode::NOT_FOUND, vec!["dataset not found".into()])

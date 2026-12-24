@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The DSP plane as a module: the catalog protocol and the catalog RPC under the DSP path.
+//! The door of the peers: the DSP catalog routes, and the RPC ones users ask peers with.
 
 use std::sync::Arc;
 

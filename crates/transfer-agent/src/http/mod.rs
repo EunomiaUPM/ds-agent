@@ -15,26 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use axum::Router;
-use common_access::Access;
-use std::sync::Arc;
-use ymir_oauth::token_validator::OauthTokenValidatorTrait;
+//! Management API routes, and the dataflow API of our data plane.
 
 pub mod dataflows;
 pub mod transfer_message_router;
 pub mod transfer_process_router;
-
-pub struct TransferHttpRouter;
-
-impl TransferHttpRouter {
-    pub fn build(
-        process_router: Router,
-        message_router: Router,
-        validator: Arc<dyn OauthTokenValidatorTrait>,
-    ) -> Router {
-        Router::new()
-            .merge(process_router)
-            .merge(message_router)
-            .route_layer(Access::management(validator))
-    }
-}

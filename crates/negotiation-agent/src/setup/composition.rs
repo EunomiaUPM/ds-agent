@@ -15,31 +15,31 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Negotiation agent as a composable module: management API and DSP negotiations over one
-//! `AppContext`, hosting the agreement agent.
+//! The agent as a module: what it mounts, its context and its doors.
 
 use std::sync::Arc;
 
-use policy_core::FrozenExtensions;
-use policy_spi::services::group_store::PolicyGroupStoreTrait;
-
-use crate::SERVICE_NAME;
-use crate::config::AgentSettings;
-use crate::protocols::dsp::setup::DspModule;
-use crate::setup::admin_module::AdminModule;
-use crate::setup::context::AppContext;
-use crate::setup::ports::AgentPorts;
 use agreement_agent::setup::{AgreementModule, AgreementPorts};
 use agreement_api::AgreementFacadeTrait;
 use axum::Router;
 use common_web::public_refs::PublicResolverTrait;
 use events::EventSinkTrait;
+use policy_core::FrozenExtensions;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, ModuleGroup, RootContext};
 
-/// Negotiation agent as a module: management API and DSP negotiation.
+use crate::SERVICE_NAME;
+use crate::config::AgentSettings;
+use crate::data::sea_orm::migrations::NegotiationMigrations;
+use crate::protocols::dsp::setup::DspModule;
+use crate::setup::admin_module::AdminModule;
+use crate::setup::context::AppContext;
+use crate::setup::ports::AgentPorts;
+
+/// Negotiation agent as a module, with the agreements it mounts.
 pub struct AgentModule {
     modules: ModuleGroup,
     agreement_facade: Arc<dyn AgreementFacadeTrait>,
@@ -86,12 +86,12 @@ impl AgentModule {
         })
     }
 
-    /// The agreements' published contract, for agents that read it in-process.
+    /// The published contract of the agreements it mounts, for the agents of the process.
     pub fn agreement_facade(&self) -> Arc<dyn AgreementFacadeTrait> {
         self.agreement_facade.clone()
     }
 
-    /// Shared persisted compiled policy group store for in-process consumers.
+    /// The compiled policies of the agreements, for the agents of the process.
     pub fn policy_groups(&self) -> Arc<dyn PolicyGroupStoreTrait> {
         self.policy_groups.clone()
     }
@@ -101,11 +101,12 @@ impl AgentModule {
         self.public_resolver.clone()
     }
 
-    /// Static, so the hosting agent's migrator can list them; the agreements' included.
+    /// Static, so the hosting process's migrator can list them: negotiation, then its agreements.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        let mut migrations = crate::data::sea_orm::migrations::NegotiationMigrations::all();
-        migrations.extend(AgreementModule::migrations());
-        migrations
+        [NegotiationMigrations::all(), AgreementModule::migrations()]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 }
 

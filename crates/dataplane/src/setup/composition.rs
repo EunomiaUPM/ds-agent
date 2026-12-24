@@ -15,121 +15,72 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Dataplane as a composable module, registered by the transfer agent: control API under
-//! `{api}/transfer-agent/dataplane` and the data proxy.
+//! The dataplane as a module: its context, its doors and its workers.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use axum::Router;
-use common_access::Access;
-use common_dsp::routes::dataplane;
-use common_workers::PeriodicWorker;
+use common_workers::{PeriodicWorker, Workers, WorkersOnce};
+use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
-use ymir_core::config::address::{AddressConfigTrait, HostSetConfigTrait, Transport};
 use ymir_core::errors::Outcome;
-use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, RootContext};
+use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, ModuleGroup, RootContext};
 
 use crate::config::DataplaneSettings;
+use crate::data::migrations::DataplaneMigrations;
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
-use crate::engine::dataplane_manager::dataplane_proxy::HTTP_LISTENER_PATH;
-use crate::http::dataplane_info::DataPlaneProcessesRouter;
-use crate::http::dataplane_transfer_logs::DataplaneTransferLogsRouter;
-use crate::http::transfer_events::TransferEventsRouter;
-use crate::proxy::HttpDataProxy;
+use crate::proxy::DataAccessGate;
+use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
+use crate::setup::admin_module::AdminModule;
 use crate::setup::context::AppContext;
 use crate::setup::ports::DataplanePorts;
-use crate::workers::{ConnectorReleases, KafkaRecovery, ProxyAuditWorker};
+use crate::setup::proxy_module::ProxyModule;
+use crate::workers::{ConnectorReleases, KafkaRecovery};
 
-/// Dataplane as a module: control API under its prefix and the data proxy.
+/// Dataplane as a module of the transfer agent.
 pub struct DataplaneModule {
-    prefix: String,
-    /// Public base URL of the agent, used to announce the proxy ingress URL to peers.
-    public_base_url: String,
-    proxy_accept_invalid_certs: bool,
-    proxy_allow_private_egress: bool,
-    ctx: AppContext,
-    audit_worker: Mutex<Option<ProxyAuditWorker>>,
+    ctx: Arc<AppContext>,
+    modules: ModuleGroup,
+    /// It owns the queue the proxy writes to.
+    audit: WorkersOnce,
 }
 
 impl DataplaneModule {
-    /// Builds the services and the manager on the transfer agent's address, the `proxy` section
-    /// (editable at runtime) and the cache of processes.
     pub async fn compose(
         settings: &DataplaneSettings,
         root: &RootContext,
-        events: Arc<dyn events::EventSinkTrait>,
+        events: Arc<dyn EventSinkTrait>,
         ports: &DataplanePorts,
     ) -> Outcome<Self> {
-        let address = settings.address();
-        let in_use = settings.proxy();
-        let (ctx, audit_worker) = AppContext::build(settings, root, events, ports).await?;
+        let (ctx, audit) = AppContext::build(settings, root, events, ports.clone()).await?;
+        let modules = ModuleGroup::new("dataplane")
+            .register(AdminModule::new(ctx.clone()))
+            .register(ProxyModule::new(ctx.clone()));
         Ok(Self {
-            prefix: format!("{}/transfer-agent/dataplane", address.api_path()),
-            public_base_url: address.hosts.url(Transport::Http),
-            proxy_accept_invalid_certs: in_use.accept_invalid_certs,
-            proxy_allow_private_egress: in_use.allow_private_egress,
             ctx,
-            audit_worker: Mutex::new(Some(audit_worker)),
+            modules,
+            audit: WorkersOnce::new(vec![Box::new(audit)]),
         })
     }
 
-    /// Manager driven in-process by the transfer agent that hosts the dataplane.
+    /// The manager, driven in-process by the transfer agent.
     pub fn local_manager(&self) -> Arc<DataplaneManager> {
         self.ctx.manager.clone()
     }
 
-    /// The dataplane's processes, for the agent that hosts it.
-    pub fn transfers(&self) -> Arc<dyn crate::DataplaneTransferServiceTrait> {
-        self.ctx.transfer_svc.clone()
+    /// The dataplane's transfers, for the agent that mounts it.
+    pub fn transfers(&self) -> Arc<dyn DataplaneTransferServiceTrait> {
+        self.ctx.transfers.clone()
     }
 
     /// The PEP of data access.
-    pub fn gate(&self) -> Arc<crate::proxy::DataAccessGate> {
+    pub fn gate(&self) -> Arc<DataAccessGate> {
         self.ctx.gate.clone()
     }
 
-    /// Static, so the hosting agent's migrator can list them.
+    /// Static, so the hosting process's migrator can list them.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        crate::data::migrations::DataplaneMigrations::all()
-    }
-
-    /// Transfer processes with their logs and events, and the global event lookup.
-    fn control_router(&self) -> Router {
-        let ctx = &self.ctx;
-        let events_router = TransferEventsRouter::new(ctx.events_svc.clone());
-        let processes_router = Router::new()
-            .merge(
-                DataPlaneProcessesRouter::new(
-                    ctx.transfer_svc.clone(),
-                    self.public_base_url.clone(),
-                )
-                .router(),
-            )
-            .merge(DataplaneTransferLogsRouter::new(ctx.logs_svc.clone()).router())
-            .merge(events_router.clone().dataplane_processes_sub_router());
-        Router::new()
-            .nest(dataplane::dataplane_processes::PREFIX, processes_router)
-            .nest(
-                dataplane::transfer_events::PREFIX,
-                events_router.events_sub_router(),
-            )
-            .route_layer(Access::management(ctx.oauth_validator.clone()))
-    }
-
-    /// Data proxy with keystore-backed lookup and security policy from config.
-    fn proxy_router(&self) -> Router {
-        let ctx = &self.ctx;
-        HttpDataProxy::new(ctx.transfer_svc.clone(), ctx.repo.clone())
-            .with_keystore(ctx.keystore_lookup.clone())
-            .with_oauth_refresher(ctx.oauth_refresher.clone())
-            .with_accept_invalid_certs(self.proxy_accept_invalid_certs)
-            .with_allow_private_egress(self.proxy_allow_private_egress)
-            .with_signals(ctx.signals.clone())
-            .with_tracker(ctx.tracker.clone())
-            .with_events(ctx.events.clone())
-            .with_audit_sender(ctx.audit_tx.clone())
-            .with_gate(Some(ctx.gate.clone()))
-            .router()
+        DataplaneMigrations::all()
     }
 }
 
@@ -142,40 +93,24 @@ impl AgentModuleTrait for DataplaneModule {
         Self::migrations()
     }
 
-    /// Control API under its prefix; the proxy on the path advertised in data addresses.
     fn http(&self) -> Option<(String, Router)> {
-        let router = Router::new()
-            .nest(&self.prefix, self.control_router())
-            .nest(
-                HTTP_LISTENER_PATH.trim_end_matches('/'),
-                self.proxy_router(),
-            );
-        Some((String::new(), router))
+        self.modules.http()
     }
 
-    /// The audit worker owns its queue, so it is handed over once.
     fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
-        let ks: Arc<dyn crate::engine::runtime_parameters::KeystoreLookup> =
-            self.ctx.keystore_lookup.clone();
+        let ctx = &self.ctx;
         let recovery = KafkaRecovery::new(
-            self.ctx.repo.clone(),
-            self.ctx.connector.clone(),
-            Some(ks),
-            self.ctx.kafka_supervisor.clone(),
+            ctx.repo.clone(),
+            ctx.ports.connector.clone(),
+            Some(ctx.keystore_lookup.clone()),
+            ctx.kafka_supervisor.clone(),
         );
-        let releases = ConnectorReleases::new(self.ctx.uses_svc.clone());
-        let mut workers: Vec<Box<dyn BackgroundWorker>> = vec![
+        let releases = ConnectorReleases::new(ctx.connector_uses.clone());
+        let mut workers: Workers = vec![
             Box::new(PeriodicWorker::new(recovery)),
             Box::new(PeriodicWorker::new(releases)),
         ];
-        let audit = self
-            .audit_worker
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take();
-        if let Some(audit) = audit {
-            workers.push(Box::new(audit));
-        }
+        workers.extend(self.audit.take());
         workers
     }
 }

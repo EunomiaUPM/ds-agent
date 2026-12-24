@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the other agents give transfer: over HTTP standalone, in-process in the monolith.
+//! What the other agents give transfer: over their APIs when it runs alone, in-process in the
+//! monolith.
 
 use std::sync::Arc;
 

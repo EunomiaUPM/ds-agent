@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the other agents give this one: over their APIs when it runs alone, in-process in the
+//! What the other agents give negotiation: over their APIs when it runs alone, in-process in the
 //! monolith.
 
 use std::sync::Arc;

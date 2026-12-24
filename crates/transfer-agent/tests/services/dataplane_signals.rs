@@ -65,7 +65,7 @@ use transfer_agent::protocols::dsp::entities::state::TransferDSPState;
 use transfer_agent::protocols::dsp::entities::state_change::TransferMessageRecord;
 use transfer_agent::protocols::dsp::services::dsp_flow::handlers::request::RequestHandler;
 use transfer_agent::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
-use transfer_agent::protocols::dsp::setup::DspContext;
+use transfer_agent::protocols::dsp::setup::context::DspContext;
 use transfer_agent::protocols::dsp::workers::DataplaneSignalWorker;
 use transfer_agent::services::transfer_message::MockTransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::views::TransferMessageView;

@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! How the data planes outside the process are mounted.
+//! Builds the data planes outside the process, from the ones the configuration names.
 
 mod composition;
 

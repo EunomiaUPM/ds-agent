@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What every negotiation module uses: config, repos, events, ports and the services built on them.
+//! What every negotiation module uses: config, repos, events, ports, the agreements and the
+//! services built on them.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -50,11 +51,11 @@ pub struct AppContext {
     pub events: AgentEvents,
     /// What the other agents give us.
     pub ports: AgentPorts,
+    /// The context of the agreements we mount, scoped with this one.
+    pub agreement: Arc<agreement_agent::setup::context::AppContext>,
     pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
     pub units: Arc<dyn UnitOfWorkFactoryTrait>,
     pub idempotency: Arc<dyn IdempotencyStoreTrait>,
-    /// The hosted agreement agent's context, scoped with this one.
-    pub agreement: Arc<agreement_agent::setup::context::AppContext>,
     services: OnceLock<NegotiationServices>,
     own_services: AtomicBool,
 }
@@ -92,24 +93,24 @@ impl NegotiationServices {
 impl AppContext {
     /// SeaORM repos on the shared pool, transactional UoW, Postgres idempotency, and own services.
     pub fn build(
-        config: &AgentSettings,
+        settings: &AgentSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: AgentPorts,
         agreement: Arc<agreement_agent::setup::context::AppContext>,
     ) -> Arc<Self> {
         let ctx = Self::with_persistence(
-            Arc::new(config.clone()),
+            Arc::new(settings.clone()),
             Arc::new(SeaOrmDataFactory::new(root.db.clone())),
             events,
             ports,
+            agreement,
             root.validator.clone(),
             Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())),
             Arc::new(PostgresIdempotencyStore::new(
                 root.db.clone(),
                 "negotiation",
             )),
-            agreement,
         );
         ctx.attach_own(NegotiationServices::own(&ctx));
         ctx
@@ -121,18 +122,18 @@ impl AppContext {
         repos: Arc<dyn DataFactory>,
         events: Arc<dyn EventSinkTrait>,
         ports: AgentPorts,
-        oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
         agreement: Arc<agreement_agent::setup::context::AppContext>,
+        oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
     ) -> Arc<Self> {
         Self::with_persistence(
             config,
             repos,
             events,
             ports,
+            agreement,
             oauth_validator,
             Arc::new(AutocommitUnitOfWorkFactory),
             Arc::new(InMemoryIdempotencyStore::new()),
-            agreement,
         )
     }
 
@@ -143,20 +144,20 @@ impl AppContext {
         repos: Arc<dyn DataFactory>,
         events: Arc<dyn EventSinkTrait>,
         ports: AgentPorts,
+        agreement: Arc<agreement_agent::setup::context::AppContext>,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
         units: Arc<dyn UnitOfWorkFactoryTrait>,
         idempotency: Arc<dyn IdempotencyStoreTrait>,
-        agreement: Arc<agreement_agent::setup::context::AppContext>,
     ) -> Arc<Self> {
         Arc::new(Self {
             config,
             repos,
             events: AgentEvents::new(events),
             ports,
+            agreement,
             oauth_validator,
             units,
             idempotency,
-            agreement,
             services: OnceLock::new(),
             own_services: AtomicBool::new(false),
         })
@@ -207,10 +208,10 @@ impl ScopedContextTrait for AppContext {
             repos: self.repos.scoped(exec),
             events: self.events.within(uow),
             ports: self.ports.clone(),
+            agreement: self.agreement.scoped(uow),
             oauth_validator: self.oauth_validator.clone(),
             units: Arc::new(JoinedUnitOfWorkFactory::new(uow)),
             idempotency: self.idempotency.clone(),
-            agreement: self.agreement.scoped(uow),
             services: OnceLock::new(),
             own_services: AtomicBool::new(self.own_services.load(Ordering::Relaxed)),
         });

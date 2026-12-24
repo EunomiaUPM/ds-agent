@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Every agent as one module group, sharing the root context and a single event bus.
+//! The monolith as a module: its agents, each after the ones it uses, and the modules of the process.
 
 use std::sync::Arc;
 
@@ -38,10 +38,10 @@ use ymir_module_loader::{
     AgentModuleTrait, BackgroundWorker, BootSeeder, ModuleGroup, RootContext,
 };
 
-use super::agents::Agents;
-use super::extensions::Extensions;
-use super::own_auth::OwnAuth;
-use super::shared::Shared;
+use crate::setup::agents::Agents;
+use crate::setup::extensions::Extensions;
+use crate::setup::own_auth::OwnAuth;
+use crate::setup::shared::Shared;
 use crate::{AgentConfig, LandingRouter};
 
 /// Every agent module of the process, plus the auth ports and the own-wallet onboarding.
@@ -121,7 +121,7 @@ impl AgentModule {
             &api_base,
             root.validator.clone(),
         );
-        let gateway = bff::AgentModule::compose(&config.gateway(), root).without_root();
+        let gateway = bff::setup::AgentModule::compose(&config.gateway(), root).without_root();
 
         // All together, auth right after the catalog.
         let mut onboarder = None;
@@ -165,7 +165,7 @@ impl AgentModule {
         self.public_resolvers.clone()
     }
 
-    /// Static aggregation in cross-crate FK order; `MigratorTrait` cannot drive `compose`.
+    /// Static, so the migrator can list them, in the order their foreign keys need.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         [
             catalog_agent::setup::AgentModule::migrations(),

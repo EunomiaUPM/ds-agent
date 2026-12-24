@@ -26,11 +26,11 @@ use axum::response::IntoResponse;
 use axum::routing::{any, get};
 use axum::{Json, Router};
 use bff::proxy::HttpProxyDispatcher;
-use bff::{AgentModule, AppContext};
+use bff::setup::context::AppContext;
+use bff::setup::AgentModule;
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
-use ymir_client::http_client;
-use ymir_client::ClientTrait;
+use ymir_client::{http_client, ClientTrait};
 use ymir_module_loader::AgentModuleTrait;
 
 use crate::support::fixtures::{gateway_config, gateway_config_with, serve};

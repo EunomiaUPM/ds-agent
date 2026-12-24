@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Builds the connector, as a module the catalog hosts. Read in this order: `ports`, `context`,
-//! `composition`.
+//! Builds the connector, as a module of the catalog agent. Read in this order: `ports`,
+//! `context`, `composition`.
 
 mod composition;
 pub mod context;

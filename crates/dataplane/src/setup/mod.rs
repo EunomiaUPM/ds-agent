@@ -15,12 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The dataplane as a module of the transfer agent. Read in this order: `ports`, `context`,
-//! `composition`.
+//! Builds the dataplane, as a module of the transfer agent. Read in this order: `ports`,
+//! `context`, `composition`. Each `*_module` is a door into it.
 
+mod admin_module;
 mod composition;
 pub mod context;
 mod ports;
+mod proxy_module;
 
 pub use composition::DataplaneModule;
 pub use ports::{DataAccessPorts, DataplanePorts};

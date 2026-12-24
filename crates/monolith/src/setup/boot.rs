@@ -15,6 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+//! Every agent in one process, on its own: the agents, and the modules the process serves for all.
+
 use async_trait::async_trait;
 use common_web::public_refs::PublicRefsModule;
 use common_web::well_known::WellKnownModule;
@@ -26,21 +28,21 @@ use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentComposer, BootSeeder, RedisCacheFlush, RootContext};
 
-use super::composition::AgentModule;
+use crate::setup::composition::AgentModule;
 use crate::AgentConfig;
 
-/// Every agent in one process, behind one composer and one database.
+/// The monolith, over one database.
 pub struct AgentBoot;
 
 #[async_trait]
 impl BootstrapServiceTrait for AgentBoot {
     type Config = AgentConfig;
 
+    const MIGRATION_TABLE: &'static str = "seaql_ds_agent_migrations";
+
     fn banner(big_name: &str) -> String {
         common_web::info_banner::banner(big_name)
     }
-
-    const MIGRATION_TABLE: &'static str = "seaql_ds_agent_migrations";
 
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         AgentModule::migrations()
@@ -49,12 +51,14 @@ impl BootstrapServiceTrait for AgentBoot {
     async fn compose(config: &AgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
         // Discovery, schema and JSON-LD context fetches follow the transfer egress policy.
         SsrfSafeClient::configure_global(config.proxy().get().allow_private_egress);
-        let monolith = AgentModule::compose(config, root).await?;
-        let ports = monolith.auth_ports();
-        let public_refs = PublicRefsModule::new(config.address(), monolith.public_resolvers());
+
+        let agent = AgentModule::compose(config, root).await?;
+
+        let ports = agent.auth_ports();
+        let public_refs = PublicRefsModule::new(config.address(), agent.public_resolvers());
         let well_known = WellKnownModule::new(ports.participants.clone(), root.validator.clone())?;
         Ok(AgentComposer::new()
-            .register(monolith)
+            .register(agent)
             .register(public_refs)
             .register(well_known))
     }

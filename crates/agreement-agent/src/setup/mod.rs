@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Builds the agreements, as a module another process hosts. Read in this order: `ports`,
+//! Builds the agreements, as a module of the negotiation agent. Read in this order: `ports`,
 //! `context`, `composition`.
 
 mod composition;

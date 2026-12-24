@@ -22,6 +22,7 @@ use std::sync::Arc;
 use agreement_agent::data::repo::agreement::{AgreementRepoTrait, MockAgreementRepoTrait};
 use agreement_agent::services::agreement::AgreementServiceTrait;
 use agreement_agent::services::agreement::service::AgreementService;
+use agreement_agent::setup::AgreementPorts;
 use auth_api::{
     AuthPorts, GrantsFacadeTrait, MockGrantsFacadeTrait, MockParticipantsFacadeTrait,
     MockRegistryFacadeTrait, ParticipantsFacadeTrait,
@@ -49,7 +50,7 @@ use negotiation_agent::services::offer::OfferServiceTrait;
 use negotiation_agent::services::offer::service::OfferService;
 use negotiation_agent::setup::AgentPorts;
 use negotiation_agent::setup::context::{AppContext, NegotiationServices};
-use policy_core::AgreementLimits;
+use policy_core::{AgreementLimits, MockPolicyCompilerTrait};
 use ymir_cache::entity::CacheConfig;
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 
@@ -212,11 +213,14 @@ impl TestContext {
             Arc::new(self.repos),
             Arc::new(NoopEventSink),
             ports,
-            Arc::new(StubTokenValidator),
             agreement_agent::setup::context::AppContext::bare(
                 Arc::new(self.agreement_repos),
                 Arc::new(NoopEventSink),
+                AgreementPorts {
+                    compiler: Arc::new(MockPolicyCompilerTrait::new()),
+                },
             ),
+            Arc::new(StubTokenValidator),
         );
         if self.processes.is_none()
             && self.messages.is_none()

@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use bff::{AgentBoot, SERVICE_BIG_NAME, SERVICE_NAME};
+use bff::setup::AgentBoot;
+use bff::{SERVICE_BIG_NAME, SERVICE_NAME};
 use ymir_boot::AgentCli;
 use ymir_core::errors::Outcome;
 

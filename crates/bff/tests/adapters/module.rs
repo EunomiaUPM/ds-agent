@@ -20,9 +20,9 @@
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use bff::{AgentModule, AppContext};
-use ymir_client::http_client;
-use ymir_client::ClientTrait;
+use bff::setup::context::AppContext;
+use bff::setup::AgentModule;
+use ymir_client::{http_client, ClientTrait};
 use ymir_module_loader::AgentModuleTrait;
 
 use crate::support::fixtures::{gateway_config, serve};

@@ -15,11 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Boot seeders of the catalog: the connector's main catalog and the policy template library.
-//! Both act on the catalog services in-process as the root, and both are the connector's.
+//! The policy template library, read from a folder.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use serde_json::Value;
 use tokio::fs;
 use ymir_core::errors::{Errors, Outcome};
@@ -29,85 +30,7 @@ use ymir_oauth::Owner;
 
 use crate::entities::errors::CatalogErrors;
 use crate::entities::policy_templates::NewPolicyTemplateDto;
-use crate::entities::resource_kind::ResourceKind;
 use crate::setup::context::AppContext;
-
-/// Registers with auth the datasets already in the catalog, which writes keep up to date after.
-pub struct RegistrySync {
-    ctx: Arc<AppContext>,
-}
-
-impl RegistrySync {
-    pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
-    }
-}
-
-#[async_trait::async_trait]
-impl BootSeeder for RegistrySync {
-    fn name(&self) -> &'static str {
-        "dataset-registry-sync"
-    }
-
-    /// In-process, so peers are granted the published datasets from the first request.
-    fn phase(&self) -> BootPhase {
-        BootPhase::BeforeServe
-    }
-
-    /// Also queues every dataset's projection again, repairing any lost before a restart.
-    async fn seed(&self) -> Outcome<()> {
-        self.ctx.registry().resync().await;
-        if let Some(main) = self
-            .ctx
-            .repos
-            .resource_repo()
-            .get_main(ResourceKind::Catalog)
-            .await?
-        {
-            if let Err(e) = self.ctx.registry().project(&main).await {
-                tracing::warn!(error = %e, "auth projections not queued");
-            }
-        }
-        Ok(())
-    }
-}
-
-/// Provisions the connector's main catalog and data service (idempotent).
-pub struct MainCatalogProvisioner {
-    ctx: Arc<AppContext>,
-}
-
-impl MainCatalogProvisioner {
-    pub fn new(ctx: Arc<AppContext>) -> Self {
-        Self { ctx }
-    }
-}
-
-#[async_trait::async_trait]
-impl BootSeeder for MainCatalogProvisioner {
-    fn name(&self) -> &'static str {
-        "main-catalog-provisioning"
-    }
-
-    /// In-process, so the main catalog is ready before the first request is served.
-    fn phase(&self) -> BootPhase {
-        BootPhase::BeforeServe
-    }
-
-    async fn seed(&self) -> Outcome<()> {
-        let provisioned = self
-            .ctx
-            .main_catalog()
-            .provision(&UserInfo::system())
-            .await?;
-        tracing::info!(
-            catalog = %provisioned.catalog.id(),
-            data_service = %provisioned.data_service.id(),
-            "Connector catalog provisioned"
-        );
-        Ok(())
-    }
-}
 
 /// Registers every `*.json` template of a folder, those referenced first whatever the file
 /// order; unreadable, invalid or already registered templates are skipped, keeping boot idempotent.
@@ -122,7 +45,7 @@ impl PolicyTemplateLoader {
         Self { ctx, folder }
     }
 
-    async fn read_template(path: &std::path::Path) -> Option<NewPolicyTemplateDto> {
+    async fn read_template(path: &Path) -> Option<NewPolicyTemplateDto> {
         let content = fs::read_to_string(path)
             .await
             .inspect_err(|e| tracing::error!("Failed to read file {path:?}: {e}"))
@@ -136,7 +59,7 @@ impl PolicyTemplateLoader {
     }
 
     /// Every readable `*.json` template of the folder, as the connector's.
-    async fn read_folder(&self) -> Vec<(std::path::PathBuf, NewPolicyTemplateDto)> {
+    async fn read_folder(&self) -> Vec<(PathBuf, NewPolicyTemplateDto)> {
         let mut entries = match fs::read_dir(&self.folder).await {
             Ok(entries) => entries,
             Err(e) => {
@@ -168,7 +91,7 @@ impl PolicyTemplateLoader {
     }
 }
 
-#[async_trait::async_trait]
+#[async_trait]
 impl BootSeeder for PolicyTemplateLoader {
     fn name(&self) -> &'static str {
         "policy-templates"

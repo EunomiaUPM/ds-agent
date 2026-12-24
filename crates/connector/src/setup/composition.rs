@@ -15,30 +15,30 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Connector as a composable module, mounted by the catalog agent under `{api}/connector`.
+//! The connector as a module: its context, its contract and its door, `{api}/connector`.
 
 use std::sync::Arc;
 
 use axum::Router;
 use common_access::Access;
 use common_dsp::routes::connector;
+use connector_api::ConnectorInstanceFacadeTrait;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
 use ymir_core::config::address::AddressConfigTrait;
 use ymir_module_loader::{AgentModuleTrait, RootContext};
 
-use super::context::AppContext;
-use super::ConnectorPorts;
 use crate::config::ConnectorSettings;
+use crate::data::migrations::ConnectorMigrations;
 use crate::facades::local::ConnectorInstanceLocalFacade;
 use crate::http::connector_instance::ConnectorInstanceRouter;
 use crate::http::connector_template::ConnectorTemplateRouter;
-use connector_api::ConnectorInstanceFacadeTrait;
+use crate::setup::context::AppContext;
+use crate::setup::ports::ConnectorPorts;
 
-/// Connector as a module mounted by the catalog agent.
+/// Connector as a module of the catalog agent.
 pub struct ConnectorModule {
-    prefix: String,
-    ctx: AppContext,
+    ctx: Arc<AppContext>,
 }
 
 impl ConnectorModule {
@@ -49,21 +49,20 @@ impl ConnectorModule {
         ports: &ConnectorPorts,
     ) -> Self {
         Self {
-            prefix: format!("{}/connector", settings.address().api_path()),
-            ctx: AppContext::build(settings, root, events, ports),
+            ctx: AppContext::build(settings, root, events, ports.clone()),
         }
     }
 
-    /// Its instances, for the agents of the process.
+    /// The published contract, for the agents of the process.
     pub fn facade(&self) -> Arc<dyn ConnectorInstanceFacadeTrait> {
         Arc::new(ConnectorInstanceLocalFacade::new(
-            self.ctx.instance_svc.clone(),
+            self.ctx.instances.clone(),
         ))
     }
 
-    /// Static, so the hosting agent's migrator can list them.
+    /// Static, so the hosting process's migrator can list them.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        crate::data::migrations::ConnectorMigrations::all()
+        ConnectorMigrations::all()
     }
 }
 
@@ -81,13 +80,14 @@ impl AgentModuleTrait for ConnectorModule {
         let router = Router::new()
             .nest(
                 connector::templates::PREFIX,
-                ConnectorTemplateRouter::new(ctx.template_svc.clone()).router(),
+                ConnectorTemplateRouter::new(ctx.templates.clone()).router(),
             )
             .nest(
                 connector::instances::PREFIX,
-                ConnectorInstanceRouter::new(ctx.instance_svc.clone()).router(),
+                ConnectorInstanceRouter::new(ctx.instances.clone()).router(),
             )
             .route_layer(Access::management(ctx.oauth_validator.clone()));
-        Some((self.prefix.clone(), router))
+        let prefix = format!("{}/connector", ctx.config.address().api_path());
+        Some((prefix, router))
     }
 }

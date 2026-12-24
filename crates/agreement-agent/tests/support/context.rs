@@ -25,10 +25,11 @@ use agreement_agent::entities::agreement::AgreementValidity;
 use agreement_agent::services::agreement::AgreementServiceTrait;
 use agreement_agent::services::agreement::service::AgreementService;
 use agreement_agent::services::events::AgreementEvents;
+use agreement_agent::setup::AgreementPorts;
 use agreement_agent::setup::context::AppContext;
 use agreement_api::{AgreementNoticesTrait, MockAgreementNoticesTrait};
 use events::NoopEventSink;
-use policy_core::PolicyCompilerTrait;
+use policy_core::{MockPolicyCompilerTrait, PolicyCompilerTrait};
 use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use policy_store::{InMemoryPolicyStoreFactory, PolicyStoreFactoryTrait};
 use ymir_data::repo::sea_orm::AutocommitUnitOfWorkFactory;
@@ -52,7 +53,7 @@ pub struct TestContext {
     repo: Arc<dyn AgreementRepoTrait>,
     policy_groups: Arc<dyn PolicyStoreFactoryTrait>,
     notices: Arc<dyn AgreementNoticesTrait>,
-    compiler: Option<Arc<dyn PolicyCompilerTrait>>,
+    compiler: Arc<dyn PolicyCompilerTrait>,
     validity: AgreementValidity,
 }
 
@@ -62,7 +63,7 @@ impl TestContext {
             repo: Arc::new(MockAgreementRepoTrait::new()),
             policy_groups: Arc::new(InMemoryPolicyStoreFactory::new()),
             notices: Arc::new(MockAgreementNoticesTrait::new()),
-            compiler: None,
+            compiler: Arc::new(MockPolicyCompilerTrait::new()),
             validity: AgreementValidity::default(),
         }
     }
@@ -83,7 +84,7 @@ impl TestContext {
     }
 
     pub fn compiler(mut self, compiler: Arc<dyn PolicyCompilerTrait>) -> Self {
-        self.compiler = Some(compiler);
+        self.compiler = compiler;
         self
     }
 
@@ -107,7 +108,9 @@ impl TestContext {
             events: AgreementEvents::new(Arc::new(NoopEventSink)),
             units: Arc::new(AutocommitUnitOfWorkFactory),
             notices: self.notices,
-            compiler: self.compiler,
+            ports: AgreementPorts {
+                compiler: self.compiler,
+            },
             validity: self.validity,
         })
     }

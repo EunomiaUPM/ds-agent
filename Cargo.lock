@@ -41,6 +41,7 @@ dependencies = [
  "common-dsp",
  "common-rdf",
  "common-test-utils",
+ "common-validation",
  "common-web",
  "common-workers",
  "mockall",

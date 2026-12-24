@@ -29,6 +29,7 @@ use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, ModuleGroup, RootCo
 
 use crate::SERVICE_NAME;
 use crate::config::AgentSettings;
+use crate::data::sea_orm::migrations::TransferMigrations;
 use crate::protocols::dsp::setup::DspModule;
 use crate::setup::admin_module::AdminModule;
 use crate::setup::context::AppContext;
@@ -85,15 +86,12 @@ impl AgentModule {
         })
     }
 
-    /// Transfer then its dataplane.
+    /// Static, so the hosting process's migrator can list them: transfer, then its dataplane.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        [
-            crate::data::sea_orm::migrations::TransferMigrations::all(),
-            DataplaneModule::migrations(),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
+        [TransferMigrations::all(), DataplaneModule::migrations()]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 }
 

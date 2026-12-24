@@ -15,8 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Catalog agent as a composable module: management API, DSP catalog, the profile modules, the
-//! connector and the seeders of the connector's own records, all over one `AppContext`.
+//! The agent as a module: its context, what it mounts and its doors.
 
 use std::sync::Arc;
 
@@ -24,7 +23,7 @@ use axum::Router;
 use catalog_api::CatalogFacadeTrait;
 use common_web::public_refs::PublicResolverTrait;
 use common_workers::PeriodicWorker;
-use connector::{ConnectorModule, ConnectorPorts};
+use connector::setup::{ConnectorModule, ConnectorPorts};
 use connector_api::ConnectorInstanceFacadeTrait;
 use events::EventSinkTrait;
 use policy_core::FrozenExtensions;
@@ -45,19 +44,19 @@ use crate::profiles::dcat_ap::DcatApProfileModule;
 use crate::profiles::dsp::DspProfileModule;
 use crate::profiles::ProfileModules;
 use crate::protocols::dsp::setup::DspModule;
+use crate::seeders::{MainCatalogProvisioner, PolicyTemplateLoader, RegistrySync};
 use crate::setup::admin_module::AdminModule;
 use crate::setup::context::{AppContext, CatalogPolicy};
 use crate::setup::ports::AgentPorts;
-use crate::setup::seeders::{MainCatalogProvisioner, PolicyTemplateLoader, RegistrySync};
 use crate::workers::AuthOutbox;
 use crate::SERVICE_NAME;
 
-/// Catalog agent as a module: management API, DSP catalog, profiles and the connector.
+/// Catalog agent as a module, with the connector it mounts.
 pub struct AgentModule {
     ctx: Arc<AppContext>,
     modules: ModuleGroup,
     facade: Arc<dyn CatalogFacadeTrait>,
-    connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
+    connector_facade: Arc<dyn ConnectorInstanceFacadeTrait>,
 }
 
 impl AgentModule {
@@ -83,7 +82,7 @@ impl AgentModule {
         };
         let connector =
             ConnectorModule::compose(&settings.connector(), root, events, &connector_ports);
-        let connectors = connector.facade();
+        let connector_facade = connector.facade();
 
         // The doors. A new profile is one more module here: its routes mount and the doctor sees it.
         let profiles = ProfileModules::new(ctx.clone())
@@ -99,7 +98,7 @@ impl AgentModule {
             ctx,
             modules,
             facade,
-            connectors,
+            connector_facade,
         })
     }
 
@@ -113,12 +112,13 @@ impl AgentModule {
         self.facade.clone()
     }
 
-    /// The instances of the connector it hosts, for the agents of the process.
+    /// The published contract of the connector it mounts, for the agents of the process.
     pub fn connector_facade(&self) -> Arc<dyn ConnectorInstanceFacadeTrait> {
-        self.connectors.clone()
+        self.connector_facade.clone()
     }
 
-    /// Catalog then connector, the FK order the monolith relies on.
+    /// Static, so the hosting process's migrator can list them: the catalog, then its connector,
+    /// whose tables reference it.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         [CatalogMigrations::all(), ConnectorModule::migrations()]
             .into_iter()
@@ -155,8 +155,7 @@ impl AgentModuleTrait for AgentModule {
         workers
     }
 
-    /// The connector's main catalog and the policy template library, on the services
-    /// in-process, as the root: both are the connector's and public.
+    /// The main catalog, the policy template library and the datasets auth already knows.
     fn seeders(&self) -> Vec<Box<dyn BootSeeder>> {
         let mut seeders: Vec<Box<dyn BootSeeder>> = vec![
             Box::new(MainCatalogProvisioner::new(self.ctx.clone())),

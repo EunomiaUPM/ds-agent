@@ -34,22 +34,15 @@ pub struct AgentSettings {
 impl AgentSettings {
     /// Without peers in `catalog`, every agent is at `address`.
     pub fn new(address: &ApiAddress, section: &CatalogConfig, cache: &CacheConfig) -> Self {
-        let peers = section
-            .peers()
-            .cloned()
-            .unwrap_or_else(|| CatalogPeers::all_at(address));
         Self {
             address: address.clone(),
-            peers,
+            peers: section.peers_at(address),
             section: section.clone(),
             cache: cache.clone(),
         }
     }
     pub fn address(&self) -> &ApiAddress {
         &self.address
-    }
-    pub fn auth(&self) -> &ApiAddress {
-        &self.peers.auth
     }
     pub fn cache(&self) -> &CacheConfig {
         &self.cache

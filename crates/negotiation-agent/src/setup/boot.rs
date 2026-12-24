@@ -15,6 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+//! The agent on its own: its events, its extensions, the other agents over HTTP, and its modules.
+
 use async_trait::async_trait;
 use common_extensions::ExtensionsModule;
 use common_web::public_refs::PublicRefsModule;
@@ -27,10 +29,11 @@ use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentComposer, RootContext};
 
-use super::{AgentModule, AgentPorts};
+use crate::SERVICE_NAME;
 use crate::config::AgentConfig;
+use crate::setup::{AgentModule, AgentPorts};
 
-/// Standalone negotiation agent.
+/// Standalone negotiation agent, with the agreements it mounts.
 pub struct AgentBoot;
 
 #[async_trait]
@@ -58,7 +61,7 @@ impl BootstrapServiceTrait for AgentBoot {
         let public_refs = PublicRefsModule::new(config.address(), vec![agent.public_resolver()]);
         let extensions_module = ExtensionsModule::new(
             extensions.catalogue.clone(),
-            &format!("{}/{}", config.api_path(), crate::SERVICE_NAME),
+            &format!("{}/{}", config.api_path(), SERVICE_NAME),
             root.validator.clone(),
         );
         let well_known =

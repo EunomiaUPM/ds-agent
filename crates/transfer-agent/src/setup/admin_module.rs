@@ -15,13 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Management plane of the transfer agent: the `{api}/transfer-agent` HTTP API and its
-//! gRPC mirror.
+//! The door of the agent's users: the `{api}/transfer-agent` HTTP API and its gRPC mirror.
 
 use std::sync::Arc;
 
 use axum::Router;
-use common_dsp::routes;
+use common_access::Access;
+use common_dsp::routes::transfer;
 use tonic::service::RoutesBuilder;
 use ymir_core::config::address::AddressConfigTrait;
 use ymir_module_loader::AgentModuleTrait;
@@ -32,7 +32,6 @@ use crate::grpc::api::transfer_messages::transfer_messages_ref_server::TransferM
 use crate::grpc::api::transfer_processes::transfer_processes_ref_server::TransferProcessesRefServer;
 use crate::grpc::transfer_messages::TransferMessagesGrpc;
 use crate::grpc::transfer_process::TransferProcessGrpc;
-use crate::http::TransferHttpRouter;
 use crate::http::transfer_message_router::TransferMessageRouter;
 use crate::http::transfer_process_router::TransferProcessRouter;
 use crate::setup::context::AppContext;
@@ -46,7 +45,7 @@ impl AdminModule {
         Self { ctx }
     }
 
-    /// Canonical mount prefix of this agent's management API, e.g. `/api/v1/transfer-agent`.
+    /// Mount prefix of this agent's own API, e.g. `/api/v1/transfer-agent`.
     fn base_path(&self) -> String {
         format!("{}/{SERVICE_NAME}", self.ctx.config.address().api_path())
     }
@@ -58,29 +57,28 @@ impl AgentModuleTrait for AdminModule {
     }
 
     fn http(&self) -> Option<(String, Router)> {
-        let process_router = Router::new().nest(
-            routes::transfer::transfer_processes::PREFIX,
-            TransferProcessRouter::new(self.ctx.clone()).router(),
-        );
-        let message_router = Router::new().nest(
-            routes::transfer::transfer_messages::PREFIX,
-            TransferMessageRouter::new(self.ctx.clone()).router(),
-        );
-        let router = TransferHttpRouter::build(
-            process_router,
-            message_router,
-            self.ctx.oauth_validator.clone(),
-        );
-        Some((String::new(), Router::new().nest(&self.base_path(), router)))
+        let ctx = &self.ctx;
+        let router = Router::new()
+            .nest(
+                transfer::transfer_processes::PREFIX,
+                TransferProcessRouter::new(ctx.clone()).router(),
+            )
+            .nest(
+                transfer::transfer_messages::PREFIX,
+                TransferMessageRouter::new(ctx.clone()).router(),
+            )
+            .route_layer(Access::management(ctx.oauth_validator.clone()));
+        Some((self.base_path(), router))
     }
 
     fn grpc(&self, routes: &mut RoutesBuilder) {
+        let ctx = &self.ctx;
         routes
             .add_service(TransferProcessesRefServer::new(TransferProcessGrpc::new(
-                self.ctx.clone(),
+                ctx.clone(),
             )))
             .add_service(TransferMessagesRefServer::new(TransferMessagesGrpc::new(
-                self.ctx.clone(),
+                ctx.clone(),
             )));
     }
 

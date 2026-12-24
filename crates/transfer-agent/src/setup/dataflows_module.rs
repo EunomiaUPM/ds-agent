@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! `/dataflows`, when the configuration opens our native data plane to another control plane.
+//! The door of another control plane: `/dataflows`, when the configuration opens our native data
+//! plane to it.
 
 use std::sync::Arc;
 

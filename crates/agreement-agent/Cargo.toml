@@ -40,6 +40,7 @@ ymir-module-loader = { workspace = true }
 [dev-dependencies]
 agreement-api = { workspace = true, features = ["remote"] }
 common-test-utils = { workspace = true }
+common-validation = { workspace = true }
 tokio = { workspace = true }
 
 [[test]]

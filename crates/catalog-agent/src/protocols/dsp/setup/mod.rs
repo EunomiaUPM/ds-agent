@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The DSP plane as a module over the agent context.
+//! The DSP plane: what it uses, in `context`, and the door of the peers, in `dsp_module`.
 
 pub mod context;
 mod dsp_module;

@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Management plane of the catalog agent: the `{api}/catalog-agent` HTTP API and its gRPC mirror.
+//! The door of the agent's users: the `{api}/catalog-agent` HTTP API and its gRPC mirror.
 
 use std::sync::Arc;
 
@@ -143,15 +143,14 @@ impl AgentModuleTrait for AdminModule {
     }
 
     fn grpc(&self, routes: &mut RoutesBuilder) {
+        let ctx = &self.ctx;
         routes
             .add_service(CatalogResourceServiceServer::new(CatalogResourceGrpc::new(
-                self.ctx.clone(),
+                ctx.clone(),
             )))
-            .add_service(OdrlOfferServiceServer::new(OdrlOfferGrpc::new(
-                self.ctx.clone(),
-            )))
+            .add_service(OdrlOfferServiceServer::new(OdrlOfferGrpc::new(ctx.clone())))
             .add_service(PolicyTemplateServiceServer::new(PolicyTemplateGrpc::new(
-                self.ctx.clone(),
+                ctx.clone(),
             )));
     }
 

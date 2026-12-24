@@ -15,13 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Wires the dataplane's cache, repository, keystore lookup, services and manager once.
+//! What the doors and workers of the dataplane use: config, repository, events, ports, services
+//! and the engine.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::engine::runtime_parameters::KeystoreLookup;
-use connector_api::ConnectorInstanceFacadeTrait;
+use events::EventSinkTrait;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
@@ -34,6 +34,7 @@ use crate::engine::dataplane_drivers::authentication::OAuthTokenRefresher;
 use crate::engine::dataplane_drivers::keystore_lookup::KeystoreClientImpl;
 use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactory;
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
+use crate::engine::runtime_parameters::KeystoreLookup;
 use crate::entities::dataplane_transfers::DataplaneTransferDto;
 use crate::proxy::{DataAccessGate, DeliveryTracker, ProxyAuditSender};
 use crate::relay::{KafkaLeaseManager, KafkaRelaySupervisor, RdkafkaConsumerFactory};
@@ -42,44 +43,45 @@ use crate::services::dataplane_transfer_logs::service::DataplaneTransferLogsServ
 use crate::services::dataplane_transfers::service::DataplaneTransferService;
 use crate::services::transfer_events::service::TransferEventsService;
 use crate::setup::ports::DataplanePorts;
-use crate::signals::DataplaneSignalSender;
 use crate::workers::ProxyAuditWorker;
-use events::EventSinkTrait;
 
-#[derive(Clone)]
+/// The dataplane's context, over one repository.
 pub struct AppContext {
+    pub config: Arc<DataplaneSettings>,
     pub repo: Arc<dyn DataplaneRepoTrait>,
-    pub transfer_svc: Arc<DataplaneTransferService>,
-    pub uses_svc: Arc<ConnectorUsesService>,
-    pub logs_svc: Arc<DataplaneTransferLogsService>,
-    pub events_svc: Arc<TransferEventsService>,
-    pub keystore_lookup: Arc<KeystoreClientImpl>,
-    pub oauth_refresher: Arc<OAuthTokenRefresher>,
-    pub connector: Arc<dyn ConnectorInstanceFacadeTrait>,
-    pub manager: Arc<DataplaneManager>,
-    pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
-    pub signals: DataplaneSignalSender,
-    pub tracker: Arc<DeliveryTracker>,
-    pub kafka_supervisor: Arc<KafkaRelaySupervisor>,
     pub events: Arc<dyn EventSinkTrait>,
-    pub audit_tx: ProxyAuditSender,
+    /// What the transfer agent gives us.
+    pub ports: DataplanePorts,
+    pub transfers: Arc<DataplaneTransferService>,
+    pub transfer_logs: Arc<DataplaneTransferLogsService>,
+    pub transfer_events: Arc<TransferEventsService>,
+    pub connector_uses: Arc<ConnectorUsesService>,
+    /// The state machine of each transfer, over its drivers.
+    pub manager: Arc<DataplaneManager>,
+    pub kafka_supervisor: Arc<KafkaRelaySupervisor>,
     /// The PEP of data access.
     pub gate: Arc<DataAccessGate>,
+    pub tracker: Arc<DeliveryTracker>,
+    pub audit: ProxyAuditSender,
+    pub keystore_lookup: Arc<KeystoreClientImpl>,
+    pub oauth_refresher: Arc<OAuthTokenRefresher>,
+    pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
 }
 
 impl AppContext {
-    /// Key namespace and entity name of the cached processes.
+    /// Key namespace and entity name of the cached transfers.
     const CACHE_NAMESPACE: &str = "ds_agent_dataplane";
     const CACHE_ENTITY: &str = "transfers";
 
-    /// With the worker that writes what the proxy audits. The cache holds the processes behind
-    /// the L1; its Redis credentials come from the vault.
+    /// With the worker that writes what the proxy audits. The cache holds the transfers behind the
+    /// L1; its Redis credentials come from the vault.
     pub async fn build(
         settings: &DataplaneSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
-        ports: &DataplanePorts,
-    ) -> Outcome<(Self, ProxyAuditWorker)> {
+        ports: DataplanePorts,
+    ) -> Outcome<(Arc<Self>, ProxyAuditWorker)> {
+        let config = Arc::new(settings.clone());
         let repo: Arc<dyn DataplaneRepoTrait> =
             Arc::new(SeaOrmDataFactory::create_repo(root.db.clone()));
         let tracker = Arc::new(DeliveryTracker::with_postgres(root.db.clone()));
@@ -104,15 +106,15 @@ impl AppContext {
             l2,
             L1DataplaneTransferCache::DEFAULT_TTL,
         ));
-        let (audit_tx, audit_worker) =
+        let (audit, audit_worker) =
             ProxyAuditWorker::open(repo.clone(), ProxyAuditWorker::DEFAULT_CAPACITY);
         let audit_worker = audit_worker.with_events(events.clone());
-        let uses_svc = Arc::new(ConnectorUsesService::new(
+        let connector_uses = Arc::new(ConnectorUsesService::new(
             repo.clone(),
             ports.connector.clone(),
         ));
-        let transfer_svc = Arc::new(
-            DataplaneTransferService::new(repo.clone(), cache, uses_svc.clone())
+        let transfers = Arc::new(
+            DataplaneTransferService::new(repo.clone(), cache, connector_uses.clone())
                 .with_events(events.clone()),
         );
 
@@ -123,7 +125,7 @@ impl AppContext {
         ));
         let keystore_dyn: Arc<dyn KeystoreLookup> = keystore_lookup.clone();
         let oauth_refresher = Arc::new(
-            OAuthTokenRefresher::new(transfer_svc.clone(), ports.connector.clone())
+            OAuthTokenRefresher::new(transfers.clone(), ports.connector.clone())
                 .with_keystore(keystore_dyn.clone())
                 .with_secret_store(secret_store.clone())
                 .with_accept_invalid_certs(proxy.accept_invalid_certs)
@@ -133,8 +135,8 @@ impl AppContext {
             Arc::new(RdkafkaConsumerFactory::new().with_oauth_refresher(oauth_refresher.clone()));
         let kafka_supervisor = Arc::new(
             KafkaRelaySupervisor::new(kafka_lease, kafka_factory)
-                .with_transfer_service(transfer_svc.clone())
-                .with_audit_sender(audit_tx.clone())
+                .with_transfer_service(transfers.clone())
+                .with_audit_sender(audit.clone())
                 .with_repo(repo.clone())
                 .with_tracker(tracker.clone())
                 .with_gate(Some(gate.clone()))
@@ -144,38 +146,35 @@ impl AppContext {
                 .with_allow_private_egress(proxy.allow_private_egress),
         );
 
-        let manager = DataplaneManager::new(
-            transfer_svc.clone(),
-            ports.connector.clone(),
-            Arc::new(settings.clone()),
-        )
-        .with_driver_factory(Arc::new(
-            DataplaneDriverFactory::new()
-                .with_keystore(keystore_dyn)
-                .with_kafka_supervisor(kafka_supervisor.clone())
-                .with_bindings(ports.bindings.clone()),
-        ))
-        .with_secret_store(secret_store)
-        .with_signals(ports.signals.clone());
+        let manager =
+            DataplaneManager::new(transfers.clone(), ports.connector.clone(), config.clone())
+                .with_driver_factory(Arc::new(
+                    DataplaneDriverFactory::new()
+                        .with_keystore(keystore_dyn)
+                        .with_kafka_supervisor(kafka_supervisor.clone())
+                        .with_bindings(ports.bindings.clone()),
+                ))
+                .with_secret_store(secret_store)
+                .with_signals(ports.signals.clone());
 
         let ctx = Self {
-            logs_svc: Arc::new(DataplaneTransferLogsService::new(repo.clone())),
-            events_svc: Arc::new(TransferEventsService::new(repo.clone())),
+            config,
+            transfer_logs: Arc::new(DataplaneTransferLogsService::new(repo.clone())),
+            transfer_events: Arc::new(TransferEventsService::new(repo.clone())),
             repo,
-            transfer_svc,
-            uses_svc,
+            events,
+            ports,
+            transfers,
+            connector_uses,
+            manager: Arc::new(manager),
+            kafka_supervisor,
+            gate,
+            tracker,
+            audit,
             keystore_lookup,
             oauth_refresher,
-            connector: ports.connector.clone(),
-            manager: Arc::new(manager),
             oauth_validator: root.validator.clone(),
-            signals: ports.signals.clone(),
-            tracker,
-            kafka_supervisor,
-            events,
-            audit_tx,
-            gate,
         };
-        Ok((ctx, audit_worker))
+        Ok((Arc::new(ctx), audit_worker))
     }
 }

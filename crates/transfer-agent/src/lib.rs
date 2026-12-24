@@ -26,13 +26,6 @@
 //! Modules: [`entities`], [`protocols`] (DSP), [`services`], [`data`], [`http`], [`grpc`],
 //! [`setup`].
 
-/// Service id used in logs and telemetry.
-pub const SERVICE_NAME: &str = "transfer-agent";
-/// Name shown in the boot banner.
-pub const SERVICE_BIG_NAME: &str = "Transfer Agent";
-/// Domain name of the transfer events.
-pub const EVENT_DOMAIN: &str = "transfers";
-
 pub mod config;
 pub mod data;
 pub mod entities;
@@ -46,3 +39,10 @@ mod errors;
 
 pub use entities::transfer_transition::TransferTransitionPayload;
 pub use errors::{TransferConflict, TransferErrors};
+
+/// Service id used in logs and telemetry.
+pub const SERVICE_NAME: &str = "transfer-agent";
+/// Name shown in the boot banner.
+pub const SERVICE_BIG_NAME: &str = "Transfer Agent";
+/// Domain name of the transfer events.
+pub const EVENT_DOMAIN: &str = "transfers";

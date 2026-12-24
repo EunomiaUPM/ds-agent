@@ -16,6 +16,7 @@
  */
 
 use serde::{Deserialize, Serialize};
+use ymir_core::config::address::ApiAddress;
 
 use super::{CatalogPeers, DatahubConfig, FederationConfig, GovernanceConfig};
 
@@ -43,8 +44,11 @@ impl CatalogConfig {
     pub fn governance(&self) -> &GovernanceConfig {
         &self.governance
     }
-    pub fn peers(&self) -> Option<&CatalogPeers> {
-        self.peers.as_ref()
+    /// Without peers, every agent is at `address`.
+    pub fn peers_at(&self, address: &ApiAddress) -> CatalogPeers {
+        self.peers
+            .clone()
+            .unwrap_or_else(|| CatalogPeers::all_at(address))
     }
     pub fn federation(&self) -> Option<&FederationConfig> {
         self.federation.as_ref()

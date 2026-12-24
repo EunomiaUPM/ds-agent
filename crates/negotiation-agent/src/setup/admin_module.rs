@@ -15,13 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Management plane of the negotiation agent: the `{api}/negotiation-agent` HTTP API and its
-//! gRPC mirror.
+//! The door of the agent's users: the `{api}/negotiation-agent` HTTP API and its gRPC mirror.
 
-use common_access::Access;
 use std::sync::Arc;
 
+use agreement_agent::http::agreement::AgreementsRouter;
 use axum::Router;
+use common_access::Access;
+use common_dsp::routes::negotiation;
 use tonic::service::RoutesBuilder;
 use ymir_core::config::address::AddressConfigTrait;
 use ymir_module_loader::AgentModuleTrait;
@@ -40,8 +41,6 @@ use crate::http::negotiation_message::NegotiationAgentMessagesRouter;
 use crate::http::negotiation_process::NegotiationAgentProcessesRouter;
 use crate::http::offer::NegotiationAgentOffersRouter;
 use crate::setup::context::AppContext;
-use agreement_agent::http::agreement::AgreementsRouter;
-use common_dsp::routes::negotiation;
 
 pub struct AdminModule {
     ctx: Arc<AppContext>,

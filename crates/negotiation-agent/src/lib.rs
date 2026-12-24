@@ -21,8 +21,7 @@
 //! Peers drive it through the DSP negotiation endpoints, users through eunomia RPC, and the owner
 //! through a management API over HTTP and gRPC. Published offers come from the catalog contract.
 //! [`setup::AgentModule`] composes it into a larger process and
-//! [`setup::AgentBoot`] runs it as its own service. Other crates get its migrations,
-//! [`OfferView`] from the root; its events use the `negotiations:` prefix.
+//! [`setup::AgentBoot`] runs it as its own service. Its events use the `negotiations:` prefix.
 //!
 //! Modules: [`entities`], [`services`], [`data`], [`protocols`] (DSP), [`http`], [`grpc`],
 //! [`setup`].
@@ -40,11 +39,11 @@ mod errors;
 
 pub use errors::{NegotiationConflict, NegotiationErrors};
 
-/// Domain name of the negotiation events.
-pub const EVENT_DOMAIN: &str = "negotiations";
+pub use services::offer::views::OfferView;
+
 /// Service id used in logs and telemetry.
 pub const SERVICE_NAME: &str = "negotiation-agent";
 /// Name shown in the boot banner.
 pub const SERVICE_BIG_NAME: &str = "Negotiation Agent";
-
-pub use services::offer::views::OfferView;
+/// Domain name of the negotiation events.
+pub const EVENT_DOMAIN: &str = "negotiations";

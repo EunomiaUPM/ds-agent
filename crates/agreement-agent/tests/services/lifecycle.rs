@@ -18,12 +18,16 @@
 //! The agreement lifecycle in AgreementService: activation window, final states and notices,
 //! with mocked repository and notices.
 
+use std::sync::Arc;
+
 use agreement_agent::data::repo::agreement::MockAgreementRepoTrait;
 use agreement_agent::data::sea_orm::orm::agreement::AgreementTransition;
 use agreement_agent::entities::agreement::EditAgreementDto;
 use agreement_api::{AgreementState, MockAgreementNoticesTrait};
 use chrono::TimeDelta;
 use common_test_utils::scopes::TestUsers;
+use common_validation::Violations;
+use policy_core::MockPolicyCompilerTrait;
 use urn::Urn;
 
 use crate::support::context::TestContext;
@@ -62,7 +66,7 @@ fn applying_repo() -> MockAgreementRepoTrait {
     repo
 }
 
-/// Without a compiled policy, activation fixes the default window and tells no one.
+/// A policy that does not compile leaves the default window, and activation tells no one.
 #[tokio::test]
 async fn activation_takes_the_default_window() {
     let mut repo = MockAgreementRepoTrait::new();
@@ -78,7 +82,18 @@ async fn activation_takes_the_default_window() {
             _ => false,
         })
         .returning(|_, _, _| Ok(row(&urn(1), AgreementState::Active)));
-    let service = TestContext::new().agreement_repo(repo).service();
+    let mut compiler = MockPolicyCompilerTrait::new();
+    compiler
+        .expect_vocabulary_version()
+        .returning(|| "2026.1".into());
+    compiler
+        .expect_compile_contract()
+        .times(1)
+        .returning(|_| Err(Violations::default()));
+    let service = TestContext::new()
+        .agreement_repo(repo)
+        .compiler(Arc::new(compiler))
+        .service();
 
     let view = service
         .edit(
@@ -171,11 +186,8 @@ async fn expired_agreements_are_each_published() {
 /// Activating an agreement persists its `CompiledPolicyGroup` and revoking it updates group status.
 #[tokio::test]
 async fn activation_persists_compiled_policy_group_and_revocation_updates_status() {
-    use std::sync::Arc;
-
     use agreement_agent::facades::AgreementLocalFacade;
     use agreement_api::AgreementFacadeTrait;
-    use policy_core::MockPolicyCompilerTrait;
     use policy_spi::compiled::{CompiledPolicy, CustomEnginePlan};
     use policy_spi::entities::{ContextPart, PolicyGroupStatus};
     use policy_spi::odrl::PolicyKind;
@@ -277,9 +289,6 @@ async fn activation_persists_compiled_policy_group_and_revocation_updates_status
 /// counters are never stored outside the provider's PEP.
 #[tokio::test]
 async fn consumer_activation_skips_compiled_policy_group_materialization() {
-    use std::sync::Arc;
-
-    use policy_core::MockPolicyCompilerTrait;
     use policy_spi::compiled::{CompiledPolicy, CustomEnginePlan};
     use policy_spi::entities::ContextPart;
     use policy_spi::odrl::PolicyKind;

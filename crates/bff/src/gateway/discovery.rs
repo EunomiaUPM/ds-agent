@@ -29,7 +29,7 @@ use ymir_core::errors::Errors;
 use ymir_dataspace::PARTICIPANT_LIST_PATH;
 use ymir_wallet_client::http::WalletRoutes;
 
-use crate::setup::AppContext;
+use crate::setup::context::AppContext;
 
 pub struct DiscoveryHandlers;
 

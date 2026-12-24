@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Agreement agent as a composable module: its service, facade, routes and expiry monitor.
+//! The agreements as a module: their context, their contract and their expiry monitor.
 
 use std::sync::Arc;
 
@@ -30,6 +30,7 @@ use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, RootContext};
 
 use crate::config::AgreementSettings;
+use crate::data::sea_orm::migrations::AgreementMigrations;
 use crate::entities::agreement::AgreementValidity;
 use crate::facades::{AgreementLocalFacade, AgreementPublicResolver};
 use crate::http::agreement::AgreementsRouter;
@@ -39,14 +40,13 @@ use crate::setup::context::AppContext;
 use crate::setup::ports::AgreementPorts;
 use crate::workers::ExpiryMonitor;
 
+/// Agreements as a module of the negotiation agent, which mounts their routes under its API.
 pub struct AgreementModule {
     ctx: Arc<AppContext>,
     service: Arc<dyn AgreementServiceTrait>,
 }
 
 impl AgreementModule {
-    pub const NAME: &'static str = "agreement-agent";
-
     pub async fn compose(
         settings: &AgreementSettings,
         root: &RootContext,
@@ -62,43 +62,40 @@ impl AgreementModule {
         Ok(Self { ctx, service })
     }
 
-    /// The context, for a host that scopes it to its own transactions.
+    /// The context, for negotiation to scope it to its own transactions.
     pub fn context(&self) -> Arc<AppContext> {
         self.ctx.clone()
     }
 
-    pub fn service(&self) -> Arc<dyn AgreementServiceTrait> {
-        self.service.clone()
-    }
-
-    /// Persisted compiled policy group store (with optional L2 cache) for in-process consumers.
+    /// The compiled policies of the agreements, for the agents of the process.
     pub fn policy_groups(&self) -> Arc<dyn PolicyGroupStoreTrait> {
         self.ctx.group_store.clone()
     }
 
-    /// The agreement contract for agents sharing the process.
+    /// The published contract, for the agents of the process.
     pub fn facade(&self) -> Arc<dyn AgreementFacadeTrait> {
         Arc::new(AgreementLocalFacade::new(self.service.clone()))
     }
 
+    /// The agreements' public references, for the process's `PublicRefsModule`.
     pub fn public_resolver(&self) -> Arc<dyn PublicResolverTrait> {
         Arc::new(AgreementPublicResolver::new(self.service.clone()))
     }
 
-    /// The management routes; the host mounts them under its own API.
+    /// The management routes; negotiation mounts them under its own API.
     pub fn router(&self) -> AgreementsRouter {
         AgreementsRouter::new(self.service.clone())
     }
 
-    /// Static, so the hosting agent's migrator can list them.
+    /// Static, so the hosting process's migrator can list them.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        crate::data::sea_orm::migrations::AgreementMigrations::all()
+        AgreementMigrations::all()
     }
 }
 
 impl AgentModuleTrait for AgreementModule {
     fn name(&self) -> &'static str {
-        Self::NAME
+        "agreement-agent"
     }
 
     fn migrations(&self) -> Vec<Box<dyn MigrationTrait>> {

@@ -31,10 +31,11 @@ use ymir_core::errors::Outcome;
 use ymir_keystore::KeystoreModule;
 use ymir_module_loader::{AgentComposer, RootContext};
 
-use super::{AgentExtensions, AgentModule, AgentPorts};
+use crate::SERVICE_NAME;
 use crate::config::AgentConfig;
+use crate::setup::{AgentExtensions, AgentModule, AgentPorts};
 
-/// Standalone transfer agent; identity comes from the root context.
+/// Standalone transfer agent, with the dataplane it mounts.
 pub struct AgentBoot;
 
 #[async_trait]
@@ -68,15 +69,15 @@ impl BootstrapServiceTrait for AgentBoot {
 
         let extensions_module = ExtensionsModule::new(
             extensions.frozen.catalogue.clone(),
-            &format!("{}/{}", config.api_path(), crate::SERVICE_NAME),
+            &format!("{}/{}", config.api_path(), SERVICE_NAME),
             root.validator.clone(),
         );
         let well_known =
             WellKnownModule::new(ports.auth.participants.clone(), root.validator.clone())?;
         Ok(AgentComposer::new()
             .register(agent)
-            .register(extensions_module)
             .register(events)
+            .register(extensions_module)
             .register(well_known))
     }
 }

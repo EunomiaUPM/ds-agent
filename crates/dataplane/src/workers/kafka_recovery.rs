@@ -32,7 +32,7 @@ use ymir_oauth::{OwnedTrait, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::dataplane_transfers::{
-    self, InteractionMode, TransferRole, TransferState,
+    self, DataplaneRole, InteractionMode, TransferState,
 };
 use crate::engine::dataplane_manager::dataplane_proxy::DataplaneProxyEgress;
 use crate::engine::dataplane_manager::dataplane_runtime::{DataplaneRuntime, RuntimeSecretVault};
@@ -85,7 +85,7 @@ impl KafkaRecovery {
     /// transfers without a fixed row ceiling.
     pub async fn sweep_once(&self) {
         let filter = DataplaneTransferFilter {
-            role: Some(TransferRole::Provider),
+            role: Some(DataplaneRole::Provider),
             interaction_mode: Some(InteractionMode::Push),
             state: Some(TransferState::Started),
             ..Default::default()

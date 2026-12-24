@@ -68,8 +68,8 @@ impl ExternalFlow {
         Some(Self {
             id: Urn::from_str(&stored.inner.transfer_process_id).ok()?,
             role: match stored.inner.role {
-                dataplane_transfers::TransferRole::Provider => TransferRole::Provider,
-                dataplane_transfers::TransferRole::Consumer => TransferRole::Consumer,
+                dataplane_transfers::DataplaneRole::Provider => TransferRole::Provider,
+                dataplane_transfers::DataplaneRole::Consumer => TransferRole::Consumer,
             },
             profile: TransferProfile::of_name(&field(Self::PROFILE)?)?,
             callback: field(Self::CALLBACK)?,

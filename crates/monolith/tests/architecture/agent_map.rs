@@ -15,10 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The map of the agents: who asks whom, read from the Cargo.toml of every crate. A new arrow
-//! starts here, on purpose, and never against the ones there are.
+//! The map of the agents: who asks whom, read from the Cargo.toml of every crate, and that no
+//! contract says what another already says. A new arrow starts here, on purpose, and never against
+//! the ones there are.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::Value;
@@ -55,12 +58,18 @@ const AGENTS: [(&str, &[&str], &[&str]); 5] = [
     ("gateway", &["bff"], &[]),
 ];
 
-/// The policy engine and store, and the macros: used by several agents, they are of none.
-const SHARED: [&str; 4] = [
-    "policy-core",
-    "policy-engine",
-    "policy-store",
-    "extensions-macros",
+/// What several agents use to decide policies: it is of none.
+const SHARED: [&str; 3] = ["policy-core", "policy-engine", "policy-store"];
+
+/// The tags, which write code and know nobody.
+const MACROS: &str = "extensions-macros";
+
+/// The only contracts that others know besides the agents: every door asks auth who calls, and a
+/// data plane is given the connector instance to serve.
+const KNOWN: [(&str, &str); 3] = [
+    ("common-access", "auth-api"),
+    ("common-web", "auth-api"),
+    ("dataplane-spi", "connector-api"),
 ];
 
 /// What a crate is for the map.
@@ -73,6 +82,7 @@ enum Part {
     Spi,
     Common,
     Shared,
+    Macros,
     Extension,
     /// The process that mounts them all.
     Monolith,
@@ -90,6 +100,7 @@ impl Part {
         }
         match name {
             "monolith" => Some(Self::Monolith),
+            MACROS => Some(Self::Macros),
             _ if SHARED.contains(&name) => Some(Self::Shared),
             _ if manifest.contains("/crates/spi/") => Some(Self::Spi),
             _ if manifest.contains("/crates/common/") => Some(Self::Common),
@@ -99,8 +110,24 @@ impl Part {
     }
 }
 
-/// Every crate of the workspace, with those of the workspace it depends on, tests included.
-struct Workspace(BTreeMap<String, (Part, BTreeSet<String>)>);
+/// One crate of the workspace.
+struct Member {
+    part: Part,
+    home: PathBuf,
+    /// The crates of the workspace it depends on, and whether only its tests do.
+    needs: BTreeMap<String, bool>,
+}
+
+/// One crate of the workspace that depends on another.
+struct Need<'a> {
+    name: &'a str,
+    from: Part,
+    need: &'a str,
+    to: Part,
+    only_tests: bool,
+}
+
+struct Workspace(BTreeMap<String, Member>);
 
 impl Workspace {
     fn read() -> Self {
@@ -115,24 +142,70 @@ impl Workspace {
         let names: BTreeSet<String> = packages.iter().map(|p| text(&p["name"])).collect();
         let crates = packages.iter().map(|package| {
             let name = text(&package["name"]);
-            let part = Part::of(&name, &text(&package["manifest_path"]));
-            let part =
-                part.unwrap_or_else(|| panic!("{name}: which agent is it of? add it to the map"));
-            let needs = package["dependencies"].as_array().unwrap();
-            let needs = needs.iter().map(|d| text(&d["name"]));
-            let needs = needs.filter(|d| names.contains(d) && *d != name).collect();
-            (name, (part, needs))
+            let manifest = text(&package["manifest_path"]);
+            let part = Part::of(&name, &manifest)
+                .unwrap_or_else(|| panic!("{name}: which agent is it of? add it to the map"));
+            let mut needs = BTreeMap::new();
+            for need in package["dependencies"].as_array().unwrap() {
+                let (need, dev) = (text(&need["name"]), need["kind"] == "dev");
+                if names.contains(&need) && need != name {
+                    *needs.entry(need).or_insert(true) &= dev;
+                }
+            }
+            let home = Path::new(&manifest).parent().unwrap().to_path_buf();
+            (name, Member { part, home, needs })
         });
         Self(crates.collect())
     }
 
     /// Every dependency between two crates of the workspace.
-    fn dependencies(&self) -> impl Iterator<Item = (&str, Part, &str, Part)> {
-        self.0.iter().flat_map(move |(name, (part, needs))| {
-            needs
-                .iter()
-                .map(move |need| (name.as_str(), *part, need.as_str(), self.0[need].0))
+    fn dependencies(&self) -> impl Iterator<Item = Need<'_>> {
+        self.0.iter().flat_map(move |(name, member)| {
+            member.needs.iter().map(move |(need, only_tests)| Need {
+                name,
+                from: member.part,
+                need,
+                to: self.0[need].part,
+                only_tests: *only_tests,
+            })
         })
+    }
+
+    /// The public types each crate declares in its code, without tests, tables or migrations.
+    fn types(&self) -> BTreeMap<String, BTreeSet<&str>> {
+        let mut declared: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+        for (name, member) in &self.0 {
+            let mut left = vec![member.home.join("src")];
+            while let Some(path) = left.pop() {
+                if path.is_dir() {
+                    left.extend(fs::read_dir(&path).unwrap().map(|e| e.unwrap().path()));
+                    continue;
+                }
+                let file = path.to_string_lossy();
+                if !file.ends_with(".rs") || file.contains("migration") || file.contains("tests") {
+                    continue;
+                }
+                for ty in fs::read_to_string(&path)
+                    .unwrap()
+                    .lines()
+                    .filter_map(Self::public)
+                {
+                    declared.entry(ty.to_string()).or_default().insert(name);
+                }
+            }
+        }
+        declared
+    }
+
+    /// The type a line declares; those sea-orm asks every table for are not told apart by name.
+    fn public(line: &str) -> Option<&str> {
+        let rest = line.trim_start().strip_prefix("pub ")?;
+        let rest = ["struct ", "enum ", "trait ", "type "]
+            .iter()
+            .find_map(|kind| rest.strip_prefix(kind))?;
+        let end = rest.find(|c: char| !c.is_alphanumeric() && c != '_');
+        let name = &rest[..end.unwrap_or(rest.len())];
+        (!matches!(name, "Model" | "Relation")).then_some(name)
     }
 }
 
@@ -141,8 +214,8 @@ impl Workspace {
 fn the_agents_ask_who_the_map_says() {
     let workspace = Workspace::read();
     let mut asked = BTreeSet::new();
-    for (_, from, _, to) in workspace.dependencies() {
-        if let (Part::Agent(from), Part::Api(to)) = (from, to) {
+    for need in workspace.dependencies() {
+        if let (Part::Agent(from), Part::Api(to)) = (need.from, need.to) {
             if from != to {
                 asked.insert((from, to));
             }
@@ -171,7 +244,14 @@ fn nobody_is_asked_by_who_it_asks() {
 #[test]
 fn nobody_enters_another_agent() {
     let workspace = Workspace::read();
-    for (name, from, need, to) in workspace.dependencies() {
+    for Need {
+        name,
+        from,
+        need,
+        to,
+        ..
+    } in workspace.dependencies()
+    {
         if let Part::Agent(_) = to {
             let allowed = from == to || from == Part::Monolith;
             assert!(allowed, "{name} uses the inside of {need}; ask its `-api`");
@@ -179,19 +259,51 @@ fn nobody_enters_another_agent() {
     }
 }
 
-/// What is offered drags nobody in: contracts, plugs and common know no agent, and common knows
-/// no contract but the one of auth, which its doors ask.
+/// What is offered drags nobody in: contracts and plugs know no agent and not each other, and
+/// common knows no contract, but for the ones in `KNOWN`.
 #[test]
 fn the_contracts_stand_alone() {
     let workspace = Workspace::read();
-    for (name, from, need, to) in workspace.dependencies() {
-        let allowed = match from {
-            Part::Api(_) => to == Part::Common,
-            Part::Common => matches!(to, Part::Common | Part::Shared) || need == "auth-api",
-            Part::Spi => matches!(to, Part::Common | Part::Shared | Part::Api(_)),
-            Part::Extension => matches!(to, Part::Common | Part::Spi | Part::Shared),
+    for need in workspace.dependencies() {
+        let allowed = match need.from {
+            Part::Api(_) => need.to == Part::Common,
+            Part::Common | Part::Spi => matches!(need.to, Part::Common | Part::Macros),
+            Part::Macros => false,
+            Part::Shared => !matches!(need.to, Part::Agent(_) | Part::Extension),
             _ => true,
         };
-        assert!(allowed, "{name} must not depend on {need}");
+        let allowed = allowed || KNOWN.contains(&(need.name, need.need));
+        assert!(allowed, "{} must not depend on {}", need.name, need.need);
     }
+}
+
+/// A package is written against the plugs alone; only its tests may bring the engine.
+#[test]
+fn a_package_only_needs_the_plugs() {
+    let workspace = Workspace::read();
+    for need in workspace.dependencies() {
+        if need.from == Part::Extension {
+            let tests = need.only_tests && matches!(need.to, Part::Common | Part::Shared);
+            let allowed = need.to == Part::Spi || tests;
+            assert!(allowed, "{} must not depend on {}", need.name, need.need);
+        }
+    }
+}
+
+/// Each thing is said once: no type of a contract or a plug is declared again by another, by who
+/// implements it or by who uses it.
+#[test]
+fn no_contract_is_declared_twice() {
+    let workspace = Workspace::read();
+    let offered = |name: &str| {
+        let part = workspace.0[name].part;
+        matches!(part, Part::Api(_) | Part::Spi) || name == "policy-core"
+    };
+    let types = workspace.types();
+    assert!(types.contains_key("CatalogFacadeTrait"), "nothing was read");
+    let twice: Vec<_> = types
+        .iter()
+        .filter(|(_, crates)| crates.len() > 1 && crates.iter().any(|c| offered(c)))
+        .collect();
+    assert!(twice.is_empty(), "declared more than once: {twice:#?}");
 }

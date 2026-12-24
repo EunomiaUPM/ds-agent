@@ -33,7 +33,7 @@ use dataplane::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, DeliveryPolicy, ResolvedAuthCredentials,
 };
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use dataplane::proxy::{DataAccessGate, HttpDataProxy, MockTransferPolicyPortTrait};
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
@@ -106,7 +106,7 @@ async fn spawn_upstream() -> (String, CapturedUpstream) {
 }
 
 fn build_transfer_dto(
-    role: TransferRole,
+    role: DataplaneRole,
     mode: InteractionMode,
     ingress: DataplaneProxyIngress,
     egress: DataplaneProxyEgress,
@@ -166,7 +166,7 @@ fn mock_repo_recording_events(
 #[tokio::test]
 async fn rejects_missing_and_invalid_ingress_token_with_401_and_403() {
     let dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         DataplaneProxyIngress::HttpListener {
             path: "/dataplane/proxy/urn:dataplane-transfer:proxy-sec-1".to_string(),
@@ -235,7 +235,7 @@ async fn rejects_missing_and_invalid_ingress_token_with_401_and_403() {
 async fn accepts_bearer_and_query_ingress_token_and_strips_query_token_upstream() {
     let (upstream_url, captured) = spawn_upstream().await;
     let dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         DataplaneProxyIngress::HttpListener {
             path: format!("/dataplane/proxy/{DP_ID}"),
@@ -293,7 +293,7 @@ async fn blocks_private_loopback_and_metadata_egress_by_default() {
         "ftp://93.184.216.34/file",
     ] {
         let dto = build_transfer_dto(
-            TransferRole::Provider,
+            DataplaneRole::Provider,
             InteractionMode::Pull,
             authed_ingress(),
             DataplaneProxyEgress::HttpProxy {
@@ -331,7 +331,7 @@ async fn blocks_private_loopback_and_metadata_egress_by_default() {
 async fn provider_push_uses_consumer_egress_token_and_never_leaks_provider_backend_auth() {
     let (consumer_sink_url, captured) = spawn_upstream().await;
     let dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Push,
         DataplaneProxyIngress::HttpListener {
             path: format!("/dataplane/proxy/{DP_ID}"),
@@ -387,7 +387,7 @@ async fn redacts_sensitive_query_params_in_transfer_events() {
     let (upstream_url, _) = spawn_upstream().await;
     let recorded = Arc::new(Mutex::new(Vec::new()));
     let dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
@@ -456,7 +456,7 @@ impl EventSinkTrait for CaptureSink {
 async fn proxy_emits_canonical_policy_decision_obligation_and_data_access_envelopes() {
     let (upstream_url, _) = spawn_upstream().await;
     let mut dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         DataplaneProxyIngress::HttpListener {
             path: "/data".to_string(),
@@ -549,7 +549,7 @@ async fn proxy_emits_canonical_policy_decision_obligation_and_data_access_envelo
 #[tokio::test]
 async fn ssrf_rejection_records_warning_transfer_event_with_reason() {
     let dto = build_transfer_dto(
-        TransferRole::Consumer,
+        DataplaneRole::Consumer,
         InteractionMode::Pull,
         authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
@@ -603,7 +603,7 @@ async fn ssrf_rejection_records_warning_transfer_event_with_reason() {
 async fn consumer_pull_enforces_ingress_bearer_and_swaps_to_provider_egress_token() {
     let (upstream_url, captured) = spawn_upstream().await;
     let dto = build_transfer_dto(
-        TransferRole::Consumer,
+        DataplaneRole::Consumer,
         InteractionMode::Pull,
         DataplaneProxyIngress::HttpListener {
             path: format!("/dataplane/proxy/{DP_ID}"),
@@ -697,7 +697,7 @@ async fn spawn_slow_streaming_upstream() -> (String, Arc<AtomicUsize>) {
 async fn finite_drop_before_eof_with_zero_retries_emits_failed_and_blocks_redownload() {
     let (upstream_url, hits) = spawn_slow_streaming_upstream().await;
     let dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
@@ -788,7 +788,7 @@ async fn finite_drop_before_eof_with_zero_retries_emits_failed_and_blocks_redown
 async fn finite_drop_before_eof_with_one_retry_allows_single_retry_then_fails() {
     let (upstream_url, hits) = spawn_slow_streaming_upstream().await;
     let dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
@@ -1055,7 +1055,7 @@ async fn proxy_blocks_domain_resolving_to_metadata_or_loopback_ip() {
         format!("http://local.evil.test:{local_port}/upstream/secret"),
     ] {
         let dto = build_transfer_dto(
-            TransferRole::Provider,
+            DataplaneRole::Provider,
             InteractionMode::Pull,
             authed_ingress(),
             DataplaneProxyEgress::HttpProxy {
@@ -1107,7 +1107,7 @@ async fn proxy_blocks_domain_resolving_to_metadata_or_loopback_ip() {
 async fn rejects_noop_kafka_and_malformed_ingress_with_403_without_forwarding() {
     let (consumer_sink_url, captured) = spawn_upstream().await;
     let kafka_dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Push,
         DataplaneProxyIngress::NoOp,
         DataplaneProxyEgress::HttpProxy {
@@ -1157,7 +1157,7 @@ async fn rejects_noop_kafka_and_malformed_ingress_with_403_without_forwarding() 
 async fn blocks_path_traversal_without_failing_transfer_and_merges_base_query_cleanly() {
     let (upstream_url, captured) = spawn_upstream().await;
     let dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
@@ -1290,7 +1290,7 @@ async fn preserves_multivalue_headers_and_retries_once_on_upstream_oauth2_401() 
     let conn_urn = Urn::from_str("urn:connector-instance:proxy-oauth-401").unwrap();
     let now = u64::try_from(chrono::Utc::now().timestamp()).unwrap();
     let mut dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
@@ -1445,7 +1445,7 @@ async fn propagates_typed_policy_and_origin_errors_to_consumer_while_masking_pri
         None,
     );
     let mut prov_quota_dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         DataplaneProxyIngress::HttpListener {
             path: format!("/dataplane/proxy/{PROV_QUOTA_DP}"),
@@ -1507,7 +1507,7 @@ async fn propagates_typed_policy_and_origin_errors_to_consumer_while_masking_pri
     const CONS_QUOTA_DP: &str = "urn:dataplane-transfer:cons-quota-1";
     const CONS_ORIGIN_DP: &str = "urn:dataplane-transfer:cons-origin-2";
     let mut cons_quota_dto = build_transfer_dto(
-        TransferRole::Consumer,
+        DataplaneRole::Consumer,
         InteractionMode::Pull,
         authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
@@ -1520,7 +1520,7 @@ async fn propagates_typed_policy_and_origin_errors_to_consumer_while_masking_pri
     cons_quota_dto.inner.id = CONS_QUOTA_DP.to_string();
 
     let mut cons_origin_dto = build_transfer_dto(
-        TransferRole::Consumer,
+        DataplaneRole::Consumer,
         InteractionMode::Pull,
         authed_ingress(),
         DataplaneProxyEgress::HttpProxy {
@@ -1691,7 +1691,7 @@ async fn propagates_typed_policy_and_origin_errors_to_consumer_while_masking_pri
 /// envelope and the event's data.
 async fn refused_by_provider(gate: DataAccessGate, path: &str) -> (Value, Value) {
     let mut dto = build_transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         authed_ingress(),
         DataplaneProxyEgress::HttpProxy {

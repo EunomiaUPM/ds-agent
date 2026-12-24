@@ -23,7 +23,7 @@ use crate::engine::dataplane_manager::dataplane_handlers_consumer_pull::Dataplan
 use crate::engine::dataplane_manager::dataplane_handlers_consumer_push::DataplaneHandlerConsumerPush;
 use crate::engine::dataplane_manager::dataplane_handlers_provider_pull::DataplaneHandlerProviderPull;
 use crate::engine::dataplane_manager::dataplane_handlers_provider_push::DataplaneHandlerProviderPush;
-use crate::entities::dataplane_transfers::{InteractionMode, TransferRole};
+use crate::entities::dataplane_transfers::{DataplaneRole, InteractionMode};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::signals::DataplaneSignalSender;
 use connector_api::ConnectorInstanceFacadeTrait;
@@ -68,7 +68,7 @@ impl DataplaneStrategyFactory {
         let role = context.dataplane_process_role();
         let interaction_mode = context.dataplane_process_interaction_mode();
         match (role, interaction_mode) {
-            (TransferRole::Provider, InteractionMode::Pull) => Box::new(
+            (DataplaneRole::Provider, InteractionMode::Pull) => Box::new(
                 DataplaneHandlerProviderPull::new(
                     self.dataplane_service.clone(),
                     self.connector_service.clone(),
@@ -78,7 +78,7 @@ impl DataplaneStrategyFactory {
                 )
                 .with_signals(self.signals.clone()),
             ),
-            (TransferRole::Provider, InteractionMode::Push) => Box::new(
+            (DataplaneRole::Provider, InteractionMode::Push) => Box::new(
                 DataplaneHandlerProviderPush::new(
                     self.dataplane_service.clone(),
                     self.connector_service.clone(),
@@ -88,7 +88,7 @@ impl DataplaneStrategyFactory {
                 )
                 .with_signals(self.signals.clone()),
             ),
-            (TransferRole::Consumer, InteractionMode::Pull) => Box::new(
+            (DataplaneRole::Consumer, InteractionMode::Pull) => Box::new(
                 DataplaneHandlerConsumerPull::new(
                     self.dataplane_service.clone(),
                     self.connector_service.clone(),
@@ -98,7 +98,7 @@ impl DataplaneStrategyFactory {
                 )
                 .with_signals(self.signals.clone()),
             ),
-            (TransferRole::Consumer, InteractionMode::Push) => Box::new(
+            (DataplaneRole::Consumer, InteractionMode::Push) => Box::new(
                 DataplaneHandlerConsumerPush::new(
                     self.dataplane_service.clone(),
                     self.connector_service.clone(),

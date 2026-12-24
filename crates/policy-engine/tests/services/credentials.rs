@@ -11,7 +11,7 @@ use policy_spi::entities::{
     ContextPart, Decision, EvalContextBuilder, PeerContext, VerifiedCredential, Vocabulary,
 };
 use policy_spi::extensions::PolicyExtensions;
-use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind, RightOperand, Vocab};
+use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, OdrlVocab, PolicyKind, RightOperand};
 use policy_spi::services::decision::PolicyDecisionPointTrait;
 
 const MEMBER: &str = "gx:Member";
@@ -84,8 +84,8 @@ fn holds(credential: &str) -> OdrlConstraint {
 
 fn holds_any(credentials: &[&str]) -> OdrlConstraint {
     OdrlConstraint::Atomic {
-        left_operand: Vocab::iri("eunomia:credentialType"),
-        operator: Vocab::iri("odrl:isAnyOf"),
+        left_operand: OdrlVocab::iri("eunomia:credentialType"),
+        operator: OdrlVocab::iri("odrl:isAnyOf"),
         right_operand: RightOperand::List(
             credentials
                 .iter()

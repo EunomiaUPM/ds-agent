@@ -34,7 +34,7 @@ async fn set_started() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:10",
                 "urn:transfer-process:10",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Pull,
                 TransferState::Stopped,
                 None,
@@ -49,7 +49,7 @@ async fn set_started() {
             Ok(dummy_dataplane_transfer_dto(
                 id.as_ref(),
                 "urn:transfer-process:10",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Pull,
                 dto.state.clone().unwrap(),
                 None,
@@ -84,7 +84,7 @@ async fn set_started_rejected_when_consumer_pull_not_stopped() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:10b",
                 "urn:transfer-process:10b",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Pull,
                 TransferState::Init,
                 None,
@@ -119,7 +119,7 @@ async fn set_stopped() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:11",
                 "urn:transfer-process:11",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Pull,
                 TransferState::Started,
                 None,
@@ -134,7 +134,7 @@ async fn set_stopped() {
             Ok(dummy_dataplane_transfer_dto(
                 id.as_ref(),
                 "urn:transfer-process:11",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Pull,
                 dto.state.clone().unwrap(),
                 None,
@@ -169,7 +169,7 @@ async fn set_terminating() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:12",
                 "urn:transfer-process:12",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Pull,
                 TransferState::Started,
                 None,
@@ -184,7 +184,7 @@ async fn set_terminating() {
             Ok(dummy_dataplane_transfer_dto(
                 id.as_ref(),
                 "urn:transfer-process:12",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Pull,
                 dto.state.clone().unwrap(),
                 None,
@@ -219,7 +219,7 @@ async fn set_subscribing_rejected_for_consumer_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:13",
                 "urn:transfer-process:13",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Pull,
                 TransferState::Started,
                 None,
@@ -254,7 +254,7 @@ async fn set_unsubscribing_rejected_for_consumer_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:14",
                 "urn:transfer-process:14",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Pull,
                 TransferState::Started,
                 None,
@@ -289,7 +289,7 @@ async fn set_subscribing_consumer_push() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:15",
                 "urn:transfer-process:15",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Push,
                 TransferState::Ready,
                 None,
@@ -306,7 +306,7 @@ async fn set_subscribing_consumer_push() {
                 Ok(dummy_dataplane_transfer_dto(
                     "urn:dataplane-transfer:15",
                     "urn:transfer-process:15",
-                    TransferRole::Consumer,
+                    DataplaneRole::Consumer,
                     InteractionMode::Push,
                     state.clone(),
                     None,
@@ -343,7 +343,7 @@ async fn set_terminating_consumer_push_unsubscribes_before_terminated() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:16",
                 "urn:transfer-process:16",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Push,
                 TransferState::Started,
                 None,
@@ -364,7 +364,7 @@ async fn set_terminating_consumer_push_unsubscribes_before_terminated() {
                 Ok(dummy_dataplane_transfer_dto(
                     "urn:dataplane-transfer:16",
                     "urn:transfer-process:16",
-                    TransferRole::Consumer,
+                    DataplaneRole::Consumer,
                     InteractionMode::Push,
                     state.clone(),
                     None,
@@ -400,7 +400,7 @@ async fn set_started_and_stopped_rejected_for_consumer_push() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:17",
                 "urn:transfer-process:17",
-                TransferRole::Consumer,
+                DataplaneRole::Consumer,
                 InteractionMode::Push,
                 TransferState::Ready,
                 None,
@@ -486,7 +486,7 @@ async fn consumer_pull_records_redacted_stage_reasons_and_termination_reason() {
     let current = Arc::new(Mutex::new(dummy_dataplane_transfer_dto(
         "urn:dataplane-transfer:18",
         "urn:transfer-process:18",
-        TransferRole::Consumer,
+        DataplaneRole::Consumer,
         InteractionMode::Pull,
         TransferState::Init,
         None,

@@ -22,8 +22,7 @@ use sea_orm::entity::prelude::*;
 use sea_orm::ActiveValue;
 use serde::{Deserialize, Serialize};
 use urn::{Urn, UrnBuilder};
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 use ymir_oauth::Owner;
 
 use crate::engine::dataplane_manager::dataplane_commands::DataplaneInitCommandTypes;
@@ -36,14 +35,14 @@ use ymir_core::errors::Errors;
     Clone, Debug, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize, Display,
 )]
 #[sea_orm(rs_type = "String", db_type = "Text")]
-pub enum TransferRole {
+pub enum DataplaneRole {
     #[sea_orm(string_value = "Provider")]
     Provider,
     #[sea_orm(string_value = "Consumer")]
     Consumer,
 }
 
-impl TryFrom<RoleConfig> for TransferRole {
+impl TryFrom<RoleConfig> for DataplaneRole {
     type Error = Errors;
 
     fn try_from(value: RoleConfig) -> Result<Self, Self::Error> {
@@ -55,7 +54,7 @@ impl TryFrom<RoleConfig> for TransferRole {
     }
 }
 
-impl TryFrom<&RoleConfig> for TransferRole {
+impl TryFrom<&RoleConfig> for DataplaneRole {
     type Error = Errors;
 
     fn try_from(value: &RoleConfig) -> Result<Self, Self::Error> {
@@ -67,7 +66,7 @@ impl TryFrom<&RoleConfig> for TransferRole {
     }
 }
 
-impl TryFrom<DataplaneInitCommandTypes> for TransferRole {
+impl TryFrom<DataplaneInitCommandTypes> for DataplaneRole {
     type Error = Errors;
     fn try_from(value: DataplaneInitCommandTypes) -> Result<Self, Self::Error> {
         match value {
@@ -77,7 +76,7 @@ impl TryFrom<DataplaneInitCommandTypes> for TransferRole {
     }
 }
 
-impl TryFrom<&DataplaneInitCommandTypes> for TransferRole {
+impl TryFrom<&DataplaneInitCommandTypes> for DataplaneRole {
     type Error = Errors;
     fn try_from(value: &DataplaneInitCommandTypes) -> Result<Self, Self::Error> {
         match value {
@@ -140,7 +139,7 @@ pub struct Model {
     pub visibility: Visibility,
     #[sea_orm(unique)]
     pub transfer_process_id: String,
-    pub role: TransferRole,
+    pub role: DataplaneRole,
     pub interaction_mode: InteractionMode,
     pub state: TransferState,
     pub connector_instance_id: Option<String>,
@@ -173,7 +172,7 @@ pub struct NewDataplaneTransfer {
     pub id: Option<Urn>,
     pub owner: Owner,
     pub transfer_process_id: String,
-    pub role: TransferRole,
+    pub role: DataplaneRole,
     pub interaction_mode: InteractionMode,
     pub state: TransferState,
     pub connector_instance_id: Option<Urn>,

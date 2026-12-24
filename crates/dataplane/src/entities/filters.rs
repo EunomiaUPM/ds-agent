@@ -23,7 +23,7 @@ use ymir_core::errors::Outcome;
 use ymir_data::query::{validate_date_range, QueryFilter};
 
 use crate::data::sea_orm::orm::dataplane_transfers::{
-    InteractionMode, TransferRole, TransferState,
+    DataplaneRole, InteractionMode, TransferState,
 };
 use crate::data::sea_orm::orm::transfer_event::LogLevel;
 
@@ -33,7 +33,7 @@ pub struct DataplaneTransferFilter {
     /// Only the records of this user, among those the caller sees.
     pub user_id: Option<String>,
     pub transfer_process_id: Option<String>,
-    pub role: Option<TransferRole>,
+    pub role: Option<DataplaneRole>,
     pub interaction_mode: Option<InteractionMode>,
     pub state: Option<TransferState>,
     pub created_after: Option<DateTime<Utc>>,

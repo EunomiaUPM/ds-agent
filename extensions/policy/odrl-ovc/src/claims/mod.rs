@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use policy_spi::entities::{Value, ValueKind};
 use policy_spi::extensions::{FormConstraint, LeftOperandTrait, WrittenConstraint};
-use policy_spi::odrl::{RightOperand, Vocab};
+use policy_spi::odrl::{OdrlVocab, RightOperand};
 use serde_json::json;
 
 use crate::claims::operand::ClaimOperand;
@@ -51,7 +51,7 @@ impl ClaimConstraint {
         ])?;
         let path = ClaimPath::parse(written.text(Self::LEFT)?)?;
         let subject_type = written.text(Self::SUBJECT_TYPE)?.to_string();
-        let operator = Vocab::key(written.text("odrl:operator")?);
+        let operator = OdrlVocab::key(written.text("odrl:operator")?);
         let right_operand = written.right_operand()?;
         let kind = Self::kind(&operator, &right_operand);
         // Persist the inferred `ValueKind` in `spec` so `bind` reconstructs the operand offline.

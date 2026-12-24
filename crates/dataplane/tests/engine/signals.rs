@@ -40,7 +40,7 @@ use dataplane::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, DeliveryPolicy, ResolvedAuthCredentials,
 };
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use dataplane::proxy::HttpDataProxy;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
@@ -86,7 +86,7 @@ fn mock_repo() -> Arc<MockDataplaneRepoTrait> {
 }
 
 fn transfer_dto(
-    role: TransferRole,
+    role: DataplaneRole,
     mode: InteractionMode,
     upstream_url: &str,
     lifetime: TransferLifetime,
@@ -167,7 +167,7 @@ async fn provider_pull_finite_emits_completed_on_eof_and_blocks_second_call_with
     let (upstream_url, hits) =
         spawn_scripted_upstream(vec![(StatusCode::OK, "payload-bytes")]).await;
     let dto = transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         &upstream_url,
         TransferLifetime::Finite,
@@ -242,7 +242,7 @@ async fn provider_pull_finite_emits_completed_on_eof_and_blocks_second_call_with
 async fn provider_push_finite_emits_completed_on_2xx_and_blocks_duplicate_push() {
     let (sink_url, hits) = spawn_scripted_upstream(vec![(StatusCode::ACCEPTED, "accepted")]).await;
     let dto = transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Push,
         &sink_url,
         TransferLifetime::Finite,
@@ -303,7 +303,7 @@ async fn transient_5xx_respects_max_retries_and_resets_after_200_ok() {
     .await;
 
     let dto = transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         &upstream_url,
         TransferLifetime::Infinite,
@@ -375,7 +375,7 @@ async fn infinite_pull_functional_404_never_fails_but_backend_401_fails_immediat
     .await;
 
     let dto = transfer_dto(
-        TransferRole::Provider,
+        DataplaneRole::Provider,
         InteractionMode::Pull,
         &upstream_url,
         TransferLifetime::Infinite,

@@ -44,7 +44,7 @@ use dataplane::engine::dataplane_manager::dataplane_commands::{
 use dataplane::engine::dataplane_manager::dataplane_driver_factory::MockDataplaneDriverFactoryTrait;
 use dataplane::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, NewDataplaneTransferDto, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, NewDataplaneTransferDto, TransferState,
 };
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::DataplaneAddress;
@@ -72,7 +72,7 @@ fn dummy_driver_pull() -> DataplaneDriver {
 fn dummy_dataplane_transfer_dto(
     id: &str,
     tp_id: &str,
-    role: TransferRole,
+    role: DataplaneRole,
     mode: InteractionMode,
     state: TransferState,
     connector_instance_id: Option<Urn>,

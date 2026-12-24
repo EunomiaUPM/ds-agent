@@ -20,7 +20,6 @@
 
 use auth_api::{MockGrantsFacadeTrait, MockParticipantsFacadeTrait, VerifiedPeer};
 use catalog_api::{CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait};
-use controlplane_spi::{DspMessage, Validator};
 
 use crate::support::context::TestContext;
 use crate::support::extensions::TestExtensions;
@@ -34,6 +33,7 @@ use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle, TemplateVecString,
 };
+use controlplane_spi::{DspMessage, Validator};
 use dataplane_spi::entities::TransferProfile;
 use dataplane_spi::hooks::MockDataPlaneFacadeTrait;
 use http::StatusCode;

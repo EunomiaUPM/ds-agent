@@ -7,7 +7,7 @@ targeting **Dataspace Protocol `2025-1`**.
 ## How TCK Mode Works
 
 Setting `DSP_TCK_MAPPING=/path/to/tck_mapping.json` activates the built-in TCK harness
-(`crates/common/src/tck/`) in both Provider and Consumer monolith instances:
+(`crates/common/tck/src/`) in both Provider and Consumer monolith instances:
 
 1. **Peer Authentication (`TckPeer`)** — The TCK runtime identifies itself as `TCK_PARTICIPANT` and
    presents `Authorization: Bearer TCK_PARTICIPANT` without holding an SSI/GNAP grant. Only when

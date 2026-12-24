@@ -41,7 +41,7 @@ use dataplane::engine::dataplane_manager::dataplane_runtime::{
 };
 use dataplane::engine::runtime_parameters::KeystoreLookup;
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use dataplane::relay::OAuthBearerConsumerContext;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
@@ -477,7 +477,7 @@ async fn oauth_keystore_resolution_refresh_preservation_singleflight_and_kafka_c
             visibility: Visibility::Private,
             id: dp_urn.to_string(),
             transfer_process_id: "urn:transfer-process:oauth-live-1".to_string(),
-            role: TransferRole::Provider,
+            role: DataplaneRole::Provider,
             interaction_mode: InteractionMode::Pull,
             state: TransferState::Started,
             connector_instance_id: Some(conn_urn.to_string()),

@@ -24,7 +24,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::entities::{ContextPart, TypedValue, Value};
-use crate::odrl::vocab::Vocab;
+use crate::odrl::vocab::OdrlVocab;
 use crate::odrl::{ConflictStrategy, PolicyKind};
 
 /// Engine identifier for plans compiled into the built-in ODRL IR.
@@ -181,7 +181,7 @@ impl Display for CompiledConstraint {
                 ..
             } => {
                 let right = match right_operand {
-                    Value::Concept(iri) => Vocab::key(iri),
+                    Value::Concept(iri) => OdrlVocab::key(iri),
                     other => other.to_string(),
                 };
                 return write!(f, "{left_operand} {operator} {right}");
@@ -346,7 +346,7 @@ impl CompiledConstraint {
                 operator,
                 right_operand: Value::Number(n),
                 ..
-            } if left_operand == Vocab::COUNT && *n >= 0.0 => match operator.as_str() {
+            } if left_operand == OdrlVocab::COUNT && *n >= 0.0 => match operator.as_str() {
                 "odrl:lteq" | "odrl:eq" => Some(n.floor() as u64),
                 "odrl:lt" => Some((n.ceil() as u64).saturating_sub(1)),
                 _ => None,
@@ -372,8 +372,8 @@ impl CompiledConstraint {
                 ..
             } if matches!(operator.as_str(), "odrl:lt" | "odrl:lteq") => {
                 match (left_operand.as_str(), right_operand) {
-                    (Vocab::DATE_TIME, Value::DateTime(at)) => Some(*at),
-                    (Vocab::SINCE_AGREEMENT, Value::Duration(d)) => Some(signed_at + *d),
+                    (OdrlVocab::DATE_TIME, Value::DateTime(at)) => Some(*at),
+                    (OdrlVocab::SINCE_AGREEMENT, Value::Duration(d)) => Some(signed_at + *d),
                     _ => None,
                 }
             }

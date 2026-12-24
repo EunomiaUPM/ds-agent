@@ -20,7 +20,7 @@
 //! every other property as a `dct:` / `dcat:` compact IRI, so the output stays RDF.
 
 use common_dsp::context_field::ContextField;
-use common_dsp::odrl::{OdrlOffer, OdrlPolicyInfo, OdrlTypes};
+use common_dsp::odrl::{OdrlMessageOffer, OdrlPolicyInfo, OdrlTypes};
 use common_rdf::dsp::DspProfile;
 use common_rdf::RdfEngine;
 use serde_json::{json, Map, Value};
@@ -201,7 +201,7 @@ impl DspProfileAdapter {
     /// A stored offer as an ODRL `Offer`, without the empty rule lists DSP schemas reject.
     fn offer(stored: &odrl_offer::OdrlOffer) -> Option<Value> {
         let info: OdrlPolicyInfo = serde_json::from_value(stored.odrl_offer.clone()).ok()?;
-        let offer = OdrlOffer {
+        let offer = OdrlMessageOffer {
             id: stored.id.clone(),
             profile: None,
             permission: info.permission,

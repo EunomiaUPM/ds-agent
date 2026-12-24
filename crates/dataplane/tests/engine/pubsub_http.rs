@@ -44,7 +44,7 @@ use dataplane::engine::dataplane_manager::dataplane_runtime::{
 };
 use dataplane::engine::runtime_parameters::KeystoreLookup;
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::DataplaneAddress;
@@ -187,7 +187,7 @@ async fn set_subscribing_persists_subscription_and_unsubscribe_resolves_runtime_
             visibility: ymir_core::types::access::Visibility::Private,
             id: "urn:dataplane-transfer:push-1".to_string(),
             transfer_process_id: tp_urn.to_string(),
-            role: TransferRole::Provider,
+            role: DataplaneRole::Provider,
             interaction_mode: InteractionMode::Push,
             state: TransferState::Init,
             connector_instance_id: Some(conn_urn.to_string()),
@@ -364,7 +364,7 @@ async fn build_http_pubsub_context(
                 visibility: ymir_core::types::access::Visibility::Private,
                 id: "urn:dataplane-transfer:push-hardening".to_string(),
                 transfer_process_id: tp_urn_str.clone(),
-                role: TransferRole::Provider,
+                role: DataplaneRole::Provider,
                 interaction_mode: InteractionMode::Push,
                 state: TransferState::Started,
                 connector_instance_id: Some(conn_id.clone()),
@@ -566,7 +566,7 @@ async fn subscribe_blocks_loopback_and_metadata_ssrf_when_private_egress_disable
                 visibility: ymir_core::types::access::Visibility::Private,
                 id: "urn:dataplane-transfer:push-ssrf".to_string(),
                 transfer_process_id: tp_urn_str.clone(),
-                role: TransferRole::Provider,
+                role: DataplaneRole::Provider,
                 interaction_mode: InteractionMode::Push,
                 state: TransferState::Started,
                 connector_instance_id: Some(conn_id.clone()),
@@ -692,7 +692,7 @@ async fn pubsub_preserves_non_json_post_body_and_sends_delete_body() {
                 visibility: ymir_core::types::access::Visibility::Private,
                 id: "urn:dataplane-transfer:push-raw-del".to_string(),
                 transfer_process_id: tp_urn_str.clone(),
-                role: TransferRole::Provider,
+                role: DataplaneRole::Provider,
                 interaction_mode: InteractionMode::Push,
                 state: TransferState::Started,
                 connector_instance_id: Some(conn_id.clone()),

@@ -35,7 +35,7 @@ async fn set_subscribing_provider_push() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:25",
                 "urn:transfer-process:25",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Push,
                 TransferState::Ready,
                 Some(Urn::from_str("urn:connector-instance:25").unwrap()),
@@ -63,7 +63,7 @@ async fn set_subscribing_provider_push() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:25",
                 "urn:transfer-process:25",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Push,
                 TransferState::Subscribing,
                 Some(Urn::from_str("urn:connector-instance:25").unwrap()),
@@ -78,7 +78,7 @@ async fn set_subscribing_provider_push() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:25",
                 "urn:transfer-process:25",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Push,
                 TransferState::Started,
                 Some(Urn::from_str("urn:connector-instance:25").unwrap()),
@@ -115,7 +115,7 @@ async fn set_unsubscribing_provider_push() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:26",
                 "urn:transfer-process:26",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Push,
                 TransferState::Started,
                 Some(Urn::from_str("urn:connector-instance:26").unwrap()),
@@ -143,7 +143,7 @@ async fn set_unsubscribing_provider_push() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:26",
                 "urn:transfer-process:26",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Push,
                 TransferState::Unsubscribing,
                 Some(Urn::from_str("urn:connector-instance:26").unwrap()),
@@ -158,7 +158,7 @@ async fn set_unsubscribing_provider_push() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:26",
                 "urn:transfer-process:26",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Push,
                 TransferState::Stopped,
                 Some(Urn::from_str("urn:connector-instance:26").unwrap()),
@@ -195,7 +195,7 @@ async fn set_terminating_provider_push_unsubscribes_before_terminated() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:27",
                 "urn:transfer-process:27",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Push,
                 TransferState::Started,
                 Some(Urn::from_str("urn:connector-instance:27").unwrap()),
@@ -227,7 +227,7 @@ async fn set_terminating_provider_push_unsubscribes_before_terminated() {
                 Ok(dummy_dataplane_transfer_dto(
                     "urn:dataplane-transfer:27",
                     "urn:transfer-process:27",
-                    TransferRole::Provider,
+                    DataplaneRole::Provider,
                     InteractionMode::Push,
                     state.clone(),
                     Some(Urn::from_str("urn:connector-instance:27").unwrap()),
@@ -265,7 +265,7 @@ async fn set_started_stopped_and_configuring_rejected_provider_push() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:28",
                 "urn:transfer-process:28",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Push,
                 TransferState::Ready,
                 Some(Urn::from_str("urn:connector-instance:28").unwrap()),

@@ -46,7 +46,7 @@ use std::sync::{Arc, Mutex};
 use urn::Urn;
 
 fn make_facade_with_state(
-    role: dataplane::entities::dataplane_transfers::TransferRole,
+    role: dataplane::entities::dataplane_transfers::DataplaneRole,
     mode: InteractionMode,
     initial: TransferState,
 ) -> (DataPlaneLocalFacade, Arc<Mutex<Vec<TransferState>>>) {
@@ -116,7 +116,7 @@ fn make_facade_with_state(
     );
     if matches!(
         role,
-        dataplane::entities::dataplane_transfers::TransferRole::Provider
+        dataplane::entities::dataplane_transfers::DataplaneRole::Provider
     ) {
         let mut mock_factory = MockDataplaneDriverFactoryTrait::new();
         let mode_for_driver = mode.clone();
@@ -141,7 +141,7 @@ fn make_facade_with_state(
 #[tokio::test]
 async fn completion_and_termination_drive_provider_pull_to_terminated() {
     let (facade, history) = make_facade_with_state(
-        dataplane::entities::dataplane_transfers::TransferRole::Provider,
+        dataplane::entities::dataplane_transfers::DataplaneRole::Provider,
         InteractionMode::Pull,
         TransferState::Started,
     );
@@ -186,7 +186,7 @@ async fn completion_and_termination_drive_provider_pull_to_terminated() {
 #[tokio::test]
 async fn consumer_push_lifecycle_uses_subscribing_unsubscribing_and_terminating() {
     let (facade, history) = make_facade_with_state(
-        dataplane::entities::dataplane_transfers::TransferRole::Consumer,
+        dataplane::entities::dataplane_transfers::DataplaneRole::Consumer,
         InteractionMode::Push,
         TransferState::Ready,
     );
@@ -252,7 +252,7 @@ async fn consumer_push_lifecycle_uses_subscribing_unsubscribing_and_terminating(
 #[tokio::test]
 async fn provider_push_lifecycle_symmetric_with_consumer_push() {
     let (facade, history) = make_facade_with_state(
-        dataplane::entities::dataplane_transfers::TransferRole::Provider,
+        dataplane::entities::dataplane_transfers::DataplaneRole::Provider,
         InteractionMode::Push,
         TransferState::Ready,
     );
@@ -299,7 +299,7 @@ async fn provider_push_lifecycle_symmetric_with_consumer_push() {
 #[tokio::test]
 async fn consumer_pull_lifecycle_configures_on_first_start_and_restarts_from_stopped() {
     let (facade, history) = make_facade_with_state(
-        dataplane::entities::dataplane_transfers::TransferRole::Consumer,
+        dataplane::entities::dataplane_transfers::DataplaneRole::Consumer,
         InteractionMode::Pull,
         TransferState::Init,
     );
@@ -399,7 +399,7 @@ fn make_init_facade() -> (DataPlaneLocalFacade, Arc<Mutex<Vec<TransferState>>>) 
                 visibility: ymir_core::types::access::Visibility::Private,
                 id: dp_id.to_string(),
                 transfer_process_id: "urn:transfer-process:hook-init".to_string(),
-                role: dataplane::entities::dataplane_transfers::TransferRole::Provider,
+                role: dataplane::entities::dataplane_transfers::DataplaneRole::Provider,
                 interaction_mode: InteractionMode::Push,
                 state: current,
                 connector_instance_id: None,

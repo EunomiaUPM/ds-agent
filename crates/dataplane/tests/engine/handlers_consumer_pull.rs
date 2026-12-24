@@ -31,7 +31,7 @@ use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::engine::dataplane_manager::dataplane_commands::DataplaneInitCommandDirection;
 use dataplane::engine::dataplane_manager::dataplane_handlers_consumer_pull::DataplaneHandlerConsumerPull;
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::DataplaneAddress;
@@ -61,7 +61,7 @@ fn dto(state: TransferState) -> DataplaneTransferDto {
             visibility: ymir_core::types::access::Visibility::Private,
             id: DP_URN.to_string(),
             transfer_process_id: TP_URN.to_string(),
-            role: TransferRole::Consumer,
+            role: DataplaneRole::Consumer,
             interaction_mode: InteractionMode::Pull,
             state,
             connector_instance_id: None,

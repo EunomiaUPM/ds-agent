@@ -16,7 +16,7 @@ plan, the XACML ports (`PolicyDecisionPointTrait`, `AttributeResolverTrait`, `Pe
 ```
 src/
 ├── lib.rs              Re-exports extension attribute macros (`action`, `operator`, `left_operand`, `constraint_form`, `vocabulary!`)
-├── odrl/               ODRL 2.2 AST (`OdrlPolicy`, `OdrlRule`, `OdrlConstraint`), JSON-LD reader/writer, `Vocab` CURIE/IRI mapper, fluent test builder
+├── odrl/               ODRL 2.2 AST (`OdrlPolicy`, `OdrlRule`, `OdrlConstraint`), JSON-LD reader/writer, `OdrlVocab` CURIE/IRI mapper, fluent test builder
 ├── entities/           `PolicyFamily`, `PolicyPhase`, `EvalContext`, `ContextPart`, `Value`/`TypedValue`, `Truth`, `Decision`, `Vocabulary`, `CompiledPolicyGroup`
 ├── compiled/           Serializable `CompiledPolicy`, `MeasureSource`, and the plans it is built from (`OdrlPlan`, `CustomEnginePlan`)
 ├── extensions/         Extension traits, `linkme` distributed slices, and frozen `PolicyExtensions` tables

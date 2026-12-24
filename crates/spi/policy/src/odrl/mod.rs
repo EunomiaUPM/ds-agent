@@ -30,5 +30,5 @@ pub mod write;
 
 pub use model::{ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand};
 pub use read::OdrlReader;
-pub use vocab::Vocab;
+pub use vocab::OdrlVocab;
 pub use write::OdrlWriter;

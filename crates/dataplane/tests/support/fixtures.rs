@@ -29,7 +29,7 @@ use dataplane::engine::dataplane_manager::dataplane_commands::{
 };
 use dataplane::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::DataplaneAddress;
@@ -89,7 +89,7 @@ fn provider_dto(state: TransferState) -> DataplaneTransferDto {
             visibility: ymir_core::types::access::Visibility::Private,
             id: "urn:dataplane-transfer:test-1".to_string(),
             transfer_process_id: tp_urn().to_string(),
-            role: TransferRole::Provider,
+            role: DataplaneRole::Provider,
             interaction_mode: InteractionMode::Pull,
             state,
             connector_instance_id: Some("urn:connector:test-1".to_string()),
@@ -106,7 +106,7 @@ fn provider_dto(state: TransferState) -> DataplaneTransferDto {
 
 fn consumer_dto(state: TransferState) -> DataplaneTransferDto {
     let mut dto = provider_dto(state);
-    dto.inner.role = TransferRole::Consumer;
+    dto.inner.role = DataplaneRole::Consumer;
     dto.inner.connector_instance_id = None;
     dto
 }

@@ -95,7 +95,7 @@ as `DSP 8.1.2.3`, never a paraphrase.
 | Logic in entities (validators, resolvers, filters) | `crates/<crate>/tests/entities/<thing>.rs` |
 | DSP orchestrators and state validation | `crates/<crate>/tests/protocols/<thing>.rs` |
 | HTTP routers and gRPC services | `crates/<crate>/tests/adapters/http_<resource>.rs`, `grpc_<resource>.rs` |
-| A module of `common` | `crates/common/src/<module>/tests.rs` |
+| A module of `common` | `crates/common/<crate>/src/<module>/tests.rs` |
 | Anything that needs Postgres, Redis or several agents | `crates/monolith/tests/<flow>/` |
 
 - Each layer folder is one test binary: a `main.rs` that declares one file per tested thing.

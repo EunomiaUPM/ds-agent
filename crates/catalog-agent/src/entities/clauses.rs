@@ -19,7 +19,7 @@
 //! prohibitions and commitments. The main catalog's are the connector's base clauses.
 
 use chrono::{DateTime, Utc};
-use common_dsp::odrl::{OdrlConstraint, OdrlObligation, OdrlPermission, OdrlPolicyInfo};
+use common_dsp::odrl::{OdrlMessageConstraint, OdrlObligation, OdrlPermission, OdrlPolicyInfo};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use ymir_core::errors::Outcome;
@@ -27,7 +27,7 @@ use ymir_core::errors::Outcome;
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ClauseRules {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub constraint: Vec<OdrlConstraint>,
+    pub constraint: Vec<OdrlMessageConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prohibition: Vec<OdrlObligation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

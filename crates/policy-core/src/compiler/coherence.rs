@@ -25,7 +25,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use policy_spi::compiled::{CompiledConstraint, CompiledPolicy, CompiledRule};
 use policy_spi::entities::Value;
 use policy_spi::extensions::PolicyExtensions;
-use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, Vocab};
+use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, OdrlVocab, PolicyKind};
 
 /// Lower and upper bounds a rule puts on one left operand; `true` marks a strict bound.
 #[derive(Default)]
@@ -233,7 +233,7 @@ impl Coherence {
                 left_operand,
                 right_operand: Value::Duration(d),
                 ..
-            } if left_operand == Vocab::SINCE_AGREEMENT => out.push(*d),
+            } if left_operand == OdrlVocab::SINCE_AGREEMENT => out.push(*d),
             CompiledConstraint::Atomic { .. } => {}
             CompiledConstraint::And(items)
             | CompiledConstraint::Or(items)

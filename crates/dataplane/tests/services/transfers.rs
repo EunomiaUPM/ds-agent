@@ -33,7 +33,7 @@ use dataplane::data::repo::dataplane_transfer_log::{
     DataplaneTransferLogsRepo, MockDataplaneTransferLogsRepo,
 };
 use dataplane::data::sea_orm::orm::dataplane_transfers::{
-    InteractionMode, TransferRole, TransferState,
+    DataplaneRole, InteractionMode, TransferState,
 };
 use dataplane::data::sea_orm::orm::{dataplane_transfer_logs, dataplane_transfers};
 use dataplane::entities::dataplane_transfers::{EditDataplaneTransferDto, NewDataplaneTransferDto};
@@ -61,7 +61,7 @@ fn make_transfer_model(n: u32, tenant: &str) -> dataplane_transfers::Model {
         user_role: ymir_core::types::access::RolePath::root(),
         visibility: ymir_core::types::access::Visibility::Private,
         transfer_process_id: format!("urn:uuid:{n:08x}-0000-0000-0000-000000000001"),
-        role: TransferRole::Provider,
+        role: DataplaneRole::Provider,
         interaction_mode: InteractionMode::Pull,
         state: TransferState::Init,
         connector_instance_id: None,
@@ -78,7 +78,7 @@ fn make_new_dto() -> NewDataplaneTransferDto {
         id: Some(test_urn(10)),
         owner: Some(TestUsers::owner("tenant-default")),
         transfer_process_id: "urn:uuid:00000010-0000-0000-0000-000000000001".to_string(),
-        role: TransferRole::Provider,
+        role: DataplaneRole::Provider,
         interaction_mode: InteractionMode::Pull,
         state: TransferState::Init,
         connector_instance_id: None,

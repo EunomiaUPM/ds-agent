@@ -34,69 +34,9 @@ pub enum OdrlTypes {
     Agreement,
 }
 
-/// Offer in a contract request: the full offer or just its id.
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
-#[serde(untagged)]
-pub enum ContractRequestMessageOfferTypes {
-    OfferMessage(OdrlMessageOffer),
-    OfferId(ContractRequestMessageOfferOfferId),
-}
-
-/// Offer referenced by id only.
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
-pub struct ContractRequestMessageOfferOfferId {
-    /// An IRI, not necessarily a URN (the DSP TCK sends `offer` + the dataset id).
-    #[serde(rename = "@id")]
-    pub id: String,
-}
-
-/// Offer sent inside a DSP message, where `target` is required.
+/// Offer as a DSP message or the catalog of a peer carries it.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct OdrlMessageOffer {
-    // PolicyClass
-    #[serde(rename = "@id")]
-    pub id: Urn,
-    #[serde(rename = "profile")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub profile: Option<OdrlProfile>,
-    #[serde(rename = "permission")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub permission: Option<Vec<OdrlPermission>>, // anyof
-    #[serde(rename = "obligation")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub obligation: Option<Vec<OdrlObligation>>,
-    // MessageOffer
-    #[serde(rename = "@type")]
-    pub _type: OdrlTypes,
-    #[serde(rename = "prohibition")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub prohibition: Option<Vec<OdrlObligation>>,
-    // Offer
-    #[serde(rename = "target")]
-    pub target: Urn, // anyof
-    #[serde(rename = "description")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-}
-
-impl Default for OdrlMessageOffer {
-    fn default() -> Self {
-        Self {
-            id: urn_or_new(None),
-            profile: None,
-            permission: None,
-            obligation: None,
-            _type: OdrlTypes::Offer,
-            prohibition: None,
-            target: urn_or_new(None),
-            description: None,
-        }
-    }
-}
-
-/// Offer as the catalog stores it, where `target` is optional.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub struct OdrlOffer {
     // PolicyClass
     #[serde(rename = "@id")]
     pub id: Urn,
@@ -124,7 +64,7 @@ pub struct OdrlOffer {
     pub description: Option<String>,
 }
 
-impl OdrlOffer {
+impl OdrlMessageOffer {
     /// The offer without empty rule lists, which DSP schemas reject (`minItems: 1`).
     pub fn without_empty_rules(mut self) -> Self {
         self.permission = self.permission.filter(|rules| !rules.is_empty());
@@ -134,9 +74,9 @@ impl OdrlOffer {
     }
 }
 
-impl Default for OdrlOffer {
+impl Default for OdrlMessageOffer {
     fn default() -> Self {
-        OdrlOffer {
+        OdrlMessageOffer {
             id: urn_or_new(None),
             profile: None,
             permission: None,
@@ -249,7 +189,7 @@ pub struct OdrlPermission {
     pub action: OdrlAction,
     #[serde(rename = "constraint")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub constraint: Option<Vec<OdrlConstraint>>,
+    pub constraint: Option<Vec<OdrlMessageConstraint>>,
     #[serde(rename = "duty")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duty: Option<OdrlDuty>,
@@ -265,7 +205,7 @@ pub struct OdrlDuty {
     pub action: OdrlAction,
     #[serde(rename = "constraint")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub constraint: Option<Vec<OdrlConstraint>>,
+    pub constraint: Option<Vec<OdrlMessageConstraint>>,
     /// Members of other vocabularies, kept as written so the policy compiler sees them.
     #[serde(flatten)]
     pub other: Map<String, Value>,
@@ -280,7 +220,7 @@ pub type OdrlAction = String;
 /// Constraint on a rule: a single comparison or a logical combination.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(untagged)]
-pub enum OdrlConstraint {
+pub enum OdrlMessageConstraint {
     Atomic(OdrlAtomicConstraint),
     Logical(OdrlLogicalConstraint),
 }
@@ -293,15 +233,15 @@ pub enum OdrlConstraint {
 pub struct OdrlLogicalConstraint {
     #[serde(rename = "and")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub and: Option<Vec<OdrlConstraint>>,
+    pub and: Option<Vec<OdrlMessageConstraint>>,
     #[serde(rename = "andSequence", skip_serializing_if = "Option::is_none")]
-    pub and_sequence: Option<Vec<OdrlConstraint>>,
+    pub and_sequence: Option<Vec<OdrlMessageConstraint>>,
     #[serde(rename = "or")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub or: Option<Vec<OdrlConstraint>>,
+    pub or: Option<Vec<OdrlMessageConstraint>>,
     #[serde(rename = "xone")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub xone: Option<Vec<OdrlConstraint>>,
+    pub xone: Option<Vec<OdrlMessageConstraint>>,
 }
 
 impl OdrlLogicalConstraint {

@@ -27,7 +27,7 @@ use crate::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, ResolvedAuthCredentials,
 };
 use crate::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, NewDataplaneTransferDto, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, NewDataplaneTransferDto, TransferState,
 };
 
 use crate::config::DataplaneSettings;
@@ -39,8 +39,7 @@ use serde_json::json;
 use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
-use ymir_core::config::address::HostSetConfigTrait;
-use ymir_core::config::address::Transport;
+use ymir_core::config::address::{HostSetConfigTrait, Transport};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;
 
@@ -75,8 +74,8 @@ impl DataplaneContext {
             } => transfer_process_id,
         };
         let transfer_role = match &init {
-            DataplaneInitCommandTypes::AsProvider { .. } => TransferRole::Provider,
-            DataplaneInitCommandTypes::AsConsumer { .. } => TransferRole::Consumer,
+            DataplaneInitCommandTypes::AsProvider { .. } => DataplaneRole::Provider,
+            DataplaneInitCommandTypes::AsConsumer { .. } => DataplaneRole::Consumer,
         };
         let interaction_mode = match &init {
             DataplaneInitCommandTypes::AsProvider { direction, .. } => match direction {
@@ -295,7 +294,7 @@ impl DataplaneContext {
         self.dataplane_process.inner.interaction_mode.clone()
     }
 
-    pub fn dataplane_process_role(&self) -> TransferRole {
+    pub fn dataplane_process_role(&self) -> DataplaneRole {
         self.dataplane_process.inner.role.clone()
     }
 
@@ -354,7 +353,7 @@ impl DataplaneContext {
     }
 
     fn describe_init(
-        role: &TransferRole,
+        role: &DataplaneRole,
         mode: &InteractionMode,
         transfer_id: &Urn,
         connector_id: Option<&Urn>,

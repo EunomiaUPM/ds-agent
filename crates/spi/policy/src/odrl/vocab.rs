@@ -20,9 +20,9 @@
 use crate::extensions::LinkedNamespaces;
 
 /// ODRL and profile terms; keys are compact (`odrl:lt`), documents carry either form.
-pub struct Vocab;
+pub struct OdrlVocab;
 
-impl Vocab {
+impl OdrlVocab {
     pub const ODRL: &'static str = "http://www.w3.org/ns/odrl/2/";
     /// \`rdf:value\`, which names the action of a refined action.
     pub const RDF_VALUE: &'static str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#value";

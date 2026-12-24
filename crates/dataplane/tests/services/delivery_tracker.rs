@@ -24,7 +24,7 @@ use std::time::Duration;
 use dataplane::cache::L1DataplaneTransferCache;
 use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use dataplane::proxy::{DeliveryTracker, MockDeliveryTrackerBackendTrait, ReserveOutcome};
 use dataplane::relay::{KafkaLeaseManager, LeaseRenewOutcome, MockLeaseBackendTrait};
@@ -127,7 +127,7 @@ async fn l1_transfer_cache_over_noop_runs_without_redis() {
             user_role: ymir_core::types::access::RolePath::root(),
             visibility: ymir_core::types::access::Visibility::Private,
             transfer_process_id: "urn:transfer-process:noop-tp-1".into(),
-            role: TransferRole::Provider,
+            role: DataplaneRole::Provider,
             interaction_mode: InteractionMode::Pull,
             state: TransferState::Started,
             connector_instance_id: None,

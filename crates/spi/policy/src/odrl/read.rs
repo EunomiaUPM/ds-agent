@@ -28,7 +28,7 @@ use ymir_core::errors::{BadFormat, Errors, Outcome};
 use crate::odrl::model::{
     ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand,
 };
-use crate::odrl::vocab::Vocab;
+use crate::odrl::vocab::OdrlVocab;
 
 /// Reads ODRL policies.
 pub struct OdrlReader;
@@ -40,7 +40,7 @@ impl OdrlReader {
         let document = match document {
             Value::Object(map) => {
                 let mut map = map.clone();
-                let mut contexts = vec![json!({ "@vocab": Vocab::UNDEFINED })];
+                let mut contexts = vec![json!({ "@vocab": OdrlVocab::UNDEFINED })];
                 match map.remove("@context") {
                     None => contexts.push(json!(ODRL_CONTEXT_URL)),
                     Some(Value::Array(many)) => contexts.extend(many),
@@ -107,12 +107,12 @@ impl OdrlReader {
             ("Agreement", PolicyKind::Agreement),
         ]
         .into_iter()
-        .find(|(local, _)| node.has_type(&Vocab::odrl(local)))
+        .find(|(local, _)| node.has_type(&OdrlVocab::odrl(local)))
         .map(|(_, kind)| kind)
     }
 
     fn conflict(iri: &str) -> Outcome<ConflictStrategy> {
-        match iri.strip_prefix(Vocab::ODRL) {
+        match iri.strip_prefix(OdrlVocab::ODRL) {
             Some("perm") => Ok(ConflictStrategy::Perm),
             Some("prohibit") => Ok(ConflictStrategy::Prohibit),
             Some("invalid") => Ok(ConflictStrategy::Invalid),
@@ -121,18 +121,18 @@ impl OdrlReader {
     }
 
     fn rules(node: &RdfNode, predicate: &str) -> Outcome<Vec<OdrlRule>> {
-        node.objects(&Vocab::odrl(predicate))
+        node.objects(&OdrlVocab::odrl(predicate))
             .map(|r| Self::rule(&r))
             .collect()
     }
 
     fn rule(node: &RdfNode) -> Outcome<OdrlRule> {
         let refined = node
-            .object(&Vocab::odrl("action"))
-            .filter(|a| a.count(Vocab::RDF_VALUE) > 0);
+            .object(&OdrlVocab::odrl("action"))
+            .filter(|a| a.count(OdrlVocab::RDF_VALUE) > 0);
         let action = match &refined {
             Some(a) => a
-                .values(Vocab::RDF_VALUE)
+                .values(OdrlVocab::RDF_VALUE)
                 .find_map(|v| v.get("@id").and_then(Value::as_str))
                 .map(str::to_string),
             None => Self::iri(node, "action"),
@@ -151,7 +151,7 @@ impl OdrlReader {
         Self::keep(&mut rule, extra);
         // A refined assignee narrows whom the rule is for, as a constraint on it would.
         for (predicate, value) in Self::inline(node, "assignee") {
-            if predicate.starts_with(Vocab::ODRL) {
+            if predicate.starts_with(OdrlVocab::ODRL) {
                 rule.unsupported.push(predicate);
             } else {
                 Self::keep(&mut rule, BTreeMap::from([(predicate, value)]));
@@ -164,9 +164,12 @@ impl OdrlReader {
         // A refined action admits only its refinement; any other statement of it is unsupported.
         if let Some(action) = &refined {
             rule.refinements = Self::constraints(action, "refinement")?;
-            rule.unsupported
-                .extend(Self::foreign(action, &["refinement"], &[Vocab::RDF_VALUE]));
-        } else if let Some(action) = node.object(&Vocab::odrl("action")) {
+            rule.unsupported.extend(Self::foreign(
+                action,
+                &["refinement"],
+                &[OdrlVocab::RDF_VALUE],
+            ));
+        } else if let Some(action) = node.object(&OdrlVocab::odrl("action")) {
             rule.unsupported.extend(Self::foreign(&action, &[], &[]));
         }
         Ok(rule)
@@ -174,7 +177,7 @@ impl OdrlReader {
 
     /// What is said of a party or target written in place, such as its refinement.
     fn inline(node: &RdfNode, local: &str) -> Vec<(String, Value)> {
-        node.values(&Vocab::odrl(local))
+        node.values(&OdrlVocab::odrl(local))
             .filter_map(Value::as_object)
             .flatten()
             .filter(|(predicate, _)| !predicate.starts_with('@'))
@@ -201,19 +204,19 @@ impl OdrlReader {
     }
 
     fn constraints(node: &RdfNode, predicate: &str) -> Outcome<Vec<OdrlConstraint>> {
-        node.objects(&Vocab::odrl(predicate))
+        node.objects(&OdrlVocab::odrl(predicate))
             .map(|c| Self::constraint(&c))
             .collect()
     }
 
     fn constraint(node: &RdfNode) -> Outcome<OdrlConstraint> {
-        if node.count(&Vocab::odrl("and")) > 0 {
+        if node.count(&OdrlVocab::odrl("and")) > 0 {
             return Ok(OdrlConstraint::And(Self::constraints(node, "and")?));
         }
-        if node.count(&Vocab::odrl("or")) > 0 {
+        if node.count(&OdrlVocab::odrl("or")) > 0 {
             return Ok(OdrlConstraint::Or(Self::constraints(node, "or")?));
         }
-        if node.count(&Vocab::odrl("xone")) > 0 {
+        if node.count(&OdrlVocab::odrl("xone")) > 0 {
             return Ok(OdrlConstraint::Xone(Self::constraints(node, "xone")?));
         }
         let left_operand = Self::iri(node, "leftOperand")
@@ -221,7 +224,7 @@ impl OdrlReader {
         let operator =
             Self::iri(node, "operator").ok_or_else(|| Self::bad("a constraint has no operator"))?;
         let values: Vec<RightOperand> = node
-            .values(&Vocab::odrl("rightOperand"))
+            .values(&OdrlVocab::odrl("rightOperand"))
             .map(Self::right_operand)
             .collect::<Outcome<_>>()?;
         let right_operand = match values.len() {
@@ -266,13 +269,13 @@ impl OdrlReader {
     }
 
     fn iri(node: &RdfNode, local: &str) -> Option<String> {
-        node.values(&Vocab::odrl(local))
+        node.values(&OdrlVocab::odrl(local))
             .find_map(|v| v.get("@id").and_then(Value::as_str))
             .map(str::to_string)
     }
 
     fn iris(node: &RdfNode, local: &str) -> Vec<String> {
-        node.values(&Vocab::odrl(local))
+        node.values(&OdrlVocab::odrl(local))
             .filter_map(|v| v.get("@id").and_then(Value::as_str))
             .map(str::to_string)
             .collect()
@@ -283,7 +286,7 @@ impl OdrlReader {
         let mut unsupported = Vec::new();
         let mut extra = BTreeMap::new();
         for (predicate, value) in node.statements() {
-            match predicate.strip_prefix(Vocab::ODRL) {
+            match predicate.strip_prefix(OdrlVocab::ODRL) {
                 Some(local) if known.contains(&local) => {}
                 Some(_) => unsupported.push(predicate.to_string()),
                 None => {

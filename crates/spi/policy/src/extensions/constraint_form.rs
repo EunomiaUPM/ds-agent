@@ -25,7 +25,7 @@ use common_extensions::NativeDecl;
 use serde_json::Value;
 
 use crate::extensions::LeftOperandTrait;
-use crate::odrl::{OdrlReader, RightOperand, Vocab};
+use crate::odrl::{OdrlReader, OdrlVocab, RightOperand};
 
 /// A constraint a form has read: what it measures and what it is compared with.
 pub struct FormConstraint {
@@ -61,7 +61,7 @@ impl<'a> WrittenConstraint<'a> {
             .as_object()
             .into_iter()
             .flatten()
-            .find(|(predicate, _)| Vocab::key(predicate) == key)
+            .find(|(predicate, _)| OdrlVocab::key(predicate) == key)
             .and_then(|(_, values)| values.as_array())
             .map_or(&[], Vec::as_slice)
     }
@@ -98,7 +98,7 @@ impl<'a> WrittenConstraint<'a> {
             .into_iter()
             .flatten()
             .filter(|(predicate, _)| !predicate.starts_with('@'))
-            .map(|(predicate, _)| Vocab::key(predicate))
+            .map(|(predicate, _)| OdrlVocab::key(predicate))
             .filter(|key| !keys.contains(&key.as_str()))
             .collect();
         match unknown.is_empty() {

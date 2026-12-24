@@ -26,7 +26,7 @@ use std::time::Duration;
 use dataplane::cache::L1DataplaneTransferCache;
 use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use serde_json::json;
 use urn::Urn;
@@ -159,7 +159,7 @@ fn dto(id: &Urn, state: TransferState) -> DataplaneTransferDto {
             visibility: ymir_core::types::access::Visibility::Private,
             id: id.to_string(),
             transfer_process_id: "urn:transfer-process:1".to_string(),
-            role: TransferRole::Provider,
+            role: DataplaneRole::Provider,
             interaction_mode: InteractionMode::Pull,
             state,
             connector_instance_id: None,

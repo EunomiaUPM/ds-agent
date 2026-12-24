@@ -27,7 +27,7 @@ use dataplane::data::repo::transfer_event::{MockTransferEventRepo, TransferEvent
 use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::data::sea_orm::orm::transfer_event::{LogLevel, NewTransferEvent};
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use dataplane::services::DataplaneEvents;
 use dataplane::workers::ProxyAuditWorker;
@@ -126,7 +126,7 @@ async fn proxy_audit_worker_flushes_mixed_events_and_envelopes_in_batches() {
             visibility: ymir_core::types::access::Visibility::Private,
             id: "urn:dataplane-transfer:audit-1".to_string(),
             transfer_process_id: "urn:transfer-process:audit-1".to_string(),
-            role: TransferRole::Provider,
+            role: DataplaneRole::Provider,
             interaction_mode: InteractionMode::Pull,
             state: TransferState::Started,
             connector_instance_id: None,

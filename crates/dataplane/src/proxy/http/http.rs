@@ -66,7 +66,7 @@ use crate::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, DeliveryPolicy, ResolvedAuthCredentials, RuntimeSecretVault,
 };
 use crate::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use crate::proxy::audit::ProxyAuditSender;
 use crate::proxy::gate::{Admission, DataAccessGate, Denial, UseReservation};
@@ -888,10 +888,10 @@ impl HttpDataProxy {
     }
 
     /// Canonical origin identifier for error envelopes emitted by `role`.
-    const fn role_origin(role: &TransferRole) -> &'static str {
+    const fn role_origin(role: &DataplaneRole) -> &'static str {
         match role {
-            TransferRole::Provider => "provider_dataplane",
-            TransferRole::Consumer => "consumer_dataplane",
+            DataplaneRole::Provider => "provider_dataplane",
+            DataplaneRole::Consumer => "consumer_dataplane",
         }
     }
 
@@ -948,7 +948,7 @@ impl HttpDataProxy {
         let (Some(gate), Some(dataplane)) = (&self.gate, dataplane) else {
             return Ok(None);
         };
-        if dataplane.inner.role != TransferRole::Provider {
+        if dataplane.inner.role != DataplaneRole::Provider {
             return Ok(None);
         }
         let tp = parse_urn(&dataplane.inner.transfer_process_id)
@@ -1028,7 +1028,7 @@ impl HttpDataProxy {
         let clean_query = IngressAuthPolicy::strip_token(raw_query.as_deref());
 
         let policy = route.delivery_policy;
-        let is_provider_finite = dataplane.inner.role == TransferRole::Provider
+        let is_provider_finite = dataplane.inner.role == DataplaneRole::Provider
             && policy.lifetime == TransferLifetime::Finite;
 
         if is_provider_finite
@@ -1523,7 +1523,7 @@ impl HttpDataProxy {
         egress: &DataplaneProxyEgress,
         runtime: Option<DataplaneRuntime>,
     ) -> ResolvedAuthCredentials {
-        let uses_connector_auth = dataplane.inner.role == TransferRole::Provider
+        let uses_connector_auth = dataplane.inner.role == DataplaneRole::Provider
             && dataplane.inner.interaction_mode == InteractionMode::Pull;
 
         if !uses_connector_auth {
@@ -1681,7 +1681,7 @@ impl HttpDataProxy {
             )
             .await;
 
-        let can_refresh_on_401 = dataplane.inner.role == TransferRole::Provider
+        let can_refresh_on_401 = dataplane.inner.role == DataplaneRole::Provider
             && dataplane.inner.interaction_mode == InteractionMode::Pull
             && matches!(
                 &response,
@@ -2041,7 +2041,7 @@ impl HttpDataProxy {
                     Self::build_upstream_error_envelope(role, mode, status, has_marker, &body_text);
                 let should_count_retry = !matches!(
                     (role, mode),
-                    (TransferRole::Consumer, InteractionMode::Pull) if !envelope.retryable
+                    (DataplaneRole::Consumer, InteractionMode::Pull) if !envelope.retryable
                 );
                 if should_count_retry
                     && self
@@ -2090,11 +2090,11 @@ impl HttpDataProxy {
                 .await;
                 if is_provider_finite {
                     match (role, mode) {
-                        (TransferRole::Provider, InteractionMode::Pull) => {
+                        (DataplaneRole::Provider, InteractionMode::Pull) => {
                             // Keep transient-failure count intact until the finite body reaches EOF.
                             return self.relay_finite_pull_response(dataplane, policy, up);
                         }
-                        (TransferRole::Provider, InteractionMode::Push) => {
+                        (DataplaneRole::Provider, InteractionMode::Push) => {
                             self.tracker.record_success(dp_id).await;
                             if self.tracker.complete_finite_slot(dp_id).await {
                                 self.events
@@ -2136,22 +2136,26 @@ impl HttpDataProxy {
                     self.tracker.release_finite_slot(dp_id).await;
                 }
                 let envelope = match (role, mode) {
-                    (TransferRole::Consumer, InteractionMode::Pull) => DataplaneErrorEnvelope::new(
-                        StatusCode::BAD_GATEWAY,
-                        "PROVIDER_DATAPLANE_UNREACHABLE",
-                        DataplaneErrorCategory::Peer,
-                        "consumer_dataplane",
-                        "Could not reach provider dataplane endpoint.",
-                        true,
-                    ),
-                    (TransferRole::Provider, InteractionMode::Pull) => DataplaneErrorEnvelope::new(
-                        StatusCode::BAD_GATEWAY,
-                        "PROVIDER_ORIGIN_UNAVAILABLE",
-                        DataplaneErrorCategory::Origin,
-                        "provider_dataplane",
-                        "Provider data source is temporarily unavailable.",
-                        true,
-                    ),
+                    (DataplaneRole::Consumer, InteractionMode::Pull) => {
+                        DataplaneErrorEnvelope::new(
+                            StatusCode::BAD_GATEWAY,
+                            "PROVIDER_DATAPLANE_UNREACHABLE",
+                            DataplaneErrorCategory::Peer,
+                            "consumer_dataplane",
+                            "Could not reach provider dataplane endpoint.",
+                            true,
+                        )
+                    }
+                    (DataplaneRole::Provider, InteractionMode::Pull) => {
+                        DataplaneErrorEnvelope::new(
+                            StatusCode::BAD_GATEWAY,
+                            "PROVIDER_ORIGIN_UNAVAILABLE",
+                            DataplaneErrorCategory::Origin,
+                            "provider_dataplane",
+                            "Provider data source is temporarily unavailable.",
+                            true,
+                        )
+                    }
                     (_, InteractionMode::Push) => DataplaneErrorEnvelope::new(
                         StatusCode::BAD_GATEWAY,
                         "PUSH_SINK_UNREACHABLE",
@@ -2184,14 +2188,14 @@ impl HttpDataProxy {
     /// Maps an upstream HTTP 4xx/5xx into a sanitized [`DataplaneErrorEnvelope`] on the provider
     /// origin boundary, or preserves a canonical peer envelope on the consumer dataspace boundary.
     fn build_upstream_error_envelope(
-        role: &TransferRole,
+        role: &DataplaneRole,
         mode: &InteractionMode,
         status: StatusCode,
         has_marker: bool,
         body_text: &str,
     ) -> DataplaneErrorEnvelope {
         match (role, mode) {
-            (TransferRole::Consumer, InteractionMode::Pull) => {
+            (DataplaneRole::Consumer, InteractionMode::Pull) => {
                 if let Some(peer_env) =
                     DataplaneErrorEnvelope::from_peer_body(status, has_marker, body_text)
                 {
@@ -2219,7 +2223,7 @@ impl HttpDataProxy {
                 )
                 .with_via("consumer_dataplane")
             }
-            (TransferRole::Provider, InteractionMode::Pull) => {
+            (DataplaneRole::Provider, InteractionMode::Pull) => {
                 // Internal backend 401/403 is a provider-side credential misconfiguration, not a
                 // failure of the consumer's DSP capability token: translate to 502 Bad Gateway.
                 if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
@@ -2290,7 +2294,7 @@ impl HttpDataProxy {
         let mode = &dataplane.inner.interaction_mode;
 
         match (role, mode) {
-            (TransferRole::Provider, InteractionMode::Pull) => {
+            (DataplaneRole::Provider, InteractionMode::Pull) => {
                 if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
                     self.emit_failed(
                         dataplane,
@@ -2313,8 +2317,8 @@ impl HttpDataProxy {
                     }
                 }
             }
-            (TransferRole::Provider, InteractionMode::Push)
-            | (TransferRole::Consumer, InteractionMode::Push) => {
+            (DataplaneRole::Provider, InteractionMode::Push)
+            | (DataplaneRole::Consumer, InteractionMode::Push) => {
                 if matches!(
                     status,
                     StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::GONE
@@ -2340,7 +2344,7 @@ impl HttpDataProxy {
                     }
                 }
             }
-            (TransferRole::Consumer, InteractionMode::Pull) => {
+            (DataplaneRole::Consumer, InteractionMode::Pull) => {
                 if status == StatusCode::UNAUTHORIZED {
                     self.emit_failed(
                         dataplane,

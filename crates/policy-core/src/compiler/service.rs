@@ -35,7 +35,7 @@ use policy_spi::entities::{
 };
 use policy_spi::extensions::{LeftOperandTrait, PolicyExtensions};
 use policy_spi::odrl::{
-    ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand, Vocab,
+    ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, OdrlVocab, PolicyKind, RightOperand,
 };
 use policy_spi::services::vocabulary::VocabularySourceTrait;
 
@@ -224,7 +224,7 @@ impl PolicyCompiler {
         let mut state_keys = BTreeSet::new();
         let mut has_remote = false;
         for (label, source) in measures {
-            if label == Vocab::COUNT {
+            if label == OdrlVocab::COUNT {
                 state_keys.insert(CompiledPolicyGroup::USES_STATE_KEY.to_string());
             }
             if let MeasureSource::Operand { key } = source {
@@ -352,7 +352,7 @@ impl PolicyCompiler {
             .extra
             .keys()
             .filter(|p| !Self::ANNOTATIONS.iter().any(|ns| p.starts_with(ns)))
-            .filter(|p| !Self::NOTES.contains(&Vocab::key(p).as_str()));
+            .filter(|p| !Self::NOTES.contains(&OdrlVocab::key(p).as_str()));
         for predicate in narrowing {
             found.push(Self::unsupported("policy", predicate));
         }
@@ -381,10 +381,10 @@ impl PolicyCompiler {
         for constraint in rule.constraints.iter().chain(&rule.refinements) {
             constraint.left_operands(&mut operands);
         }
-        self.declarative_action(&Vocab::key(&rule.action), vocabulary)
+        self.declarative_action(&OdrlVocab::key(&rule.action), vocabulary)
             || operands
                 .iter()
-                .any(|left| self.declarative_operand(&Vocab::key(left), vocabulary))
+                .any(|left| self.declarative_operand(&OdrlVocab::key(left), vocabulary))
     }
 
     /// A piece in the image makes a term checked, whatever its profile says.
@@ -458,7 +458,7 @@ impl PolicyCompiler {
         for term in &rule.unsupported {
             found.push(Self::unsupported(path, term));
         }
-        let action = Vocab::key(&rule.action);
+        let action = OdrlVocab::key(&rule.action);
         if vocabulary.admits_action(&action) {
             return Some(action);
         }
@@ -495,7 +495,7 @@ impl PolicyCompiler {
             .filter_map(|(path, c)| self.constraint(c, standing, &path, vocabulary, found))
             .collect();
         for (predicate, written) in &rule.extra {
-            let key = Vocab::key(predicate);
+            let key = OdrlVocab::key(predicate);
             let Some(form) = self.extensions.constraint_forms.get(&key) else {
                 found.push(Self::unsupported(path, predicate));
                 continue;
@@ -560,7 +560,7 @@ impl PolicyCompiler {
         for term in unsupported {
             found.push(Self::unsupported(path, term));
         }
-        let left_key = Vocab::key(left_iri);
+        let left_key = OdrlVocab::key(left_iri);
         if !vocabulary.admits_left_operand(&left_key) {
             found.push(Self::not_in_vocabulary(path, "left operand", &left_key));
             return None;
@@ -586,7 +586,7 @@ impl PolicyCompiler {
             found.push(Self::declarative(path, &left_key));
             return None;
         }
-        let operator = Vocab::key(operator);
+        let operator = OdrlVocab::key(operator);
         let term = vocabulary.term(&left_key)?;
         if !term.takes(&operator) {
             found.push(Violation::new(
@@ -619,7 +619,7 @@ impl PolicyCompiler {
         right: &RightOperand,
         found: &mut Violations,
     ) -> Option<CompiledConstraint> {
-        let operator = Vocab::key(operator);
+        let operator = OdrlVocab::key(operator);
         let right_operand = self.compared(path, label, operand.kind(), &operator, right, found)?;
         if let Standing::Decided { action, family } = standing {
             if !self.placeable(action, family, operand.needs()) {
@@ -766,7 +766,7 @@ impl PolicyCompiler {
     }
 
     fn unsupported(path: &str, term: &str) -> Violation {
-        let key = Vocab::key(term);
+        let key = OdrlVocab::key(term);
         let why = if key.starts_with("odrl:") {
             format!("{key} is outside the admitted ODRL subset")
         } else {

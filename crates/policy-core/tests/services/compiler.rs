@@ -2,7 +2,7 @@
 
 use common_validation::ViolationCode;
 use policy_core::PolicyCodes;
-use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, RightOperand, Vocab};
+use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, OdrlVocab, RightOperand};
 use serde_json::json;
 
 use crate::support::pieces::TestPieces;
@@ -43,7 +43,9 @@ fn date_limit_compiles() {
 #[test]
 fn duty_is_unsupported() {
     let mut policy = agreement().permit("odrl:use", vec![]);
-    policy.permissions[0].unsupported.push(Vocab::odrl("duty"));
+    policy.permissions[0]
+        .unsupported
+        .push(OdrlVocab::odrl("duty"));
     assert_eq!(codes(&policy), vec![PolicyCodes::POLICY_UNSUPPORTED]);
 }
 
@@ -105,10 +107,10 @@ fn bad_date_is_refused() {
 /// A left operand no phase deciding the action knows is POLICY_OPERAND_NOT_PLACEABLE.
 #[test]
 fn operand_without_phase_is_not_placeable() {
-    let mut rule = OdrlRule::new(Vocab::iri(Vocab::READ));
+    let mut rule = OdrlRule::new(OdrlVocab::iri(OdrlVocab::READ));
     rule.constraints.push(OdrlConstraint::Atomic {
-        left_operand: Vocab::iri("eunomia:offerOnly"),
-        operator: Vocab::odrl("isAnyOf"),
+        left_operand: OdrlVocab::iri("eunomia:offerOnly"),
+        operator: OdrlVocab::odrl("isAnyOf"),
         right_operand: RightOperand::Literal {
             value: json!("x"),
             datatype: None,

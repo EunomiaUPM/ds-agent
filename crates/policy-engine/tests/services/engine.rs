@@ -11,7 +11,7 @@ use policy_spi::entities::{
     AgreementContext, EvalContextBuilder, PolicyFamily, PolicyPhase, Vocabulary,
 };
 use policy_spi::extensions::PolicyExtensions;
-use policy_spi::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, Vocab};
+use policy_spi::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlVocab};
 use policy_spi::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
 
 struct Fixture {
@@ -193,7 +193,7 @@ async fn missing_agreement_is_pending_where_allowed() {
     let policy = fx.compile(agreement().permit(
         "odrl:use",
         vec![OdrlConstraint::atomic(
-            Vocab::SINCE_AGREEMENT,
+            OdrlVocab::SINCE_AGREEMENT,
             "odrl:lt",
             "P90D",
         )],
@@ -207,7 +207,7 @@ async fn missing_agreement_is_pending_where_allowed() {
         )
         .await;
     assert!(d.is_permit());
-    assert_eq!(d.pending, vec![Vocab::SINCE_AGREEMENT.to_string()]);
+    assert_eq!(d.pending, vec![OdrlVocab::SINCE_AGREEMENT.to_string()]);
 }
 
 /// `sinceAgreement` measures from the signature.
@@ -217,7 +217,7 @@ async fn since_agreement_measures_from_signature() {
     let policy = fx.compile(agreement().permit(
         "odrl:use",
         vec![OdrlConstraint::atomic(
-            Vocab::SINCE_AGREEMENT,
+            OdrlVocab::SINCE_AGREEMENT,
             "odrl:lt",
             "P90D",
         )],

@@ -19,7 +19,7 @@
 //! and the agreement served by a mocked negotiation facade.
 
 use common_dsp::odrl::{
-    OdrlAtomicConstraint, OdrlConstraint, OdrlPermission, OdrlRightOperand, Operator,
+    OdrlAtomicConstraint, OdrlMessageConstraint, OdrlPermission, OdrlRightOperand, Operator,
 };
 use dataplane_spi::entities::TransferProfile;
 use http::StatusCode;
@@ -35,7 +35,7 @@ const CONSUMER_PID: &str = "urn:uuid:32541fe6-c580-409e-85a8-8a9a32fbe833";
 fn use_until(until: &str) -> Vec<OdrlPermission> {
     vec![OdrlPermission {
         action: "use".into(),
-        constraint: Some(vec![OdrlConstraint::Atomic(OdrlAtomicConstraint {
+        constraint: Some(vec![OdrlMessageConstraint::Atomic(OdrlAtomicConstraint {
             right_operand: OdrlRightOperand::Str(until.into()),
             left_operand: "dateTime".into(),
             operator: Operator::Lt,
@@ -87,7 +87,7 @@ async fn request_after_the_limit_is_denied() {
 #[tokio::test]
 async fn request_under_an_uncovered_term_is_denied() {
     let mut permission = use_until("2999-01-01");
-    if let Some(OdrlConstraint::Atomic(c)) = permission[0]
+    if let Some(OdrlMessageConstraint::Atomic(c)) = permission[0]
         .constraint
         .as_mut()
         .and_then(|c| c.first_mut())
@@ -107,7 +107,7 @@ async fn request_under_an_uncovered_term_is_denied() {
 #[tokio::test]
 async fn a_count_over_an_unenforcing_data_plane_is_denied() {
     let mut counted = use_until("10");
-    if let Some(OdrlConstraint::Atomic(c)) =
+    if let Some(OdrlMessageConstraint::Atomic(c)) =
         counted[0].constraint.as_mut().and_then(|c| c.first_mut())
     {
         c.left_operand = "count".into();

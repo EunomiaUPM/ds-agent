@@ -36,7 +36,7 @@ async fn set_started_provider_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:20",
                 "urn:transfer-process:20",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Pull,
                 TransferState::Ready,
                 Some(Urn::from_str("urn:connector-instance:20").unwrap()),
@@ -63,7 +63,7 @@ async fn set_started_provider_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 id.as_ref(),
                 "urn:transfer-process:20",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Pull,
                 dto.state.clone().unwrap(),
                 None,
@@ -101,7 +101,7 @@ async fn set_stopped_provider_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:21",
                 "urn:transfer-process:21",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Pull,
                 TransferState::Started,
                 Some(Urn::from_str("urn:connector-instance:21").unwrap()),
@@ -126,7 +126,7 @@ async fn set_stopped_provider_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 id.as_ref(),
                 "urn:transfer-process:21",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Pull,
                 dto.state.clone().unwrap(),
                 None,
@@ -164,7 +164,7 @@ async fn set_terminating_provider_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:22",
                 "urn:transfer-process:22",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Pull,
                 TransferState::Started,
                 Some(Urn::from_str("urn:connector-instance:22").unwrap()),
@@ -189,7 +189,7 @@ async fn set_terminating_provider_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 id.as_ref(),
                 "urn:transfer-process:22",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Pull,
                 dto.state.clone().unwrap(),
                 None,
@@ -227,7 +227,7 @@ async fn set_subscribing_unsubscribing_and_configuring_rejected_provider_pull() 
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:23",
                 "urn:transfer-process:23",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Pull,
                 TransferState::Ready,
                 Some(Urn::from_str("urn:connector-instance:23").unwrap()),

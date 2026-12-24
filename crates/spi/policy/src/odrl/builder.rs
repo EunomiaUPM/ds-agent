@@ -20,7 +20,7 @@
 use serde_json::Value;
 
 use crate::odrl::model::{OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand};
-use crate::odrl::vocab::Vocab;
+use crate::odrl::vocab::OdrlVocab;
 
 impl OdrlPolicy {
     /// An agreement between two parties over `target`.
@@ -54,7 +54,7 @@ impl OdrlPolicy {
 
 impl OdrlRule {
     fn with(action: &str, constraints: Vec<OdrlConstraint>) -> Self {
-        let mut rule = Self::new(Vocab::iri(action));
+        let mut rule = Self::new(OdrlVocab::iri(action));
         rule.constraints = constraints;
         rule
     }
@@ -64,8 +64,8 @@ impl OdrlConstraint {
     /// `left operator right` with keys such as `odrl:dateTime` and `odrl:lt`.
     pub fn atomic(left: &str, operator: &str, right: impl Into<Value>) -> Self {
         Self::Atomic {
-            left_operand: Vocab::iri(left),
-            operator: Vocab::iri(operator),
+            left_operand: OdrlVocab::iri(left),
+            operator: OdrlVocab::iri(operator),
             right_operand: RightOperand::Literal {
                 value: right.into(),
                 datatype: None,

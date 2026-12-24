@@ -23,7 +23,7 @@ use std::str::FromStr;
 use serde::Serialize;
 
 use crate::entities::context::ContextPart;
-use crate::odrl::vocab::Vocab;
+use crate::odrl::vocab::OdrlVocab;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 pub enum PolicyPhase {
@@ -56,9 +56,9 @@ impl PolicyPhase {
     /// The contract action decided here, as a key of the action table.
     pub fn action(self) -> &'static str {
         match self {
-            Self::CatalogDiscovery => Vocab::DISCOVER,
-            Self::DataAccess => Vocab::READ,
-            _ => Vocab::USE,
+            Self::CatalogDiscovery => OdrlVocab::DISCOVER,
+            Self::DataAccess => OdrlVocab::READ,
+            _ => OdrlVocab::USE,
         }
     }
 

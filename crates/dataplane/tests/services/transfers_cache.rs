@@ -34,7 +34,7 @@ use dataplane::data::repo::dataplane_transfer_log::{
     DataplaneTransferLogsRepo, MockDataplaneTransferLogsRepo,
 };
 use dataplane::data::sea_orm::orm::dataplane_transfers::{
-    InteractionMode, Model, TransferRole, TransferState,
+    DataplaneRole, InteractionMode, Model, TransferState,
 };
 use dataplane::entities::dataplane_transfers::DataplaneTransferDto;
 use dataplane::services::connector_uses::MockConnectorUsesServiceTrait;
@@ -56,7 +56,7 @@ fn started_transfer(tenant: &str) -> Model {
         user_role: ymir_core::types::access::RolePath::root(),
         visibility: ymir_core::types::access::Visibility::Private,
         transfer_process_id: test_urn(2).to_string(),
-        role: TransferRole::Provider,
+        role: DataplaneRole::Provider,
         interaction_mode: InteractionMode::Pull,
         state: TransferState::Started,
         connector_instance_id: None,

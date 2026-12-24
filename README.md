@@ -145,7 +145,7 @@ flowchart LR
 
 A new arrow is added on purpose in
 [`agent_map.rs`](crates/monolith/tests/architecture/agent_map.rs), which fails on any other
-dependency.
+dependency, and on a type that two contracts, or a contract and its agent, declare twice.
 
 Every crate has its own README with its structure, API and tests.
 

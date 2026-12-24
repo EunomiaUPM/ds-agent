@@ -17,11 +17,10 @@
 
 //! Dataplane processes.
 
-use crate::data::sea_orm::orm::dataplane_transfer_logs;
-use crate::data::sea_orm::orm::dataplane_transfers;
 pub use crate::data::sea_orm::orm::dataplane_transfers::{
-    InteractionMode, NewDataplaneTransfer, TransferRole, TransferState,
+    DataplaneRole, InteractionMode, NewDataplaneTransfer, TransferState,
 };
+use crate::data::sea_orm::orm::{dataplane_transfer_logs, dataplane_transfers};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -48,7 +47,7 @@ pub struct NewDataplaneTransferDto {
     #[serde(default)]
     pub owner: Option<Owner>,
     pub transfer_process_id: String,
-    pub role: TransferRole,
+    pub role: DataplaneRole,
     pub interaction_mode: InteractionMode,
     pub state: TransferState,
     pub connector_instance_id: Option<Urn>,

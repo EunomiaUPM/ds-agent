@@ -52,7 +52,7 @@ use dataplane::engine::dataplane_manager::dataplane_proxy::{
 };
 use dataplane::engine::dataplane_manager::dataplane_runtime::{DataplaneRuntime, DeliveryPolicy};
 use dataplane::entities::dataplane_transfers::{
-    DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
+    DataplaneRole, DataplaneTransferDto, InteractionMode, TransferState,
 };
 use dataplane::proxy::DeliveryTracker;
 use dataplane::relay::rdkafka_value::RdkafkaValue;
@@ -255,7 +255,7 @@ fn dataplane_model_fixture(sink_url: &str, policy: DeliveryPolicy) -> dataplane_
         visibility: ymir_core::types::access::Visibility::Private,
         id: DP_URN.to_string(),
         transfer_process_id: TP_URN.to_string(),
-        role: TransferRole::Provider,
+        role: DataplaneRole::Provider,
         interaction_mode: InteractionMode::Push,
         state: TransferState::Started,
         connector_instance_id: Some(CONNECTOR_URN.to_string()),
@@ -359,7 +359,7 @@ async fn driver_factory_resolves_kafka_provider_push_and_rejects_kafka_pull() {
                 visibility: ymir_core::types::access::Visibility::Private,
                 id: DP_URN.to_string(),
                 transfer_process_id: TP_URN.to_string(),
-                role: TransferRole::Provider,
+                role: DataplaneRole::Provider,
                 interaction_mode: InteractionMode::Pull,
                 state: TransferState::Configuring,
                 connector_instance_id: Some(CONNECTOR_URN.to_string()),

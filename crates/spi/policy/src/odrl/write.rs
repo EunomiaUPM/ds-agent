@@ -23,7 +23,7 @@ use serde_json::{json, Map, Value};
 use crate::odrl::model::{
     ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand,
 };
-use crate::odrl::vocab::Vocab;
+use crate::odrl::vocab::OdrlVocab;
 
 /// Writes ODRL policies.
 pub struct OdrlWriter;
@@ -51,7 +51,7 @@ impl OdrlWriter {
                 ConflictStrategy::Prohibit => "prohibit",
                 ConflictStrategy::Invalid => "invalid",
             };
-            out.insert("conflict".into(), json!(Self::term(&Vocab::odrl(name))));
+            out.insert("conflict".into(), json!(Self::term(&OdrlVocab::odrl(name))));
         }
         for (name, rules) in [
             ("permission", &policy.permissions),
@@ -94,7 +94,7 @@ impl OdrlWriter {
             json!(Self::term(&rule.action))
         } else {
             json!({
-                Vocab::RDF_VALUE: {"@id": Self::term(&rule.action)},
+                OdrlVocab::RDF_VALUE: {"@id": Self::term(&rule.action)},
                 "refinement": rule.refinements.iter().map(Self::constraint).collect::<Vec<_>>(),
             })
         };
@@ -155,7 +155,7 @@ impl OdrlWriter {
 
     /// ODRL terms as `odrl:` names, which ODRL's context expands; other IRIs whole.
     fn term(iri: &str) -> String {
-        match iri.strip_prefix(Vocab::ODRL) {
+        match iri.strip_prefix(OdrlVocab::ODRL) {
             Some(local) => format!("odrl:{local}"),
             None => iri.to_string(),
         }

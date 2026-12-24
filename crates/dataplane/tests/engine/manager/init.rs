@@ -31,7 +31,7 @@ async fn set_init_consumer_pull() {
     mock_entity
         .expect_create()
         .withf(move |_, dto: &NewDataplaneTransferDto| {
-            dto.role == TransferRole::Consumer
+            dto.role == DataplaneRole::Consumer
                 && dto.interaction_mode == InteractionMode::Pull
                 && dto.state == TransferState::Init
                 && dto.connector_instance_id.is_none()
@@ -81,7 +81,7 @@ async fn set_init_consumer_push() {
     mock_entity
         .expect_create()
         .withf(|_, dto: &NewDataplaneTransferDto| {
-            dto.role == TransferRole::Consumer && dto.interaction_mode == InteractionMode::Push
+            dto.role == DataplaneRole::Consumer && dto.interaction_mode == InteractionMode::Push
         })
         .times(1)
         .returning(|_, dto| {
@@ -109,7 +109,7 @@ async fn set_init_consumer_push() {
                 Ok(dummy_dataplane_transfer_dto(
                     "urn:dataplane-transfer:2",
                     "urn:transfer-process:2",
-                    TransferRole::Consumer,
+                    DataplaneRole::Consumer,
                     InteractionMode::Push,
                     state.clone(),
                     None,
@@ -158,7 +158,7 @@ async fn set_init_provider_pull() {
     mock_entity
         .expect_create()
         .withf(|_, dto: &NewDataplaneTransferDto| {
-            dto.role == TransferRole::Provider
+            dto.role == DataplaneRole::Provider
                 && dto.interaction_mode == InteractionMode::Pull
                 && dto.connector_instance_id.is_some()
         })
@@ -182,7 +182,7 @@ async fn set_init_provider_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:3",
                 "urn:transfer-process:3",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Pull,
                 TransferState::Configuring,
                 Some(Urn::from_str("urn:connector-instance:1").unwrap()),
@@ -197,7 +197,7 @@ async fn set_init_provider_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:3",
                 "urn:transfer-process:3",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Pull,
                 TransferState::Auth,
                 Some(Urn::from_str("urn:connector-instance:1").unwrap()),
@@ -212,7 +212,7 @@ async fn set_init_provider_pull() {
             Ok(dummy_dataplane_transfer_dto(
                 "urn:dataplane-transfer:3",
                 "urn:transfer-process:3",
-                TransferRole::Provider,
+                DataplaneRole::Provider,
                 InteractionMode::Pull,
                 TransferState::Ready,
                 Some(Urn::from_str("urn:connector-instance:1").unwrap()),
@@ -256,7 +256,7 @@ async fn set_init_provider_push() {
     mock_entity
         .expect_create()
         .withf(|_, dto: &NewDataplaneTransferDto| {
-            dto.role == TransferRole::Provider
+            dto.role == DataplaneRole::Provider
                 && dto.interaction_mode == InteractionMode::Push
                 && dto.connector_instance_id.is_some()
         })
@@ -286,7 +286,7 @@ async fn set_init_provider_push() {
                 Ok(dummy_dataplane_transfer_dto(
                     "urn:dataplane-transfer:4",
                     "urn:transfer-process:4",
-                    TransferRole::Provider,
+                    DataplaneRole::Provider,
                     InteractionMode::Push,
                     state.clone(),
                     Some(Urn::from_str("urn:connector-instance:4").unwrap()),

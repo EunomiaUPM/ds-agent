@@ -30,7 +30,7 @@ use crate::engine::dataplane_drivers::{
 };
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::engine::runtime_parameters::KeystoreLookup;
-use crate::entities::dataplane_transfers::{InteractionMode, TransferRole};
+use crate::entities::dataplane_transfers::{DataplaneRole, InteractionMode};
 use crate::errors::DataplaneError;
 use crate::relay::KafkaRelaySupervisor;
 use connector_api::{AuthenticationConfig, ConnectorInstanceDto, InteractionConfig};
@@ -114,8 +114,8 @@ impl DataplaneDriverFactory {
             }
         } else {
             match context.dataplane_process_role() {
-                TransferRole::Consumer => Ok(Arc::new(NoOpAuthenticator)),
-                TransferRole::Provider => Err(DataplaneError::ConnectorNotAvailable.into()),
+                DataplaneRole::Consumer => Ok(Arc::new(NoOpAuthenticator)),
+                DataplaneRole::Provider => Err(DataplaneError::ConnectorNotAvailable.into()),
             }
         }
     }
@@ -128,8 +128,8 @@ impl DataplaneDriverFactory {
             let role = context.dataplane_process_role();
             let mode = context.dataplane_process_interaction_mode();
             let configurator = match role {
-                TransferRole::Provider => self.binding(connector_instance)?.configurator(&mode),
-                TransferRole::Consumer => None,
+                DataplaneRole::Provider => self.binding(connector_instance)?.configurator(&mode),
+                DataplaneRole::Consumer => None,
             };
             configurator.ok_or_else(|| {
                 DataplaneError::NoDriverForCombination {
@@ -143,10 +143,10 @@ impl DataplaneDriverFactory {
                 context.dataplane_process_role(),
                 context.dataplane_process_interaction_mode(),
             ) {
-                (TransferRole::Consumer, InteractionMode::Pull) => {
+                (DataplaneRole::Consumer, InteractionMode::Pull) => {
                     Ok(Arc::new(HttpConsumerPullConfigurator))
                 }
-                (TransferRole::Consumer, InteractionMode::Push) => {
+                (DataplaneRole::Consumer, InteractionMode::Push) => {
                     Ok(Arc::new(HttpConsumerPushConfigurator))
                 }
                 _ => Err(DataplaneError::ConnectorNotAvailable.into()),

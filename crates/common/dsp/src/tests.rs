@@ -225,12 +225,12 @@ fn members_of_other_vocabularies_are_kept() {
 /// DSP 2025-1's schema asks; so are the numbers of a list.
 #[test]
 fn numeric_right_operand_is_written_as_text() {
-    use crate::odrl::{OdrlConstraint, OdrlRightOperand};
-    let constraint: OdrlConstraint = serde_json::from_value(
+    use crate::odrl::{OdrlMessageConstraint, OdrlRightOperand};
+    let constraint: OdrlMessageConstraint = serde_json::from_value(
         json!({"leftOperand": "odrl:count", "operator": "lteq", "rightOperand": 10}),
     )
     .unwrap();
-    let OdrlConstraint::Atomic(atomic) = &constraint else {
+    let OdrlMessageConstraint::Atomic(atomic) = &constraint else {
         panic!("parsed as {constraint:?}")
     };
     assert_eq!(atomic.right_operand, OdrlRightOperand::Number(10.into()));
@@ -238,7 +238,7 @@ fn numeric_right_operand_is_written_as_text() {
         serde_json::to_value(&constraint).unwrap()["rightOperand"],
         json!("10")
     );
-    let list: OdrlConstraint = serde_json::from_value(
+    let list: OdrlMessageConstraint = serde_json::from_value(
         json!({"leftOperand": "odrl:count", "operator": "isAnyOf", "rightOperand": [1, true, "x"]}),
     )
     .unwrap();
@@ -251,7 +251,7 @@ fn numeric_right_operand_is_written_as_text() {
 /// A malformed constraint is refused rather than read as an empty logical one.
 #[test]
 fn malformed_constraint_is_an_error() {
-    let parsed = serde_json::from_value::<crate::odrl::OdrlConstraint>(json!({
+    let parsed = serde_json::from_value::<crate::odrl::OdrlMessageConstraint>(json!({
         "leftOperand": "odrl:count", "operator": "approximately", "rightOperand": "10"
     }));
     assert!(parsed.is_err());

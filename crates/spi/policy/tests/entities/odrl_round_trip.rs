@@ -1,7 +1,7 @@
 //! JSON-LD to `OdrlPolicy` and back, with the contexts the agents send.
 
 use policy_spi::odrl::{
-    OdrlConstraint, OdrlPolicy, OdrlReader, OdrlWriter, PolicyKind, RightOperand, Vocab,
+    OdrlConstraint, OdrlPolicy, OdrlReader, OdrlVocab, OdrlWriter, PolicyKind, RightOperand,
 };
 use serde_json::json;
 
@@ -42,7 +42,7 @@ async fn tck_agreement_reads_as_use() {
     let policy = OdrlReader::read(&tck).await.unwrap();
     assert_eq!(policy.kind, PolicyKind::Agreement);
     assert_eq!(policy.permissions.len(), 1);
-    assert_eq!(policy.permissions[0].action, Vocab::iri(Vocab::USE));
+    assert_eq!(policy.permissions[0].action, OdrlVocab::iri(OdrlVocab::USE));
     assert_eq!(
         policy.permissions[0].target.as_deref(),
         Some("urn:dataset:1")
@@ -73,8 +73,8 @@ async fn dsp_offer_reads() {
     else {
         panic!("an atomic constraint");
     };
-    assert_eq!(left_operand, &Vocab::iri(Vocab::DATE_TIME));
-    assert_eq!(operator, &Vocab::odrl("lt"));
+    assert_eq!(left_operand, &OdrlVocab::iri(OdrlVocab::DATE_TIME));
+    assert_eq!(operator, &OdrlVocab::odrl("lt"));
     assert!(matches!(right_operand, RightOperand::Literal { .. }));
 }
 
@@ -98,7 +98,10 @@ async fn logical_constraints_and_unsupported_terms_are_kept() {
     assert!(
         matches!(&policy.permissions[0].constraints[0], OdrlConstraint::Or(items) if items.len() == 2)
     );
-    assert_eq!(policy.permissions[0].unsupported, vec![Vocab::odrl("duty")]);
+    assert_eq!(
+        policy.permissions[0].unsupported,
+        vec![OdrlVocab::odrl("duty")]
+    );
 }
 
 /// A refined action reads as its action plus refinements, and `xone` as its own combinator.
@@ -121,7 +124,7 @@ async fn refinements_and_xone_are_read() {
     });
     let policy = OdrlReader::read(&policy).await.unwrap();
     let rule = &policy.permissions[0];
-    assert_eq!(rule.action, Vocab::odrl("use"));
+    assert_eq!(rule.action, OdrlVocab::odrl("use"));
     assert_eq!(rule.refinements.len(), 1);
     assert!(rule.unsupported.is_empty(), "{:?}", rule.unsupported);
     assert!(matches!(&rule.constraints[0], OdrlConstraint::Xone(items) if items.len() == 2));

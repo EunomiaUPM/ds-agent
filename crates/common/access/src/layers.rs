@@ -24,6 +24,7 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 
 use async_trait::async_trait;
+use auth_api::{GrantsFacadeTrait, ParticipantsFacadeTrait};
 use axum::body::{to_bytes, Body};
 use axum::extract::{OriginalUri, Request};
 use axum::http::request::Parts;
@@ -37,8 +38,6 @@ use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 use ymir_oauth::OauthHttpMiddleware;
 
 use crate::caller::Caller;
-use crate::facades::auth::grants::GrantsFacadeTrait;
-use crate::facades::auth::participants::ParticipantsFacadeTrait;
 use crate::failure::{DoorFailure, EntryKind};
 
 /// Doors 1 and 2 of one kind of entry: admits a request with its `Caller` inside, or fails.

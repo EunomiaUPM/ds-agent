@@ -19,8 +19,8 @@
 
 use std::time::Duration;
 
+use auth_api::VerifiedPeer;
 use chrono::{DateTime, Utc};
-use common_access::facades::auth::grants::VerifiedPeer;
 use ymir_cache::TtlMap;
 use ymir_gnap::entities::received_grant;
 use ymir_gnap::grant_request::access::ResourceAccess;

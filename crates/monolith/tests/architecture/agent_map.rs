@@ -24,8 +24,12 @@ use std::process::Command;
 use serde_json::Value;
 
 /// Who asks whom, always through what the other offers in `crates/api`.
-const ARROWS: [(&str, &str); 3] = [
+const ARROWS: [(&str, &str); 7] = [
+    ("catalog", "auth"),
+    ("gateway", "auth"),
+    ("negotiation", "auth"),
     ("negotiation", "catalog"),
+    ("transfer", "auth"),
     ("transfer", "catalog"),
     ("transfer", "negotiation"),
 ];
@@ -47,7 +51,7 @@ const AGENTS: [(&str, &[&str], &[&str]); 5] = [
         &["transfer_agent", "dataplane", "dataplane-remote"],
         &[],
     ),
-    ("auth", &["auth"], &[]),
+    ("auth", &["auth"], &["auth-api"]),
     ("gateway", &["bff"], &[]),
 ];
 
@@ -171,14 +175,14 @@ fn nobody_enters_another_agent() {
 }
 
 /// What is offered drags nobody in: contracts, plugs and common know no agent, and common knows
-/// no contract either.
+/// no contract but the one of auth, which its doors ask.
 #[test]
 fn the_contracts_stand_alone() {
     let workspace = Workspace::read();
     for (name, from, need, to) in workspace.dependencies() {
         let allowed = match from {
             Part::Api(_) => to == Part::Common,
-            Part::Common => matches!(to, Part::Common | Part::Shared),
+            Part::Common => matches!(to, Part::Common | Part::Shared) || need == "auth-api",
             Part::Spi => matches!(to, Part::Common | Part::Shared | Part::Api(_)),
             Part::Extension => matches!(to, Part::Common | Part::Spi | Part::Shared),
             _ => true,

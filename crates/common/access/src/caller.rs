@@ -26,7 +26,7 @@ use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;
 use ymir_dataspace::entities::participant;
 
-use crate::facades::auth::grants::VerifiedPeer;
+use auth_api::VerifiedPeer;
 
 /// The one "who calls" of every entry point.
 #[derive(Debug, Clone)]

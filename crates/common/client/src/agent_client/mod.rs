@@ -30,7 +30,7 @@ use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTr
 use ymir_core::errors::{Errors, Outcome, PetitionFailure};
 use ymir_vault::VaultTrait;
 
-use crate::facades::service_headers;
+use crate::service_headers;
 
 use refusal::AgentRefusal;
 

@@ -15,10 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The catalog registering its published datasets with the auth agent (GNAP RS).
+//! The calls to another agent's API: the client the remote adapter of every contract uses, and the
+//! service token it presents.
 
-mod facade;
-mod remote;
+mod agent_client;
+mod service_headers;
 
-pub use facade::{MockRegistryFacadeTrait, RegistryFacadeTrait};
-pub use remote::RegistryRemoteFacade;
+pub use agent_client::AgentClient;
+pub use service_headers::service_headers;

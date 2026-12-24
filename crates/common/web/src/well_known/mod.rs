@@ -73,7 +73,7 @@
 
 use std::sync::Arc;
 
-use common_access::facades::auth::participants::ParticipantsFacadeTrait;
+use auth_api::ParticipantsFacadeTrait;
 use ymir_core::errors::Outcome;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 

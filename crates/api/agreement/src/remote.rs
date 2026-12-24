@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::Utc;
-use common_access::AgentClient;
+use common_client::AgentClient;
 use common_dsp::routes::negotiation;
 use urn::Urn;
 use ymir_core::config::address::ApiAddress;

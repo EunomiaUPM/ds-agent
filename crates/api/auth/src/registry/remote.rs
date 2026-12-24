@@ -20,6 +20,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use common_client::service_headers;
 use common_dsp::routes::auth::gate;
 use serde_json::Value;
 use ymir_client::{http_client, ClientExt, HttpBody};
@@ -28,7 +29,6 @@ use ymir_core::errors::Outcome;
 use ymir_vault::VaultTrait;
 
 use super::RegistryFacadeTrait;
-use crate::facades::service_headers::service_headers;
 use crate::registered_dataset;
 
 /// Registration through the auth agent's API; like the other auth facades, without a user token.

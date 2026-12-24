@@ -21,8 +21,8 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::Arc;
 
+use auth_api::registered_dataset;
 use chrono::{DateTime, TimeDelta, Utc};
-use common_access::registered_dataset;
 use urn::Urn;
 use ymir_core::config::address::{HostSetConfigTrait, Transport};
 use ymir_core::errors::{Errors, Outcome};

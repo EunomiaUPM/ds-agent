@@ -17,8 +17,8 @@
 
 use std::sync::Arc;
 
+use auth_api::ParticipantsFacadeTrait;
 use axum::Router;
-use common_access::facades::auth::participants::ParticipantsFacadeTrait;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::AgentModuleTrait;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;

@@ -16,7 +16,7 @@
  */
 
 use async_trait::async_trait;
-use common_access::registered_dataset::{ActiveModel, Column, Entity, Model};
+use auth_api::registered_dataset::{ActiveModel, Column, Entity, Model};
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, IntoActiveModel,

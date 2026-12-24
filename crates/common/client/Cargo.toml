@@ -1,0 +1,17 @@
+[package]
+name = "common-client"
+version = "0.4.0"
+edition = "2021"
+description = "The calls to another agent's API, for the remote adapter of every contract."
+
+[dependencies]
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ymir-client = { workspace = true }
+ymir-core = { workspace = true }
+ymir-oauth = { workspace = true }
+ymir-vault = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

@@ -17,15 +17,13 @@
 
 use std::sync::Arc;
 
+use auth_api::{registered_dataset, AuthorizeTokenRequest, VerifiedPeer, VerifyTokenRequest};
 use axum::body::Bytes;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
-use common_access::facades::auth::grants::VerifiedPeer;
-use common_access::facades::auth::grants::{AuthorizeTokenRequest, VerifyTokenRequest};
-use common_access::registered_dataset;
 use common_dsp::routes::auth::gate;
 use serde_json::Value;
 use ymir_core::errors::AppResult;

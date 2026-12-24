@@ -18,7 +18,8 @@
 //! What the other agents give this one: over their APIs when it runs alone, in-process in the
 //! monolith.
 
-use common_access::facades::auth::AuthPorts;
+use auth_api::AuthPorts;
+use common_access::TckGrants;
 use ymir_module_loader::config::ConnectionConfigTrait;
 use ymir_module_loader::RootContext;
 
@@ -35,7 +36,10 @@ impl AgentPorts {
         let settings = config.settings();
         let is_prod = config.connection().is_prod;
         Self {
-            auth: AuthPorts::remote(settings.auth(), root.vault.clone()).with_tck(is_prod),
+            auth: TckGrants::over(
+                AuthPorts::remote(settings.auth(), root.vault.clone()),
+                is_prod,
+            ),
         }
     }
 }

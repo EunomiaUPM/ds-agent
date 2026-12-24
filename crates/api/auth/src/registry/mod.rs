@@ -15,19 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The GNAP tokens with the peers, both ways: checking the one a peer presents, and getting the one
-//! a user presents when calling a peer.
+//! The catalog registering its published datasets with the auth agent (GNAP RS).
 
 mod facade;
-mod peer_token;
+#[cfg(feature = "remote")]
 mod remote;
 
-pub use facade::{
-    AuthorizeTokenRequest, GrantsFacadeTrait, HeldTokenRequest, MockGrantsFacadeTrait, PeerToken,
-    PeerTokenRequest, PendingTokenRequest, VerifiedPeer, VerifyTokenRequest,
-};
-pub use peer_token::GrantsFacadeExt;
-pub use remote::GrantsRemoteFacade;
-
-#[cfg(test)]
-mod tests;
+pub use facade::{MockRegistryFacadeTrait, RegistryFacadeTrait};
+#[cfg(feature = "remote")]
+pub use remote::RegistryRemoteFacade;

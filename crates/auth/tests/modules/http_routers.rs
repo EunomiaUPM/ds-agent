@@ -129,7 +129,7 @@ async fn peer_token_route_maps_ready_and_pending_and_verifier_route_maps_replay_
         });
 
     let router = build_router(d);
-    let token_body = serde_json::to_vec(&common_access::facades::auth::grants::PeerTokenRequest {
+    let token_body = serde_json::to_vec(&auth_api::PeerTokenRequest {
         need: ymir_gnap::grant_request::access::AccessNeed::Catalog {
             base: "http://peer/dsp/current".to_string(),
         },

@@ -17,6 +17,7 @@
 
 use std::sync::Arc;
 
+use auth_api::{HeldTokenRequest, PeerToken, PeerTokenRequest, PendingTokenRequest};
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::header::RETRY_AFTER;
@@ -24,10 +25,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use common_access::facades::auth::grants::PeerToken;
-use common_access::facades::auth::grants::{
-    HeldTokenRequest, PeerTokenRequest, PendingTokenRequest,
-};
 use common_dsp::routes::auth::peer_connection;
 use serde_json::Value;
 use ymir_core::errors::AppResult;
@@ -37,15 +34,12 @@ use ymir_data::query::{QueryFilter, QuerySpec};
 use ymir_data::repo::traits::sent::SentGrantFilter;
 use ymir_gnap::entities::sent_grant;
 use ymir_gnap::finish::CallbackBody;
-use ymir_http::extract::Extract;
-use ymir_http::extract::PathId;
+use ymir_http::extract::{Extract, PathId};
 use ymir_oid4vc::entities::sent_verification;
 use ymir_wallet_client::types::Oid4vcUri;
 
 use crate::modules::PeerTokenModule;
-use crate::types::PresentBody;
-use crate::types::ReachProvider;
-use crate::types::{ResolvedPresentation, SentGrantView};
+use crate::types::{PresentBody, ReachProvider, ResolvedPresentation, SentGrantView};
 
 pub type PeerConnectorQuery = QuerySpec<SentGrantFilter>;
 

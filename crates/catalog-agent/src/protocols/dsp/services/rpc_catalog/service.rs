@@ -20,13 +20,12 @@
 
 use std::sync::Arc;
 
-use common_access::facades::auth::grants::GrantsFacadeExt;
+use common_access::GrantsFacadeExt;
 use common_rdf::dsp::DspProfile;
 use common_rdf::{ExpandedDoc, RdfMessage};
 use common_web::well_known::rpc::WellKnownRPCRequest;
 use serde_json::{json, Map, Value};
-use ymir_client::http_client;
-use ymir_client::ClientExt;
+use ymir_client::{http_client, ClientExt};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::access::UserInfo;
 use ymir_gnap::grant_request::access::AccessNeed;

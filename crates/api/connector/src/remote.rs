@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common_access::AgentClient;
+use common_client::AgentClient;
 use common_dsp::routes::connector::instances;
 use urn::Urn;
 use ymir_core::config::address::ApiAddress;

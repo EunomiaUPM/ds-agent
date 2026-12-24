@@ -20,13 +20,11 @@
 use std::sync::Arc;
 
 use agreement_api::{AgreementFacadeTrait, MockAgreementFacadeTrait, NoAgreementNotices};
-use catalog_api::{CatalogFacadeTrait, MockCatalogFacadeTrait};
-use common_access::facades::auth::AuthPorts;
-use common_access::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
-use common_access::facades::auth::participants::{
-    MockParticipantsFacadeTrait, ParticipantsFacadeTrait,
+use auth_api::{
+    AuthPorts, GrantsFacadeTrait, MockGrantsFacadeTrait, MockParticipantsFacadeTrait,
+    MockRegistryFacadeTrait, ParticipantsFacadeTrait,
 };
-use common_access::facades::auth::registry::MockRegistryFacadeTrait;
+use catalog_api::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common_test_utils::grpc::StubTokenValidator;
 use connector_api::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};
 use dataplane_spi::hooks::{DataPlaneFacadeTrait, MockDataPlaneFacadeTrait};

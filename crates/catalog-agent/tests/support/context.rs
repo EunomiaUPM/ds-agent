@@ -19,6 +19,10 @@
 
 use std::sync::Arc;
 
+use auth_api::{
+    AuthPorts, GrantsFacadeTrait, MockGrantsFacadeTrait, MockParticipantsFacadeTrait,
+    MockRegistryFacadeTrait, ParticipantsFacadeTrait, RegistryFacadeTrait,
+};
 use catalog_agent::cache::{CatalogCacheTrait, NoopCatalogCache};
 use catalog_agent::config::{AgentSettings, CatalogConfig};
 use catalog_agent::data::factory::DataFactory;
@@ -48,12 +52,6 @@ use catalog_agent::services::resources::ResourceServiceTrait;
 use catalog_agent::services::schemas::SchemaServiceTrait;
 use catalog_agent::setup::context::{AppContext, CatalogPolicy, CatalogServices};
 use catalog_agent::setup::AgentPorts;
-use common_access::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
-use common_access::facades::auth::participants::{
-    MockParticipantsFacadeTrait, ParticipantsFacadeTrait,
-};
-use common_access::facades::auth::registry::{MockRegistryFacadeTrait, RegistryFacadeTrait};
-use common_access::facades::auth::AuthPorts;
 use common_test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
 use policy_spi::services::credentials::PeerCredentialsTrait;

@@ -20,8 +20,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use ymir_client::http_client;
-use ymir_client::ClientExt;
+use ymir_client::{http_client, ClientExt};
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
@@ -29,12 +28,12 @@ use ymir_http::extract::PathId;
 use ymir_http::routes::fill;
 use ymir_vault::VaultTrait;
 
+use common_client::service_headers;
 use common_dsp::routes::auth::mates;
 use ymir_data::paginated_spec::Paginated;
 use ymir_dataspace::entities::participant;
 
 use super::ParticipantsFacadeTrait;
-use crate::facades::service_headers::service_headers;
 
 /// Participants read from the auth agent's `/mates` API ([`mates`]).
 ///

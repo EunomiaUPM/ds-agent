@@ -15,24 +15,18 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the auth agent gives the other agents: the participants a user sees, the GNAP tokens with
-//! the peers and the registry of published datasets. [`AuthPorts`] bundles them; the remote
-//! adapters call the auth agent over HTTP, the in-process ones live in the `auth` crate.
-
-pub mod grants;
-pub mod participants;
-pub mod registry;
+//! The ports of auth an agent needs, together.
 
 use std::sync::Arc;
 
-use grants::{GrantsFacadeTrait, GrantsRemoteFacade};
-use participants::{ParticipantsFacadeTrait, ParticipantsRemoteFacade};
-use registry::{RegistryFacadeTrait, RegistryRemoteFacade};
+#[cfg(feature = "remote")]
 use ymir_core::config::address::ApiAddress;
+#[cfg(feature = "remote")]
 use ymir_vault::VaultTrait;
 
-use crate::tck::peer::TckPeer;
-use crate::TckGrants;
+use crate::{GrantsFacadeTrait, ParticipantsFacadeTrait, RegistryFacadeTrait};
+#[cfg(feature = "remote")]
+use crate::{GrantsRemoteFacade, ParticipantsRemoteFacade, RegistryRemoteFacade};
 
 /// Auth agent ports an agent depends on, local or remote.
 #[derive(Clone)]
@@ -42,6 +36,7 @@ pub struct AuthPorts {
     pub registry: Arc<dyn RegistryFacadeTrait>,
 }
 
+#[cfg(feature = "remote")]
 impl AuthPorts {
     /// Microservices: every port calls the auth agent at `auth` over HTTP, with the deployment's
     /// service token from `vault`.
@@ -51,11 +46,5 @@ impl AuthPorts {
             grants: Arc::new(GrantsRemoteFacade::new(auth.clone(), vault.clone())),
             registry: Arc::new(RegistryRemoteFacade::new(auth.clone(), vault)),
         }
-    }
-
-    /// The same ports, with grants that also know the TCK when TCK mode is on (never in prod).
-    pub fn with_tck(mut self, is_prod: bool) -> Self {
-        self.grants = TckGrants::wrap(self.grants, TckPeer::enabled_for(is_prod));
-        self
     }
 }

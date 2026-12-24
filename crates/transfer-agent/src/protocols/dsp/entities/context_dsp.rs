@@ -23,9 +23,9 @@ use dataplane_spi::entities::TransferProfile;
 use std::collections::HashMap;
 
 use agreement_api::HeldAgreement;
+use auth_api::VerifiedPeer;
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
-use common_access::facades::auth::grants::VerifiedPeer;
 use common_dsp::DspActor;
 use common_flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,

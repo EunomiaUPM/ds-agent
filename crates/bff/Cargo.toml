@@ -12,6 +12,7 @@ name = "bff"
 path = "src/main.rs"
 
 [dependencies]
+auth-api = { workspace = true, features = ["remote"] }
 common-access = { workspace = true }
 common-dsp = { workspace = true }
 common-web = { workspace = true }

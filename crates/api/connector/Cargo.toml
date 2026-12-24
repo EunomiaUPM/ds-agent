@@ -10,7 +10,7 @@ path = "src/lib.rs"
 
 [features]
 # The HTTP adapter, for whoever runs apart from the catalog agent.
-remote = ["dep:common-access", "dep:ymir-http", "dep:ymir-vault"]
+remote = ["dep:common-client", "dep:ymir-http", "dep:ymir-vault"]
 
 [dependencies]
 common-dsp = { workspace = true }
@@ -22,7 +22,7 @@ tracing = { workspace = true }
 urn = { workspace = true }
 ymir-core = { workspace = true }
 
-common-access = { workspace = true, optional = true }
+common-client = { workspace = true, optional = true }
 ymir-http = { workspace = true, optional = true }
 ymir-vault = { workspace = true, optional = true }
 

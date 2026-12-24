@@ -21,13 +21,13 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+use auth_api::MockRegistryFacadeTrait;
 use catalog_agent::cache::MockCatalogCacheTrait;
 use catalog_agent::data::repo::odrl_offer::MockOdrlOfferRepoTrait;
 use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::dataset_offering::NewDatasetOfferingCommand;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
-use common_access::facades::auth::registry::MockRegistryFacadeTrait;
 use common_dsp::eunomia::EUNOMIA_CATALOG_CONTEXT_URL;
 use common_test_utils::scopes::TestUsers;
 use serde_json::json;

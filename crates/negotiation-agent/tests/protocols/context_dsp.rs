@@ -18,15 +18,14 @@
 //! The inbound DSP stages: request, JSON, RDF canonicalization, typed fields and the
 //! idempotency key, with no doubles.
 
+use auth_api::VerifiedPeer;
 use axum::extract::Request;
-use common_access::facades::auth::grants::VerifiedPeer;
 use negotiation_agent::protocols::dsp::entities::context_dsp::{
     NegotiationDspParsed, NegotiationDspRaw, NegotiationDspRdf, NegotiationDspTyped,
 };
 use negotiation_agent::protocols::dsp::entities::message_types::NegotiationMessageType;
 use ymir_core::errors::Outcome;
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 
 const VERIFICATION: &str = r#"{"@context":"https://w3id.org/dspace/2025/1/context.jsonld","@type":"ContractAgreementVerificationMessage","providerPid":"urn:uuid:p","consumerPid":"urn:uuid:c"}"#;
 const VERIFICATION_REORDERED: &str = r#"{"consumerPid":"urn:uuid:c","@type":"ContractAgreementVerificationMessage","providerPid":"urn:uuid:p","@context":"https://w3id.org/dspace/2025/1/context.jsonld"}"#;

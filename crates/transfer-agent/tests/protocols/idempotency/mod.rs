@@ -23,8 +23,8 @@ mod versions;
 
 use std::sync::Arc;
 
+use auth_api::VerifiedPeer;
 use axum::extract::Request;
-use common_access::facades::auth::grants::VerifiedPeer;
 use common_flow::idempotency::{IdempotencyRecord, IdempotencyVerdict};
 use common_flow::{IdempotencyGuard, IdempotencyKey, InMemoryIdempotencyStore};
 use transfer_agent::entities::protocol::ProtocolId;

@@ -16,14 +16,13 @@
  */
 
 use async_trait::async_trait;
+use auth_api::registered_dataset;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, Utc};
-use common_access::registered_dataset;
 use events::EventActor;
 use serde_json::{json, Value};
-use ymir_core::errors::Errors;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::{RolePath, RoleTrait, UserInfo};
 use ymir_core::utils::{create_opaque_token, require_field};
 use ymir_crypto::jwt::Jwt;
@@ -31,16 +30,14 @@ use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::repo::traits::received::RecvGrantFilter;
 use ymir_data::ListSort;
 use ymir_gnap::access_token::BoundToken;
-use ymir_gnap::entities::resource_req;
-use ymir_gnap::entities::{received_grant, received_interaction};
+use ymir_gnap::entities::{received_grant, received_interaction, resource_req};
 use ymir_gnap::grant_request::access::{dsp_base, location_matches, AccessType, ResourceAccess};
 use ymir_gnap::grant_request::GrantKind;
 use ymir_gnap::grant_response::{Continuation, ErrorCode, ErrorResponse, GrantResponse};
 use ymir_gnap::GrantStatus;
 use ymir_oid4vc::verification::VerificationStatus;
 use ymir_vc::types::{VcRequirement, VcType};
-use ymir_vc::vcs::VcClaimsExt;
-use ymir_vc::vcs::VcPayload;
+use ymir_vc::vcs::{VcClaimsExt, VcPayload};
 use ymir_verifier::HasVerifier;
 
 use super::dataset_registry::sees_dataset;

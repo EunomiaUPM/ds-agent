@@ -20,15 +20,13 @@
 
 use std::sync::Arc;
 
+use auth_api::{
+    registered_dataset, AuthPorts, GrantsFacadeTrait, ParticipantsFacadeTrait, PeerToken,
+    RegistryFacadeTrait, VerifiedPeer,
+};
 use chrono::Utc;
-use common_access::facades::auth::grants::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
-use common_access::facades::auth::participants::ParticipantsFacadeTrait;
-use common_access::facades::auth::registry::RegistryFacadeTrait;
-use common_access::facades::auth::AuthPorts;
-use common_access::registered_dataset;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::access::Visibility;
-use ymir_core::types::access::{RolePath, UserInfo};
+use ymir_core::types::access::{RolePath, UserInfo, Visibility};
 use ymir_dataspace::entities::participant;
 use ymir_dataspace::ParticipantType;
 use ymir_gnap::grant_request::access::AccessNeed;

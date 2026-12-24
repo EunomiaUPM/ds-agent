@@ -19,9 +19,9 @@
 
 use std::sync::Arc;
 
+use auth_api::MockParticipantsFacadeTrait;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
 use serde_json::Map;
 use tower::ServiceExt;
 use ymir_core::errors::{Errors, Outcome};

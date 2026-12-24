@@ -20,6 +20,10 @@
 
 use std::sync::Arc;
 
+use auth_api::{
+    AuthPorts, MockGrantsFacadeTrait, MockParticipantsFacadeTrait, MockRegistryFacadeTrait,
+    PeerToken, VerifiedPeer,
+};
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{Extensions, StatusCode};
@@ -27,19 +31,13 @@ use axum::routing::{get, post};
 use axum::Router;
 use chrono::Utc;
 use tower::ServiceExt;
-use ymir_core::errors::Errors;
-use ymir_core::errors::Outcome;
-use ymir_core::types::access::Visibility;
-use ymir_core::types::access::{RolePath, UserInfo};
+use ymir_core::errors::{Errors, Outcome};
+use ymir_core::types::access::{RolePath, UserInfo, Visibility};
 use ymir_dataspace::entities::participant;
 use ymir_dataspace::ParticipantType;
 use ymir_gnap::grant_request::access::AccessNeed;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use crate::facades::auth::grants::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
-use crate::facades::auth::participants::MockParticipantsFacadeTrait;
-use crate::facades::auth::registry::MockRegistryFacadeTrait;
-use crate::facades::auth::AuthPorts;
 use crate::layers::PeerDoor;
 use crate::{Access, Caller, DoorFailure, EntryKind, MockTransferTokenVerifierTrait, TckGrants};
 

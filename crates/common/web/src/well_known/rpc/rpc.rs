@@ -19,10 +19,9 @@
 
 use std::sync::Arc;
 
-use common_access::facades::auth::participants::ParticipantsFacadeTrait;
+use auth_api::ParticipantsFacadeTrait;
 use common_dsp::well_known_types::{VersionPath, VersionResponse};
-use ymir_client::http_client;
-use ymir_client::ClientExt;
+use ymir_client::{http_client, ClientExt};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;
 use ymir_dataspace::entities::participant;

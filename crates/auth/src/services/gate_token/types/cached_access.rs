@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use common_access::facades::auth::grants::VerifiedPeer;
+use auth_api::VerifiedPeer;
 use ymir_gnap::grant_request::access::ResourceAccess;
 
 /// A token whose grant is known: the grant, the peer and what it grants.

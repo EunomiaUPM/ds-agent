@@ -20,8 +20,9 @@
 
 use std::sync::Arc;
 
+use auth_api::AuthPorts;
 use catalog_api::{CatalogFacadeTrait, CatalogRemoteFacade};
-use common_access::facades::auth::AuthPorts;
+use common_access::TckGrants;
 use ymir_module_loader::RootContext;
 use ymir_module_loader::config::ConnectionConfigTrait;
 
@@ -39,7 +40,7 @@ impl AgentPorts {
         let peers = config.peers();
         let is_prod = config.connection().is_prod;
         Self {
-            auth: AuthPorts::remote(&peers.auth, root.vault.clone()).with_tck(is_prod),
+            auth: TckGrants::over(AuthPorts::remote(&peers.auth, root.vault.clone()), is_prod),
             catalog: Arc::new(CatalogRemoteFacade::new(&peers.catalog, root.vault.clone())),
         }
     }

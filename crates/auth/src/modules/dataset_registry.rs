@@ -16,7 +16,7 @@
  */
 
 use async_trait::async_trait;
-use common_access::registered_dataset;
+use auth_api::registered_dataset;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 use ymir_gnap::grant_request::access::{AccessType, ResourceAccess};

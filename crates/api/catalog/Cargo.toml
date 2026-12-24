@@ -10,7 +10,7 @@ path = "src/lib.rs"
 
 [features]
 # The HTTP adapter, for whoever runs apart from the catalog; it reads the catalog's JSON-LD as RDF.
-remote = ["dep:common-access", "dep:common-dsp", "dep:common-rdf", "dep:tracing", "dep:ymir-http", "dep:ymir-vault"]
+remote = ["dep:common-client", "dep:common-dsp", "dep:common-rdf", "dep:tracing", "dep:ymir-http", "dep:ymir-vault"]
 
 [dependencies]
 async-trait = { workspace = true }
@@ -20,7 +20,7 @@ serde_json = { workspace = true }
 urn = { workspace = true }
 ymir-core = { workspace = true }
 
-common-access = { workspace = true, optional = true }
+common-client = { workspace = true, optional = true }
 common-dsp = { workspace = true, optional = true }
 common-rdf = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }

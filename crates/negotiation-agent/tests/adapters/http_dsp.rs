@@ -23,13 +23,12 @@ use std::sync::{Arc, Mutex};
 
 use agreement_agent::services::agreement::MockAgreementServiceTrait;
 use agreement_agent::services::agreement::views::AgreementView;
+use auth_api::{MockGrantsFacadeTrait, MockParticipantsFacadeTrait, VerifiedPeer};
 use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
 use catalog_api::{Capability, CatalogGovernance, CatalogOffer, MockCatalogFacadeTrait};
 use chrono::Utc;
-use common_access::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
-use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
 use http::StatusCode;
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
 use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;

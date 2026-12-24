@@ -21,14 +21,14 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
+use auth_api::{MockGrantsFacadeTrait, MockParticipantsFacadeTrait, PeerToken, VerifiedPeer};
+
 use crate::support::extensions::TestExtensions;
 use agreement_api::{HeldAgreement, MockAgreementFacadeTrait};
 use axum::extract::Request;
 use axum::routing::post;
 use axum::{Json, Router};
 use chrono::Utc;
-use common_access::facades::auth::grants::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
-use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
 use common_dsp::DspActor;
 use common_dsp::odrl::OdrlAgreement;
 use common_dsp::persistence::{DspPersistenceTrait, StateChange};

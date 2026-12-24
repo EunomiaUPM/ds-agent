@@ -32,27 +32,24 @@
 //!
 //! In TCK mode the composition wraps the grants with [`TckGrants`]; no door knows the TCK.
 
-pub mod agent_client;
 pub mod caller;
-pub mod facades;
 pub mod failure;
 pub mod layers;
-pub mod registered_dataset;
+pub mod peer_token;
 pub mod tck;
 
 use std::sync::Arc;
 
+use auth_api::AuthPorts;
 use tower::Layer;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use crate::facades::auth::AuthPorts;
-
-pub use agent_client::AgentClient;
 pub use caller::Caller;
 pub use failure::{DoorFailure, EntryKind};
 pub use layers::{
     AccessService, DoorTrait, MockTransferTokenVerifierTrait, TransferTokenVerifierTrait,
 };
+pub use peer_token::GrantsFacadeExt;
 pub use tck::TckGrants;
 
 use layers::{ManagementDoor, PeerDoor, PublicDoor, TransferTokenDoor};

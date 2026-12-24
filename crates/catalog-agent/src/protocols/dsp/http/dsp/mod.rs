@@ -20,13 +20,13 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
+use auth_api::VerifiedPeer;
 use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
-use common_access::facades::auth::grants::VerifiedPeer;
 use common_access::Access;
 use common_dsp::routes::catalog;
 use common_flow::FlowError;

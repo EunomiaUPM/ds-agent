@@ -20,6 +20,7 @@
 
 use std::sync::Arc;
 
+use auth_api::{MockGrantsFacadeTrait, MockParticipantsFacadeTrait, VerifiedPeer};
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::StatusCode;
@@ -32,13 +33,10 @@ use catalog_agent::protocols::dsp::http::dsp::DspRouter;
 use catalog_agent::protocols::dsp::services::dsp_catalog::MockDspCatalogServiceTrait;
 use catalog_agent::protocols::dsp::services::rpc_catalog::MockRpcCatalogServiceTrait;
 use catalog_agent::protocols::dsp::setup::context::DspContext;
-use common_access::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
-use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 
 use crate::support::builders::{catalog, dataset, id, main_catalog};
 use crate::support::context::TestContext;

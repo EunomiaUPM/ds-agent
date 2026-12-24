@@ -21,6 +21,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+use auth_api::MockGrantsFacadeTrait;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::get;
@@ -28,7 +29,6 @@ use axum::{Json, Router};
 use catalog_agent::services::federation::service::FederationService;
 use catalog_agent::services::federation::views::CrawlState;
 use catalog_agent::services::federation::FederationServiceTrait;
-use common_access::facades::auth::grants::MockGrantsFacadeTrait;
 use common_test_utils::scopes::TestUsers;
 use serde_json::{json, Value};
 use ymir_core::errors::Errors;

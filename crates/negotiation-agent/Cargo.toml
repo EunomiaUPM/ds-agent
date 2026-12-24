@@ -22,6 +22,7 @@ agreement-api = { workspace = true }
 catalog-api = { workspace = true, features = ["remote"] }
 ext_odrl_ovc = { package = "odrl-ovc", version = "0.1.0", path = "../../extensions/policy/odrl-ovc", optional = true }
 ext_odrl_ethics = { package = "odrl-ethics", version = "0.1.0", path = "../../extensions/policy/odrl-ethics", optional = true }
+auth-api = { workspace = true, features = ["remote"] }
 common-access = { workspace = true }
 common-dsp = { workspace = true }
 common-extensions = { workspace = true }

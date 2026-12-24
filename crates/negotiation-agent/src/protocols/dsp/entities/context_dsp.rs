@@ -20,10 +20,10 @@
 
 use std::collections::HashMap;
 
+use auth_api::VerifiedPeer;
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
 use catalog_api::CatalogOffer;
-use common_access::facades::auth::grants::VerifiedPeer;
 use common_dsp::DspActor;
 use common_flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,

@@ -21,6 +21,7 @@ ymir-http = { workspace = true }
 ymir-oauth = { workspace = true }
 ymir-module-loader = { workspace = true }
 sha2 = { workspace = true }
+auth-api = { workspace = true }
 common-access = { workspace = true }
 common-dsp = { workspace = true }
 

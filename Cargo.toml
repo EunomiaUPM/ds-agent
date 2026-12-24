@@ -3,6 +3,7 @@
 members = [
     # What each agent offers to the others
     "crates/api/agreement",
+    "crates/api/auth",
     "crates/api/catalog",
     "crates/api/connector",
     # What an extension plugs into
@@ -16,6 +17,7 @@ members = [
     "crates/common/dsp",
     "crates/common/rdf",
     "crates/common/access",
+    "crates/common/client",
     "crates/common/extensions",
     "crates/common/flow",
     "crates/common/tck",
@@ -50,6 +52,7 @@ common-validation = { version = "0.4.0", path = "crates/common/validation" }
 common-dsp = { version = "0.4.0", path = "crates/common/dsp" }
 common-rdf = { version = "0.4.0", path = "crates/common/rdf" }
 common-access = { version = "0.4.0", path = "crates/common/access" }
+common-client = { version = "0.4.0", path = "crates/common/client" }
 common-extensions = { version = "0.4.0", path = "crates/common/extensions" }
 common-flow = { version = "0.4.0", path = "crates/common/flow" }
 common-tck = { version = "0.4.0", path = "crates/common/tck" }
@@ -59,6 +62,7 @@ common-test-utils = { version = "0.4.0", path = "crates/common/test-utils" }
 
 # What each agent offers to the others (crates/api); `remote` adds its HTTP adapter
 agreement-api = { version = "0.4.0", path = "crates/api/agreement" }
+auth-api = { version = "0.4.0", path = "crates/api/auth" }
 catalog-api = { version = "0.4.0", path = "crates/api/catalog" }
 connector-api = { version = "0.4.0", path = "crates/api/connector" }
 

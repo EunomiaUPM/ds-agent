@@ -19,22 +19,27 @@
 //! it asks for, and who owns it inside the connector. The table and its repository are auth's.
 
 use chrono::{DateTime, Utc};
+#[cfg(feature = "sea-orm")]
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 use ymir_core::types::access::{RolePath, Visibility};
 use ymir_vc::types::VcType;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, DeriveEntityModel)]
-#[sea_orm(table_name = "registered_datasets")]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "sea-orm",
+    derive(DeriveEntityModel),
+    sea_orm(table_name = "registered_datasets")
+)]
 pub struct Model {
     /// The dataset's id, as a granted `dataset` names it in `identifier`.
-    #[sea_orm(primary_key)]
+    #[cfg_attr(feature = "sea-orm", sea_orm(primary_key))]
     pub id: String,
     pub catalog_id: String,
     /// The `<base>/catalog/datasets` it is published under.
     pub location: String,
     /// Credentials it asks of a peer beyond the base.
-    #[sea_orm(column_type = "JsonBinary")]
+    #[cfg_attr(feature = "sea-orm", sea_orm(column_type = "JsonBinary"))]
     pub requirements: Vec<VcType>,
     pub owner_user_id: String,
     pub owner_role: RolePath,
@@ -42,7 +47,9 @@ pub struct Model {
     pub updated_at: DateTime<Utc>,
 }
 
+#[cfg(feature = "sea-orm")]
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {}
 
+#[cfg(feature = "sea-orm")]
 impl ActiveModelBehavior for ActiveModel {}

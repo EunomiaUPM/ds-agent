@@ -29,7 +29,7 @@ use ymir_core::types::access::UserInfo;
 use ymir_core::utils::bearer_headers;
 use ymir_gnap::grant_request::access::AccessNeed;
 
-use super::{GrantsFacadeTrait, PeerToken};
+use auth_api::{GrantsFacadeTrait, PeerToken};
 
 /// How long a pending grant is waited for.
 const PEER_TOKEN_WAIT: Duration = Duration::from_secs(20);
@@ -172,3 +172,6 @@ fn is_unauthorized(error: &Errors) -> bool {
         }
     )
 }
+
+#[cfg(test)]
+mod tests;

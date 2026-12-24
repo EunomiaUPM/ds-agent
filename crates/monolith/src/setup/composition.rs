@@ -20,8 +20,9 @@
 use std::sync::Arc;
 
 use auth::setup::{AuthModule, AuthSeeder};
+use auth_api::AuthPorts;
 use axum::Router;
-use common_access::facades::auth::AuthPorts;
+use common_access::TckGrants;
 use common_extensions::ExtensionsModule;
 use common_web::public_refs::PublicResolverTrait;
 use events::config::EventNodeIdentity;
@@ -58,10 +59,7 @@ impl AgentModule {
         let shared = Shared::compose(config, root).await?;
         let extensions = Extensions::resolve(config, root).await?;
         let auth = OwnAuth::compose(config, root, &shared.events).await?;
-        let ports = auth
-            .module
-            .local_ports()
-            .with_tck(config.connection().is_prod);
+        let ports = TckGrants::over(auth.module.local_ports(), config.connection().is_prod);
         Self::compose_over(config, root, shared, extensions, ports, Some(auth), true).await
     }
 

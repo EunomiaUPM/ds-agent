@@ -19,7 +19,7 @@
 //! peer asks, following the peer's callback, and the token a user presents to a peer.
 
 use auth::modules::{PeerConnectorModule, PeerTokenModule};
-use common_access::facades::auth::grants::PeerToken;
+use auth_api::PeerToken;
 use common_test_utils::scopes::TestUsers;
 use ymir_core::errors::Errors;
 use ymir_gnap::finish::{ApprovedCallbackBody, CallbackBody, RejectedCallbackBody};

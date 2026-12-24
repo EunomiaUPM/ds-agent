@@ -22,12 +22,11 @@ pub mod peer;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use auth_api::{AuthPorts, GrantsFacadeTrait, PeerToken, VerifiedPeer};
 use ymir_core::errors::Outcome;
-use ymir_core::types::access::Visibility;
-use ymir_core::types::access::{RolePath, UserInfo};
+use ymir_core::types::access::{RolePath, UserInfo, Visibility};
 use ymir_gnap::grant_request::access::AccessNeed;
 
-use crate::facades::auth::grants::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
 use crate::tck::peer::TckPeer;
 
 /// Grants that also know the TCK: its id is its token, both ways. Nothing else asks for the TCK.
@@ -36,6 +35,12 @@ pub struct TckGrants {
 }
 
 impl TckGrants {
+    /// `ports` with grants that also know the TCK when TCK mode is on (never in prod).
+    pub fn over(mut ports: AuthPorts, is_prod: bool) -> AuthPorts {
+        ports.grants = Self::wrap(ports.grants, TckPeer::enabled_for(is_prod));
+        ports
+    }
+
     /// `inner` wrapped when TCK mode is on, as is otherwise.
     pub fn wrap(inner: Arc<dyn GrantsFacadeTrait>, enabled: bool) -> Arc<dyn GrantsFacadeTrait> {
         if enabled {

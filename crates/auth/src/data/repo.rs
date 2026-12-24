@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use common_access::registered_dataset;
+use auth_api::registered_dataset;
 use sea_orm::DatabaseConnection;
 use ymir_data::repo::sea_orm::SeaOrmRepo;
 use ymir_data::repo::traits::received::{

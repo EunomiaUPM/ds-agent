@@ -18,7 +18,7 @@
 //! The agents that work over auth, each with the facades of the ones before it.
 
 use agreement_api::AgreementNotices;
-use common_access::facades::auth::AuthPorts;
+use auth_api::AuthPorts;
 use transfer_agent::setup::AgentExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;

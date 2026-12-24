@@ -22,8 +22,9 @@ use std::sync::Arc;
 use agreement_api::{
     AgreementFacadeTrait, AgreementNotices, AgreementNoticesTrait, AgreementRemoteFacade,
 };
+use auth_api::AuthPorts;
 use catalog_api::{CatalogFacadeTrait, CatalogRemoteFacade};
-use common_access::facades::auth::AuthPorts;
+use common_access::TckGrants;
 use connector_api::{ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
 use events::EventSinkTrait;
 use policy_spi::services::group_store::PolicyGroupStoreTrait;
@@ -63,7 +64,7 @@ impl AgentPorts {
         let is_prod = config.connection().is_prod;
         let secrets = root.cache_secrets().await;
         Ok(Self {
-            auth: AuthPorts::remote(&peers.auth, root.vault.clone()).with_tck(is_prod),
+            auth: TckGrants::over(AuthPorts::remote(&peers.auth, root.vault.clone()), is_prod),
             agreements: Arc::new(AgreementRemoteFacade::new(
                 &peers.contracts,
                 root.vault.clone(),

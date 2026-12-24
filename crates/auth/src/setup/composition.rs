@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
+use auth_api::AuthPorts;
 use axum::Router;
-use common_access::facades::auth::AuthPorts;
 use common_dsp::routes::auth::gate;
 use events::config::EventNodeIdentity;
 use events::EventSinkTrait;
@@ -49,8 +49,7 @@ use crate::services::gate_token::{cache::TokenAuthCache, GnapTokenService};
 use crate::services::gatekeeper::GnapGateKeeperService;
 use crate::services::peer_connector::GnapPeerConnectorService;
 use crate::services::vc_requester::VcRequesterService;
-use crate::GrantExpiryWorker;
-use crate::SERVICE_NAME;
+use crate::{GrantExpiryWorker, SERVICE_NAME};
 
 /// Auth agent as a module: wallet, gatekeeper, verifier and, optionally, issuer and Gaia-X.
 pub struct AuthModule {

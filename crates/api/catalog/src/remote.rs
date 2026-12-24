@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use common_access::AgentClient;
+use common_client::AgentClient;
 use common_dsp::odrl::OdrlPolicyInfo;
 use common_dsp::routes::catalog::{datasets, distributions, entity, governance, odrl_policies};
 use common_rdf::eunomia::EunomiaProfile;

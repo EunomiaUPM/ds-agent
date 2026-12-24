@@ -16,10 +16,10 @@
  */
 
 use async_trait::async_trait;
+use auth_api::VerifiedPeer;
 use axum::body::Bytes;
 use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
-use common_access::facades::auth::grants::VerifiedPeer;
 use events::EventActor;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::utils::{hash_token, require_field};

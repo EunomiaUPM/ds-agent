@@ -18,12 +18,12 @@
 //! RegistryService over mocked auth facades, closure service and outbox: selective and
 //! incremental dataset sync, and delivery of the projections.
 
+use auth_api::MockRegistryFacadeTrait;
 use catalog_agent::data::repo::auth_outbox::MockAuthOutboxRepoTrait;
 use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::auth_projection::AuthProjection;
 use catalog_agent::entities::resource::CatalogResource;
 use catalog_agent::services::closure::MockClosureServiceTrait;
-use common_access::facades::auth::registry::MockRegistryFacadeTrait;
 
 use crate::support::builders::{catalog, data_service, dataset, distribution};
 use crate::support::context::TestContext;

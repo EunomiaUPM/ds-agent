@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! In-process adapters of the auth ports in `common_access::facades::auth`, used when auth shares the
+//! In-process adapters of the auth ports in `auth_api`, used when auth shares the
 //! process.
 
 mod grants;

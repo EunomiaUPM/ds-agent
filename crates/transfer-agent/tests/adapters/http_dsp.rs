@@ -18,16 +18,16 @@
 //! The DSP transfer routes end to end through the flow runner: real adapter, rules, loader and
 //! handlers over an in-memory process store, with the agreement, connector and dataplane mocked.
 
+use auth_api::{MockGrantsFacadeTrait, MockParticipantsFacadeTrait, VerifiedPeer};
+use catalog_api::{CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait};
+
 use crate::support::context::TestContext;
 use crate::support::extensions::TestExtensions;
 use agreement_api::{HeldAgreement, MockAgreementFacadeTrait};
 use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
-use catalog_api::{CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait};
 use chrono::Utc;
-use common_access::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
-use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
 use common_dsp::odrl::{OdrlAgreement, OdrlPermission};
 use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,

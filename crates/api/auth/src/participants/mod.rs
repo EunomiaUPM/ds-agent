@@ -18,7 +18,9 @@
 //! The participants registry of the auth agent: the connectors and authorities this one knows.
 
 mod facade;
+#[cfg(feature = "remote")]
 mod remote;
 
 pub use facade::{MockParticipantsFacadeTrait, ParticipantsFacadeTrait};
+#[cfg(feature = "remote")]
 pub use remote::ParticipantsRemoteFacade;

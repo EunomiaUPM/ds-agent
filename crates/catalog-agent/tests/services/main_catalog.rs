@@ -17,10 +17,10 @@
 
 //! MainCatalogService over mocked repositories and participant registry.
 
+use auth_api::MockParticipantsFacadeTrait;
 use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::entities::vocab::Vocab;
-use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
 use common_test_utils::scopes::TestUsers;
 use ymir_dataspace::entities::participant;
 use ymir_dataspace::ParticipantType;

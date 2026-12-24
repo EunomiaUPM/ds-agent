@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use common_access::facades::auth::grants::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
+use auth_api::{GrantsFacadeTrait, PeerToken, VerifiedPeer};
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 use ymir_gnap::grant_request::access::AccessNeed;

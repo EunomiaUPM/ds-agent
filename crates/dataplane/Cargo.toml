@@ -57,6 +57,7 @@ strum = { workspace = true }
 mockall = { workspace = true }
 
 [dev-dependencies]
+auth-api = { workspace = true }
 connector-api = { workspace = true, features = ["remote"] }
 common-test-utils = { workspace = true }
 events = { workspace = true, features = ["mock"] }

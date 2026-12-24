@@ -18,8 +18,8 @@
 //! The inbound DSP stages: reading the request, JSON, RDF canonicalization, typed field
 //! extraction and the idempotency key.
 
+use auth_api::VerifiedPeer;
 use axum::extract::Request;
-use common_access::facades::auth::grants::VerifiedPeer;
 use transfer_agent::entities::protocol::ProtocolId;
 use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,

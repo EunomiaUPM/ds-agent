@@ -22,13 +22,11 @@ use std::sync::Arc;
 use agreement_agent::data::repo::agreement::{AgreementRepoTrait, MockAgreementRepoTrait};
 use agreement_agent::services::agreement::AgreementServiceTrait;
 use agreement_agent::services::agreement::service::AgreementService;
-use catalog_api::{CatalogFacadeTrait, MockCatalogFacadeTrait};
-use common_access::facades::auth::AuthPorts;
-use common_access::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
-use common_access::facades::auth::participants::{
-    MockParticipantsFacadeTrait, ParticipantsFacadeTrait,
+use auth_api::{
+    AuthPorts, GrantsFacadeTrait, MockGrantsFacadeTrait, MockParticipantsFacadeTrait,
+    MockRegistryFacadeTrait, ParticipantsFacadeTrait,
 };
-use common_access::facades::auth::registry::MockRegistryFacadeTrait;
+use catalog_api::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common_test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
 use negotiation_agent::config::AgentSettings;

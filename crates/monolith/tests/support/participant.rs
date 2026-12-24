@@ -21,7 +21,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Once};
 
-use common_access::facades::auth::AuthPorts;
+use auth_api::AuthPorts;
 use common_web::public_refs::PublicRefsModule;
 use common_web::well_known::WellKnownModule;
 use monolith::setup::AgentModule;
@@ -32,15 +32,10 @@ use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 use ymir_cache::entity::{CacheSecrets, CACHE_CREDENTIALS};
-use ymir_client::http_client;
-use ymir_client::HttpBody;
-use ymir_client::{ClientExt, ClientTrait};
+use ymir_client::{http_client, ClientExt, ClientTrait, HttpBody};
 use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::utils::bearer_headers;
-use ymir_module_loader::AgentComposer;
-use ymir_module_loader::BootPhase;
-use ymir_module_loader::RootContext;
-use ymir_module_loader::WorkerSet;
+use ymir_module_loader::{AgentComposer, BootPhase, RootContext, WorkerSet};
 use ymir_vault::{FileVault, VaultTrait};
 
 use super::auth_stub::OwnerValidator;

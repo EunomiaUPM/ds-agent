@@ -123,11 +123,11 @@ Each box is a crate of this workspace:
 | Dataspace Protocol | [`catalog-agent`](crates/catalog-agent), [`negotiation-agent`](crates/negotiation-agent), [`transfer-agent`](crates/transfer-agent) |
 | Identity | [`auth`](crates/auth) |
 | Data plane | [`dataplane`](crates/dataplane), [`connector`](crates/connector) |
-| Between agents | [`catalog-api`](crates/api/catalog), [`agreement-api`](crates/api/agreement), [`connector-api`](crates/api/connector): what each agent offers to the others, in one process or over HTTP |
+| Between agents | [`catalog-api`](crates/api/catalog), [`agreement-api`](crates/api/agreement), [`connector-api`](crates/api/connector), [`auth-api`](crates/api/auth): what each agent offers to the others, in one process or over HTTP |
 | Platform | [`ymir-keystore`](https://github.com/EunomiaUPM/ymir) (composed by the monolith), plus external OIDC validation (`ymir-oauth` / Keycloak) and event bus (`ymir-events`) from [`ymir`](https://github.com/EunomiaUPM/ymir) |
 | Gateway and console | [`bff`](crates/bff), [`gui/`](gui) |
-| Foundation | [`common`](crates/common): ten crates the agents share (validation, DSP, RDF, access and facades, extensions, flow, TCK, web, workers, test fixtures) |
-| Plugs | [`dataplane-spi`](crates/spi/dataplane), [`policy-spi`](crates/spi/policy): the traits an extension or an external data plane implements |
+| Foundation | [`common`](crates/common): eleven crates the agents share (validation, DSP, RDF, calls between agents, access, extensions, flow, TCK, web, workers, test fixtures) |
+| Plugs | [`policy-spi`](crates/spi/policy), [`dataplane-spi`](crates/spi/dataplane): what an extension or an external data plane implements |
 | Extensions | [`extensions/`](extensions): pluggable compile-time packages (`policy/`, `control-plane/`, `dataplane/`) linked via `ext_*` features |
 | Certified distribution | [`monolith`](crates/monolith): every agent composed in one process (`ghcr.io/eunomiaupm/ds-agent`) |
 
@@ -139,6 +139,7 @@ flowchart LR
     NEG["Contracts"] -- catalog-api --> CAT["Catalog"]
     TRA["Transfers"] -- catalog-api, connector-api --> CAT
     TRA -- agreement-api --> NEG
+    CAT & NEG & TRA & GW["Gateway"] -- auth-api --> AUTH["Identity"]
 ```
 
 A new arrow is added on purpose in

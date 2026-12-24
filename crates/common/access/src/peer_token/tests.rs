@@ -22,7 +22,9 @@ use ymir_core::errors::Errors;
 use ymir_core::types::access::UserInfo;
 use ymir_gnap::grant_request::access::AccessNeed;
 
-use super::{GrantsFacadeExt, MockGrantsFacadeTrait, PeerToken};
+use auth_api::{MockGrantsFacadeTrait, PeerToken};
+
+use super::GrantsFacadeExt;
 
 const PEER: &str = "did:web:peer";
 

@@ -21,12 +21,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::http::StatusCode;
+use common_client::service_headers;
 use common_dsp::routes::auth::{gate, peer_connection};
 use serde::Serialize;
 use serde_json::Value;
-use ymir_client::HttpBody;
-use ymir_client::{http_client, ResponseExt};
-use ymir_client::{ClientExt, ClientTrait};
+use ymir_client::{http_client, ClientExt, ClientTrait, HttpBody, ResponseExt};
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;
@@ -39,7 +38,6 @@ use super::{
     AuthorizeTokenRequest, GrantsFacadeTrait, HeldTokenRequest, PeerToken, PeerTokenRequest,
     PendingTokenRequest, VerifiedPeer, VerifyTokenRequest,
 };
-use crate::facades::service_headers::service_headers;
 
 /// Grant tokens through the auth agent's API.
 ///

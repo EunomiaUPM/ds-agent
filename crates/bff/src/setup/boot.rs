@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use common_access::facades::auth::participants::ParticipantsRemoteFacade;
+use auth_api::ParticipantsRemoteFacade;
 use common_web::public_refs::{PublicRefsModule, RemotePublicResolver};
 use common_web::well_known::WellKnownModule;
 use sea_orm_migration::MigrationTrait;

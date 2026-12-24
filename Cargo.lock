@@ -14,7 +14,7 @@ version = "0.4.0"
 dependencies = [
  "async-trait",
  "chrono",
- "common-access",
+ "common-client",
  "common-dsp",
  "futures-util",
  "mockall",
@@ -318,6 +318,7 @@ name = "auth"
 version = "0.4.0"
 dependencies = [
  "async-trait",
+ "auth-api",
  "axum",
  "base64",
  "chrono",
@@ -359,6 +360,31 @@ dependencies = [
  "ymir-vc",
  "ymir-verifier",
  "ymir-wallet-client",
+]
+
+[[package]]
+name = "auth-api"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "common-client",
+ "common-dsp",
+ "mockall",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tracing",
+ "ymir-client",
+ "ymir-core",
+ "ymir-data",
+ "ymir-dataspace",
+ "ymir-gnap",
+ "ymir-http",
+ "ymir-oauth",
+ "ymir-vault",
+ "ymir-vc",
 ]
 
 [[package]]
@@ -490,6 +516,7 @@ name = "bff"
 version = "0.4.0"
 dependencies = [
  "async-trait",
+ "auth-api",
  "axum",
  "bytes",
  "common-access",
@@ -709,7 +736,7 @@ name = "catalog-api"
 version = "0.4.0"
 dependencies = [
  "async-trait",
- "common-access",
+ "common-client",
  "common-dsp",
  "common-rdf",
  "mockall",
@@ -727,6 +754,7 @@ name = "catalog_agent"
 version = "0.4.0"
 dependencies = [
  "async-trait",
+ "auth-api",
  "axum",
  "catalog-api",
  "chrono",
@@ -930,26 +958,34 @@ name = "common-access"
 version = "0.4.0"
 dependencies = [
  "async-trait",
+ "auth-api",
  "axum",
  "chrono",
  "common-dsp",
  "mockall",
- "sea-orm",
- "serde",
  "serde_json",
  "tokio",
  "tower",
  "tracing",
  "urn",
- "ymir-client",
  "ymir-core",
- "ymir-data",
  "ymir-dataspace",
  "ymir-gnap",
- "ymir-http",
+ "ymir-oauth",
+]
+
+[[package]]
+name = "common-client"
+version = "0.4.0"
+dependencies = [
+ "axum",
+ "serde",
+ "serde_json",
+ "tokio",
+ "ymir-client",
+ "ymir-core",
  "ymir-oauth",
  "ymir-vault",
- "ymir-vc",
 ]
 
 [[package]]
@@ -1087,6 +1123,7 @@ name = "common-web"
 version = "0.4.0"
 dependencies = [
  "async-trait",
+ "auth-api",
  "axum",
  "common-access",
  "common-dsp",
@@ -1183,7 +1220,7 @@ version = "0.4.0"
 dependencies = [
  "async-trait",
  "chrono",
- "common-access",
+ "common-client",
  "common-dsp",
  "mockall",
  "serde",
@@ -1515,6 +1552,7 @@ name = "dataplane"
 version = "0.4.0"
 dependencies = [
  "async-trait",
+ "auth-api",
  "axum",
  "base64",
  "chrono",
@@ -3447,6 +3485,7 @@ dependencies = [
  "agreement-api",
  "async-trait",
  "auth",
+ "auth-api",
  "axum",
  "base64",
  "bff",
@@ -3529,6 +3568,7 @@ dependencies = [
  "agreement-api",
  "agreement_agent",
  "async-trait",
+ "auth-api",
  "axum",
  "bytes",
  "catalog-api",
@@ -7123,6 +7163,7 @@ version = "0.4.0"
 dependencies = [
  "agreement-api",
  "async-trait",
+ "auth-api",
  "axum",
  "base64",
  "bytes",

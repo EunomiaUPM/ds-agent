@@ -48,16 +48,13 @@ impl AppContext {
         ports: &ConnectorPorts,
     ) -> Self {
         let repo = Arc::new(ConnectorRepoForSql::create_repo(root.db.clone()));
-        let mut instance_svc = ConnectorInstanceService::new(
+        let instance_svc = ConnectorInstanceService::new(
             repo.clone(),
             ports.catalog.clone(),
             settings.address().hosts.url(Transport::Http),
         )
         .with_units(Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())))
         .with_event_sink(events.clone());
-        if let Some(guard) = &ports.transfer_guard {
-            instance_svc = instance_svc.with_transfer_guard(guard.clone());
-        }
         let instance_svc = Arc::new(instance_svc);
         let template_svc = Arc::new(ConnectorTemplateService::new(repo).with_event_sink(events));
         Self {

@@ -220,6 +220,7 @@ paths:
       - Connector Instances
       operationId: deleteConnectorInstanceById
       summary: Delete a connector instance
+      description: Refused with a 409 (code 4952) while transfers use it.
       responses:
         '202':
           description: Deleted
@@ -231,6 +232,52 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: In use by transfers that have not ended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInfo'
+  /api/v1/connector/instances/{id}/uses/{transferId}:
+    parameters:
+    - $ref: '#/components/parameters/UrnPathId'
+    - name: transferId
+      in: path
+      required: true
+      description: URN of the dataplane process of the transfer.
+      schema:
+        type: string
+        format: uri
+    put:
+      tags:
+      - Connector Instances
+      operationId: startConnectorInstanceUse
+      summary: A transfer uses the instance
+      description: |
+        Said by the agent that runs the transfer, before it starts: while the use lasts the
+        instance is not deleted. Saying it twice is once.
+      responses:
+        '204':
+          description: Kept
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Connector Instances
+      operationId: endConnectorInstanceUse
+      summary: A transfer no longer uses the instance
+      description: Said when the transfer ends, and again until it is heard. Nothing to do when it did not use it.
+      responses:
+        '204':
+          description: Forgotten
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/connector/instances/distribution/{distributionId}:
     get:
       tags:

@@ -406,12 +406,6 @@ pub mod dataplane {
         pub const EVENTS: &str = "/{dataplane_process_id}/events";
     }
 
-    /// Who uses a connector instance; the catalog asks before deleting one.
-    pub mod connector_instances {
-        pub const PREFIX: &str = "/connector-instances";
-        pub const ACTIVE_TRANSFERS: &str = "/{instance_id}/active-transfers";
-    }
-
     pub mod transfer_events {
         pub const PREFIX: &str = "/transfer-events";
         pub const BY_ID: &str = "/{event_id}";
@@ -458,6 +452,8 @@ pub mod connector {
         pub const ROOT: &str = "/";
         pub const BY_ID: &str = "/{id}";
         pub const BY_DISTRIBUTION: &str = "/distribution/{did}";
+        /// That a transfer uses the instance, said by the agent that runs it.
+        pub const USE: &str = "/{id}/uses/{transfer}";
     }
 }
 

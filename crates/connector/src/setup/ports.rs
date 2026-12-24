@@ -15,18 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the connector gets from others: the catalog that hosts it, and who knows the transfers
-//! under way.
+//! What the connector gets from others: the catalog that hosts it.
 
 use std::sync::Arc;
 
 use catalog_api::CatalogFacadeTrait;
-use connector_api::ActiveTransferGuard;
 
 /// What the catalog gives the connector.
 #[derive(Clone)]
 pub struct ConnectorPorts {
     pub catalog: Arc<dyn CatalogFacadeTrait>,
-    /// Asked before deleting an instance; with none, an instance in use can be deleted.
-    pub transfer_guard: Option<Arc<dyn ActiveTransferGuard>>,
 }

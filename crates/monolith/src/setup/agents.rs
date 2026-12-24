@@ -17,11 +17,8 @@
 
 //! The agents that work over auth, each with the facades of the ones before it.
 
-use std::sync::Arc;
-
 use agreement_api::AgreementNotices;
 use common_access::facades::auth::AuthPorts;
-use connector_api::LateBoundTransferGuard;
 use transfer_agent::setup::AgentExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
@@ -39,14 +36,9 @@ pub(super) struct Agents<'a> {
 }
 
 impl Agents<'_> {
-    /// `guard` keeps the connectors in use from being deleted; transfer binds it later.
-    pub async fn catalog(
-        &self,
-        guard: &Arc<LateBoundTransferGuard>,
-    ) -> Outcome<catalog_agent::setup::AgentModule> {
+    pub async fn catalog(&self) -> Outcome<catalog_agent::setup::AgentModule> {
         let ports = catalog_agent::setup::AgentPorts {
             auth: self.auth.clone(),
-            transfer_guard: Some(guard.clone()),
         };
         catalog_agent::setup::AgentModule::compose(
             &self.config.catalog(),
@@ -76,12 +68,10 @@ impl Agents<'_> {
         .await
     }
 
-    /// Binds `guard` to its dataplane.
     pub async fn transfer(
         &self,
         catalog: &catalog_agent::setup::AgentModule,
         negotiation: &negotiation_agent::setup::AgentModule,
-        guard: &LateBoundTransferGuard,
     ) -> Outcome<transfer_agent::setup::AgentModule> {
         let cache = self.config.cache();
         let secrets = self.root.cache_secrets().await;
@@ -95,15 +85,13 @@ impl Agents<'_> {
             connectors: catalog.connector_facade(),
             keystore: self.shared.stores.clone(),
         };
-        let transfer = transfer_agent::setup::AgentModule::compose(
+        transfer_agent::setup::AgentModule::compose(
             &self.config.transfer(),
             self.root,
             self.shared.events.event_sink(),
             &ports,
             self.extensions,
         )
-        .await?;
-        guard.bind(transfer.active_transfer_guard());
-        Ok(transfer)
+        .await
     }
 }

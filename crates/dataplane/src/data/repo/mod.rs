@@ -17,11 +17,13 @@
 
 //! Repository ports and their errors.
 
+pub mod connector_use;
 pub mod dataplane_field;
 pub mod dataplane_transfer;
 pub mod dataplane_transfer_log;
 pub mod transfer_event;
 
+pub use connector_use::{ConnectorUse, ConnectorUseRepoTrait};
 pub use dataplane_field::{DataplaneFieldRepoErrors, DataplaneFieldRepoTrait};
 pub use dataplane_transfer::{DataplaneTransfersRepo, DataplaneTransfersRepoErrors};
 pub use dataplane_transfer_log::{DataplaneTransferLogsRepo, DataplaneTransferLogsRepoErrors};

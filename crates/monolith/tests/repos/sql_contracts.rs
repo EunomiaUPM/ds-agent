@@ -17,7 +17,7 @@
 
 //! SQL persistence contracts over real PostgreSQL: `If-Match` 412, FK 409 conflicts, atomic
 //! DCAT-AP import rollback, UoW/CAS 409, composite cursor tie-breaking, persisted idempotency,
-//! `ActiveTransferGuard`, keystore `VersionConflict -> 409`, and outbox `Pending` recovery.
+//! connectors in use, keystore `VersionConflict -> 409`, and outbox `Pending` recovery.
 
 use std::collections::HashSet;
 use std::time::Duration;
@@ -28,9 +28,7 @@ use sea_orm::{ConnectionTrait, Statement};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use uuid::Uuid;
-use ymir_client::http_client;
-use ymir_client::ClientTrait;
-use ymir_client::HttpBody;
+use ymir_client::{http_client, ClientTrait, HttpBody};
 use ymir_core::utils::bearer_headers;
 
 use crate::support::auth_stub::StubAuth;
@@ -330,11 +328,11 @@ async fn negotiation_composite_cursor_tie_break_and_persisted_idempotency_across
     );
 }
 
-/// Verifies `connector` FK 409 when deleting a template with instances, and `ActiveTransferGuard`
-/// returning `409 Conflict` when deleting an instance backing an active dataplane transfer.
+/// A template with instances and an instance in use by a transfer are not deleted (409); once the
+/// transfer ends the instance is, also when its end was only told later.
 #[tokio::test]
 #[ignore = "needs DATABASE_URL and REDIS_URL"]
-async fn connector_fk_409_and_active_transfer_guard_blocks_deletion() {
+async fn connectors_in_use_are_not_deleted() {
     assert!(std::env::var("REDIS_URL").is_ok(), "needs REDIS_URL");
     let ds = Dataspace::start().await;
     let p = &ds.provider;
@@ -494,10 +492,42 @@ async fn connector_fk_409_and_active_transfer_guard_blocks_deletion() {
     let (del_inst, _) = p
         .delete_raw(&format!("/api/v1/connector/instances/{inst_id}"))
         .await;
-    assert_eq!(
-        del_inst, 409,
-        "ActiveTransferGuard must block deleting an instance with active transfers"
-    );
+    assert_eq!(del_inst, 409, "a transfer uses it");
+
+    // 4. The end of the transfer is told at once; one that was not heard is told by the worker.
+    let unheard = [
+        format!("INSERT INTO connector_instance_uses VALUES ('{inst_id}', 'urn:lost:1', now())"),
+        format!("INSERT INTO dataplane_connector_uses VALUES ('urn:lost:1', '{inst_id}')"),
+    ];
+    for sql in unheard {
+        let sql = Statement::from_string(sea_orm::DatabaseBackend::Postgres, sql);
+        p.db().execute(sql).await.expect("an end nobody heard");
+    }
+    let provider_pid = tp_ack["providerPid"].as_str().expect("providerPid");
+    let (ended, body) = p
+        .post_dsp(
+            &format!("/dsp/current/transfers/{provider_pid}/termination"),
+            TO_PROVIDER,
+            &json!({
+                "@context": ["https://w3id.org/dspace/2025/1/context.jsonld"],
+                "@type": "TransferTerminationMessage",
+                "consumerPid": tp_ack["consumerPid"],
+                "providerPid": provider_pid
+            }),
+        )
+        .await;
+    assert_eq!(ended, 200, "{body}");
+    let mut deleted = 409;
+    for _ in 0..60 {
+        (deleted, _) = p
+            .delete_raw(&format!("/api/v1/connector/instances/{inst_id}"))
+            .await;
+        if deleted != 409 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    assert_eq!(deleted, 202, "nothing uses it any more");
 }
 
 /// Verifies `keystore` optimistic `VersionConflict -> 409` on parameters and `ymir-events`

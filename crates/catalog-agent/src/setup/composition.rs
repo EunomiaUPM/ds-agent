@@ -80,7 +80,6 @@ impl AgentModule {
         let facade: Arc<dyn CatalogFacadeTrait> = Arc::new(CatalogLocalFacade::new(ctx.clone()));
         let connector_ports = ConnectorPorts {
             catalog: facade.clone(),
-            transfer_guard: ports.transfer_guard.clone(),
         };
         let connector =
             ConnectorModule::compose(&settings.connector(), root, events, &connector_ports);

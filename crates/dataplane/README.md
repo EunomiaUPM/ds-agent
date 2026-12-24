@@ -17,8 +17,9 @@ src/
 ├── entities/        Dataplane processes, their logs and events, list filters, and what the bus carries:
 │                    `DataplaneStatePayload`, `DataAccessPayload`, `ObligationExecutionPayload`
 │                    (policy decisions are in `common-dsp`)
-├── services/        Processes (L1 + optional L2 cache), logs, stored events and `events/` (`DataplaneEvents`)
-├── workers/         `KafkaRecovery` and `ProxyAuditWorker`
+├── services/        Processes (L1 + optional L2 cache), logs, stored events, `events/` (`DataplaneEvents`) and
+│                    `connector_uses/`: what the connector hears of the transfers
+├── workers/         `KafkaRecovery`, `ProxyAuditWorker` and `ConnectorReleases`
 ├── engine/
 │   ├── runtime_parameters/  RuntimeParametersResolver: fills the `{{__RUNTIME_*__}}` placeholders of an
 │   │                        instance at each transfer (jq, `KeystoreLookup`, ingress URL)
@@ -37,7 +38,7 @@ src/
 ├── cache/           `L1DataplaneTransferCache` over ymir-cache's entity cache (`cache.backend: none | memory | redis`)
 ├── config/          `ProxyConfig` (`proxy` section, editable at runtime) and `DataplaneSettings`
 ├── data/            Repository traits, SeaORM repositories and migrations
-├── http/            Control API: processes, logs, events and the transfers using a connector instance
+├── http/            Control API: processes, logs and events
 ├── errors/          DataplaneError
 └── setup/           How it is built: DataplanePorts, AppContext and DataplaneModule
 tests/
@@ -67,6 +68,13 @@ The answer is `Ok`, or `OkWithAddress(DataplaneAddress)` when the peer needs an 
 control plane puts it in the DSP `DataAddress` (`endpointType`, `endpoint`, and the
 `authType` and `authorization` endpoint properties). A failed subscribe or unsubscribe
 terminates the process.
+
+## Connectors in use
+
+A provider process tells the connector that it uses its instance before it starts, and that it no
+longer does when it ends (`ConnectorUsesService`, over `connector_api`). If the connector does not
+hear the start, the transfer does not start. `dataplane_connector_uses` keeps every use until the
+connector hears that it ended: `ConnectorReleases` tells it again every 10 seconds.
 
 ## Drivers
 
@@ -214,7 +222,6 @@ tenant.
 | GET | `/dataplane-processes/{id}/logs` | 200, its logs |
 | GET | `/dataplane-processes/{id}/events` | 200, its transfer events |
 | GET | `/transfer-events/{event_id}` | 200, the event |
-| GET | `/connector-instances/{id}/active-transfers` | 200, `{ active }`: transfers of any owner not yet terminated |
 
 ## Tests
 

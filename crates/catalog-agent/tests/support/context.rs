@@ -323,7 +323,6 @@ impl TestContext {
                     .auth_registry
                     .unwrap_or_else(|| Arc::new(MockRegistryFacadeTrait::new())),
             },
-            transfer_guard: None,
         };
         let mut extensions = TestExtensions::frozen();
         if let Some(source) = self.credentials {

@@ -36,6 +36,9 @@ use connector::data::repo_traits::connector_instance_repo::MockConnectorInstance
 use connector::data::repo_traits::connector_template_repo::{
     ConnectorTemplateRepoTrait, MockConnectorTemplateRepoTrait,
 };
+use connector::data::repo_traits::connector_use_repo::{
+    ConnectorUseRepoTrait, MockConnectorUseRepoTrait,
+};
 use connector::entities::connector_instantiation::ConnectorInstantiationDto;
 use connector::entities::connector_template::ConnectorTemplateDto;
 use connector::services::connector_instance::service::ConnectorInstanceService;
@@ -220,6 +223,30 @@ fn build_service(
     distro_repo: MockConnectorDistroRelationRepoTrait,
     distro_facade: MockCatalogFacadeTrait,
 ) -> ConnectorInstanceService {
+    let uses = used_by(0);
+    build_service_with_uses(
+        template_repo,
+        instance_repo,
+        distro_repo,
+        distro_facade,
+        uses,
+    )
+}
+
+/// Every instance is in use by `n` transfers.
+fn used_by(n: u64) -> MockConnectorUseRepoTrait {
+    let mut uses = MockConnectorUseRepoTrait::new();
+    uses.expect_count().returning(move |_| Ok(n));
+    uses
+}
+
+fn build_service_with_uses(
+    template_repo: MockConnectorTemplateRepoTrait,
+    instance_repo: MockConnectorInstanceRepoTrait,
+    distro_repo: MockConnectorDistroRelationRepoTrait,
+    distro_facade: MockCatalogFacadeTrait,
+    uses: MockConnectorUseRepoTrait,
+) -> ConnectorInstanceService {
     let mut connector_repo = MockConnectorRepoTrait::new();
     connector_repo
         .expect_get_templates_repo()
@@ -230,6 +257,9 @@ fn build_service(
     connector_repo
         .expect_get_distro_relation_repo()
         .return_const(Arc::new(distro_repo) as Arc<dyn ConnectorDistroRelationRepoTrait>);
+    connector_repo
+        .expect_get_uses_repo()
+        .return_const(Arc::new(uses) as Arc<dyn ConnectorUseRepoTrait>);
 
     ConnectorInstanceService::new(
         Arc::new(connector_repo),
@@ -287,7 +317,7 @@ async fn get_instance_by_distribution_foreign_tenant_returns_none() {
     assert!(res.is_none());
 }
 
-/// Deleting an instance the caller does not act on is not found before touching relations or guard.
+/// Deleting an instance the caller does not act on is not found before touching relations or uses.
 #[tokio::test]
 async fn delete_instance_foreign_tenant_returns_not_found() {
     let template_repo = MockConnectorTemplateRepoTrait::new();
@@ -304,9 +334,14 @@ async fn delete_instance_foreign_tenant_returns_not_found() {
         .times(1)
         .returning(|_, _| Ok(None));
 
-    let guard = connector_api::MockActiveTransferGuard::new();
-    let svc = build_service(template_repo, instance_repo, distro_repo, distro_facade)
-        .with_transfer_guard(Arc::new(guard));
+    let uses = MockConnectorUseRepoTrait::new();
+    let svc = build_service_with_uses(
+        template_repo,
+        instance_repo,
+        distro_repo,
+        distro_facade,
+        uses,
+    );
     let res = svc.delete_instance_by_id(&tenant_2(), &urn).await;
     assert!(matches!(
         res,
@@ -468,20 +503,19 @@ async fn delete_instance_with_active_transfers_returns_conflict() {
         .times(1)
         .returning(move |_, _| Ok(Some(owned_instance_model(&urn_str))));
 
-    let mut guard = connector_api::MockActiveTransferGuard::new();
-    guard
-        .expect_count_active_transfers()
-        .withf(move |id| *id == expected_urn)
+    let mut uses = MockConnectorUseRepoTrait::new();
+    uses.expect_count()
+        .withf(move |id| *id == expected_urn.to_string())
         .times(1)
         .returning(|_| Ok(2));
 
-    let svc = build_service(
+    let svc = build_service_with_uses(
         MockConnectorTemplateRepoTrait::new(),
         instance_repo,
         MockConnectorDistroRelationRepoTrait::new(),
         MockCatalogFacadeTrait::new(),
-    )
-    .with_transfer_guard(Arc::new(guard));
+        uses,
+    );
 
     let err = svc
         .delete_instance_by_id(
@@ -499,12 +533,6 @@ async fn delete_instance_when_no_active_transfers_succeeds() {
     let urn = Urn::from_str("urn:uuid:f47ac10b-58cc-4372-a567-0e02b2c3d479").unwrap();
     let urn_str = urn.to_string();
     let urn_lookup = urn_str.clone();
-
-    let mut guard = connector_api::MockActiveTransferGuard::new();
-    guard
-        .expect_count_active_transfers()
-        .times(1)
-        .returning(|_| Ok(0));
 
     let mut distro_repo = MockConnectorDistroRelationRepoTrait::new();
     distro_repo
@@ -528,8 +556,7 @@ async fn delete_instance_when_no_active_transfers_succeeds() {
         instance_repo,
         distro_repo,
         MockCatalogFacadeTrait::new(),
-    )
-    .with_transfer_guard(Arc::new(guard));
+    );
 
     let res = svc.delete_instance_by_id(&tenant_2(), &urn).await;
     assert!(res.is_ok());
@@ -559,19 +586,14 @@ async fn delete_instance_guard_emits_policy_decisions() {
         .times(1)
         .returning(move |_, _| Ok(Some(owned_instance_model(&deny_urn_str))));
 
-    let mut deny_guard = connector_api::MockActiveTransferGuard::new();
-    deny_guard
-        .expect_count_active_transfers()
-        .returning(|_| Ok(1));
-
     let deny_sink = Arc::new(CaptureSink::default());
-    let deny_svc = build_service(
+    let deny_svc = build_service_with_uses(
         MockConnectorTemplateRepoTrait::new(),
         deny_instance_repo,
         MockConnectorDistroRelationRepoTrait::new(),
         MockCatalogFacadeTrait::new(),
+        used_by(1),
     )
-    .with_transfer_guard(Arc::new(deny_guard))
     .with_event_sink(deny_sink.clone());
 
     assert!(deny_svc
@@ -586,10 +608,6 @@ async fn delete_instance_guard_emits_policy_decisions() {
     assert_eq!(deny_events[0].topic.as_str(), "usage_control:pdp:evaluated");
     assert_eq!(deny_events[0].payload_type, "usage_control.decision.v1");
 
-    let mut permit_guard = connector_api::MockActiveTransferGuard::new();
-    permit_guard
-        .expect_count_active_transfers()
-        .returning(|_| Ok(0));
     let mut distro_repo = MockConnectorDistroRelationRepoTrait::new();
     distro_repo
         .expect_delete_relation_by_instance()
@@ -611,7 +629,6 @@ async fn delete_instance_guard_emits_policy_decisions() {
         distro_repo,
         MockCatalogFacadeTrait::new(),
     )
-    .with_transfer_guard(Arc::new(permit_guard))
     .with_event_sink(permit_sink.clone());
 
     permit_svc
@@ -847,14 +864,7 @@ async fn upsert_rebinding_distribution_removes_idle_previous_instance() {
         .times(1)
         .returning(|_, id| Ok(distribution(id)));
 
-    let mut guard = connector_api::MockActiveTransferGuard::new();
-    guard
-        .expect_count_active_transfers()
-        .times(1)
-        .returning(|_| Ok(0));
-
-    let svc = build_service(template_repo, instance_repo, distro_repo, distro_facade)
-        .with_transfer_guard(Arc::new(guard));
+    let svc = build_service(template_repo, instance_repo, distro_repo, distro_facade);
 
     let updated = svc
         .upsert_instance(
@@ -880,4 +890,38 @@ async fn upsert_rebinding_distribution_removes_idle_previous_instance() {
         updated.id.to_string(),
         "urn:uuid:00000000-0000-0000-0000-000000000002"
     );
+}
+
+/// A use is kept only on an instance the caller acts on, and ending one nobody has is fine.
+#[tokio::test]
+async fn uses_are_kept_on_instances_the_caller_acts_on() {
+    let known = Urn::from_str("urn:uuid:f47ac10b-58cc-4372-a567-0e02b2c3d479").unwrap();
+    let other = Urn::from_str("urn:uuid:00000000-0000-0000-0000-000000000009").unwrap();
+    let transfer = Urn::from_str("urn:dataplane-transfer:1").unwrap();
+    let id = known.to_string();
+    let mut instance_repo = MockConnectorInstanceRepoTrait::new();
+    instance_repo
+        .expect_get_instance_by_id()
+        .withf(|scope, _| *scope == OwnerScope::acting(&tenant_2()))
+        .returning(move |_, asked| Ok((asked == id).then(|| owned_instance_model(&id))));
+    let mut uses = MockConnectorUseRepoTrait::new();
+    uses.expect_start().times(1).returning(|_, _| Ok(()));
+    uses.expect_end().times(1).returning(|_, _| Ok(()));
+    let svc = build_service_with_uses(
+        MockConnectorTemplateRepoTrait::new(),
+        instance_repo,
+        MockConnectorDistroRelationRepoTrait::new(),
+        MockCatalogFacadeTrait::new(),
+        uses,
+    );
+    let caller = tenant_2();
+
+    svc.start_use(&caller, &known, &transfer).await.unwrap();
+    svc.end_use(&caller, &known, &transfer).await.unwrap();
+    let refused = svc.start_use(&caller, &other, &transfer).await;
+    assert!(matches!(
+        refused,
+        Err(ymir_core::errors::Errors::MissingResourceError { .. })
+    ));
+    svc.end_use(&caller, &other, &transfer).await.unwrap();
 }

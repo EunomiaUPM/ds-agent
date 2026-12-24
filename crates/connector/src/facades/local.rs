@@ -65,4 +65,16 @@ impl ConnectorInstanceFacadeTrait for ConnectorInstanceLocalFacade {
             .get_instance_by_distribution(&UserInfo::system(), distribution_id)
             .await
     }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "connector"))]
+    async fn start_use(&self, instance: &Urn, transfer: &Urn) -> Outcome<()> {
+        let system = UserInfo::system();
+        self.service.start_use(&system, instance, transfer).await
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "connector"))]
+    async fn end_use(&self, instance: &Urn, transfer: &Urn) -> Outcome<()> {
+        let system = UserInfo::system();
+        self.service.end_use(&system, instance, transfer).await
+    }
 }

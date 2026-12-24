@@ -41,8 +41,7 @@ use crate::services::connector_instance::ConnectorInstanceServiceTrait;
 use crate::services::events::ConnectorEvents;
 use common_dsp::PolicyDecisionOutcome;
 use connector_api::{
-    ActiveTransferGuard, AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata,
-    InteractionConfig,
+    AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, InteractionConfig,
 };
 
 #[derive(Default)]
@@ -58,7 +57,6 @@ pub struct ConnectorInstanceService {
     /// `{{__SYS_OWN_URL_DOCKER__}}` placeholders during instance creation.
     own_url: String,
     events: ConnectorEvents,
-    transfer_guard: Option<Arc<dyn ActiveTransferGuard>>,
     units: Arc<dyn UnitOfWorkFactoryTrait>,
     l1: RwLock<InstanceL1Cache>,
 }
@@ -77,7 +75,6 @@ impl ConnectorInstanceService {
             distribution_facade,
             own_url,
             events: ConnectorEvents::new(Arc::new(NoopEventSink)),
-            transfer_guard: None,
             units: Arc::new(AutocommitUnitOfWorkFactory),
             l1: RwLock::new(InstanceL1Cache::default()),
         }
@@ -154,9 +151,21 @@ impl ConnectorInstanceService {
         self
     }
 
-    pub fn with_transfer_guard(mut self, guard: Arc<dyn ActiveTransferGuard>) -> Self {
-        self.transfer_guard = Some(guard);
-        self
+    /// Whether the caller acts on instance `id`.
+    async fn acts_on(&self, user: &UserInfo, id: &str) -> Outcome<bool> {
+        let found = self
+            .repo
+            .get_instances_repo()
+            .get_instance_by_id(&OwnerScope::acting(user), id)
+            .await?;
+        Ok(found.is_some())
+    }
+
+    fn not_found() -> Errors {
+        ConnectorAgentRepoErrors::ConnectorInstanceRepoErrors(
+            ConnectorInstanceRepoErrors::InstanceNotFound,
+        )
+        .into_errors()
     }
 
     fn map_model_to_dto(model: connector_instances::Model) -> Outcome<ConnectorInstanceDto> {
@@ -388,24 +397,18 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
                             .update_relation(&acting_scope, &distribution_id, &saved_model.id)
                             .await?;
                         let mut retired = None;
-                        if prev_id != saved_model.id {
-                            let active = match (&self.transfer_guard, Urn::from_str(&prev_id)) {
-                                (Some(guard), Ok(prev_urn)) => {
-                                    guard.count_active_transfers(&prev_urn).await.unwrap_or(1)
+                        if prev_id != saved_model.id
+                            && tx_repo.get_uses_repo().count(&prev_id).await? == 0
+                        {
+                            match tx_repo
+                                .get_instances_repo()
+                                .delete_instance_by_id(&acting_scope, &prev_id)
+                                .await
+                            {
+                                Ok(_) | Err(Errors::MissingResourceError { .. }) => {
+                                    retired = Some(prev_id);
                                 }
-                                _ => 0,
-                            };
-                            if active == 0 {
-                                match tx_repo
-                                    .get_instances_repo()
-                                    .delete_instance_by_id(&acting_scope, &prev_id)
-                                    .await
-                                {
-                                    Ok(_) | Err(Errors::MissingResourceError { .. }) => {
-                                        retired = Some(prev_id);
-                                    }
-                                    Err(err) => return Err(err),
-                                }
+                                Err(err) => return Err(err),
                             }
                         }
                         (ResourceAction::Updated, retired)
@@ -459,38 +462,23 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
         let id_str = id.to_string();
         let acting_scope = OwnerScope::acting(user);
 
-        // Verify existence and caller ownership before consulting the active transfer guard.
-        let existing = self
-            .repo
-            .get_instances_repo()
-            .get_instance_by_id(&acting_scope, &id_str)
-            .await?;
-        if existing.is_none() {
-            return Err(ConnectorAgentRepoErrors::ConnectorInstanceRepoErrors(
-                ConnectorInstanceRepoErrors::InstanceNotFound,
-            )
-            .into_errors());
+        if !self.acts_on(user, &id_str).await? {
+            return Err(Self::not_found());
         }
-
-        let guard_checked = if let Some(guard) = &self.transfer_guard {
-            let active = guard.count_active_transfers(id).await?;
-            if active > 0 {
-                let reason =
-                    format!("connector instance {id} is referenced by {active} active transfer(s)");
-                self.events
-                    .guard_decision(
-                        EventContext::for_user(user).with_correlation(id_str.clone()),
-                        PolicyDecisionOutcome::Deny,
-                        &id_str,
-                        Some(reason),
-                    )
-                    .await;
-                return Err(Errors::instance_in_use(id_str, active));
-            }
-            true
-        } else {
-            false
-        };
+        let active = self.repo.get_uses_repo().count(&id_str).await?;
+        if active > 0 {
+            let reason =
+                format!("connector instance {id} is referenced by {active} active transfer(s)");
+            self.events
+                .guard_decision(
+                    EventContext::for_user(user).with_correlation(id_str.clone()),
+                    PolicyDecisionOutcome::Deny,
+                    &id_str,
+                    Some(reason),
+                )
+                .await;
+            return Err(Errors::instance_in_use(id_str, active));
+        }
 
         let uow = self.units.begin().await?;
         let tx_repo = self.repo_for(&uow);
@@ -523,18 +511,16 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
         };
 
         self.evict_instance(&id_str, None);
-        if guard_checked {
-            self.events
-                .guard_decision(
-                    EventContext::for_owner(owner.clone())
-                        .with_actor(EventActor::human(user))
-                        .with_correlation(id_str.clone()),
-                    PolicyDecisionOutcome::Permit,
-                    &id_str,
-                    None,
-                )
-                .await;
-        }
+        self.events
+            .guard_decision(
+                EventContext::for_owner(owner.clone())
+                    .with_actor(EventActor::human(user))
+                    .with_correlation(id_str.clone()),
+                PolicyDecisionOutcome::Permit,
+                &id_str,
+                None,
+            )
+            .await;
         self.events
             .instance(
                 EventContext::for_owner(owner).with_actor(EventActor::human(user)),
@@ -545,5 +531,23 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
             )
             .await;
         Ok(())
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id(), transfer = %transfer))]
+    async fn start_use(&self, user: &UserInfo, id: &Urn, transfer: &Urn) -> Outcome<()> {
+        if !self.acts_on(user, id.as_ref()).await? {
+            return Err(Self::not_found());
+        }
+        let uses = self.repo.get_uses_repo();
+        uses.start(id.as_ref(), transfer.as_ref()).await
+    }
+
+    #[tracing::instrument(level = "info", skip_all, err, fields(user = %user.id(), transfer = %transfer))]
+    async fn end_use(&self, user: &UserInfo, id: &Urn, transfer: &Urn) -> Outcome<()> {
+        if !self.acts_on(user, id.as_ref()).await? {
+            return Ok(());
+        }
+        let uses = self.repo.get_uses_repo();
+        uses.end(id.as_ref(), transfer.as_ref()).await
     }
 }

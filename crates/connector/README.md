@@ -122,9 +122,10 @@ each transfer.
 ## Integration
 
 - `ConnectorModule::compose(settings, root, events, ports)` builds the services on the catalog
-  agent's address. `ConnectorPorts` carries the catalog facade, always in-process, and the guard
-  asked before deleting an instance. A catalog on its own has no guard: it deletes the instance
-  even if a transfer uses it.
+  agent's address. `ConnectorPorts` carries the catalog facade, always in-process.
+- `connector_instance_uses` keeps which transfers use each instance, as the agent that runs them
+  says through the facade. An instance in use is not deleted; its foreign key also stops a
+  deletion that crosses with a transfer that starts.
 - `ConnectorModule::facade()` serves instances in-process to agents that
   share the catalog's process (the monolith).
 - `ConnectorInstanceRemoteFacade` reads them from the catalog agent's HTTP API with the service
@@ -132,14 +133,14 @@ each transfer.
   The dataplane and the transfer agent use it when they run apart. A 404 is reported as
   `None`, the same as the local facade.
 - With an event bus, the services publish `connector_templates:{created,deleted}`,
-  `connector_instances:{created,updated,deleted}` and, when the guard is asked,
-  `usage_control:pdp:evaluated`.
+  `connector_instances:{created,updated,deleted}` and, when a deletion is
+  allowed or refused, `usage_control:pdp:evaluated`.
 
 ## Setup
 
 `ConnectorModule` implements `AgentModuleTrait` and mounts its routes under
 `{api}/connector` (`/api/v1/connector` by default). `ConnectorModule::migrations()` creates the
-`connector_templates`, `connector_instances` and distribution relation tables. The catalog
+`connector_templates`, `connector_instances`, distribution relation and uses tables. The catalog
 agent registers both.
 
 ## HTTP API
@@ -157,7 +158,9 @@ create in another tenant with `tenant_id` or filter by it.
 | POST | `/instances` | 200, the resolved instance |
 | GET | `/instances/{id}` | 200, the instance; 404 if missing |
 | GET | `/instances/distribution/{distribution_id}` | 200, the instance linked to the distribution; 404 if none |
-| DELETE | `/instances/{id}` | 202 |
+| DELETE | `/instances/{id}` | 202; 409 (code 4952) while transfers use it |
+| PUT | `/instances/{id}/uses/{transfer_id}` | 204, the transfer uses the instance; 404 without that instance |
+| DELETE | `/instances/{id}/uses/{transfer_id}` | 204, it no longer does |
 
 ## Tests
 

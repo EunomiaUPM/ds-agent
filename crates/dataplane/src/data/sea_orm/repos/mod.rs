@@ -17,11 +17,13 @@
 
 //! Repository implementations.
 
+pub mod connector_use;
 pub mod dataplane_field;
 pub mod dataplane_transfer;
 pub mod dataplane_transfer_log;
 pub mod transfer_event;
 
+pub use connector_use::ConnectorUseRepoForSql;
 pub use dataplane_field::DataplaneFieldRepoForSql;
 pub use dataplane_transfer::DataplaneTransfersRepoForSql;
 pub use dataplane_transfer_log::DataplaneTransferLogsRepoForSql;

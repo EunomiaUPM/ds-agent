@@ -21,10 +21,12 @@ use sea_orm::DatabaseConnection;
 use std::sync::Arc;
 
 use crate::data::factory_trait::DataplaneRepoTrait;
+use crate::data::repo::connector_use::ConnectorUseRepoTrait;
 use crate::data::repo::dataplane_field::DataplaneFieldRepoTrait;
 use crate::data::repo::dataplane_transfer::DataplaneTransfersRepo;
 use crate::data::repo::dataplane_transfer_log::DataplaneTransferLogsRepo;
 use crate::data::repo::transfer_event::TransferEventRepo;
+use crate::data::sea_orm::repos::connector_use::ConnectorUseRepoForSql;
 use crate::data::sea_orm::repos::dataplane_field::DataplaneFieldRepoForSql;
 use crate::data::sea_orm::repos::dataplane_transfer::DataplaneTransfersRepoForSql;
 use crate::data::sea_orm::repos::dataplane_transfer_log::DataplaneTransferLogsRepoForSql;
@@ -36,6 +38,7 @@ pub struct SeaOrmDataFactory {
     dataplane_fields_repo: Arc<dyn DataplaneFieldRepoTrait>,
     dataplane_transfer_logs_repo: Arc<dyn DataplaneTransferLogsRepo>,
     transfer_events_repo: Arc<dyn TransferEventRepo>,
+    connector_uses_repo: Arc<dyn ConnectorUseRepoTrait>,
 }
 
 impl SeaOrmDataFactory {
@@ -47,7 +50,8 @@ impl SeaOrmDataFactory {
             dataplane_transfer_logs_repo: Arc::new(DataplaneTransferLogsRepoForSql::new(
                 db.clone(),
             )),
-            transfer_events_repo: Arc::new(TransferEventRepoForSql::new(db)),
+            transfer_events_repo: Arc::new(TransferEventRepoForSql::new(db.clone())),
+            connector_uses_repo: Arc::new(ConnectorUseRepoForSql::new(db)),
         }
     }
 
@@ -72,5 +76,9 @@ impl DataplaneRepoTrait for SeaOrmDataFactory {
 
     fn get_transfer_events_repo(&self) -> Arc<dyn TransferEventRepo> {
         self.transfer_events_repo.clone()
+    }
+
+    fn get_connector_uses_repo(&self) -> Arc<dyn ConnectorUseRepoTrait> {
+        self.connector_uses_repo.clone()
     }
 }

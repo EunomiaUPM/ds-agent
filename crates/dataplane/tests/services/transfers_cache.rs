@@ -37,6 +37,7 @@ use dataplane::data::sea_orm::orm::dataplane_transfers::{
     InteractionMode, Model, TransferRole, TransferState,
 };
 use dataplane::entities::dataplane_transfers::DataplaneTransferDto;
+use dataplane::services::connector_uses::MockConnectorUsesServiceTrait;
 use dataplane::services::dataplane_transfers::{
     DataplaneTransferService, DataplaneTransferServiceTrait,
 };
@@ -176,7 +177,9 @@ fn svc_over_broken_cache(transfer_repo: MockDataplaneTransfersRepo) -> Dataplane
         .expect_get_dataplane_transfer_logs_repo()
         .return_const(logs_arc);
 
-    DataplaneTransferService::new(Arc::new(factory), Arc::new(BrokenCache))
+    let mut uses = MockConnectorUsesServiceTrait::new();
+    uses.expect_end().returning(|_| ());
+    DataplaneTransferService::new(Arc::new(factory), Arc::new(BrokenCache), Arc::new(uses))
 }
 
 /// A failing cache read on `get_one` falls back to the repository, on every call.

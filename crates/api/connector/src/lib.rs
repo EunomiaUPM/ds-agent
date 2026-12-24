@@ -21,13 +21,9 @@
 mod facade;
 #[cfg(feature = "remote")]
 mod remote;
-mod transfer_guard;
 mod views;
 
 pub use facade::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};
 #[cfg(feature = "remote")]
-pub use remote::{ActiveTransferRemoteGuard, ConnectorInstanceRemoteFacade};
-pub use transfer_guard::{
-    ActiveTransferGuard, ActiveTransfers, LateBoundTransferGuard, MockActiveTransferGuard,
-};
+pub use remote::ConnectorInstanceRemoteFacade;
 pub use views::*;

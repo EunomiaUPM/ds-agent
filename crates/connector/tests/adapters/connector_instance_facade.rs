@@ -18,8 +18,9 @@
 //! ConnectorInstanceFacadeTrait: the in-process facade and the HTTP facade answer alike,
 //! against a fake service behind the real routes and the management door.
 
+use std::collections::BTreeSet;
 use std::str::FromStr;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use common_dsp::routes::connector as routes;
@@ -34,7 +35,7 @@ use connector_api::{
 };
 use serde_json::Value;
 use urn::Urn;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::{RolePath, UserInfo, Visibility};
 use ymir_oauth::OwnerScope;
 
@@ -83,6 +84,7 @@ fn instance() -> ConnectorInstanceDto {
 struct FakeInstances {
     owner: String,
     instance: ConnectorInstanceDto,
+    uses: Mutex<BTreeSet<String>>,
 }
 
 impl FakeInstances {
@@ -90,6 +92,7 @@ impl FakeInstances {
         Arc::new(Self {
             owner: TENANT_A.to_string(),
             instance: instance(),
+            uses: Mutex::default(),
         })
     }
 
@@ -129,10 +132,24 @@ impl ConnectorInstanceServiceTrait for FakeInstances {
     async fn delete_instance_by_id(&self, _user: &UserInfo, _id: &Urn) -> Outcome<()> {
         unimplemented!("not part of the facade contract")
     }
+
+    async fn start_use(&self, user: &UserInfo, id: &Urn, transfer: &Urn) -> Outcome<()> {
+        if self.visible(user, *id == self.instance.id).is_none() {
+            return Err(Errors::missing_resource(id.to_string(), "no such instance"));
+        }
+        self.uses.lock().unwrap().insert(transfer.to_string());
+        Ok(())
+    }
+
+    async fn end_use(&self, _user: &UserInfo, _id: &Urn, transfer: &Urn) -> Outcome<()> {
+        self.uses.lock().unwrap().remove(transfer.as_str());
+        Ok(())
+    }
 }
 
-async fn facades() -> (ConnectorInstanceLocalFacade, ConnectorInstanceRemoteFacade) {
-    let service = FakeInstances::new();
+async fn facades(
+    service: Arc<FakeInstances>,
+) -> (ConnectorInstanceLocalFacade, ConnectorInstanceRemoteFacade) {
     let instances = ConnectorInstanceRouter::new(service.clone()).router();
     let app = Router::new().nest(routes::instances::PREFIX, instances);
     let served = ServedAgent::serve("/api/v1/connector", ServedAgent::guarded(app)).await;
@@ -149,7 +166,7 @@ fn whole(answer: Outcome<Option<ConnectorInstanceDto>>) -> Outcome<Option<Value>
 /// `None`.
 #[tokio::test]
 async fn an_instance_is_read_alike() {
-    let (local, remote) = facades().await;
+    let (local, remote) = facades(FakeInstances::new()).await;
     let missing = Urn::from_str("urn:connector-instance:missing").unwrap();
     for (asked, some) in [(instance_urn(), true), (missing, false)] {
         let found = SameAnswer::of(
@@ -166,4 +183,30 @@ async fn an_instance_is_read_alike() {
         );
         assert_eq!(found.unwrap().is_some(), some, "{asked}");
     }
+}
+
+/// A use is kept once however often it is said, ends once, and needs an instance.
+#[tokio::test]
+async fn uses_are_said_alike() {
+    let service = FakeInstances::new();
+    let (local, remote) = facades(service.clone()).await;
+    let facades: [&dyn ConnectorInstanceFacadeTrait; 2] = [&local, &remote];
+    let transfer = Urn::from_str("urn:dataplane-transfer:1").unwrap();
+    for facade in facades {
+        for _ in 0..2 {
+            let started = facade.start_use(&instance_urn(), &transfer).await;
+            started.unwrap();
+        }
+        assert_eq!(service.uses.lock().unwrap().len(), 1);
+        for _ in 0..2 {
+            facade.end_use(&instance_urn(), &transfer).await.unwrap();
+        }
+        assert!(service.uses.lock().unwrap().is_empty());
+    }
+    let missing = Urn::from_str("urn:connector-instance:missing").unwrap();
+    let refused = SameAnswer::of(
+        local.start_use(&missing, &transfer).await,
+        remote.start_use(&missing, &transfer).await,
+    );
+    assert!(matches!(refused, Err(Errors::MissingResourceError { .. })));
 }

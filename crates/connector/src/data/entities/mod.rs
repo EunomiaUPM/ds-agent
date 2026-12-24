@@ -16,5 +16,6 @@
  */
 
 pub mod connector_distro_relation;
+pub mod connector_instance_uses;
 pub mod connector_instances;
 pub mod connector_templates;

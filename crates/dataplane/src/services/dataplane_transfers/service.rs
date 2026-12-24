@@ -25,14 +25,11 @@ use futures_util::future::try_join_all;
 
 use tracing::{error, warn};
 use urn::Urn;
-use ymir_core::errors::NotFoundExt;
-use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, NotFoundExt, Outcome};
 use ymir_core::types::access::UserInfo;
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
-use ymir_data::BatchRequests;
-use ymir_data::MAX_BATCH_IDS;
+use ymir_data::{BatchRequests, MAX_BATCH_IDS};
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
@@ -46,6 +43,7 @@ use crate::entities::dataplane_transfers::{
     DataplaneTransferDto, EditDataplaneTransferDto, NewDataplaneTransferDto, TransferState,
 };
 use crate::entities::filters::DataplaneTransferFilter;
+use crate::services::connector_uses::ConnectorUsesServiceTrait;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::services::events::DataplaneEvents;
 use events::{EventActor, EventSinkTrait, NoopEventSink};
@@ -56,17 +54,20 @@ pub struct DataplaneTransferService {
     data_plane_repo: Arc<dyn DataplaneRepoTrait>,
     cache: Arc<dyn EntityCacheTrait<DataplaneTransferDto>>,
     events: DataplaneEvents,
+    uses: Arc<dyn ConnectorUsesServiceTrait>,
 }
 
 impl DataplaneTransferService {
     pub fn new(
         data_plane_repo: Arc<dyn DataplaneRepoTrait>,
         cache: Arc<dyn EntityCacheTrait<DataplaneTransferDto>>,
+        uses: Arc<dyn ConnectorUsesServiceTrait>,
     ) -> Self {
         Self {
             data_plane_repo,
             cache,
             events: DataplaneEvents::new(Arc::new(NoopEventSink)),
+            uses,
         }
     }
 
@@ -118,6 +119,22 @@ impl DataplaneTransferService {
 
     fn process_cache_key(process_id: &str) -> String {
         format!("process:{process_id}")
+    }
+
+    /// Nobody deletes the connector while the transfer lasts; a transfer that cannot hold it ends.
+    async fn hold_connector(&self, user: &UserInfo, instance: &Urn, id: &Urn) -> Outcome<()> {
+        let Err(e) = self.uses.start(instance, id).await else {
+            return Ok(());
+        };
+        let over = EditDataplaneTransferDto {
+            state: Some(TransferState::Terminated),
+            reason: Some(format!("connector instance failed to be held: {e}")),
+            ..Default::default()
+        };
+        if let Err(e) = self.edit(user, id, &over).await {
+            warn!(error = %e, "a transfer without its connector was not terminated");
+        }
+        Err(e)
     }
 
     async fn enrich_process(
@@ -294,6 +311,9 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
         if let Ok(urn) = Urn::from_str(&enriched.inner.id) {
             let main_key = Self::process_cache_key(&enriched.inner.transfer_process_id);
             let _ = self.cache.set_main(&main_key, &urn, &enriched).await;
+            if let Some(instance) = &cmd.connector_instance_id {
+                self.hold_connector(user, instance, &urn).await?;
+            }
         }
 
         Ok(enriched)
@@ -402,6 +422,9 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
         };
         let main_key = Self::process_cache_key(&enriched.inner.transfer_process_id);
         let _ = self.cache.set_main(&main_key, id, &enriched).await;
+        if cmd.state == Some(TransferState::Terminated) {
+            self.uses.end(id).await;
+        }
 
         Ok(enriched)
     }
@@ -417,6 +440,7 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
             let _ = self.cache.delete_main(&main_key).await;
         }
         let _ = self.cache.delete_single(id).await;
+        self.uses.end(id).await;
         Ok(())
     }
 }

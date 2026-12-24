@@ -1,6 +1,7 @@
 # connector-api
 
-What the connector offers to other agents: a connector instance and the facade to read it.
+What the connector offers to other agents: a connector instance, the facade to read it and
+where a transfer says that it uses one.
 Templates, their parameters, tables, services and routes are in
 [`connector`](../../connector), which only the catalog agent mounts.
 
@@ -8,9 +9,8 @@ Templates, their parameters, tables, services and routes are in
 
 ```
 src/
-├── facade.rs           ConnectorInstanceFacadeTrait: what can be asked
+├── facade.rs           ConnectorInstanceFacadeTrait: read an instance, and say who uses it
 ├── remote.rs           ConnectorInstanceRemoteFacade over the catalog agent's API (feature `remote`)
-├── transfer_guard.rs   ActiveTransferGuard: whether transfers under way use an instance
 └── views/              What crosses agents
     ├── instance.rs         ConnectorInstanceDto and ConnectorMetadata
     ├── auth/               AuthenticationConfig: none, basic, bearer, API key, OAuth 2.0

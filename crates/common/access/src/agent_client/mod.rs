@@ -77,6 +77,15 @@ impl AgentClient {
         Self::as_local(answer, path)
     }
 
+    /// DELETEs `path`; a 404 is a missing resource.
+    pub async fn delete(&self, path: &str) -> Outcome<()> {
+        let headers = service_headers(&*self.vault).await;
+        let answer = http_client()
+            .send_ok(Method::DELETE, &self.url(path), headers, HttpBody::None)
+            .await;
+        Self::as_local(answer, path)
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base_url)
     }

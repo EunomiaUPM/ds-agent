@@ -20,7 +20,6 @@
 use std::sync::Arc;
 
 use axum::Router;
-use connector_api::ActiveTransferGuard;
 use dataplane::setup::DataplaneModule;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
@@ -41,7 +40,6 @@ use crate::setup::ports::AgentPorts;
 /// Transfer agent as a module, with the dataplane it mounts.
 pub struct AgentModule {
     modules: ModuleGroup,
-    active_transfers: Arc<dyn ActiveTransferGuard>,
 }
 
 impl AgentModule {
@@ -76,7 +74,6 @@ impl AgentModule {
         // The doors.
         let links = links.into_dsp(&ctx, &dataplane);
         let dataflows = links.dataflows.clone();
-        let active_transfers = dataplane.active_transfer_guard();
         let mut modules = ModuleGroup::new(SERVICE_NAME)
             .register(DspModule::compose(ctx.clone(), &extensions.frozen, links)?)
             .register(AdminModule::new(ctx));
@@ -85,13 +82,7 @@ impl AgentModule {
         }
         Ok(Self {
             modules: modules.register(dataplane),
-            active_transfers,
         })
-    }
-
-    /// Keeps the connectors with transfers under way from being deleted.
-    pub fn active_transfer_guard(&self) -> Arc<dyn ActiveTransferGuard> {
-        self.active_transfers.clone()
     }
 
     /// Transfer then its dataplane.

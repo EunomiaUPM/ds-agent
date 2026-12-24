@@ -16,8 +16,7 @@ src/
 ├── lib.rs           Crate exports: module composition, migrations, entities, services and profiles
 ├── main.rs          AgentCli::<AgentBoot>
 ├── config/          CatalogConfig (`catalog` section: governance, policy templates folder, datahub (unread
-│                    today), optional peers: auth, contracts and transfer, asked before deleting a
-│                    connector instance), AgentSettings and the standalone AgentConfig
+│                    today), optional peers: auth and contracts), AgentSettings and the standalone AgentConfig
 ├── entities/        ResourceGraph, CatalogResource, ResourceKind, ResourceSet, Vocab,
 │                    AdminDocument, OdrlOffer, PolicyTemplateDto, DataSchema, ImportPlan, Findings,
 │                    and what the events carry: CatalogResourcePayload and PolicyDefinitionPayload

@@ -32,14 +32,13 @@ use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, RootContext};
 use crate::config::DataplaneSettings;
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use crate::engine::dataplane_manager::dataplane_proxy::HTTP_LISTENER_PATH;
-use crate::http::connector_usage::ConnectorUsageRouter;
 use crate::http::dataplane_info::DataPlaneProcessesRouter;
 use crate::http::dataplane_transfer_logs::DataplaneTransferLogsRouter;
 use crate::http::transfer_events::TransferEventsRouter;
 use crate::proxy::HttpDataProxy;
 use crate::setup::context::AppContext;
 use crate::setup::ports::DataplanePorts;
-use crate::workers::{KafkaRecovery, ProxyAuditWorker};
+use crate::workers::{ConnectorReleases, KafkaRecovery, ProxyAuditWorker};
 
 /// Dataplane as a module: control API under its prefix and the data proxy.
 pub struct DataplaneModule {
@@ -89,20 +88,12 @@ impl DataplaneModule {
         self.ctx.gate.clone()
     }
 
-    /// Guard consulted by the connector service before deleting a connector instance.
-    pub fn active_transfer_guard(&self) -> Arc<dyn connector_api::ActiveTransferGuard> {
-        Arc::new(DataplaneActiveTransferGuard {
-            repo: self.ctx.repo.clone(),
-        })
-    }
-
     /// Static, so the hosting agent's migrator can list them.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         crate::get_dataplane_migrations()
     }
 
-    /// Transfer processes with their logs and events, the global event lookup and the transfers
-    /// using a connector instance.
+    /// Transfer processes with their logs and events, and the global event lookup.
     fn control_router(&self) -> Router {
         let ctx = &self.ctx;
         let events_router = TransferEventsRouter::new(ctx.events_svc.clone());
@@ -121,10 +112,6 @@ impl DataplaneModule {
             .nest(
                 dataplane::transfer_events::PREFIX,
                 events_router.events_sub_router(),
-            )
-            .nest(
-                dataplane::connector_instances::PREFIX,
-                ConnectorUsageRouter::new(self.active_transfer_guard()).router(),
             )
             .route_layer(Access::management(ctx.oauth_validator.clone()))
     }
@@ -176,8 +163,11 @@ impl AgentModuleTrait for DataplaneModule {
             Some(ks),
             self.ctx.kafka_supervisor.clone(),
         );
-        let mut workers: Vec<Box<dyn BackgroundWorker>> =
-            vec![Box::new(PeriodicWorker::new(recovery))];
+        let releases = ConnectorReleases::new(self.ctx.uses_svc.clone());
+        let mut workers: Vec<Box<dyn BackgroundWorker>> = vec![
+            Box::new(PeriodicWorker::new(recovery)),
+            Box::new(PeriodicWorker::new(releases)),
+        ];
         let audit = self
             .audit_worker
             .lock()
@@ -187,19 +177,5 @@ impl AgentModuleTrait for DataplaneModule {
             workers.push(Box::new(audit));
         }
         workers
-    }
-}
-
-struct DataplaneActiveTransferGuard {
-    repo: Arc<dyn crate::data::factory_trait::DataplaneRepoTrait>,
-}
-
-#[async_trait::async_trait]
-impl connector_api::ActiveTransferGuard for DataplaneActiveTransferGuard {
-    async fn count_active_transfers(&self, instance_id: &urn::Urn) -> Outcome<u64> {
-        self.repo
-            .get_dataplane_transfers_repo()
-            .count_active_by_connector_instance(instance_id)
-            .await
     }
 }

@@ -21,7 +21,6 @@ use std::sync::Arc;
 
 use common_access::AgentClient;
 use common_dsp::routes::connector::instances;
-use common_dsp::routes::dataplane::connector_instances;
 use urn::Urn;
 use ymir_core::config::address::ApiAddress;
 use ymir_core::errors::Outcome;
@@ -29,9 +28,7 @@ use ymir_core::types::JsonLd;
 use ymir_http::routes::fill;
 use ymir_vault::VaultTrait;
 
-use crate::{
-    ActiveTransferGuard, ActiveTransfers, ConnectorInstanceDto, ConnectorInstanceFacadeTrait,
-};
+use crate::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait};
 
 /// Instances read from the catalog agent's connector API.
 ///
@@ -51,6 +48,10 @@ impl ConnectorInstanceRemoteFacade {
         Self {
             client: AgentClient::new(catalog, &prefix, vault),
         }
+    }
+
+    fn of_use(instance: &Urn, transfer: &Urn) -> String {
+        fill(&fill(instances::USE, instance.as_str()), transfer.as_str())
     }
 
     async fn find(&self, route: &str, id: &Urn) -> Outcome<Option<ConnectorInstanceDto>> {
@@ -73,33 +74,15 @@ impl ConnectorInstanceFacadeTrait for ConnectorInstanceRemoteFacade {
     ) -> Outcome<Option<ConnectorInstanceDto>> {
         self.find(instances::BY_DISTRIBUTION, distribution_id).await
     }
-}
 
-/// The transfers using an instance, counted by the transfer agent. When it does not answer, the
-/// error stops the deletion.
-pub struct ActiveTransferRemoteGuard {
-    client: AgentClient,
-}
-
-impl ActiveTransferRemoteGuard {
-    /// Path segment the transfer agent mounts its dataplane under.
-    const SERVICE: &'static str = "/transfer-agent/dataplane";
-
-    /// `transfer` locates the agent hosting the dataplane.
-    pub fn new(transfer: &ApiAddress, vault: Arc<dyn VaultTrait>) -> Self {
-        let prefix = format!("{}{}", Self::SERVICE, connector_instances::PREFIX);
-        Self {
-            client: AgentClient::new(transfer, &prefix, vault),
-        }
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "connector"))]
+    async fn start_use(&self, instance: &Urn, transfer: &Urn) -> Outcome<()> {
+        let path = Self::of_use(instance, transfer);
+        self.client.put(&path, &()).await
     }
-}
 
-#[async_trait::async_trait]
-impl ActiveTransferGuard for ActiveTransferRemoteGuard {
-    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
-    async fn count_active_transfers(&self, instance_id: &Urn) -> Outcome<u64> {
-        let path = fill(connector_instances::ACTIVE_TRANSFERS, instance_id.as_str());
-        let count: ActiveTransfers = self.client.get(&path).await?;
-        Ok(count.active)
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "connector"))]
+    async fn end_use(&self, instance: &Urn, transfer: &Urn) -> Outcome<()> {
+        self.client.delete(&Self::of_use(instance, transfer)).await
     }
 }

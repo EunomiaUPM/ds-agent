@@ -32,8 +32,7 @@ use sea_orm::{
 };
 use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_data::paginated_spec::{Cursor, SelectCursorExt};
-use ymir_data::paginated_spec::{Page, Sort};
+use ymir_data::paginated_spec::{Cursor, Page, SelectCursorExt, Sort};
 
 pub struct DataplaneTransfersRepoForSql {
     db: Arc<DatabaseConnection>,
@@ -166,19 +165,6 @@ impl DataplaneTransfersRepo for DataplaneTransfersRepoForSql {
     ) -> Outcome<Option<dataplane_transfers::Model>> {
         Entity::find_by_id(id.to_string())
             .one(self.db.as_ref())
-            .await
-            .map_err(Self::fetch_err)
-    }
-
-    #[tracing::instrument(level = "debug", skip_all, err)]
-    async fn count_active_by_connector_instance(
-        &self,
-        connector_instance_id: &Urn,
-    ) -> Outcome<u64> {
-        Entity::find()
-            .filter(Column::ConnectorInstanceId.eq(connector_instance_id.to_string()))
-            .filter(Column::State.ne(dataplane_transfers::TransferState::Terminated))
-            .count(self.db.as_ref())
             .await
             .map_err(Self::fetch_err)
     }

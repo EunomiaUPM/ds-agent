@@ -20,7 +20,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
-mod connector_usage;
+mod connector_uses;
 mod data_access_gate;
 mod delivery_tracker;
 mod l1_cache;

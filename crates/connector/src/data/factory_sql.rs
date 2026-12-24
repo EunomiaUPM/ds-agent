@@ -24,14 +24,17 @@ use crate::data::factory_trait::ConnectorRepoTrait;
 use crate::data::repo_sql::connector_distro_relation_repo::ConnectorDistroRelationRepoForSql;
 use crate::data::repo_sql::connector_instance_repo::ConnectorInstanceRepoForSql;
 use crate::data::repo_sql::connector_template_repo::ConnectorTemplateRepoForSql;
+use crate::data::repo_sql::connector_use_repo::ConnectorUseRepoForSql;
 use crate::data::repo_traits::connector_distro_relation_repo::ConnectorDistroRelationRepoTrait;
 use crate::data::repo_traits::connector_instance_repo::ConnectorInstanceRepoTrait;
 use crate::data::repo_traits::connector_template_repo::ConnectorTemplateRepoTrait;
+use crate::data::repo_traits::connector_use_repo::ConnectorUseRepoTrait;
 
 pub struct ConnectorRepoForSql {
     templates_repo: Arc<dyn ConnectorTemplateRepoTrait>,
     instances_repo: Arc<dyn ConnectorInstanceRepoTrait>,
     relation_repo: Arc<dyn ConnectorDistroRelationRepoTrait>,
+    uses_repo: Arc<dyn ConnectorUseRepoTrait>,
 }
 
 impl ConnectorRepoForSql {
@@ -43,7 +46,8 @@ impl ConnectorRepoForSql {
         Self {
             templates_repo: Arc::new(ConnectorTemplateRepoForSql::new(exec.clone())),
             instances_repo: Arc::new(ConnectorInstanceRepoForSql::new(exec.clone())),
-            relation_repo: Arc::new(ConnectorDistroRelationRepoForSql::new(exec)),
+            relation_repo: Arc::new(ConnectorDistroRelationRepoForSql::new(exec.clone())),
+            uses_repo: Arc::new(ConnectorUseRepoForSql::new(exec)),
         }
     }
 }
@@ -59,6 +63,10 @@ impl ConnectorRepoTrait for ConnectorRepoForSql {
 
     fn get_distro_relation_repo(&self) -> Arc<dyn ConnectorDistroRelationRepoTrait> {
         self.relation_repo.clone()
+    }
+
+    fn get_uses_repo(&self) -> Arc<dyn ConnectorUseRepoTrait> {
+        self.uses_repo.clone()
     }
 
     fn scoped(&self, exec: &Executor) -> Arc<dyn ConnectorRepoTrait> {

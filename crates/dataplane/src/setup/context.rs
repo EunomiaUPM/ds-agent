@@ -37,6 +37,7 @@ use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use crate::entities::dataplane_transfers::DataplaneTransferDto;
 use crate::proxy::{DataAccessGate, DeliveryTracker, ProxyAuditSender};
 use crate::relay::{KafkaLeaseManager, KafkaRelaySupervisor, RdkafkaConsumerFactory};
+use crate::services::connector_uses::ConnectorUsesService;
 use crate::services::dataplane_transfer_logs::service::DataplaneTransferLogsService;
 use crate::services::dataplane_transfers::service::DataplaneTransferService;
 use crate::services::transfer_events::service::TransferEventsService;
@@ -49,6 +50,7 @@ use events::EventSinkTrait;
 pub struct AppContext {
     pub repo: Arc<dyn DataplaneRepoTrait>,
     pub transfer_svc: Arc<DataplaneTransferService>,
+    pub uses_svc: Arc<ConnectorUsesService>,
     pub logs_svc: Arc<DataplaneTransferLogsService>,
     pub events_svc: Arc<TransferEventsService>,
     pub keystore_lookup: Arc<KeystoreClientImpl>,
@@ -105,8 +107,13 @@ impl AppContext {
         let (audit_tx, audit_worker) =
             ProxyAuditWorker::open(repo.clone(), ProxyAuditWorker::DEFAULT_CAPACITY);
         let audit_worker = audit_worker.with_events(events.clone());
+        let uses_svc = Arc::new(ConnectorUsesService::new(
+            repo.clone(),
+            ports.connector.clone(),
+        ));
         let transfer_svc = Arc::new(
-            DataplaneTransferService::new(repo.clone(), cache).with_events(events.clone()),
+            DataplaneTransferService::new(repo.clone(), cache, uses_svc.clone())
+                .with_events(events.clone()),
         );
 
         let secret_store = ports.keystore.secrets.clone();
@@ -156,6 +163,7 @@ impl AppContext {
             events_svc: Arc::new(TransferEventsService::new(repo.clone())),
             repo,
             transfer_svc,
+            uses_svc,
             keystore_lookup,
             oauth_refresher,
             connector: ports.connector.clone(),

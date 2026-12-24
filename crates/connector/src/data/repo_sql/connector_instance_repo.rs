@@ -15,10 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, RuntimeErr, SqlxError};
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, RuntimeErr, SqlErr, SqlxError};
 use ymir_core::errors::{Outcome, RepoIntoErrors};
-use ymir_data::repo::sea_orm::Executor;
-use ymir_data::repo::sea_orm::OwnerScopeExt;
+use ymir_data::repo::sea_orm::{Executor, OwnerScopeExt};
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::data::entities::connector_instances;
@@ -208,10 +207,14 @@ impl ConnectorInstanceRepoTrait for ConnectorInstanceRepoForSql {
             .exec_with_returning(&self.db_connection)
             .await
             .map_err(|err| {
-                ConnectorAgentRepoErrors::ConnectorInstanceRepoErrors(
-                    ConnectorInstanceRepoErrors::ErrorDeletingInstance(err.to_string()),
-                )
-                .into_errors()
+                // A transfer that started using it meanwhile.
+                let why = match err.sql_err() {
+                    Some(SqlErr::ForeignKeyConstraintViolation(_)) => {
+                        ConnectorInstanceRepoErrors::InstanceInUse(instance_id.to_string())
+                    }
+                    _ => ConnectorInstanceRepoErrors::ErrorDeletingInstance(err.to_string()),
+                };
+                ConnectorAgentRepoErrors::ConnectorInstanceRepoErrors(why).into_errors()
             })?;
         deleted
             .into_iter()

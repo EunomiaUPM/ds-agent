@@ -54,6 +54,10 @@ pub enum ConnectorInstanceRepoErrors {
     ErrorCreatingTemplateByDuplication(String),
     #[error("Error deleting connector instance. {0}")]
     ErrorDeletingInstance(String),
+    #[error("Connector instance {0} is in use")]
+    InstanceInUse(String),
+    #[error("Error keeping who uses a connector instance. {0}")]
+    ErrorKeepingUse(String),
 }
 
 #[derive(Error, Debug)]
@@ -88,6 +92,7 @@ impl RepoIntoErrors for ConnectorInstanceRepoErrors {
                 Errors::missing_resource("connector_instance", self.to_string())
             }
             Self::ErrorCreatingTemplateByDuplication(msg) => Errors::distribution_taken(msg),
+            Self::InstanceInUse(id) => Errors::instance_in_use(id, 1),
             other => Errors::db(other.to_string()).with_source(other),
         }
     }

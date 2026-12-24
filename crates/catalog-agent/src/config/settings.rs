@@ -62,10 +62,6 @@ impl AgentSettings {
     pub fn contracts(&self) -> &ApiAddress {
         &self.peers.contracts
     }
-    /// The transfer agent, which knows the connector instances in use.
-    pub fn transfer(&self) -> Option<&ApiAddress> {
-        self.peers.transfer.as_ref()
-    }
     pub fn governance(&self) -> &GovernanceConfig {
         self.section.governance()
     }

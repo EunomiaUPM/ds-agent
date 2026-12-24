@@ -51,6 +51,10 @@ pub trait ConnectorInstanceServiceTrait: Send + Sync {
         user: &UserInfo,
         instance_dto: &mut ConnectorInstantiationDto,
     ) -> Outcome<ConnectorInstanceDto>;
-    /// Deletes the instance and its distribution links.
+    /// Deletes the instance and its distribution links; a conflict while transfers use it.
     async fn delete_instance_by_id(&self, user: &UserInfo, id: &Urn) -> Outcome<()>;
+    /// Keeps that `transfer` uses the instance, which the caller acts on.
+    async fn start_use(&self, user: &UserInfo, id: &Urn, transfer: &Urn) -> Outcome<()>;
+    /// Forgets that use; nothing to do when there was none or the caller does not act on `id`.
+    async fn end_use(&self, user: &UserInfo, id: &Urn, transfer: &Urn) -> Outcome<()>;
 }

@@ -21,10 +21,10 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use common_dsp::routes::connector;
-use ymir_core::errors::Errors;
+use ymir_core::errors::{AppResult, Errors};
 use ymir_core::types::access::UserInfo;
 use ymir_core::types::JsonLd;
 use ymir_data::query::QuerySpec;
@@ -71,7 +71,32 @@ impl ConnectorInstanceRouter {
                 connector::instances::BY_ID,
                 delete(Self::handle_delete_instance_by_id),
             )
+            .route(
+                connector::instances::USE,
+                put(Self::handle_start_use).delete(Self::handle_end_use),
+            )
             .with_state(self)
+    }
+
+    /// Said by the agent that runs the transfer, before it starts.
+    async fn handle_start_use(
+        State(state): State<ConnectorInstanceRouter>,
+        user: UserInfo,
+        Path((id, transfer)): Path<(String, String)>,
+    ) -> AppResult<StatusCode> {
+        let (id, transfer) = (Extract::path_urn(&id)?, Extract::path_urn(&transfer)?);
+        state.service.start_use(&user, &id, &transfer).await?;
+        Ok(StatusCode::NO_CONTENT)
+    }
+
+    async fn handle_end_use(
+        State(state): State<ConnectorInstanceRouter>,
+        user: UserInfo,
+        Path((id, transfer)): Path<(String, String)>,
+    ) -> AppResult<StatusCode> {
+        let (id, transfer) = (Extract::path_urn(&id)?, Extract::path_urn(&transfer)?);
+        state.service.end_use(&user, &id, &transfer).await?;
+        Ok(StatusCode::NO_CONTENT)
     }
 
     async fn handle_upsert_instance(

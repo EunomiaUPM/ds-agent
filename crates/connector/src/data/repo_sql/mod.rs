@@ -18,3 +18,4 @@
 pub mod connector_distro_relation_repo;
 pub mod connector_instance_repo;
 pub mod connector_template_repo;
+pub mod connector_use_repo;

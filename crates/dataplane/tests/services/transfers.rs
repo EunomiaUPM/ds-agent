@@ -32,20 +32,20 @@ use dataplane::data::repo::dataplane_transfer::{
 use dataplane::data::repo::dataplane_transfer_log::{
     DataplaneTransferLogsRepo, MockDataplaneTransferLogsRepo,
 };
-use dataplane::data::sea_orm::orm::dataplane_transfer_logs;
-use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::data::sea_orm::orm::dataplane_transfers::{
     InteractionMode, TransferRole, TransferState,
 };
+use dataplane::data::sea_orm::orm::{dataplane_transfer_logs, dataplane_transfers};
 use dataplane::entities::dataplane_transfers::{EditDataplaneTransferDto, NewDataplaneTransferDto};
 use dataplane::entities::filters::DataplaneTransferFilter;
+use dataplane::services::connector_uses::MockConnectorUsesServiceTrait;
 use dataplane::services::dataplane_transfers::{
     DataplaneTransferService, DataplaneTransferServiceTrait,
 };
 use events::{EventEnvelope, EventSeverity, EventSinkTrait};
 use urn::Urn;
 use ymir_cache::entity::NoopCache;
-use ymir_core::errors::RepoIntoErrors;
+use ymir_core::errors::{Errors, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, Sort};
 use ymir_data::BatchRequests;
 use ymir_oauth::OwnerScope;
@@ -116,7 +116,22 @@ fn default_logs_repo() -> MockDataplaneTransferLogsRepo {
     repo
 }
 
+/// Holds and releases every connector.
+fn any_uses() -> MockConnectorUsesServiceTrait {
+    let mut uses = MockConnectorUsesServiceTrait::new();
+    uses.expect_start().returning(|_, _| Ok(()));
+    uses.expect_end().returning(|_| ());
+    uses
+}
+
 fn make_test_svc(transfer_repo: MockDataplaneTransfersRepo) -> DataplaneTransferService {
+    svc_with_uses(transfer_repo, any_uses())
+}
+
+fn svc_with_uses(
+    transfer_repo: MockDataplaneTransfersRepo,
+    uses: MockConnectorUsesServiceTrait,
+) -> DataplaneTransferService {
     let mut factory = MockDataplaneRepoTrait::new();
     let transfer_arc: Arc<dyn DataplaneTransfersRepo> = Arc::new(transfer_repo);
     let field_arc: Arc<dyn DataplaneFieldRepoTrait> = Arc::new(default_field_repo());
@@ -132,7 +147,11 @@ fn make_test_svc(transfer_repo: MockDataplaneTransfersRepo) -> DataplaneTransfer
         .expect_get_dataplane_transfer_logs_repo()
         .return_const(logs_arc);
 
-    DataplaneTransferService::new(Arc::new(factory), Arc::new(NoopCache::new()))
+    DataplaneTransferService::new(
+        Arc::new(factory),
+        Arc::new(NoopCache::new()),
+        Arc::new(uses),
+    )
 }
 
 /// Reading a record of another tenant is not found: the lookup only searches the
@@ -458,8 +477,12 @@ async fn create_and_edit_propagate_normalized_reason_to_transfer_logs_and_events
         .return_const(logs_arc);
 
     let sink = CaptureSink::new();
-    let svc = DataplaneTransferService::new(Arc::new(factory), Arc::new(NoopCache::new()))
-        .with_events(sink.clone());
+    let svc = DataplaneTransferService::new(
+        Arc::new(factory),
+        Arc::new(NoopCache::new()),
+        Arc::new(any_uses()),
+    )
+    .with_events(sink.clone());
     let owner = TestUsers::user("tenant-reason", "/admin/tenant-reason");
 
     let mut create_cmd = make_new_dto();
@@ -542,4 +565,70 @@ async fn create_and_edit_propagate_normalized_reason_to_transfer_logs_and_events
         events[2].payload["error_reason"].as_str(),
         Some(term_reason)
     );
+}
+
+/// A repository holding transfer 50, whose states it records.
+fn one_transfer(states: &Arc<Mutex<Vec<TransferState>>>) -> MockDataplaneTransfersRepo {
+    let mut repo = MockDataplaneTransfersRepo::new();
+    repo.expect_create_dataplane_transfers()
+        .returning(|_| Ok(make_transfer_model(50, "tenant-1")));
+    repo.expect_get_dataplane_transfers_by_id()
+        .returning(|_, _| Ok(Some(make_transfer_model(50, "tenant-1"))));
+    let states = states.clone();
+    repo.expect_put_dataplane_transfers()
+        .returning(move |_, _, edit| {
+            states.lock().unwrap().extend(edit.state.clone());
+            Ok(make_transfer_model(50, "tenant-1"))
+        });
+    repo
+}
+
+fn over_a_connector() -> NewDataplaneTransferDto {
+    let mut cmd = make_new_dto();
+    cmd.connector_instance_id = Some(test_urn(7));
+    cmd
+}
+
+/// A transfer holds its connector from the start until it is terminated.
+#[tokio::test]
+async fn a_transfer_holds_its_connector_while_it_lasts() {
+    let states = Arc::default();
+    let mut uses = MockConnectorUsesServiceTrait::new();
+    uses.expect_start()
+        .withf(|instance, transfer| *instance == test_urn(7) && *transfer == test_urn(50))
+        .times(1)
+        .returning(|_, _| Ok(()));
+    uses.expect_end()
+        .withf(|transfer| *transfer == test_urn(50))
+        .times(1)
+        .returning(|_| ());
+    let svc = svc_with_uses(one_transfer(&states), uses);
+    let user = TestUsers::alone("tenant-1");
+
+    svc.create(&user, &over_a_connector()).await.unwrap();
+    for state in [TransferState::Started, TransferState::Terminated] {
+        let edit = EditDataplaneTransferDto {
+            state: Some(state),
+            ..Default::default()
+        };
+        svc.edit(&user, &test_urn(50), &edit).await.unwrap();
+    }
+}
+
+/// When the connector does not hear that it is in use, the transfer does not start.
+#[tokio::test]
+async fn a_transfer_that_cannot_hold_its_connector_is_terminated() {
+    let states = Arc::default();
+    let mut uses = MockConnectorUsesServiceTrait::new();
+    uses.expect_start()
+        .returning(|_, _| Err(Errors::missing_resource("instance", "gone")));
+    uses.expect_end().times(1).returning(|_| ());
+    let svc = svc_with_uses(one_transfer(&states), uses);
+
+    let refused = svc
+        .create(&TestUsers::alone("tenant-1"), &over_a_connector())
+        .await;
+
+    assert!(matches!(refused, Err(Errors::MissingResourceError { .. })));
+    assert_eq!(*states.lock().unwrap(), vec![TransferState::Terminated]);
 }

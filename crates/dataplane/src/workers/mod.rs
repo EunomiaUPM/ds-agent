@@ -17,8 +17,10 @@
 
 //! Long-running tasks of the dataplane.
 
+mod connector_releases;
 mod kafka_recovery;
 mod proxy_audit;
 
+pub use connector_releases::ConnectorReleases;
 pub use kafka_recovery::KafkaRecovery;
 pub use proxy_audit::ProxyAuditWorker;

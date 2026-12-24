@@ -34,4 +34,11 @@ pub trait ConnectorInstanceFacadeTrait: Send + Sync {
         &self,
         distribution_id: &Urn,
     ) -> Outcome<Option<ConnectorInstanceDto>>;
+
+    /// `transfer` uses `instance` from now on, so nobody deletes it; saying it twice is once. A
+    /// missing-resource error when there is no such instance.
+    async fn start_use(&self, instance: &Urn, transfer: &Urn) -> Outcome<()>;
+
+    /// `transfer` no longer uses `instance`; nothing to do when it did not.
+    async fn end_use(&self, instance: &Urn, transfer: &Urn) -> Outcome<()>;
 }

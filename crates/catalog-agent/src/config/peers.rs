@@ -24,10 +24,6 @@ pub struct CatalogPeers {
     pub auth: ApiAddress,
     /// The negotiation agent, whose DSP base the catalog announces.
     pub contracts: ApiAddress,
-    /// The transfer agent, asked whether a connector instance is in use before deleting it;
-    /// without it, instances are deleted without asking.
-    #[serde(default)]
-    pub transfer: Option<ApiAddress>,
 }
 
 impl CatalogPeers {
@@ -36,7 +32,6 @@ impl CatalogPeers {
         Self {
             auth: address.clone(),
             contracts: address.clone(),
-            transfer: Some(address.clone()),
         }
     }
 }

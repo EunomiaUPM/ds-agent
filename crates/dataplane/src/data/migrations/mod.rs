@@ -24,6 +24,7 @@ pub mod m20251128_000004_dataplane_transfer_logs;
 pub mod m20251215_000005_dataplane_agreement_uses;
 pub mod m20261216_000006_drop_dataplane_agreement_uses;
 pub mod m20261216_000007_dataplane_coordination;
+pub mod m20261224_000008_dataplane_connector_uses;
 
 /// Dataplane tables, in creation order.
 pub fn get_dataplane_migrations() -> Vec<Box<dyn MigrationTrait>> {
@@ -35,5 +36,6 @@ pub fn get_dataplane_migrations() -> Vec<Box<dyn MigrationTrait>> {
         Box::new(m20251215_000005_dataplane_agreement_uses::Migration),
         Box::new(m20261216_000006_drop_dataplane_agreement_uses::Migration),
         Box::new(m20261216_000007_dataplane_coordination::Migration),
+        Box::new(m20261224_000008_dataplane_connector_uses::Migration),
     ]
 }

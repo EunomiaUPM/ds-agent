@@ -64,7 +64,7 @@ impl BootstrapServiceTrait for AgentBoot {
             ],
         );
         let participants = Arc::new(ParticipantsRemoteFacade::new(
-            config.address().clone(),
+            upstreams.auth.clone(),
             root.vault.clone(),
         ));
         let well_known = WellKnownModule::new(participants, root.validator.clone())?;

@@ -16,7 +16,7 @@
  */
 
 //! Use cases: resources, their closures, offers, templates, offerings, peer catalogs, the main
-//! catalog, the doctor, projections and imports.
+//! catalog, the doctor, projections, imports and the events they emit.
 
 pub mod catalog_import;
 pub mod clauses;
@@ -24,6 +24,7 @@ pub mod closure;
 pub mod dataset_offerings;
 pub mod doctor;
 pub mod effective_offers;
+pub mod events;
 pub mod federation;
 pub mod governance;
 pub mod main_catalog;

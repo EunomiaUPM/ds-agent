@@ -22,7 +22,6 @@ use std::sync::Arc;
 use auth::setup::{AuthModule, AuthSeeder};
 use axum::Router;
 use bff::BffModule;
-use catalog_agent::setup::CatalogAgentModule;
 use common_access::facades::auth::AuthPorts;
 use common_extensions::ExtensionsModule;
 use common_web::public_refs::PublicResolverTrait;
@@ -162,7 +161,7 @@ impl MonolithModule {
     /// Static aggregation in cross-crate FK order; `MigratorTrait` cannot drive `compose`.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         [
-            CatalogAgentModule::migrations(),
+            catalog_agent::setup::AgentModule::migrations(),
             negotiation_agent::setup::AgentModule::migrations(),
             EventsModule::migrations(),
             AuthModule::migrations(),

@@ -698,6 +698,7 @@ dependencies = [
  "common-test-utils",
  "common-validation",
  "common-web",
+ "common-workers",
  "connector",
  "convert_case",
  "hex",

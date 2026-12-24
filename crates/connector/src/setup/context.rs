@@ -20,12 +20,13 @@
 use std::sync::Arc;
 
 use events::EventSinkTrait;
-use ymir_core::config::address::{ApiAddress, HostSetConfigTrait, Transport};
+use ymir_core::config::address::{HostSetConfigTrait, Transport};
 use ymir_data::repo::sea_orm::SeaOrmUnitOfWorkFactory;
 use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use super::ConnectorPorts;
+use crate::config::ConnectorSettings;
 use crate::data::factory_sql::ConnectorRepoForSql;
 use crate::services::connector_instance::service::ConnectorInstanceService;
 use crate::services::connector_instance::ConnectorInstanceServiceTrait;
@@ -40,9 +41,8 @@ pub struct AppContext {
 }
 
 impl AppContext {
-    /// `address` is the catalog agent's, which hosts the connector.
     pub fn build(
-        address: &ApiAddress,
+        settings: &ConnectorSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: &ConnectorPorts,
@@ -51,7 +51,7 @@ impl AppContext {
         let mut instance_svc = ConnectorInstanceService::new(
             repo.clone(),
             ports.catalog.clone(),
-            address.hosts.url(Transport::Http),
+            settings.address().hosts.url(Transport::Http),
         )
         .with_units(Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())))
         .with_event_sink(events.clone());

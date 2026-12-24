@@ -76,13 +76,9 @@ impl OdrlPolicyService {
 
     async fn emit_deleted(&self, offer: &OdrlOffer) {
         let ctx = self.ctx();
-        crate::setup::CatalogEvents::odrl_offer(
-            ctx.events.as_ref(),
-            offer,
-            events::ResourceAction::Deleted,
-            None,
-        )
-        .await;
+        ctx.events
+            .odrl_offer(offer, events::ResourceAction::Deleted, None)
+            .await;
     }
 }
 
@@ -186,13 +182,13 @@ impl OdrlPolicyServiceTrait for OdrlPolicyService {
         if !ctx.defer_side_effects {
             ctx.cache.invalidate().await;
         }
-        crate::setup::CatalogEvents::odrl_offer(
-            ctx.events.as_ref(),
-            &stored,
-            events::ResourceAction::Created,
-            Some(events::EventActor::human(user)),
-        )
-        .await;
+        ctx.events
+            .odrl_offer(
+                &stored,
+                events::ResourceAction::Created,
+                Some(events::EventActor::human(user)),
+            )
+            .await;
         Ok(stored)
     }
 

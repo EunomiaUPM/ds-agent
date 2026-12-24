@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use events::ResourceAction;
-use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink, TypedEventSink};
+use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink};
 use log::error;
 use ymir_core::errors::{Errors, Outcome};
 
@@ -31,45 +31,26 @@ use crate::entities::parameters::connector_template_walker::ConnectorTemplateWal
 use crate::entities::parameters::template_parameters_extractor::TemplateParametersExtractor;
 use crate::entities::parameters::template_parameters_validator::TemplateParametersValidator;
 use crate::entities::parameters::ParameterDefinition;
-use crate::event_payloads::ConnectorLifecyclePayload;
 use crate::services::connector_template::ConnectorTemplateServiceTrait;
+use crate::services::events::ConnectorEvents;
 
 pub struct ConnectorTemplateService {
     repo: Arc<dyn ConnectorRepoTrait>,
-    events: Arc<dyn EventSinkTrait>,
+    events: ConnectorEvents,
 }
 
 impl ConnectorTemplateService {
     pub fn new(repo: Arc<dyn ConnectorRepoTrait>) -> Self {
         Self {
             repo,
-            events: Arc::new(NoopEventSink),
+            events: ConnectorEvents::new(Arc::new(NoopEventSink)),
         }
     }
 
     /// Publishes template lifecycle events on `events`.
     pub fn with_event_sink(mut self, events: Arc<dyn EventSinkTrait>) -> Self {
-        self.events = events;
+        self.events = ConnectorEvents::new(events);
         self
-    }
-
-    async fn emit_lifecycle(
-        &self,
-        ctx: EventContext,
-        action: ResourceAction,
-        connector_id: String,
-        name: String,
-        connector_type: Option<String>,
-    ) {
-        let payload = ConnectorLifecyclePayload {
-            action,
-            connector_kind: "template".to_string(),
-            connector_id,
-            name,
-            connector_type,
-            status: None,
-        };
-        self.events.emit_or_warn(&ctx, &payload).await;
     }
 
     fn map_model_to_dto(model: connector_templates::Model) -> Outcome<ConnectorTemplateDto> {
@@ -241,14 +222,15 @@ impl ConnectorTemplateServiceTrait for ConnectorTemplateService {
             InteractionConfig::Pull(_) => "pull",
             InteractionConfig::Push(_) => "push",
         };
-        self.emit_lifecycle(
-            EventContext::for_owner(owner).with_actor(EventActor::human(user)),
-            ResourceAction::Created,
-            format!("{template_name}:{template_version}"),
-            template_name,
-            Some(connector_type.to_string()),
-        )
-        .await;
+        self.events
+            .template(
+                EventContext::for_owner(owner).with_actor(EventActor::human(user)),
+                ResourceAction::Created,
+                format!("{template_name}:{template_version}"),
+                template_name,
+                Some(connector_type.to_string()),
+            )
+            .await;
         Ok(result)
     }
 
@@ -264,14 +246,15 @@ impl ConnectorTemplateServiceTrait for ConnectorTemplateService {
             .delete_template_by_name_and_version(&OwnerScope::acting(user), name, version)
             .await?;
 
-        self.emit_lifecycle(
-            EventContext::for_user(user),
-            ResourceAction::Deleted,
-            format!("{name}:{version}"),
-            name.to_string(),
-            None,
-        )
-        .await;
+        self.events
+            .template(
+                EventContext::for_user(user),
+                ResourceAction::Deleted,
+                format!("{name}:{version}"),
+                name.to_string(),
+                None,
+            )
+            .await;
 
         Ok(())
     }

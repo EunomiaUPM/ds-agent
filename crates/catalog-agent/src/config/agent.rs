@@ -28,13 +28,13 @@ use ymir_module_loader::config::{ConnectionConfig, ConnectionConfigTrait};
 use ymir_oauth::config::{OauthConfig, OauthConfigTrait};
 use ymir_vault::config::{VaultConfig, VaultConfigTrait};
 
-use super::{CatalogConfig, CatalogSettings};
+use super::{AgentSettings, CatalogConfig};
 
 /// The catalog agent run on its own: defaults, then the YAML file, then the `EUNOMIA_DS_AGENT__…`
 /// variables. The same flat file as the monolith; it reads only what it needs.
 #[derive(Deserialize, Serialize, Clone, Debug)]
 #[serde(default)]
-pub struct CatalogAgentConfig {
+pub struct AgentConfig {
     address: ApiAddress,
     connection: ConnectionConfig,
     db: DatabaseConfig,
@@ -52,7 +52,7 @@ pub struct CatalogAgentConfig {
     catalog: CatalogConfig,
 }
 
-impl Default for CatalogAgentConfig {
+impl Default for AgentConfig {
     fn default() -> Self {
         let hosts = HostSetConfig {
             http: HostConfig::local(1100),
@@ -77,10 +77,7 @@ impl Default for CatalogAgentConfig {
     }
 }
 
-impl CatalogAgentConfig {
-    pub fn cache(&self) -> &CacheConfig {
-        &self.cache
-    }
+impl AgentConfig {
     pub fn agreements(&self) -> &AgreementLimits {
         &self.agreements
     }
@@ -91,52 +88,52 @@ impl CatalogAgentConfig {
         &self.catalog
     }
     /// What the catalog runs with.
-    pub fn settings(&self) -> CatalogSettings {
-        CatalogSettings::new(&self.address, &self.catalog)
+    pub fn settings(&self) -> AgentSettings {
+        AgentSettings::new(&self.address, &self.catalog, &self.cache)
     }
 }
 
-impl ConfigLoader for CatalogAgentConfig {
+impl ConfigLoader for AgentConfig {
     const ENV_PREFIX: &'static str = "EUNOMIA_DS_AGENT";
 }
 
-impl AddressConfigTrait for CatalogAgentConfig {
+impl AddressConfigTrait for AgentConfig {
     fn address(&self) -> &ApiAddress {
         &self.address
     }
 }
 
-impl ConnectionConfigTrait for CatalogAgentConfig {
+impl ConnectionConfigTrait for AgentConfig {
     fn connection(&self) -> &ConnectionConfig {
         &self.connection
     }
 }
 
-impl DatabaseConfigTrait for CatalogAgentConfig {
+impl DatabaseConfigTrait for AgentConfig {
     fn db(&self) -> &DatabaseConfig {
         &self.db
     }
 }
 
-impl VaultConfigTrait for CatalogAgentConfig {
+impl VaultConfigTrait for AgentConfig {
     fn vault(&self) -> &VaultConfig {
         &self.vault
     }
 }
 
-impl OauthConfigTrait for CatalogAgentConfig {
+impl OauthConfigTrait for AgentConfig {
     fn oauth(&self) -> &OauthConfig {
         &self.oauth
     }
 }
 
-impl EventsConfigTrait for CatalogAgentConfig {
+impl EventsConfigTrait for AgentConfig {
     fn events(&self) -> &EventsConfig {
         &self.events
     }
 }
 
-impl HostAliasesConfigTrait for CatalogAgentConfig {
+impl HostAliasesConfigTrait for AgentConfig {
     fn host_aliases(&self) -> &HostAliases {
         &self.host_aliases
     }

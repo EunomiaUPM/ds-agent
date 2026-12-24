@@ -15,10 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The payloads of the events the connector emits; the dataplane emits policy decisions too.
+//! The events of the connector: `connector_instances:<action>`, `connector_templates:<action>`,
+//! and the decision of the guard that keeps the instances in use from being deleted.
 
-mod connector_lifecycle;
-mod policy_decision;
+pub mod service;
 
-pub use connector_lifecycle::ConnectorLifecyclePayload;
-pub use policy_decision::{PolicyDecisionOutcome, PolicyDecisionPayload};
+pub use service::ConnectorEvents;

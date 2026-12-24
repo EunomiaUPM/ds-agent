@@ -15,47 +15,34 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Ports the catalog consumes from other agents: in-process in the monolith, over HTTP standalone.
+//! What the other agents give this one: over their APIs when it runs alone, in-process in the
+//! monolith.
 
 use std::sync::Arc;
 
 use common_access::facades::auth::AuthPorts;
 use connector::ActiveTransferGuard;
-use ymir_core::config::address::ApiAddress;
+use ymir_module_loader::config::ConnectionConfigTrait;
 use ymir_module_loader::RootContext;
 
-/// Ports the catalog agent consumes: auth and an optional active-transfer guard for connectors.
+use crate::config::AgentConfig;
+
 #[derive(Clone)]
-pub struct CatalogPorts {
+pub struct AgentPorts {
     pub auth: AuthPorts,
+    /// Asked before deleting a connector instance.
     pub transfer_guard: Option<Arc<dyn ActiveTransferGuard>>,
 }
 
-impl CatalogPorts {
-    /// Microservices: the auth agent at `auth` is reached through its API, with the vault's
-    /// service token; `is_prod` turns the TCK peer off.
-    pub fn remote(auth: &ApiAddress, is_prod: bool, root: &RootContext) -> Self {
+impl AgentPorts {
+    /// Auth through its API, with the service token of the vault. Transfer answers no guard over
+    /// the network, so an instance in use can be deleted.
+    pub fn remote(config: &AgentConfig, root: &RootContext) -> Self {
+        let settings = config.settings();
+        let is_prod = config.connection().is_prod;
         Self {
-            auth: AuthPorts::remote(auth, root.vault.clone()).with_tck(is_prod),
+            auth: AuthPorts::remote(settings.auth(), root.vault.clone()).with_tck(is_prod),
             transfer_guard: None,
         }
-    }
-
-    /// Monolith: the auth module's in-process adapters.
-    pub fn local(auth: AuthPorts) -> Self {
-        Self {
-            auth,
-            transfer_guard: None,
-        }
-    }
-
-    /// Attaches an active-transfer guard consulted before deleting connector instances.
-    pub fn with_transfer_guard(mut self, guard: Arc<dyn ActiveTransferGuard>) -> Self {
-        self.transfer_guard = Some(guard);
-        self
-    }
-
-    pub fn auth(&self) -> &AuthPorts {
-        &self.auth
     }
 }

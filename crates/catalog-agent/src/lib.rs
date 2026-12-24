@@ -20,8 +20,8 @@
 //! JSON-LD API and diagnosed by a doctor against every registered profile.
 //!
 //! It also mounts the connector, keeps the catalogs fetched from peers and builds policies from
-//! templates. [`setup::CatalogAgentModule`] composes it into a larger process and
-//! [`setup::CatalogAgentBoot`] runs it as its own service; its events use the `catalog:` prefix.
+//! templates. [`setup::AgentModule`] composes it into a larger process and
+//! [`setup::AgentBoot`] runs it as its own service; its events use the `catalog:` prefix.
 //!
 //! Modules: [`entities`], [`services`], [`data`], [`cache`], [`profiles`], [`protocols`] (DSP),
 //! [`http`], [`grpc`], [`facades`], [`setup`].
@@ -30,7 +30,6 @@ pub mod cache;
 pub mod config;
 pub mod data;
 pub mod entities;
-pub mod event_payloads;
 pub mod facades;
 pub mod grpc;
 pub mod http;

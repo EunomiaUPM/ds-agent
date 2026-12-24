@@ -15,11 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The catalog's domain: resources as RDF graphs, offers, templates and the commands and filters
-//! over them. Nothing here knows about the database or HTTP.
+//! The catalog's domain: resources as RDF graphs, offers, templates, the commands and filters
+//! over them, and what their events carry. Nothing here knows about the database or HTTP.
 
 pub mod admin_document;
 pub mod auth_projection;
+pub mod catalog_resource;
 pub mod clauses;
 pub mod commands;
 pub mod dataset_offering;
@@ -33,6 +34,7 @@ pub mod import_plan;
 pub mod jsonld;
 pub mod odrl_offer;
 pub mod policy_composition;
+pub mod policy_definition;
 pub mod policy_instantiation;
 pub mod policy_templates;
 pub mod resource;

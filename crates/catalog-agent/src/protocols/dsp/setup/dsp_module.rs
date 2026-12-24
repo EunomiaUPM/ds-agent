@@ -33,7 +33,7 @@ pub struct DspModule {
 }
 
 impl DspModule {
-    pub fn new(app: Arc<AppContext>) -> Outcome<Self> {
+    pub fn compose(app: Arc<AppContext>) -> Outcome<Self> {
         Ok(Self {
             ctx: DspContext::build(app)?,
         })

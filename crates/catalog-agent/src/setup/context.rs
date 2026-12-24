@@ -34,7 +34,7 @@ use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::cache::CatalogCacheTrait;
-use crate::config::CatalogSettings;
+use crate::config::AgentSettings;
 use crate::data::factory::DataFactory;
 use crate::data::sea_orm::factory::SeaOrmDataFactory;
 use crate::profiles::ProfileRegistry;
@@ -50,6 +50,7 @@ use crate::services::doctor::service::DoctorService;
 use crate::services::doctor::DoctorServiceTrait;
 use crate::services::effective_offers::service::EffectiveOffersService;
 use crate::services::effective_offers::EffectiveOffersServiceTrait;
+use crate::services::events::AgentEvents;
 use crate::services::federation::service::FederationService;
 use crate::services::federation::FederationServiceTrait;
 use crate::services::governance::service::GovernanceService;
@@ -74,7 +75,7 @@ use crate::services::resources::service::ResourceService;
 use crate::services::resources::ResourceServiceTrait;
 use crate::services::schemas::service::SchemaService;
 use crate::services::schemas::SchemaServiceTrait;
-use crate::setup::ports::CatalogPorts;
+use crate::setup::ports::AgentPorts;
 
 /// The policy pieces frozen at boot: the catalog compiles offers and governance with them and
 /// decides who discovers what.
@@ -105,11 +106,12 @@ impl CatalogPolicy {
 
 /// The catalog agent's context; every service, router and adapter keeps it whole.
 pub struct AppContext {
-    pub config: Arc<CatalogSettings>,
+    pub config: Arc<AgentSettings>,
     pub repos: Arc<dyn DataFactory>,
-    pub events: Arc<dyn EventSinkTrait>,
+    pub events: AgentEvents,
     pub cache: Arc<dyn CatalogCacheTrait>,
-    pub ports: CatalogPorts,
+    /// What the other agents give us.
+    pub ports: AgentPorts,
     pub policy: CatalogPolicy,
     pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
     pub units: Arc<dyn UnitOfWorkFactoryTrait>,
@@ -237,11 +239,11 @@ impl CatalogServices {
 impl AppContext {
     /// SeaORM repos on the shared pool, transactional UoW, cache, events, ports, and own services.
     pub fn build(
-        config: &CatalogSettings,
+        config: &AgentSettings,
         root: &RootContext,
-        cache: Arc<dyn CatalogCacheTrait>,
         events: Arc<dyn EventSinkTrait>,
-        ports: CatalogPorts,
+        ports: AgentPorts,
+        cache: Arc<dyn CatalogCacheTrait>,
         policy: CatalogPolicy,
     ) -> Arc<Self> {
         let ctx = Self::with_units(
@@ -261,11 +263,11 @@ impl AppContext {
     /// Builds a context with an explicit unit-of-work factory; `attach` completes it.
     #[allow(clippy::too_many_arguments)]
     pub fn with_units(
-        config: Arc<CatalogSettings>,
+        config: Arc<AgentSettings>,
         repos: Arc<dyn DataFactory>,
         cache: Arc<dyn CatalogCacheTrait>,
         events: Arc<dyn EventSinkTrait>,
-        ports: CatalogPorts,
+        ports: AgentPorts,
         policy: CatalogPolicy,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
         units: Arc<dyn UnitOfWorkFactoryTrait>,
@@ -273,7 +275,7 @@ impl AppContext {
         Arc::new(Self {
             config,
             repos,
-            events,
+            events: AgentEvents::new(events),
             cache,
             ports,
             policy,
@@ -375,14 +377,10 @@ impl ScopedContextTrait for AppContext {
             Some(exec) => self.repos.scoped(exec),
             None => self.repos.clone(),
         };
-        let events = self
-            .events
-            .within(uow)
-            .unwrap_or_else(|| self.events.clone());
         let scoped = Arc::new(Self {
             config: self.config.clone(),
             repos,
-            events,
+            events: self.events.within(uow),
             cache: self.cache.clone(),
             ports: self.ports.clone(),
             policy: self.policy.clone(),

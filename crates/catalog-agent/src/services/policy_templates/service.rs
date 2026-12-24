@@ -187,8 +187,7 @@ impl PolicyTemplateServiceTrait for PolicyTemplateService {
             .policy_template_repo()
             .insert(&command)
             .await?;
-        crate::setup::CatalogEvents::policy_template_created(self.ctx.events.as_ref(), &stored)
-            .await;
+        self.ctx.events.policy_template_created(&stored).await;
         Ok(stored)
     }
 
@@ -225,13 +224,10 @@ impl PolicyTemplateServiceTrait for PolicyTemplateService {
         }
         repo.delete_version(&OwnerScope::acting(user), template_id, version_id)
             .await?;
-        crate::setup::CatalogEvents::policy_template_deleted(
-            self.ctx.events.as_ref(),
-            user,
-            template_id,
-            version_id,
-        )
-        .await;
+        self.ctx
+            .events
+            .policy_template_deleted(user, template_id, version_id)
+            .await;
         Ok(())
     }
 

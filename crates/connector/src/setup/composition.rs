@@ -24,11 +24,12 @@ use common_access::Access;
 use common_dsp::routes::connector;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;
-use ymir_core::config::address::{AddressConfigTrait, ApiAddress};
+use ymir_core::config::address::AddressConfigTrait;
 use ymir_module_loader::{AgentModuleTrait, RootContext};
 
 use super::context::AppContext;
 use super::ConnectorPorts;
+use crate::config::ConnectorSettings;
 use crate::facades::connector_instance_facade::local::ConnectorInstanceLocalFacade;
 use crate::facades::connector_instance_facade::ConnectorInstanceFacadeTrait;
 use crate::http::connector_instance::ConnectorInstanceRouter;
@@ -41,21 +42,20 @@ pub struct ConnectorModule {
 }
 
 impl ConnectorModule {
-    /// Builds the services on the catalog agent's address and root context.
     pub fn compose(
-        address: &ApiAddress,
+        settings: &ConnectorSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: &ConnectorPorts,
     ) -> Self {
         Self {
-            prefix: format!("{}/connector", address.api_path()),
-            ctx: AppContext::build(address, root, events, ports),
+            prefix: format!("{}/connector", settings.address().api_path()),
+            ctx: AppContext::build(settings, root, events, ports),
         }
     }
 
-    /// Instances served in-process, for agents sharing the catalog's process.
-    pub fn local_connector_instances(&self) -> Arc<dyn ConnectorInstanceFacadeTrait> {
+    /// Its instances, for the agents of the process.
+    pub fn facade(&self) -> Arc<dyn ConnectorInstanceFacadeTrait> {
         Arc::new(ConnectorInstanceLocalFacade::new(
             self.ctx.instance_svc.clone(),
         ))

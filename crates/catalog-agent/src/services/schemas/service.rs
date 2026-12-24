@@ -177,7 +177,7 @@ impl SchemaService {
     async fn store(&self, command: NewSchemaVersionCommand) -> Outcome<SchemaView> {
         let ctx = self.ctx();
         let stored = ctx.repos.schema_repo().insert(&command).await?;
-        crate::setup::CatalogEvents::schema_created(ctx.events.as_ref(), &stored).await;
+        ctx.events.schema_created(&stored).await;
         Ok(self.view(stored))
     }
 
@@ -344,14 +344,14 @@ impl SchemaServiceTrait for SchemaService {
             Some(v) => format!("{id}/{v}"),
             None => id.to_string(),
         };
-        crate::setup::CatalogEvents::schema_deleted(
-            ctx.events.as_ref(),
-            &versions[0].owner(),
-            deleted,
-            version,
-            events::EventActor::human(user),
-        )
-        .await;
+        ctx.events
+            .schema_deleted(
+                &versions[0].owner(),
+                deleted,
+                version,
+                events::EventActor::human(user),
+            )
+            .await;
         Ok(())
     }
 

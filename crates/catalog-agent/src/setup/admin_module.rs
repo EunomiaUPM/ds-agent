@@ -48,11 +48,11 @@ use crate::http::schemas::{PublicSchemaRouter, SchemaRouter};
 use crate::setup::context::AppContext;
 use crate::SERVICE_NAME;
 
-pub struct CatalogAdminModule {
+pub struct AdminModule {
     ctx: Arc<AppContext>,
 }
 
-impl CatalogAdminModule {
+impl AdminModule {
     pub fn new(ctx: Arc<AppContext>) -> Self {
         Self { ctx }
     }
@@ -82,7 +82,7 @@ impl CatalogAdminModule {
     }
 }
 
-impl AgentModuleTrait for CatalogAdminModule {
+impl AgentModuleTrait for AdminModule {
     fn name(&self) -> &'static str {
         "catalog-admin"
     }

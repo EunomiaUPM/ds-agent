@@ -367,7 +367,7 @@ impl CatalogImportServiceTrait for CatalogImportService {
             .iter()
             .map(|write| (&write.resource, events::ResourceAction::Imported))
             .collect();
-        crate::setup::CatalogEvents::resources_batch(self.ctx.events.as_ref(), &events, None).await;
+        self.ctx.events.resources_batch(&events, None).await;
         report.imported = true;
         Ok(report)
     }

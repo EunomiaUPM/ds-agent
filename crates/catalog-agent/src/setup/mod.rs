@@ -15,18 +15,18 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The agent as a module and as a standalone binary, plus its seeders.
+//! Builds the agent, as a module and as a binary. Read in this order: `boot`, `ports`, `context`,
+//! `composition`, `seeders`. `admin_module` is the door of its users; peers and public readers
+//! come through `protocols::dsp` and `profiles`.
 
 mod admin_module;
 mod boot;
 mod composition;
 pub mod context;
-pub mod events;
 mod ports;
 mod seeders;
 
-pub use boot::CatalogAgentBoot;
-pub use composition::CatalogAgentModule;
-pub use events::CatalogEvents;
-pub use ports::CatalogPorts;
+pub use boot::AgentBoot;
+pub use composition::AgentModule;
+pub use ports::AgentPorts;
 pub use seeders::{MainCatalogProvisioner, PolicyTemplateLoader, RegistrySync};

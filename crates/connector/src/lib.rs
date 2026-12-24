@@ -26,9 +26,9 @@
 //! Modules: [`entities`] (templates, instances, auth and interaction config), [`services`],
 //! [`facades`], [`data`], [`http`], [`setup`].
 
+pub mod config;
 pub mod data;
 pub mod entities;
-pub mod event_payloads;
 pub mod facades;
 pub mod http;
 pub mod services;

@@ -22,6 +22,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use common_flow::CtxRef;
+use events::ResourceAction;
 use serde_json::{json, Value};
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
@@ -215,15 +216,9 @@ impl ResourceService {
         }
     }
 
-    async fn emit(&self, resource: &CatalogResource, action: &str) {
+    async fn emit(&self, resource: &CatalogResource, action: ResourceAction) {
         let ctx = self.ctx();
-        crate::setup::CatalogEvents::resource(
-            ctx.events.as_ref(),
-            resource,
-            crate::setup::CatalogEvents::map_resource_action(action),
-            None,
-        )
-        .await;
+        ctx.events.resource(resource, action, None).await;
     }
 
     fn reason(path: &str, message: String) -> ErrorReason {
@@ -409,7 +404,7 @@ impl ResourceServiceTrait for ResourceService {
             ctx.cache.invalidate().await;
             ctx.registry().sync_saved(&stored).await;
         }
-        self.emit(&stored, "create").await;
+        self.emit(&stored, ResourceAction::Created).await;
         Ok(stored)
     }
 
@@ -448,7 +443,7 @@ impl ResourceServiceTrait for ResourceService {
             ctx.cache.invalidate().await;
             ctx.registry().sync_saved(&stored).await;
         }
-        self.emit(&stored, "create").await;
+        self.emit(&stored, ResourceAction::Created).await;
         Ok(stored)
     }
 
@@ -498,7 +493,7 @@ impl ResourceServiceTrait for ResourceService {
                 ctx.registry().sync_saved(&stored).await;
             }
         }
-        self.emit(&stored, "edit").await;
+        self.emit(&stored, ResourceAction::Updated).await;
         Ok(stored)
     }
 
@@ -535,8 +530,7 @@ impl ResourceServiceTrait for ResourceService {
             ctx.cache.invalidate().await;
             ctx.registry().sync_saved(&stored).await;
         }
-        self.emit(&stored, if draft { "draft" } else { "publish" })
-            .await;
+        self.emit(&stored, ResourceAction::Updated).await;
         Ok(stored)
     }
 
@@ -630,7 +624,7 @@ impl ResourceServiceTrait for ResourceService {
             ctx.cache.invalidate().await;
             ctx.registry().sync_deleted(&deleted).await;
         }
-        self.emit(&deleted, "delete").await;
+        self.emit(&deleted, ResourceAction::Deleted).await;
         Ok(())
     }
 }

@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Template and instance use cases.
+//! Template and instance use cases, and the events they emit.
 
 pub mod connector_instance;
 pub mod connector_template;
+pub mod events;

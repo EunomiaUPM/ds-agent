@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use common_access::facades::catalog::CatalogFacadeTrait;
 use events::ResourceAction;
-use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink, TypedEventSink};
+use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
 use ymir_data::repo::sea_orm::{AutocommitUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait};
@@ -42,10 +42,9 @@ use crate::entities::interaction::InteractionConfig;
 use crate::entities::parameters::instance_parameters_map::InstanceParametersMapBuilder;
 use crate::entities::parameters::instance_parameters_resolver::InstanceParametersResolver;
 use crate::entities::parameters::instance_parameters_validator::InstanceParametersValidator;
-use crate::event_payloads::{
-    ConnectorLifecyclePayload, PolicyDecisionOutcome, PolicyDecisionPayload,
-};
+use crate::entities::policy_decision::PolicyDecisionOutcome;
 use crate::services::connector_instance::ConnectorInstanceServiceTrait;
+use crate::services::events::ConnectorEvents;
 use crate::setup::ActiveTransferGuard;
 
 #[derive(Default)]
@@ -60,7 +59,7 @@ pub struct ConnectorInstanceService {
     /// The service's own base URL, used to resolve `{{__SYS_OWN_URL__}}` and
     /// `{{__SYS_OWN_URL_DOCKER__}}` placeholders during instance creation.
     own_url: String,
-    events: Arc<dyn EventSinkTrait>,
+    events: ConnectorEvents,
     transfer_guard: Option<Arc<dyn ActiveTransferGuard>>,
     units: Arc<dyn UnitOfWorkFactoryTrait>,
     l1: RwLock<InstanceL1Cache>,
@@ -79,7 +78,7 @@ impl ConnectorInstanceService {
             repo,
             distribution_facade,
             own_url,
-            events: Arc::new(NoopEventSink),
+            events: ConnectorEvents::new(Arc::new(NoopEventSink)),
             transfer_guard: None,
             units: Arc::new(AutocommitUnitOfWorkFactory),
             l1: RwLock::new(InstanceL1Cache::default()),
@@ -153,50 +152,8 @@ impl ConnectorInstanceService {
 
     /// Publishes instance lifecycle events on `events`.
     pub fn with_event_sink(mut self, events: Arc<dyn EventSinkTrait>) -> Self {
-        self.events = events;
+        self.events = ConnectorEvents::new(events);
         self
-    }
-
-    async fn emit_lifecycle(
-        &self,
-        ctx: EventContext,
-        action: ResourceAction,
-        connector_id: String,
-        name: String,
-        connector_type: Option<String>,
-    ) {
-        let payload = ConnectorLifecyclePayload {
-            action,
-            connector_kind: "instance".to_string(),
-            connector_id,
-            name,
-            connector_type,
-            status: None,
-        };
-        self.events.emit_or_warn(&ctx, &payload).await;
-    }
-
-    async fn emit_guard_decision(
-        &self,
-        ctx: EventContext,
-        decision: PolicyDecisionOutcome,
-        connector_id: &str,
-        reason: Option<String>,
-    ) {
-        let payload = PolicyDecisionPayload {
-            decision,
-            enforcement_point: "connector_guard".to_string(),
-            action: "delete_connector_instance".to_string(),
-            agreement_id: None,
-            transfer_id: None,
-            dataset_id: Some(connector_id.to_string()),
-            policy_id: Some("active_transfers_guard".to_string()),
-            policy_digest: None,
-            peer_id: None,
-            obligations_triggered: Vec::new(),
-            reason,
-        };
-        self.events.emit_or_warn(&ctx, &payload).await;
     }
 
     pub fn with_transfer_guard(mut self, guard: Arc<dyn ActiveTransferGuard>) -> Self {
@@ -487,14 +444,15 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
             .name
             .clone()
             .unwrap_or_else(|| result.id.to_string());
-        self.emit_lifecycle(
-            EventContext::for_owner(owner).with_actor(EventActor::human(user)),
-            action,
-            result.id.to_string(),
-            instance_name,
-            Some(connector_type.to_string()),
-        )
-        .await;
+        self.events
+            .instance(
+                EventContext::for_owner(owner).with_actor(EventActor::human(user)),
+                action,
+                result.id.to_string(),
+                instance_name,
+                Some(connector_type.to_string()),
+            )
+            .await;
         Ok(result)
     }
 
@@ -521,13 +479,14 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
             if active > 0 {
                 let reason =
                     format!("connector instance {id} is referenced by {active} active transfer(s)");
-                self.emit_guard_decision(
-                    EventContext::for_user(user).with_correlation(id_str.clone()),
-                    PolicyDecisionOutcome::Deny,
-                    &id_str,
-                    Some(reason),
-                )
-                .await;
+                self.events
+                    .guard_decision(
+                        EventContext::for_user(user).with_correlation(id_str.clone()),
+                        PolicyDecisionOutcome::Deny,
+                        &id_str,
+                        Some(reason),
+                    )
+                    .await;
                 return Err(Errors::instance_in_use(id_str, active));
             }
             true
@@ -567,24 +526,26 @@ impl ConnectorInstanceServiceTrait for ConnectorInstanceService {
 
         self.evict_instance(&id_str, None);
         if guard_checked {
-            self.emit_guard_decision(
-                EventContext::for_owner(owner.clone())
-                    .with_actor(EventActor::human(user))
-                    .with_correlation(id_str.clone()),
-                PolicyDecisionOutcome::Permit,
-                &id_str,
+            self.events
+                .guard_decision(
+                    EventContext::for_owner(owner.clone())
+                        .with_actor(EventActor::human(user))
+                        .with_correlation(id_str.clone()),
+                    PolicyDecisionOutcome::Permit,
+                    &id_str,
+                    None,
+                )
+                .await;
+        }
+        self.events
+            .instance(
+                EventContext::for_owner(owner).with_actor(EventActor::human(user)),
+                ResourceAction::Deleted,
+                id_str.clone(),
+                id_str,
                 None,
             )
             .await;
-        }
-        self.emit_lifecycle(
-            EventContext::for_owner(owner).with_actor(EventActor::human(user)),
-            ResourceAction::Deleted,
-            id_str.clone(),
-            id_str,
-            None,
-        )
-        .await;
         Ok(())
     }
 }

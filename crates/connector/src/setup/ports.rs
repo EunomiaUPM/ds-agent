@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Ports the connector consumes: the hosting catalog and an optional guard over active transfers.
+//! What the connector gets from others: the catalog that hosts it, and who knows the transfers
+//! under way.
 
 use std::sync::{Arc, OnceLock};
 
@@ -31,8 +32,8 @@ pub trait ActiveTransferGuard: Send + Sync + 'static {
     async fn count_active_transfers(&self, instance_id: &Urn) -> Outcome<u64>;
 }
 
-/// Late-bound [`ActiveTransferGuard`] used in the monolith where `CatalogAgentModule` is composed
-/// before `TransferAgentModule` / `DataplaneModule`. Defaults to `0` until bound.
+/// Late-bound [`ActiveTransferGuard`] of the monolith, where the catalog is composed before the
+/// dataplane that answers. Defaults to `0` until bound.
 #[derive(Default)]
 pub struct LateBoundTransferGuard {
     inner: OnceLock<Arc<dyn ActiveTransferGuard>>,
@@ -60,25 +61,10 @@ impl ActiveTransferGuard for LateBoundTransferGuard {
     }
 }
 
-/// Ports the connector consumes: the hosting catalog and optional active-transfer guard.
+/// What the catalog gives the connector.
 #[derive(Clone)]
 pub struct ConnectorPorts {
     pub catalog: Arc<dyn CatalogFacadeTrait>,
+    /// Asked before deleting an instance; with none, an instance in use can be deleted.
     pub transfer_guard: Option<Arc<dyn ActiveTransferGuard>>,
-}
-
-impl ConnectorPorts {
-    /// `catalog` is the hosting catalog's in-process adapter.
-    pub fn local(catalog: Arc<dyn CatalogFacadeTrait>) -> Self {
-        Self {
-            catalog,
-            transfer_guard: None,
-        }
-    }
-
-    /// Attaches an active-transfer guard consulted before deleting connector instances.
-    pub fn with_transfer_guard(mut self, guard: Arc<dyn ActiveTransferGuard>) -> Self {
-        self.transfer_guard = Some(guard);
-        self
-    }
 }

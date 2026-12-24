@@ -49,6 +49,7 @@
 //! | [`auth_config`] | `AuthenticationConfig` and credential types |
 //! | [`common`] | Shared primitives: parameter types, template wrappers, secrets |
 //! | [`connector_instance`] | Instance DTOs and lifecycle management |
+//! | [`connector_lifecycle`], [`policy_decision`] | What the events carry |
 //! | [`connector_template`] | Template DTOs and blueprint management |
 //! | [`interaction`] | `InteractionConfig` (Pull / Push) and lifecycle types |
 //! | [`resource`] | Protocol specs: `HttpSpec`, `KafkaSpec`, `ProtocolSpec` |
@@ -57,9 +58,11 @@
 pub mod auth_config;
 pub mod common;
 pub mod connector_instance;
+pub mod connector_lifecycle;
 pub mod connector_template;
 pub mod errors;
 pub mod filters;
 pub mod interaction;
 pub mod parameters;
+pub mod policy_decision;
 pub mod resource;

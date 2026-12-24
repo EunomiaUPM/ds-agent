@@ -15,77 +15,47 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use std::sync::Arc;
-
 use async_trait::async_trait;
-use common_extensions::{ExtensionContext, ExtensionsModule};
+use common_extensions::ExtensionsModule;
 use common_web::public_refs::PublicRefsModule;
 use common_web::well_known::WellKnownModule;
 use events::StandaloneEventsModule;
-use policy_api::setup::FrozenExtensions;
-use policy_engine::remote::grpc::GrpcExtensions;
-use policy_engine::PolicyEngine;
+use policy_engine::{EngineSettings, PolicyEngine};
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_core::config::address::AddressConfigTrait;
-use ymir_core::errors::{Errors, Outcome};
-use ymir_module_loader::config::ConnectionConfigTrait;
+use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentComposer, RootContext};
 
-use super::{CatalogAgentModule, CatalogPorts};
-use crate::config::CatalogAgentConfig;
+use super::{AgentModule, AgentPorts};
+use crate::config::AgentConfig;
 
-/// Standalone catalog agent; its module seeds the main catalog and policy templates.
-pub struct CatalogAgentBoot;
-
-impl CatalogAgentBoot {
-    /// Freezes the extension points once, with our engine.
-    async fn extensions(
-        config: &CatalogAgentConfig,
-        root: &RootContext,
-    ) -> Outcome<FrozenExtensions> {
-        let sections = serde_json::to_value(config)
-            .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
-        let remote = GrpcExtensions::describe(&config.extensions().grpc).await?;
-        FrozenExtensions::freeze_remote(
-            ExtensionContext::new(Arc::new(root.clone()), sections),
-            config.extensions().clone(),
-            remote,
-            |tables| Arc::new(PolicyEngine::new(tables)),
-            |_| (),
-        )?
-        .0
-        .with_max_duration(&config.agreements().max_duration)
-    }
-}
+/// Standalone catalog agent; its module seeds the main catalog and the policy templates.
+pub struct AgentBoot;
 
 #[async_trait]
-impl BootstrapServiceTrait for CatalogAgentBoot {
-    type Config = CatalogAgentConfig;
+impl BootstrapServiceTrait for AgentBoot {
+    type Config = AgentConfig;
 
     fn banner(big_name: &str) -> String {
         common_web::info_banner::banner(big_name)
     }
 
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        CatalogAgentModule::migrations()
+        AgentModule::migrations()
     }
 
-    /// Its own events pipeline; the remote facades read the service token from the vault.
-    async fn compose(config: &CatalogAgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
+    async fn compose(config: &AgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
         let settings = config.settings();
-        let ports = CatalogPorts::remote(settings.auth(), config.connection().is_prod, root);
         let events = StandaloneEventsModule::compose(config)?;
-        let extensions = Self::extensions(config, root).await?;
-        let agent = CatalogAgentModule::compose(
-            &settings,
-            config.cache(),
-            root,
-            events.event_sink(),
-            &ports,
-            &extensions,
-        )
-        .await?;
+        let engine = EngineSettings::new(config, config.extensions())?;
+        let extensions = PolicyEngine::compose(&engine, root)
+            .await?
+            .with_max_duration(&config.agreements().max_duration)?;
+        let ports = AgentPorts::remote(config, root);
+        let agent =
+            AgentModule::compose(&settings, root, events.event_sink(), &ports, &extensions).await?;
+
         let public_refs = PublicRefsModule::new(config.address(), vec![agent.public_resolver()]);
         let extensions_module = ExtensionsModule::new(
             extensions.catalogue.clone(),

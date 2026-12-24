@@ -15,10 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The payloads of the events the catalog emits.
+//! The events of the agent:
+//!
+//! - `<kind>:created`, `updated`, `deleted` and `imported` of its resources, schemas included.
+//! - `policies:created` and `policies:deleted` of the offers and the policy templates.
 
-mod catalog_resource;
-mod policy_definition;
+pub mod service;
 
-pub use catalog_resource::CatalogResourcePayload;
-pub use policy_definition::PolicyDefinitionPayload;
+pub use service::AgentEvents;

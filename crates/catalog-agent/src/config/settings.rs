@@ -15,21 +15,25 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use connector::config::ConnectorSettings;
+use ymir_cache::entity::CacheConfig;
 use ymir_core::config::address::ApiAddress;
 
 use super::{CatalogConfig, CatalogPeers, FederationConfig, GovernanceConfig};
 
-/// What the catalog runs with: its own address, the other agents and the `catalog` section.
+/// What the catalog runs with: its own address, the other agents, the `catalog` section and the
+/// cache of its projections.
 #[derive(Clone, Debug)]
-pub struct CatalogSettings {
+pub struct AgentSettings {
     address: ApiAddress,
     peers: CatalogPeers,
     section: CatalogConfig,
+    cache: CacheConfig,
 }
 
-impl CatalogSettings {
+impl AgentSettings {
     /// Without peers in `catalog`, every agent is at `address`.
-    pub fn new(address: &ApiAddress, section: &CatalogConfig) -> Self {
+    pub fn new(address: &ApiAddress, section: &CatalogConfig, cache: &CacheConfig) -> Self {
         let peers = section
             .peers()
             .cloned()
@@ -38,6 +42,7 @@ impl CatalogSettings {
             address: address.clone(),
             peers,
             section: section.clone(),
+            cache: cache.clone(),
         }
     }
     pub fn address(&self) -> &ApiAddress {
@@ -45,6 +50,13 @@ impl CatalogSettings {
     }
     pub fn auth(&self) -> &ApiAddress {
         &self.peers.auth
+    }
+    pub fn cache(&self) -> &CacheConfig {
+        &self.cache
+    }
+    /// What the connector it hosts runs with.
+    pub fn connector(&self) -> ConnectorSettings {
+        ConnectorSettings::new(&self.address)
     }
     /// The negotiation agent, whose DSP base the catalog announces.
     pub fn contracts(&self) -> &ApiAddress {

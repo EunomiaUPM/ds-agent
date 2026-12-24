@@ -15,7 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Canonical event adapters translating catalog domain writes into typed `ymir-events` envelopes.
+//! Translates what the services write into typed events, and emits them.
+
+use std::sync::Arc;
 
 use events::ResourceAction;
 use events::{
@@ -24,20 +26,37 @@ use events::{
 use serde_json::Value;
 use tracing::warn;
 use ymir_core::types::access::UserInfo;
+use ymir_data::repo::sea_orm::UnitOfWork;
 use ymir_oauth::{OwnedTrait, Owner};
 
+use crate::entities::catalog_resource::CatalogResourcePayload;
 use crate::entities::odrl_offer::OdrlOffer;
+use crate::entities::policy_definition::PolicyDefinitionPayload;
 use crate::entities::policy_templates::types::LocalizedText;
 use crate::entities::policy_templates::PolicyTemplateDto;
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::ResourceKind;
 use crate::entities::schemas::DataSchema;
-use crate::event_payloads::{CatalogResourcePayload, PolicyDefinitionPayload};
 
-/// Stateless adapter emitting `catalog-agent` events with compact metadata and digests.
-pub struct CatalogEvents;
+/// Emits the changes of resources, schemas, templates and offers: metadata and digests, never the
+/// whole document.
+#[derive(Clone)]
+pub struct AgentEvents {
+    sink: Arc<dyn EventSinkTrait>,
+}
 
-impl CatalogEvents {
+impl AgentEvents {
+    pub fn new(sink: Arc<dyn EventSinkTrait>) -> Self {
+        Self { sink }
+    }
+
+    /// The same events inside `uow`'s transaction, when the sink can write in one.
+    pub fn within(&self, uow: &UnitOfWork) -> Self {
+        Self {
+            sink: self.sink.within(uow).unwrap_or_else(|| self.sink.clone()),
+        }
+    }
+
     fn resource_parts(
         resource: &CatalogResource,
         action: ResourceAction,
@@ -66,18 +85,18 @@ impl CatalogEvents {
 
     /// Emits a typed lifecycle event for a catalog, dataset, distribution, or data service.
     pub async fn resource(
-        sink: &dyn EventSinkTrait,
+        &self,
         resource: &CatalogResource,
         action: ResourceAction,
         actor: Option<EventActor>,
     ) {
         let (ctx, payload) = Self::resource_parts(resource, action, actor);
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits typed lifecycle events for multiple resources in a single batch sink call.
     pub async fn resources_batch(
-        sink: &dyn EventSinkTrait,
+        &self,
         items: &[(&CatalogResource, ResourceAction)],
         actor: Option<&EventActor>,
     ) {
@@ -88,7 +107,7 @@ impl CatalogEvents {
         let refs: Vec<(&EventContext, &CatalogResourcePayload)> =
             built.iter().map(|(ctx, payload)| (ctx, payload)).collect();
         if let Some((_, first)) = refs.first() {
-            if let Err(err) = sink.emit_batch(&refs).await {
+            if let Err(err) = self.sink.emit_batch(&refs).await {
                 warn!(
                     topic = %first.topic(),
                     count = refs.len(),
@@ -99,18 +118,8 @@ impl CatalogEvents {
         }
     }
 
-    /// Maps legacy resource action labels to canonical `ResourceAction` variants.
-    pub fn map_resource_action(action: &str) -> ResourceAction {
-        match action {
-            "create" => ResourceAction::Created,
-            "delete" => ResourceAction::Deleted,
-            "import" => ResourceAction::Imported,
-            _ => ResourceAction::Updated,
-        }
-    }
-
     /// Emits a typed creation event for a stored JSON schema version.
-    pub async fn schema_created(sink: &dyn EventSinkTrait, schema: &DataSchema) {
+    pub async fn schema_created(&self, schema: &DataSchema) {
         let payload = CatalogResourcePayload {
             action: ResourceAction::Created,
             resource_kind: "schema".to_string(),
@@ -121,12 +130,12 @@ impl CatalogEvents {
             source_url: None,
         };
         let ctx = EventContext::for_owner(schema.owner());
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed deletion event for a schema or schema version.
     pub async fn schema_deleted(
-        sink: &dyn EventSinkTrait,
+        &self,
         owner: &Owner,
         deleted_id: String,
         version: Option<i32>,
@@ -142,11 +151,11 @@ impl CatalogEvents {
             source_url: None,
         };
         let ctx = EventContext::for_owner(owner.clone()).with_actor(actor);
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed policy creation event for a policy template version without full JSON dumps.
-    pub async fn policy_template_created(sink: &dyn EventSinkTrait, template: &PolicyTemplateDto) {
+    pub async fn policy_template_created(&self, template: &PolicyTemplateDto) {
         let (permission_count, prohibition_count, obligation_count) =
             Self::rule_counts(&template.content);
         let payload = PolicyDefinitionPayload {
@@ -159,12 +168,12 @@ impl CatalogEvents {
             policy_digest: Some(EventIntegrity::for_payload(&template.content).payload_digest),
         };
         let ctx = EventContext::for_owner(template.owner());
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed policy deletion event for a policy template version.
     pub async fn policy_template_deleted(
-        sink: &dyn EventSinkTrait,
+        &self,
         user: &UserInfo,
         template_id: &str,
         version_id: &str,
@@ -179,12 +188,12 @@ impl CatalogEvents {
             policy_digest: None,
         };
         let ctx = EventContext::for_owner(Owner::private(user)).with_actor(EventActor::human(user));
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed lifecycle event for an ODRL offer using canonical digest and rule counts.
     pub async fn odrl_offer(
-        sink: &dyn EventSinkTrait,
+        &self,
         offer: &OdrlOffer,
         action: ResourceAction,
         actor: Option<EventActor>,
@@ -207,7 +216,7 @@ impl CatalogEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     fn rule_counts(policy: &Value) -> (usize, usize, usize) {

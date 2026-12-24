@@ -20,17 +20,15 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio_util::sync::CancellationToken;
-use ymir_core::errors::Outcome;
-use ymir_module_loader::BackgroundWorker;
+use common_workers::PeriodicTaskTrait;
 
 use crate::services::registry::RegistryServiceTrait;
 
-pub struct AuthOutboxWorker {
+pub struct AuthOutbox {
     registry: Arc<dyn RegistryServiceTrait>,
 }
 
-impl AuthOutboxWorker {
+impl AuthOutbox {
     const INTERVAL: Duration = Duration::from_secs(10);
     const BATCH: u64 = 50;
 
@@ -59,19 +57,16 @@ impl AuthOutboxWorker {
 }
 
 #[async_trait::async_trait]
-impl BackgroundWorker for AuthOutboxWorker {
+impl PeriodicTaskTrait for AuthOutbox {
     fn name(&self) -> &'static str {
         "catalog-auth-outbox"
     }
 
-    async fn run(self: Box<Self>, token: CancellationToken) -> Outcome<()> {
-        let mut ticker = tokio::time::interval(Self::INTERVAL);
-        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        loop {
-            tokio::select! {
-                _ = token.cancelled() => return Ok(()),
-                _ = ticker.tick() => { self.drain().await; }
-            }
-        }
+    fn every(&self) -> Duration {
+        Self::INTERVAL
+    }
+
+    async fn tick(&self) {
+        self.drain().await;
     }
 }

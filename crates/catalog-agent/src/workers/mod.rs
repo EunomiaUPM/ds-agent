@@ -17,4 +17,6 @@
 
 //! Long-running tasks of the catalog.
 
-pub mod auth_outbox;
+mod auth_outbox;
+
+pub use auth_outbox::AuthOutbox;

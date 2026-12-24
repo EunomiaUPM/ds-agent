@@ -17,7 +17,7 @@
 
 use auth::config::AuthConfig;
 use bff::config::{GatewayConfig, GatewaySettings};
-use catalog_agent::config::{CatalogConfig, CatalogSettings};
+use catalog_agent::config::CatalogConfig;
 use common_extensions::ExtensionsConfig;
 use dataplane::config::ProxyConfig;
 use events::config::{EventsConfig, EventsConfigTrait};
@@ -117,8 +117,8 @@ impl DsAgentConfig {
         &self.auth
     }
     /// What the catalog runs with; its peers are this process.
-    pub fn catalog(&self) -> CatalogSettings {
-        CatalogSettings::new(&self.address, &self.catalog)
+    pub fn catalog(&self) -> catalog_agent::config::AgentSettings {
+        catalog_agent::config::AgentSettings::new(&self.address, &self.catalog, &self.cache)
     }
     pub fn negotiation(&self) -> negotiation_agent::config::AgentSettings {
         negotiation_agent::config::AgentSettings::new(&self.address, &self.agreements, &self.cache)

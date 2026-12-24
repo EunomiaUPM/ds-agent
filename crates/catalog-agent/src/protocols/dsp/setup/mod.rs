@@ -17,7 +17,7 @@
 
 //! The DSP plane as a module over the agent context.
 
-pub mod composition;
 pub mod context;
+mod dsp_module;
 
-pub use composition::DspModule;
+pub use dsp_module::DspModule;

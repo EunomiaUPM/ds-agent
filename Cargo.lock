@@ -770,6 +770,7 @@ dependencies = [
  "common-workers",
  "connector",
  "connector-api",
+ "controlplane-spi",
  "convert_case",
  "hex",
  "log",
@@ -1273,6 +1274,21 @@ name = "contextual"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "05ca71f324d19e85a2e976be04b5ecbb193253794a75adfe2e5044c8bef03f6a"
+
+[[package]]
+name = "controlplane-spi"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "common-extensions",
+ "common-flow",
+ "common-validation",
+ "extensions-macros",
+ "serde_json",
+ "tokio",
+ "ymir-core",
+ "ymir-data",
+]
 
 [[package]]
 name = "convert_case"
@@ -3585,6 +3601,7 @@ dependencies = [
  "common-test-utils",
  "common-validation",
  "common-web",
+ "controlplane-spi",
  "hex",
  "http",
  "log",
@@ -7203,6 +7220,7 @@ dependencies = [
  "common-web",
  "compact_str",
  "connector-api",
+ "controlplane-spi",
  "dataplane",
  "dataplane-remote",
  "dataplane-spi",

@@ -117,6 +117,7 @@ impl Checkpoint {
                 flow_name: ::core::any::type_name::<#flow>,
                 input: ::common_flow::CheckpointDecl::input_of::<#flow>,
                 facts: ::common_flow::CheckpointDecl::facts_of::<#flow>,
+                hears_peers: <#flow as ::common_flow::FlowTrait>::HEARS_PEERS,
                 key: || ::std::boxed::Box::new(#key) as ::std::boxed::Box<dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync>,
                 policy: #policy,
             };

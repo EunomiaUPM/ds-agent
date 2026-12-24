@@ -80,6 +80,7 @@ ymir-boot = { workspace = true }
 tonic-prost-build = { workspace = true }
 
 [dev-dependencies]
+controlplane-spi = { workspace = true }
 common-test-utils = { workspace = true }
 tokio = { workspace = true }
 tower = { workspace = true, features = ["util"] }

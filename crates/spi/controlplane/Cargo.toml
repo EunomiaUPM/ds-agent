@@ -1,0 +1,26 @@
+[package]
+name = "controlplane-spi"
+version = "0.4.0"
+edition = "2021"
+description = "The plug of a package that adds checks to the DSP messages of the peers."
+
+[lib]
+name = "controlplane_spi"
+path = "src/lib.rs"
+
+[dependencies]
+common-extensions = { workspace = true }
+common-flow = { workspace = true }
+common-validation = { workspace = true }
+extensions-macros = { version = "0.4.0", path = "../../extensions-macros" }
+
+[dev-dependencies]
+async-trait = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+ymir-core = { workspace = true }
+ymir-data = { workspace = true }
+
+[[test]]
+name = "extensions"
+path = "tests/extensions/main.rs"

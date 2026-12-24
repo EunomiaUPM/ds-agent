@@ -29,7 +29,7 @@ use common_validation::{Stage, Validator};
 use serde_json::{json, Value};
 use ymir_core::errors::Outcome;
 
-use crate::FlowTrait;
+use crate::{DspMessage, FlowTrait};
 
 /// A rule's validator, built once at freeze; its concrete type is checked against its checkpoint.
 pub type BuiltRule = Arc<dyn Any + Send + Sync>;
@@ -54,6 +54,8 @@ pub struct CheckpointDecl {
     pub input: fn() -> (TypeId, &'static str),
     /// Type of the validators of the later stages, and its name.
     pub facts: fn() -> (TypeId, &'static str),
+    /// `FlowTrait::HEARS_PEERS` of its flow.
+    pub hears_peers: bool,
     pub key: fn() -> Box<dyn Any + Send + Sync>,
     /// The policy phase evaluated after the rules, if any.
     pub policy: Option<&'static str>,
@@ -73,12 +75,14 @@ impl CheckpointDecl {
     }
 }
 
-/// What a rule checks: what arrived, the loaded facts, or the peer's answer to `send`.
+/// What a rule checks: what arrived, the loaded facts, the peer's answer to `send`, or the message
+/// itself, for a package that knows no agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RuleOn {
     Input,
     Facts,
     Reply,
+    Message,
 }
 
 /// What `#[rule]` writes.
@@ -104,6 +108,7 @@ pub struct Checkpoint {
     pub flow_name: &'static str,
     pub input: (TypeId, &'static str),
     pub facts: (TypeId, &'static str),
+    pub hears_peers: bool,
     pub key: Box<dyn Any + Send + Sync>,
     pub policy: Option<&'static str>,
 }
@@ -136,6 +141,10 @@ impl CheckpointRule {
                 TypeId::of::<Validator<Value>>(),
                 std::any::type_name::<Value>(),
             ),
+            RuleOn::Message => (
+                TypeId::of::<Validator<DspMessage>>(),
+                std::any::type_name::<DspMessage>(),
+            ),
         }
     }
 }
@@ -163,6 +172,7 @@ impl DeclTrait<Checkpoint> for CheckpointDecl {
             flow_name: (self.flow_name)(),
             input: (self.input)(),
             facts: (self.facts)(),
+            hears_peers: self.hears_peers,
             key: (self.key)(),
             policy: self.policy,
         }))
@@ -255,6 +265,18 @@ impl CheckpointExtensions {
                     continue;
                 }
                 matched = true;
+                if rule.on == RuleOn::Message && !checkpoint.hears_peers {
+                    findings.push(Finding::error(
+                        FindingCode::RuleSubject,
+                        "checkpoint.rule",
+                        &entry.meta.key,
+                        format!(
+                            "{} hears no peer: a rule on its message would never run",
+                            checkpoint.name
+                        ),
+                    ));
+                    continue;
+                }
                 let (expected, name) = rule.expected(checkpoint);
                 if (*rule.validator).type_id() != expected {
                     findings.push(Finding::error(

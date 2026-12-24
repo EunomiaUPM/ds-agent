@@ -84,9 +84,7 @@ impl DspRouter {
             Ok(message) => message,
             Err(e) => return Self::failure(e),
         };
-        state
-            .run(&peer, CatalogDspInput::Catalog(message.fields))
-            .await
+        state.run(&peer, CatalogDspInput::Catalog(message)).await
     }
 
     async fn handle_dataset_request(

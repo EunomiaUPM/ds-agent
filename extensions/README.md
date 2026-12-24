@@ -4,7 +4,7 @@ Pluggable compile-time extension packages for Eunomia DS-Agent, kept separate fr
 crates under [`../crates/`](../crates).
 
 Inspired by modular dataspace connector layouts, `crates/` owns the core protocol agents and stable
-contract SDKs (`policy-spi`, `dataplane-spi`, `common`), while `extensions/` holds optional domain
+contract SDKs (`policy-spi`, `controlplane-spi`, `dataplane-spi`), while `extensions/` holds optional domain
 packages selected at build time via Cargo `ext_*` features, collected automatically through `linkme`
 distributed slices, frozen once at boot, and exposed at `GET /api/v1/admin/extensions`.
 
@@ -25,16 +25,16 @@ extensions/
 ├── policy/                 ODRL vocabularies, operators, left operands, actions, constraint forms
 │   ├── odrl-ethics/        W3C ODRL Ethical Profile (`eth:`) declarative commitments
 │   └── odrl-ovc/           Gaia-X ODRL Verifiable Credentials profile (`ovc:constraint`, `ovc:refinement`)
-├── control-plane/          DSP flow checkpoint validation rules (`Shape`, `Integrity`, `Domain`, `Profile`)
-└── dataplane/              In-process data planes (`transfer.dataplane`) and source bindings (`dataplane.binding`)
+├── control-plane/          Rules on the DSP messages of the peers (`Shape`, `Integrity`, `Domain`, `Profile`)
+└── dataplane/              In-process data planes (`transfer.dataplane`)
 ```
 
 ---
 
 ## Extension Points & Contract Crates
 
-An extension package never depends on `monolith` or on full agent crates (`policy-engine` is only
-used in `[dev-dependencies]` for hermetic tests). Depend solely on the contract crate for your
+An extension package never depends on `monolith` or on full agent crates (`policy-core` and
+`policy-engine` are only used in `[dev-dependencies]` for hermetic tests; `agent_map.rs` checks it). Depend solely on the contract crate for your
 extension point:
 
 | Folder | Extension Point | Macro / Registration | Trait / Contract | SDK Crate |
@@ -44,9 +44,12 @@ extension point:
 | `policy/` | `policy.operator` | `#[policy_spi::operator(...)]` | `OperatorTrait` | `policy-spi` |
 | `policy/` | `policy.action` | `#[policy_spi::action(...)]` | `ActionTrait` | `policy-spi` |
 | `policy/` | `policy.constraint_form` | `#[policy_spi::constraint_form(...)]` | `ConstraintFormTrait` | `policy-spi` |
-| `control-plane/` | `<checkpoint>` | `#[common::extensions::rules]` + `#[rule(...)]` | `Validator<T>` | `common` |
+| `control-plane/` | `<agent>.dsp.<message>` | `#[controlplane_spi::rules]` + `#[rule(...)]` | `Validator<DspMessage>` | `controlplane-spi` |
 | `dataplane/` | `transfer.dataplane` | `#[dataplane_spi::dataplane(...)]` | `DataPlaneFacadeTrait` | `dataplane-spi` |
-| `dataplane/` | `dataplane.binding` | `BINDINGS` (`BindingDecl`) | `BindingTrait` | `dataplane` |
+
+A new source protocol (beyond HTTP and Kafka) is not an extension point: the protocols of a
+connector are part of its contract (`ProtocolSpec` in `connector-api`), so one is added there and in
+`dataplane` (`engine/bindings`). A package that moves data its own way brings a whole data plane.
 
 ---
 
@@ -87,7 +90,8 @@ policy-spi = { version = "0.4.0", path = "../../../crates/spi/policy" }
 ymir-core = { workspace = true }
 
 [dev-dependencies]
-common = { version = "0.4.0", path = "../../../crates/common", default-features = false }
+common-extensions = { workspace = true }
+policy-core = { workspace = true }
 policy-engine = { version = "0.4.0", path = "../../../crates/policy-engine" }
 chrono = { workspace = true }
 serde_json = { workspace = true }
@@ -148,7 +152,7 @@ impl LeftOperandTrait for PeerRegionOperand {
 - **Stateful pieces (`fn build`):** If a piece needs configuration or database/infrastructure access
   at startup instead of `Default::default()`, add an associated constructor to its `impl` block:
   ```rust
-  fn build(cx: &common::extensions::ExtensionContext) -> Outcome<Self> {
+  fn build(cx: &common_extensions::ExtensionContext) -> Outcome<Self> {
       let cfg: MySectionConfig = cx.section("my_extension")?;
       Ok(Self::new(cfg))
   }
@@ -160,12 +164,12 @@ impl LeftOperandTrait for PeerRegionOperand {
 
 #### C. Control-plane DSP rule (`extensions/control-plane/`)
 
-Depend on `common` and attach `#[rules]` / `#[rule("<checkpoint>", stage = Profile)]` to add
-validation rules to any DSP checkpoint (`Shape`, `Integrity`, `Domain`, or `Profile` stage):
+Depend on [`controlplane-spi`](../crates/spi/controlplane) and tag a function with
+`#[rule("<checkpoint>", stage = Profile)]` to check the messages the peers send; `negotiation.dsp.*`
+covers every message of an agent:
 
 ```rust
-use common::extensions::{rule, rules};
-use common::validation::Validator;
+use controlplane_spi::{rules, DspMessage, Validator};
 
 pub struct ExtraCatalogRules;
 
@@ -173,8 +177,10 @@ pub struct ExtraCatalogRules;
 impl ExtraCatalogRules {
     /// Enforces dataspace-specific profile checks on incoming catalog requests.
     #[rule("catalog.dsp.catalog_request", stage = Profile)]
-    pub fn check_profile() -> Validator<serde_json::Value> {
-        Validator::ok()
+    fn check_profile() -> Validator<DspMessage> {
+        Validator::new().ensure("filter", "required in this dataspace", |m: &DspMessage| {
+            m.json.get("filter").is_some()
+        })
     }
 }
 ```
@@ -184,7 +190,7 @@ impl ExtraCatalogRules {
 Depend on `dataplane-spi` and annotate `impl DataPlaneFacadeTrait` with `#[dataplane(...)]`:
 
 ```rust
-use common::extensions::ExtensionContext;
+use common_extensions::ExtensionContext;
 use dataplane_spi::dataplane;
 use dataplane_spi::hooks::DataPlaneFacadeTrait;
 use ymir_core::errors::Outcome;

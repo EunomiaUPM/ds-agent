@@ -1,8 +1,9 @@
 # Control-Plane Extensions (`extensions/control-plane`)
 
-Compile-time Dataspace Protocol (DSP) flow validation extensions depending on [`crates/common`](../../crates/common).
+Compile-time packages that check the DSP messages of the peers, depending only on
+[`controlplane-spi`](../../crates/spi/controlplane).
 
-Packages in this directory attach staged validation rules (`Shape`, `Integrity`, `Domain`, `Profile`)
-to DSP protocol checkpoints via `#[common::extensions::rules]` and `#[common::extensions::rule("<checkpoint>", stage = ...)]`.
+A package tags its rules with `#[controlplane_spi::rules]` and
+`#[rule("<agent>.dsp.<message>", stage = Profile)]`; each rule returns a `Validator<DspMessage>`.
 
 See [`../README.md`](../README.md#c-control-plane-dsp-rule-extensionscontrol-plane) for a complete example and recompilation instructions.

@@ -281,7 +281,7 @@ fn decl(checkpoint: &'static str, on: RuleOn) -> RuleDecl {
         name: "r",
         stage: Stage::Domain,
         on,
-        crate_name: "common",
+        crate_name: "common-flow",
         crate_version: "0",
         replaces: false,
         description: "",

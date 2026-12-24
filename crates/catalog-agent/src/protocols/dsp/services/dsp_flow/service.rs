@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use auth_api::VerifiedPeer;
-use common_flow::{FlowCx, FlowTrait};
+use common_flow::{DspMessage, FlowCx, FlowTrait};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_oauth::OwnerScope;
@@ -49,6 +49,12 @@ impl FlowTrait for CatalogDspFlow {
     type Input = CatalogDspInput;
     type Facts = CatalogDspFacts;
     type Output = Value;
+
+    const HEARS_PEERS: bool = true;
+
+    fn heard(&self, peer: &VerifiedPeer, input: &CatalogDspInput) -> Option<DspMessage> {
+        Some(input.heard_from(&peer.participant_id))
+    }
 
     fn key(&self, input: &CatalogDspInput) -> CatalogDspMessageType {
         input.key()

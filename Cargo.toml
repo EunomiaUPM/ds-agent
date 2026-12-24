@@ -7,6 +7,7 @@ members = [
     "crates/api/catalog",
     "crates/api/connector",
     # What an extension plugs into
+    "crates/spi/controlplane",
     "crates/spi/dataplane",
     "crates/spi/policy",
     # The agents and what they mount
@@ -68,6 +69,7 @@ catalog-api = { version = "0.4.0", path = "crates/api/catalog" }
 connector-api = { version = "0.4.0", path = "crates/api/connector" }
 
 # What an extension plugs into (crates/spi)
+controlplane-spi = { version = "0.4.0", path = "crates/spi/controlplane" }
 dataplane-spi = { version = "0.4.0", path = "crates/spi/dataplane" }
 policy-core = { version = "0.4.0", path = "crates/policy-core" }
 policy-spi = { version = "0.4.0", path = "crates/spi/policy" }

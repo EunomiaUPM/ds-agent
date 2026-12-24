@@ -82,6 +82,7 @@ oxrdf = { workspace = true }
 tonic-prost-build = { workspace = true }
 
 [dev-dependencies]
+controlplane-spi = { workspace = true }
 catalog-api = { workspace = true, features = ["remote"] }
 common-test-utils = { workspace = true }
 tokio = { workspace = true }

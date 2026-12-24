@@ -83,6 +83,8 @@ pub trait RdfProtocolTrait: Send + Sync + 'static {
 #[derive(Debug, Clone)]
 pub struct RdfMessage<P: RdfProtocolTrait> {
     pub json: Value,
+    /// Every name as its IRI, whatever aliases the writer chose.
+    pub expanded: Value,
     pub message: P::MessageType,
     pub fields: P::Fields,
     pub canonical_n_quads: String,
@@ -109,6 +111,7 @@ impl<P: RdfProtocolTrait> RdfMessage<P> {
         let (message, fields) = P::read_expanded(&expansion.expanded)?;
         Ok(Self {
             json,
+            expanded: expansion.expanded,
             message,
             fields,
             canonical_n_quads: expansion.canonical_n_quads,

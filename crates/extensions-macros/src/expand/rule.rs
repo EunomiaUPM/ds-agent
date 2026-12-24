@@ -18,7 +18,7 @@
 //! `#[rules]` on an impl and `#[rule]` on its functions (or on a free function in tests): each
 //! rule goes into the list of checkpoint rules once per checkpoint it names.
 
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use syn::{Attribute, ImplItem, ItemFn, ItemImpl, LitStr, ReturnType, Signature, Type};
 
@@ -26,8 +26,36 @@ use crate::decl::{Args, Names};
 
 const STAGES: [&str; 4] = ["Shape", "Integrity", "Domain", "Profile"];
 
+/// Whose rules are being tagged, which says where the expansion finds what it names.
+#[derive(Clone, Copy)]
+pub(crate) enum RulesOf {
+    /// This repository: any subject, over the common crates.
+    Core,
+    /// A package: always on the peer's message, over what `controlplane-spi` re-exports.
+    Package,
+}
+
+impl RulesOf {
+    /// Paths to `linkme`, the flow points and the stages.
+    fn paths(self) -> [TokenStream; 3] {
+        match self {
+            Self::Core => [
+                quote!(::common_extensions::linkme),
+                quote!(::common_flow),
+                quote!(::common_validation),
+            ],
+            Self::Package => [
+                quote!(::controlplane_spi::__private::linkme),
+                quote!(::controlplane_spi::__private),
+                quote!(::controlplane_spi),
+            ],
+        }
+    }
+}
+
 /// One `#[rule(..)]`, parsed.
 pub(crate) struct RuleTag {
+    of: RulesOf,
     checkpoints: Vec<LitStr>,
     stage: syn::Ident,
     on: syn::Ident,
@@ -38,7 +66,12 @@ pub(crate) struct RuleTag {
 }
 
 impl RuleTag {
-    pub(crate) fn parse(mut args: Args, sig: &Signature, attrs: &[Attribute]) -> syn::Result<Self> {
+    pub(crate) fn parse(
+        of: RulesOf,
+        mut args: Args,
+        sig: &Signature,
+        attrs: &[Attribute],
+    ) -> syn::Result<Self> {
         let checkpoints = args.keys("checkpoint")?;
         let stage_expr = args.require("stage", "stage = Domain")?;
         let stage = Args::ident_of(&stage_expr)
@@ -48,7 +81,12 @@ impl RuleTag {
                 syn::Error::new_spanned(&stage_expr, "stage is Shape, Integrity, Domain or Profile")
             })?;
         // Shape checks what arrived; the later stages check the loaded facts.
-        let on = match args.take("on") {
+        let written = match of {
+            RulesOf::Core => args.take("on"),
+            RulesOf::Package => None,
+        };
+        let on = match written {
+            None if matches!(of, RulesOf::Package) => syn::Ident::new("Message", stage.span()),
             None if stage == "Shape" => syn::Ident::new("Input", stage.span()),
             None => syn::Ident::new("Facts", stage.span()),
             Some(e) => Args::ident_of(&e)
@@ -78,6 +116,7 @@ impl RuleTag {
             }
         };
         Ok(Self {
+            of,
             checkpoints,
             stage,
             on,
@@ -99,23 +138,24 @@ impl RuleTag {
             subject,
             ..
         } = self;
+        let [linkme, flow, validation] = self.of.paths();
         let statics = self.checkpoints.iter().map(|checkpoint| {
             let ident = Names::static_ident(&["rule", owner, name, &checkpoint.value()]);
             quote! {
-                #[::common_extensions::linkme::distributed_slice(::common_flow::RULES)]
-                #[linkme(crate = ::common_extensions::linkme)]
+                #[#linkme::distributed_slice(#flow::RULES)]
+                #[linkme(crate = #linkme)]
                 #[allow(non_upper_case_globals)]
-                static #ident: ::common_flow::RuleDecl = ::common_flow::RuleDecl {
+                static #ident: #flow::RuleDecl = #flow::RuleDecl {
                     checkpoint: #checkpoint,
                     name: #name,
-                    stage: ::common_validation::Stage::#stage,
-                    on: ::common_flow::RuleOn::#on,
+                    stage: #validation::Stage::#stage,
+                    on: #flow::RuleOn::#on,
                     crate_name: ::core::env!("CARGO_PKG_NAME"),
                     crate_version: ::core::env!("CARGO_PKG_VERSION"),
                     replaces: #replaces,
                     description: #description,
                     subject: #subject,
-                    build: || ::std::sync::Arc::new(#call) as ::common_flow::BuiltRule,
+                    build: || ::std::sync::Arc::new(#call) as #flow::BuiltRule,
                 };
             }
         });
@@ -134,7 +174,17 @@ impl RuleTag {
 pub(crate) struct RulesImpl;
 
 impl RulesImpl {
-    pub(crate) fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
+    pub(crate) fn run(of: RulesOf, args: TokenStream, item: TokenStream) -> TokenStream {
+        if !args.is_empty() {
+            return syn::Error::new(Span::call_site(), "#[rules] takes no arguments")
+                .to_compile_error();
+        }
+        syn::parse2(item)
+            .and_then(|item| Self::expand(of, item))
+            .unwrap_or_else(syn::Error::into_compile_error)
+    }
+
+    fn expand(of: RulesOf, mut item: ItemImpl) -> syn::Result<TokenStream> {
         let self_ty: Type = (*item.self_ty).clone();
         let owner = Names::text(&self_ty);
         let mut decls = Vec::new();
@@ -152,7 +202,7 @@ impl RulesImpl {
             } else {
                 attr.parse_args()?
             };
-            let tag = RuleTag::parse(args, &f.sig, &f.attrs)?;
+            let tag = RuleTag::parse(of, args, &f.sig, &f.attrs)?;
             let ident = &f.sig.ident;
             decls.push(tag.decls(&owner, quote!(<#self_ty>::#ident())));
         }

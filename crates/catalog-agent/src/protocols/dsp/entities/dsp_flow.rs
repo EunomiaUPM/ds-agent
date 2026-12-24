@@ -19,16 +19,20 @@
 
 use std::collections::HashSet;
 
+use common_flow::DspMessage;
+use common_rdf::RdfMessage;
 use policy_core::{Governed, PolicySubjectTrait, PolicyTarget};
 use policy_spi::entities::{EvalContextBuilder, PeerContext};
+use serde_json::Value;
 use urn::Urn;
 
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
-use crate::protocols::dsp::entities::protocol_fields::CatalogProtocolFields;
+use crate::protocols::dsp::entities::rdf_extractor_dsp::DspCatalog;
 
 #[derive(Clone)]
 pub enum CatalogDspInput {
-    Catalog(CatalogProtocolFields),
+    Catalog(RdfMessage<DspCatalog>),
+    /// A GET: it has no body.
     Dataset(Urn),
 }
 
@@ -37,6 +41,18 @@ impl CatalogDspInput {
         match self {
             Self::Catalog(_) => CatalogDspMessageType::CatalogRequestMessage,
             Self::Dataset(_) => CatalogDspMessageType::DatasetRequestMessage,
+        }
+    }
+
+    pub fn heard_from(&self, peer: &str) -> DspMessage {
+        let (json, expanded) = match self {
+            Self::Catalog(message) => (message.json.clone(), message.expanded.clone()),
+            Self::Dataset(_) => (Value::Null, Value::Null),
+        };
+        DspMessage {
+            peer: peer.to_string(),
+            json,
+            expanded,
         }
     }
 }

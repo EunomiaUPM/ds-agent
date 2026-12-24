@@ -20,6 +20,7 @@
 
 use auth_api::{MockGrantsFacadeTrait, MockParticipantsFacadeTrait, VerifiedPeer};
 use catalog_api::{CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait};
+use controlplane_spi::{DspMessage, Validator};
 
 use crate::support::context::TestContext;
 use crate::support::extensions::TestExtensions;
@@ -637,4 +638,44 @@ async fn a_termination_with_mismatched_uri_and_body_pid_answers_400() {
     assert_eq!(wrong_uri.status(), StatusCode::BAD_REQUEST);
     let error = body_json(wrong_uri).await;
     assert!(error["reason"].to_string().contains("uriId"), "{error}");
+}
+
+/// A rule as an extension package writes it, on every DSP message of this agent.
+struct PackageRules;
+
+#[controlplane_spi::rules]
+impl PackageRules {
+    /// Refuses a message that carries this term, whatever the peer calls it.
+    #[rule("transfer.dsp.*", stage = Profile)]
+    fn refused() -> Validator<DspMessage> {
+        Validator::new().ensure("message", "refused by the package", |m: &DspMessage| {
+            !m.peer.is_empty()
+                && !m
+                    .expanded
+                    .to_string()
+                    .contains("https://example.org/refused")
+        })
+    }
+}
+
+/// A package's rule reads what the peer sent and its refusal is answered as any other.
+#[tokio::test]
+async fn a_package_rule_refuses_a_message() {
+    let body = termination("urn:uuid:p").replace(
+        r#"context.jsonld"],"#,
+        r#"context.jsonld", {"no": "https://example.org/refused"}], "no": true,"#,
+    );
+    let response = router(true)
+        .oneshot(post("/urn:uuid:p/termination", &body, Some("tok")))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let error = body_json(response).await;
+    assert_eq!(error["@type"], "TransferError");
+    assert!(
+        error["reason"]
+            .to_string()
+            .contains("refused by the package"),
+        "{error}"
+    );
 }

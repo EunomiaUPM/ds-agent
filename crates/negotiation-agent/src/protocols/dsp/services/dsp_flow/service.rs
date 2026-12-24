@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use common_access::Caller;
-use common_flow::{FlowCx, FlowTrait};
+use common_flow::{DspMessage, FlowCx, FlowTrait};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_data::repo::sea_orm::ScopedContextTrait;
@@ -62,6 +62,16 @@ impl FlowTrait for NegotiationDspFlow {
     type Input = NegotiationDspTyped;
     type Facts = NegotiationDspDomain;
     type Output = NegotiationDspOutcome;
+
+    const HEARS_PEERS: bool = true;
+
+    fn heard(&self, _caller: &Caller, typed: &NegotiationDspTyped) -> Option<DspMessage> {
+        Some(DspMessage {
+            peer: typed.peer().participant_id.clone(),
+            json: typed.json().clone(),
+            expanded: typed.rdf.expanded.clone(),
+        })
+    }
 
     /// The body's type when it is one the route takes (the events route takes both events),
     /// the route's otherwise; the mismatch is a shape rule.

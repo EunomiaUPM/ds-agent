@@ -23,7 +23,7 @@
 //! validating or validate against facts it did not load:
 //!
 //! ```text
-//! adapter.extract → Input ─input rules─▶ load → Facts ─guards─▶ ─fact rules─▶ ─policy─▶
+//! adapter.extract → Input ─input rules─▶ ─message rules─▶ load → Facts ─guards─▶ ─fact rules─▶ ─policy─▶
 //!   send (optional) ─reply rules─▶ begin unit of work → apply → commit → guards → adapter.respond
 //! ```
 //!
@@ -46,6 +46,7 @@ mod ctx_ref;
 mod error;
 pub mod errors;
 pub mod idempotency;
+mod message;
 mod ownership;
 mod policy;
 mod runner;
@@ -62,6 +63,7 @@ pub use idempotency::{
     IdempotentFactsTrait, IdempotentOutputTrait, InMemoryIdempotencyStore,
     PostgresIdempotencyStore,
 };
+pub use message::DspMessage;
 pub use ownership::{OwnedProcess, OwnedProcessTrait, Ownership};
 pub use policy::PolicyStageTrait;
 pub use runner::{FlowRunner, FlowRunnerBuilder};
@@ -90,6 +92,14 @@ pub trait FlowTrait: Send + Sync + 'static {
     /// The input plus everything loaded for it; what invariants are checked on.
     type Facts: Send + Sync;
     type Output: Send + Sync;
+
+    /// Whether its messages come from a peer; only then a rule on [`DspMessage`] fits it.
+    const HEARS_PEERS: bool = false;
+
+    /// What the peer sent, for the rules that know nothing of this agent.
+    fn heard(&self, _caller: &Self::Caller, _input: &Self::Input) -> Option<DspMessage> {
+        None
+    }
 
     fn key(&self, input: &Self::Input) -> Self::Key;
 

@@ -62,8 +62,10 @@ pub use extensions_macros::{checkpoint, rule, rules};
 
 /// The crates of ds-agent itself: what they register is core, always on.
 const CORE_CRATES: &[&str] = &[
-    "common",
+    "common-extensions",
+    "common-flow",
     "policy-spi",
+    "policy-core",
     "policy-engine",
     "catalog_agent",
     "negotiation_agent",

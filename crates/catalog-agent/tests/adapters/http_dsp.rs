@@ -33,6 +33,7 @@ use catalog_agent::protocols::dsp::http::dsp::DspRouter;
 use catalog_agent::protocols::dsp::services::dsp_catalog::MockDspCatalogServiceTrait;
 use catalog_agent::protocols::dsp::services::rpc_catalog::MockRpcCatalogServiceTrait;
 use catalog_agent::protocols::dsp::setup::context::DspContext;
+use controlplane_spi::{DspMessage, Validator};
 use serde_json::{json, Value};
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
@@ -195,4 +196,45 @@ async fn a_governed_dataset_is_hidden_as_a_404() {
 
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert!(!body.to_string().contains("POLICY"));
+}
+
+/// A rule as an extension package writes it, on every DSP message of this agent.
+struct PackageRules;
+
+#[controlplane_spi::rules]
+impl PackageRules {
+    /// Refuses a message that carries this term, whatever the peer calls it.
+    #[rule("catalog.dsp.*", stage = Profile)]
+    fn refused() -> Validator<DspMessage> {
+        Validator::new().ensure("message", "refused by the package", |m: &DspMessage| {
+            !m.peer.is_empty()
+                && !m
+                    .expanded
+                    .to_string()
+                    .contains("https://example.org/refused")
+        })
+    }
+}
+
+/// A package's rule reads what the peer sent and its refusal is answered as any other.
+#[tokio::test]
+async fn a_package_rule_refuses_a_message() {
+    let (status, body) = send(
+        "POST",
+        "/request",
+        Some(json!({
+            "@context": ["https://w3id.org/dspace/2025/1/context.jsonld", {"no": "https://example.org/refused"}],
+            "@type": "CatalogRequestMessage",
+            "no": true
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["@type"], "CatalogError");
+    assert!(
+        body["reason"]
+            .to_string()
+            .contains("refused by the package"),
+        "{body}"
+    );
 }

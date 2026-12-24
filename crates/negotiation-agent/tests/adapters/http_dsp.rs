@@ -29,6 +29,7 @@ use axum::extract::Request;
 use axum::response::Response;
 use catalog_api::{Capability, CatalogGovernance, CatalogOffer, MockCatalogFacadeTrait};
 use chrono::Utc;
+use controlplane_spi::{DspMessage, Validator};
 use http::StatusCode;
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
 use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
@@ -696,4 +697,44 @@ async fn an_agreement_mismatching_assigner_or_injecting_obligations_is_refused()
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(store.state_of(&consumer), "ACCEPTED");
+}
+
+/// A rule as an extension package writes it, on every DSP message of this agent.
+struct PackageRules;
+
+#[controlplane_spi::rules]
+impl PackageRules {
+    /// Refuses a message that carries this term, whatever the peer calls it.
+    #[rule("negotiation.dsp.*", stage = Profile)]
+    fn refused() -> Validator<DspMessage> {
+        Validator::new().ensure("message", "refused by the package", |m: &DspMessage| {
+            !m.peer.is_empty()
+                && !m
+                    .expanded
+                    .to_string()
+                    .contains("https://example.org/refused")
+        })
+    }
+}
+
+/// A package's rule reads what the peer sent and its refusal is answered as any other.
+#[tokio::test]
+async fn a_package_rule_refuses_a_message() {
+    let store = Store::default();
+    let mut body = request(OFFER, DATASET);
+    body["@context"] = json!([
+        "https://w3id.org/dspace/2025/1/context.jsonld",
+        {"no": "https://example.org/refused"}
+    ]);
+    body["no"] = json!(true);
+    let (status, error) = send(router(&store, Some(PEER)), post("/request", body)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    assert_eq!(error["@type"], "ContractNegotiationError");
+    assert!(
+        error["reason"]
+            .to_string()
+            .contains("refused by the package"),
+        "{error}"
+    );
+    assert!(store.processes.lock().unwrap().is_empty());
 }

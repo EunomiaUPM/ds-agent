@@ -21,16 +21,15 @@ use std::any::type_name;
 use std::sync::Arc;
 
 use common_extensions::Origin;
-use common_validation::registry;
-use common_validation::{Stage, ValidationRegistry, Validator};
+use common_validation::{registry, Stage, ValidationRegistry, Validator};
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_data::repo::sea_orm::{UnitOfWork, UnitOfWorkFactoryTrait};
 
 use crate::checkpoint::{CheckpointExtensions, CheckpointRule, RuleOn};
 use crate::{
-    FlowAdapterTrait, FlowCx, FlowError, FlowGuardTrait, FlowTrait, GuardVerdict, PolicyStageTrait,
-    RollbackFuture,
+    DspMessage, FlowAdapterTrait, FlowCx, FlowError, FlowGuardTrait, FlowTrait, GuardVerdict,
+    PolicyStageTrait, RollbackFuture,
 };
 
 /// A flow with its rules, unit of work factory and guards.
@@ -39,6 +38,7 @@ pub struct FlowRunner<F: FlowTrait> {
     input_rules: Arc<ValidationRegistry<F::Key, F::Input>>,
     fact_rules: Arc<ValidationRegistry<F::Key, F::Facts>>,
     reply_rules: Option<Arc<ValidationRegistry<F::Key, Value>>>,
+    message_rules: Option<Arc<ValidationRegistry<F::Key, DspMessage>>>,
     uow: Arc<dyn UnitOfWorkFactoryTrait>,
     guards: Vec<Arc<dyn FlowGuardTrait<F>>>,
     policy: Option<Arc<dyn PolicyStageTrait<F>>>,
@@ -60,6 +60,12 @@ impl<F: FlowTrait> FlowRunnerBuilder<F> {
     /// Rules for the peer's answer to `send`.
     pub(crate) fn reply_rules(mut self, rules: Arc<ValidationRegistry<F::Key, Value>>) -> Self {
         self.runner.reply_rules = Some(rules);
+        self
+    }
+
+    /// Rules on the message as the peer sent it.
+    fn message_rules(mut self, rules: Arc<ValidationRegistry<F::Key, DspMessage>>) -> Self {
+        self.runner.message_rules = Some(rules);
         self
     }
 
@@ -97,6 +103,7 @@ impl<F: FlowTrait> FlowRunner<F> {
                 input_rules,
                 fact_rules,
                 reply_rules: None,
+                message_rules: None,
                 uow,
                 guards: Vec::new(),
                 policy: None,
@@ -105,8 +112,8 @@ impl<F: FlowTrait> FlowRunner<F> {
     }
 
     /// A runner whose rules are those of the frozen checkpoints of `F`; each checkpoint key
-    /// validates even with no rule, and a key without checkpoint is rejected. Replies are
-    /// checked only if some rule is on them.
+    /// validates even with no rule, and a key without checkpoint is rejected. Replies and messages
+    /// are checked only if some rule is on them.
     pub fn from_checkpoints(
         flow: Arc<F>,
         uow: Arc<dyn UnitOfWorkFactoryTrait>,
@@ -115,7 +122,9 @@ impl<F: FlowTrait> FlowRunner<F> {
         let input = ValidationRegistry::new("checkpoint.input");
         let facts = ValidationRegistry::new("checkpoint.facts");
         let reply = ValidationRegistry::new("checkpoint.reply");
+        let message = ValidationRegistry::new("checkpoint.message");
         let mut any_reply = false;
+        let mut any_message = false;
         let mut found = false;
         for checkpoint in frozen.of_flow::<F>() {
             let key = checkpoint
@@ -141,6 +150,12 @@ impl<F: FlowTrait> FlowRunner<F> {
                 Validator::new(),
                 registry::Origin::Core,
             );
+            message.register(
+                key.clone(),
+                Stage::Shape,
+                Validator::new(),
+                registry::Origin::Core,
+            );
             for (rule, origin) in frozen.rules_of(checkpoint.name) {
                 let origin = Self::rule_origin(origin);
                 match rule.on {
@@ -156,6 +171,15 @@ impl<F: FlowTrait> FlowRunner<F> {
                         Self::shared(checkpoint.name, rule)?,
                         origin,
                     ),
+                    RuleOn::Message => {
+                        any_message = true;
+                        message.register(
+                            key.clone(),
+                            rule.stage,
+                            Self::shared(checkpoint.name, rule)?,
+                            origin,
+                        )
+                    }
                     RuleOn::Reply => {
                         any_reply = true;
                         reply.register(
@@ -178,6 +202,9 @@ impl<F: FlowTrait> FlowRunner<F> {
         let mut builder = Self::builder(flow, uow, Arc::new(input), Arc::new(facts));
         if any_reply {
             builder = builder.reply_rules(Arc::new(reply));
+        }
+        if any_message {
+            builder = builder.message_rules(Arc::new(message));
         }
         Ok(builder)
     }
@@ -240,6 +267,7 @@ impl<F: FlowTrait> FlowRunner<F> {
         self.input_rules
             .validate(&key, &input)
             .map_err(FlowError::from_violations)?;
+        self.check_message(caller, &key, &input)?;
 
         for _ in 1..Self::MAX_PASSES {
             match self.pass(caller, &key, input.clone()).await? {
@@ -253,6 +281,25 @@ impl<F: FlowTrait> FlowRunner<F> {
             Pass::Done(output) => Ok(output),
             Pass::Stale(err) => Err(err.into()),
         }
+    }
+
+    /// The rules of the packages, on the message alone; nothing is built when there are none.
+    fn check_message(
+        &self,
+        caller: &F::Caller,
+        key: &F::Key,
+        input: &F::Input,
+    ) -> Result<(), FlowError> {
+        let Some(rules) = &self.message_rules else {
+            return Ok(());
+        };
+        let message = self
+            .flow
+            .heard(caller, input)
+            .ok_or_else(|| Self::mismatch(&format!("{key:?}"), "it heard no message"))?;
+        rules
+            .validate(key, &message)
+            .map_err(FlowError::from_violations)
     }
 
     /// Runs `load` and `send` outside any SQL transaction, opening `uow.begin()` strictly around `apply`.

@@ -18,7 +18,7 @@
 //! The inbound transfer flow: load with the loader, apply with the message's handler.
 
 use common_access::Caller;
-use common_flow::{FlowCx, FlowTrait};
+use common_flow::{DspMessage, FlowCx, FlowTrait};
 use serde_json::Value;
 use std::sync::Arc;
 use ymir_core::errors::{Errors, Outcome};
@@ -60,6 +60,16 @@ impl FlowTrait for TransferDspFlow {
     type Input = TransferDspTyped;
     type Facts = TransferDspDomain;
     type Output = TransferDspOutcome;
+
+    const HEARS_PEERS: bool = true;
+
+    fn heard(&self, _caller: &Caller, typed: &TransferDspTyped) -> Option<DspMessage> {
+        Some(DspMessage {
+            peer: typed.peer().participant_id.clone(),
+            json: typed.rdf.parsed.json.clone(),
+            expanded: typed.rdf.expanded.clone(),
+        })
+    }
 
     /// The route's message type; the body's own type is checked against it by a shape rule.
     fn key(&self, typed: &TransferDspTyped) -> TransferDSPMessageType {

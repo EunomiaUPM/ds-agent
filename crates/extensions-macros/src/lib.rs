@@ -22,14 +22,14 @@ mod decl;
 mod expand;
 
 use proc_macro::TokenStream;
-use syn::{parse_macro_input, ItemFn, ItemImpl};
+use syn::{parse_macro_input, ItemFn};
 
 use crate::decl::Args;
 use crate::expand::checkpoint::Checkpoint;
 use crate::expand::dataplane::DataPlaneTag;
 use crate::expand::piece::{Piece, PieceKind};
 
-use crate::expand::rule::{RuleTag, RulesImpl};
+use crate::expand::rule::{RuleTag, RulesImpl, RulesOf};
 
 /// `#[operator("odrl:lt", accepts = Ordered)]` on `impl OperatorTrait for ..`.
 #[proc_macro_attribute]
@@ -65,18 +65,14 @@ pub fn dataplane(args: TokenStream, item: TokenStream) -> TokenStream {
 /// On an impl whose functions carry `#[rule(..)]`.
 #[proc_macro_attribute]
 pub fn rules(args: TokenStream, item: TokenStream) -> TokenStream {
-    if !args.is_empty() {
-        return syn::Error::new(
-            proc_macro2::Span::call_site(),
-            "#[rules] takes no arguments",
-        )
-        .to_compile_error()
-        .into();
-    }
-    let item = parse_macro_input!(item as ItemImpl);
-    RulesImpl::expand(item)
-        .unwrap_or_else(syn::Error::into_compile_error)
-        .into()
+    RulesImpl::run(RulesOf::Core, args.into(), item.into()).into()
+}
+
+/// The `#[rules]` of a package, which `controlplane-spi` publishes: every rule is on the message
+/// the peer sent.
+#[proc_macro_attribute]
+pub fn message_rules(args: TokenStream, item: TokenStream) -> TokenStream {
+    RulesImpl::run(RulesOf::Package, args.into(), item.into()).into()
 }
 
 /// `#[rule("transfer.dsp.transfer_request", stage = Domain)]` on a function returning a
@@ -85,7 +81,7 @@ pub fn rules(args: TokenStream, item: TokenStream) -> TokenStream {
 pub fn rule(args: TokenStream, item: TokenStream) -> TokenStream {
     let args = parse_macro_input!(args as Args);
     let item = parse_macro_input!(item as ItemFn);
-    match RuleTag::parse(args, &item.sig, &item.attrs) {
+    match RuleTag::parse(RulesOf::Core, args, &item.sig, &item.attrs) {
         Ok(tag) => tag.expand_fn(item).into(),
         Err(e) => e.into_compile_error().into(),
     }

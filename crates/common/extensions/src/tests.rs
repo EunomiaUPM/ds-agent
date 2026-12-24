@@ -51,7 +51,7 @@ impl Decl {
     fn core(key: &'static str) -> Self {
         Self {
             key,
-            crate_name: "common",
+            crate_name: "common-extensions",
             replaces: false,
             fails: false,
         }

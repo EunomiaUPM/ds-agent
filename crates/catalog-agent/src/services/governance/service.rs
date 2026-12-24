@@ -267,8 +267,22 @@ impl GovernanceServiceTrait for GovernanceService {
         resource: &Urn,
         peer: &str,
     ) -> Outcome<CatalogGovernance> {
-        let resource = self.resource(user, resource).await?;
-        self.grants_of(&resource, peer).await
+        let repo = self.ctx.repos.resource_repo();
+        let scope = OwnerScope::acting(user);
+        let found = match repo.get_by_id(&scope, resource).await? {
+            Some(found) => Some(found),
+            None if scope == OwnerScope::All => repo.get_main(ResourceKind::Catalog).await?,
+            None => {
+                return Err(Errors::missing_resource(
+                    resource.to_string(),
+                    "resource not found",
+                ))
+            }
+        };
+        match found {
+            Some(resource) => self.grants_of(&resource, peer).await,
+            None => Ok(CatalogGovernance::open()),
+        }
     }
 
     async fn grants_of(
@@ -289,18 +303,6 @@ impl GovernanceServiceTrait for GovernanceService {
             return Ok(CatalogGovernance::open());
         }
         Ok(self.decide(&chain, &self.context(peer).await).await)
-    }
-
-    async fn peer_grants(&self, resource: &Urn, peer: &str) -> Outcome<CatalogGovernance> {
-        let repo = self.ctx.repos.resource_repo();
-        let found = match repo.get_by_id(&OwnerScope::All, resource).await? {
-            Some(found) => Some(found),
-            None => repo.get_main(ResourceKind::Catalog).await?,
-        };
-        match found {
-            Some(resource) => self.grants_of(&resource, peer).await,
-            None => Ok(CatalogGovernance::open()),
-        }
     }
 
     async fn hidden(&self, peer: &str) -> Outcome<HashSet<String>> {
@@ -330,6 +332,6 @@ impl GovernanceGateTrait for GovernanceService {
     async fn grants(&self, resource: &str, peer: &str) -> Outcome<CatalogGovernance> {
         let id = Urn::from_str(resource)
             .map_err(|_| Errors::parse(format!("{resource} is not a URN")))?;
-        self.peer_grants(&id, peer).await
+        GovernanceServiceTrait::grants(self, &UserInfo::system(), &id, peer).await
     }
 }

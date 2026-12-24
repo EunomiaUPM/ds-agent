@@ -15,6 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The HTTP adapter against a stub of the catalog API.
+//! The agreements as other agents ask them, in one process and over HTTP.
 
-mod remote_facade;
+#[path = "../support/mod.rs"]
+mod support;
+
+mod facade_contract;

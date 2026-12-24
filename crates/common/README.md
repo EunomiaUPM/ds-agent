@@ -25,7 +25,7 @@ From the bottom up; each depends only on those above it.
 | `common-tck` | The connector's own side of each DSP TCK scenario | |
 | `common-web` | `/.well-known/dspace-version` and its RPC, the public references and the start-up banner | |
 | `common-workers` | `PeriodicWorker`: the clock loop of the background tasks, which only say what they do and how often | |
-| `common-test-utils` | Fixtures for other crates' tests: `TestScopes`, gRPC auth stubs. Only as a dev-dependency | `tonic` |
+| `common-test-utils` | Fixtures for other crates' tests: `TestScopes`, gRPC auth stubs and `contract`, which asks the local and the HTTP facade the same. Only as a dev-dependency | `tonic` |
 
 What the catalog, the agreements and the connector offer to other agents is in
 [`crates/api`](../api), one crate per agent.

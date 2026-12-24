@@ -49,6 +49,9 @@ pub enum AgreementState {
 }
 
 impl AgreementState {
+    /// The reason kept when an agreement is fulfilled because its uses ran out.
+    pub const USES_EXHAUSTED: &'static str = "uses exhausted";
+
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Requested => "REQUESTED",

@@ -42,6 +42,10 @@ common-test-utils = { workspace = true }
 tokio = { workspace = true }
 
 [[test]]
+name = "adapters"
+path = "tests/adapters/main.rs"
+
+[[test]]
 name = "services"
 path = "tests/services/main.rs"
 

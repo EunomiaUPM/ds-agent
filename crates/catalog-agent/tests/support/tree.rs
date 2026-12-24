@@ -25,6 +25,7 @@ use catalog_agent::entities::clauses::{CatalogClauses, ClauseRules};
 use catalog_agent::entities::odrl_offer::OdrlOffer;
 use catalog_agent::entities::resource::CatalogResource;
 use catalog_agent::entities::resource_kind::ResourceKind;
+use catalog_agent::entities::vocab::Vocab;
 use serde_json::{json, Value};
 
 use crate::support::builders::{catalog, dataset, id, main_catalog, offer, urn};
@@ -105,6 +106,19 @@ impl Tree {
                 .cloned()
                 .collect())
         });
+        let held = self.resources.clone();
+        resources
+            .expect_get_distribution_by_format()
+            .returning(move |_, dataset, format| {
+                Ok(held
+                    .iter()
+                    .filter(|r| r.dataset_id() == Some(dataset))
+                    .find(|r| {
+                        let written = r.description().first_value(Vocab::DCT_FORMAT);
+                        written.as_deref() == Some(format)
+                    })
+                    .cloned())
+            });
         let held = self.resources;
         resources
             .expect_get_children()

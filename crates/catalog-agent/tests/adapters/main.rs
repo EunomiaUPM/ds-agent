@@ -21,6 +21,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod facade_contract;
 mod grpc_resources;
 mod http_catalog_exchange;
 mod http_clauses;

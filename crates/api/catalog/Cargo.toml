@@ -26,12 +26,3 @@ common-rdf = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 ymir-http = { workspace = true, optional = true }
 ymir-vault = { workspace = true, optional = true }
-
-[dev-dependencies]
-axum = { workspace = true }
-tokio = { workspace = true }
-
-[[test]]
-name = "adapters"
-path = "tests/adapters/main.rs"
-required-features = ["remote"]

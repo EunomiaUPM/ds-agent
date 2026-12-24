@@ -38,6 +38,12 @@ async fn echo(headers: HeaderMap) -> Json<Value> {
     Json(json!({ "token": token }))
 }
 
+/// Refuses with its own code, as an agent does.
+async fn refuse() -> (StatusCode, Json<Value>) {
+    let said = json!({"message": "In use", "error_code": 4952, "details": "2 transfers"});
+    (StatusCode::CONFLICT, Json(said))
+}
+
 async fn store(Path(id): Path<String>, Json(_): Json<Value>) -> StatusCode {
     match id.as_str() {
         "1" => StatusCode::NO_CONTENT,
@@ -55,6 +61,7 @@ fn vault(name: &str) -> Arc<dyn VaultTrait> {
 async fn client(vault: Arc<dyn VaultTrait>) -> AgentClient {
     let things = Router::new()
         .route("/echo", get(echo))
+        .route("/refused", get(refuse))
         .route("/things/{id}", put(store));
     let app = Router::new().nest("/api/v1/stub-agent", things);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -104,4 +111,14 @@ async fn a_put_only_needs_a_success() {
     client.put("/things/1", &json!({})).await.unwrap();
     let broken = client.put("/things/broken", &json!({})).await.unwrap_err();
     assert_eq!(broken.info().status_code, StatusCode::BAD_GATEWAY);
+}
+
+/// A refusal keeps the status, the code and the reason of the agent that gave it.
+#[tokio::test]
+async fn a_refusal_is_handed_on_as_it_came() {
+    let client = client(vault("refused")).await;
+    let refused = client.get::<Value>("/refused").await.unwrap_err();
+    assert_eq!(refused.info().status_code, StatusCode::CONFLICT);
+    assert_eq!(refused.info().error_code, 4952);
+    assert_eq!(refused.reason(), "2 transfers");
 }

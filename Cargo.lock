@@ -709,14 +709,12 @@ name = "catalog-api"
 version = "0.4.0"
 dependencies = [
  "async-trait",
- "axum",
  "common-access",
  "common-dsp",
  "common-rdf",
  "mockall",
  "serde",
  "serde_json",
- "tokio",
  "tracing",
  "urn",
  "ymir-core",
@@ -1062,10 +1060,13 @@ name = "common-test-utils"
 version = "0.4.0"
 dependencies = [
  "async-trait",
+ "axum",
  "serde_json",
+ "tokio",
  "tonic",
  "ymir-core",
  "ymir-oauth",
+ "ymir-vault",
 ]
 
 [[package]]

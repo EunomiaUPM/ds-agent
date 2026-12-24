@@ -42,7 +42,7 @@ tests/
 ├── entities/        Filters, ResourceGraph, AdminDocument, ODRL instantiation and DAG composition
 ├── profiles/        DSP, DCAT 3 and DCAT-AP projections, diagnostics and effective schema inheritance
 ├── services/        Service-layer tests over mock repositories, spy UnitOfWork and no-op/mock caches
-├── adapters/        HTTP and gRPC router tests
+├── adapters/        HTTP and gRPC router tests; the local facade and the HTTP one answer alike
 └── support/         TestContext, builders and EDACCIT fixtures
 ```
 

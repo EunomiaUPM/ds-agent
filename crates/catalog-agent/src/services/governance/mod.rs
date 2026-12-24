@@ -47,7 +47,8 @@ pub trait GovernanceServiceTrait: Send + Sync {
     async fn delete(&self, user: &UserInfo, resource: &Urn) -> Outcome<()>;
     /// The policies over `resource` and every resource it hangs from, up to the main catalog.
     async fn chain(&self, resource: &CatalogResource) -> Outcome<Vec<GovernancePolicy>>;
-    /// What the chain of `resource`, as `user` reaches it, grants `peer`, with the reasons.
+    /// What the chain of `resource`, as `user` reaches it, grants `peer`, with the reasons. For
+    /// the root, a resource the catalog does not hold is governed by the main catalog alone.
     async fn grants(
         &self,
         user: &UserInfo,
@@ -57,9 +58,6 @@ pub trait GovernanceServiceTrait: Send + Sync {
     /// What the chain of `resource` grants `peer`: every policy of it has to grant a capability.
     async fn grants_of(&self, resource: &CatalogResource, peer: &str)
         -> Outcome<CatalogGovernance>;
-    /// What `peer` is granted over `resource` for a checkpoint; a resource the catalog does not
-    /// hold is governed by the main catalog alone.
-    async fn peer_grants(&self, resource: &Urn, peer: &str) -> Outcome<CatalogGovernance>;
     /// The resources whose own policy does not let `peer` discover them.
     async fn hidden(&self, peer: &str) -> Outcome<HashSet<String>>;
 }

@@ -27,6 +27,7 @@ use common_test_utils::scopes::TestUsers;
 use policy_api::entities::VerifiedCredential;
 use policy_api::services::credentials::MockPeerCredentialsTrait;
 use serde_json::{json, Value};
+use ymir_core::types::access::UserInfo;
 
 use crate::support::builders::{catalog, dataset, distribution, id, main_catalog, urn};
 use crate::support::context::TestContext;
@@ -201,7 +202,7 @@ async fn granted(content: Value, peer: &str) -> (Vec<Capability>, Vec<String>) {
         .resource_repo(resources)
         .governance_repo(repo)
         .build();
-    let admin = ymir_core::types::access::UserInfo::system();
+    let admin = UserInfo::system();
     let answer = ctx
         .governance()
         .grants(&admin, &urn(ResourceKind::Dataset, 3), peer)
@@ -250,7 +251,11 @@ async fn an_ungoverned_resource_grants_everything() {
 
     let answer = ctx
         .governance()
-        .peer_grants(&urn(ResourceKind::Dataset, 3), "did:web:anyone")
+        .grants(
+            &UserInfo::system(),
+            &urn(ResourceKind::Dataset, 3),
+            "did:web:anyone",
+        )
         .await
         .unwrap();
 
@@ -325,7 +330,7 @@ async fn credentials_decide_each_capability() {
         .governance_repo(repo)
         .credentials(one_member())
         .build();
-    let admin = ymir_core::types::access::UserInfo::system();
+    let admin = UserInfo::system();
     let dataset_urn = urn(ResourceKind::Dataset, 3);
 
     let governance = ctx.governance();
@@ -359,7 +364,11 @@ async fn the_check_reads_the_credentials_of_the_peer() {
 
     let answer = ctx
         .governance()
-        .peer_grants(&urn(ResourceKind::Catalog, 1), "did:web:member")
+        .grants(
+            &UserInfo::system(),
+            &urn(ResourceKind::Catalog, 1),
+            "did:web:member",
+        )
         .await
         .unwrap();
 

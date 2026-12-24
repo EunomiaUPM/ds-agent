@@ -23,10 +23,12 @@ tests/
 | `redis` | Whoever publishes or hears the notices between processes |
 | `sea-orm` | `agreement-agent`, which stores `AgreementState` in a column |
 
-The adapter for one process, `AgreementLocalFacade`, is in `agreement-agent`.
+The adapter for one process, `AgreementLocalFacade`, is in `agreement-agent`, which
+tests that both answer alike.
 
 ## Tests
 
 ```
 cargo test -p agreement-api
+cargo test -p agreement_agent --test adapters
 ```

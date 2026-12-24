@@ -27,6 +27,7 @@ src/
 └── setup/              `AgreementModule::compose(settings, root, events, ports)`, `AgreementPorts` (the compiler)
                         and `AppContext` (transactional `UnitOfWork`)
 tests/
+├── adapters/           The local facade and the HTTP one answer alike (`agreement_api`)
 ├── entities/           Validity window clamping and filter validation
 ├── services/           Tenant isolation, activation windowing, transactional `CompiledPolicyGroup` persistence, and expiry sweeps
 └── support/            In-memory `AppContext` and repository doubles

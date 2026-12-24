@@ -155,6 +155,9 @@ impl CatalogFacadeTrait for CatalogLocalFacade {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "catalog"))]
     async fn governance(&self, resource: &Urn, peer: &str) -> Outcome<CatalogGovernance> {
-        self.ctx.governance().peer_grants(resource, peer).await
+        self.ctx
+            .governance()
+            .grants(&UserInfo::system(), resource, peer)
+            .await
     }
 }

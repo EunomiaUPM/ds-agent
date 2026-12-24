@@ -75,7 +75,7 @@ impl AgreementFacadeTrait for AgreementLocalFacade {
     async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()> {
         let edit = EditAgreementDto {
             state: AgreementState::Fulfilled,
-            reason: Some("uses exhausted".into()),
+            reason: Some(AgreementState::USES_EXHAUSTED.into()),
             materialize_policy_group: false,
         };
         self.agreements

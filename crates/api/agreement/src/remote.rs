@@ -71,7 +71,10 @@ impl AgreementFacadeTrait for AgreementRemoteFacade {
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]
     async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()> {
-        let body = serde_json::json!({ "state": AgreementState::Fulfilled });
+        let body = serde_json::json!({
+            "state": AgreementState::Fulfilled,
+            "reason": AgreementState::USES_EXHAUSTED,
+        });
         self.client.put(&Self::by_id(agreement_id), &body).await
     }
 }

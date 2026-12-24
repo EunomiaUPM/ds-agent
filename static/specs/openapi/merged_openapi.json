@@ -11932,7 +11932,7 @@
         ],
         "operationId": "getGovernanceGrants",
         "summary": "The capabilities governance grants a participant over a resource",
-        "description": "Decided over the policies of the resource, its catalog and the main catalog: a\ncapability is granted when every policy of that chain grants it. A resource no policy\ngoverns grants everything, unless `catalog.governance.default` is `closed`. Negotiation\nasks it at every provider step; `reasons` say why a capability is missing.\n",
+        "description": "Decided over the policies of the resource, its catalog and the main catalog: a\ncapability is granted when every policy of that chain grants it. A resource no policy\ngoverns grants everything, unless `catalog.governance.default` is `closed`. Negotiation\nasks it at every provider step; `reasons` say why a capability is missing. For the root\nand the other agents, a resource the catalog does not hold is governed by the main\ncatalog alone; for any other user it is a 404.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/StringPathId"

@@ -19,7 +19,7 @@
 //! `composition`, `seeders`. `admin_module` is the door of its users; peers and public readers
 //! come through `protocols::dsp` and `profiles`.
 
-mod admin_module;
+pub mod admin_module;
 mod boot;
 mod composition;
 pub mod context;

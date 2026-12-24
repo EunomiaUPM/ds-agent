@@ -3340,7 +3340,9 @@ paths:
         Decided over the policies of the resource, its catalog and the main catalog: a
         capability is granted when every policy of that chain grants it. A resource no policy
         governs grants everything, unless `catalog.governance.default` is `closed`. Negotiation
-        asks it at every provider step; `reasons` say why a capability is missing.
+        asks it at every provider step; `reasons` say why a capability is missing. For the root
+        and the other agents, a resource the catalog does not hold is governed by the main
+        catalog alone; for any other user it is a 404.
       parameters:
       - $ref: '#/components/parameters/StringPathId'
       - name: peer

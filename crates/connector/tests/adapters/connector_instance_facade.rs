@@ -16,27 +16,27 @@
  */
 
 //! ConnectorInstanceFacadeTrait: the in-process facade and the HTTP facade answer alike,
-//! against a fake service behind the real auth middleware.
+//! against a fake service behind the real routes and the management door.
 
 use std::str::FromStr;
 use std::sync::Arc;
 
 use axum::Router;
+use common_dsp::routes::connector as routes;
+use common_test_utils::contract::{SameAnswer, ServedAgent};
 use connector::entities::connector_instantiation::ConnectorInstantiationDto;
 use connector::http::connector_instance::ConnectorInstanceRouter;
 use connector::{ConnectorInstanceLocalFacade, ConnectorInstanceServiceTrait};
 use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorInstanceFacadeTrait,
     ConnectorInstanceRemoteFacade, ConnectorMetadata, HttpSpec, InteractionConfig, ProtocolSpec,
-    PullLifecycle, TemplateVecString,
+    PullLifecycle, SecretSource, SecretString, TemplateVecString,
 };
+use serde_json::Value;
 use urn::Urn;
-use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::{RolePath, UserInfo, Visibility};
-use ymir_oauth::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
 use ymir_oauth::OwnerScope;
-use ymir_vault::FileVault;
 
 const TENANT_A: &str = "tenant-a";
 
@@ -59,7 +59,11 @@ fn instance() -> ConnectorInstanceDto {
             version: None,
             created_at: None,
         },
-        authentication_config: AuthenticationConfig::NoAuth,
+        authentication_config: AuthenticationConfig::BearerToken {
+            token: SecretString {
+                source: SecretSource::Plain("{{__RUNTIME_SECRET_/lab/token__}}".to_string()),
+            },
+        },
         interaction: InteractionConfig::Pull(PullLifecycle {
             lifetime: Default::default(),
             max_retries: None,
@@ -127,57 +131,39 @@ impl ConnectorInstanceServiceTrait for FakeInstances {
     }
 }
 
-/// Serves the catalog's connector API (its real router and auth middleware, with the static
-/// identity provider acting as the root) and returns the remote facade pointed at it.
-async fn remote_facade(svc: Arc<FakeInstances>) -> ConnectorInstanceRemoteFacade {
-    let validator: Arc<dyn OauthTokenValidatorTrait> =
-        Arc::new(FixedUserValidator::new(UserInfo::system()));
-    let instances = ConnectorInstanceRouter::new(svc).router().route_layer(
-        axum::middleware::from_fn_with_state(validator, ymir_oauth::OauthHttpMiddleware::run),
-    );
-    let app = Router::new().nest("/api/v1/connector/instances", instances);
-
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-
-    let http = HostConfig {
-        protocol: "http".to_string(),
-        host: "127.0.0.1".to_string(),
-        port: Some(port),
-        internal_port: None,
-    };
-    let catalog = ApiAddress::new(HostSetConfig { http, grpc: None }, "v1");
-    // A vault without the service token: the calls go without it.
-    let vault = FileVault::new(std::env::temp_dir().join("connector-tests-empty-vault"));
-    ConnectorInstanceRemoteFacade::new(&catalog, Arc::new(vault))
+async fn facades() -> (ConnectorInstanceLocalFacade, ConnectorInstanceRemoteFacade) {
+    let service = FakeInstances::new();
+    let instances = ConnectorInstanceRouter::new(service.clone()).router();
+    let app = Router::new().nest(routes::instances::PREFIX, instances);
+    let served = ServedAgent::serve("/api/v1/connector", ServedAgent::guarded(app)).await;
+    let remote = ConnectorInstanceRemoteFacade::new(&served.address, served.vault);
+    (ConnectorInstanceLocalFacade::new(service), remote)
 }
 
-/// Finds by id and by distribution, and a missing instance is `None`.
-async fn assert_contract(facade: &dyn ConnectorInstanceFacadeTrait) {
-    let found = facade.get_instance_by_id(&instance_urn()).await.unwrap();
-    assert_eq!(found.map(|i| i.id), Some(instance_urn()));
+/// The instance as it is kept, secrets and all.
+fn whole(answer: Outcome<Option<ConnectorInstanceDto>>) -> Outcome<Option<Value>> {
+    answer.map(|found| found.map(|i| serde_json::to_value(i).unwrap()))
+}
 
-    let by_dist = facade
-        .get_instance_by_distribution(&distribution_urn())
-        .await
-        .unwrap();
-    assert_eq!(by_dist.map(|i| i.id), Some(instance_urn()));
-
+/// An instance is found whole by id and by distribution, whoever owns it; a missing one is
+/// `None`.
+#[tokio::test]
+async fn an_instance_is_read_alike() {
+    let (local, remote) = facades().await;
     let missing = Urn::from_str("urn:connector-instance:missing").unwrap();
-    assert!(facade.get_instance_by_id(&missing).await.unwrap().is_none());
-}
-
-/// The local facade finds by id and distribution whoever owns the instance: in-process flows
-/// already know which one they want.
-#[tokio::test]
-async fn local_facade_honours_the_contract() {
-    let facade = ConnectorInstanceLocalFacade::new(FakeInstances::new());
-    assert_contract(&facade).await;
-}
-
-/// The HTTP facade gives the same answers as the local one.
-#[tokio::test]
-async fn remote_facade_honours_the_contract() {
-    assert_contract(&remote_facade(FakeInstances::new()).await).await;
+    for (asked, some) in [(instance_urn(), true), (missing, false)] {
+        let found = SameAnswer::of(
+            whole(local.get_instance_by_id(&asked).await),
+            whole(remote.get_instance_by_id(&asked).await),
+        );
+        assert_eq!(found.unwrap().is_some(), some, "{asked}");
+    }
+    let nowhere = Urn::from_str("urn:distribution:missing").unwrap();
+    for (asked, some) in [(distribution_urn(), true), (nowhere, false)] {
+        let found = SameAnswer::of(
+            whole(local.get_instance_by_distribution(&asked).await),
+            whole(remote.get_instance_by_distribution(&asked).await),
+        );
+        assert_eq!(found.unwrap().is_some(), some, "{asked}");
+    }
 }

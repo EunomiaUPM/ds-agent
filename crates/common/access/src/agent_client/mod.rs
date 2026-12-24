@@ -15,7 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The calls to another agent's API: its address, the service token and what a 404 means.
+//! The calls to another agent's API: its address, the service token and its errors, given as the
+//! local adapters give them.
+
+mod refusal;
 
 use std::sync::Arc;
 
@@ -28,6 +31,8 @@ use ymir_core::errors::{Errors, Outcome, PetitionFailure};
 use ymir_vault::VaultTrait;
 
 use crate::facades::service_headers;
+
+use refusal::AgentRefusal;
 
 /// What the remote adapter of every contract calls its agent with.
 pub struct AgentClient {
@@ -51,7 +56,7 @@ impl AgentClient {
         let answer = http_client()
             .get_json(&self.url(path), service_headers(&*self.vault).await)
             .await;
-        Self::or_missing(answer, path)
+        Self::as_local(answer, path)
     }
 
     /// GETs `path`; a 404 is `None`.
@@ -69,21 +74,24 @@ impl AgentClient {
         let answer = http_client()
             .send_ok(Method::PUT, &self.url(path), headers, HttpBody::json(body)?)
             .await;
-        Self::or_missing(answer, path)
+        Self::as_local(answer, path)
     }
 
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base_url)
     }
 
-    fn or_missing<T>(answer: Outcome<T>, path: &str) -> Outcome<T> {
-        match answer {
-            Err(e) if Self::is_missing(&e) => Err(Errors::missing_resource(
-                path,
-                "not found in the agent asked",
-            )),
-            other => other,
-        }
+    /// A 404 is the missing resource it names and a refusal keeps its status and code.
+    fn as_local<T>(answer: Outcome<T>, path: &str) -> Outcome<T> {
+        answer.map_err(|e| {
+            if Self::is_missing(&e) {
+                return Errors::missing_resource(path, "not found in the agent asked");
+            }
+            match AgentRefusal::read(&e) {
+                Some(refusal) => Errors::domain(refusal),
+                None => e,
+            }
+        })
     }
 
     fn is_missing(error: &Errors) -> bool {

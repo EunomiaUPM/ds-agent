@@ -15,7 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Fixtures for tests in other crates: access scopes and gRPC auth doubles.
+//! Fixtures for tests in other crates: access scopes, gRPC auth doubles and the exam both
+//! facades of a contract pass.
 
+pub mod contract;
 pub mod grpc;
 pub mod scopes;

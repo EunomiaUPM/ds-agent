@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use common_access::facades::catalog::CatalogFacadeTrait;
+use catalog_api::CatalogFacadeTrait;
 use common_web::public_refs::PublicResolverTrait;
 use common_workers::PeriodicWorker;
 use connector::{ConnectorModule, ConnectorPorts};

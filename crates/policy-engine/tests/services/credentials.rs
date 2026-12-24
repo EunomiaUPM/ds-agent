@@ -3,12 +3,11 @@
 
 use std::sync::Arc;
 
-use common_access::facades::catalog::Capability;
+use catalog_api::Capability;
 use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
 use policy_api::compiled::{CompiledGovernance, PolicyCompiler};
-use policy_api::entities::Vocabulary;
 use policy_api::entities::{
-    ContextPart, Decision, EvalContextBuilder, PeerContext, VerifiedCredential,
+    ContextPart, Decision, EvalContextBuilder, PeerContext, VerifiedCredential, Vocabulary,
 };
 use policy_api::extensions::PolicyExtensions;
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind, RightOperand, Vocab};

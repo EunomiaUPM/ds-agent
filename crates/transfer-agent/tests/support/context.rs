@@ -19,19 +19,17 @@
 
 use std::sync::Arc;
 
-use common_access::facades::agreement::notices::NoAgreementNotices;
-use common_access::facades::agreement::{AgreementFacadeTrait, MockAgreementFacadeTrait};
+use agreement_api::{AgreementFacadeTrait, MockAgreementFacadeTrait, NoAgreementNotices};
+use catalog_api::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common_access::facades::auth::AuthPorts;
 use common_access::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
 use common_access::facades::auth::participants::{
     MockParticipantsFacadeTrait, ParticipantsFacadeTrait,
 };
 use common_access::facades::auth::registry::MockRegistryFacadeTrait;
-use common_access::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common_test_utils::grpc::StubTokenValidator;
 use connector_api::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};
-use dataplane_api::hooks::DataPlaneFacadeTrait;
-use dataplane_api::hooks::MockDataPlaneFacadeTrait;
+use dataplane_api::hooks::{DataPlaneFacadeTrait, MockDataPlaneFacadeTrait};
 use events::NoopEventSink;
 use policy_store::InMemoryPolicyGroupStore;
 use transfer_agent::config::AgentSettings;
@@ -55,8 +53,7 @@ use ymir_cache::entity::{CacheBackend, CacheConfig};
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 use ymir_core::types::Live;
 use ymir_keystore::KeystoreStores;
-use ymir_keystore::data::repo::traits::MockParameterRepoTrait;
-use ymir_keystore::data::repo::traits::MockSecretRepoTrait;
+use ymir_keystore::data::repo::traits::{MockParameterRepoTrait, MockSecretRepoTrait};
 use ymir_keystore::services::parameters::ParameterStore;
 use ymir_keystore::services::secrets::SecretStore;
 

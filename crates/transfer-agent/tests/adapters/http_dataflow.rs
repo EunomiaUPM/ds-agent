@@ -20,15 +20,14 @@
 
 use std::str::FromStr;
 
+use agreement_api::{HeldAgreement, MockAgreementFacadeTrait};
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
 use chrono::Utc;
-use common_access::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use common_dsp::odrl::OdrlAgreement;
 use common_test_utils::scopes::TestUsers;
 use dataplane::DataplaneSignalSender;
-use dataplane_api::entities::DataplaneSignal;
-use dataplane_api::entities::TransferRole;
+use dataplane_api::entities::{DataplaneSignal, TransferRole};
 use http::StatusCode;
 use serde_json::{Value, json};
 use tower::ServiceExt;

@@ -22,11 +22,11 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
 use crate::support::extensions::TestExtensions;
+use agreement_api::{HeldAgreement, MockAgreementFacadeTrait};
 use axum::extract::Request;
 use axum::routing::post;
 use axum::{Json, Router};
 use chrono::Utc;
-use common_access::facades::agreement::{HeldAgreement, MockAgreementFacadeTrait};
 use common_access::facades::auth::grants::{MockGrantsFacadeTrait, PeerToken, VerifiedPeer};
 use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
 use common_dsp::DspActor;
@@ -35,10 +35,9 @@ use common_dsp::persistence::{DspPersistenceTrait, StateChange};
 use common_test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::DataplaneSignalSender;
-use dataplane_api::entities::DataplaneSignal;
-use dataplane_api::entities::TransferContextConnectorRole;
-use dataplane_api::entities::TransferDirection;
-use dataplane_api::entities::TransferRole;
+use dataplane_api::entities::{
+    DataplaneSignal, TransferContextConnectorRole, TransferDirection, TransferRole,
+};
 use dataplane_api::hooks::MockDataPlaneFacadeTrait;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -74,8 +73,7 @@ use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
 use transfer_agent::services::transfer_process::views::TransferProcessView;
 use urn::Urn;
 use ymir_core::errors::Errors;
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 use ymir_module_loader::BackgroundWorker;
 
 use crate::support::context::TestContext;

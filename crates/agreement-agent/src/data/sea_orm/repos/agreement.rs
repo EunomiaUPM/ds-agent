@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use agreement_api::AgreementState;
 use chrono::{DateTime, Utc};
-use common_access::facades::agreement::AgreementState;
 use sea_orm::sea_query::{LockBehavior, LockType};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter,
@@ -26,8 +26,7 @@ use urn::Urn;
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 use ymir_data::paginated_spec::{Page, SelectCursorExt, Sort};
 use ymir_data::query::FilterApplier;
-use ymir_data::repo::sea_orm::Executor;
-use ymir_data::repo::sea_orm::OwnerScopeExt;
+use ymir_data::repo::sea_orm::{Executor, OwnerScopeExt};
 use ymir_oauth::{OwnedTrait, Owner, OwnerScope};
 
 use crate::data::repo::agreement::{AgreementRepoErrors, AgreementRepoTrait};

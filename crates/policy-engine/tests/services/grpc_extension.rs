@@ -4,8 +4,8 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use catalog_api::Capability;
 use chrono::Utc;
-use common_access::facades::catalog::Capability;
 use common_extensions::{
     ExtensionContext, ExtensionsConfig, FindingCode, GrpcExtensionConfig, Modality, Origin,
 };
@@ -16,14 +16,12 @@ use policy_api::entities::{
 use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
 use policy_api::services::decision::DecisionRequest;
 use policy_api::setup::FrozenExtensions;
-use policy_engine::remote::grpc::proto::measure_reply;
 use policy_engine::remote::grpc::proto::policy_extension_server::{
     PolicyExtension, PolicyExtensionServer,
 };
-use policy_engine::remote::grpc::proto::typed_value;
 use policy_engine::remote::grpc::proto::{
-    ContextPart, DescribeReply, DescribeRequest, LeftOperandInfo, MeasureReply, MeasureRequest,
-    TypedValue, ValueKind,
+    measure_reply, typed_value, ContextPart, DescribeReply, DescribeRequest, LeftOperandInfo,
+    MeasureReply, MeasureRequest, TypedValue, ValueKind,
 };
 use policy_engine::remote::grpc::GrpcExtensions;
 use policy_engine::PolicyEngine;

@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use common_access::facades::catalog::CatalogFacadeTrait;
+use catalog_api::CatalogFacadeTrait;
 use connector_api::ActiveTransferGuard;
 
 /// What the catalog gives the connector.

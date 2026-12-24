@@ -20,7 +20,6 @@
 use std::str::FromStr;
 
 use chrono::{DateTime, Utc};
-use sea_orm::{DeriveActiveEnum, EnumIter};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use urn::Urn;
@@ -29,21 +28,23 @@ use ymir_core::errors::{Errors, Outcome};
 use common_dsp::odrl::OdrlAgreement;
 
 /// Lifecycle of an agreement (ours: DSP 2025-1 defines none); the last three are final.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, EnumIter, DeriveActiveEnum,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "sea-orm",
+    derive(sea_orm::EnumIter, sea_orm::DeriveActiveEnum),
+    sea_orm(rs_type = "String", db_type = "Text")
 )]
-#[sea_orm(rs_type = "String", db_type = "Text")]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum AgreementState {
-    #[sea_orm(string_value = "REQUESTED")]
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "REQUESTED"))]
     Requested,
-    #[sea_orm(string_value = "ACTIVE")]
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "ACTIVE"))]
     Active,
-    #[sea_orm(string_value = "FULFILLED")]
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "FULFILLED"))]
     Fulfilled,
-    #[sea_orm(string_value = "EXPIRED")]
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "EXPIRED"))]
     Expired,
-    #[sea_orm(string_value = "REVOKED")]
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "REVOKED"))]
     Revoked,
 }
 

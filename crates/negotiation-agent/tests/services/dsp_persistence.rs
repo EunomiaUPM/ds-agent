@@ -21,8 +21,7 @@ use std::collections::HashMap;
 
 use agreement_agent::services::agreement::MockAgreementServiceTrait;
 use agreement_agent::services::agreement::views::AgreementView;
-use common_dsp::persistence::INITIAL_STATE;
-use common_dsp::persistence::{DspPersistenceTrait, StateChange};
+use common_dsp::persistence::{DspPersistenceTrait, INITIAL_STATE, StateChange};
 use negotiation_agent::NegotiationConflict;
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
 use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
@@ -272,7 +271,7 @@ async fn finalizing_activates_the_agreement() {
         .expect_edit()
         .withf(|_, id, edit| {
             id.to_string() == urn(7)
-                && edit.state == common_access::facades::agreement::AgreementState::Active
+                && edit.state == agreement_api::AgreementState::Active
                 && !edit.materialize_policy_group
         })
         .times(1)

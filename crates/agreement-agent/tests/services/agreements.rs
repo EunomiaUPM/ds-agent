@@ -29,7 +29,7 @@ use agreement_agent::entities::agreement::{
 use agreement_agent::entities::filters::AgreementFilter;
 use agreement_agent::facades::AgreementLocalFacade;
 use agreement_agent::services::agreement::AgreementServiceTrait;
-use common_access::facades::agreement::{AgreementFacadeTrait, AgreementState};
+use agreement_api::{AgreementFacadeTrait, AgreementState};
 use common_test_utils::scopes::TestUsers;
 use urn::Urn;
 use ymir_core::errors::RepoIntoErrors;

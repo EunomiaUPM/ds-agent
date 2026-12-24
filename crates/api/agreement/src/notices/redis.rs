@@ -15,41 +15,16 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The notice that an agreement changed state, so every replica drops what it caches of it and
-//! cuts its transfers. Over Redis pub/sub on `dp:agreement:changed`; a lost notice is bounded
-//! by the short life of the caches.
+//! Notices over Redis pub/sub on `dp:agreement:changed`, and who picks them.
 
-use std::pin::Pin;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use futures_util::{Stream, StreamExt};
-use serde::{Deserialize, Serialize};
+use futures_util::StreamExt;
 use ymir_cache::entity::{CacheBackend, CacheConfig, CacheSecrets};
 use ymir_core::errors::{Errors, Outcome};
 
-use crate::facades::agreement::AgreementState;
-
-/// Agreement `agreement_id` is now in `state`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgreementChange {
-    pub agreement_id: String,
-    pub state: AgreementState,
-}
-
-pub type AgreementChanges = Pin<Box<dyn Stream<Item = AgreementChange> + Send>>;
-
-/// Publishes and hears agreement changes.
-#[mockall::automock]
-#[async_trait]
-pub trait AgreementNoticesTrait: Send + Sync {
-    /// Best effort: a failure is logged, the caches expire on their own.
-    async fn publish(&self, change: &AgreementChange);
-
-    /// The changes from now on; the stream ends when the connection drops.
-    async fn subscribe(&self) -> Outcome<AgreementChanges>;
-}
+use super::{AgreementChange, AgreementChanges, AgreementNoticesTrait, NoAgreementNotices};
 
 /// Picks the notices of a process.
 pub struct AgreementNotices;
@@ -71,14 +46,14 @@ impl AgreementNotices {
 
 /// Notices over Redis pub/sub.
 pub struct RedisAgreementNotices {
-    client: redis::Client,
+    client: ::redis::Client,
 }
 
 impl RedisAgreementNotices {
     pub const CHANNEL: &'static str = "dp:agreement:changed";
 
     pub fn open(url: &str) -> Outcome<Self> {
-        let client = redis::Client::open(url)
+        let client = ::redis::Client::open(url)
             .map_err(|e| Errors::crazy("agreement notices: bad redis url").with_source(e))?;
         Ok(Self { client })
     }
@@ -94,7 +69,7 @@ impl AgreementNoticesTrait for RedisAgreementNotices {
                 .get_multiplexed_async_connection()
                 .await
                 .map_err(|e| e.to_string())?;
-            redis::cmd("PUBLISH")
+            ::redis::cmd("PUBLISH")
                 .arg(Self::CHANNEL)
                 .arg(payload)
                 .query_async::<i64>(&mut conn)
@@ -121,17 +96,5 @@ impl AgreementNoticesTrait for RedisAgreementNotices {
             serde_json::from_str(&payload).ok()
         });
         Ok(Box::pin(changes))
-    }
-}
-
-/// No notices: a process without Redis, where the caches' short life is the only bound.
-pub struct NoAgreementNotices;
-
-#[async_trait]
-impl AgreementNoticesTrait for NoAgreementNotices {
-    async fn publish(&self, _change: &AgreementChange) {}
-
-    async fn subscribe(&self) -> Outcome<AgreementChanges> {
-        Ok(Box::pin(futures_util::stream::pending()))
     }
 }

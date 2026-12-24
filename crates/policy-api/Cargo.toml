@@ -8,8 +8,8 @@ name = "policy_api"
 path = "src/lib.rs"
 
 [dependencies]
+catalog-api = { workspace = true }
 serde_norway = { workspace = true }
-common-access = { workspace = true }
 common-dsp = { workspace = true }
 common-extensions = { workspace = true }
 common-flow = { workspace = true }

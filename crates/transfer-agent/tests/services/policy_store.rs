@@ -21,13 +21,12 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
+use agreement_api::MockAgreementFacadeTrait;
 use chrono::Utc;
-use common_access::facades::agreement::MockAgreementFacadeTrait;
 use common_test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::proxy::TransferPolicyPortTrait;
-use dataplane_api::entities::TransferDirection;
-use dataplane_api::entities::TransferRole;
+use dataplane_api::entities::{TransferDirection, TransferRole};
 use policy_api::compiled::{CompiledCache, CompiledPolicy, CustomEnginePlan};
 use policy_api::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, ContextPart, NewCompiledPolicyGroup, PolicyFamily,

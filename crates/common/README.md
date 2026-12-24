@@ -19,7 +19,7 @@ From the bottom up; each depends only on those above it.
 | `common-validation` | Rules, stages and violations, independent of any protocol; the keyed `registry` they are kept in | `jsonschema` |
 | `common-dsp` | DSP 2025-1 pieces shared by the agents (context, data address, ODRL, actors, namespace normalizer, rules, `ProtocolMessagePayload`), the agents' HTTP `routes` and the eunomia context URLs | `ymir-events` (no Kafka) |
 | `common-rdf` | JSON-LD expansion, RDFC-1.0 canonicalization, SHACL and typed extraction (`FromRdf`), with the DSP and eunomia profiles | sophia, oxrdf, shacl, rudof |
-| `common-access` | The doors of a request, `AgentClient` (the calls to another agent's API) and the facades between agents (auth, catalog, agreement), the `registered_datasets` entity (a table of auth) and the TCK peer | `sea-orm`, `redis` |
+| `common-access` | The doors of a request, `AgentClient` (the calls to another agent's API) and the facades of the auth agent, the `registered_datasets` entity (a table of auth) and the TCK peer | `sea-orm` |
 | `common-extensions` | The extension registry: catalogue, native and gRPC extensions, freezer, HTTP views | `linkme`, `sea-orm` |
 | `common-flow` | One skeleton for every controller: extract, check, load, apply, commit, respond; and the conflict error (409) | `sea-orm` |
 | `common-tck` | The connector's own side of each DSP TCK scenario | |
@@ -27,9 +27,8 @@ From the bottom up; each depends only on those above it.
 | `common-workers` | `PeriodicWorker`: the clock loop of the background tasks, which only say what they do and how often | |
 | `common-test-utils` | Fixtures for other crates' tests: `TestScopes`, gRPC auth stubs. Only as a dev-dependency | `tonic` |
 
-`common-access` has one feature, `catalog-remote`: the HTTP adapter of the catalog facade, which
-reads JSON-LD through the eunomia RDF profile and so pulls `common-rdf`. Only negotiation and
-transfer turn it on.
+What the catalog, the agreements and the connector offer to other agents is in
+[`crates/api`](../api), one crate per agent.
 
 The `#[rule]`, `#[rules]` and `#[checkpoint]` macros (`extensions-macros`, re-exported by
 `common-extensions`) expand to paths in `common-flow`, `common-extensions` and

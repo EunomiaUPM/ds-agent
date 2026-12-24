@@ -18,8 +18,8 @@
 //! URNs and stored rows of the stub tenant. Auth doubles come from `common_test_utils::grpc`.
 
 use agreement_agent::data::sea_orm::orm::agreement;
+use agreement_api::AgreementState;
 use chrono::Utc;
-use common_access::facades::agreement::AgreementState;
 use common_test_utils::grpc::TENANT;
 use negotiation_agent::data::sea_orm::orm::{
     negotiation_message, negotiation_process, negotiation_process_identifier, offer,

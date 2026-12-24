@@ -17,8 +17,8 @@
 
 //! Agreements table.
 
+use agreement_api::AgreementState;
 use chrono::{DateTime, Utc};
-use common_access::facades::agreement::AgreementState;
 use sea_orm::prelude::{DateTimeWithTimeZone, Json};
 use sea_orm::{
     ActiveModelBehavior, ActiveValue, DeriveEntityModel, DerivePrimaryKey, DeriveRelation,
@@ -26,8 +26,7 @@ use sea_orm::{
 };
 use serde::{Deserialize, Serialize};
 use urn::{Urn, UrnBuilder};
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 use ymir_oauth::Owner;
 
 /// `agreement_agent_agreements` row: the ODRL agreement a negotiation reached, and its lifecycle.

@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common_access::facades::agreement::notices::AgreementNotices;
+use agreement_api::AgreementNotices;
 use common_access::facades::auth::AuthPorts;
 use connector_api::LateBoundTransferGuard;
 use transfer_agent::setup::AgentExtensions;

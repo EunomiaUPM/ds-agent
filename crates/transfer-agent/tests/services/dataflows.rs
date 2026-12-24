@@ -21,16 +21,17 @@
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
-use common_access::facades::agreement::MockAgreementFacadeTrait;
-use common_access::facades::catalog::{CatalogDistribution, MockCatalogFacadeTrait};
+use agreement_api::MockAgreementFacadeTrait;
+use catalog_api::{CatalogDistribution, MockCatalogFacadeTrait};
 use connector_api::{ConnectorInstanceDto, MockConnectorInstanceFacadeTrait};
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, EditDataplaneTransferDto, TransferState,
 };
 use dataplane::proxy::TransferPolicyPortTrait;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
-use dataplane_api::entities::DataplaneSignal;
-use dataplane_api::entities::{DataAddressDto, TransferContextConnectorRole, TransferRole};
+use dataplane_api::entities::{
+    DataAddressDto, DataplaneSignal, TransferContextConnectorRole, TransferRole,
+};
 use dataplane_api::hooks::MockDataPlaneFacadeTrait;
 use dataplane_remote::dps::MockControlPlaneTrait;
 use dataplane_remote::signaling::messages::{

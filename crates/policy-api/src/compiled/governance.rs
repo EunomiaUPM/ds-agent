@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use common_access::facades::catalog::Capability;
+use catalog_api::Capability;
 use serde::{Deserialize, Serialize};
 
 use crate::compiled::policy::CompiledPolicy;

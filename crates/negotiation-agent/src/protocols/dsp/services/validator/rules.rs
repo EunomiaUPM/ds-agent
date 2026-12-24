@@ -17,7 +17,7 @@
 
 //! Atomic rules of the DSP 2025-1 contract negotiation: state machine, roles, pids and offers.
 
-use common_access::facades::catalog::CatalogOffer;
+use catalog_api::CatalogOffer;
 use common_dsp::DspRules;
 use common_validation::{Path, Violations, codes, violation};
 use serde_json::Value;

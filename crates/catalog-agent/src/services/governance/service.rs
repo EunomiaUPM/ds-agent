@@ -24,8 +24,8 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use crate::config::GovernanceDefault;
+use catalog_api::{Capability, CatalogGovernance};
 use chrono::Utc;
-use common_access::facades::catalog::{Capability, CatalogGovernance};
 use common_validation::{Violation, Violations};
 use policy_api::compiled::{CacheKey, CompiledGovernance};
 use policy_api::entities::codes::PolicyCodes;

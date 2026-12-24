@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The catalog's published contract (`common_access::facades::catalog`) and its public references,
+//! The catalog's published contract (`catalog_api`) and its public references,
 //! served in-process.
 
 pub mod catalog_facade;

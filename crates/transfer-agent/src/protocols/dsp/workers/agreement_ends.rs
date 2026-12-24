@@ -21,7 +21,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use common_access::facades::agreement::{AgreementChange, AgreementNoticesTrait};
+use agreement_api::{AgreementChange, AgreementNoticesTrait};
 use dataplane::proxy::DataAccessGate;
 use dataplane_api::entities::DataplaneSignal;
 use futures_util::StreamExt;

@@ -19,8 +19,7 @@
 
 use std::sync::Arc;
 
-use common_access::facades::agreement::AgreementFacadeTrait;
-use common_access::facades::agreement::notices::AgreementNotices;
+use agreement_api::{AgreementFacadeTrait, AgreementNotices};
 use common_web::public_refs::PublicResolverTrait;
 use common_workers::PeriodicWorker;
 use events::EventSinkTrait;

@@ -2,7 +2,7 @@
 name = "common-access"
 version = "0.4.0"
 edition = "2021"
-description = "The doors of a request and the facades between agents (auth, catalog, agreement)."
+description = "The doors of a request, the calls to another agent's API and the auth agent's facades."
 
 [dependencies]
 serde = { workspace = true }
@@ -14,8 +14,6 @@ urn = { workspace = true }
 mockall = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true }
-redis = { workspace = true }
-ymir-cache = { workspace = true }
 ymir-client = { workspace = true }
 ymir-core = { workspace = true }
 ymir-dataspace = { workspace = true }
@@ -27,13 +25,7 @@ ymir-oauth = { workspace = true }
 ymir-vault = { workspace = true }
 tower = { workspace = true }
 sea-orm = { workspace = true }
-futures-util = { workspace = true }
 common-dsp = { workspace = true }
-common-rdf = { workspace = true, optional = true }
-
-[features]
-# The HTTP adapter of the catalog facade, which reads JSON-LD through the eunomia RDF profile.
-catalog-remote = ["dep:common-rdf"]
 
 [dev-dependencies]
 tower = { workspace = true, features = ["util"] }

@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common_access::facades::catalog::{
+use catalog_api::{
     CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogGovernance, CatalogOffer,
 };
 use urn::Urn;

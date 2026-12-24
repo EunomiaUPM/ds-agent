@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::Utc;
+use common_access::AgentClient;
 use common_dsp::routes::negotiation;
 use urn::Urn;
 use ymir_core::config::address::ApiAddress;
@@ -28,10 +29,7 @@ use ymir_core::errors::Outcome;
 use ymir_http::routes::fill;
 use ymir_vault::VaultTrait;
 
-use crate::facades::agreement::{
-    AgreementFacadeTrait, AgreementState, HeldAgreement, StoredAgreement,
-};
-use crate::AgentClient;
+use crate::{AgreementFacadeTrait, AgreementState, HeldAgreement, StoredAgreement};
 
 /// Reads agreements from the management API of the negotiation process, which hosts them.
 pub struct AgreementRemoteFacade {

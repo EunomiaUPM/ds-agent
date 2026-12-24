@@ -23,8 +23,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use catalog_api::Capability;
 use chrono::{TimeDelta, Utc};
-use common_access::facades::catalog::Capability;
 use common_flow::{CheckpointExtensions, FlowTrait, PolicyStageTrait};
 use common_validation::{Violation, Violations};
 use ymir_core::errors::{Errors, Outcome};

@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Ports to the auth agent that every other agent consumes, with their HTTP adapters, and the
-//! contracts the catalog and agreement agents publish.
+//! Ports to the auth agent that every other agent consumes, with their HTTP adapters. What the
+//! other agents offer is in `crates/api`: `catalog_api`, `agreement_api` and `connector_api`.
 //!
 //! Catalog, negotiation and transfer need two things from the SSI auth agent: the participants a
 //! user sees ([`ParticipantsFacadeTrait`]) and the GNAP tokens with the peers ([`GrantsFacadeTrait`]):
@@ -84,31 +84,8 @@
 //!
 //! The traits have `mockall` mocks (`MockParticipantsFacadeTrait`, `MockGrantsFacadeTrait`,
 //! `MockRegistryFacadeTrait`) for tests.
-//!
-//! ## 5. Reading another agent's resources
-//!
-//! The catalog and agreement agents publish what others read from them as a contract here:
-//! the trait, the records that cross ([`catalog::CatalogDataset`], [`agreement::StoredAgreement`]
-//! and friends) and the remote adapter over their API. The owning agent ships the in-process
-//! adapter over its services; consumers never depend on the owning agent.
-//!
-//! ```rust,ignore
-//! use crate::facades::catalog::{remote::CatalogRemoteFacade, CatalogFacadeTrait};
-//! use crate::facades::agreement::remote::AgreementRemoteFacade;
-//!
-//! // Standalone transfer agent, with the deployment's service token:
-//! let vault = root.vault.clone();
-//! let catalog: Arc<dyn CatalogFacadeTrait> = Arc::new(CatalogRemoteFacade::new(&catalog_address, vault.clone()));
-//! let agreements = Arc::new(AgreementRemoteFacade::new(&contracts_address, vault));
-//!
-//! // Monolith: the owners' local adapters.
-//! let catalog = catalog_module.facade();
-//! let held = agreements.get_agreement(&agreement_id).await?; // a HeldAgreement
-//! ```
 
-pub mod agreement;
 pub mod auth;
-pub mod catalog;
 mod service_headers;
 
 pub use service_headers::service_headers;

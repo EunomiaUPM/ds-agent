@@ -19,7 +19,7 @@
 
 use agreement_agent::services::agreement::MockAgreementServiceTrait;
 use agreement_agent::services::agreement::views::AgreementView;
-use common_access::facades::agreement::AgreementState;
+use agreement_api::AgreementState;
 use common_test_utils::grpc::GrpcRequests;
 use negotiation_agent::grpc::agreement::NegotiationAgentAgreementGrpc;
 use negotiation_agent::grpc::api::negotiation_agent::negotiation_agent_agreements_service_server::NegotiationAgentAgreementsService;

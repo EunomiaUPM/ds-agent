@@ -21,7 +21,7 @@ use chrono::{Duration, Utc};
 use serde_json::{json, Value};
 use urn::Urn;
 
-use super::{AgreementState, StoredAgreement};
+use agreement_api::{AgreementState, StoredAgreement};
 
 const AGREEMENT: &str = "urn:agreement:tck-1";
 

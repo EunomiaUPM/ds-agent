@@ -21,8 +21,8 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
+use agreement_api::AgreementFacadeTrait;
 use chrono::Utc;
-use common_access::facades::agreement::AgreementFacadeTrait;
 use policy_api::compiled::{CacheKey, CompiledCache, CompiledPolicy};
 use policy_api::entities::{CompiledPolicyGroup, NewCompiledPolicyGroup, PolicyTarget};
 use policy_api::odrl::OdrlReader;

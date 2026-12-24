@@ -18,11 +18,10 @@
 //! Stored agreement rows.
 
 use agreement_agent::data::sea_orm::orm::agreement::Model;
+use agreement_api::AgreementState;
 use chrono::Utc;
-use common_access::facades::agreement::AgreementState;
 use serde_json::{Value, json};
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 
 pub const TENANT: &str = "tenant-1";
 

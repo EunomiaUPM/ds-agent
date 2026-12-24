@@ -18,6 +18,7 @@ ext_odrl_ovc = ["dep:ext_odrl_ovc"]
 ext_odrl_ethics = ["dep:ext_odrl_ethics"]
 
 [dependencies]
+agreement-api = { workspace = true, features = ["redis"] }
 ext_odrl_ovc = { package = "odrl-ovc", version = "0.1.0", path = "../../extensions/policy/odrl-ovc", optional = true }
 ext_odrl_ethics = { package = "odrl-ethics", version = "0.1.0", path = "../../extensions/policy/odrl-ethics", optional = true }
 common-access = { workspace = true }

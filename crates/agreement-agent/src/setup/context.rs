@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common_access::facades::agreement::{AgreementNoticesTrait, notices::NoAgreementNotices};
+use agreement_api::{AgreementNoticesTrait, NoAgreementNotices};
 use events::EventSinkTrait;
 use policy_api::services::compiler::PolicyCompilerTrait;
 use policy_api::services::group_store::PolicyGroupStoreTrait;

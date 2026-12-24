@@ -20,8 +20,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use agreement_api::{AgreementChange, AgreementState, StoredAgreement};
 use chrono::{DateTime, Utc};
-use common_access::facades::agreement::{AgreementChange, AgreementState, StoredAgreement};
 use common_dsp::context_field::CONTEXT;
 use common_rdf::RdfCanonicalizer;
 use events::EventActor;
@@ -34,15 +34,12 @@ use policy_api::odrl::OdrlReader;
 use policy_api::services::compiler::PolicyCompilerTrait;
 use serde_json::{Map, Value};
 use urn::Urn;
-use ymir_core::errors::NotFoundExt;
-use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::errors::{BadFormat, Errors, NotFoundExt, Outcome};
 use ymir_core::types::access::UserInfo;
-use ymir_data::BatchRequests;
-use ymir_data::MAX_BATCH_IDS;
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::paginated_spec::{Page, Paginated, Sort};
+use ymir_data::paginated_spec::{Cursor, Page, Paginated, Sort};
 use ymir_data::query::QueryFilter;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
+use ymir_data::{BatchRequests, MAX_BATCH_IDS};
 use ymir_oauth::{Owner, OwnerScope};
 
 use crate::data::repo::agreement::AgreementRepoTrait;

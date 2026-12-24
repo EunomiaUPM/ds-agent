@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use common_access::facades::catalog::Capability;
+use catalog_api::Capability;
 use common_extensions::{ExtensionContext, ExtensionsConfig};
 use policy_api::compiled::{CompiledGovernance, CompiledPolicy};
 use policy_api::entities::{

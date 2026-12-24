@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use common_access::facades::catalog::{CatalogOffer, MockCatalogFacadeTrait};
+use catalog_api::{CatalogOffer, MockCatalogFacadeTrait};
 use negotiation_agent::services::policy_store::OfferPolicyStore;
 use policy_api::entities::PolicyTarget;
 use policy_api::services::store::PolicyStoreTrait;

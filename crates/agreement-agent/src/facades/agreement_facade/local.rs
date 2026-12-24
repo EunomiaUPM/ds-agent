@@ -19,10 +19,8 @@
 
 use std::sync::Arc;
 
+use agreement_api::{AgreementFacadeTrait, AgreementState, HeldAgreement, StoredAgreement};
 use chrono::Utc;
-use common_access::facades::agreement::{
-    AgreementFacadeTrait, AgreementState, HeldAgreement, StoredAgreement,
-};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;

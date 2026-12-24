@@ -27,8 +27,7 @@ use ymir_core::types::access::UserInfo;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
 use ymir_oauth::OwnerScope;
 
-use crate::data::sea_orm::orm::negotiation_process;
-use crate::data::sea_orm::orm::offer;
+use crate::data::sea_orm::orm::{negotiation_process, offer};
 use crate::entities::negotiation_message::NewNegotiationMessageDto;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
 use crate::entities::offer::NewOfferDto;
@@ -42,7 +41,7 @@ use crate::protocols::dsp::entities::state_change::{
 };
 use crate::setup::context::AppContext;
 use agreement_agent::entities::agreement::{EditAgreementDto, NewAgreementDto};
-use common_access::facades::agreement::AgreementState;
+use agreement_api::AgreementState;
 
 /// Writes negotiation processes and their history through the agent's services.
 #[derive(Clone)]

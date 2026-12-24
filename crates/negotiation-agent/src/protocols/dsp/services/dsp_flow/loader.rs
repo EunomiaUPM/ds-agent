@@ -20,8 +20,8 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
+use catalog_api::CatalogOffer;
 use common_access::Caller;
-use common_access::facades::catalog::CatalogOffer;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 

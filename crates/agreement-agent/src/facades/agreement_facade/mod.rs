@@ -15,6 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! In-process adapter of `common_access::facades::agreement::AgreementFacadeTrait`.
+//! In-process adapter of `agreement_api::AgreementFacadeTrait`.
 
 pub mod local;

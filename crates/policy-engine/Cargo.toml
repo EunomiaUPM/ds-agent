@@ -26,7 +26,7 @@ tracing = { workspace = true }
 tonic-prost-build = { workspace = true }
 
 [dev-dependencies]
-common-access = { workspace = true }
+catalog-api = { workspace = true }
 common-flow = { workspace = true }
 policy-api = { path = "../policy-api", features = ["builder"] }
 

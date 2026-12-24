@@ -8,7 +8,7 @@ name = "agreement_agent"
 path = "src/lib.rs"
 
 [dependencies]
-common-access = { workspace = true }
+agreement-api = { workspace = true, features = ["redis", "sea-orm"] }
 common-dsp = { workspace = true }
 common-rdf = { workspace = true }
 common-web = { workspace = true }
@@ -37,6 +37,7 @@ ymir-oauth = { workspace = true }
 ymir-module-loader = { workspace = true }
 
 [dev-dependencies]
+agreement-api = { workspace = true, features = ["remote"] }
 common-test-utils = { workspace = true }
 tokio = { workspace = true }
 

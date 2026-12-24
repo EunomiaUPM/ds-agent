@@ -32,9 +32,7 @@ use ymir_core::types::access::UserInfo;
 use ymir_http::extract::PathId;
 use ymir_vault::FileVault;
 
-use crate::facades::catalog::remote::CatalogRemoteFacade;
-use crate::facades::catalog::Capability;
-use crate::facades::catalog::CatalogFacadeTrait;
+use catalog_api::{Capability, CatalogFacadeTrait, CatalogRemoteFacade};
 
 const CATALOG: &str = "urn:catalog:49570cc3-600c-4e1c-9d60-06896f2293df";
 const DATASET: &str = "urn:dataset:eba5144b-b684-4c63-b7e0-45f13e3fbc3e";

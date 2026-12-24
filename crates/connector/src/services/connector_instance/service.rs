@@ -20,7 +20,7 @@ use std::str::FromStr;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use common_access::facades::catalog::CatalogFacadeTrait;
+use catalog_api::CatalogFacadeTrait;
 use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink, ResourceAction};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};

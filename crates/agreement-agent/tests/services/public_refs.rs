@@ -22,7 +22,7 @@ use std::str::FromStr;
 use agreement_agent::data::repo::agreement::MockAgreementRepoTrait;
 use agreement_agent::data::sea_orm::orm::agreement;
 use agreement_agent::facades::AgreementPublicResolver;
-use common_access::facades::agreement::AgreementState;
+use agreement_api::AgreementState;
 use common_web::public_refs::{PublicQuery, PublicResolverTrait};
 use serde_json::{Value, json};
 use urn::Urn;

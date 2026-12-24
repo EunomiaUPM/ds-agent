@@ -20,24 +20,23 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use urn::Urn;
-use ymir_core::config::address::ApiAddress;
-use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::access::UserInfo;
-use ymir_http::extract::PathId;
-use ymir_http::routes::fill;
-use ymir_vault::VaultTrait;
-
+use common_access::AgentClient;
 use common_dsp::odrl::OdrlPolicyInfo;
 use common_dsp::routes::catalog::{datasets, distributions, entity, governance, odrl_policies};
 use common_rdf::eunomia::EunomiaProfile;
 use serde_json::Value;
+use urn::Urn;
+use ymir_core::config::address::ApiAddress;
+use ymir_core::errors::{BadFormat, Errors, Outcome};
+use ymir_core::types::access::UserInfo;
 use ymir_core::types::JsonLd;
+use ymir_http::extract::PathId;
+use ymir_http::routes::fill;
+use ymir_vault::VaultTrait;
 
-use crate::facades::catalog::{
+use crate::{
     CatalogDataset, CatalogDistribution, CatalogFacadeTrait, CatalogGovernance, CatalogOffer,
 };
-use crate::AgentClient;
 
 /// Reads the catalog agent's API. Calls carry no user token yet, as for the auth facades.
 /// Datasets and distributions come as JSON-LD in the eunomia catalog context and are read through

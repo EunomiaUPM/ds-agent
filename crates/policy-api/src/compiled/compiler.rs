@@ -22,8 +22,8 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use catalog_api::Capability;
 use chrono::TimeDelta;
-use common_access::facades::catalog::Capability;
 use common_extensions::Modality;
 use common_validation::{Violation, Violations};
 

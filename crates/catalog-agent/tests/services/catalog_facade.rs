@@ -20,7 +20,7 @@
 use catalog_agent::entities::effective_offer::EffectiveOffer;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_agent::facades::CatalogLocalFacade;
-use common_access::facades::catalog::CatalogFacadeTrait;
+use catalog_api::CatalogFacadeTrait;
 use ymir_core::errors::Errors;
 
 use crate::support::builders::{dataset, id, offer, urn};

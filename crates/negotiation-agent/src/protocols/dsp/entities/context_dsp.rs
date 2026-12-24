@@ -22,8 +22,8 @@ use std::collections::HashMap;
 
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
+use catalog_api::CatalogOffer;
 use common_access::facades::auth::grants::VerifiedPeer;
-use common_access::facades::catalog::CatalogOffer;
 use common_dsp::DspActor;
 use common_flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,

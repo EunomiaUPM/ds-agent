@@ -8,6 +8,7 @@ name = "connector"
 path = "src/lib.rs"
 
 [dependencies]
+catalog-api = { workspace = true }
 common-access = { workspace = true }
 common-dsp = { workspace = true }
 connector-api = { workspace = true }

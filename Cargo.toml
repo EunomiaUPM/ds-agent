@@ -2,6 +2,8 @@
 [workspace]
 members = [
     # What each agent offers to the others
+    "crates/api/agreement",
+    "crates/api/catalog",
     "crates/api/connector",
     # The agents and what they mount
     "crates/monolith",
@@ -55,6 +57,8 @@ common-workers = { version = "0.4.0", path = "crates/common/workers" }
 common-test-utils = { version = "0.4.0", path = "crates/common/test-utils" }
 
 # What each agent offers to the others (crates/api); `remote` adds its HTTP adapter
+agreement-api = { version = "0.4.0", path = "crates/api/agreement" }
+catalog-api = { version = "0.4.0", path = "crates/api/catalog" }
 connector-api = { version = "0.4.0", path = "crates/api/connector" }
 
 serde = { version = "1.0.203", features = ["default", "derive"] }

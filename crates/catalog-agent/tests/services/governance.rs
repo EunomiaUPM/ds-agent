@@ -22,7 +22,7 @@ use catalog_agent::data::repo::governance::MockGovernanceRepoTrait;
 use catalog_agent::data::repo::resource::MockResourceRepoTrait;
 use catalog_agent::entities::governance::GovernancePolicy;
 use catalog_agent::entities::resource_kind::ResourceKind;
-use common_access::facades::catalog::Capability;
+use catalog_api::Capability;
 use common_test_utils::scopes::TestUsers;
 use policy_api::entities::VerifiedCredential;
 use policy_api::services::credentials::MockPeerCredentialsTrait;

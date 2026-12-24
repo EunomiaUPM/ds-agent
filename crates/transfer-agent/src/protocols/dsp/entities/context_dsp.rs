@@ -22,9 +22,9 @@ use crate::protocols::dsp::entities::context_common::StoredProfile;
 use dataplane_api::entities::TransferProfile;
 use std::collections::HashMap;
 
+use agreement_api::HeldAgreement;
 use axum::extract::{FromRequestParts, Path, Request};
 use bytes::Bytes;
-use common_access::facades::agreement::HeldAgreement;
 use common_access::facades::auth::grants::VerifiedPeer;
 use common_dsp::DspActor;
 use common_flow::{
@@ -50,9 +50,7 @@ use crate::protocols::dsp::entities::protocol_fields::TransferProtocolFields;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::services::data_access::DataAccessAgreements;
-use dataplane_api::entities::TransferContextConnectorRole;
-use dataplane_api::entities::TransferDirection;
-use dataplane_api::entities::TransferRole;
+use dataplane_api::entities::{TransferContextConnectorRole, TransferDirection, TransferRole};
 use dataplane_api::hooks::DataplaneHookContext;
 
 /// The request as it arrived: who sent it, where, and the body bytes.

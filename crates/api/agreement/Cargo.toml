@@ -1,0 +1,36 @@
+[package]
+name = "agreement-api"
+version = "0.4.0"
+edition = "2021"
+description = "What the agreements offer to other agents: the agreement of a transfer and the notice of its end."
+
+[lib]
+name = "agreement_api"
+path = "src/lib.rs"
+
+[features]
+# The HTTP adapter, for whoever runs apart from the agreements.
+remote = ["dep:common-access", "dep:tracing", "dep:ymir-http", "dep:ymir-vault"]
+# The notices over Redis, for whoever publishes or hears them between processes.
+redis = ["dep:redis", "dep:tracing", "dep:ymir-cache"]
+# AgreementState as a column, for the crate that stores it.
+sea-orm = ["dep:sea-orm"]
+
+[dependencies]
+common-dsp = { workspace = true }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+futures-util = { workspace = true }
+mockall = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+urn = { workspace = true }
+ymir-core = { workspace = true }
+
+common-access = { workspace = true, optional = true }
+redis = { workspace = true, optional = true }
+sea-orm = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+ymir-cache = { workspace = true, optional = true }
+ymir-http = { workspace = true, optional = true }
+ymir-vault = { workspace = true, optional = true }

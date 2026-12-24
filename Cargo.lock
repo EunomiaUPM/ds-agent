@@ -9,13 +9,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
-name = "agreement_agent"
+name = "agreement-api"
 version = "0.4.0"
 dependencies = [
  "async-trait",
- "axum",
  "chrono",
  "common-access",
+ "common-dsp",
+ "futures-util",
+ "mockall",
+ "redis",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "tracing",
+ "urn",
+ "ymir-cache",
+ "ymir-core",
+ "ymir-http",
+ "ymir-vault",
+]
+
+[[package]]
+name = "agreement_agent"
+version = "0.4.0"
+dependencies = [
+ "agreement-api",
+ "async-trait",
+ "axum",
+ "chrono",
  "common-dsp",
  "common-rdf",
  "common-test-utils",
@@ -683,11 +705,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "catalog-api"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "common-access",
+ "common-dsp",
+ "common-rdf",
+ "mockall",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "urn",
+ "ymir-core",
+ "ymir-http",
+ "ymir-vault",
+]
+
+[[package]]
 name = "catalog_agent"
 version = "0.4.0"
 dependencies = [
  "async-trait",
  "axum",
+ "catalog-api",
  "chrono",
  "common-access",
  "common-dsp",
@@ -892,10 +935,7 @@ dependencies = [
  "axum",
  "chrono",
  "common-dsp",
- "common-rdf",
- "futures-util",
  "mockall",
- "redis",
  "sea-orm",
  "serde",
  "serde_json",
@@ -903,7 +943,6 @@ dependencies = [
  "tower",
  "tracing",
  "urn",
- "ymir-cache",
  "ymir-client",
  "ymir-core",
  "ymir-data",
@@ -1109,6 +1148,7 @@ version = "0.4.0"
 dependencies = [
  "async-trait",
  "axum",
+ "catalog-api",
  "chrono",
  "common-access",
  "common-dsp",
@@ -3404,6 +3444,7 @@ dependencies = [
 name = "monolith"
 version = "0.4.0"
 dependencies = [
+ "agreement-api",
  "async-trait",
  "auth",
  "axum",
@@ -3486,10 +3527,12 @@ checksum = "1d87ecb2933e8aeadb3e3a02b828fed80a7528047e68b4f424523a0981a3a084"
 name = "negotiation_agent"
 version = "0.4.0"
 dependencies = [
+ "agreement-api",
  "agreement_agent",
  "async-trait",
  "axum",
  "bytes",
+ "catalog-api",
  "chrono",
  "common-access",
  "common-dsp",
@@ -4219,8 +4262,8 @@ name = "policy-api"
 version = "0.4.0"
 dependencies = [
  "async-trait",
+ "catalog-api",
  "chrono",
- "common-access",
  "common-dsp",
  "common-extensions",
  "common-flow",
@@ -4244,8 +4287,8 @@ name = "policy-engine"
 version = "0.4.0"
 dependencies = [
  "async-trait",
+ "catalog-api",
  "chrono",
- "common-access",
  "common-extensions",
  "common-flow",
  "policy-api",
@@ -7079,10 +7122,12 @@ dependencies = [
 name = "transfer_agent"
 version = "0.4.0"
 dependencies = [
+ "agreement-api",
  "async-trait",
  "axum",
  "base64",
  "bytes",
+ "catalog-api",
  "chrono",
  "common-access",
  "common-dsp",

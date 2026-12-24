@@ -23,7 +23,7 @@ pub mod service;
 
 use std::collections::HashSet;
 
-use common_access::facades::catalog::CatalogGovernance;
+use catalog_api::CatalogGovernance;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::Outcome;

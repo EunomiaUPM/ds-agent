@@ -15,19 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The agreement agent's published contract: the agreements a transfer runs under, their states
-//! and the notice every replica hears when one ends.
-
-pub mod notices;
-pub mod remote;
-pub mod views;
+//! What other agents ask of an agreement.
 
 use async_trait::async_trait;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 
-pub use notices::{AgreementChange, AgreementNoticesTrait};
-pub use views::{AgreementState, HeldAgreement, StoredAgreement};
+use crate::HeldAgreement;
 
 /// Agreements by id, whoever owns them: the agreement is what fixes a transfer.
 #[mockall::automock]
@@ -42,6 +36,3 @@ pub trait AgreementFacadeTrait: Send + Sync {
     /// Ends the agreement because its uses ran out; it permits nothing more.
     async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()>;
 }
-
-#[cfg(test)]
-mod tests;

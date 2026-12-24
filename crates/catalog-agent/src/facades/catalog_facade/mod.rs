@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! In-process adapter of `common_access::facades::catalog::CatalogFacadeTrait`, for the connector
+//! In-process adapter of `catalog_api::CatalogFacadeTrait`, for the connector
 //! and the agents sharing the catalog's process.
 
 pub mod local;

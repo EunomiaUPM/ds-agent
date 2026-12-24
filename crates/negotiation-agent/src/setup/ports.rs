@@ -20,9 +20,8 @@
 
 use std::sync::Arc;
 
+use catalog_api::{CatalogFacadeTrait, CatalogRemoteFacade};
 use common_access::facades::auth::AuthPorts;
-use common_access::facades::catalog::CatalogFacadeTrait;
-use common_access::facades::catalog::remote::CatalogRemoteFacade;
 use ymir_module_loader::RootContext;
 use ymir_module_loader::config::ConnectionConfigTrait;
 

@@ -26,12 +26,10 @@ use agreement_agent::services::agreement::views::AgreementView;
 use axum::Router;
 use axum::extract::Request;
 use axum::response::Response;
+use catalog_api::{Capability, CatalogGovernance, CatalogOffer, MockCatalogFacadeTrait};
 use chrono::Utc;
 use common_access::facades::auth::grants::{MockGrantsFacadeTrait, VerifiedPeer};
 use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
-use common_access::facades::catalog::{
-    Capability, CatalogGovernance, CatalogOffer, MockCatalogFacadeTrait,
-};
 use http::StatusCode;
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
 use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
@@ -48,8 +46,7 @@ use negotiation_agent::services::offer::views::OfferView;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use ymir_core::errors::Errors;
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 
 use crate::support::context::TestContext;
 use crate::support::extensions::TestExtensions;

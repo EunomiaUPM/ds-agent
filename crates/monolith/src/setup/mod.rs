@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The monolith module and its boot.
+//! Builds every agent in one process. Read in this order: `boot`, `composition`, `shared`,
+//! `extensions`, `own_auth`, `agents`.
 
 mod agents;
 mod boot;
@@ -24,5 +25,5 @@ mod extensions;
 mod own_auth;
 mod shared;
 
-pub use boot::CoreBoot;
-pub use composition::MonolithModule;
+pub use boot::AgentBoot;
+pub use composition::AgentModule;

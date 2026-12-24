@@ -15,12 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! BffModule as a AgentModuleTrait: name, mount point and the routes it serves.
+//! AgentModule as a AgentModuleTrait: name, mount point and the routes it serves.
 
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use bff::{AppContext, BffModule};
+use bff::{AgentModule, AppContext};
 use ymir_client::http_client;
 use ymir_client::ClientTrait;
 use ymir_module_loader::AgentModuleTrait;
@@ -31,7 +31,7 @@ use crate::support::fixtures::{gateway_config, serve};
 #[tokio::test]
 async fn module_mounts_at_root_and_serves_frontend_config() {
     let app_ctx = Arc::new(AppContext::new(gateway_config(8080), None));
-    let module = BffModule::new(app_ctx);
+    let module = AgentModule::new(app_ctx);
 
     assert_eq!(module.name(), "gateway");
     let (prefix, router) = module.http().expect("http routes present");
@@ -52,7 +52,7 @@ async fn module_mounts_at_root_and_serves_frontend_config() {
 #[tokio::test]
 async fn module_without_root_leaves_root_unmounted_and_keeps_admin() {
     let app_ctx = Arc::new(AppContext::new(gateway_config(8080), None));
-    let module = BffModule::new(app_ctx).without_root();
+    let module = AgentModule::new(app_ctx).without_root();
 
     let (prefix, router) = module.http().expect("http routes present");
     assert_eq!(prefix, "");
@@ -80,7 +80,9 @@ async fn module_without_root_leaves_root_unmounted_and_keeps_admin() {
 #[tokio::test]
 async fn spa_fallback_does_not_shadow_unknown_api_routes() {
     let app_ctx = Arc::new(AppContext::new(gateway_config(8080), None));
-    let (_, router) = BffModule::new(app_ctx).http().expect("http routes present");
+    let (_, router) = AgentModule::new(app_ctx)
+        .http()
+        .expect("http routes present");
     let port = serve(router).await;
 
     // Unknown API prefix under `/admin/api/...` returns proxy 404, not SPA HTML.
@@ -110,7 +112,9 @@ async fn spa_fallback_does_not_shadow_unknown_api_routes() {
 #[tokio::test]
 async fn nested_admin_api_alias_serves_fe_config() {
     let app_ctx = Arc::new(AppContext::new(gateway_config(8080), None));
-    let (_, router) = BffModule::new(app_ctx).http().expect("http routes present");
+    let (_, router) = AgentModule::new(app_ctx)
+        .http()
+        .expect("http routes present");
     let port = serve(router).await;
 
     let resp = http_client()

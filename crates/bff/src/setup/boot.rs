@@ -27,15 +27,15 @@ use ymir_core::config::address::{AddressConfigTrait, HostSetConfigTrait, Transpo
 use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentComposer, RootContext};
 
-use super::BffModule;
-use crate::config::GatewayAgentConfig;
+use super::AgentModule;
+use crate::config::AgentConfig;
 
 /// Standalone gateway: owns no migrations, but validates tokens against the shared DB.
-pub struct GatewayBoot;
+pub struct AgentBoot;
 
 #[async_trait]
-impl BootstrapServiceTrait for GatewayBoot {
-    type Config = GatewayAgentConfig;
+impl BootstrapServiceTrait for AgentBoot {
+    type Config = AgentConfig;
 
     fn banner(big_name: &str) -> String {
         common_web::info_banner::banner(big_name)
@@ -46,8 +46,10 @@ impl BootstrapServiceTrait for GatewayBoot {
     }
 
     /// The remote facades read the deployment's service token from the vault at each call.
-    async fn compose(config: &GatewayAgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
+    async fn compose(config: &AgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
         let settings = config.settings();
+        let agent = AgentModule::compose(&settings, root);
+
         let upstreams = settings.upstreams();
         // Agreements first, as in the monolith; the gateway holds no URNs of its own.
         let public_refs = PublicRefsModule::new(
@@ -67,7 +69,7 @@ impl BootstrapServiceTrait for GatewayBoot {
         ));
         let well_known = WellKnownModule::new(participants, root.validator.clone())?;
         Ok(AgentComposer::new()
-            .register(BffModule::compose(settings, root))
+            .register(agent)
             .register(public_refs)
             .register(well_known))
     }

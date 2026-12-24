@@ -16,7 +16,7 @@
  */
 
 use auth::config::AuthConfig;
-use bff::config::{GatewayConfig, GatewaySettings};
+use bff::config::GatewayConfig;
 use catalog_agent::config::CatalogConfig;
 use common_extensions::ExtensionsConfig;
 use dataplane::config::ProxyConfig;
@@ -39,7 +39,7 @@ use ymir_vault::config::{VaultConfig, VaultConfigTrait};
 /// Every agent is this process, so no section names another agent's address.
 #[derive(Deserialize, Serialize, Clone, Debug)]
 #[serde(default)]
-pub struct DsAgentConfig {
+pub struct AgentConfig {
     address: ApiAddress,
     connection: ConnectionConfig,
     db: DatabaseConfig,
@@ -63,7 +63,7 @@ pub struct DsAgentConfig {
     gateway: GatewayConfig,
 }
 
-impl Default for DsAgentConfig {
+impl Default for AgentConfig {
     fn default() -> Self {
         let hosts = HostSetConfig {
             http: HostConfig::local(1100),
@@ -92,7 +92,7 @@ impl Default for DsAgentConfig {
     }
 }
 
-impl DsAgentConfig {
+impl AgentConfig {
     /// As the extensions read their sections, and as root sees what it booted with.
     pub fn to_json(&self) -> Outcome<Value> {
         serde_json::to_value(self)
@@ -126,52 +126,52 @@ impl DsAgentConfig {
     pub fn transfer(&self) -> transfer_agent::config::AgentSettings {
         transfer_agent::config::AgentSettings::new(&self.address, self.proxy.clone(), &self.cache)
     }
-    pub fn gateway(&self) -> GatewaySettings {
-        GatewaySettings::new(&self.address, &self.connection, &self.gateway)
+    pub fn gateway(&self) -> bff::config::AgentSettings {
+        bff::config::AgentSettings::new(&self.address, &self.connection, &self.gateway)
     }
 }
 
-impl ConfigLoader for DsAgentConfig {
+impl ConfigLoader for AgentConfig {
     const ENV_PREFIX: &'static str = "EUNOMIA_DS_AGENT";
 }
 
-impl AddressConfigTrait for DsAgentConfig {
+impl AddressConfigTrait for AgentConfig {
     fn address(&self) -> &ApiAddress {
         &self.address
     }
 }
 
-impl ConnectionConfigTrait for DsAgentConfig {
+impl ConnectionConfigTrait for AgentConfig {
     fn connection(&self) -> &ConnectionConfig {
         &self.connection
     }
 }
 
-impl DatabaseConfigTrait for DsAgentConfig {
+impl DatabaseConfigTrait for AgentConfig {
     fn db(&self) -> &DatabaseConfig {
         &self.db
     }
 }
 
-impl VaultConfigTrait for DsAgentConfig {
+impl VaultConfigTrait for AgentConfig {
     fn vault(&self) -> &VaultConfig {
         &self.vault
     }
 }
 
-impl OauthConfigTrait for DsAgentConfig {
+impl OauthConfigTrait for AgentConfig {
     fn oauth(&self) -> &OauthConfig {
         &self.oauth
     }
 }
 
-impl EventsConfigTrait for DsAgentConfig {
+impl EventsConfigTrait for AgentConfig {
     fn events(&self) -> &EventsConfig {
         &self.events
     }
 }
 
-impl HostAliasesConfigTrait for DsAgentConfig {
+impl HostAliasesConfigTrait for AgentConfig {
     fn host_aliases(&self) -> &HostAliases {
         &self.host_aliases
     }

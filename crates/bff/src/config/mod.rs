@@ -22,7 +22,7 @@ mod section;
 mod settings;
 mod upstreams;
 
-pub use agent::GatewayAgentConfig;
+pub use agent::AgentConfig;
 pub use section::GatewayConfig;
-pub use settings::GatewaySettings;
+pub use settings::AgentSettings;
 pub use upstreams::GatewayUpstreams;

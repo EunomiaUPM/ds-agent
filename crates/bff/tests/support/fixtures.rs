@@ -18,13 +18,13 @@
 //! Gateway configuration and a local HTTP server to proxy to.
 
 use axum::Router;
-use bff::config::{GatewayConfig, GatewaySettings, GatewayUpstreams};
+use bff::config::{AgentSettings, GatewayConfig, GatewayUpstreams};
 use tokio::net::TcpListener;
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 use ymir_module_loader::config::ConnectionConfig;
 
 /// Gateway config whose four upstream agents all point at `127.0.0.1:upstream_port`.
-pub fn gateway_config(upstream_port: u16) -> GatewaySettings {
+pub fn gateway_config(upstream_port: u16) -> AgentSettings {
     gateway_config_with(upstream_port, false, "v1")
 }
 
@@ -33,12 +33,12 @@ pub fn gateway_config_with(
     upstream_port: u16,
     is_production: bool,
     api_version: &str,
-) -> GatewaySettings {
+) -> AgentSettings {
     settings(upstream_port, is_production, api_version, false)
 }
 
 /// Gateway config like `gateway_config` whose discovery may reach loopback and private peers.
-pub fn gateway_config_private_egress(upstream_port: u16) -> GatewaySettings {
+pub fn gateway_config_private_egress(upstream_port: u16) -> AgentSettings {
     settings(upstream_port, false, "v1", true)
 }
 
@@ -47,14 +47,14 @@ fn settings(
     is_production: bool,
     api_version: &str,
     allow_private_egress: bool,
-) -> GatewaySettings {
+) -> AgentSettings {
     let upstreams = GatewayUpstreams::all_at(&local(upstream_port, api_version));
     let gateway = GatewayConfig::new(Some(upstreams), allow_private_egress);
     let connection = ConnectionConfig {
         is_prod: is_production,
         has_proxy: false,
     };
-    GatewaySettings::new(&local(8080, api_version), &connection, &gateway)
+    AgentSettings::new(&local(8080, api_version), &connection, &gateway)
 }
 
 /// `http://127.0.0.1:port`, with `api_version`.

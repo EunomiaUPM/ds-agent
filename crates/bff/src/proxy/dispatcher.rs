@@ -31,7 +31,7 @@ use uuid::Uuid;
 use ymir_client::{stream_client, ClientTrait, StreamBody};
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
 
-use crate::config::{GatewaySettings, GatewayUpstreams};
+use crate::config::{AgentSettings, GatewayUpstreams};
 
 /// Upstream calls other than event streams must answer within this time.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -44,7 +44,7 @@ pub struct HttpProxyDispatcher {
 
 impl HttpProxyDispatcher {
     /// Builds the routing table from the agent addresses in `settings`.
-    pub fn new(settings: GatewaySettings) -> Self {
+    pub fn new(settings: AgentSettings) -> Self {
         Self {
             upstreams: settings.upstreams().clone(),
         }

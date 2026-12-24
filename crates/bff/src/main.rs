@@ -15,11 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use bff::{GatewayBoot, SERVICE_BIG_NAME, SERVICE_NAME};
+use bff::{AgentBoot, SERVICE_BIG_NAME, SERVICE_NAME};
 use ymir_boot::AgentCli;
 use ymir_core::errors::Outcome;
 
 #[tokio::main]
 async fn main() -> Outcome<()> {
-    AgentCli::<GatewayBoot>::run(SERVICE_NAME, SERVICE_BIG_NAME, env!("CARGO_PKG_VERSION")).await
+    AgentCli::<AgentBoot>::run(SERVICE_NAME, SERVICE_BIG_NAME, env!("CARGO_PKG_VERSION")).await
 }

@@ -26,7 +26,7 @@ use axum::response::IntoResponse;
 use axum::routing::{any, get};
 use axum::{Json, Router};
 use bff::proxy::HttpProxyDispatcher;
-use bff::{AppContext, BffModule};
+use bff::{AgentModule, AppContext};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 use ymir_client::http_client;
@@ -76,7 +76,7 @@ async fn forwards_gateway_path_to_the_agent_api() {
     assert!(resp.headers().contains_key("x-correlation-id"));
 }
 
-/// Routes all 25 service prefixes, DSP paths, and `well-known/rpc` through `BffModule` to the expected upstream paths.
+/// Routes all 25 service prefixes, DSP paths, and `well-known/rpc` through `AgentModule` to the expected upstream paths.
 #[tokio::test]
 async fn routes_all_service_prefixes_dsp_and_well_known_rpc_to_expected_upstream_paths() {
     let echo_upstream = Router::new().fallback(any(|req: Request| async move {
@@ -88,7 +88,7 @@ async fn routes_all_service_prefixes_dsp_and_well_known_rpc_to_expected_upstream
     let upstream_port = serve(echo_upstream).await;
 
     let ctx = Arc::new(AppContext::new(gateway_config(upstream_port), None));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     let bff_port = serve(router).await;
     let base = format!("http://127.0.0.1:{bff_port}/admin/api");
 
@@ -168,7 +168,7 @@ async fn honors_configured_api_version_across_upstream_services() {
         gateway_config_with(upstream_port, false, "v2"),
         None,
     ));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     let bff_port = serve(router).await;
     let base = format!("http://127.0.0.1:{bff_port}/admin/api");
 
@@ -212,7 +212,7 @@ async fn preserves_caller_correlation_id_and_strips_hop_by_hop_headers() {
     let upstream_port = serve(upstream).await;
 
     let ctx = Arc::new(AppContext::new(gateway_config(upstream_port), None));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     let bff_port = serve(router).await;
 
     let mut headers = HeaderMap::new();
@@ -256,7 +256,7 @@ async fn preserves_caller_correlation_id_and_strips_hop_by_hop_headers() {
 #[tokio::test]
 async fn unknown_service_and_dsp_prefixes_return_404() {
     let ctx = Arc::new(AppContext::new(gateway_config(8080), None));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     let bff_port = serve(router).await;
 
     for bad in ["nonexistent/items", "dsp/current/unknown/offers"] {
@@ -281,7 +281,7 @@ async fn unreachable_upstream_returns_502_bad_gateway() {
     };
 
     let ctx = Arc::new(AppContext::new(gateway_config(closed_port), None));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     let req = Request::builder()
         .uri("/admin/api/catalogs")
         .method("GET")

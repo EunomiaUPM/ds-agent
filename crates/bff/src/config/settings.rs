@@ -23,7 +23,7 @@ use super::{GatewayConfig, GatewayUpstreams};
 /// What the gateway runs with, taken from the agent's config: its own address, whether it runs
 /// in production and its section.
 #[derive(Clone, Debug)]
-pub struct GatewaySettings {
+pub struct AgentSettings {
     address: ApiAddress,
     /// In production, CORS only admits the gateway's own origin.
     is_prod: bool,
@@ -31,7 +31,7 @@ pub struct GatewaySettings {
     discovery_allow_private_egress: bool,
 }
 
-impl GatewaySettings {
+impl AgentSettings {
     /// Without upstreams in `gateway`, every agent is at `address`.
     pub fn new(
         address: &ApiAddress,

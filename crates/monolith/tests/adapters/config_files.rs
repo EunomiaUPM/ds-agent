@@ -17,7 +17,7 @@
 
 //! The YAML files of the repository load as the monolith's config.
 
-use monolith::DsAgentConfig;
+use monolith::AgentConfig;
 use ymir_core::config::loader::ConfigLoader;
 use ymir_module_loader::config::ConnectionConfigTrait;
 
@@ -26,7 +26,7 @@ const DEV: &str = "../../config/ds-agent.dev.yaml";
 /// The file for running it from its code loads as the monolith's config.
 #[test]
 fn dev_config_passes_monolith_validation() {
-    let config = DsAgentConfig::load(Some(DEV)).unwrap();
+    let config = AgentConfig::load(Some(DEV)).unwrap();
 
     assert!(!config.connection().is_prod);
     assert!(config.proxy().get().allow_private_egress);
@@ -40,6 +40,6 @@ fn docker_and_example_configs_load() {
         "../../examples/config/consumer.yaml",
         "../../examples/config/provider.yaml",
     ] {
-        DsAgentConfig::load(Some(path)).expect(path);
+        AgentConfig::load(Some(path)).expect(path);
     }
 }

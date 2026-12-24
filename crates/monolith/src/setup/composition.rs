@@ -21,7 +21,6 @@ use std::sync::Arc;
 
 use auth::setup::{AuthModule, AuthSeeder};
 use axum::Router;
-use bff::BffModule;
 use common_access::facades::auth::AuthPorts;
 use common_extensions::ExtensionsModule;
 use common_web::public_refs::PublicResolverTrait;
@@ -30,6 +29,7 @@ use events::config::EventNodeIdentity;
 use events::EventsModule;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
+use transfer_agent::setup::AgentExtensions;
 use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::errors::Outcome;
 use ymir_keystore::KeystoreModule;
@@ -42,10 +42,10 @@ use super::agents::Agents;
 use super::extensions::Extensions;
 use super::own_auth::OwnAuth;
 use super::shared::Shared;
-use crate::{DsAgentConfig, LandingRouter};
+use crate::{AgentConfig, LandingRouter};
 
 /// Every agent module of the process, plus the auth ports and the own-wallet onboarding.
-pub struct MonolithModule {
+pub struct AgentModule {
     modules: ModuleGroup,
     api_base: String,
     auth_ports: AuthPorts,
@@ -54,40 +54,51 @@ pub struct MonolithModule {
     node_identity: Arc<EventNodeIdentity>,
 }
 
-impl MonolithModule {
-    pub async fn compose(config: &DsAgentConfig, root: &RootContext) -> Outcome<Self> {
+impl AgentModule {
+    pub async fn compose(config: &AgentConfig, root: &RootContext) -> Outcome<Self> {
         let shared = Shared::compose(config, root).await?;
+        let extensions = Extensions::resolve(config, root).await?;
         let auth = OwnAuth::compose(config, root, &shared.events).await?;
         let ports = auth
             .module
             .local_ports()
             .with_tck(config.connection().is_prod);
-        Self::compose_over(config, root, shared, ports, Some(auth), true).await
+        Self::compose_over(config, root, shared, extensions, ports, Some(auth), true).await
     }
 
     /// The same over pre-built `auth_ports`, without the auth agent (for in-process integration
     /// tests).
     pub async fn compose_with_auth_ports(
-        config: &DsAgentConfig,
+        config: &AgentConfig,
         root: &RootContext,
         auth_ports: AuthPorts,
         include_transfer: bool,
     ) -> Outcome<Self> {
         let shared = Shared::compose(config, root).await?;
-        Self::compose_over(config, root, shared, auth_ports, None, include_transfer).await
+        let extensions = Extensions::resolve(config, root).await?;
+        Self::compose_over(
+            config,
+            root,
+            shared,
+            extensions,
+            auth_ports,
+            None,
+            include_transfer,
+        )
+        .await
     }
 
     /// Every other agent, each after the ones whose facades it uses, and the modules of the process.
     async fn compose_over(
-        config: &DsAgentConfig,
+        config: &AgentConfig,
         root: &RootContext,
         shared: Shared,
+        extensions: AgentExtensions,
         auth_ports: AuthPorts,
         own_auth: Option<OwnAuth>,
         include_transfer: bool,
     ) -> Outcome<Self> {
-        // ===== AGENTS ============================================================================
-        let extensions = Extensions::resolve(config, root).await?;
+        // The agents.
         let agents = Agents {
             config,
             root,
@@ -105,7 +116,7 @@ impl MonolithModule {
         // Agreements first: their URNs are typed, the catalog's may be any.
         let public_resolvers = vec![negotiation.public_resolver(), catalog.public_resolver()];
 
-        // ===== MODULES OF THE PROCESS ============================================================
+        // The modules of the process.
         let api_base = config.api_path();
         let node_identity = shared.events.node_identity();
         let (events, mut keystore) = shared.into_modules(config, root)?;
@@ -114,9 +125,9 @@ impl MonolithModule {
             &api_base,
             root.validator.clone(),
         );
-        let gateway = BffModule::compose(config.gateway(), root).without_root();
+        let gateway = bff::AgentModule::compose(&config.gateway(), root).without_root();
 
-        // ===== ALL TOGETHER ======================================================================
+        // All together, auth right after the catalog.
         let mut onboarder = None;
         let mut modules = ModuleGroup::new("monolith").register(catalog);
         if let Some(auth) = own_auth {
@@ -174,7 +185,7 @@ impl MonolithModule {
     }
 }
 
-impl AgentModuleTrait for MonolithModule {
+impl AgentModuleTrait for AgentModule {
     fn name(&self) -> &'static str {
         "monolith"
     }

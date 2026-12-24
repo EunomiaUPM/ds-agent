@@ -22,13 +22,13 @@ use ymir_client::SsrfSafeClient;
 use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use crate::config::GatewaySettings;
+use crate::config::AgentSettings;
 use crate::proxy::HttpProxyDispatcher;
 
 /// Configuration, reverse proxy, discovery client and, when a database is available, the OAuth validator.
 #[derive(Clone)]
 pub struct AppContext {
-    pub settings: GatewaySettings,
+    pub settings: AgentSettings,
     pub oauth_validator: Option<Arc<dyn OauthTokenValidatorTrait>>,
     pub proxy: Arc<HttpProxyDispatcher>,
     pub discovery_client: Arc<SsrfSafeClient>,
@@ -36,17 +36,15 @@ pub struct AppContext {
 
 impl AppContext {
     const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(15);
-}
 
-impl AppContext {
     /// Wires the proxy dispatcher and the frontend settings from `settings`.
-    pub fn build(settings: GatewaySettings, root: &RootContext) -> Self {
-        Self::new(settings, Some(root.validator.clone()))
+    pub fn build(settings: &AgentSettings, root: &RootContext) -> Self {
+        Self::new(settings.clone(), Some(root.validator.clone()))
     }
 
     /// Without a validator the discovery helpers stay unguarded; meant for tests.
     pub fn new(
-        settings: GatewaySettings,
+        settings: AgentSettings,
         oauth_validator: Option<Arc<dyn OauthTokenValidatorTrait>>,
     ) -> Self {
         let proxy = Arc::new(HttpProxyDispatcher::new(settings.clone()));

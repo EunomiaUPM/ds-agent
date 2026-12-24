@@ -23,7 +23,7 @@ use ymir_core::errors::Outcome;
 use ymir_keystore::{ConfigSections, KeystoreModule, KeystoreStores};
 use ymir_module_loader::RootContext;
 
-use crate::{ConfigRouter, DsAgentConfig};
+use crate::{AgentConfig, ConfigRouter};
 
 /// The single event bus, the parameters and secrets, and the sections editable at runtime.
 pub(super) struct Shared {
@@ -34,7 +34,7 @@ pub(super) struct Shared {
 
 impl Shared {
     /// With what was saved of the editable sections already loaded.
-    pub async fn compose(config: &DsAgentConfig, root: &RootContext) -> Outcome<Self> {
+    pub async fn compose(config: &AgentConfig, root: &RootContext) -> Outcome<Self> {
         let events = EventsModule::compose(root, config)?;
         let stores = KeystoreStores::build(root, events.event_sink());
         let sections = Self::sections(config, &stores);
@@ -47,7 +47,7 @@ impl Shared {
     }
 
     /// What can change at runtime, under `{api}/keystore/live`; the legal person only with Gaia-X.
-    fn sections(config: &DsAgentConfig, stores: &KeystoreStores) -> ConfigSections {
+    fn sections(config: &AgentConfig, stores: &KeystoreStores) -> ConfigSections {
         let auth = config.auth();
         let sections = ConfigSections::new(stores.parameters.clone())
             .with("display", auth.display().clone())
@@ -63,7 +63,7 @@ impl Shared {
     /// sections and the config it booted with), and the bus for its own module.
     pub fn into_modules(
         self,
-        config: &DsAgentConfig,
+        config: &AgentConfig,
         root: &RootContext,
     ) -> Outcome<(EventsModule, KeystoreModule)> {
         let booted = ConfigRouter::new(config.to_json()?);

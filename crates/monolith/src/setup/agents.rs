@@ -27,11 +27,11 @@ use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
 
 use super::shared::Shared;
-use crate::DsAgentConfig;
+use crate::AgentConfig;
 
 /// What all of them are composed with.
 pub(super) struct Agents<'a> {
-    pub config: &'a DsAgentConfig,
+    pub config: &'a AgentConfig,
     pub root: &'a RootContext,
     pub shared: &'a Shared,
     pub auth: &'a AuthPorts,

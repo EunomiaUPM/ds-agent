@@ -28,7 +28,7 @@ use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::Router;
-use bff::{AppContext, BffModule};
+use bff::{AgentModule, AppContext};
 use bytes::Bytes;
 use futures_util::StreamExt;
 use tokio::net::TcpStream;
@@ -59,7 +59,7 @@ async fn spawn_bff(upstream: Router) -> u16 {
         gateway_config(upstream_port),
         Some(validator),
     ));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     serve(router).await
 }
 

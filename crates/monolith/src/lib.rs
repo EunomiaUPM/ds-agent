@@ -17,8 +17,8 @@
 
 //! Monolith: every agent in one process, sharing a root context and a single event bus.
 //!
-//! [`setup::MonolithModule`] builds the modules in dependency order so each facade resolves
-//! in-process, and gathers their migrations in foreign-key order. [`setup::CoreBoot`] is the
+//! [`setup::AgentModule`] builds the modules in dependency order so each facade resolves
+//! in-process, and gathers their migrations in foreign-key order. [`setup::AgentBoot`] is the
 //! boot behind the `monolith` binary and the published Docker image.
 
 /// Service id used in logs and telemetry.
@@ -31,6 +31,6 @@ mod config;
 mod config_router;
 mod landing;
 
-pub use config::DsAgentConfig;
+pub use config::AgentConfig;
 pub use config_router::ConfigRouter;
 pub use landing::LandingRouter;

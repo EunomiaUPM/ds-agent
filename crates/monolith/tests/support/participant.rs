@@ -15,9 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! One participant: the full `MonolithModule` graph (`EventsModule`, `CatalogAgentModule`,
-//! `NegotiationAgentModule`, `TransferAgentModule`, `BffModule`, `KeystoreModule`, `PublicRefsModule`
-//! and `WellKnownModule`) composed over its own Postgres database and served on a local port.
+//! One participant: the monolith's `AgentModule` (every agent, `EventsModule` and
+//! `KeystoreModule`), `PublicRefsModule` and `WellKnownModule`, composed over its own Postgres database and served on a local port.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Once};
@@ -25,8 +24,8 @@ use std::sync::{Arc, Once};
 use common_access::facades::auth::AuthPorts;
 use common_web::public_refs::PublicRefsModule;
 use common_web::well_known::WellKnownModule;
-use monolith::setup::MonolithModule;
-use monolith::DsAgentConfig;
+use monolith::setup::AgentModule;
+use monolith::AgentConfig;
 use sea_orm::DatabaseConnection;
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
@@ -143,7 +142,7 @@ impl Participant {
             false => Some(LIVE_CONFIG.read().await),
         };
         let monolith =
-            MonolithModule::compose_with_auth_ports(&config, &root, auth.clone(), include_transfer)
+            AgentModule::compose_with_auth_ports(&config, &root, auth.clone(), include_transfer)
                 .await
                 .expect("compose monolith module");
         monolith
@@ -362,7 +361,7 @@ impl Participant {
         format!("{}{path}", self.base_url)
     }
 
-    fn application_config(port: u16, opts: &ParticipantOptions) -> DsAgentConfig {
+    fn application_config(port: u16, opts: &ParticipantOptions) -> AgentConfig {
         let raw = json!({
             "address": {
                 "http": {"protocol": "http", "host": "127.0.0.1", "port": port, "internal_port": port},
@@ -384,7 +383,7 @@ impl Participant {
                 "requested_vcs": {"vcs_requested": ["DataSpaceParticipant"]}
             }
         });
-        serde_json::from_value(raw).expect("valid DsAgentConfig")
+        serde_json::from_value(raw).expect("valid AgentConfig")
     }
 
     /// Redis at `REDIS_URL` when set, else none; its credentials, if any, go to the vault.

@@ -22,13 +22,13 @@ use transfer_agent::setup::AgentExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
 
-use crate::DsAgentConfig;
+use crate::AgentConfig;
 
 pub(super) struct Extensions;
 
 impl Extensions {
     /// The ones of transfer, whose decision point and policies every agent shares.
-    pub async fn resolve(config: &DsAgentConfig, root: &RootContext) -> Outcome<AgentExtensions> {
+    pub async fn resolve(config: &AgentConfig, root: &RootContext) -> Outcome<AgentExtensions> {
         let engine = EngineSettings::new(config, config.extensions())?;
         let AgentExtensions { frozen, points } = AgentExtensions::resolve(&engine, root).await?;
         let frozen = frozen.with_max_duration(&config.agreements().max_duration)?;

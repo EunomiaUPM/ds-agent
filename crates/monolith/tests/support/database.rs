@@ -17,7 +17,7 @@
 
 //! A throwaway database per participant on the server `DATABASE_URL` points at.
 
-use monolith::setup::CoreBoot;
+use monolith::setup::AgentBoot;
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection};
 use uuid::Uuid;
 use ymir_boot::SetupMigrator;
@@ -54,7 +54,7 @@ impl TestDatabase {
         let connection = Database::connect(options)
             .await
             .expect("connect to test database");
-        SetupMigrator::<CoreBoot>::run(&connection, false)
+        SetupMigrator::<AgentBoot>::run(&connection, false)
             .await
             .expect("migrate test database");
         Self {

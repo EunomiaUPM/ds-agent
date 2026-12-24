@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use axum::http::{HeaderMap, StatusCode};
-use bff::{AppContext, BffModule};
+use bff::{AgentModule, AppContext};
 use serde_json::Value;
 use ymir_client::http_client;
 use ymir_client::ClientTrait;
@@ -35,7 +35,7 @@ use crate::support::mocks::StubTokenValidator;
 async fn me_returns_root_user_profile_for_root_bearer() {
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
     let ctx = Arc::new(AppContext::new(gateway_config(8080), Some(validator)));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     let port = serve(router).await;
 
     let mut headers = HeaderMap::new();
@@ -59,7 +59,7 @@ async fn me_returns_root_user_profile_for_root_bearer() {
 async fn me_returns_non_root_profile_for_tenant_bearer() {
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
     let ctx = Arc::new(AppContext::new(gateway_config(8080), Some(validator)));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     let port = serve(router).await;
 
     let mut headers = HeaderMap::new();
@@ -85,7 +85,7 @@ async fn me_returns_non_root_profile_for_tenant_bearer() {
 async fn me_rejects_unauthenticated_and_invalid_tokens_with_401() {
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
     let ctx = Arc::new(AppContext::new(gateway_config(8080), Some(validator)));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     let port = serve(router).await;
 
     let no_tok = http_client()
@@ -113,7 +113,7 @@ async fn cors_allows_wildcard_origin_in_development_mode() {
         gateway_config_with(8080, false, "v1"),
         None,
     ));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     let port = serve(router).await;
 
     let mut headers = HeaderMap::new();
@@ -138,7 +138,7 @@ async fn cors_allows_wildcard_origin_in_development_mode() {
 #[tokio::test]
 async fn cors_restricts_allowed_origin_to_gateway_host_in_production_mode() {
     let ctx = Arc::new(AppContext::new(gateway_config_with(8080, true, "v1"), None));
-    let (_, router) = BffModule::new(ctx).http().unwrap();
+    let (_, router) = AgentModule::new(ctx).http().unwrap();
     let port = serve(router).await;
 
     let mut same_origin = HeaderMap::new();

@@ -25,7 +25,7 @@ use ymir_core::utils::read;
 use ymir_keystore::{KeystoreListener, IDENTITY_KEY};
 use ymir_module_loader::RootContext;
 
-use crate::DsAgentConfig;
+use crate::AgentConfig;
 
 /// The GNAP client class every ds-agent presents itself with (RFC 9635 §2.3).
 const CLASS_ID: &str = "eunomia-ds-agent";
@@ -40,7 +40,7 @@ pub(super) struct OwnAuth {
 
 impl OwnAuth {
     pub async fn compose(
-        config: &DsAgentConfig,
+        config: &AgentConfig,
         root: &RootContext,
         events: &EventsModule,
     ) -> Outcome<Self> {

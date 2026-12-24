@@ -22,7 +22,7 @@ use std::sync::Arc;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::get;
 use axum::{Json, Router};
-use bff::{AppContext, BffModule};
+use bff::{AgentModule, AppContext};
 use ymir_client::http_client;
 use ymir_client::ClientTrait;
 use ymir_module_loader::AgentModuleTrait;
@@ -36,7 +36,7 @@ use crate::support::mocks::StubTokenValidator;
 async fn discovery_routes_block_private_loopback_ipv6_and_metadata_ssrf() {
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
     let app_ctx = Arc::new(AppContext::new(gateway_config(8080), Some(validator)));
-    let (_, router) = BffModule::new(app_ctx).http().expect("http routes");
+    let (_, router) = AgentModule::new(app_ctx).http().expect("http routes");
     let port = serve(router).await;
     let base = format!("http://127.0.0.1:{port}");
 
@@ -75,7 +75,7 @@ async fn discovery_routes_block_private_loopback_ipv6_and_metadata_ssrf() {
 async fn discovery_routes_reject_malformed_or_non_http_urls() {
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
     let app_ctx = Arc::new(AppContext::new(gateway_config(8080), Some(validator)));
-    let (_, router) = BffModule::new(app_ctx).http().expect("http routes");
+    let (_, router) = AgentModule::new(app_ctx).http().expect("http routes");
     let port = serve(router).await;
     let base = format!("http://127.0.0.1:{port}");
 
@@ -113,7 +113,7 @@ async fn discovery_routes_reject_malformed_or_non_http_urls() {
 async fn discovery_routes_require_authentication() {
     let validator: Arc<dyn OauthTokenValidatorTrait> = Arc::new(StubTokenValidator);
     let app_ctx = Arc::new(AppContext::new(gateway_config(8080), Some(validator)));
-    let (_, router) = BffModule::new(app_ctx).http().expect("http routes");
+    let (_, router) = AgentModule::new(app_ctx).http().expect("http routes");
     let port = serve(router).await;
     let base = format!("http://127.0.0.1:{port}");
 
@@ -143,7 +143,7 @@ async fn private_egress_allows_loopback_participant_list() {
         gateway_config_private_egress(8080),
         Some(validator),
     ));
-    let (_, router) = BffModule::new(app_ctx).http().expect("http routes");
+    let (_, router) = AgentModule::new(app_ctx).http().expect("http routes");
     let port = serve(router).await;
 
     let mut headers = HeaderMap::new();

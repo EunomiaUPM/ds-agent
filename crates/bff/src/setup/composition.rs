@@ -21,18 +21,17 @@ use axum::Router;
 use ymir_module_loader::{AgentModuleTrait, RootContext};
 
 use super::AppContext;
-use crate::config::GatewaySettings;
+use crate::config::AgentSettings;
 use crate::gateway::GatewayHttpRouter;
 
-/// Composable service module integrating the BFF gateway and admin frontend.
-pub struct BffModule {
+/// The gateway as a module: the admin app and the proxy to every agent.
+pub struct AgentModule {
     ctx: Arc<AppContext>,
     redirect_root: bool,
 }
 
-impl BffModule {
-    /// Builds the gateway on the shared root context.
-    pub fn compose(settings: GatewaySettings, root: &RootContext) -> Self {
+impl AgentModule {
+    pub fn compose(settings: &AgentSettings, root: &RootContext) -> Self {
         Self::new(Arc::new(AppContext::build(settings, root)))
     }
 
@@ -51,7 +50,7 @@ impl BffModule {
     }
 }
 
-impl AgentModuleTrait for BffModule {
+impl AgentModuleTrait for AgentModule {
     fn name(&self) -> &'static str {
         "gateway"
     }

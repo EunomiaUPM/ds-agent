@@ -32,6 +32,7 @@ use crate::data::sea_orm::orm::offer;
 use crate::entities::negotiation_message::NewNegotiationMessageDto;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
 use crate::entities::offer::NewOfferDto;
+use crate::errors::NegotiationErrors;
 use crate::protocols::dsp::entities::process::NegotiationProcess;
 use crate::protocols::dsp::entities::role::NegotiationRole;
 use crate::protocols::dsp::entities::state::NegotiationState;
@@ -98,7 +99,8 @@ impl NegotiationDspPersistence {
             .await
     }
 
-    /// Moves the process like `change_process_state` and stores what the message brought.
+    /// Moves the process like `change_process_state` and stores what the message brought. A process
+    /// that left the state the rules saw is a conflict, so a terminated one is not brought back.
     pub async fn change_with(
         &self,
         process: &NegotiationProcess,
@@ -121,6 +123,9 @@ impl NegotiationDspPersistence {
         self.ctx
             .atomically(|ctx| async move {
                 let scoped = Self::new(ctx);
+                if scoped.reload(&process).await?.state != from {
+                    return Err(Errors::negotiation_changed());
+                }
                 scoped
                     .ctx
                     .processes()

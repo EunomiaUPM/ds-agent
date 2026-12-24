@@ -21,6 +21,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use common_validation::{codes, violation, Stage, ValidationRegistry, Validator};
+use ymir_core::errors::Errors;
 use ymir_data::repo::sea_orm::{AutocommitUnitOfWorkFactory, UnitOfWorkFactoryTrait};
 
 use super::WithRule;
@@ -364,4 +365,73 @@ fn peer_failures_map_to_bad_gateway() {
     let err: FlowError = refused.into();
     assert_eq!(err.status(), 502);
     assert_eq!(err.reasons(), vec!["peer answered 400: code: is required"]);
+}
+
+/// Fails its first `stale` applies as if someone had moved the process after `load`.
+struct MovingFlow {
+    stale: usize,
+    loads: AtomicUsize,
+}
+
+impl MovingFlow {
+    fn new(stale: usize) -> Arc<Self> {
+        Arc::new(Self {
+            stale,
+            loads: AtomicUsize::new(0),
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl FlowTrait for MovingFlow {
+    type Key = ();
+    type Caller = ();
+    type Input = u32;
+    type Facts = usize;
+    type Output = usize;
+
+    fn key(&self, _: &u32) {}
+
+    async fn load(&self, _: &FlowCx<'_, ()>, _: u32) -> Outcome<usize> {
+        Ok(self.loads.fetch_add(1, Ordering::SeqCst) + 1)
+    }
+
+    async fn apply(&self, _: &FlowCx<'_, ()>, load: usize, _: Option<Value>) -> Outcome<usize> {
+        if load <= self.stale {
+            return Err(Errors::conflict("changed meanwhile"));
+        }
+        Ok(load)
+    }
+
+    fn is_stale(&self, error: &Errors) -> bool {
+        error.is_conflict()
+    }
+}
+
+fn moving(flow: Arc<MovingFlow>) -> FlowRunner<MovingFlow> {
+    let facts = Arc::new(ValidationRegistry::new("t").with((), Stage::Shape, Validator::new()));
+    FlowRunner::builder(
+        flow,
+        Arc::new(AutocommitUnitOfWorkFactory),
+        rules(|_| true),
+        facts,
+    )
+    .build()
+}
+
+/// Facts that changed before the write are loaded again, and the message still applies.
+#[tokio::test]
+async fn a_stale_apply_runs_again_from_load() {
+    let flow = MovingFlow::new(1);
+    assert_eq!(moving(flow.clone()).run(&(), 1).await.unwrap(), 2);
+    assert_eq!(flow.loads.load(Ordering::SeqCst), 2);
+}
+
+/// Facts that never settle end in a 409 after three passes.
+#[tokio::test]
+async fn facts_that_keep_changing_are_a_conflict() {
+    let flow = MovingFlow::new(usize::MAX);
+    let err = moving(flow.clone()).run(&(), 1).await.unwrap_err();
+    assert_eq!(err.status(), 409);
+    assert_eq!(flow.loads.load(Ordering::SeqCst), 3);
 }

@@ -35,6 +35,7 @@ use crate::entities::protocol::{
 };
 use crate::entities::transfer_message::Direction;
 use crate::entities::transfer_process::TransferProcess;
+use crate::errors::TransferErrors;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::entities::state_change::{
     TransferMessageRecord, TransferRecordedMessage, TransferStateChange,
@@ -164,6 +165,8 @@ impl DspPersistenceTrait for TransferDspPersistence {
             .await
     }
 
+    /// A process that left the state the rules saw is a conflict, so a terminated one is not
+    /// brought back.
     async fn change_process_state(
         &self,
         process: &TransferProcess,
@@ -189,6 +192,9 @@ impl DspPersistenceTrait for TransferDspPersistence {
         self.ctx
             .atomically(|ctx| async move {
                 let scoped = Self::new(ctx);
+                if scoped.reload(&own_pid).await?.state() != &from {
+                    return Err(Errors::transfer_changed());
+                }
                 scoped
                     .ctx
                     .processes()

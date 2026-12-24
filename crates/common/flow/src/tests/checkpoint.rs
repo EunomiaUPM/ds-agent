@@ -41,6 +41,7 @@ enum Msg {
     Orphan,
 }
 
+#[derive(Clone)]
 struct Input {
     msg: Msg,
     n: u32,

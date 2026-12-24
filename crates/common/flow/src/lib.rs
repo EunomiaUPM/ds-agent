@@ -70,7 +70,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use serde_json::Value;
-use ymir_core::errors::Outcome;
+use ymir_core::errors::{Errors, Outcome};
 use ymir_data::repo::sea_orm::UnitOfWork;
 
 use common_validation::registry::RegistryKey;
@@ -85,8 +85,8 @@ pub trait FlowTrait: Send + Sync + 'static {
     type Key: RegistryKey;
     /// Who acts: a verified peer over DSP, a user over RPC or management.
     type Caller: Send + Sync;
-    /// What arrived, extracted but not checked against anything stored.
-    type Input: Send + Sync;
+    /// What arrived, extracted but not checked against anything stored; kept to run it again.
+    type Input: Clone + Send + Sync;
     /// The input plus everything loaded for it; what invariants are checked on.
     type Facts: Send + Sync;
     type Output: Send + Sync;
@@ -113,6 +113,12 @@ pub trait FlowTrait: Send + Sync + 'static {
         facts: Self::Facts,
         reply: Option<Value>,
     ) -> Outcome<Self::Output>;
+
+    /// Whether `apply` failed because what `load` read has changed, so the flow runs again from
+    /// there. Never for a flow that sends: the peer would get its message twice.
+    fn is_stale(&self, _error: &Errors) -> bool {
+        false
+    }
 
     /// Optional compensation prepared after `load` and awaited if any later stage fails.
     fn on_rollback(

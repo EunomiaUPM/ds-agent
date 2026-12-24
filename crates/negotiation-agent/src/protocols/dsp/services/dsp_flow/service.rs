@@ -25,6 +25,7 @@ use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_data::repo::sea_orm::ScopedContextTrait;
 
+use crate::errors::NegotiationConflict;
 use crate::protocols::dsp::entities::context_dsp::{
     NegotiationDspDomain, NegotiationDspOutcome, NegotiationDspTyped,
 };
@@ -101,5 +102,12 @@ impl FlowTrait for NegotiationDspFlow {
             }
             other => Err(Errors::crazy(format!("{other} is not an inbound message"))),
         }
+    }
+
+    fn is_stale(&self, error: &Errors) -> bool {
+        matches!(
+            error.downcast::<NegotiationConflict>(),
+            Some(NegotiationConflict::VersionChanged)
+        )
     }
 }

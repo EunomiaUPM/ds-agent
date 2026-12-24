@@ -24,6 +24,7 @@ use std::sync::Arc;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_data::repo::sea_orm::ScopedContextTrait;
 
+use crate::errors::TransferConflict;
 use crate::protocols::dsp::entities::context_dsp::{
     TransferDspDomain, TransferDspOutcome, TransferDspTyped,
 };
@@ -93,5 +94,12 @@ impl FlowTrait for TransferDspFlow {
             }
             other => Err(Errors::crazy(format!("{other} is not an inbound message"))),
         }
+    }
+
+    fn is_stale(&self, error: &Errors) -> bool {
+        matches!(
+            error.downcast::<TransferConflict>(),
+            Some(TransferConflict::VersionChanged)
+        )
     }
 }

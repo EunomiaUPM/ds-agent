@@ -26,6 +26,7 @@ use urn::Urn;
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;
 use crate::protocols::dsp::entities::protocol_fields::CatalogProtocolFields;
 
+#[derive(Clone)]
 pub enum CatalogDspInput {
     Catalog(CatalogProtocolFields),
     Dataset(Urn),

@@ -56,7 +56,7 @@ use dataplane_api::entities::TransferRole;
 use dataplane_api::hooks::DataplaneHookContext;
 
 /// The request as it arrived: who sent it, where, and the body bytes.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TransferDspRaw {
     /// The peer the auth layer resolved.
     pub peer: VerifiedPeer,
@@ -99,7 +99,7 @@ impl TransferDspRaw {
 }
 
 /// The body read as JSON, with the protocol version and the message type of its route.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TransferDspParsed {
     pub raw: TransferDspRaw,
     pub version: ProtocolId,
@@ -126,7 +126,7 @@ impl TransferDspParsed {
 }
 
 /// The message expanded to RDF, with its canonical n-quads and their hash.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TransferDspRdf {
     pub parsed: TransferDspParsed,
     /// What extraction reads: invariant under the aliasing a peer is free to choose.
@@ -150,7 +150,7 @@ impl TransferDspRdf {
 
 /// The DSP 9.2 fields read off the expansion, the type the body declares and the
 /// idempotency key.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TransferDspTyped {
     pub rdf: TransferDspRdf,
     /// What the body declares; agreeing with the route is a shape rule.

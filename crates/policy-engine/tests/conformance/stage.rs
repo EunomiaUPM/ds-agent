@@ -24,6 +24,7 @@ enum Ask {
 }
 
 /// A request over the offer, from `peer`.
+#[derive(Clone)]
 struct Request {
     peer: &'static str,
 }

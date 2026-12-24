@@ -31,6 +31,7 @@ use common_access::facades::auth::grants::{MockGrantsFacadeTrait, PeerToken, Ver
 use common_access::facades::auth::participants::MockParticipantsFacadeTrait;
 use common_dsp::DspActor;
 use common_dsp::odrl::OdrlAgreement;
+use common_dsp::persistence::{DspPersistenceTrait, StateChange};
 use common_test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::DataplaneSignalSender;
@@ -42,6 +43,7 @@ use dataplane_api::hooks::MockDataPlaneFacadeTrait;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
+use transfer_agent::TransferConflict;
 use transfer_agent::data::repo::transfer_message::MockTransferMessageRepoTrait;
 use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;
 use transfer_agent::data::repo::transfer_process_identifier::MockTransferIdentifierRepoTrait;
@@ -60,6 +62,8 @@ use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspDomain, TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,
 };
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType;
+use transfer_agent::protocols::dsp::entities::state::TransferDSPState;
+use transfer_agent::protocols::dsp::entities::state_change::TransferMessageRecord;
 use transfer_agent::protocols::dsp::services::dsp_flow::handlers::request::RequestHandler;
 use transfer_agent::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use transfer_agent::protocols::dsp::setup::DspContext;
@@ -195,8 +199,17 @@ async fn completed_signal_dispatches_transfer_completion_message_and_completes_p
     proc_repo
         .expect_get_transfer_process_by_id()
         .returning(move |_, _| Ok(Some(started_for_by_id.clone())));
+    // Still started before the change, completed after it.
+    let mut reads = mockall::Sequence::new();
     proc_repo
         .expect_get_transfer_process_by_key_value()
+        .times(1)
+        .in_sequence(&mut reads)
+        .returning(move |_, _| Ok(Some(started.clone())));
+    proc_repo
+        .expect_get_transfer_process_by_key_value()
+        .times(1)
+        .in_sequence(&mut reads)
         .returning(move |_, _| Ok(Some(completed.clone())));
 
     let mut proc_svc = MockTransferProcessServiceTrait::new();
@@ -715,4 +728,51 @@ async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
         "unexpected error: {err}"
     );
     drop(dsp);
+}
+
+/// A transfer the peer terminated meanwhile is not started by the message we had sent.
+#[tokio::test]
+async fn a_transfer_that_moved_meanwhile_is_a_conflict() {
+    let process = |state| {
+        sample_process(
+            sample_urn(5),
+            state,
+            "http://127.0.0.1:9/dsp/current",
+            sample_urn(99),
+        )
+    };
+    let terminated = process("TERMINATED");
+    let mut proc_repo = MockTransferProcessRepoTrait::new();
+    proc_repo
+        .expect_get_transfer_process_by_key_value()
+        .returning(move |_, _| Ok(Some(terminated.clone())));
+    let mut proc_svc = MockTransferProcessServiceTrait::new();
+    proc_svc.expect_edit().never();
+    let ctx = TestContext::new()
+        .process_repo(proc_repo)
+        .processes(proc_svc)
+        .build();
+
+    let change = StateChange {
+        target: TransferDSPState::STARTED,
+        code: None,
+        reason: None,
+        message: TransferMessageRecord {
+            message: TransferDSPMessageType::TransferStartMessage,
+            direction: Direction::Outbound,
+            envelope: MessageEnvelope {
+                canonical_form: None,
+                canonical_hash: None,
+                payload: json!({}),
+            },
+        },
+    };
+    let error = TransferDspPersistence::new(ctx)
+        .change_process_state(&process("REQUESTED"), change)
+        .await
+        .expect_err("the process moved");
+    assert!(matches!(
+        error.downcast::<TransferConflict>(),
+        Some(TransferConflict::VersionChanged)
+    ));
 }

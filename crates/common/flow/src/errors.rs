@@ -51,7 +51,7 @@ impl DomainError for ConflictError {
 pub trait ConflictErrors {
     /// A [`ConflictError`].
     fn conflict(reason: impl Into<String>) -> Errors;
-    /// Whether this is a [`ConflictError`].
+    /// Whether this is a conflict, this one or that of an agent.
     fn is_conflict(&self) -> bool;
 }
 
@@ -62,6 +62,7 @@ impl ConflictErrors for Errors {
         })
     }
     fn is_conflict(&self) -> bool {
-        self.is::<ConflictError>()
+        self.domain_error()
+            .is_some_and(|error| error.class() == ErrorClass::Conflict)
     }
 }

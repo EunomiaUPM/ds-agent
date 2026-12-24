@@ -44,6 +44,13 @@ pub struct FlowRunner<F: FlowTrait> {
     policy: Option<Arc<dyn PolicyStageTrait<F>>>,
 }
 
+/// How one pass over the stages ended, when it did not fail.
+enum Pass<O> {
+    Done(O),
+    /// The facts changed before `apply` wrote; nothing is left of this pass.
+    Stale(Errors),
+}
+
 /// Builder of a [`FlowRunner`]; both rule registries are required so no stage is skipped.
 pub struct FlowRunnerBuilder<F: FlowTrait> {
     runner: FlowRunner<F>,
@@ -74,6 +81,9 @@ impl<F: FlowTrait> FlowRunnerBuilder<F> {
 }
 
 impl<F: FlowTrait> FlowRunner<F> {
+    /// Passes over a message whose facts keep changing, before answering with the conflict.
+    const MAX_PASSES: usize = 3;
+
     /// Wiring by hand, for `from_checkpoints` and the runner's own tests.
     pub(crate) fn builder(
         flow: Arc<F>,
@@ -223,7 +233,7 @@ impl<F: FlowTrait> FlowRunner<F> {
         }
     }
 
-    /// Runs `load` and `send` outside any SQL transaction, opening `uow.begin()` strictly around `apply`.
+    /// Checks the input and runs it, again when the facts changed meanwhile.
     #[tracing::instrument(level = "info", skip_all, err(Display), fields(key = ?self.flow.key(&input)))]
     pub async fn run(&self, caller: &F::Caller, input: F::Input) -> Result<F::Output, FlowError> {
         let key = self.flow.key(&input);
@@ -231,6 +241,27 @@ impl<F: FlowTrait> FlowRunner<F> {
             .validate(&key, &input)
             .map_err(FlowError::from_violations)?;
 
+        for _ in 1..Self::MAX_PASSES {
+            match self.pass(caller, &key, input.clone()).await? {
+                Pass::Done(output) => return Ok(output),
+                Pass::Stale(err) => {
+                    tracing::info!(?key, reason = %err.reason(), "facts changed, running again")
+                }
+            }
+        }
+        match self.pass(caller, &key, input).await? {
+            Pass::Done(output) => Ok(output),
+            Pass::Stale(err) => Err(err.into()),
+        }
+    }
+
+    /// Runs `load` and `send` outside any SQL transaction, opening `uow.begin()` strictly around `apply`.
+    async fn pass(
+        &self,
+        caller: &F::Caller,
+        key: &F::Key,
+        input: F::Input,
+    ) -> Result<Pass<F::Output>, FlowError> {
         let read_uow = UnitOfWork::autocommit();
         let read_cx = FlowCx {
             caller,
@@ -239,18 +270,18 @@ impl<F: FlowTrait> FlowRunner<F> {
         let facts = self.flow.load(&read_cx, input).await?;
 
         let mut rollback_hooks: Vec<RollbackFuture> = Vec::new();
-        if let Some(hook) = self.flow.on_rollback(caller, &key, &facts) {
+        if let Some(hook) = self.flow.on_rollback(caller, key, &facts) {
             rollback_hooks.push(hook);
         }
 
         for guard in &self.guards {
-            match guard.after_load(&read_cx, &key, &facts).await {
+            match guard.after_load(&read_cx, key, &facts).await {
                 Ok(GuardVerdict::Continue) => {
-                    if let Some(hook) = guard.after_rollback(caller, &key, &facts) {
+                    if let Some(hook) = guard.after_rollback(caller, key, &facts) {
                         rollback_hooks.push(hook);
                     }
                 }
-                Ok(GuardVerdict::Replay(output)) => return Ok(output),
+                Ok(GuardVerdict::Replay(output)) => return Ok(Pass::Done(output)),
                 Err(err) => {
                     Self::run_rollbacks(rollback_hooks).await;
                     return Err(err);
@@ -258,13 +289,13 @@ impl<F: FlowTrait> FlowRunner<F> {
             }
         }
 
-        if let Err(violations) = self.fact_rules.validate(&key, &facts) {
+        if let Err(violations) = self.fact_rules.validate(key, &facts) {
             Self::run_rollbacks(rollback_hooks).await;
             return Err(FlowError::from_violations(violations));
         }
 
         if let Some(stage) = &self.policy {
-            if let Err(violations) = stage.authorize(caller, &key, &facts).await {
+            if let Err(violations) = stage.authorize(caller, key, &facts).await {
                 Self::run_rollbacks(rollback_hooks).await;
                 return Err(FlowError::Denied(violations));
             }
@@ -279,7 +310,7 @@ impl<F: FlowTrait> FlowRunner<F> {
         };
 
         if let (Some(reply), Some(rules)) = (&reply_from_peer, &self.reply_rules) {
-            if let Err(violations) = rules.validate(&key, reply) {
+            if let Err(violations) = rules.validate(key, reply) {
                 Self::run_rollbacks(rollback_hooks).await;
                 return Err(FlowError::from_violations(violations));
             }
@@ -303,6 +334,9 @@ impl<F: FlowTrait> FlowRunner<F> {
             Err(err) => {
                 let _ = uow.rollback().await;
                 Self::run_rollbacks(rollback_hooks).await;
+                if self.flow.is_stale(&err) {
+                    return Ok(Pass::Stale(err));
+                }
                 return Err(err.into());
             }
         };
@@ -314,12 +348,12 @@ impl<F: FlowTrait> FlowRunner<F> {
         drop(rollback_hooks);
 
         for guard in &self.guards {
-            if let Err(err) = guard.after_commit(caller, &key, &output).await {
+            if let Err(err) = guard.after_commit(caller, key, &output).await {
                 tracing::warn!(error = %err.reason(), "flow guard failed after commit");
             }
         }
 
-        Ok(output)
+        Ok(Pass::Done(output))
     }
 
     async fn run_rollbacks(mut hooks: Vec<RollbackFuture>) {

@@ -23,6 +23,7 @@ use agreement_agent::services::agreement::MockAgreementServiceTrait;
 use agreement_agent::services::agreement::views::AgreementView;
 use common_dsp::persistence::INITIAL_STATE;
 use common_dsp::persistence::{DspPersistenceTrait, StateChange};
+use negotiation_agent::NegotiationConflict;
 use negotiation_agent::data::repo::negotiation_process::MockNegotiationProcessRepoTrait;
 use negotiation_agent::data::repo::negotiation_process_identifier::MockNegotiationIdentifierRepoTrait;
 use negotiation_agent::protocols::dsp::entities::message_types::NegotiationMessageType;
@@ -344,4 +345,30 @@ async fn a_termination_keeps_code_and_reason() {
         .change_process_state(&process, change)
         .await
         .unwrap();
+}
+
+/// A process the peer terminated meanwhile is not moved to AGREED by the message we had sent.
+#[tokio::test]
+async fn a_process_that_moved_meanwhile_is_a_conflict() {
+    let before = NegotiationDspPersistence::new(stored("Provider", "ACCEPTED").build());
+    let process = before.hydrate_process(PROVIDER_PID).await.unwrap().unwrap();
+    let mut processes = MockNegotiationProcessServiceTrait::new();
+    processes.expect_edit().never();
+    let ctx = stored("Provider", "TERMINATED")
+        .processes(processes)
+        .build();
+    let change = StateChange {
+        target: NegotiationState::AGREED,
+        code: None,
+        reason: None,
+        message: record(NegotiationMessageType::ContractAgreementMessage),
+    };
+    let error = NegotiationDspPersistence::new(ctx)
+        .change_with(&process, change, NegotiationAttachment::Nothing)
+        .await
+        .expect_err("the process moved");
+    assert!(matches!(
+        error.downcast::<NegotiationConflict>(),
+        Some(NegotiationConflict::VersionChanged)
+    ));
 }

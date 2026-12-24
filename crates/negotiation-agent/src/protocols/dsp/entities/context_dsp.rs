@@ -47,7 +47,7 @@ use crate::protocols::dsp::entities::rdf_extractor_dsp::DspNegotiation;
 use crate::protocols::dsp::entities::role::NegotiationRole;
 
 /// The request as it arrived: who sent it, where, and the body bytes.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct NegotiationDspRaw {
     /// The peer the auth layer resolved.
     pub peer: VerifiedPeer,
@@ -90,7 +90,7 @@ impl NegotiationDspRaw {
 }
 
 /// The body read as JSON, with the message type of its route.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct NegotiationDspParsed {
     pub raw: NegotiationDspRaw,
     /// The message the route handles; the body's own type is read in the typed stage.
@@ -107,7 +107,7 @@ impl NegotiationDspParsed {
 }
 
 /// The message expanded to RDF, with its canonical n-quads and their hash.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct NegotiationDspRdf {
     pub parsed: NegotiationDspParsed,
     /// What extraction reads: invariant under the aliasing a peer is free to choose.
@@ -130,7 +130,7 @@ impl NegotiationDspRdf {
 }
 
 /// The DSP fields read off the expansion, the type the body declares and the idempotency key.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct NegotiationDspTyped {
     pub rdf: NegotiationDspRdf,
     /// What the body declares; agreeing with the route is a shape rule.

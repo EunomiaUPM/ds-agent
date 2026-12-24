@@ -107,7 +107,7 @@ each TCK scenario and `/tck/transfers/requests` is mounted.
 | Notices | `RedisAgreementNotices` (`cache.backend: redis`) or `NoAgreementNotices` | Same |
 | Catalog | The catalog module's `facade()` | Catalog agent API (`transfer.peers.catalog`) |
 | Connectors | The catalog module's `connector_facade()` | Connector instances over the catalog API |
-| Keystore | The one of the process | Its own |
+| Keystore | The one of the process | Its own tables, with no routes to fill them |
 
 The dataplane is not a port: the agent mounts it, always in-process, and uses it as `ctx.dataplane`.
 It depends on neither the negotiation nor the catalog crate: it reads them through the contracts

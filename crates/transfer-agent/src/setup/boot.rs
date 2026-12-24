@@ -28,6 +28,7 @@ use ymir_boot::BootstrapServiceTrait;
 use ymir_client::SsrfSafeClient;
 use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::errors::Outcome;
+use ymir_keystore::KeystoreModule;
 use ymir_module_loader::{AgentComposer, RootContext};
 
 use super::{AgentExtensions, AgentModule, AgentPorts};
@@ -44,10 +45,12 @@ impl BootstrapServiceTrait for AgentBoot {
         common_web::info_banner::banner(big_name)
     }
 
-    /// Its own tables, and the policy groups it keeps when the agreements are in another process.
+    /// Its own tables, those of its keystore, and the policy groups it keeps when the agreements
+    /// are in another process.
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         let mut migrations = AgentModule::migrations();
         migrations.extend(PolicyStoreMigrations::all());
+        migrations.extend(KeystoreModule::migrations());
         migrations
     }
 

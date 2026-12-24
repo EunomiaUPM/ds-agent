@@ -60,10 +60,10 @@ use transfer_agent::protocols::dsp::entities::context_dsp::{
     TransferDspDomain, TransferDspParsed, TransferDspRaw, TransferDspRdf, TransferDspTyped,
 };
 use transfer_agent::protocols::dsp::entities::message_types::TransferDSPMessageType;
-use transfer_agent::protocols::dsp::services::dataplane_signals::DataplaneSignalWorker;
 use transfer_agent::protocols::dsp::services::dsp_flow::handlers::request::RequestHandler;
 use transfer_agent::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use transfer_agent::protocols::dsp::setup::DspContext;
+use transfer_agent::protocols::dsp::workers::DataplaneSignalWorker;
 use transfer_agent::services::transfer_message::MockTransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::views::TransferMessageView;
 use transfer_agent::services::transfer_process::MockTransferProcessServiceTrait;
@@ -260,7 +260,8 @@ async fn completed_signal_dispatches_transfer_completion_message_and_completes_p
 
     let (dsp, _) = DspContext::build(ctx.clone(), &TestExtensions::frozen()).unwrap();
     let worker = Box::new(
-        DataplaneSignalWorker::new(signal_rx, ctx, dsp.outbound.clone()).with_retry_delays(vec![5]),
+        DataplaneSignalWorker::new(signal_rx, ctx, dsp.outbound.clone(), None)
+            .with_retry_delays(vec![5]),
     );
     let cancel = CancellationToken::new();
     let cancel_worker = cancel.clone();
@@ -314,6 +315,7 @@ async fn completed_signal_is_ignored_when_process_already_terminal() {
     DataplaneSignalWorker::process_signal(
         ctx,
         dsp.outbound.clone(),
+        None,
         DataplaneSignal::Completed {
             transfer_process_id: process_urn,
         },
@@ -338,8 +340,14 @@ async fn prepared_and_started_leave_the_process_alone() {
             address: None,
         },
     ] {
-        DataplaneSignalWorker::process_signal(ctx.clone(), dsp.outbound.clone(), signal, &[1])
-            .await;
+        DataplaneSignalWorker::process_signal(
+            ctx.clone(),
+            dsp.outbound.clone(),
+            None,
+            signal,
+            &[1],
+        )
+        .await;
     }
 }
 
@@ -422,6 +430,7 @@ async fn failed_signal_forces_local_termination_and_dataplane_cleanup_when_peer_
     DataplaneSignalWorker::process_signal(
         ctx,
         dsp.outbound.clone(),
+        None,
         DataplaneSignal::Failed {
             transfer_process_id: process_urn,
             code: "DATAPLANE_MAX_RETRIES_EXCEEDED".into(),
@@ -610,6 +619,7 @@ async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_pee
     DataplaneSignalWorker::process_signal(
         ctx,
         dsp.outbound.clone(),
+        None,
         DataplaneSignal::Completed {
             transfer_process_id: process_urn,
         },

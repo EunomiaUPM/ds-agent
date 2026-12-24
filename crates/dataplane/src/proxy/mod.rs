@@ -22,7 +22,7 @@ pub mod gate;
 pub mod http;
 pub mod tracker;
 
-pub use audit::{ProxyAuditSender, ProxyAuditWorker};
+pub use audit::ProxyAuditSender;
 pub use gate::{
     Admission, DataAccessGate, Denial, MockTransferPolicyPortTrait, ResolvedTransferPolicies,
     TransferPolicyPortTrait, UseReservation,

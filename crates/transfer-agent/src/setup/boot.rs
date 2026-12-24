@@ -15,80 +15,56 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use std::sync::Arc;
+//! The agent on its own: its events, its extensions, the other agents over HTTP, and its modules.
 
 use async_trait::async_trait;
-use common_extensions::{ExtensionContext, ExtensionsModule};
+use common_extensions::ExtensionsModule;
 use common_web::well_known::WellKnownModule;
-use dataplane_remote::configured::ConfiguredDataPlanes;
 use events::StandaloneEventsModule;
-use policy_api::setup::FrozenExtensions;
-use policy_engine::PolicyEngine;
-use policy_engine::remote::grpc::GrpcExtensions;
+use policy_engine::EngineSettings;
+use policy_store::PolicyStoreMigrations;
 use sea_orm_migration::MigrationTrait;
 use ymir_boot::BootstrapServiceTrait;
 use ymir_client::SsrfSafeClient;
 use ymir_core::config::address::AddressConfigTrait;
-use ymir_core::errors::{Errors, Outcome};
+use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentComposer, RootContext};
 
-use super::{TransferAgentModule, TransferPoints, TransferPorts};
-use crate::config::TransferAgentConfig;
+use super::{AgentExtensions, AgentModule, AgentPorts};
+use crate::config::AgentConfig;
 
-/// Standalone transfer agent: its own module; identity comes from the root context.
-pub struct TransferBoot;
-
-impl TransferBoot {
-    /// Freezes the extension points once, with our engine as the decision point.
-    async fn extensions(
-        config: &TransferAgentConfig,
-        root: &RootContext,
-    ) -> Outcome<(FrozenExtensions, TransferPoints)> {
-        let sections = serde_json::to_value(config)
-            .map_err(|e| Errors::crazy(format!("config does not serialize: {e}")))?;
-        let remote = GrpcExtensions::describe(&config.extensions().grpc).await?;
-        let configured = ConfiguredDataPlanes::declare(&config.extensions().dataplanes).await?;
-        FrozenExtensions::freeze_remote(
-            ExtensionContext::new(Arc::new(root.clone()), sections),
-            config.extensions().clone(),
-            remote,
-            |tables| Arc::new(PolicyEngine::new(tables)),
-            |freezer| TransferPoints::freeze(freezer, configured),
-        )
-    }
-}
+/// Standalone transfer agent; identity comes from the root context.
+pub struct AgentBoot;
 
 #[async_trait]
-impl BootstrapServiceTrait for TransferBoot {
-    type Config = TransferAgentConfig;
+impl BootstrapServiceTrait for AgentBoot {
+    type Config = AgentConfig;
 
     fn banner(big_name: &str) -> String {
         common_web::info_banner::banner(big_name)
     }
 
+    /// Its own tables, and the policy groups it keeps when the agreements are in another process.
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        let mut migrations = TransferAgentModule::migrations();
-        migrations.extend(policy_store::PolicyStoreMigrations::all());
+        let mut migrations = AgentModule::migrations();
+        migrations.extend(PolicyStoreMigrations::all());
         migrations
     }
 
-    /// Its own events pipeline; the remote facades read the service token from the vault.
-    async fn compose(config: &TransferAgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
+    async fn compose(config: &AgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
         // Discovery, schema and JSON-LD context fetches follow the transfer egress policy.
         SsrfSafeClient::configure_global(config.proxy().get().allow_private_egress);
+
+        let settings = config.settings();
         let events = StandaloneEventsModule::compose(config)?;
-        let (extensions, points) = Self::extensions(config, root).await?;
-        let ports =
-            TransferPorts::remote(config, root, events.event_sink(), &extensions, &points).await?;
-        let agent = TransferAgentModule::compose(
-            &config.settings(),
-            root,
-            events.event_sink(),
-            &ports,
-            &extensions,
-        )?;
+        let engine = EngineSettings::new(config, config.extensions())?;
+        let extensions = AgentExtensions::resolve(&engine, root).await?;
+        let ports = AgentPorts::remote(config, root, events.event_sink()).await?;
+        let agent =
+            AgentModule::compose(&settings, root, events.event_sink(), &ports, &extensions).await?;
+
         let extensions_module = ExtensionsModule::new(
-            extensions.catalogue.clone(),
+            extensions.frozen.catalogue.clone(),
             &format!("{}/{}", config.api_path(), crate::SERVICE_NAME),
             root.validator.clone(),
         );

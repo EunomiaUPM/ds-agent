@@ -35,15 +35,13 @@ impl TerminationHandler {
         persistence: &TransferDspPersistence,
         mut domain: TransferDspDomain,
     ) -> Outcome<TransferDspOutcome> {
-        ctx.ports
-            .dataplane
+        ctx.dataplane
             .on_transfer_termination_pre(&domain.dataplane_hooks()?)
             .await?;
         let process =
             InboundTransition::apply(persistence, &mut domain, TransferDSPState::TERMINATED)
                 .await?;
-        ctx.ports
-            .dataplane
+        ctx.dataplane
             .on_transfer_termination_post(&domain.dataplane_hooks()?)
             .await?;
         Ok(TransferDspOutcome::applied(

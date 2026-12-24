@@ -36,6 +36,7 @@ use dataplane_remote::dps::MockControlPlaneTrait;
 use dataplane_remote::signaling::messages::{
     DataFlowMessage, DataFlowTransition, FlowMove, FlowNotice, FlowOpening,
 };
+use policy_store::InMemoryPolicyGroupStore;
 use serde_json::{Value, json};
 use transfer_agent::TransferConflict;
 use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;
@@ -150,9 +151,8 @@ fn service(
     let ctx = TestContext::new()
         .catalog(catalog)
         .connectors(connectors)
-        .dataflows(native, flows(stored, control_plane))
         .build();
-    DataflowService::open(ctx).unwrap()
+    DataflowService::new(ctx, Arc::new(native), flows(stored, control_plane))
 }
 
 fn connector() -> ConnectorInstanceDto {
@@ -362,7 +362,13 @@ async fn the_gate_asks_the_control_plane() {
             .returning(|_, _| Ok(None));
         let agreements = Arc::new(MockAgreementFacadeTrait::new());
         let frozen = TestExtensions::frozen();
-        let store = AgreementPolicyStore::new(agreements.clone(), frozen.compiler, frozen.compiled);
+        let store = AgreementPolicyStore::new(
+            agreements.clone(),
+            Arc::new(InMemoryPolicyGroupStore::new()),
+            false,
+            frozen.compiler,
+            frozen.compiled,
+        );
         let gated = DataAccessAgreements::new(
             Arc::new(processes),
             agreements,

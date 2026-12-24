@@ -45,7 +45,7 @@ use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
-use crate::services::dataflows::{DataflowService, DataflowServiceTrait};
+use crate::services::dataflows::DataflowServiceTrait;
 use crate::setup::context::AppContext;
 use dataplane_api::entities::TransferContextConnectorRole;
 use dataplane_api::entities::TransferDirection;
@@ -71,6 +71,8 @@ pub struct DataplaneSignalWorker {
     signals: DataplaneSignalReceiver,
     app: Arc<AppContext>,
     runner: Arc<FlowRunner<TransferRpcFlow>>,
+    /// The flows of other control planes, when served.
+    dataflows: Option<Arc<dyn DataflowServiceTrait>>,
     retry_delays_ms: Vec<u64>,
 }
 
@@ -82,11 +84,13 @@ impl DataplaneSignalWorker {
         signals: DataplaneSignalReceiver,
         app: Arc<AppContext>,
         runner: Arc<FlowRunner<TransferRpcFlow>>,
+        dataflows: Option<Arc<dyn DataflowServiceTrait>>,
     ) -> Self {
         Self {
             signals,
             app,
             runner,
+            dataflows,
             retry_delays_ms: Self::DEFAULT_RETRY_DELAYS_MS.to_vec(),
         }
     }
@@ -97,14 +101,15 @@ impl DataplaneSignalWorker {
         self
     }
 
-    /// Processes a single dataplane signal end-to-end (useful in unit tests without spawning).
+    /// Acts on one signal: told to its control plane, or settled over DSP when it is ours.
     pub async fn process_signal(
         app: Arc<AppContext>,
         runner: Arc<FlowRunner<TransferRpcFlow>>,
+        dataflows: Option<Arc<dyn DataflowServiceTrait>>,
         signal: DataplaneSignal,
         retry_delays_ms: &[u64],
     ) {
-        if let Some(dataflows) = DataflowService::open(app.clone()) {
+        if let Some(dataflows) = dataflows {
             match dataflows.notify(&signal).await {
                 Ok(false) => {}
                 Ok(true) => return,
@@ -126,7 +131,7 @@ impl DataplaneSignalWorker {
     }
 
     /// Completes or terminates the transfer over DSP, locally when the peer stays unreachable.
-    async fn settle_transfer(
+    pub(super) async fn settle_transfer(
         app: Arc<AppContext>,
         runner: Arc<FlowRunner<TransferRpcFlow>>,
         signal: &DataplaneSignal,
@@ -377,16 +382,8 @@ impl DataplaneSignalWorker {
                 .map(|p| p.to_string()),
             reason: Some(format!("Forced local termination [code={code}]: {reason}")),
         };
-        let _ = app
-            .ports
-            .dataplane
-            .on_transfer_termination_pre(&hooks)
-            .await;
-        let _ = app
-            .ports
-            .dataplane
-            .on_transfer_termination_post(&hooks)
-            .await;
+        let _ = app.dataplane.on_transfer_termination_pre(&hooks).await;
+        let _ = app.dataplane.on_transfer_termination_post(&hooks).await;
     }
 
     async fn force_local_completion(
@@ -489,12 +486,8 @@ impl DataplaneSignalWorker {
                 .map(|p| p.to_string()),
             reason: Some(reason.to_string()),
         };
-        let _ = app.ports.dataplane.on_transfer_completion_pre(&hooks).await;
-        let _ = app
-            .ports
-            .dataplane
-            .on_transfer_completion_post(&hooks)
-            .await;
+        let _ = app.dataplane.on_transfer_completion_pre(&hooks).await;
+        let _ = app.dataplane.on_transfer_completion_post(&hooks).await;
     }
 }
 
@@ -532,10 +525,11 @@ impl BackgroundWorker for DataplaneSignalWorker {
                         };
                         let app = self.app.clone();
                         let runner = self.runner.clone();
+                        let dataflows = self.dataflows.clone();
                         let delays = retry_delays.clone();
                         tasks.spawn(async move {
                             let _guard = guard;
-                            Self::process_signal(app, runner, signal, &delays).await;
+                            Self::process_signal(app, runner, dataflows, signal, &delays).await;
                         });
                     }
                     None => token.cancelled().await,

@@ -23,7 +23,7 @@ mod peers;
 mod section;
 mod settings;
 
-pub use agent::TransferAgentConfig;
+pub use agent::AgentConfig;
 pub use peers::TransferPeers;
 pub use section::TransferConfig;
-pub use settings::TransferSettings;
+pub use settings::AgentSettings;

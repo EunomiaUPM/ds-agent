@@ -89,3 +89,4 @@ tonic-prost-build = { workspace = true }
 common-test-utils = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 tower = { workspace = true, features = ["util"] }
+ymir-keystore = { workspace = true, features = ["mock"] }

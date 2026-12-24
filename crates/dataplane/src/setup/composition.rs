@@ -18,32 +18,29 @@
 //! Dataplane as a composable module, registered by the transfer agent: control API under
 //! `{api}/transfer-agent/dataplane` and the data proxy.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use common_access::Access;
+use common_dsp::routes::dataplane;
+use common_workers::PeriodicWorker;
 use sea_orm_migration::MigrationTrait;
-use ymir_cache::entity::CacheConfig;
-use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
+use ymir_core::config::address::{AddressConfigTrait, HostSetConfigTrait, Transport};
 use ymir_core::errors::Outcome;
-use ymir_core::types::Live;
-use ymir_module_loader::{AgentModuleTrait, RootContext};
+use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, RootContext};
 
-use crate::config::{DataplaneSettings, ProxyConfig};
-
+use crate::config::DataplaneSettings;
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use crate::engine::dataplane_manager::dataplane_proxy::HTTP_LISTENER_PATH;
 use crate::http::dataplane_info::DataPlaneProcessesRouter;
 use crate::http::dataplane_transfer_logs::DataplaneTransferLogsRouter;
 use crate::http::transfer_events::TransferEventsRouter;
 use crate::proxy::HttpDataProxy;
-use crate::relay::KafkaRecoveryWorker;
 use crate::setup::context::AppContext;
 use crate::setup::ports::DataplanePorts;
-use common_dsp::routes::dataplane;
+use crate::workers::{KafkaRecovery, ProxyAuditWorker};
 
 /// Dataplane as a module: control API under its prefix and the data proxy.
-#[derive(Clone)]
 pub struct DataplaneModule {
     prefix: String,
     /// Public base URL of the agent, used to announce the proxy ingress URL to peers.
@@ -51,27 +48,28 @@ pub struct DataplaneModule {
     proxy_accept_invalid_certs: bool,
     proxy_allow_private_egress: bool,
     ctx: AppContext,
+    audit_worker: Mutex<Option<ProxyAuditWorker>>,
 }
 
 impl DataplaneModule {
     /// Builds the services and the manager on the transfer agent's address, the `proxy` section
-    /// (editable at runtime) and the `cache` of processes.
+    /// (editable at runtime) and the cache of processes.
     pub async fn compose(
-        address: &ApiAddress,
-        proxy: Live<ProxyConfig>,
-        cache: &CacheConfig,
+        settings: &DataplaneSettings,
         root: &RootContext,
         events: Arc<dyn events::EventSinkTrait>,
         ports: &DataplanePorts,
     ) -> Outcome<Self> {
-        let settings = DataplaneSettings::new(address.clone(), proxy);
+        let address = settings.address();
         let in_use = settings.proxy();
+        let (ctx, audit_worker) = AppContext::build(settings, root, events, ports).await?;
         Ok(Self {
             prefix: format!("{}/transfer-agent/dataplane", address.api_path()),
             public_base_url: address.hosts.url(Transport::Http),
             proxy_accept_invalid_certs: in_use.accept_invalid_certs,
             proxy_allow_private_egress: in_use.allow_private_egress,
-            ctx: AppContext::build(&settings, cache, root, events, ports).await?,
+            ctx,
+            audit_worker: Mutex::new(Some(audit_worker)),
         })
     }
 
@@ -85,8 +83,8 @@ impl DataplaneModule {
         self.ctx.transfer_svc.clone()
     }
 
-    /// The PEP of data access; none when composed without policies.
-    pub fn gate(&self) -> Option<Arc<crate::proxy::DataAccessGate>> {
+    /// The PEP of data access.
+    pub fn gate(&self) -> Arc<crate::proxy::DataAccessGate> {
         self.ctx.gate.clone()
     }
 
@@ -137,7 +135,7 @@ impl DataplaneModule {
             .with_tracker(ctx.tracker.clone())
             .with_events(ctx.events.clone())
             .with_audit_sender(ctx.audit_tx.clone())
-            .with_gate(ctx.gate.clone())
+            .with_gate(Some(ctx.gate.clone()))
             .router()
     }
 }
@@ -162,16 +160,23 @@ impl AgentModuleTrait for DataplaneModule {
         Some((String::new(), router))
     }
 
-    fn workers(&self) -> Vec<Box<dyn ymir_module_loader::BackgroundWorker>> {
+    /// The audit worker owns its queue, so it is handed over once.
+    fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
         let ks: Arc<dyn connector::KeystoreLookup> = self.ctx.keystore_lookup.clone();
-        let mut workers: Vec<Box<dyn ymir_module_loader::BackgroundWorker>> =
-            vec![Box::new(KafkaRecoveryWorker::new(
-                self.ctx.repo.clone(),
-                self.ctx.connector.clone(),
-                Some(ks),
-                self.ctx.kafka_supervisor.clone(),
-            ))];
-        if let Some(audit) = self.ctx.take_audit_worker() {
+        let recovery = KafkaRecovery::new(
+            self.ctx.repo.clone(),
+            self.ctx.connector.clone(),
+            Some(ks),
+            self.ctx.kafka_supervisor.clone(),
+        );
+        let mut workers: Vec<Box<dyn BackgroundWorker>> =
+            vec![Box::new(PeriodicWorker::new(recovery))];
+        let audit = self
+            .audit_worker
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        if let Some(audit) = audit {
             workers.push(Box::new(audit));
         }
         workers

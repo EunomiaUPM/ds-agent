@@ -157,7 +157,6 @@ impl TransferRpcLoader {
         );
         let sink = self
             .ctx
-            .ports
             .dataplane
             .on_transfer_request_pre(&hooks)
             .await?
@@ -282,7 +281,6 @@ impl TransferRpcLoader {
                     None,
                 );
                 self.ctx
-                    .ports
                     .dataplane
                     .on_transfer_start_pre(&hooks)
                     .await?

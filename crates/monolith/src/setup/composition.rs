@@ -32,7 +32,6 @@ use events::EventsModule;
 use negotiation_agent::setup::NegotiationAgentModule;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
-use transfer_agent::setup::TransferAgentModule;
 use ymir_core::config::address::AddressConfigTrait;
 use ymir_core::errors::Outcome;
 use ymir_keystore::KeystoreModule;
@@ -90,7 +89,7 @@ impl MonolithModule {
         include_transfer: bool,
     ) -> Outcome<Self> {
         // ===== AGENTS ============================================================================
-        let extensions = Extensions::freeze(config, root).await?;
+        let extensions = Extensions::resolve(config, root).await?;
         let agents = Agents {
             config,
             root,
@@ -168,7 +167,7 @@ impl MonolithModule {
             NegotiationAgentModule::migrations(),
             EventsModule::migrations(),
             AuthModule::migrations(),
-            TransferAgentModule::migrations(),
+            transfer_agent::setup::AgentModule::migrations(),
             KeystoreModule::migrations(),
         ]
         .into_iter()

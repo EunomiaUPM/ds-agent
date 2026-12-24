@@ -35,8 +35,8 @@ use ymir_oauth::OwnerScope;
 use crate::entities::filters::TransferProcessFilter;
 use crate::entities::protocol::ProtocolState;
 use crate::protocols::dsp::entities::state::TransferDSPState;
-use crate::protocols::dsp::services::dataplane_signals::DataplaneSignalWorker;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
+use crate::protocols::dsp::workers::DataplaneSignalWorker;
 use crate::setup::context::AppContext;
 use common_flow::FlowRunner;
 use dataplane_api::entities::TransferRole;
@@ -90,10 +90,10 @@ impl AgreementEndsWorker {
                     code: Self::CODE.into(),
                     reason: format!("agreement {}", change.state),
                 };
-                DataplaneSignalWorker::process_signal(
+                DataplaneSignalWorker::settle_transfer(
                     self.app.clone(),
                     self.runner.clone(),
-                    signal,
+                    &signal,
                     &DataplaneSignalWorker::DEFAULT_RETRY_DELAYS_MS,
                 )
                 .await;

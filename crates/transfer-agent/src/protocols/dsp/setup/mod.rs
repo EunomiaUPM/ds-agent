@@ -17,8 +17,8 @@
 
 //! The DSP plane of transfer: what it builds once (the context) and what it serves (the module).
 
-pub mod composition;
 pub mod context;
+mod dsp_module;
 
-pub use composition::DspModule;
 pub use context::DspContext;
+pub use dsp_module::{DspLinks, DspModule};

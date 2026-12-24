@@ -82,7 +82,7 @@ impl RequestHandler {
         // The provider side of the dataplane needs the stored process, so it runs after the write.
         domain.process = TransferContextProcessSlot::Existing(Box::new(process.clone()));
         let init_result = match domain.dataplane_hooks() {
-            Ok(hooks) => ctx.ports.dataplane.on_transfer_request_post(&hooks).await,
+            Ok(hooks) => ctx.dataplane.on_transfer_request_post(&hooks).await,
             Err(err) => Err(err),
         };
         if let Err(err) = init_result {

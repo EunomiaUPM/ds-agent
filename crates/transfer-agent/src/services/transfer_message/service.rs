@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use std::sync::Arc;
 use common_flow::CtxRef;
+use std::sync::Arc;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::Outcome;
@@ -31,7 +31,6 @@ use crate::entities::commands::NewTransferMessageCommand;
 use crate::entities::filters::TransferMessageFilter;
 use crate::services::transfer_message::TransferMessageServiceTrait;
 use crate::services::transfer_message::views::TransferMessageView;
-use crate::setup::TransferEvents;
 use crate::setup::context::AppContext;
 use events::EventActor;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
@@ -181,7 +180,7 @@ impl TransferMessageServiceTrait for TransferMessageService {
                     .await?;
                 let owner = message.owner().clone();
                 let view = TransferMessageView::assemble(message);
-                TransferEvents::message(ctx.events.as_ref(), owner, &view, Some(actor)).await;
+                ctx.events.message(owner, &view, Some(actor)).await;
                 Ok(view)
             })
             .await
@@ -205,7 +204,7 @@ impl TransferMessageServiceTrait for TransferMessageService {
                     .transfer_message_repo()
                     .delete_transfer_message(&scope, &id)
                     .await?;
-                TransferEvents::message_deleted(ctx.events.as_ref(), owner, &id, Some(actor)).await;
+                ctx.events.message_deleted(owner, &id, Some(actor)).await;
                 Ok(())
             })
             .await

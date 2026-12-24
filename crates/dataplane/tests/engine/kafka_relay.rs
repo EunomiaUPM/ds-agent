@@ -16,7 +16,7 @@
  */
 
 //! Unit and integration tests for the Kafka `PUSH` relay engine (`KafkaLeaseManager`,
-//! `KafkaRelaySupervisor`, `KafkaRelayWorker`, `KafkaRecoveryWorker`, `KafkaProviderPushConfigurator`,
+//! `KafkaRelaySupervisor`, `KafkaRelayWorker`, `KafkaRecovery`, `KafkaProviderPushConfigurator`,
 //! `KafkaPubSubscriber`, and `DataplaneDriverFactory`).
 
 use std::collections::VecDeque;
@@ -53,13 +53,14 @@ use dataplane::engine::dataplane_manager::dataplane_runtime::{DataplaneRuntime, 
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
-use dataplane::proxy::{DeliveryTracker, ProxyAuditWorker};
+use dataplane::proxy::DeliveryTracker;
 use dataplane::relay::{
     KafkaConsumerConfig, KafkaConsumerFactory, KafkaConsumerSession, KafkaLeaseManager,
-    KafkaRecord, KafkaRecoveryWorker, KafkaRelaySupervisor, LeaseBackendTrait, LeaseRenewOutcome,
+    KafkaRecord, KafkaRelaySupervisor, LeaseBackendTrait, LeaseRenewOutcome,
     RdkafkaConsumerFactory, DEFAULT_KAFKA_LEASE_TTL_MS,
 };
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
+use dataplane::workers::{KafkaRecovery, ProxyAuditWorker};
 use dataplane::{DataplaneAddress, DataplaneSignalSender};
 use dataplane_api::entities::DataplaneSignal;
 use policy_api::odrl::OdrlConstraint;
@@ -816,7 +817,7 @@ async fn kafka_recovery_worker_reconciles_started_kafka_push_transfers() {
         KafkaRelaySupervisor::new(Arc::new(KafkaLeaseManager::in_memory()), Arc::new(broker))
             .with_allow_private_egress(true),
     );
-    let recovery = KafkaRecoveryWorker::new(
+    let recovery = KafkaRecovery::new(
         Arc::new(repo_factory),
         Arc::new(connector_facade),
         None,
@@ -894,7 +895,7 @@ async fn kafka_pub_subscriber_fails_fast_on_unresolved_runtime_placeholder() {
     assert!(!supervisor.is_running(DP_URN));
 }
 
-/// KafkaRecoveryWorker skips persisted transfers whose KafkaSpec retains unresolved placeholders.
+/// KafkaRecovery skips persisted transfers whose KafkaSpec retains unresolved placeholders.
 #[tokio::test]
 async fn kafka_recovery_worker_skips_transfer_with_unresolved_runtime_placeholder() {
     let broker = MockKafkaBroker::new(vec![]);
@@ -930,7 +931,7 @@ async fn kafka_recovery_worker_skips_transfer_with_unresolved_runtime_placeholde
         KafkaRelaySupervisor::new(Arc::new(KafkaLeaseManager::in_memory()), Arc::new(broker))
             .with_allow_private_egress(true),
     );
-    let recovery = KafkaRecoveryWorker::new(
+    let recovery = KafkaRecovery::new(
         Arc::new(repo_factory),
         Arc::new(connector_facade),
         None,
@@ -1343,7 +1344,7 @@ async fn kafka_relay_stops_cross_replica_when_transfer_leaves_started_and_flushe
     assert!(lease.acquire(DP_URN).await);
 }
 
-/// `KafkaRecoveryWorker::sweep_once` iterates cursor pages past the single-page limit so >500
+/// `KafkaRecovery::sweep_once` iterates cursor pages past the single-page limit so >500
 /// concurrent `STARTED` Kafka push transfers are all resumed.
 #[tokio::test]
 async fn kafka_recovery_worker_paginates_across_multiple_cursor_pages() {
@@ -1403,7 +1404,7 @@ async fn kafka_recovery_worker_paginates_across_multiple_cursor_pages() {
         KafkaRelaySupervisor::new(Arc::new(KafkaLeaseManager::in_memory()), Arc::new(broker))
             .with_allow_private_egress(true),
     );
-    let recovery = KafkaRecoveryWorker::new(
+    let recovery = KafkaRecovery::new(
         Arc::new(repo_factory),
         Arc::new(connector_facade),
         None,

@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-
 //! Freezes the extensions of a process once, ours deciding, with the operands of the configured
 //! gRPC services.
 

@@ -28,7 +28,6 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use connector::TransferLifetime;
 use dataplane_api::entities::DataplaneSignal;
-use events::EventSinkTrait;
 use hyper::Method;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
@@ -53,7 +52,7 @@ use crate::proxy::{
 use crate::relay::consumer::{KafkaConsumerConfig, KafkaConsumerSession, KafkaRecord};
 use crate::relay::lease::{KafkaLeaseManager, LeaseRenewOutcome};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
-use crate::setup::DataplaneEvents;
+use crate::services::events::DataplaneEvents;
 use crate::signals::DataplaneSignalSender;
 
 /// Default exponential backoff schedule (ms) applied between transient sink failures.
@@ -108,7 +107,7 @@ pub struct KafkaRelayWorker {
     /// The PEP of data access; none when composed without policies.
     pub gate: Option<Arc<DataAccessGate>>,
     pub signals: DataplaneSignalSender,
-    pub events: Arc<dyn EventSinkTrait>,
+    pub events: DataplaneEvents,
     pub allow_private_egress: bool,
     pub backoff_ms: Vec<u64>,
     pub state_check_interval: Duration,
@@ -768,15 +767,9 @@ impl KafkaRelayWorker {
             return;
         }
 
-        DataplaneEvents::kafka_data_access(
-            self.events.as_ref(),
-            &self.spec,
-            record,
-            status,
-            allowed,
-            denial_reason,
-        )
-        .await;
+        self.events
+            .kafka_data_access(&self.spec, record, status, allowed, denial_reason)
+            .await;
 
         let Some(repo) = &self.repo else {
             return;

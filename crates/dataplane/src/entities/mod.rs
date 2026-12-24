@@ -15,9 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Processes, transition logs and diagnostic events.
+//! Processes, transition logs, diagnostic events and the payloads of the events it emits; policy
+//! decisions are connector's.
 
+pub mod data_access;
+pub mod dataplane_state;
 pub mod dataplane_transfer_logs;
 pub mod dataplane_transfers;
 pub mod filters;
+pub mod obligation_execution;
 pub mod transfer_events;

@@ -16,11 +16,10 @@
  */
 
 //! Supervised Kafka `PUSH` relay engine (`Kafka -> HTTP sink`), distributed per-transfer
-//! leases, and crash-recovery reconciliation worker.
+//! leases; `workers::KafkaRecovery` resumes them after a crash.
 
 pub mod consumer;
 pub mod lease;
-pub mod recovery;
 pub mod supervisor;
 pub mod worker;
 
@@ -32,7 +31,6 @@ pub use lease::{
     KafkaLeaseManager, LeaseBackendTrait, LeaseRenewOutcome, MockLeaseBackendTrait,
     DEFAULT_KAFKA_LEASE_RENEW_MS, DEFAULT_KAFKA_LEASE_TTL_MS,
 };
-pub use recovery::KafkaRecoveryWorker;
 pub use supervisor::KafkaRelaySupervisor;
 pub use worker::{
     KafkaRelayTaskSpec, KafkaRelayWorker, DEFAULT_KAFKA_RELAY_BACKOFF_MS,

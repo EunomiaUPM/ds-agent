@@ -29,9 +29,11 @@ use policy_api::odrl::OdrlReader;
 use policy_api::services::compiler::PolicyCompilerTrait;
 use policy_api::services::group_store::PolicyGroupStoreTrait;
 use policy_api::services::store::PolicyStoreTrait;
-use policy_store::InMemoryPolicyGroupStore;
+use policy_api::setup::FrozenExtensions;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
+
+use crate::setup::AgentPorts;
 
 pub struct AgreementPolicyStore {
     agreements: Arc<dyn AgreementFacadeTrait>,
@@ -42,29 +44,32 @@ pub struct AgreementPolicyStore {
 }
 
 impl AgreementPolicyStore {
+    /// `fetch_remote_group` asks the agreement agent for the groups missing in `groups`.
     pub fn new(
         agreements: Arc<dyn AgreementFacadeTrait>,
+        groups: Arc<dyn PolicyGroupStoreTrait>,
+        fetch_remote_group: bool,
         compiler: Arc<dyn PolicyCompilerTrait>,
         cache: Arc<CompiledCache>,
     ) -> Self {
         Self {
             agreements,
-            groups: Arc::new(InMemoryPolicyGroupStore::new()),
+            groups,
             compiler,
             cache,
-            fetch_remote_group: false,
+            fetch_remote_group,
         }
     }
 
-    /// Attaches a persisted [`PolicyGroupStoreTrait`] and toggles remote compiled-group fetching.
-    pub fn with_groups(
-        mut self,
-        groups: Arc<dyn PolicyGroupStoreTrait>,
-        fetch_remote_group: bool,
-    ) -> Self {
-        self.groups = groups;
-        self.fetch_remote_group = fetch_remote_group;
-        self
+    /// Over the agent's ports, compiling with the frozen extensions.
+    pub fn over(ports: &AgentPorts, extensions: &FrozenExtensions) -> Self {
+        Self::new(
+            ports.agreements.clone(),
+            ports.policy_groups.clone(),
+            ports.remote_agreements,
+            extensions.compiler.clone(),
+            extensions.compiled.clone(),
+        )
     }
 
     /// Underlying policy group store shared with the dataplane policy port.

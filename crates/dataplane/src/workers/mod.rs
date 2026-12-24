@@ -15,12 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The payloads of the events the dataplane emits; policy decisions are connector's.
+//! Long-running tasks of the dataplane.
 
-mod data_access;
-mod dataplane_state;
-mod obligation_execution;
+mod kafka_recovery;
+mod proxy_audit;
 
-pub use data_access::DataAccessPayload;
-pub use dataplane_state::DataplaneStatePayload;
-pub use obligation_execution::ObligationExecutionPayload;
+pub use kafka_recovery::KafkaRecovery;
+pub use proxy_audit::ProxyAuditWorker;

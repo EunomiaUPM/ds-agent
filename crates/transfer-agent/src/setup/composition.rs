@@ -15,52 +15,83 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+//! The agent as a module: what it mounts, its context and its doors.
+
+use std::sync::Arc;
+
 use axum::Router;
+use connector::ActiveTransferGuard;
 use dataplane::setup::DataplaneModule;
 use events::EventSinkTrait;
-use policy_api::setup::FrozenExtensions;
 use sea_orm_migration::MigrationTrait;
-use std::sync::Arc;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::AgentModuleTrait;
-use ymir_module_loader::ModuleGroup;
-use ymir_module_loader::RootContext;
+use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, ModuleGroup, RootContext};
 
 use crate::SERVICE_NAME;
-use crate::config::TransferSettings;
+use crate::config::AgentSettings;
 use crate::protocols::dsp::setup::DspModule;
-use crate::services::dataflows::DataflowService;
-use crate::setup::admin_module::TransferAdminModule;
+use crate::setup::admin_module::AdminModule;
 use crate::setup::context::AppContext;
 use crate::setup::dataflows_module::DataflowsModule;
-use crate::setup::ports::TransferPorts;
+use crate::setup::dataplane_links::DataplaneLinks;
+use crate::setup::extensions::AgentExtensions;
+use crate::setup::ports::AgentPorts;
 
-/// Transfer agent as a module, with the dataplane it registers.
-pub struct TransferAgentModule {
+/// Transfer agent as a module, with the dataplane it mounts.
+pub struct AgentModule {
     modules: ModuleGroup,
+    active_transfers: Arc<dyn ActiveTransferGuard>,
 }
 
-impl TransferAgentModule {
-    /// Builds the agent on the shared root context, the given ports and the frozen extensions.
-    pub fn compose(
-        config: &TransferSettings,
+impl AgentModule {
+    pub async fn compose(
+        settings: &AgentSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
-        ports: &TransferPorts,
-        extensions: &FrozenExtensions,
+        ports: &AgentPorts,
+        extensions: &AgentExtensions,
     ) -> Outcome<Self> {
-        let ctx = AppContext::build(config, root, events, ports.clone());
+        // What it mounts.
+        let (dataplane_ports, links) = DataplaneLinks::compose(root, ports, extensions);
+        let dataplane = DataplaneModule::compose(
+            &settings.dataplane(),
+            root,
+            events.clone(),
+            &dataplane_ports,
+        )
+        .await?;
+        let facade = links.facade(&dataplane, &extensions.points)?;
+
+        // The context.
+        let ctx = AppContext::build(
+            settings,
+            root,
+            events,
+            ports.clone(),
+            facade,
+            extensions.points.dataplanes.unenforced(),
+        );
+
+        // The doors.
+        let links = links.into_dsp(&ctx, &dataplane);
+        let dataflows = links.dataflows.clone();
+        let active_transfers = dataplane.active_transfer_guard();
         let mut modules = ModuleGroup::new(SERVICE_NAME)
-            .register(DspModule::new(ctx.clone(), extensions)?)
-            .register(TransferAdminModule::new(ctx.clone()));
-        if let Some(dataflows) = DataflowService::open(ctx) {
+            .register(DspModule::compose(ctx.clone(), &extensions.frozen, links)?)
+            .register(AdminModule::new(ctx));
+        if let Some(dataflows) = dataflows {
             modules = modules.register(DataflowsModule::new(dataflows));
         }
-        if let Some(dataplane) = ports.dataplane_module() {
-            modules = modules.register(dataplane);
-        }
-        Ok(Self { modules })
+        Ok(Self {
+            modules: modules.register(dataplane),
+            active_transfers,
+        })
+    }
+
+    /// Keeps the connectors with transfers under way from being deleted.
+    pub fn active_transfer_guard(&self) -> Arc<dyn ActiveTransferGuard> {
+        self.active_transfers.clone()
     }
 
     /// Transfer then its dataplane.
@@ -75,7 +106,7 @@ impl TransferAgentModule {
     }
 }
 
-impl AgentModuleTrait for TransferAgentModule {
+impl AgentModuleTrait for AgentModule {
     fn name(&self) -> &'static str {
         SERVICE_NAME
     }
@@ -96,7 +127,7 @@ impl AgentModuleTrait for TransferAgentModule {
         self.modules.grpc_descriptors()
     }
 
-    fn workers(&self) -> Vec<Box<dyn ymir_module_loader::BackgroundWorker>> {
+    fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
         self.modules.workers()
     }
 }

@@ -15,23 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Non-blocking bounded queue and background batch writer for `DataProxy` transfer audit events.
+//! Non-blocking bounded queue of the proxy's audit events; `workers::ProxyAuditWorker` drains it.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use events::{EventEnvelope, EventSinkTrait, NoopEventSink};
+use events::EventEnvelope;
 use tokio::sync::mpsc;
-use tokio_util::sync::CancellationToken;
-use tracing::{error, warn};
-use ymir_core::errors::Outcome;
-use ymir_module_loader::BackgroundWorker;
+use tracing::warn;
 
-use crate::data::factory_trait::DataplaneRepoTrait;
 use crate::data::sea_orm::orm::transfer_event::NewTransferEvent;
 
 #[allow(clippy::large_enum_variant)]
-enum ProxyAuditItem {
+pub(crate) enum ProxyAuditItem {
     TransferEvent(NewTransferEvent),
     TelemetryEnvelope(EventEnvelope),
 }
@@ -43,7 +39,20 @@ pub struct ProxyAuditSender {
     dropped: Arc<AtomicU64>,
 }
 
+/// The other end of the queue, for the worker.
+pub(crate) type ProxyAuditQueue = mpsc::Receiver<ProxyAuditItem>;
+
 impl ProxyAuditSender {
+    /// A queue of `capacity` events; past it they are dropped.
+    pub(crate) fn open(capacity: usize) -> (Self, ProxyAuditQueue) {
+        let (tx, rx) = mpsc::channel(capacity.max(1));
+        let sender = Self {
+            tx,
+            dropped: Arc::new(AtomicU64::new(0)),
+        };
+        (sender, rx)
+    }
+
     pub fn try_send(&self, event: NewTransferEvent) {
         self.enqueue(ProxyAuditItem::TransferEvent(event));
     }
@@ -61,127 +70,6 @@ impl ProxyAuditSender {
                     dropped = count,
                     "Dataplane audit event queue full; dropping event"
                 );
-            }
-        }
-    }
-}
-
-/// Drains queued transfer logs and canonical envelopes and flushes them in batches.
-pub struct ProxyAuditWorker {
-    repo: Arc<dyn DataplaneRepoTrait>,
-    events: Arc<dyn EventSinkTrait>,
-    rx: mpsc::Receiver<ProxyAuditItem>,
-    batch_size: usize,
-}
-
-impl ProxyAuditWorker {
-    pub const DEFAULT_CAPACITY: usize = 4096;
-    pub const DEFAULT_BATCH_SIZE: usize = 128;
-
-    /// Returns the non-blocking sender and paired background batch worker.
-    pub fn open(repo: Arc<dyn DataplaneRepoTrait>, capacity: usize) -> (ProxyAuditSender, Self) {
-        let (tx, rx) = mpsc::channel(capacity.max(1));
-        let sender = ProxyAuditSender {
-            tx,
-            dropped: Arc::new(AtomicU64::new(0)),
-        };
-        let worker = Self {
-            repo,
-            events: Arc::new(NoopEventSink),
-            rx,
-            batch_size: Self::DEFAULT_BATCH_SIZE,
-        };
-        (sender, worker)
-    }
-
-    /// Attaches the canonical event sink used to flush queued dataplane envelopes in batches.
-    pub fn with_events(mut self, events: Arc<dyn EventSinkTrait>) -> Self {
-        self.events = events;
-        self
-    }
-
-    fn push_item(
-        item: ProxyAuditItem,
-        transfer_events: &mut Vec<NewTransferEvent>,
-        envelopes: &mut Vec<EventEnvelope>,
-    ) {
-        match item {
-            ProxyAuditItem::TransferEvent(ev) => transfer_events.push(ev),
-            ProxyAuditItem::TelemetryEnvelope(env) => envelopes.push(env),
-        }
-    }
-
-    async fn flush_batch(&mut self, first: ProxyAuditItem) {
-        let mut transfer_events = Vec::with_capacity(self.batch_size);
-        let mut envelopes = Vec::with_capacity(self.batch_size);
-        Self::push_item(first, &mut transfer_events, &mut envelopes);
-        let mut count = 1;
-        while count < self.batch_size {
-            match self.rx.try_recv() {
-                Ok(next) => {
-                    Self::push_item(next, &mut transfer_events, &mut envelopes);
-                    count += 1;
-                }
-                Err(_) => break,
-            }
-        }
-        tokio::join!(
-            self.flush_transfer_events(transfer_events),
-            self.flush_envelopes(envelopes),
-        );
-    }
-
-    async fn flush_transfer_events(&self, batch: Vec<NewTransferEvent>) {
-        if batch.is_empty() {
-            return;
-        }
-        if let Err(err) = self
-            .repo
-            .get_transfer_events_repo()
-            .create_transfer_events_batch(&batch)
-            .await
-        {
-            error!(
-                count = batch.len(),
-                "Failed to log transfer event batch: {err:?}"
-            );
-        }
-    }
-
-    async fn flush_envelopes(&self, batch: Vec<EventEnvelope>) {
-        if batch.is_empty() {
-            return;
-        }
-        let count = batch.len();
-        if let Err(err) = self.events.emit_envelopes(batch).await {
-            warn!(count, error = %err, "Failed to emit dataplane audit envelope batch");
-        }
-    }
-
-    async fn drain_remaining(&mut self) {
-        while let Ok(first) = self.rx.try_recv() {
-            self.flush_batch(first).await;
-        }
-    }
-}
-
-#[async_trait::async_trait]
-impl BackgroundWorker for ProxyAuditWorker {
-    fn name(&self) -> &'static str {
-        "dataplane-proxy-audit"
-    }
-
-    async fn run(mut self: Box<Self>, token: CancellationToken) -> Outcome<()> {
-        loop {
-            tokio::select! {
-                _ = token.cancelled() => {
-                    self.drain_remaining().await;
-                    return Ok(());
-                }
-                maybe = self.rx.recv() => match maybe {
-                    Some(first) => self.flush_batch(first).await,
-                    None => return Ok(()),
-                }
             }
         }
     }

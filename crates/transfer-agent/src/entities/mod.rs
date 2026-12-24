@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Protocol-neutral process fields.
+//! Protocol-neutral process fields, and the payload of the event that tells how they change.
 
 pub mod commands;
 pub mod dataflow;
@@ -26,3 +26,4 @@ pub mod protocol;
 pub mod transfer_message;
 pub mod transfer_process;
 pub mod transfer_process_identifier;
+pub mod transfer_transition;

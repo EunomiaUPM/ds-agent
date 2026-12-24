@@ -16,11 +16,9 @@
  */
 
 //! Use cases of the DSP transfer process: the inbound and outbound flows, the persistence they
-//! share, the validators, auto-start, agreement ends and the TCK scenarios.
+//! share, the validators, the auto-start guard and the TCK scenarios.
 
-pub mod agreement_ends;
 pub mod auto_start;
-pub mod dataplane_signals;
 pub mod dsp_flow;
 pub mod dsp_persistence;
 pub mod rpc_flow;

@@ -15,24 +15,22 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Background reconciler (`KafkaRecoveryWorker`) resuming active `Provider + Push + Started`
+//! Resumes active `Provider + Push + Started`
 //! Kafka transfers across all cursor pages after restarts or replica failovers.
 
 use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use common_workers::PeriodicTaskTrait;
 use connector::{
     ConnectorInstanceFacadeTrait, InteractionConfig, KeystoreLookup, ProtocolSpec,
     RuntimeParametersResolver,
 };
-use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use urn::Urn;
-use ymir_core::errors::Outcome;
 use ymir_data::paginated_spec::Cursor;
 use ymir_data::paginated_spec::{Page, Sort};
-use ymir_module_loader::BackgroundWorker;
 use ymir_oauth::{OwnedTrait, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;
@@ -50,7 +48,7 @@ const DEFAULT_RECOVERY_SWEEP_INTERVAL: Duration = Duration::from_secs(5);
 const RECOVERY_PAGE_SIZE: u32 = 500;
 
 /// Periodically reconciles persisted `STARTED` Kafka push transfers with `KafkaRelaySupervisor`.
-pub struct KafkaRecoveryWorker {
+pub struct KafkaRecovery {
     repo: Arc<dyn DataplaneRepoTrait>,
     connector: Arc<dyn ConnectorInstanceFacadeTrait>,
     keystore: Option<Arc<dyn KeystoreLookup>>,
@@ -59,7 +57,7 @@ pub struct KafkaRecoveryWorker {
     page_size: u32,
 }
 
-impl KafkaRecoveryWorker {
+impl KafkaRecovery {
     pub fn new(
         repo: Arc<dyn DataplaneRepoTrait>,
         connector: Arc<dyn ConnectorInstanceFacadeTrait>,
@@ -113,7 +111,7 @@ impl KafkaRecoveryWorker {
             {
                 Ok(rows) => rows,
                 Err(e) => {
-                    warn!(error = %e, "KafkaRecoveryWorker failed to query started transfers");
+                    warn!(error = %e, "KafkaRecovery failed to query started transfers");
                     return;
                 }
             };
@@ -208,7 +206,7 @@ impl KafkaRecoveryWorker {
                 dataplane_id = %model.id,
                 field = %field,
                 placeholder = %placeholder,
-                "KafkaRecoveryWorker skipping transfer with unresolved runtime placeholder"
+                "KafkaRecovery skipping transfer with unresolved runtime placeholder"
             );
             return;
         }
@@ -232,7 +230,7 @@ impl KafkaRecoveryWorker {
             Ok(true) => {
                 debug!(
                     dataplane_id = %model.id,
-                    "KafkaRecoveryWorker resumed Kafka relay worker"
+                    "KafkaRecovery resumed Kafka relay worker"
                 );
             }
             Ok(false) => {}
@@ -240,7 +238,7 @@ impl KafkaRecoveryWorker {
                 warn!(
                     dataplane_id = %model.id,
                     error = %e,
-                    "KafkaRecoveryWorker failed to resume Kafka relay worker"
+                    "KafkaRecovery failed to resume Kafka relay worker"
                 );
             }
         }
@@ -248,26 +246,21 @@ impl KafkaRecoveryWorker {
 }
 
 #[async_trait::async_trait]
-impl BackgroundWorker for KafkaRecoveryWorker {
+impl PeriodicTaskTrait for KafkaRecovery {
     fn name(&self) -> &'static str {
         "dataplane-kafka-recovery"
     }
 
-    async fn run(self: Box<Self>, cancel_token: CancellationToken) -> Outcome<()> {
-        let mut ticker = tokio::time::interval(self.sweep_interval);
-        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    fn every(&self) -> Duration {
+        self.sweep_interval
+    }
 
-        loop {
-            tokio::select! {
-                _ = cancel_token.cancelled() => {
-                    self.supervisor.shutdown_all().await;
-                    break;
-                }
-                _ = ticker.tick() => {
-                    self.sweep_once().await;
-                }
-            }
-        }
-        Ok(())
+    async fn tick(&self) {
+        self.sweep_once().await;
+    }
+
+    /// Closes the Kafka consumers this replica runs.
+    async fn on_stop(&self) {
+        self.supervisor.shutdown_all().await;
     }
 }

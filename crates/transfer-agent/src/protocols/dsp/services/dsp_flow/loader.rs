@@ -35,6 +35,7 @@ use crate::protocols::dsp::entities::context_common::{
 use crate::protocols::dsp::entities::context_dsp::{TransferDspDomain, TransferDspTyped};
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
+use crate::services::connector_lookup::ConnectorLookup;
 use crate::setup::context::AppContext;
 use dataplane_api::entities::TransferContextConnectorRole;
 use dataplane_api::entities::TransferRole;
@@ -83,10 +84,8 @@ impl TransferDspLoader {
                     .format
                     .as_deref()
                     .ok_or_else(|| Errors::format(BadFormat::Received, "format is required"))?;
-                let connector = self
-                    .ctx
-                    .ports
-                    .connector_for(&agreement.odrl.target, format)
+                let connector = ConnectorLookup::new(self.ctx.clone())
+                    .for_dataset(&agreement.odrl.target, format)
                     .await?;
                 TransferContextConnectorRole::ProviderHavingConnector(Box::new(connector))
             }
@@ -95,7 +94,6 @@ impl TransferDspLoader {
         let access_enforced = role != TransferRole::Provider
             || self
                 .ctx
-                .ports
                 .enforces_access(TransferDspDomain::profile(&typed, &process));
         Ok(TransferDspDomain {
             access_enforced,

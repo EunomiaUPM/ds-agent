@@ -20,10 +20,11 @@
 use std::sync::Arc;
 
 use dataplane::config::{DataplaneSettings, ProxyConfig};
+use ymir_cache::entity::{CacheBackend, CacheConfig};
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 use ymir_core::types::Live;
 
-/// The agent at `http://localhost`, with the default `proxy` section (as the old transfer config).
+/// The agent at `http://localhost`, with the default `proxy` section.
 pub fn transfer_config_fixture() -> Arc<DataplaneSettings> {
     settings(ProxyConfig::default())
 }
@@ -37,5 +38,9 @@ pub fn settings(proxy: ProxyConfig) -> Arc<DataplaneSettings> {
         internal_port: None,
     };
     let address = ApiAddress::new(HostSetConfig { http, grpc: None }, "v1");
-    Arc::new(DataplaneSettings::new(address, Live::new(proxy)))
+    let cache = CacheConfig {
+        backend: CacheBackend::None,
+        ..CacheConfig::default()
+    };
+    Arc::new(DataplaneSettings::new(&address, Live::new(proxy), &cache))
 }

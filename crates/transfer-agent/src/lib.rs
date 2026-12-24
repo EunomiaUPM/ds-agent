@@ -20,7 +20,7 @@
 //! Peers drive it through the DSP transfer endpoints and the owner through a management API over
 //! HTTP and gRPC. It checks agreements with the negotiation agent, reads datasets and connector
 //! instances from the catalog, and hands the data side to the dataplane it registers.
-//! [`setup::TransferAgentModule`] composes it into a larger process and [`setup::TransferBoot`]
+//! [`setup::AgentModule`] composes it into a larger process and [`setup::AgentBoot`]
 //! runs it as its own service. Its events use the `transfers:` prefix.
 //!
 //! Modules: [`entities`], [`protocols`] (DSP), [`services`], [`data`], [`http`], [`grpc`],
@@ -43,7 +43,6 @@ pub mod services;
 pub mod setup;
 
 mod errors;
-mod transfer_transition;
 
+pub use entities::transfer_transition::TransferTransitionPayload;
 pub use errors::{TransferConflict, TransferErrors};
-pub use transfer_transition::TransferTransitionPayload;

@@ -40,7 +40,7 @@ impl StartHandler {
         let hooks = OutboundTransition::hooks(&domain);
         let process =
             OutboundTransition::apply(persistence, &domain, TransferDSPState::STARTED).await?;
-        ctx.ports.dataplane.on_transfer_start_post(&hooks).await?;
+        ctx.dataplane.on_transfer_start_post(&hooks).await?;
         Ok(TransferRpcOutcome::sent(domain, reply, process))
     }
 }

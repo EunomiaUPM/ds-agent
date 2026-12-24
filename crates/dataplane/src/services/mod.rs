@@ -15,12 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Process, log and event use cases.
+//! Process, log and event use cases, and the events the dataplane emits.
 
 pub mod dataplane_transfer_logs;
 pub mod dataplane_transfers;
+pub mod events;
 pub mod transfer_events;
 
 pub use dataplane_transfer_logs::{DataplaneTransferLogServiceTrait, DataplaneTransferLogsService};
 pub use dataplane_transfers::{DataplaneTransferService, DataplaneTransferServiceTrait};
+pub use events::DataplaneEvents;
 pub use transfer_events::{TransferEventServiceTrait, TransferEventsService};

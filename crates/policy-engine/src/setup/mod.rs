@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-
 //! How the engine is mounted: the extension points frozen with it as the decision point.
 
 mod composition;

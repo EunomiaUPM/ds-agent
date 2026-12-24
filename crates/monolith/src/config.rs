@@ -25,7 +25,6 @@ use negotiation_agent::config::NegotiationSettings;
 use policy_api::AgreementLimits;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use transfer_agent::config::TransferSettings;
 use ymir_cache::entity::{CacheBackend, CacheConfig};
 use ymir_client::config::{HostAliases, HostAliasesConfigTrait};
 use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostConfig, HostSetConfig};
@@ -125,8 +124,8 @@ impl DsAgentConfig {
     pub fn negotiation(&self) -> NegotiationSettings {
         NegotiationSettings::new(&self.address, &self.agreements)
     }
-    pub fn transfer(&self) -> TransferSettings {
-        TransferSettings::new(&self.address, self.proxy.clone(), &self.cache)
+    pub fn transfer(&self) -> transfer_agent::config::AgentSettings {
+        transfer_agent::config::AgentSettings::new(&self.address, self.proxy.clone(), &self.cache)
     }
     pub fn gateway(&self) -> GatewaySettings {
         GatewaySettings::new(&self.address, &self.connection, &self.gateway)

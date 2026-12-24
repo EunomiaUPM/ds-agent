@@ -17,40 +17,21 @@
 
 //! The extension points, frozen once for every agent of the process.
 
-use std::sync::Arc;
-
-use common_extensions::ExtensionContext;
-use dataplane_remote::configured::ConfiguredDataPlanes;
-use policy_api::setup::FrozenExtensions;
-use policy_engine::remote::grpc::GrpcExtensions;
-use policy_engine::PolicyEngine;
-use transfer_agent::setup::TransferPoints;
+use policy_engine::EngineSettings;
+use transfer_agent::setup::AgentExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
 
 use crate::DsAgentConfig;
 
-pub(super) struct Extensions {
-    pub frozen: FrozenExtensions,
-    /// The points that only transfer has.
-    pub transfer: TransferPoints,
-}
+pub(super) struct Extensions;
 
 impl Extensions {
-    /// With our policy engine, and what the config declares outside the process.
-    pub async fn freeze(config: &DsAgentConfig, root: &RootContext) -> Outcome<Self> {
-        let sections = config.to_json()?;
-        let extensions = config.extensions();
-        let remote = GrpcExtensions::describe(&extensions.grpc).await?;
-        let configured = ConfiguredDataPlanes::declare(&extensions.dataplanes).await?;
-        let (frozen, transfer) = FrozenExtensions::freeze_remote(
-            ExtensionContext::new(Arc::new(root.clone()), sections),
-            extensions.clone(),
-            remote,
-            |tables| Arc::new(PolicyEngine::new(tables)),
-            |freezer| TransferPoints::freeze(freezer, configured),
-        )?;
+    /// The ones of transfer, whose decision point and policies every agent shares.
+    pub async fn resolve(config: &DsAgentConfig, root: &RootContext) -> Outcome<AgentExtensions> {
+        let engine = EngineSettings::new(config, config.extensions())?;
+        let AgentExtensions { frozen, points } = AgentExtensions::resolve(&engine, root).await?;
         let frozen = frozen.with_max_duration(&config.agreements().max_duration)?;
-        Ok(Self { frozen, transfer })
+        Ok(AgentExtensions { frozen, points })
     }
 }

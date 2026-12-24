@@ -29,8 +29,8 @@ use dataplane::data::sea_orm::orm::transfer_event::{LogLevel, NewTransferEvent};
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
-use dataplane::proxy::audit::ProxyAuditWorker;
-use dataplane::setup::DataplaneEvents;
+use dataplane::services::DataplaneEvents;
+use dataplane::workers::ProxyAuditWorker;
 use events::{EventSinkTrait, MockEventSinkTrait};
 use serde_json::json;
 use tokio::sync::Notify;

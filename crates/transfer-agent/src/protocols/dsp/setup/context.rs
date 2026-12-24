@@ -27,20 +27,18 @@ use policy_api::setup::FrozenExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::BackgroundWorker;
 
-use crate::protocols::dsp::services::agreement_ends::AgreementEndsWorker;
 use crate::protocols::dsp::services::auto_start::guard::AutoStartGuard;
-use crate::protocols::dsp::services::auto_start::worker::AutoStartWorker;
-use crate::protocols::dsp::services::dataplane_signals::DataplaneSignalWorker;
 use crate::protocols::dsp::services::dsp_flow::service::TransferDspFlow;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
 use crate::protocols::dsp::services::tck::guard::TckGuard;
 use crate::protocols::dsp::services::tck::player::TransferTckPlayer;
 use crate::protocols::dsp::services::tck::service::TransferTckScript;
+use crate::protocols::dsp::workers::AutoStartWorker;
 use crate::services::policy_store::AgreementPolicyStore;
 use crate::setup::context::AppContext;
 
-/// The DSP context and the workers its runners need.
+/// The DSP context and the workers its guards feed.
 type Built = (Arc<DspContext>, Vec<Box<dyn BackgroundWorker>>);
 
 /// The agent context plus the runners peers and users reach through the DSP routes.
@@ -68,19 +66,6 @@ impl DspContext {
             auto_start_jobs,
             outbound.clone(),
         ))];
-        workers.push(Box::new(AgreementEndsWorker::new(
-            app.ports.notices.clone(),
-            app.ports.gate(),
-            app.clone(),
-            outbound.clone(),
-        )));
-        if let Some(signal_rx) = app.ports.take_dataplane_signals() {
-            workers.push(Box::new(DataplaneSignalWorker::new(
-                signal_rx,
-                app.clone(),
-                outbound.clone(),
-            )));
-        }
         if let Some(jobs) = jobs {
             let player = Arc::new(TransferTckPlayer::new(
                 outbound.clone(),
@@ -114,12 +99,7 @@ impl DspContext {
         auto_start: AutoStartGuard,
         tck: Option<&TckGuard>,
     ) -> Outcome<Arc<FlowRunner<TransferDspFlow>>> {
-        let store = AgreementPolicyStore::new(
-            app.ports.agreements.clone(),
-            extensions.compiler.clone(),
-            extensions.compiled.clone(),
-        )
-        .with_groups(app.ports.policy_groups.clone(), app.ports.remote_agreements);
+        let store = AgreementPolicyStore::over(&app.ports, extensions);
         let stage = PolicyStage::<TransferDspFlow>::new(
             extensions.pdp.clone(),
             Arc::new(store),

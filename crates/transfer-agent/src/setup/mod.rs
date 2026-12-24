@@ -15,19 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The agent as a module and as a standalone binary.
+//! Builds the agent, as a module and as a binary. Read in this order: `boot`, `extensions`,
+//! `ports`, `dataplane_links`, `context`, `composition`. Each `*_module` is a door into the agent.
 
 mod admin_module;
 mod boot;
 mod composition;
 pub mod context;
 mod dataflows_module;
-pub mod events;
-mod points;
+mod dataplane_links;
+mod extensions;
 mod ports;
 
-pub use boot::TransferBoot;
-pub use composition::TransferAgentModule;
-pub use events::TransferEvents;
-pub use points::TransferPoints;
-pub use ports::TransferPorts;
+pub use boot::AgentBoot;
+pub use composition::AgentModule;
+pub use extensions::{AgentExtensions, DataplanePoints};
+pub use ports::AgentPorts;

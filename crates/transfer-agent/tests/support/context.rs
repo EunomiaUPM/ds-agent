@@ -19,6 +19,7 @@
 
 use std::sync::Arc;
 
+use common_access::facades::agreement::notices::NoAgreementNotices;
 use common_access::facades::agreement::{AgreementFacadeTrait, MockAgreementFacadeTrait};
 use common_access::facades::auth::AuthPorts;
 use common_access::facades::auth::grants::{GrantsFacadeTrait, MockGrantsFacadeTrait};
@@ -32,7 +33,8 @@ use connector::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};
 use dataplane_api::hooks::DataPlaneFacadeTrait;
 use dataplane_api::hooks::MockDataPlaneFacadeTrait;
 use events::NoopEventSink;
-use transfer_agent::config::TransferSettings;
+use policy_store::InMemoryPolicyGroupStore;
+use transfer_agent::config::AgentSettings;
 use transfer_agent::data::factory::DataFactory;
 use transfer_agent::data::repo::transfer_message::{
     MockTransferMessageRepoTrait, TransferMessageRepoTrait,
@@ -43,16 +45,20 @@ use transfer_agent::data::repo::transfer_process::{
 use transfer_agent::data::repo::transfer_process_identifier::{
     MockTransferIdentifierRepoTrait, TransferIdentifierRepoTrait,
 };
-use transfer_agent::services::dataflows::ExternalFlows;
 use transfer_agent::services::transfer_message::TransferMessageServiceTrait;
 use transfer_agent::services::transfer_message::service::TransferMessageService;
 use transfer_agent::services::transfer_process::TransferProcessServiceTrait;
 use transfer_agent::services::transfer_process::service::TransferProcessService;
-use transfer_agent::setup::TransferPorts;
+use transfer_agent::setup::AgentPorts;
 use transfer_agent::setup::context::{AppContext, TransferServices};
 use ymir_cache::entity::{CacheBackend, CacheConfig};
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 use ymir_core::types::Live;
+use ymir_keystore::KeystoreStores;
+use ymir_keystore::data::repo::traits::MockParameterRepoTrait;
+use ymir_keystore::data::repo::traits::MockSecretRepoTrait;
+use ymir_keystore::services::parameters::ParameterStore;
+use ymir_keystore::services::secrets::SecretStore;
 
 /// The repos a test hands in.
 #[derive(Clone)]
@@ -89,9 +95,7 @@ pub struct TestContext {
     catalog: Arc<dyn CatalogFacadeTrait>,
     connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
     dataplane: Arc<dyn DataPlaneFacadeTrait>,
-    dataplane_signals: Option<dataplane::DataplaneSignalReceiver>,
     unenforced: Vec<dataplane_api::entities::TransferProfile>,
-    dataflows: Option<(Arc<dyn DataPlaneFacadeTrait>, Arc<ExternalFlows>)>,
     processes: Option<Arc<dyn TransferProcessServiceTrait>>,
     messages: Option<Arc<dyn TransferMessageServiceTrait>>,
 }
@@ -110,9 +114,7 @@ impl TestContext {
             catalog: Arc::new(MockCatalogFacadeTrait::new()),
             connectors: Arc::new(MockConnectorInstanceFacadeTrait::new()),
             dataplane: Arc::new(MockDataPlaneFacadeTrait::new()),
-            dataplane_signals: None,
             unenforced: Vec::new(),
-            dataflows: None,
             processes: None,
             messages: None,
         }
@@ -163,24 +165,9 @@ impl TestContext {
         self
     }
 
-    pub fn dataplane_signals(mut self, rx: dataplane::DataplaneSignalReceiver) -> Self {
-        self.dataplane_signals = Some(rx);
-        self
-    }
-
     /// Profiles whose data plane does not decide each data access.
     pub fn unenforced(mut self, profiles: &[dataplane_api::entities::TransferProfile]) -> Self {
         self.unenforced = profiles.to_vec();
-        self
-    }
-
-    /// Serves the flows of other control planes over `native`.
-    pub fn dataflows(
-        mut self,
-        native: impl DataPlaneFacadeTrait + 'static,
-        flows: Arc<ExternalFlows>,
-    ) -> Self {
-        self.dataflows = Some((Arc::new(native), flows));
         self
     }
 
@@ -195,29 +182,30 @@ impl TestContext {
     }
 
     pub fn build(self) -> Arc<AppContext> {
-        let mut ports = TransferPorts::stubbed(
-            AuthPorts {
+        let ports = AgentPorts {
+            auth: AuthPorts {
                 participants: self.mates,
                 grants: self.grants,
                 registry: Arc::new(MockRegistryFacadeTrait::new()),
             },
-            self.negotiation,
-            self.catalog,
-            self.connectors,
-            self.dataplane,
-        )
-        .with_unenforced(self.unenforced);
-        if let Some((native, flows)) = self.dataflows {
-            ports = ports.with_dataflows(native, flows);
-        }
-        if let Some(rx) = self.dataplane_signals {
-            ports = ports.with_dataplane_signals(rx);
-        }
+            agreements: self.negotiation,
+            policy_groups: Arc::new(InMemoryPolicyGroupStore::new()),
+            remote_agreements: false,
+            notices: Arc::new(NoAgreementNotices),
+            catalog: self.catalog,
+            connectors: self.connectors,
+            keystore: KeystoreStores {
+                parameters: Arc::new(ParameterStore::new(Arc::new(MockParameterRepoTrait::new()))),
+                secrets: Arc::new(SecretStore::new(Arc::new(MockSecretRepoTrait::new()))),
+            },
+        };
         let ctx = AppContext::bare(
             transfer_config_fixture(),
             Arc::new(self.repos),
             Arc::new(NoopEventSink),
             ports,
+            self.dataplane,
+            self.unenforced,
             Arc::new(StubTokenValidator),
         );
         if self.processes.is_none() && self.messages.is_none() {
@@ -239,7 +227,7 @@ impl TestContext {
 }
 
 /// The agent at `http://localhost`, with the default `proxy` section and no cache.
-fn transfer_config_fixture() -> Arc<TransferSettings> {
+fn transfer_config_fixture() -> Arc<AgentSettings> {
     let http = HostConfig {
         protocol: "http".to_string(),
         host: "localhost".to_string(),
@@ -251,5 +239,5 @@ fn transfer_config_fixture() -> Arc<TransferSettings> {
         backend: CacheBackend::None,
         ..CacheConfig::default()
     };
-    Arc::new(TransferSettings::new(&address, Live::default(), &cache))
+    Arc::new(AgentSettings::new(&address, Live::default(), &cache))
 }

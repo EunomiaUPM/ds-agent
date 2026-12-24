@@ -73,7 +73,7 @@ use crate::proxy::gate::{Admission, DataAccessGate, Denial, UseReservation};
 use crate::proxy::http::ingress::IngressAuthPolicy;
 use crate::proxy::tracker::{DeliveryTracker, ReserveOutcome};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
-use crate::setup::DataplaneEvents;
+use crate::services::events::DataplaneEvents;
 use crate::signals::DataplaneSignalSender;
 
 /// Maximum request body we buffer before forwarding upstream (2 MiB).
@@ -748,7 +748,7 @@ pub struct HttpDataProxy {
     allow_private_egress: bool,
     signals: DataplaneSignalSender,
     tracker: Arc<DeliveryTracker>,
-    events: Arc<dyn EventSinkTrait>,
+    events: DataplaneEvents,
     audit_tx: Option<ProxyAuditSender>,
     caches: Arc<ProxyCaches>,
     gate: Option<Arc<DataAccessGate>>,
@@ -780,7 +780,7 @@ impl HttpDataProxy {
             allow_private_egress: false,
             signals: DataplaneSignalSender::noop(),
             tracker: Arc::new(DeliveryTracker::in_memory()),
-            events: Arc::new(NoopEventSink),
+            events: DataplaneEvents::new(Arc::new(NoopEventSink)),
             audit_tx: None,
             caches: Arc::new(ProxyCaches::default()),
             gate: None,
@@ -844,7 +844,7 @@ impl HttpDataProxy {
 
     /// Attaches the canonical event sink for data-access telemetry.
     pub fn with_events(mut self, events: Arc<dyn EventSinkTrait>) -> Self {
-        self.events = events;
+        self.events = DataplaneEvents::new(events);
         self
     }
 
@@ -1035,27 +1035,27 @@ impl HttpDataProxy {
             && self.tracker.reserve_finite_slot(&dataplane.inner.id).await
                 == ReserveOutcome::Exhausted
         {
-            DataplaneEvents::http_data_access(
-                self.events.as_ref(),
-                &dataplane,
-                req_method.as_str(),
-                path,
-                Some(410),
-                None,
-                false,
-                Some("finite transfer quota exhausted".to_string()),
-            )
-            .await;
-            DataplaneEvents::policy_decision(
-                self.events.as_ref(),
-                &dataplane,
-                PolicyDecisionOutcome::Deny,
-                "finite_delivery_quota",
-                Some("delivery_lifetime_finite"),
-                &[],
-                Some("finite transfer quota exhausted".to_string()),
-            )
-            .await;
+            self.events
+                .http_data_access(
+                    &dataplane,
+                    req_method.as_str(),
+                    path,
+                    Some(410),
+                    None,
+                    false,
+                    Some("finite transfer quota exhausted".to_string()),
+                )
+                .await;
+            self.events
+                .policy_decision(
+                    &dataplane,
+                    PolicyDecisionOutcome::Deny,
+                    "finite_delivery_quota",
+                    Some("delivery_lifetime_finite"),
+                    &[],
+                    Some("finite transfer quota exhausted".to_string()),
+                )
+                .await;
             let err = ProxyError::TransferCompleted;
             self.record_refusal(
                 &dataplane,
@@ -1149,27 +1149,27 @@ impl HttpDataProxy {
                     }
                     _ => (403, "egress target validation failed"),
                 };
-                DataplaneEvents::http_data_access(
-                    self.events.as_ref(),
-                    &dataplane,
-                    outbound.method.as_str(),
-                    path,
-                    Some(status_code),
-                    None,
-                    false,
-                    Some(reason.to_string()),
-                )
-                .await;
-                DataplaneEvents::policy_decision(
-                    self.events.as_ref(),
-                    &dataplane,
-                    PolicyDecisionOutcome::Deny,
-                    "egress_ssrf_guard",
-                    Some("egress_target_validation"),
-                    &[],
-                    Some(reason.to_string()),
-                )
-                .await;
+                self.events
+                    .http_data_access(
+                        &dataplane,
+                        outbound.method.as_str(),
+                        path,
+                        Some(status_code),
+                        None,
+                        false,
+                        Some(reason.to_string()),
+                    )
+                    .await;
+                self.events
+                    .policy_decision(
+                        &dataplane,
+                        PolicyDecisionOutcome::Deny,
+                        "egress_ssrf_guard",
+                        Some("egress_target_validation"),
+                        &[],
+                        Some(reason.to_string()),
+                    )
+                    .await;
                 self.record_refusal(
                     &dataplane,
                     data_plane_id,
@@ -1289,27 +1289,27 @@ impl HttpDataProxy {
         status: u16,
     ) {
         let reason = "ingress capability rejected";
-        DataplaneEvents::http_data_access(
-            self.events.as_ref(),
-            dataplane,
-            method.as_str(),
-            path,
-            Some(status),
-            None,
-            false,
-            Some(reason.to_string()),
-        )
-        .await;
-        DataplaneEvents::policy_decision(
-            self.events.as_ref(),
-            dataplane,
-            PolicyDecisionOutcome::Deny,
-            "ingress_access",
-            Some("ingress_capability"),
-            &[],
-            Some(reason.to_string()),
-        )
-        .await;
+        self.events
+            .http_data_access(
+                dataplane,
+                method.as_str(),
+                path,
+                Some(status),
+                None,
+                false,
+                Some(reason.to_string()),
+            )
+            .await;
+        self.events
+            .policy_decision(
+                dataplane,
+                PolicyDecisionOutcome::Deny,
+                "ingress_access",
+                Some("ingress_capability"),
+                &[],
+                Some(reason.to_string()),
+            )
+            .await;
         self.record_rejection_event(
             dataplane,
             data_plane_id,
@@ -1751,7 +1751,7 @@ impl HttpDataProxy {
             audit_tx.try_send_envelope(envelope);
             return;
         }
-        DataplaneEvents::emit_envelope(self.events.as_ref(), envelope).await;
+        self.events.emit_envelope(envelope).await;
     }
 
     /// Persists a best-effort transfer event describing this proxied request (or structured rejection).
@@ -2097,17 +2097,17 @@ impl HttpDataProxy {
                         (TransferRole::Provider, InteractionMode::Push) => {
                             self.tracker.record_success(dp_id).await;
                             if self.tracker.complete_finite_slot(dp_id).await {
-                                DataplaneEvents::obligation_executed(
-                                    self.events.as_ref(),
-                                    dataplane,
-                                    "finite_quota_consume",
-                                    "finite_delivery_quota",
-                                    true,
-                                    None,
-                                    Some("finite push delivery quota consumed".to_string()),
-                                    None,
-                                )
-                                .await;
+                                self.events
+                                    .obligation_executed(
+                                        dataplane,
+                                        "finite_quota_consume",
+                                        "finite_delivery_quota",
+                                        true,
+                                        None,
+                                        Some("finite push delivery quota consumed".to_string()),
+                                        None,
+                                    )
+                                    .await;
                                 self.emit_completed(dataplane);
                             }
                         }

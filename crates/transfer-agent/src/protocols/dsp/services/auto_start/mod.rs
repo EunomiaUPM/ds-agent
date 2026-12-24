@@ -19,4 +19,3 @@
 //! `TransferStartMessage` itself, once the consumer has stored its own process.
 
 pub mod guard;
-pub mod worker;

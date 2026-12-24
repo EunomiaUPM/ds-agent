@@ -25,8 +25,8 @@ use axum::{Json, Router};
 use common_extensions::{DataPlaneConfig, DataPlaneModality, ExtensionContext, Modality};
 use dataplane_api::entities::{TransferProfile, TransferRole};
 use dataplane_api::hooks::DataPlaneFacadeTrait;
-use dataplane_remote::configured::ConfiguredDataPlanes;
 use dataplane_remote::dps::DpsTransport;
+use dataplane_remote::setup::ConfiguredDataPlanes;
 use dataplane_remote::signaling::SignalingDataPlane;
 use serde_json::{json, Value};
 
@@ -154,7 +154,7 @@ async fn an_unreachable_plane_fails_the_hook() {
 /// Configured DPS planes become DPS declarations; an unknown profile stops their build.
 #[tokio::test]
 async fn configured_planes_are_declared() {
-    let decls = ConfiguredDataPlanes::declare(&[
+    let decls = ConfiguredDataPlanes::compose(&[
         config(
             "http://dps",
             &["https://w3id.org/dspace-sig/profile/http-push"],

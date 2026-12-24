@@ -15,13 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The dataplane as a module registered by the transfer agent.
+//! The dataplane as a module of the transfer agent. Read in this order: `ports`, `context`,
+//! `composition`.
 
 mod composition;
 pub mod context;
-pub mod events;
 mod ports;
 
 pub use composition::DataplaneModule;
-pub use events::DataplaneEvents;
-pub use ports::DataplanePorts;
+pub use ports::{DataAccessPorts, DataplanePorts};

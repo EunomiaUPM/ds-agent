@@ -35,14 +35,12 @@ impl SuspensionHandler {
         persistence: &TransferDspPersistence,
         mut domain: TransferDspDomain,
     ) -> Outcome<TransferDspOutcome> {
-        ctx.ports
-            .dataplane
+        ctx.dataplane
             .on_transfer_suspension_pre(&domain.dataplane_hooks()?)
             .await?;
         let process =
             InboundTransition::apply(persistence, &mut domain, TransferDSPState::SUSPENDED).await?;
-        ctx.ports
-            .dataplane
+        ctx.dataplane
             .on_transfer_suspension_post(&domain.dataplane_hooks()?)
             .await?;
         Ok(TransferDspOutcome::applied(

@@ -36,6 +36,7 @@ use crate::relay::worker::{
     DEFAULT_KAFKA_STATE_CHECK_INTERVAL,
 };
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
+use crate::services::events::DataplaneEvents;
 use crate::signals::DataplaneSignalSender;
 use events::{EventSinkTrait, NoopEventSink};
 
@@ -58,7 +59,7 @@ pub struct KafkaRelaySupervisor {
     tracker: Arc<DeliveryTracker>,
     gate: Option<Arc<DataAccessGate>>,
     signals: DataplaneSignalSender,
-    events: Arc<dyn EventSinkTrait>,
+    events: DataplaneEvents,
     accept_invalid_certs: bool,
     allow_private_egress: bool,
     backoff_ms: Vec<u64>,
@@ -90,7 +91,7 @@ impl KafkaRelaySupervisor {
             tracker: Arc::new(DeliveryTracker::in_memory()),
             gate: None,
             signals: DataplaneSignalSender::noop(),
-            events: Arc::new(NoopEventSink),
+            events: DataplaneEvents::new(Arc::new(NoopEventSink)),
             accept_invalid_certs: false,
             allow_private_egress: false,
             backoff_ms: DEFAULT_KAFKA_RELAY_BACKOFF_MS.to_vec(),
@@ -134,7 +135,7 @@ impl KafkaRelaySupervisor {
     }
 
     pub fn with_events(mut self, events: Arc<dyn EventSinkTrait>) -> Self {
-        self.events = events;
+        self.events = DataplaneEvents::new(events);
         self
     }
 

@@ -15,9 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use common_flow::CtxRef;
 use std::collections::HashMap;
 use std::sync::Arc;
-use common_flow::CtxRef;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -34,9 +34,9 @@ use crate::data::repo::transfer_process_identifier::TransferIdentifierRepoTrait;
 use crate::entities::commands::{EditTransferProcessCommand, NewTransferProcessCommand};
 use crate::entities::filters::TransferProcessFilter;
 use crate::entities::transfer_process_identifier::TransferProcessIdentifier;
+use crate::services::events::TransferAction;
 use crate::services::transfer_process::TransferProcessServiceTrait;
 use crate::services::transfer_process::views::TransferProcessView;
-use crate::setup::TransferEvents;
 use crate::setup::context::AppContext;
 use events::EventActor;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
@@ -243,7 +243,8 @@ impl TransferProcessServiceTrait for TransferProcessService {
                 let extra: HashMap<String, String> = cmd.identifiers.unwrap_or_default();
                 let owner = process.owner().clone();
                 let view = TransferProcessView::assemble(process, extra);
-                TransferEvents::process(ctx.events.as_ref(), owner, &view, "create", Some(actor))
+                ctx.events
+                    .process(owner, &view, TransferAction::Create, Some(actor))
                     .await;
                 Ok(view)
             })
@@ -288,7 +289,8 @@ impl TransferProcessServiceTrait for TransferProcessService {
                     .collect();
                 let owner = process.owner().clone();
                 let view = TransferProcessView::assemble(process, extra);
-                TransferEvents::process(ctx.events.as_ref(), owner, &view, "edit", Some(actor))
+                ctx.events
+                    .process(owner, &view, TransferAction::Edit, Some(actor))
                     .await;
                 Ok(view)
             })
@@ -313,7 +315,7 @@ impl TransferProcessServiceTrait for TransferProcessService {
                     .transfer_process_repo()
                     .delete_transfer_process(&scope, &id)
                     .await?;
-                TransferEvents::process_deleted(ctx.events.as_ref(), owner, &id, Some(actor)).await;
+                ctx.events.process_deleted(owner, &id, Some(actor)).await;
                 Ok(())
             })
             .await

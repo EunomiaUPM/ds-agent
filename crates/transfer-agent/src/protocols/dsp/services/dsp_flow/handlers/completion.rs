@@ -35,14 +35,12 @@ impl CompletionHandler {
         persistence: &TransferDspPersistence,
         mut domain: TransferDspDomain,
     ) -> Outcome<TransferDspOutcome> {
-        ctx.ports
-            .dataplane
+        ctx.dataplane
             .on_transfer_completion_pre(&domain.dataplane_hooks()?)
             .await?;
         let process =
             InboundTransition::apply(persistence, &mut domain, TransferDSPState::COMPLETED).await?;
-        ctx.ports
-            .dataplane
+        ctx.dataplane
             .on_transfer_completion_post(&domain.dataplane_hooks()?)
             .await?;
         Ok(TransferDspOutcome::applied(

@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-
 //! The policy groups of a process: the PostgreSQL tables, behind the configured cache.
 
 use std::sync::Arc;

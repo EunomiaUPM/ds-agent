@@ -15,28 +15,48 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The extension points transfer freezes besides the policy ones, in the same catalogue.
+//! Which extensions are active: the ones every agent shares, and the ones only transfer has.
 
 use std::sync::Arc;
 
 use common_extensions::{DeclTrait, Freezer};
 use dataplane::engine::bindings::Bindings;
 use dataplane_api::extensions::{DataPlaneSpec, DataPlanes};
+use dataplane_remote::setup::ConfiguredDataPlanes;
+use policy_api::setup::FrozenExtensions;
+use policy_engine::{EngineSettings, PolicyEngine};
+use ymir_core::errors::Outcome;
+use ymir_module_loader::RootContext;
 
-/// `transfer.dataplane` and `dataplane.binding`, frozen.
-pub struct TransferPoints {
+pub struct AgentExtensions {
+    /// Checkpoints, policies and decision point, the same in every agent of the process.
+    pub frozen: FrozenExtensions,
+    pub points: DataplanePoints,
+}
+
+impl AgentExtensions {
+    /// Freezes them once, with our engine as the decision point.
+    pub async fn resolve(settings: &EngineSettings, root: &RootContext) -> Outcome<Self> {
+        let configured = ConfiguredDataPlanes::compose(&settings.extensions().dataplanes).await?;
+        let (frozen, points) = PolicyEngine::compose_with(settings, root, |freezer| {
+            DataplanePoints::freeze(freezer, configured)
+        })
+        .await?;
+        Ok(Self { frozen, points })
+    }
+}
+
+/// `transfer.dataplane` and `dataplane.binding`, frozen in the same catalogue.
+pub struct DataplanePoints {
     pub dataplanes: DataPlanes,
     pub bindings: Arc<Bindings>,
     /// Whether another control plane may drive the native data plane.
     pub serve_dataflows: bool,
 }
 
-impl TransferPoints {
+impl DataplanePoints {
     /// `configured` are the data planes outside the process.
-    pub fn freeze(
-        freezer: &mut Freezer,
-        configured: Vec<Box<dyn DeclTrait<DataPlaneSpec>>>,
-    ) -> Self {
+    fn freeze(freezer: &mut Freezer, configured: Vec<Box<dyn DeclTrait<DataPlaneSpec>>>) -> Self {
         Self {
             dataplanes: DataPlanes::freeze_with(freezer, configured),
             bindings: Arc::new(Bindings::freeze(freezer)),

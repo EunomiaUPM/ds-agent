@@ -37,11 +37,11 @@ use crate::http::transfer_message_router::TransferMessageRouter;
 use crate::http::transfer_process_router::TransferProcessRouter;
 use crate::setup::context::AppContext;
 
-pub struct TransferAdminModule {
+pub struct AdminModule {
     ctx: Arc<AppContext>,
 }
 
-impl TransferAdminModule {
+impl AdminModule {
     pub fn new(ctx: Arc<AppContext>) -> Self {
         Self { ctx }
     }
@@ -52,7 +52,7 @@ impl TransferAdminModule {
     }
 }
 
-impl AgentModuleTrait for TransferAdminModule {
+impl AgentModuleTrait for AdminModule {
     fn name(&self) -> &'static str {
         "transfer-admin"
     }

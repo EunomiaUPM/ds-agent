@@ -15,7 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Canonical event adapters translating dataplane transitions and data accesses into typed envelopes.
+//! Translates dataplane transitions and data accesses into typed envelopes, and emits them.
+
+use std::sync::Arc;
 
 use connector::event_payloads::{PolicyDecisionOutcome, PolicyDecisionPayload};
 use events::{
@@ -26,18 +28,27 @@ use tracing::warn;
 use ymir_oauth::OwnedTrait;
 
 use crate::data::sea_orm::orm::dataplane_transfers;
+use crate::entities::data_access::DataAccessPayload;
+use crate::entities::dataplane_state::DataplaneStatePayload;
 use crate::entities::dataplane_transfers::DataplaneTransferDto;
-use crate::event_payloads::{DataAccessPayload, DataplaneStatePayload, ObligationExecutionPayload};
+use crate::entities::obligation_execution::ObligationExecutionPayload;
 use crate::relay::consumer::KafkaRecord;
 use crate::relay::worker::KafkaRelayTaskSpec;
 
-/// Stateless adapter emitting `dataplane` state transitions and data-access telemetry events.
-pub struct DataplaneEvents;
+/// Emits state transitions and data-access telemetry.
+#[derive(Clone)]
+pub struct DataplaneEvents {
+    sink: Arc<dyn EventSinkTrait>,
+}
 
 impl DataplaneEvents {
+    pub fn new(sink: Arc<dyn EventSinkTrait>) -> Self {
+        Self { sink }
+    }
+
     /// Emits a durable state transition event for a dataplane transfer process.
     pub async fn state_changed(
-        sink: &dyn EventSinkTrait,
+        &self,
         model: &dataplane_transfers::Model,
         previous_state: Option<String>,
         trigger: &str,
@@ -66,7 +77,7 @@ impl DataplaneEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        Self::emit_typed(sink, &ctx, &payload).await;
+        self.emit_typed(&ctx, &payload).await;
     }
 
     /// Builds a canonical HTTP data-access telemetry envelope without emitting it.
@@ -101,7 +112,7 @@ impl DataplaneEvents {
     /// Emits a data-access telemetry event for an HTTP data proxy request (allowed or denied).
     #[allow(clippy::too_many_arguments)]
     pub async fn http_data_access(
-        sink: &dyn EventSinkTrait,
+        &self,
         dataplane: &DataplaneTransferDto,
         method: &str,
         path: Option<&str>,
@@ -119,7 +130,7 @@ impl DataplaneEvents {
             allowed,
             denial_reason,
         ) {
-            Self::emit_envelope(sink, envelope).await;
+            self.emit_envelope(envelope).await;
         }
     }
 
@@ -154,7 +165,7 @@ impl DataplaneEvents {
 
     /// Emits a policy enforcement decision event (`Permit` or `Deny`) for the HTTP PEP.
     pub async fn policy_decision(
-        sink: &dyn EventSinkTrait,
+        &self,
         dataplane: &DataplaneTransferDto,
         decision: PolicyDecisionOutcome,
         action: &str,
@@ -170,7 +181,7 @@ impl DataplaneEvents {
             obligations_triggered,
             reason,
         ) {
-            Self::emit_envelope(sink, envelope).await;
+            self.emit_envelope(envelope).await;
         }
     }
 
@@ -202,7 +213,7 @@ impl DataplaneEvents {
     /// Emits an obligation execution audit event recorded by the HTTP PEP.
     #[allow(clippy::too_many_arguments)]
     pub async fn obligation_executed(
-        sink: &dyn EventSinkTrait,
+        &self,
         dataplane: &DataplaneTransferDto,
         obligation_id: &str,
         obligation_kind: &str,
@@ -220,7 +231,7 @@ impl DataplaneEvents {
             details,
             error_reason,
         ) {
-            Self::emit_envelope(sink, envelope).await;
+            self.emit_envelope(envelope).await;
         }
     }
 
@@ -291,7 +302,7 @@ impl DataplaneEvents {
 
     /// Emits a data-access telemetry event for a Kafka relay delivery attempt.
     pub async fn kafka_data_access(
-        sink: &dyn EventSinkTrait,
+        &self,
         spec: &KafkaRelayTaskSpec,
         record: &KafkaRecord,
         status_code: Option<u16>,
@@ -305,7 +316,7 @@ impl DataplaneEvents {
             allowed,
             denial_reason,
         ) {
-            Self::emit_envelope(sink, envelope).await;
+            self.emit_envelope(envelope).await;
         }
     }
 
@@ -338,21 +349,17 @@ impl DataplaneEvents {
         }
     }
 
-    /// Emits a pre-built canonical envelope through `sink`, warning on failure.
-    pub async fn emit_envelope(sink: &dyn EventSinkTrait, envelope: EventEnvelope) {
+    /// Emits a pre-built canonical envelope to the sink, warning on failure.
+    pub async fn emit_envelope(&self, envelope: EventEnvelope) {
         let topic = envelope.topic.clone();
-        if let Err(err) = sink.emit_envelope(envelope).await {
+        if let Err(err) = self.sink.emit_envelope(envelope).await {
             warn!(topic = %topic, error = %err, "dataplane event emit failed");
         }
     }
 
-    async fn emit_typed<P: EventPayloadTrait>(
-        sink: &dyn EventSinkTrait,
-        ctx: &EventContext,
-        payload: &P,
-    ) {
+    async fn emit_typed<P: EventPayloadTrait>(&self, ctx: &EventContext, payload: &P) {
         if let Some(envelope) = Self::build_envelope(ctx, payload) {
-            Self::emit_envelope(sink, envelope).await;
+            self.emit_envelope(envelope).await;
         }
     }
 }

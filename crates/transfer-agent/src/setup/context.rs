@@ -15,20 +15,24 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What every transfer module uses: config, repos, events, ports and the services built on them.
+//! What every transfer module uses: config, repos, events, ports, the dataplane and the services
+//! built on them.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use crate::config::TransferSettings;
+use crate::config::AgentSettings;
 use crate::data::factory::DataFactory;
 use crate::data::sea_orm::factory::SeaOrmDataFactory;
+use crate::services::events::AgentEvents;
 use crate::services::transfer_message::TransferMessageServiceTrait;
 use crate::services::transfer_message::service::TransferMessageService;
 use crate::services::transfer_process::TransferProcessServiceTrait;
 use crate::services::transfer_process::service::TransferProcessService;
-use crate::setup::ports::TransferPorts;
+use crate::setup::ports::AgentPorts;
 use common_flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
+use dataplane_api::entities::TransferProfile;
+use dataplane_api::hooks::DataPlaneFacadeTrait;
 use events::EventSinkTrait;
 use ymir_data::repo::sea_orm::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,
@@ -39,10 +43,15 @@ use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 /// The transfer agent's context; every service, router, flow and loader keeps it whole.
 pub struct AppContext {
-    pub config: Arc<TransferSettings>,
+    pub config: Arc<AgentSettings>,
     pub repos: Arc<dyn DataFactory>,
-    pub events: Arc<dyn EventSinkTrait>,
-    pub ports: TransferPorts,
+    pub events: AgentEvents,
+    /// What the other agents give us.
+    pub ports: AgentPorts,
+    /// The data planes we mount, behind one facade the flows drive.
+    pub dataplane: Arc<dyn DataPlaneFacadeTrait>,
+    /// Profiles whose data plane does not decide each data access.
+    unenforced: Vec<TransferProfile>,
     pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
     pub units: Arc<dyn UnitOfWorkFactoryTrait>,
     pub idempotency: Arc<dyn IdempotencyStoreTrait>,
@@ -77,16 +86,20 @@ impl TransferServices {
 impl AppContext {
     /// SeaORM repos on the shared pool, transactional UoW, Postgres idempotency, and own services.
     pub fn build(
-        config: &TransferSettings,
+        config: &AgentSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
-        ports: TransferPorts,
+        ports: AgentPorts,
+        dataplane: Arc<dyn DataPlaneFacadeTrait>,
+        unenforced: Vec<TransferProfile>,
     ) -> Arc<Self> {
         let ctx = Self::with_persistence(
             Arc::new(config.clone()),
             Arc::new(SeaOrmDataFactory::new(root.db.clone())),
             events,
             ports,
+            dataplane,
+            unenforced,
             root.validator.clone(),
             Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())),
             Arc::new(PostgresIdempotencyStore::new(root.db.clone(), "transfer")),
@@ -97,10 +110,12 @@ impl AppContext {
 
     /// The context without services (autocommit + in-memory idempotency); `attach` completes it.
     pub fn bare(
-        config: Arc<TransferSettings>,
+        config: Arc<AgentSettings>,
         repos: Arc<dyn DataFactory>,
         events: Arc<dyn EventSinkTrait>,
-        ports: TransferPorts,
+        ports: AgentPorts,
+        dataplane: Arc<dyn DataPlaneFacadeTrait>,
+        unenforced: Vec<TransferProfile>,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
     ) -> Arc<Self> {
         Self::with_persistence(
@@ -108,6 +123,8 @@ impl AppContext {
             repos,
             events,
             ports,
+            dataplane,
+            unenforced,
             oauth_validator,
             Arc::new(AutocommitUnitOfWorkFactory),
             Arc::new(InMemoryIdempotencyStore::new()),
@@ -115,11 +132,14 @@ impl AppContext {
     }
 
     /// Builds a context with explicit unit-of-work factory and idempotency store.
+    #[allow(clippy::too_many_arguments)]
     pub fn with_persistence(
-        config: Arc<TransferSettings>,
+        config: Arc<AgentSettings>,
         repos: Arc<dyn DataFactory>,
         events: Arc<dyn EventSinkTrait>,
-        ports: TransferPorts,
+        ports: AgentPorts,
+        dataplane: Arc<dyn DataPlaneFacadeTrait>,
+        unenforced: Vec<TransferProfile>,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
         units: Arc<dyn UnitOfWorkFactoryTrait>,
         idempotency: Arc<dyn IdempotencyStoreTrait>,
@@ -127,8 +147,10 @@ impl AppContext {
         Arc::new(Self {
             config,
             repos,
-            events,
+            events: AgentEvents::new(events),
             ports,
+            dataplane,
+            unenforced,
             oauth_validator,
             units,
             idempotency,
@@ -146,6 +168,15 @@ impl AppContext {
     pub fn attach_own(&self, services: TransferServices) {
         if self.services.set(services).is_ok() {
             self.own_services.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Whether the data plane serving `profile` decides each data access; an unknown profile
+    /// only passes when all of them do.
+    pub fn enforces_access(&self, profile: Option<TransferProfile>) -> bool {
+        match profile {
+            Some(profile) => !self.unenforced.contains(&profile),
+            None => self.unenforced.is_empty(),
         }
     }
 
@@ -169,15 +200,13 @@ impl ScopedContextTrait for AppContext {
         let Some(exec) = uow.executor() else {
             return self.clone();
         };
-        let events = self
-            .events
-            .within(uow)
-            .unwrap_or_else(|| self.events.clone());
         let scoped = Arc::new(Self {
             config: self.config.clone(),
             repos: self.repos.scoped(exec),
-            events,
+            events: self.events.within(uow),
             ports: self.ports.clone(),
+            dataplane: self.dataplane.clone(),
+            unenforced: self.unenforced.clone(),
             oauth_validator: self.oauth_validator.clone(),
             units: Arc::new(JoinedUnitOfWorkFactory::new(uow)),
             idempotency: self.idempotency.clone(),

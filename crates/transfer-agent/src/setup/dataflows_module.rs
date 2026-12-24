@@ -23,17 +23,15 @@ use axum::Router;
 use ymir_module_loader::AgentModuleTrait;
 
 use crate::http::dataflows::DataflowRouter;
-use crate::services::dataflows::{DataflowService, DataflowServiceTrait};
+use crate::services::dataflows::DataflowServiceTrait;
 
 pub struct DataflowsModule {
     service: Arc<dyn DataflowServiceTrait>,
 }
 
 impl DataflowsModule {
-    pub fn new(service: DataflowService) -> Self {
-        Self {
-            service: Arc::new(service),
-        }
+    pub fn new(service: Arc<dyn DataflowServiceTrait>) -> Self {
+        Self { service }
     }
 }
 

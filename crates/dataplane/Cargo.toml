@@ -12,6 +12,7 @@ path = "src/lib.rs"
 common-access = { workspace = true }
 common-dsp = { workspace = true }
 common-extensions = { workspace = true }
+common-workers = { workspace = true }
 connector = { version = "0.4.0", path = "../connector", default-features = true }
 ymir-keystore = { workspace = true }
 dataplane-api = { version = "0.4.0", path = "../dataplane-api" }

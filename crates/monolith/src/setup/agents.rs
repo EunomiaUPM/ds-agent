@@ -20,14 +20,14 @@
 use std::sync::Arc;
 
 use catalog_agent::setup::{CatalogAgentModule, CatalogPorts};
+use common_access::facades::agreement::notices::AgreementNotices;
 use common_access::facades::auth::AuthPorts;
 use connector::LateBoundTransferGuard;
 use negotiation_agent::setup::{NegotiationAgentModule, NegotiationPorts};
-use transfer_agent::setup::{TransferAgentModule, TransferPorts};
+use transfer_agent::setup::AgentExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
 
-use super::extensions::Extensions;
 use super::shared::Shared;
 use crate::DsAgentConfig;
 
@@ -37,7 +37,7 @@ pub(super) struct Agents<'a> {
     pub root: &'a RootContext,
     pub shared: &'a Shared,
     pub auth: &'a AuthPorts,
-    pub extensions: &'a Extensions,
+    pub extensions: &'a AgentExtensions,
 }
 
 impl Agents<'_> {
@@ -80,31 +80,28 @@ impl Agents<'_> {
         catalog: &CatalogAgentModule,
         negotiation: &NegotiationAgentModule,
         guard: &LateBoundTransferGuard,
-    ) -> Outcome<TransferAgentModule> {
-        let config = self.config.transfer();
-        let ports = TransferPorts::local(
-            &config,
-            self.root,
-            self.shared.events.event_sink(),
-            &self.extensions.frozen,
-            &self.extensions.transfer,
-            self.auth.clone(),
-            negotiation.agreement_facade(),
-            negotiation.policy_groups(),
-            catalog.catalog_facade(),
-            catalog.local_connector_instances(),
-            Some(self.shared.stores.clone()),
-        )
-        .await?;
-        if let Some(dataplane) = ports.dataplane_module() {
-            guard.bind(dataplane.active_transfer_guard());
-        }
-        TransferAgentModule::compose(
-            &config,
+    ) -> Outcome<transfer_agent::setup::AgentModule> {
+        let cache = self.config.cache();
+        let secrets = self.root.cache_secrets().await;
+        let ports = transfer_agent::setup::AgentPorts {
+            auth: self.auth.clone(),
+            agreements: negotiation.agreement_facade(),
+            policy_groups: negotiation.policy_groups(),
+            remote_agreements: false,
+            notices: AgreementNotices::open(cache, secrets.as_ref())?,
+            catalog: catalog.catalog_facade(),
+            connectors: catalog.local_connector_instances(),
+            keystore: self.shared.stores.clone(),
+        };
+        let transfer = transfer_agent::setup::AgentModule::compose(
+            &self.config.transfer(),
             self.root,
             self.shared.events.event_sink(),
             &ports,
-            &self.extensions.frozen,
+            self.extensions,
         )
+        .await?;
+        guard.bind(transfer.active_transfer_guard());
+        Ok(transfer)
     }
 }

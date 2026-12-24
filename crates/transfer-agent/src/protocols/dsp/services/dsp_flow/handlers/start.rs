@@ -35,14 +35,12 @@ impl StartHandler {
         persistence: &TransferDspPersistence,
         mut domain: TransferDspDomain,
     ) -> Outcome<TransferDspOutcome> {
-        ctx.ports
-            .dataplane
+        ctx.dataplane
             .on_transfer_start_pre(&domain.dataplane_hooks()?)
             .await?;
         let process =
             InboundTransition::apply(persistence, &mut domain, TransferDSPState::STARTED).await?;
-        ctx.ports
-            .dataplane
+        ctx.dataplane
             .on_transfer_start_post(&domain.dataplane_hooks()?)
             .await?;
         Ok(TransferDspOutcome::applied(

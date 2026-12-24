@@ -17,13 +17,11 @@
 
 //! Wires the dataplane's cache, repository, keystore lookup, services and manager once.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use connector::{ConnectorInstanceFacadeTrait, KeystoreLookup};
-use ymir_cache::entity::CacheConfig;
 use ymir_core::errors::Outcome;
-use ymir_keystore::KeystoreStores;
 use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
@@ -36,13 +34,14 @@ use crate::engine::dataplane_drivers::keystore_lookup::KeystoreClientImpl;
 use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverFactory;
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use crate::entities::dataplane_transfers::DataplaneTransferDto;
-use crate::proxy::{DataAccessGate, DeliveryTracker, ProxyAuditSender, ProxyAuditWorker};
+use crate::proxy::{DataAccessGate, DeliveryTracker, ProxyAuditSender};
 use crate::relay::{KafkaLeaseManager, KafkaRelaySupervisor, RdkafkaConsumerFactory};
 use crate::services::dataplane_transfer_logs::service::DataplaneTransferLogsService;
 use crate::services::dataplane_transfers::service::DataplaneTransferService;
 use crate::services::transfer_events::service::TransferEventsService;
 use crate::setup::ports::DataplanePorts;
 use crate::signals::DataplaneSignalSender;
+use crate::workers::ProxyAuditWorker;
 use events::EventSinkTrait;
 
 #[derive(Clone)]
@@ -61,9 +60,8 @@ pub struct AppContext {
     pub kafka_supervisor: Arc<KafkaRelaySupervisor>,
     pub events: Arc<dyn EventSinkTrait>,
     pub audit_tx: ProxyAuditSender,
-    /// The PEP of data access; none when composed without policies.
-    pub gate: Option<Arc<DataAccessGate>>,
-    audit_worker: Arc<Mutex<Option<ProxyAuditWorker>>>,
+    /// The PEP of data access.
+    pub gate: Arc<DataAccessGate>,
 }
 
 impl AppContext {
@@ -71,33 +69,28 @@ impl AppContext {
     const CACHE_NAMESPACE: &str = "ds_agent_dataplane";
     const CACHE_ENTITY: &str = "transfers";
 
-    pub fn take_audit_worker(&self) -> Option<ProxyAuditWorker> {
-        self.audit_worker
-            .lock()
-            .ok()
-            .and_then(|mut guard| guard.take())
-    }
-
-    /// `cache` holds the processes behind the L1 (`backend: none` for none); its Redis credentials
-    /// come from the vault.
+    /// With the worker that writes what the proxy audits. The cache holds the processes behind
+    /// the L1; its Redis credentials come from the vault.
     pub async fn build(
-        config: &DataplaneSettings,
-        cache: &CacheConfig,
+        settings: &DataplaneSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
         ports: &DataplanePorts,
-    ) -> Outcome<Self> {
+    ) -> Outcome<(Self, ProxyAuditWorker)> {
         let repo: Arc<dyn DataplaneRepoTrait> =
             Arc::new(SeaOrmDataFactory::create_repo(root.db.clone()));
         let tracker = Arc::new(DeliveryTracker::with_postgres(root.db.clone()));
         let kafka_lease = Arc::new(KafkaLeaseManager::with_postgres(root.db.clone()));
-        let proxy = config.proxy();
+        let proxy = settings.proxy();
         let default_ttl = Duration::from_secs(proxy.policy_cache_ttl_secs);
-        let gate = ports.access.clone().map(|(policies, pdp, credentials)| {
-            Arc::new(DataAccessGate::new(policies, pdp, credentials).with_default_ttl(default_ttl))
-        });
+        let access = ports.access.clone();
+        let gate = Arc::new(
+            DataAccessGate::new(access.policies, access.pdp, access.credentials)
+                .with_default_ttl(default_ttl),
+        );
         let secrets = root.cache_secrets().await;
-        let l2 = cache
+        let l2 = settings
+            .cache()
             .build::<DataplaneTransferDto>(
                 Self::CACHE_NAMESPACE,
                 Self::CACHE_ENTITY,
@@ -115,15 +108,9 @@ impl AppContext {
             DataplaneTransferService::new(repo.clone(), cache).with_events(events.clone()),
         );
 
-        // Reuse shared keystore stores when composed inside the monolith.
-        let stores = ports
-            .keystore_stores
-            .clone()
-            .unwrap_or_else(|| KeystoreStores::build(root, events.clone()));
-        let parameter_store = stores.parameters;
-        let secret_store = stores.secrets;
+        let secret_store = ports.keystore.secrets.clone();
         let keystore_lookup = Arc::new(KeystoreClientImpl::new(
-            parameter_store,
+            ports.keystore.parameters.clone(),
             secret_store.clone(),
         ));
         let keystore_dyn: Arc<dyn KeystoreLookup> = keystore_lookup.clone();
@@ -142,7 +129,7 @@ impl AppContext {
                 .with_audit_sender(audit_tx.clone())
                 .with_repo(repo.clone())
                 .with_tracker(tracker.clone())
-                .with_gate(gate.clone())
+                .with_gate(Some(gate.clone()))
                 .with_signals(ports.signals.clone())
                 .with_events(events.clone())
                 .with_accept_invalid_certs(proxy.accept_invalid_certs)
@@ -152,7 +139,7 @@ impl AppContext {
         let manager = DataplaneManager::new(
             transfer_svc.clone(),
             ports.connector.clone(),
-            Arc::new(config.clone()),
+            Arc::new(settings.clone()),
         )
         .with_driver_factory(Arc::new(
             DataplaneDriverFactory::new()
@@ -163,7 +150,7 @@ impl AppContext {
         .with_secret_store(secret_store)
         .with_signals(ports.signals.clone());
 
-        Ok(Self {
+        let ctx = Self {
             logs_svc: Arc::new(DataplaneTransferLogsService::new(repo.clone())),
             events_svc: Arc::new(TransferEventsService::new(repo.clone())),
             repo,
@@ -179,7 +166,7 @@ impl AppContext {
             events,
             audit_tx,
             gate,
-            audit_worker: Arc::new(Mutex::new(Some(audit_worker))),
-        })
+        };
+        Ok((ctx, audit_worker))
     }
 }

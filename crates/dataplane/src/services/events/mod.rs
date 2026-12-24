@@ -15,9 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the transfer process does when an agreement ends: its gate forgets it and its transfers
-//! are cut.
+//! The events of the dataplane: its state transitions, and each data access with its policy
+//! decision and obligations. The payloads are in `entities`.
 
-pub mod worker;
+pub mod service;
 
-pub use worker::AgreementEndsWorker;
+pub use service::DataplaneEvents;

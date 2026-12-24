@@ -15,28 +15,46 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Canonical event adapters translating transfer-agent writes into typed `ymir-events` envelopes.
+//! Translates what the services write into typed events, and emits them.
+
+use std::sync::Arc;
 
 use common_dsp::{MessageDirection, ProtocolMessagePayload};
 use events::{EventActor, EventContext, EventSinkTrait, TypedEventSink};
 use urn::Urn;
+use ymir_data::repo::sea_orm::UnitOfWork;
 use ymir_oauth::Owner;
 
-use crate::TransferTransitionPayload;
 use crate::entities::transfer_message::Direction;
+use crate::entities::transfer_transition::TransferTransitionPayload;
+use crate::services::events::TransferAction;
 use crate::services::transfer_message::views::TransferMessageView;
 use crate::services::transfer_process::views::TransferProcessView;
 
-/// Stateless adapter emitting `transfer-agent` lifecycle and DSP protocol events.
-pub struct TransferEvents;
+/// Emits the lifecycle of transfer processes and the DSP messages exchanged in them.
+#[derive(Clone)]
+pub struct AgentEvents {
+    sink: Arc<dyn EventSinkTrait>,
+}
 
-impl TransferEvents {
+impl AgentEvents {
+    pub fn new(sink: Arc<dyn EventSinkTrait>) -> Self {
+        Self { sink }
+    }
+
+    /// The same events inside `uow`'s transaction, when the sink can write in one.
+    pub fn within(&self, uow: &UnitOfWork) -> Self {
+        Self {
+            sink: self.sink.within(uow).unwrap_or_else(|| self.sink.clone()),
+        }
+    }
+
     /// Emits a typed control-plane transfer transition event.
     pub async fn process(
-        sink: &dyn EventSinkTrait,
+        &self,
         owner: Owner,
         view: &TransferProcessView,
-        action: &str,
+        action: TransferAction,
         actor: Option<EventActor>,
     ) {
         let transfer_id = view.id.to_string();
@@ -100,16 +118,11 @@ impl TransferEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed termination/deletion event when a transfer process row is deleted.
-    pub async fn process_deleted(
-        sink: &dyn EventSinkTrait,
-        owner: Owner,
-        id: &Urn,
-        actor: Option<EventActor>,
-    ) {
+    pub async fn process_deleted(&self, owner: Owner, id: &Urn, actor: Option<EventActor>) {
         let payload = TransferTransitionPayload {
             transition: "terminated".to_string(),
             transfer_id: id.to_string(),
@@ -129,12 +142,12 @@ impl TransferEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed protocol message telemetry event for DSP transfer exchanges.
     pub async fn message(
-        sink: &dyn EventSinkTrait,
+        &self,
         owner: Owner,
         view: &TransferMessageView,
         actor: Option<EventActor>,
@@ -164,16 +177,11 @@ impl TransferEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed protocol deletion event when a stored transfer message is removed.
-    pub async fn message_deleted(
-        sink: &dyn EventSinkTrait,
-        owner: Owner,
-        id: &Urn,
-        actor: Option<EventActor>,
-    ) {
+    pub async fn message_deleted(&self, owner: Owner, id: &Urn, actor: Option<EventActor>) {
         let payload = ProtocolMessagePayload {
             direction: MessageDirection::Incoming,
             protocol: "dsp".to_string(),
@@ -189,11 +197,11 @@ impl TransferEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
-    fn transition_segment(action: &str, state: &str) -> String {
-        if action == "create" {
+    fn transition_segment(action: TransferAction, state: &str) -> String {
+        if action == TransferAction::Create {
             return "requested".to_string();
         }
         match state.to_ascii_lowercase().as_str() {

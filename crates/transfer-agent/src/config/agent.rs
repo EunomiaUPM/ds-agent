@@ -29,13 +29,13 @@ use ymir_module_loader::config::{ConnectionConfig, ConnectionConfigTrait};
 use ymir_oauth::config::{OauthConfig, OauthConfigTrait};
 use ymir_vault::config::{VaultConfig, VaultConfigTrait};
 
-use super::{TransferConfig, TransferPeers, TransferSettings};
+use super::{AgentSettings, TransferConfig, TransferPeers};
 
 /// The transfer agent run on its own: defaults, then the YAML file, then the `EUNOMIA_DS_AGENT__…`
 /// variables. The same flat file as the monolith; it reads only what it needs.
 #[derive(Deserialize, Serialize, Clone, Debug)]
 #[serde(default)]
-pub struct TransferAgentConfig {
+pub struct AgentConfig {
     address: ApiAddress,
     connection: ConnectionConfig,
     db: DatabaseConfig,
@@ -53,7 +53,7 @@ pub struct TransferAgentConfig {
     transfer: TransferConfig,
 }
 
-impl Default for TransferAgentConfig {
+impl Default for AgentConfig {
     fn default() -> Self {
         let hosts = HostSetConfig {
             http: HostConfig::local(1100),
@@ -78,7 +78,7 @@ impl Default for TransferAgentConfig {
     }
 }
 
-impl TransferAgentConfig {
+impl AgentConfig {
     pub fn cache(&self) -> &CacheConfig {
         &self.cache
     }
@@ -96,52 +96,52 @@ impl TransferAgentConfig {
             .unwrap_or_else(|| TransferPeers::all_at(&self.address))
     }
     /// What the transfer agent runs with.
-    pub fn settings(&self) -> TransferSettings {
-        TransferSettings::new(&self.address, self.proxy.clone(), &self.cache)
+    pub fn settings(&self) -> AgentSettings {
+        AgentSettings::new(&self.address, self.proxy.clone(), &self.cache)
     }
 }
 
-impl ConfigLoader for TransferAgentConfig {
+impl ConfigLoader for AgentConfig {
     const ENV_PREFIX: &'static str = "EUNOMIA_DS_AGENT";
 }
 
-impl AddressConfigTrait for TransferAgentConfig {
+impl AddressConfigTrait for AgentConfig {
     fn address(&self) -> &ApiAddress {
         &self.address
     }
 }
 
-impl ConnectionConfigTrait for TransferAgentConfig {
+impl ConnectionConfigTrait for AgentConfig {
     fn connection(&self) -> &ConnectionConfig {
         &self.connection
     }
 }
 
-impl DatabaseConfigTrait for TransferAgentConfig {
+impl DatabaseConfigTrait for AgentConfig {
     fn db(&self) -> &DatabaseConfig {
         &self.db
     }
 }
 
-impl VaultConfigTrait for TransferAgentConfig {
+impl VaultConfigTrait for AgentConfig {
     fn vault(&self) -> &VaultConfig {
         &self.vault
     }
 }
 
-impl OauthConfigTrait for TransferAgentConfig {
+impl OauthConfigTrait for AgentConfig {
     fn oauth(&self) -> &OauthConfig {
         &self.oauth
     }
 }
 
-impl EventsConfigTrait for TransferAgentConfig {
+impl EventsConfigTrait for AgentConfig {
     fn events(&self) -> &EventsConfig {
         &self.events
     }
 }
 
-impl HostAliasesConfigTrait for TransferAgentConfig {
+impl HostAliasesConfigTrait for AgentConfig {
     fn host_aliases(&self) -> &HostAliases {
         &self.host_aliases
     }

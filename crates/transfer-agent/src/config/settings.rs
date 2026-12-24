@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use dataplane::config::ProxyConfig;
+use dataplane::config::{DataplaneSettings, ProxyConfig};
 use ymir_cache::entity::CacheConfig;
 use ymir_core::config::address::ApiAddress;
 use ymir_core::types::Live;
@@ -23,13 +23,13 @@ use ymir_core::types::Live;
 /// What the transfer agent and its dataplane run with: the agent's address, the `proxy` section
 /// (editable at runtime) and the cache of agreement notices, policy groups and processes.
 #[derive(Clone, Debug)]
-pub struct TransferSettings {
+pub struct AgentSettings {
     address: ApiAddress,
     proxy: Live<ProxyConfig>,
     cache: CacheConfig,
 }
 
-impl TransferSettings {
+impl AgentSettings {
     pub fn new(address: &ApiAddress, proxy: Live<ProxyConfig>, cache: &CacheConfig) -> Self {
         Self {
             address: address.clone(),
@@ -46,5 +46,9 @@ impl TransferSettings {
     }
     pub fn cache(&self) -> &CacheConfig {
         &self.cache
+    }
+    /// What the dataplane runs with, at the agent's address.
+    pub fn dataplane(&self) -> DataplaneSettings {
+        DataplaneSettings::new(&self.address, self.proxy.clone(), &self.cache)
     }
 }

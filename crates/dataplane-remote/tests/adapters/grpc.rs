@@ -23,11 +23,11 @@ use std::sync::{Arc, Mutex};
 use common_extensions::{DataPlaneConfig, DataPlaneModality, ExtensionContext, Modality};
 use dataplane_api::entities::TransferRole;
 use dataplane_api::hooks::DataPlaneFacadeTrait;
-use dataplane_remote::configured::ConfiguredDataPlanes;
 use dataplane_remote::grpc::proto::data_plane_server::{DataPlane, DataPlaneServer};
 use dataplane_remote::grpc::proto::{
     DataAddress, DataFlow, DataFlowReply, DescribeReply, DescribeRequest, FlowAck, FlowTransition,
 };
+use dataplane_remote::setup::ConfiguredDataPlanes;
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Outcome;
 
@@ -139,7 +139,7 @@ fn config(endpoint: String) -> DataPlaneConfig {
 }
 
 async fn plane(endpoint: String) -> Outcome<Arc<dyn DataPlaneFacadeTrait>> {
-    let decls = ConfiguredDataPlanes::declare(&[config(endpoint)]).await?;
+    let decls = ConfiguredDataPlanes::compose(&[config(endpoint)]).await?;
     let cx = ExtensionContext::bare();
     let spec = decls[0].build(&cx)?;
     (spec.build)(&cx)
@@ -149,7 +149,7 @@ async fn plane(endpoint: String) -> Outcome<Arc<dyn DataPlaneFacadeTrait>> {
 #[tokio::test]
 async fn describe_declares_the_plane() {
     let (url, _) = serve("http-pull").await;
-    let decls = ConfiguredDataPlanes::declare(&[config(url)]).await.unwrap();
+    let decls = ConfiguredDataPlanes::compose(&[config(url)]).await.unwrap();
     let meta = decls[0].meta();
     assert_eq!(meta.key, "s3-files");
     assert_eq!(meta.modality, Modality::Grpc);

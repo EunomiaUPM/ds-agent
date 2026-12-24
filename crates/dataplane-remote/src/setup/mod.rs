@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Asynchronous bridge from `DataplaneSignal` events to DSP 2025-1 state transitions.
+//! How the data planes outside the process are mounted.
 
-pub mod worker;
+mod composition;
 
-pub use worker::DataplaneSignalWorker;
+pub use composition::ConfiguredDataPlanes;

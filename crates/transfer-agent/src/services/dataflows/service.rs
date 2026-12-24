@@ -38,6 +38,7 @@ use ymir_core::types::access::UserInfo;
 
 use crate::entities::dataflow::ExternalFlow;
 use crate::errors::TransferErrors;
+use crate::services::connector_lookup::ConnectorLookup;
 use crate::services::dataflows::{DataflowServiceTrait, ExternalFlows};
 use crate::setup::context::AppContext;
 
@@ -48,10 +49,13 @@ pub struct DataflowService {
 }
 
 impl DataflowService {
-    /// None unless the configuration serves `/dataflows`.
-    pub fn open(ctx: Arc<AppContext>) -> Option<Self> {
-        let (native, flows) = ctx.ports.dataflows()?;
-        Some(Self { ctx, native, flows })
+    /// `native` is our data plane, always the one that serves the `flows` of others.
+    pub fn new(
+        ctx: Arc<AppContext>,
+        native: Arc<dyn DataPlaneFacadeTrait>,
+        flows: Arc<ExternalFlows>,
+    ) -> Self {
+        Self { ctx, native, flows }
     }
 
     fn bad(reason: impl Into<String>) -> Errors {
@@ -91,8 +95,9 @@ impl DataflowService {
         let target = agreement.target.unwrap_or_default();
         let dataset = Urn::from_str(&target)
             .map_err(|_| Errors::validation("the agreement has no URN target"))?;
-        let ports = &self.ctx.ports;
-        let distribution = ports
+        let distribution = self
+            .ctx
+            .ports
             .catalog
             .get_distributions(&dataset)
             .await?
@@ -102,7 +107,9 @@ impl DataflowService {
                 TransferProfile::of_format(format) == Some(flow.profile)
             })
             .or_not_found(&dataset, "distribution in the profile of the flow")?;
-        let connector = ports.connector_of(&distribution).await?;
+        let connector = ConnectorLookup::new(self.ctx.clone())
+            .of_distribution(&distribution)
+            .await?;
         Ok(TransferContextConnectorRole::ProviderHavingConnector(
             Box::new(connector),
         ))

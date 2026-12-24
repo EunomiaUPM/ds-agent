@@ -29,7 +29,7 @@ pub struct ConfiguredDataPlanes;
 
 impl ConfiguredDataPlanes {
     /// Asks the gRPC ones what they serve; one that does not answer stops the boot.
-    pub async fn declare(
+    pub async fn compose(
         configured: &[DataPlaneConfig],
     ) -> Outcome<Vec<Box<dyn DeclTrait<DataPlaneSpec>>>> {
         let mut decls: Vec<Box<dyn DeclTrait<DataPlaneSpec>>> = Vec::new();

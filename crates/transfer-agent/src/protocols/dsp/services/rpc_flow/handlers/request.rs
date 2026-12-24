@@ -75,8 +75,7 @@ impl RequestHandler {
                 },
             )
             .await?;
-        ctx.ports
-            .dataplane
+        ctx.dataplane
             .on_transfer_request_post(&domain.hooks(domain.outgoing.fields.data_address.clone()))
             .await?;
         Ok(TransferRpcOutcome::sent(domain, reply, process))

@@ -47,7 +47,7 @@ use crate::entities::dataplane_transfers::{
 };
 use crate::entities::filters::DataplaneTransferFilter;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
-use crate::setup::DataplaneEvents;
+use crate::services::events::DataplaneEvents;
 use events::{EventActor, EventSinkTrait, NoopEventSink};
 use ymir_cache::entity::EntityCacheTrait;
 
@@ -55,7 +55,7 @@ use ymir_cache::entity::EntityCacheTrait;
 pub struct DataplaneTransferService {
     data_plane_repo: Arc<dyn DataplaneRepoTrait>,
     cache: Arc<dyn EntityCacheTrait<DataplaneTransferDto>>,
-    events: Arc<dyn EventSinkTrait>,
+    events: DataplaneEvents,
 }
 
 impl DataplaneTransferService {
@@ -66,13 +66,13 @@ impl DataplaneTransferService {
         Self {
             data_plane_repo,
             cache,
-            events: Arc::new(NoopEventSink),
+            events: DataplaneEvents::new(Arc::new(NoopEventSink)),
         }
     }
 
     /// Attaches the canonical event sink for dataplane state transitions.
     pub fn with_events(mut self, events: Arc<dyn EventSinkTrait>) -> Self {
-        self.events = events;
+        self.events = DataplaneEvents::new(events);
         self
     }
 
@@ -280,16 +280,16 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
 
         let enriched = self.enrich_process(created_process).await?;
         let error_reason = Self::event_error_reason(&cmd.state, reason.as_deref());
-        DataplaneEvents::state_changed(
-            self.events.as_ref(),
-            &enriched.inner,
-            None,
-            "Creation",
-            reason.as_deref(),
-            error_reason,
-            Some(EventActor::human(user)),
-        )
-        .await;
+        self.events
+            .state_changed(
+                &enriched.inner,
+                None,
+                "Creation",
+                reason.as_deref(),
+                error_reason,
+                Some(EventActor::human(user)),
+            )
+            .await;
 
         if let Ok(urn) = Urn::from_str(&enriched.inner.id) {
             let main_key = Self::process_cache_key(&enriched.inner.transfer_process_id);
@@ -375,16 +375,16 @@ impl DataplaneTransferServiceTrait for DataplaneTransferService {
                 }
             }
             let error_reason = Self::event_error_reason(new_state, reason.as_deref());
-            DataplaneEvents::state_changed(
-                self.events.as_ref(),
-                &updated_process,
-                Some(current.state.to_string()),
-                "Update",
-                reason.as_deref(),
-                error_reason,
-                Some(EventActor::human(user)),
-            )
-            .await;
+            self.events
+                .state_changed(
+                    &updated_process,
+                    Some(current.state.to_string()),
+                    "Update",
+                    reason.as_deref(),
+                    error_reason,
+                    Some(EventActor::human(user)),
+                )
+                .await;
         }
 
         let enriched = match (

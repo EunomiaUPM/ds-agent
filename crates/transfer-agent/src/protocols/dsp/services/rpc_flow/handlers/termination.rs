@@ -38,16 +38,10 @@ impl TerminationHandler {
         reply: &Value,
     ) -> Outcome<TransferRpcOutcome> {
         let hooks = OutboundTransition::hooks(&domain);
-        ctx.ports
-            .dataplane
-            .on_transfer_termination_pre(&hooks)
-            .await?;
+        ctx.dataplane.on_transfer_termination_pre(&hooks).await?;
         let process =
             OutboundTransition::apply(persistence, &domain, TransferDSPState::TERMINATED).await?;
-        ctx.ports
-            .dataplane
-            .on_transfer_termination_post(&hooks)
-            .await?;
+        ctx.dataplane.on_transfer_termination_post(&hooks).await?;
         Ok(TransferRpcOutcome::sent(domain, reply, process))
     }
 }

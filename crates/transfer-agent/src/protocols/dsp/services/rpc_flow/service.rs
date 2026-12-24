@@ -174,7 +174,7 @@ impl FlowTrait for TransferRpcFlow {
         }
         let mut hooks = domain.hooks(domain.outgoing.fields.data_address.clone());
         hooks.reason = Some("Compensating outbound TransferRequestMessage rollback".to_string());
-        let dataplane = self.ctx.ports.dataplane.clone();
+        let dataplane = self.ctx.dataplane.clone();
         Some(Box::pin(async move {
             let _ = dataplane.on_transfer_termination_pre(&hooks).await;
             dataplane

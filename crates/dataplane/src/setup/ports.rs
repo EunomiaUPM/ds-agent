@@ -15,92 +15,39 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Ports the dataplane consumes: connector instances, owned by the catalog agent.
+//! What the dataplane needs from the agent that hosts it.
 
 use std::sync::Arc;
 
-use connector::{ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
-use ymir_core::config::address::ApiAddress;
-use ymir_keystore::KeystoreStores;
-use ymir_module_loader::RootContext;
-
+use connector::ConnectorInstanceFacadeTrait;
 use policy_api::services::credentials::CredentialSource;
 use policy_api::services::decision::PolicyDecisionPointTrait;
+use ymir_keystore::KeystoreStores;
 
 use crate::engine::bindings::Bindings;
 use crate::proxy::gate::TransferPolicyPortTrait;
 use crate::signals::DataplaneSignalSender;
 
-pub type AccessPorts = (
-    Arc<dyn TransferPolicyPortTrait>,
-    Arc<dyn PolicyDecisionPointTrait>,
-    CredentialSource,
-);
-
-/// Ports the dataplane consumes: connector instances, control-plane signals, and optional shared keystore stores.
+/// Every field is given: a dataplane without `access` would serve data without deciding on it.
 #[derive(Clone)]
 pub struct DataplanePorts {
+    /// The connector instances, owned by the catalog agent.
     pub connector: Arc<dyn ConnectorInstanceFacadeTrait>,
+    /// Where the control plane hears that a transfer completed or failed.
     pub signals: DataplaneSignalSender,
-    pub keystore_stores: Option<KeystoreStores>,
     /// The protocols the native data plane speaks.
     pub bindings: Arc<Bindings>,
-    /// Policy port, PDP, and optional credential PIP; without them nothing is gated.
-    pub access: Option<AccessPorts>,
+    pub access: DataAccessPorts,
+    /// The parameters and secrets connectors read.
+    pub keystore: KeystoreStores,
 }
 
-impl DataplanePorts {
-    /// Microservices: the catalog's connector API at `catalog`, with the service token of the vault.
-    pub fn remote(catalog: &ApiAddress, root: &RootContext) -> Self {
-        Self {
-            connector: Arc::new(ConnectorInstanceRemoteFacade::new(
-                catalog,
-                root.vault.clone(),
-            )),
-            signals: DataplaneSignalSender::noop(),
-            keystore_stores: None,
-            bindings: Arc::new(Bindings::linked()),
-            access: None,
-        }
-    }
-
-    /// Monolith: the catalog's in-process adapter.
-    pub fn local(connector: Arc<dyn ConnectorInstanceFacadeTrait>) -> Self {
-        Self {
-            connector,
-            signals: DataplaneSignalSender::noop(),
-            keystore_stores: None,
-            bindings: Arc::new(Bindings::linked()),
-            access: None,
-        }
-    }
-
-    /// Uses the bindings the boot froze.
-    pub fn with_bindings(mut self, bindings: Arc<Bindings>) -> Self {
-        self.bindings = bindings;
-        self
-    }
-
-    /// Attaches a control-plane signal sender (`Completed` / `Failed`).
-    pub fn with_signals(mut self, signals: DataplaneSignalSender) -> Self {
-        self.signals = signals;
-        self
-    }
-
-    /// Gates data access with a policy port, a decision point, and an optional credential PIP.
-    pub fn with_access(
-        mut self,
-        policies: Arc<dyn TransferPolicyPortTrait>,
-        pdp: Arc<dyn PolicyDecisionPointTrait>,
-        credentials: CredentialSource,
-    ) -> Self {
-        self.access = Some((policies, pdp, credentials));
-        self
-    }
-
-    /// Reuses already constructed keystore stores instead of instantiating duplicate repositories.
-    pub fn with_keystore_stores(mut self, stores: KeystoreStores) -> Self {
-        self.keystore_stores = Some(stores);
-        self
-    }
+/// What the gate decides each data access with.
+#[derive(Clone)]
+pub struct DataAccessPorts {
+    /// The policies a transfer runs under.
+    pub policies: Arc<dyn TransferPolicyPortTrait>,
+    pub pdp: Arc<dyn PolicyDecisionPointTrait>,
+    /// What the peer holds.
+    pub credentials: CredentialSource,
 }

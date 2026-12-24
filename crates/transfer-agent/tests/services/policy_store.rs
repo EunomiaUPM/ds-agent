@@ -121,8 +121,13 @@ async fn persisted_group_is_served_without_calling_agreement_odrl_or_compiler() 
     // Bare mocks panic if touched: proves zero JSON-LD fetch and zero recompilation.
     let agreements = Arc::new(MockAgreementFacadeTrait::new());
     let compiler = Arc::new(MockPolicyCompilerTrait::new());
-    let store = AgreementPolicyStore::new(agreements, compiler, Arc::new(CompiledCache::new(16)))
-        .with_groups(groups.clone(), false);
+    let store = AgreementPolicyStore::new(
+        agreements,
+        groups.clone(),
+        false,
+        compiler,
+        Arc::new(CompiledCache::new(16)),
+    );
 
     let loaded = store
         .policies(&PolicyTarget::Agreement(AGREEMENT_URN.into()))
@@ -170,10 +175,11 @@ async fn remote_compiled_group_is_materialized_locally_without_jsonld_compilatio
     let compiler = Arc::new(MockPolicyCompilerTrait::new());
     let store = AgreementPolicyStore::new(
         Arc::new(agreements),
+        local_groups.clone(),
+        true,
         compiler,
         Arc::new(CompiledCache::new(16)),
-    )
-    .with_groups(local_groups.clone(), true);
+    );
 
     // First call fetches remote group JSON once and materializes locally; second call hits local store.
     let first = store
@@ -209,14 +215,13 @@ async fn data_access_agreements_reserves_and_refunds_uses_through_policy_port() 
     processes
         .expect_get_transfer_process_by_id()
         .returning(move |_, _| Ok(Some(process_for_agreement(agreement_urn.clone()))));
-    let store = Arc::new(
-        AgreementPolicyStore::new(
-            Arc::new(MockAgreementFacadeTrait::new()),
-            Arc::new(MockPolicyCompilerTrait::new()),
-            Arc::new(CompiledCache::new(16)),
-        )
-        .with_groups(groups.clone(), false),
-    );
+    let store = Arc::new(AgreementPolicyStore::new(
+        Arc::new(MockAgreementFacadeTrait::new()),
+        groups.clone(),
+        false,
+        Arc::new(MockPolicyCompilerTrait::new()),
+        Arc::new(CompiledCache::new(16)),
+    ));
     let port = DataAccessAgreements::new(
         Arc::new(processes),
         Arc::new(MockAgreementFacadeTrait::new()),

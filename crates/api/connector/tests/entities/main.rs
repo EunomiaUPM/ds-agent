@@ -15,8 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What the types of the contract accept: interactions, Kafka specs and secrets.
+//! What the types of the contract accept: Kafka specs and secrets.
 
-mod interaction;
 mod kafka_spec;
 mod secret_management;

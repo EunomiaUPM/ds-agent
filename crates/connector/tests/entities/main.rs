@@ -22,5 +22,7 @@ mod filters;
 mod instance_parameters_map;
 mod instance_parameters_resolver;
 mod instance_parameters_validator;
+mod interaction;
+mod kafka_rules;
 mod template_parameters_extractor;
 mod template_parameters_validator;

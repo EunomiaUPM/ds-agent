@@ -22,5 +22,7 @@ pub mod no_auth;
 pub mod no_op;
 pub mod oauth;
 pub mod refresher;
+pub mod secret;
 
 pub use refresher::OAuthTokenRefresher;
+pub use secret::SecretValue;

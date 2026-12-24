@@ -1182,7 +1182,6 @@ name = "connector-api"
 version = "0.4.0"
 dependencies = [
  "async-trait",
- "base64",
  "chrono",
  "common-access",
  "common-dsp",

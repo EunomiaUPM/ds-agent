@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use super::SecretValue;
 use crate::engine::dataplane_drivers::DriverAuthenticatorTrait;
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::engine::dataplane_manager::dataplane_runtime::{
@@ -166,7 +167,7 @@ impl OauthAuthenticator {
                 Self::post_token(client, token_url, &params).await
             }
             OAuthGrantType::Password { username, password } => {
-                let raw_password = password.resolve().await?;
+                let raw_password = password.resolve()?;
                 let resolved_password = self
                     .resolve_secret_placeholders(raw_password, user_id, "grantType.password")
                     .await?;
@@ -252,7 +253,7 @@ impl OauthAuthenticator {
             .into());
         };
 
-        let raw_secret = client_secret.resolve().await?;
+        let raw_secret = client_secret.resolve()?;
         let secret = self
             .resolve_secret_placeholders(raw_secret, &connector.user_id, "clientSecret")
             .await?;

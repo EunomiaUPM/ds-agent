@@ -18,9 +18,8 @@
 //! Deserialization defaults, roundtrips, and validation of `InteractionConfig`
 //! (`lifetime: INFINITE | FINITE`, `maxRetries`).
 
-use connector_api::{
-    InteractionConfig, TransferLifetime, MAX_INTERACTION_RETRIES, MAX_POLICY_CACHE_TTL_SECS,
-};
+use connector::entities::connector_template::rules::{InteractionRules, MAX_INTERACTION_RETRIES};
+use connector_api::{InteractionConfig, TransferLifetime, MAX_POLICY_CACHE_TTL_SECS};
 use serde_json::json;
 
 #[test]

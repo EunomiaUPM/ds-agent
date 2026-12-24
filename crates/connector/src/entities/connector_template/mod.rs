@@ -34,11 +34,14 @@
 //! [`InteractionConfig`]: connector_api::InteractionConfig
 //! [`ParameterDefinition`]: crate::entities::parameters::ParameterDefinition
 
+pub mod rules;
+
 use common_dsp::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
 use serde::{Deserialize, Serialize};
 use ymir_core::errors::Outcome;
 use ymir_core::types::JsonLdType;
 
+use self::rules::{InteractionRules, KafkaRules};
 use crate::entities::parameters::ParameterDefinition;
 use connector_api::{AuthenticationConfig, ConnectorMetadata, InteractionConfig, ProtocolSpec};
 

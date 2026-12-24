@@ -20,8 +20,12 @@ src/
     ├── secret.rs           SecretString and SecretSource
     └── template_value.rs   Lists and maps that may still be one placeholder
 tests/
-└── entities/           Interactions, Kafka specs and secrets
+└── entities/           Kafka specs and secrets
 ```
+
+Only data and what both sides need lives here. What a template must respect is in `connector`
+(`entities/connector_template/rules.rs`); how secrets are read and Kafka options are written for
+`librdkafka` is in `dataplane`.
 
 The adapter for one process, `ConnectorInstanceLocalFacade`, is in `connector`: both answer alike
 (`crates/connector/tests/adapters`).

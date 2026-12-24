@@ -20,6 +20,7 @@
 
 pub mod consumer;
 pub mod lease;
+pub mod rdkafka_value;
 pub mod supervisor;
 pub mod worker;
 

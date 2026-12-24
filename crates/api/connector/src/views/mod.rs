@@ -29,8 +29,7 @@ pub use auth::{
 };
 pub use instance::{ConnectorInstanceDto, ConnectorMetadata};
 pub use interaction::{
-    InteractionConfig, PullLifecycle, PushLifecycle, TransferLifetime, MAX_INTERACTION_RETRIES,
-    MAX_POLICY_CACHE_TTL_SECS,
+    InteractionConfig, PullLifecycle, PushLifecycle, TransferLifetime, MAX_POLICY_CACHE_TTL_SECS,
 };
 pub use protocol::{
     HttpSpec, KafkaOffsetReset, KafkaSaslMechanism, KafkaSecurityProtocol, KafkaSpec, ProtocolSpec,

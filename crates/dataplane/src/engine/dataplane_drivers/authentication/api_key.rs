@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use super::SecretValue;
 use crate::engine::dataplane_drivers::DriverAuthenticatorTrait;
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::engine::dataplane_manager::dataplane_runtime::{
@@ -47,7 +48,7 @@ impl DriverAuthenticatorTrait for ApiKeyAuthenticator {
             .into());
         };
 
-        let resolved_value = value.resolve().await?;
+        let resolved_value = value.resolve()?;
         let mut ctx = context.clone();
         ctx.set_runtime(DataplaneRuntime {
             auth: ResolvedAuthCredentials::ApiKey {

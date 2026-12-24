@@ -24,6 +24,7 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use super::rdkafka_value::RdkafkaValue;
 use crate::engine::runtime_parameters::RuntimeParametersResolver;
 use connector_api::{
     KafkaOffsetReset, KafkaSaslMechanism, KafkaSecurityProtocol, KafkaSpec, TemplateMapString,

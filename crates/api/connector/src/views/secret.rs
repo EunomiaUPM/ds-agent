@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Secret value storage and resolution.
+//! Secret values.
 //!
 //! A [`SecretString`] wraps a [`SecretSource`] that describes how a credential
 //! value is supplied (`Plain` or `Base64`). Both variants accept
@@ -24,9 +24,7 @@
 //! secrets with HashiCorp Vault automatically when Vault is enabled).
 
 use crate::TemplateString;
-use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
-use ymir_core::errors::{Errors, Outcome};
 
 /// Describes where a secret credential is stored.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,26 +39,9 @@ pub enum SecretSource {
 
 /// An opaque credential value.
 ///
-/// The underlying [`SecretSource`] determines how the value is fetched at
-/// runtime via [`resolve`](SecretString::resolve).
+/// The underlying [`SecretSource`] says how the value is written; the dataplane reads it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SecretString {
     #[serde(flatten)]
     pub source: SecretSource,
-}
-
-impl SecretString {
-    /// Resolve the secret to a plaintext string (`Plain` or `Base64`).
-    pub async fn resolve(&self) -> Outcome<String> {
-        match &self.source {
-            SecretSource::Plain(value) => Ok(value.clone()),
-            SecretSource::Base64(encoded) => {
-                let bytes = STANDARD
-                    .decode(encoded)
-                    .map_err(|e| Errors::parse("Failed to decode Base64 secret").with_source(e))?;
-                String::from_utf8(bytes)
-                    .map_err(|e| Errors::parse("Base64 secret is not valid UTF-8").with_source(e))
-            }
-        }
-    }
 }

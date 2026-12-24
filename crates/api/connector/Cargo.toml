@@ -15,7 +15,6 @@ remote = ["dep:common-access", "dep:ymir-http", "dep:ymir-vault"]
 [dependencies]
 common-dsp = { workspace = true }
 async-trait = { workspace = true }
-base64 = { workspace = true }
 chrono = { workspace = true }
 mockall = { workspace = true }
 serde = { workspace = true }

@@ -43,10 +43,4 @@ impl PullLifecycle {
             data_access,
         }
     }
-
-    /// Overrides the dataplane PEP L1 policy/credential cache TTL (`Some(0)` disables caching).
-    pub fn with_policy_cache_ttl_secs(mut self, secs: Option<u64>) -> Self {
-        self.policy_cache_ttl_secs = secs;
-        self
-    }
 }

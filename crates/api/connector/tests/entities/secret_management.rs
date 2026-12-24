@@ -15,31 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! SecretString serialization and resolution rules: Plain and Base64 work, ENV_VAR is rejected.
+//! Where a secret may come from.
 
 use connector_api::SecretString;
 use serde_json::json;
-
-/// Plain and Base64 secret sources deserialize and resolve to plaintext.
-#[tokio::test]
-async fn plain_and_base64_secrets_resolve() {
-    let plain: SecretString = serde_json::from_value(json!({
-        "type": "PLAIN",
-        "content": "{{__RUNTIME_SECRET_{/backend/token}__}}"
-    }))
-    .unwrap();
-    assert_eq!(
-        plain.resolve().await.unwrap(),
-        "{{__RUNTIME_SECRET_{/backend/token}__}}"
-    );
-
-    let b64: SecretString = serde_json::from_value(json!({
-        "type": "BASE64",
-        "content": "c2VjcmV0LXZhbHVl"
-    }))
-    .unwrap();
-    assert_eq!(b64.resolve().await.unwrap(), "secret-value");
-}
 
 /// Host environment variable secret source is forbidden to prevent host env exfiltration.
 #[test]

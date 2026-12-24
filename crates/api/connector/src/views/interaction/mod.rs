@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Connector interaction lifecycles (`PULL` and `PUSH`), delivery retry caps, and PEP cache overrides.
+//! Connector interaction lifecycles (`PULL` and `PUSH`), their retries and PEP cache overrides.
 
 pub mod pull;
 pub mod push;
@@ -23,13 +23,7 @@ pub mod push;
 pub use pull::*;
 pub use push::*;
 
-use crate::ProtocolSpec;
 use serde::{Deserialize, Serialize};
-use ymir_core::errors::{Errors, Outcome};
-
-/// Maximum `maxRetries` accepted on an interaction lifecycle so misconfigurations cannot stall
-/// transfers indefinitely.
-pub const MAX_INTERACTION_RETRIES: u32 = 20;
 
 /// Maximum `policyCacheTtlSecs` accepted on an interaction lifecycle (`3600` seconds = 1 hour).
 pub const MAX_POLICY_CACHE_TTL_SECS: u64 = 3_600;
@@ -79,44 +73,5 @@ impl InteractionConfig {
             Self::Pull(lc) => lc.policy_cache_ttl_secs,
             Self::Push(lc) => lc.policy_cache_ttl_secs,
         }
-    }
-
-    /// Validates retry/TTL bounds and protocol-mode invariants (`KAFKA` restricted to `PUSH.subscribe`).
-    pub fn validate(&self) -> Outcome<()> {
-        if let Some(retries) = self.max_retries() {
-            if retries > MAX_INTERACTION_RETRIES {
-                return Err(Errors::validation(
-                    format!(
-                        "interaction maxRetries ({retries}) exceeds maximum allowed ({MAX_INTERACTION_RETRIES})"
-                    ),
-                ));
-            }
-        }
-        if let Some(ttl) = self.policy_cache_ttl_secs() {
-            if ttl > MAX_POLICY_CACHE_TTL_SECS {
-                return Err(Errors::validation(
-                    format!(
-                        "interaction policyCacheTtlSecs ({ttl}) exceeds maximum allowed ({MAX_POLICY_CACHE_TTL_SECS})"
-                    ),
-                ));
-            }
-        }
-        match self {
-            Self::Pull(lc) => {
-                if matches!(lc.data_access, ProtocolSpec::Kafka(_)) {
-                    return Err(Errors::validation(
-                        "KAFKA protocol is not supported in PULL mode; use PUSH mode (subscribe)",
-                    ));
-                }
-            }
-            Self::Push(lc) => {
-                if matches!(lc.unsubscribe, Some(ProtocolSpec::Kafka(_))) {
-                    return Err(Errors::validation(
-                        "KAFKA push interactions stop the managed consumer automatically; unsubscribe must be null",
-                    ));
-                }
-            }
-        }
-        Ok(())
     }
 }

@@ -33,8 +33,9 @@ use axum::Router;
 use common_test_utils::scopes::TestUsers;
 use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, InteractionConfig,
-    KafkaOffsetReset, KafkaSpec, MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle,
-    PushLifecycle, TemplateVecString, TransferLifetime,
+    KafkaOffsetReset, KafkaSaslMechanism, KafkaSecurityProtocol, KafkaSpec,
+    MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle, PushLifecycle,
+    TemplateVecString, TransferLifetime,
 };
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::dataplane_transfer::MockDataplaneTransfersRepo;
@@ -54,6 +55,7 @@ use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
 use dataplane::proxy::DeliveryTracker;
+use dataplane::relay::rdkafka_value::RdkafkaValue;
 use dataplane::relay::{
     KafkaConsumerConfig, KafkaConsumerFactory, KafkaConsumerSession, KafkaLeaseManager,
     KafkaRecord, KafkaRelaySupervisor, LeaseBackendTrait, LeaseRenewOutcome,
@@ -1616,4 +1618,20 @@ async fn kafka_relay_denies_what_the_agreement_does_not_permit() {
         );
         assert_eq!((delivered, committed), (0, None));
     }
+}
+
+/// The options of the connector reach `librdkafka` with the names it knows.
+#[test]
+fn kafka_options_are_written_for_librdkafka() {
+    for (mechanism, written) in [
+        (KafkaSaslMechanism::Plain, "PLAIN"),
+        (KafkaSaslMechanism::ScramSha256, "SCRAM-SHA-256"),
+        (KafkaSaslMechanism::ScramSha512, "SCRAM-SHA-512"),
+        (KafkaSaslMechanism::Oauthbearer, "OAUTHBEARER"),
+    ] {
+        assert_eq!(mechanism.as_rdkafka_str(), written);
+    }
+    assert_eq!(KafkaOffsetReset::Latest.as_rdkafka_str(), "latest");
+    assert_eq!(KafkaOffsetReset::Earliest.as_rdkafka_str(), "earliest");
+    assert_eq!(KafkaSecurityProtocol::SaslSsl.as_rdkafka_str(), "SASL_SSL");
 }

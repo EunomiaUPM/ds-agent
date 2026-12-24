@@ -15,9 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Kafka resource specification, security/SASL enums, and static/resolved validation.
+//! Kafka resource specification, security/SASL enums, and the check of its resolved values.
 
-use crate::{AuthenticationConfig, TemplateMapString, TemplateString, TemplateVecString};
+use crate::{TemplateMapString, TemplateString, TemplateVecString};
 use serde::{Deserialize, Serialize};
 use ymir_core::errors::{Errors, Outcome};
 
@@ -41,21 +41,6 @@ pub enum KafkaSecurityProtocol {
     SaslSsl,
 }
 
-impl KafkaSecurityProtocol {
-    pub fn is_sasl(self) -> bool {
-        matches!(self, Self::SaslPlaintext | Self::SaslSsl)
-    }
-
-    pub fn as_rdkafka_str(self) -> &'static str {
-        match self {
-            Self::Plaintext => "PLAINTEXT",
-            Self::Ssl => "SSL",
-            Self::SaslPlaintext => "SASL_PLAINTEXT",
-            Self::SaslSsl => "SASL_SSL",
-        }
-    }
-}
-
 /// SASL authentication mechanism paired with `SASL_PLAINTEXT` or `SASL_SSL`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KafkaSaslMechanism {
@@ -69,17 +54,6 @@ pub enum KafkaSaslMechanism {
     Oauthbearer,
 }
 
-impl KafkaSaslMechanism {
-    pub fn as_rdkafka_str(self) -> &'static str {
-        match self {
-            Self::Plain => "PLAIN",
-            Self::ScramSha256 => "SCRAM-SHA-256",
-            Self::ScramSha512 => "SCRAM-SHA-512",
-            Self::Oauthbearer => "OAUTHBEARER",
-        }
-    }
-}
-
 /// Starting offset policy when a transfer's consumer group has no committed offset yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -89,15 +63,6 @@ pub enum KafkaOffsetReset {
     Latest,
     /// Replay retained records from the beginning of the topic.
     Earliest,
-}
-
-impl KafkaOffsetReset {
-    pub fn as_rdkafka_str(self) -> &'static str {
-        match self {
-            Self::Latest => "latest",
-            Self::Earliest => "earliest",
-        }
-    }
 }
 
 /// Kafka protocol specification for provider `PUSH` streaming relays (`Kafka -> HTTP sink`).
@@ -142,76 +107,6 @@ impl Default for KafkaSpec {
 }
 
 impl KafkaSpec {
-    /// Validates template-time compatibility between `KafkaSpec` security settings, allowlisted
-    /// `clientProperties`, and the enclosing `AuthenticationConfig`.
-    pub fn validate_with_auth(&self, auth: &AuthenticationConfig) -> Outcome<()> {
-        if self.security_protocol.is_sasl() && self.sasl_mechanism.is_none() {
-            return Err(Errors::validation(format!(
-                "KAFKA securityProtocol {:?} requires saslMechanism to be set",
-                self.security_protocol
-            )));
-        }
-        if !self.security_protocol.is_sasl() && self.sasl_mechanism.is_some() {
-            return Err(Errors::validation(format!(
-                "KAFKA saslMechanism must be omitted when securityProtocol is {:?}",
-                self.security_protocol
-            )));
-        }
-
-        match auth {
-            AuthenticationConfig::NoAuth => {
-                if self.security_protocol.is_sasl() {
-                    return Err(Errors::validation(
-                        "KAFKA with NO_AUTH requires securityProtocol PLAINTEXT or SSL",
-                    ));
-                }
-            }
-            AuthenticationConfig::BasicAuth(_) => {
-                if !self.security_protocol.is_sasl()
-                    || !matches!(
-                        self.sasl_mechanism,
-                        Some(
-                            KafkaSaslMechanism::Plain
-                                | KafkaSaslMechanism::ScramSha256
-                                | KafkaSaslMechanism::ScramSha512
-                        )
-                    )
-                {
-                    return Err(Errors::validation(
-                        "KAFKA with BASIC_AUTH requires SASL_PLAINTEXT or SASL_SSL and saslMechanism PLAIN, SCRAM_SHA_256, or SCRAM_SHA_512",
-                    ));
-                }
-            }
-            AuthenticationConfig::BearerToken { .. } | AuthenticationConfig::OAuth2 { .. } => {
-                if !self.security_protocol.is_sasl()
-                    || self.sasl_mechanism != Some(KafkaSaslMechanism::Oauthbearer)
-                {
-                    return Err(Errors::validation(
-                        "KAFKA with BEARER_TOKEN or OAUTH2 requires SASL_PLAINTEXT or SASL_SSL and saslMechanism OAUTHBEARER",
-                    ));
-                }
-            }
-            AuthenticationConfig::ApiKey { .. } => {
-                return Err(Errors::validation(
-                    "API_KEY authentication is not supported for KAFKA protocol; use NO_AUTH, BASIC_AUTH, BEARER_TOKEN, or OAUTH2",
-                ));
-            }
-        }
-
-        if let Some(TemplateMapString::Value(props)) = &self.client_properties {
-            for key in props.keys() {
-                if key != "__EXTRA__" && !ALLOWED_KAFKA_CLIENT_PROPERTIES.contains(&key.as_str()) {
-                    return Err(Errors::validation(format!(
-                        "KAFKA clientProperties key '{key}' is not allowed; permitted keys: {}",
-                        ALLOWED_KAFKA_CLIENT_PROPERTIES.join(", ")
-                    )));
-                }
-            }
-        }
-
-        Ok(())
-    }
-
     /// Validates concrete broker addresses, topic naming rules, and `clientProperties` after
     /// instance-time placeholders have been substituted.
     pub fn validate_resolved(&self) -> Outcome<()> {

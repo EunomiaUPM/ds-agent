@@ -25,6 +25,7 @@ src/
 │                    odrl_policies, policy_templates, policy_composition, dataset_offerings,
 │                    main_catalog, peer_catalogs, registry, events (`AgentEvents`)
 ├── workers/         AuthOutbox: sends auth what changed
+├── seeders/         At boot: the main catalog, the policy templates and the datasets auth knows
 ├── data/            DataFactory, repository traits, SeaORM repositories (`Executor`-aware) and migrations
 ├── cache/           Redis Lua or no-op cache for projections and peer catalogs (`cache.backend: redis | none`,
 │                    Redis credentials from the vault; `memory` is refused); keys carry the agent's public
@@ -34,7 +35,7 @@ src/
 ├── protocols/dsp/   DSP 2025-1 catalog endpoints, outbound RPC queries, schema/normalizer checks
 ├── facades/         CatalogLocalFacade and CatalogPublicResolver (`/open/urn:schema:*`)
 └── setup/           How it is built: boot, ports, AppContext (with ScopedContextTrait/UnitOfWork),
-                     AgentModule (`compose(settings, root, events, ports, extensions)`), seeders
+                     AgentModule (`compose(settings, root, events, ports, extensions)`), AdminModule
 proto/               catalog_models.proto, catalog_service.proto
 dsp_schema/          JSON Schemas of the DSP 2025-1 catalog messages
 tests/

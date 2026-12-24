@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! How the crates of the workspace may depend on each other.
+//! How the crates of the workspace may depend on each other, and how each one is set up.
 
 mod agent_map;
+mod setups;

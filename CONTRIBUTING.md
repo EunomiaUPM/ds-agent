@@ -35,9 +35,24 @@ crates/<crate>/
 │   │               implementation in service.rs
 │   ├── data/       Repository traits, their SeaORM implementation and the migrations
 │   ├── http/       Axum routers (and grpc/ for the gRPC mirror)
-│   └── setup/      Wiring: AppContext, the ServiceModuleTrait module and, in binaries, the boot
+│   └── setup/      Wiring: how the crate is mounted, see below
 └── tests/          One folder per layer
 ```
+
+Every `setup/` has one file per question, and only the files it needs:
+
+| File | Question |
+|---|---|
+| `boot.rs` | In which order is it mounted when it runs alone? Only the agents, which have a `main.rs` |
+| `extensions.rs` | Which extensions are active? |
+| `ports.rs` | What do the others give me? `ctx.ports` is theirs; any other field of the context is mine |
+| `context.rs` | What do all my services share? |
+| `composition.rs` | What do I mount inside, and which modules am I made of? |
+| `*_module.rs` | Through which door does one come in? An address and its router, no logic |
+
+`compose` mounts a piece, always asking in this order for what it needs of it:
+`settings, root, events, ports, extensions`. Workers and boot seeders live in their own folders.
+The `architecture` tests of the monolith check all this.
 
 - **Components live in folders.** A service, router or repository gets its own directory with a
   `mod.rs` for the public trait and separate files for the implementation (`service.rs`) and

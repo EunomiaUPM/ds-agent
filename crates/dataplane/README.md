@@ -40,7 +40,8 @@ src/
 ├── data/            Repository traits, SeaORM repositories and migrations
 ├── http/            Control API: processes, logs and events
 ├── errors/          DataplaneError
-└── setup/           How it is built: DataplanePorts, AppContext and DataplaneModule
+└── setup/           How it is built: DataplanePorts, AppContext, DataplaneModule and its doors, AdminModule
+                     (control API) and ProxyModule (data proxy)
 tests/
 ├── engine/          Authenticators, proxy, handlers per role and mode, strategy, manager
 ├── services/        Process, log and event services: tenant isolation and roles

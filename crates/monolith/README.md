@@ -28,7 +28,7 @@ src/
     ├── agents.rs        Catalog, negotiation and transfer, each over the ones before
     └── boot.rs          AgentBoot: config, migrations, PublicRefsModule, WellKnownModule, seeders
 tests/
-├── architecture/    Which crates may depend on which: the map of the agents
+├── architecture/    Which crates may depend on which, and that every `setup/` reads the same
 ├── dsp/             End-to-end DSP catalog, negotiation, HTTP pull/push, Kafka, dataplane auth, events/keystore and BFF gateway flows
 ├── repos/           SQL, Redis Lua and Vault KV2 persistence contract tests
 ├── security/        Automated negative security regressions (P0-1..P0-8 & anti-SSRF matrix)
@@ -50,14 +50,14 @@ in-process adapter:
    `KeystoreListener`).
 3. The extensions (`AgentExtensions::resolve`), the same for every agent.
 4. `AuthModule`, whose `local_ports()` serve participants and GNAP peer tokens to the DSP modules.
-5. `catalog_agent::setup::AgentModule` (with `ConnectorModule` and `LateBoundTransferGuard`).
+5. `catalog_agent::setup::AgentModule` (with `ConnectorModule`).
 6. `negotiation_agent::setup::AgentModule`, wired to the auth ports and catalog ODRL offer facade.
 7. `transfer_agent::setup::AgentModule` (with `DataplaneModule`), wired to the auth ports, negotiation agreements
    and shared `PolicyGroupStoreTrait`, catalog datasets/distributions/connectors, and shared
    keystore stores. Redis is optional (`cache.backend: none` boots and runs entirely over PostgreSQL +
    in-memory L1 caches; `redis`, with the vault's credentials, enables L2 read-through caching and
    pub/sub notices).
-8. `bff::AgentModule` (mounted under `/admin` without overriding `/`).
+8. `bff::setup::AgentModule` (mounted under `/admin` without overriding `/`).
 
 `AgentBoot::compose` registers `AgentModule` alongside `PublicRefsModule` (`/open/{id}`) and
 `WellKnownModule`. The HTTP plane serves:

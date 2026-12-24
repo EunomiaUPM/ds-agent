@@ -23,7 +23,7 @@ src/
 │   └── discovery.rs     DID document and list of participants of a remote node (SSRF-guarded)
 ├── proxy/
 │   └── dispatcher.rs    HttpProxyDispatcher: path prefix to agent, streaming forward
-├── setup/           How it is built: boot, AppContext and AgentModule
+├── setup/           How it is built: boot, ports, AppContext and AgentModule
 └── static/admin/dist/   Built copy of `gui/admin`, embedded with rust-embed
 tests/
 ├── adapters/        Auth middleware, proxy against a local upstream, the composed module

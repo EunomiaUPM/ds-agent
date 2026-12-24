@@ -16,7 +16,7 @@ Crates de referencia (el estándar de oro):
 | Data access (puertos + adaptadores) | `transfer-agent-ref/src/data/`, `keystore/src/data/` |
 | Borde de transporte + autorización (`AccessScope`) | `transfer-agent-ref/src/services/access.rs`, `transfer-agent-ref/src/http/`, `transfer-agent-ref/src/grpc/` |
 | Errores | `dataplane/src/errors/mod.rs` |
-| Setup / cadena de instancias | `dataplane/src/setup/mod.rs`, `keystore/src/setup/mod.rs` |
+| Setup / cadena de instancias | `transfer-agent/src/setup/mod.rs` |
 
 ---
 
@@ -265,45 +265,10 @@ falle es un detalle del adaptador; `RepoIntoErrors` lo traduce al `Errors` del d
 
 ---
 
-## 6. Setup / cadena de instancias
+## 6. Setup
 
-El `setup/` es el **composition root**: el único lugar que conoce tipos concretos y los cablea.
-Referencias: `dataplane/src/setup/mod.rs` y `keystore/src/setup/mod.rs`.
-
-Reglas de la "buena cadena de instancias":
-
-1. **Un struct `<Crate>Setup`** como raíz (sin estado, o el mínimo). Implementa `Default` vía `new()`.
-2. **Helpers privados pequeños** que construyen una pieza cada uno: `redis_client`, `build_repo`,
-   `transfers_entity`, `build_keystore`. Nombre = lo que devuelven.
-3. **Agrupa la infraestructura compartida en un struct `<Crate>Infra`** y constrúyela una sola vez
-   (`build_infra`). Evita repetir el bootstrap de cache/repo en cada builder público.
-4. **Métodos públicos `build_*` / `get_*`** como únicos puntos de entrada (uno por router/manager).
-5. **Construcción fluida** con builder cuando hay piezas opcionales:
-   `X::new(req).with_driver_factory(f).with_secret_store(s)`.
-6. La selección de adaptador (real vs fake, vault vs plano) se decide **aquí**, no en services.
-
-```rust
-// dataplane/src/setup/mod.rs  — infraestructura compartida construida una vez
-struct DataplaneInfra {
-    cache: Arc<DataplaneTransferCacheForRedis>,
-    repo: Arc<dyn DataplaneRepoTrait>,
-}
-
-impl DataplaneSetup {
-    async fn build_infra(&self, config: &TransferConfig, vault: Arc<VaultService>) -> DataplaneInfra { ... }
-    fn transfers_entity(&self, infra: &DataplaneInfra) -> Arc<DataplaneTransfersEntityService> { ... }
-
-    pub async fn get_data_plane_manager(&self, /* deps por parámetro */) -> DataplaneManager {
-        let infra = self.build_infra(config.as_ref(), vault.clone()).await;
-        let entity = self.transfers_entity(&infra);
-        let (keystore_lookup, secret_store) = self.build_keystore(config.as_ref(), vault).await;
-
-        DataplaneManager::new(entity, connector_entity, config.clone())
-            .with_driver_factory(Arc::new(DataplaneDriverFactory::new().with_keystore(keystore_lookup)))
-            .with_secret_store(secret_store)
-    }
-}
-```
+La receta de `setup/` está en `CONTRIBUTING.md`: un archivo por pregunta y `compose` siempre en el mismo
+orden. Los tests `architecture` del monolito la comprueban.
 
 ---
 

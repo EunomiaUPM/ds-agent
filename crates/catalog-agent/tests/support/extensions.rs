@@ -19,6 +19,7 @@
 
 use std::sync::Arc;
 
+use chrono::TimeDelta;
 use common_extensions::{ExtensionContext, ExtensionsConfig};
 use policy_core::FrozenExtensions;
 use policy_engine::PolicyEngine;
@@ -32,7 +33,7 @@ impl TestExtensions {
             ExtensionsConfig::default(),
             |tables| Arc::new(PolicyEngine::new(tables)),
         )
-        .and_then(|frozen| frozen.with_max_duration("P365D"))
+        .map(|frozen| frozen.with_max_duration(TimeDelta::days(365)))
         .expect("the linked pieces freeze")
     }
 }

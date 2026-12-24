@@ -29,6 +29,7 @@ common-extensions = { workspace = true }
 common-flow = { workspace = true }
 common-rdf = { workspace = true }
 common-tck = { workspace = true }
+common-workers = { workspace = true }
 common-validation = { workspace = true }
 common-web = { workspace = true }
 agreement_agent = { version = "0.4.0", path = "../agreement-agent" }

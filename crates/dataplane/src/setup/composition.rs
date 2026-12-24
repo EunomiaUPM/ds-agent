@@ -90,7 +90,7 @@ impl DataplaneModule {
 
     /// Static, so the hosting agent's migrator can list them.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        crate::get_dataplane_migrations()
+        crate::data::migrations::DataplaneMigrations::all()
     }
 
     /// Transfer processes with their logs and events, and the global event lookup.

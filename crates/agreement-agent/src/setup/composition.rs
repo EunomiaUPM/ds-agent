@@ -92,7 +92,7 @@ impl AgreementModule {
 
     /// Static, so the hosting agent's migrator can list them.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        crate::data::sea_orm::migrations::get_agreement_agent_migrations()
+        crate::data::sea_orm::migrations::AgreementMigrations::all()
     }
 }
 

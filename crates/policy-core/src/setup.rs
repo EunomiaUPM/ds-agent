@@ -20,17 +20,18 @@
 
 use std::sync::Arc;
 
+use chrono::TimeDelta;
 use common_extensions::{
     Catalogue, DeclTrait, ExtensionContext, ExtensionsConfig, Finding, FindingCode, Freezer,
     Modality,
 };
 use common_flow::CheckpointExtensions;
-use policy_spi::entities::{ContextPart, Value, Vocabulary};
+use policy_spi::entities::{ContextPart, Vocabulary};
 use policy_spi::extensions::{LeftOperandTrait, PolicyExtensions};
 use policy_spi::services::credentials::PeerCredentialsTrait;
 use policy_spi::services::decision::PolicyDecisionPointTrait;
 use policy_spi::services::vocabulary::VocabularySourceTrait;
-use ymir_core::errors::{Errors, Outcome};
+use ymir_core::errors::Outcome;
 
 use crate::{CompiledCache, CoreVocabulary, CredentialSource, PolicyCompiler};
 
@@ -72,7 +73,7 @@ impl FrozenExtensions {
         Self::freeze_remote(cx, config, Vec::new(), engine, more)
     }
 
-    /// Like \`freeze_with\`, plus the left operands the configured gRPC services described.
+    /// Like `freeze_with`, plus the left operands the configured gRPC services described.
     pub fn freeze_remote<T>(
         cx: ExtensionContext,
         config: ExtensionsConfig,
@@ -122,12 +123,10 @@ impl FrozenExtensions {
         self
     }
 
-    /// Offers are compiled against the connector's longest agreement (ISO 8601).
-    pub fn with_max_duration(mut self, max: &str) -> Outcome<Self> {
-        let max = Value::parse_duration(max)
-            .map_err(|e| Errors::parse(format!("agreement duration {max}: {e}")))?;
+    /// Offers are compiled against the longest an agreement of this connector holds.
+    pub fn with_max_duration(mut self, max: TimeDelta) -> Self {
         self.compiler = Arc::new((*self.compiler).clone().with_max_duration(max));
-        Ok(self)
+        self
     }
 
     /// Terms the vocabulary admits and nothing evaluates: a notice each, so the viewer shows them.

@@ -26,16 +26,21 @@ pub mod m20261216_000006_drop_dataplane_agreement_uses;
 pub mod m20261216_000007_dataplane_coordination;
 pub mod m20261224_000008_dataplane_connector_uses;
 
-/// Dataplane tables, in creation order.
-pub fn get_dataplane_migrations() -> Vec<Box<dyn MigrationTrait>> {
-    vec![
-        Box::new(m20251128_0000001_dataplane_transfers::Migration),
-        Box::new(m20251128_0000002_dataplane_fields::Migration),
-        Box::new(m20251128_0000003_transfer_events::Migration),
-        Box::new(m20251128_000004_dataplane_transfer_logs::Migration),
-        Box::new(m20251215_000005_dataplane_agreement_uses::Migration),
-        Box::new(m20261216_000006_drop_dataplane_agreement_uses::Migration),
-        Box::new(m20261216_000007_dataplane_coordination::Migration),
-        Box::new(m20261224_000008_dataplane_connector_uses::Migration),
-    ]
+/// The dataplane tables.
+pub struct DataplaneMigrations;
+
+impl DataplaneMigrations {
+    /// In creation order.
+    pub fn all() -> Vec<Box<dyn MigrationTrait>> {
+        vec![
+            Box::new(m20251128_0000001_dataplane_transfers::Migration),
+            Box::new(m20251128_0000002_dataplane_fields::Migration),
+            Box::new(m20251128_0000003_transfer_events::Migration),
+            Box::new(m20251128_000004_dataplane_transfer_logs::Migration),
+            Box::new(m20251215_000005_dataplane_agreement_uses::Migration),
+            Box::new(m20261216_000006_drop_dataplane_agreement_uses::Migration),
+            Box::new(m20261216_000007_dataplane_coordination::Migration),
+            Box::new(m20261224_000008_dataplane_connector_uses::Migration),
+        ]
+    }
 }

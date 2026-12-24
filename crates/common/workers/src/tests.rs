@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! `PeriodicWorker` on a paused clock, over a task that counts its rounds.
+//! `PeriodicWorker` on a paused clock, over a task that counts its rounds, and `WorkersOnce`.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -24,7 +24,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 use ymir_module_loader::BackgroundWorker;
 
-use crate::{PeriodicTaskTrait, PeriodicWorker};
+use crate::{PeriodicTaskTrait, PeriodicWorker, WorkersOnce};
 
 const EVERY: Duration = Duration::from_secs(10);
 
@@ -105,4 +105,16 @@ async fn missed_rounds_are_skipped() {
 async fn stops_once() {
     let (_, stops) = run_for(Duration::from_secs(15), Duration::ZERO).await;
     assert_eq!(stops, 1);
+}
+
+/// The workers of a module are handed over once.
+#[test]
+fn workers_are_handed_over_once() {
+    let task = Counter {
+        counts: Arc::default(),
+        lasts: Duration::ZERO,
+    };
+    let workers = WorkersOnce::new(vec![Box::new(PeriodicWorker::new(task))]);
+    assert_eq!(workers.take().len(), 1);
+    assert!(workers.take().is_empty());
 }

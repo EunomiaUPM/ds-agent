@@ -103,7 +103,7 @@ impl AgentModule {
 
     /// Static, so the hosting agent's migrator can list them; the agreements' included.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        let mut migrations = crate::data::sea_orm::migrations::get_negotiation_agent_migrations();
+        let mut migrations = crate::data::sea_orm::migrations::NegotiationMigrations::all();
         migrations.extend(AgreementModule::migrations());
         migrations
     }

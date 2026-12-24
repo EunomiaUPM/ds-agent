@@ -15,20 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The DSP plane as a module: the DSP routes peers call, the RPC and BFF routes users call, and
-//! the TCK trigger in TCK mode.
+//! The door of the peers: the DSP negotiation routes, the RPC and BFF ones users negotiate with,
+//! and the TCK trigger in TCK mode.
 
-use common_access::Access;
-use policy_core::FrozenExtensions;
-use std::sync::{Arc, Mutex};
-use ymir_core::errors::Outcome;
+use std::sync::Arc;
 
 use axum::Router;
+use common_access::Access;
 use common_dsp::paths;
-use common_tck::TckWorker;
+use common_workers::WorkersOnce;
+use policy_core::FrozenExtensions;
+use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentModuleTrait, BackgroundWorker};
 
-use crate::protocols::dsp::entities::tck::TckMessage;
 use crate::protocols::dsp::http::bff::NegotiationBffRouter;
 use crate::protocols::dsp::http::dsp::DspRouter;
 use crate::protocols::dsp::http::rpc::NegotiationRpcRouter;
@@ -39,15 +38,15 @@ use crate::setup::context::AppContext;
 /// scenario worker when `DSP_TCK_MAPPING` is set.
 pub struct DspModule {
     ctx: Arc<DspContext>,
-    tck_worker: Mutex<Option<TckWorker<TckMessage>>>,
+    workers: WorkersOnce,
 }
 
 impl DspModule {
     pub fn compose(app: Arc<AppContext>, extensions: &FrozenExtensions) -> Outcome<Self> {
-        let (ctx, tck_worker) = DspContext::build(app, extensions)?;
+        let (ctx, workers) = DspContext::build(app, extensions)?;
         Ok(Self {
             ctx,
-            tck_worker: Mutex::new(tck_worker),
+            workers: WorkersOnce::new(workers),
         })
     }
 }
@@ -57,7 +56,7 @@ impl AgentModuleTrait for DspModule {
         "dsp-negotiations"
     }
 
-    /// Peers reach the DSP routes with their grant; users reach the RPC routes with OAuth.
+    /// Peers reach the DSP routes with their grant; users reach the RPC and BFF routes with OAuth.
     fn http(&self) -> Option<(String, Router)> {
         let dsp = DspRouter::new(self.ctx.clone()).router();
         let users = NegotiationRpcRouter::new(self.ctx.clone())
@@ -73,12 +72,6 @@ impl AgentModuleTrait for DspModule {
     }
 
     fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
-        self.tck_worker
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take()
-            .map(|w| Box::new(w) as Box<dyn BackgroundWorker>)
-            .into_iter()
-            .collect()
+        self.workers.take()
     }
 }

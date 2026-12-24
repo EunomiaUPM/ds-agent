@@ -30,6 +30,7 @@ common-extensions = { workspace = true }
 common-flow = { workspace = true }
 common-rdf = { workspace = true }
 common-tck = { workspace = true }
+common-workers = { workspace = true }
 common-validation = { workspace = true }
 common-web = { workspace = true }
 connector-api = { workspace = true, features = ["remote"] }

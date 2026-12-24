@@ -21,8 +21,7 @@
 use chrono::{DateTime, TimeDelta, Utc};
 use policy_core::AgreementLimits;
 use policy_spi::compiled::CompiledPolicy;
-use policy_spi::entities::Value;
-use ymir_core::errors::{Errors, Outcome};
+use ymir_core::errors::Outcome;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AgreementValidity {
@@ -40,14 +39,7 @@ impl AgreementValidity {
 
     /// Reads the configured ISO 8601 durations.
     pub fn from_limits(limits: &AgreementLimits) -> Outcome<Self> {
-        let read = |raw: &str| {
-            Value::parse_duration(raw)
-                .map_err(|e| Errors::parse(format!("agreement duration {raw}: {e}")))
-        };
-        Ok(Self::new(
-            read(&limits.default_duration)?,
-            read(&limits.max_duration)?,
-        ))
+        Ok(Self::new(limits.usual()?, limits.longest()?))
     }
 
     /// The first of the policy's window end and the maximum; the default without a window.

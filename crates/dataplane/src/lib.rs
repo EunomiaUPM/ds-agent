@@ -40,7 +40,6 @@ pub mod setup;
 pub mod signals;
 pub mod workers;
 
-pub use data::migrations::get_dataplane_migrations;
 pub use engine::dataplane_manager::dataplane_commands::{
     DataplaneCommand, DataplaneCommandResponse, DataplaneContinuation,
     DataplaneInitCommandDirection, DataplaneInitCommandTypes,

@@ -48,10 +48,9 @@ impl BootstrapServiceTrait for AgentBoot {
     async fn compose(config: &AgentConfig, root: &RootContext) -> Outcome<AgentComposer> {
         let settings = config.settings();
         let events = StandaloneEventsModule::compose(config)?;
-        let engine = EngineSettings::new(config, config.extensions())?;
-        let extensions = PolicyEngine::compose(&engine, root)
-            .await?
-            .with_max_duration(&config.agreements().max_duration)?;
+        let engine =
+            EngineSettings::new(config, config.extensions())?.with_limits(config.agreements())?;
+        let extensions = PolicyEngine::compose(&engine, root).await?;
         let ports = AgentPorts::remote(config, root);
         let agent =
             AgentModule::compose(&settings, root, events.event_sink(), &ports, &extensions).await?;

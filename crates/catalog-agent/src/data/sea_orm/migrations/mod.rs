@@ -28,10 +28,11 @@ pub mod m20261026_000005_catalog_schemas;
 pub mod m20261026_000006_catalog_governance;
 pub mod m20261026_000007_catalog_auth_outbox;
 
-/// The catalog migrations, in creation order.
+/// The catalog tables.
 pub struct CatalogMigrations;
 
 impl CatalogMigrations {
+    /// In creation order.
     pub fn all() -> Vec<Box<dyn MigrationTrait>> {
         vec![
             Box::new(m20261026_000001_catalog_resources::Migration),

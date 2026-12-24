@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The extension points, frozen once for every agent of the process.
+//! Which extensions are active: frozen once, for every agent of the process.
 
 use policy_engine::EngineSettings;
 use transfer_agent::setup::AgentExtensions;
@@ -29,9 +29,8 @@ pub(super) struct Extensions;
 impl Extensions {
     /// The ones of transfer, whose decision point and policies every agent shares.
     pub async fn resolve(config: &AgentConfig, root: &RootContext) -> Outcome<AgentExtensions> {
-        let engine = EngineSettings::new(config, config.extensions())?;
-        let AgentExtensions { frozen, points } = AgentExtensions::resolve(&engine, root).await?;
-        let frozen = frozen.with_max_duration(&config.agreements().max_duration)?;
-        Ok(AgentExtensions { frozen, points })
+        let engine =
+            EngineSettings::new(config, config.extensions())?.with_limits(config.agreements())?;
+        AgentExtensions::resolve(&engine, root).await
     }
 }

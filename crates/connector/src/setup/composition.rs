@@ -63,7 +63,7 @@ impl ConnectorModule {
 
     /// Static, so the hosting agent's migrator can list them.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        crate::get_connector_migrations()
+        crate::data::migrations::ConnectorMigrations::all()
     }
 }
 

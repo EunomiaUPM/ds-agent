@@ -21,10 +21,15 @@ use policy_store::PolicyStoreMigrations;
 use sea_orm_migration::prelude::*;
 mod m20251215_000001_agreements;
 
-/// Agreement and compiled policy group tables, in creation order.
-pub fn get_agreement_agent_migrations() -> Vec<Box<dyn MigrationTrait>> {
-    let mut migrations: Vec<Box<dyn MigrationTrait>> =
-        vec![Box::new(m20251215_000001_agreements::Migration)];
-    migrations.extend(PolicyStoreMigrations::all());
-    migrations
+/// The tables of the agreements and of their compiled policy groups.
+pub struct AgreementMigrations;
+
+impl AgreementMigrations {
+    /// In creation order.
+    pub fn all() -> Vec<Box<dyn MigrationTrait>> {
+        let mut migrations: Vec<Box<dyn MigrationTrait>> =
+            vec![Box::new(m20251215_000001_agreements::Migration)];
+        migrations.extend(PolicyStoreMigrations::all());
+        migrations
+    }
 }

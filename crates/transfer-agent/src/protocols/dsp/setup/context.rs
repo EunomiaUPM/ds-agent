@@ -22,9 +22,9 @@ use std::sync::Arc;
 
 use common_flow::{FlowRunner, IdempotencyGuard};
 use common_tck::{TckMapping, TckQueue, TckWorker};
+use common_workers::Workers;
 use policy_core::{FrozenExtensions, PolicyStage};
 use ymir_core::errors::Outcome;
-use ymir_module_loader::BackgroundWorker;
 
 use crate::protocols::dsp::services::auto_start::guard::AutoStartGuard;
 use crate::protocols::dsp::services::dsp_flow::service::TransferDspFlow;
@@ -36,9 +36,6 @@ use crate::protocols::dsp::services::tck::service::TransferTckScript;
 use crate::protocols::dsp::workers::AutoStartWorker;
 use crate::services::policy_store::AgreementPolicyStore;
 use crate::setup::context::AppContext;
-
-/// The DSP context and the workers its guards feed.
-type Built = (Arc<DspContext>, Vec<Box<dyn BackgroundWorker>>);
 
 /// The agent context plus the runners peers and users reach through the DSP routes.
 pub struct DspContext {
@@ -53,7 +50,10 @@ pub struct DspContext {
 impl DspContext {
     /// The runners on the frozen checkpoints and their workers: auto-start always, the TCK
     /// guard and player in TCK mode.
-    pub fn build(app: Arc<AppContext>, extensions: &FrozenExtensions) -> Outcome<Built> {
+    pub fn build(
+        app: Arc<AppContext>,
+        extensions: &FrozenExtensions,
+    ) -> Outcome<(Arc<Self>, Workers)> {
         let (queue, jobs) = TckMapping::from_env()
             .map(TckQueue::<TransferTckScript>::open)
             .unzip();
@@ -61,24 +61,22 @@ impl DspContext {
         let (auto_start, auto_start_jobs) = AutoStartGuard::open();
         let outbound = Self::outbound(&app, extensions, guard.as_ref())?;
         let inbound = Self::inbound(&app, extensions, auto_start, guard.as_ref())?;
-        let mut workers: Vec<Box<dyn BackgroundWorker>> = vec![Box::new(AutoStartWorker::new(
+        let persistence = TransferDspPersistence::new(app.clone());
+        let mut workers: Workers = vec![Box::new(AutoStartWorker::new(
             auto_start_jobs,
             outbound.clone(),
         ))];
         if let Some(jobs) = jobs {
-            let player = Arc::new(TransferTckPlayer::new(
-                outbound.clone(),
-                TransferDspPersistence::new(app.clone()),
-            ));
+            let player = TransferTckPlayer::new(outbound.clone(), persistence.clone());
             workers.push(Box::new(TckWorker::new(
                 "transfer-tck-scenarios",
                 jobs,
-                player,
+                Arc::new(player),
             )));
         }
         let ctx = Self {
-            persistence: TransferDspPersistence::new(app.clone()),
             app,
+            persistence,
             inbound,
             outbound,
             tck: queue,

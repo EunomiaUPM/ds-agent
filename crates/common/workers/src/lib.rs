@@ -15,10 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The loops that wake background workers: an agent writes the task, the loop lives here.
+//! What background workers share: the loop that wakes them, whose task each agent writes, and how
+//! a module hands over the ones it can only give once.
 
+mod once;
 mod periodic;
 
+pub use once::{Workers, WorkersOnce};
 pub use periodic::{PeriodicTaskTrait, PeriodicWorker};
 
 #[cfg(test)]

@@ -33,7 +33,6 @@ pub mod http;
 pub mod services;
 pub mod setup;
 
-pub use data::migrations::get_connector_migrations;
 pub use data::repo_traits::connector_instance_repo::ConnectorInstanceRepoTrait;
 pub use entities::errors::ConnectorErrors;
 pub use facades::local::ConnectorInstanceLocalFacade;

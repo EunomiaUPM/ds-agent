@@ -20,8 +20,9 @@
 
 use std::sync::Arc;
 
+use chrono::TimeDelta;
 use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
-use policy_core::FrozenExtensions;
+use policy_core::{AgreementLimits, FrozenExtensions};
 use serde::Serialize;
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};
@@ -30,10 +31,12 @@ use ymir_module_loader::RootContext;
 use crate::remote::grpc::GrpcExtensions;
 use crate::PolicyEngine;
 
-/// The `extensions` section, and the whole config as the pieces read their own section from it.
+/// The `extensions` section, the whole config as the pieces read their own section from it, and
+/// how long an agreement may hold, for the agents that compile offers.
 pub struct EngineSettings {
     extensions: ExtensionsConfig,
     sections: Value,
+    max_duration: Option<TimeDelta>,
 }
 
 impl EngineSettings {
@@ -43,7 +46,14 @@ impl EngineSettings {
         Ok(Self {
             extensions: extensions.clone(),
             sections,
+            max_duration: None,
         })
+    }
+
+    /// Offers are compiled against the longest an agreement holds.
+    pub fn with_limits(mut self, limits: &AgreementLimits) -> Outcome<Self> {
+        self.max_duration = Some(limits.longest()?);
+        Ok(self)
     }
 
     pub fn extensions(&self) -> &ExtensionsConfig {
@@ -68,12 +78,17 @@ impl PolicyEngine {
         more: impl FnOnce(&mut Freezer) -> T,
     ) -> Outcome<(FrozenExtensions, T)> {
         let remote = GrpcExtensions::describe(&settings.extensions.grpc).await?;
-        FrozenExtensions::freeze_remote(
+        let (frozen, more) = FrozenExtensions::freeze_remote(
             ExtensionContext::new(Arc::new(root.clone()), settings.sections.clone()),
             settings.extensions.clone(),
             remote,
             |tables| Arc::new(PolicyEngine::new(tables)),
             more,
-        )
+        )?;
+        let frozen = match settings.max_duration {
+            Some(max) => frozen.with_max_duration(max),
+            None => frozen,
+        };
+        Ok((frozen, more))
     }
 }

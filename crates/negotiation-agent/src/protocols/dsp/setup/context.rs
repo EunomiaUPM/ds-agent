@@ -22,10 +22,10 @@ use std::sync::Arc;
 
 use common_flow::{FlowRunner, IdempotencyGuard};
 use common_tck::{TckMapping, TckQueue, TckWorker};
+use common_workers::Workers;
 use policy_core::{CatalogGovernanceGate, FrozenExtensions, PolicyStage};
 use ymir_core::errors::Outcome;
 
-use crate::protocols::dsp::entities::tck::TckMessage;
 use crate::protocols::dsp::services::dsp_flow::service::NegotiationDspFlow;
 use crate::protocols::dsp::services::dsp_persistence::service::NegotiationDspPersistence;
 use crate::protocols::dsp::services::rpc_flow::service::NegotiationRpcFlow;
@@ -46,12 +46,12 @@ pub struct DspContext {
 }
 
 impl DspContext {
-    /// The runners on the frozen checkpoints, with the TCK guard on both and the worker that
-    /// plays it in TCK mode.
+    /// The runners on the frozen checkpoints and their workers: the TCK guard and player, in TCK
+    /// mode.
     pub fn build(
         app: Arc<AppContext>,
         extensions: &FrozenExtensions,
-    ) -> Outcome<(Arc<Self>, Option<TckWorker<TckMessage>>)> {
+    ) -> Outcome<(Arc<Self>, Workers)> {
         let (queue, jobs) = TckMapping::from_env()
             .map(TckQueue::<NegotiationTckScript>::open)
             .unzip();
@@ -59,10 +59,15 @@ impl DspContext {
         let outbound = Self::outbound(&app, extensions, guard.as_ref())?;
         let inbound = Self::inbound(&app, extensions, guard.as_ref())?;
         let persistence = NegotiationDspPersistence::new(app.clone());
-        let worker = jobs.map(|jobs| {
+        let mut workers = Workers::new();
+        if let Some(jobs) = jobs {
             let player = NegotiationTckPlayer::new(outbound.clone(), persistence.clone());
-            TckWorker::new("negotiation-tck-scenarios", jobs, Arc::new(player))
-        });
+            workers.push(Box::new(TckWorker::new(
+                "negotiation-tck-scenarios",
+                jobs,
+                Arc::new(player),
+            )));
+        }
         let ctx = Self {
             app,
             persistence,
@@ -70,7 +75,7 @@ impl DspContext {
             outbound,
             tck: queue,
         };
-        Ok((Arc::new(ctx), worker))
+        Ok((Arc::new(ctx), workers))
     }
 
     pub fn tck_mode(&self) -> bool {
@@ -84,10 +89,7 @@ impl DspContext {
         extensions: &FrozenExtensions,
         tck: Option<&TckGuard>,
     ) -> Outcome<Arc<FlowRunner<NegotiationDspFlow>>> {
-        let max = &app.config.agreements().limits().max_duration;
-        let horizon = policy_spi::entities::Value::parse_duration(max).map_err(|e| {
-            ymir_core::errors::Errors::parse(format!("agreement duration {max}: {e}"))
-        })?;
+        let longest = app.config.agreements().limits().longest()?;
         let store = OfferPolicyStore::new(
             app.ports.catalog.clone(),
             extensions.compiler.clone(),
@@ -98,7 +100,7 @@ impl DspContext {
             Arc::new(store),
             &extensions.checkpoints,
         )?
-        .spanning(horizon)
+        .spanning(longest)
         .knowing_credentials(extensions.credentials.clone())
         .governed_by(Arc::new(CatalogGovernanceGate::new(
             app.ports.catalog.clone(),

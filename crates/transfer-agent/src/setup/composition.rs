@@ -88,7 +88,7 @@ impl AgentModule {
     /// Transfer then its dataplane.
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         [
-            crate::data::sea_orm::migrations::get_migrations(),
+            crate::data::sea_orm::migrations::TransferMigrations::all(),
             DataplaneModule::migrations(),
         ]
         .into_iter()

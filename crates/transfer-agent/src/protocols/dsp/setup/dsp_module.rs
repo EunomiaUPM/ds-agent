@@ -15,12 +15,21 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The DSP plane as a module: the DSP, RPC and BFF routes, and the workers that act on their own.
+//! The door of the peers: the DSP transfer routes, the RPC and BFF ones users transfer with, and
+//! the workers that act on their own.
 
+use std::sync::Arc;
+
+use axum::Router;
 use common_access::Access;
-use std::sync::{Arc, Mutex};
-
+use common_dsp::paths;
+use common_workers::WorkersOnce;
+use dataplane::proxy::DataAccessGate;
+use dataplane::{DataplaneSignalReceiver, DataplaneSignalSender};
 use policy_core::FrozenExtensions;
+use tonic::service::RoutesBuilder;
+use ymir_core::errors::Outcome;
+use ymir_module_loader::{AgentModuleTrait, BackgroundWorker};
 
 use crate::protocols::dsp::grpc::dataflow::DataflowCallbackService;
 use crate::protocols::dsp::http::bff::TransferBffRouter;
@@ -31,13 +40,6 @@ use crate::protocols::dsp::setup::context::DspContext;
 use crate::protocols::dsp::workers::{AgreementEndsWorker, DataplaneSignalWorker};
 use crate::services::dataflows::DataflowServiceTrait;
 use crate::setup::context::AppContext;
-use axum::Router;
-use common_dsp::paths;
-use dataplane::proxy::DataAccessGate;
-use dataplane::{DataplaneSignalReceiver, DataplaneSignalSender};
-use tonic::service::RoutesBuilder;
-use ymir_core::errors::Outcome;
-use ymir_module_loader::{AgentModuleTrait, BackgroundWorker};
 
 /// What the dataplane hands back to the DSP plane.
 pub struct DspLinks {
@@ -56,7 +58,7 @@ pub struct DspLinks {
 pub struct DspModule {
     ctx: Arc<DspContext>,
     callbacks: Option<DataplaneSignalSender>,
-    workers: Mutex<Vec<Box<dyn BackgroundWorker>>>,
+    workers: WorkersOnce,
 }
 
 impl DspModule {
@@ -81,7 +83,7 @@ impl DspModule {
         Ok(Self {
             ctx,
             callbacks: links.callbacks,
-            workers: Mutex::new(workers),
+            workers: WorkersOnce::new(workers),
         })
     }
 }
@@ -94,11 +96,11 @@ impl AgentModuleTrait for DspModule {
     /// Peers reach the DSP routes with their grant; users reach the RPC and BFF routes with OAuth.
     fn http(&self) -> Option<(String, Router)> {
         let dsp = DspRouter::new(self.ctx.clone()).router();
-        let rpc = TransferRpcRouter::new(self.ctx.clone())
+        let users = TransferRpcRouter::new(self.ctx.clone())
             .router()
             .merge(TransferBffRouter::new(self.ctx.clone()).router())
             .route_layer(Access::management(self.ctx.app.oauth_validator.clone()));
-        let mut routes = rpc.merge(dsp);
+        let mut routes = users.merge(dsp);
         if let Some(signals) = self.callbacks.clone() {
             tracing::warn!("data plane callbacks served without caller authentication (D8)");
             routes =
@@ -119,11 +121,6 @@ impl AgentModuleTrait for DspModule {
     }
 
     fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
-        std::mem::take(
-            &mut *self
-                .workers
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()),
-        )
+        self.workers.take()
     }
 }

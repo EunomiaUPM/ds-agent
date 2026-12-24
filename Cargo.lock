@@ -1157,9 +1157,9 @@ dependencies = [
  "tracing",
  "urn",
  "uuid",
- "ymir-client",
  "ymir-core",
  "ymir-events",
+ "ymir-http",
  "ymir-vault",
 ]
 

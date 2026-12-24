@@ -20,41 +20,37 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use axum::http::StatusCode;
 use chrono::Utc;
+use common_dsp::routes::negotiation;
 use urn::Urn;
-use ymir_client::http_client;
-use ymir_client::ClientExt;
-use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
-use ymir_core::errors::{Errors, Outcome, PetitionFailure};
+use ymir_core::config::address::ApiAddress;
+use ymir_core::errors::Outcome;
+use ymir_http::routes::fill;
 use ymir_vault::VaultTrait;
 
 use crate::facades::agreement::{
     AgreementFacadeTrait, AgreementState, HeldAgreement, StoredAgreement,
 };
-use crate::facades::service_headers::service_headers;
+use crate::AgentClient;
 
 /// Reads agreements from the management API of the negotiation process, which hosts them.
 pub struct AgreementRemoteFacade {
-    agreements_url: String,
-    /// Where the deployment's service token is read, at each call.
-    vault: Arc<dyn VaultTrait>,
+    client: AgentClient,
 }
 
 impl AgreementRemoteFacade {
     /// Path segment of the process that mounts the agreements.
-    const SERVICE: &'static str = "negotiation-agent";
+    const SERVICE: &'static str = "/negotiation-agent";
 
     pub fn new(contracts: &ApiAddress, vault: Arc<dyn VaultTrait>) -> Self {
+        let prefix = format!("{}{}", Self::SERVICE, negotiation::agreements::PREFIX);
         Self {
-            agreements_url: format!(
-                "{}{}/{}/agreements",
-                contracts.hosts().url(Transport::Http),
-                contracts.api_path(),
-                Self::SERVICE
-            ),
-            vault,
+            client: AgentClient::new(contracts, &prefix, vault),
         }
+    }
+
+    fn by_id(agreement_id: &Urn) -> String {
+        fill(negotiation::entity::BY_ID, agreement_id.as_str())
     }
 }
 
@@ -62,38 +58,22 @@ impl AgreementRemoteFacade {
 impl AgreementFacadeTrait for AgreementRemoteFacade {
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]
     async fn get_agreement(&self, agreement_id: &Urn) -> Outcome<HeldAgreement> {
-        let url = format!("{}/{agreement_id}", self.agreements_url);
-        let stored: StoredAgreement = http_client()
-            .get_json(&url, service_headers(&*self.vault).await)
-            .await?;
+        let stored: StoredAgreement = self.client.get(&Self::by_id(agreement_id)).await?;
         stored.into_held(agreement_id, Utc::now())
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]
     async fn get_compiled_group(&self, agreement_id: &Urn) -> Outcome<Option<serde_json::Value>> {
-        let url = format!("{}/{agreement_id}/compiled-group", self.agreements_url);
-        match http_client()
-            .get_json::<serde_json::Value>(&url, service_headers(&*self.vault).await)
-            .await
-        {
-            Ok(group) => Ok(Some(group)),
-            // Unpersisted or older agreements return 404, signaled as `Ok(None)` to callers.
-            Err(Errors::PetitionError {
-                failure: PetitionFailure::HttpStatus(StatusCode::NOT_FOUND),
-                ..
-            })
-            | Err(Errors::MissingResourceError { .. }) => Ok(None),
-            Err(err) => Err(err),
-        }
+        let path = fill(
+            negotiation::agreements::COMPILED_GROUP,
+            agreement_id.as_str(),
+        );
+        self.client.find(&path).await
     }
 
     #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "agreement"))]
     async fn fulfill_agreement(&self, agreement_id: &Urn) -> Outcome<()> {
-        let url = format!("{}/{agreement_id}", self.agreements_url);
         let body = serde_json::json!({ "state": AgreementState::Fulfilled });
-        let _: serde_json::Value = http_client()
-            .put_json(&url, service_headers(&*self.vault).await, &body)
-            .await?;
-        Ok(())
+        self.client.put(&Self::by_id(agreement_id), &body).await
     }
 }

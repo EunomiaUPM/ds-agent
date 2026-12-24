@@ -32,6 +32,7 @@
 //!
 //! In TCK mode the composition wraps the grants with [`TckGrants`]; no door knows the TCK.
 
+pub mod agent_client;
 pub mod caller;
 pub mod facades;
 pub mod failure;
@@ -46,6 +47,7 @@ use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
 use crate::facades::auth::AuthPorts;
 
+pub use agent_client::AgentClient;
 pub use caller::Caller;
 pub use failure::{DoorFailure, EntryKind};
 pub use layers::{

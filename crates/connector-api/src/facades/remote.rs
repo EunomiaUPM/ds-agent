@@ -19,13 +19,14 @@
 
 use std::sync::Arc;
 
-use axum::http::StatusCode;
-use common_access::facades::service_headers;
+use common_access::AgentClient;
+use common_dsp::routes::connector::instances;
+use common_dsp::routes::dataplane::connector_instances;
 use urn::Urn;
-use ymir_client::{http_client, ClientExt};
-use ymir_core::config::address::{AddressConfigTrait, ApiAddress, HostSetConfigTrait, Transport};
-use ymir_core::errors::{Errors, Outcome, PetitionFailure};
+use ymir_core::config::address::ApiAddress;
+use ymir_core::errors::Outcome;
 use ymir_core::types::JsonLd;
+use ymir_http::routes::fill;
 use ymir_vault::VaultTrait;
 
 use crate::entities::connector_instance::ConnectorInstanceDto;
@@ -37,101 +38,68 @@ use crate::facades::ConnectorInstanceFacadeTrait;
 /// The calls carry no user token yet: the catalog agent answers for whoever its identity
 /// provider gives. Propagating the caller is pending (as for the auth facades).
 pub struct ConnectorInstanceRemoteFacade {
-    instances_url: String,
-    /// Holds the deployment's service token, read at each call.
-    vault: Arc<dyn VaultTrait>,
+    client: AgentClient,
 }
 
 impl ConnectorInstanceRemoteFacade {
+    /// Path segment the catalog agent mounts the connector under.
+    const SERVICE: &'static str = "/connector";
+
     /// `catalog` locates the agent hosting the connector.
     pub fn new(catalog: &ApiAddress, vault: Arc<dyn VaultTrait>) -> Self {
+        let prefix = format!("{}{}", Self::SERVICE, instances::PREFIX);
         Self {
-            instances_url: format!(
-                "{}{}/connector/instances",
-                catalog.hosts().url(Transport::Http),
-                catalog.api_path()
-            ),
-            vault,
+            client: AgentClient::new(catalog, &prefix, vault),
         }
     }
 
-    /// A 404 is an absent instance, as the local service reports it.
-    async fn fetch(&self, url: &str) -> Outcome<Option<ConnectorInstanceDto>> {
-        match http_client()
-            .get_json::<JsonLd<ConnectorInstanceDto>>(url, service_headers(&*self.vault).await)
-            .await
-        {
-            Ok(instance) => Ok(Some(instance.into_inner())),
-            Err(Errors::PetitionError {
-                failure: PetitionFailure::HttpStatus(StatusCode::NOT_FOUND),
-                ..
-            }) => Ok(None),
-            Err(e) => Err(e),
-        }
+    async fn find(&self, route: &str, id: &Urn) -> Outcome<Option<ConnectorInstanceDto>> {
+        let found: Option<JsonLd<_>> = self.client.find(&fill(route, id.as_str())).await?;
+        Ok(found.map(JsonLd::into_inner))
     }
 }
 
 #[async_trait::async_trait]
 impl ConnectorInstanceFacadeTrait for ConnectorInstanceRemoteFacade {
-    #[tracing::instrument(
-        level = "info",
-        skip_all,
-        err,
-        fields(peer.service = "connector")
-    )]
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "connector"))]
     async fn get_instance_by_id(&self, id: &Urn) -> Outcome<Option<ConnectorInstanceDto>> {
-        self.fetch(&format!("{}/{id}", self.instances_url)).await
+        self.find(instances::BY_ID, id).await
     }
 
-    #[tracing::instrument(
-        level = "info",
-        skip_all,
-        err,
-        fields(peer.service = "connector")
-    )]
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "connector"))]
     async fn get_instance_by_distribution(
         &self,
         distribution_id: &Urn,
     ) -> Outcome<Option<ConnectorInstanceDto>> {
-        let url = format!("{}/distribution/{distribution_id}", self.instances_url);
-        self.fetch(&url).await
+        self.find(instances::BY_DISTRIBUTION, distribution_id).await
     }
 }
 
 /// The transfers using an instance, counted by the transfer agent. When it does not answer, the
 /// error stops the deletion.
 pub struct ActiveTransferRemoteGuard {
-    instances_url: String,
-    /// Holds the deployment's service token, read at each call.
-    vault: Arc<dyn VaultTrait>,
+    client: AgentClient,
 }
 
 impl ActiveTransferRemoteGuard {
+    /// Path segment the transfer agent mounts its dataplane under.
+    const SERVICE: &'static str = "/transfer-agent/dataplane";
+
     /// `transfer` locates the agent hosting the dataplane.
     pub fn new(transfer: &ApiAddress, vault: Arc<dyn VaultTrait>) -> Self {
+        let prefix = format!("{}{}", Self::SERVICE, connector_instances::PREFIX);
         Self {
-            instances_url: format!(
-                "{}{}/transfer-agent/dataplane/connector-instances",
-                transfer.hosts().url(Transport::Http),
-                transfer.api_path()
-            ),
-            vault,
+            client: AgentClient::new(transfer, &prefix, vault),
         }
     }
 }
 
 #[async_trait::async_trait]
 impl ActiveTransferGuard for ActiveTransferRemoteGuard {
-    #[tracing::instrument(
-        level = "info",
-        skip_all,
-        err,
-        fields(peer.service = "dataplane")
-    )]
+    #[tracing::instrument(level = "info", skip_all, err, fields(peer.service = "dataplane"))]
     async fn count_active_transfers(&self, instance_id: &Urn) -> Outcome<u64> {
-        let url = format!("{}/{instance_id}/active-transfers", self.instances_url);
-        let headers = service_headers(&*self.vault).await;
-        let count: ActiveTransfers = http_client().get_json(&url, headers).await?;
+        let path = fill(connector_instances::ACTIVE_TRANSFERS, instance_id.as_str());
+        let count: ActiveTransfers = self.client.get(&path).await?;
         Ok(count.active)
     }
 }

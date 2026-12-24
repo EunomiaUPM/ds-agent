@@ -26,7 +26,8 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use connector_api::{InteractionConfig, KeystoreLookup, ProtocolSpec, RuntimeParametersResolver};
+use crate::engine::runtime_parameters::{KeystoreLookup, RuntimeParametersResolver};
+use connector_api::{InteractionConfig, ProtocolSpec};
 use serde_json::json;
 use urn::Urn;
 use ymir_core::errors::Outcome;

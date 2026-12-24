@@ -23,9 +23,8 @@ use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 
-use connector_api::entities::connector_instance::{
-    ConnectorInstanceDto, ConnectorInstantiationDto,
-};
+use crate::entities::connector_instantiation::ConnectorInstantiationDto;
+use connector_api::ConnectorInstanceDto;
 
 /// Service interface for connector instance operations.
 #[mockall::automock]

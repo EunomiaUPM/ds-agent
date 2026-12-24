@@ -31,7 +31,7 @@ common-validation = { workspace = true }
 common-web = { workspace = true }
 common-workers = { workspace = true }
 connector = { version = "0.4.0", path = "../connector", default-features = false }
-connector-api = { version = "0.4.0", path = "../connector-api" }
+connector-api = { workspace = true, features = ["remote"] }
 events = { workspace = true, features = ["kafka", "sea-orm"] }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 

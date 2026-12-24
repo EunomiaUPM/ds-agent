@@ -29,7 +29,7 @@ common-rdf = { workspace = true }
 common-tck = { workspace = true }
 common-validation = { workspace = true }
 common-web = { workspace = true }
-connector-api = { version = "0.4.0", path = "../connector-api" }
+connector-api = { workspace = true, features = ["remote"] }
 dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
 dataplane-remote = { version = "0.4.0", path = "../dataplane-remote" }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml

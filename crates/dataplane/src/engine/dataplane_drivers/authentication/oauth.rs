@@ -20,18 +20,17 @@ use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
 use crate::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, ResolvedAuthCredentials,
 };
+use crate::engine::runtime_parameters::{KeystoreLookup, RuntimePlaceholders};
 use crate::errors::DataplaneError;
 use connector_api::{
-    template_runtime_secret_regex, AuthenticationConfig, ConnectorInstanceDto, KeystoreLookup,
-    OAuthGrantType, TemplateVecString, TokenExpireAction,
+    AuthenticationConfig, ConnectorInstanceDto, OAuthGrantType, TemplateVecString,
+    TokenExpireAction,
 };
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use ymir_client::ClientTrait;
-use ymir_client::HttpBody;
-use ymir_client::SsrfSafeClient;
+use ymir_client::{ClientTrait, HttpBody, SsrfSafeClient};
 use ymir_core::errors::Outcome;
 
 /// Response body returned by an OAuth 2.0 token endpoint.
@@ -70,7 +69,7 @@ impl OauthAuthenticator {
         user_id: &str,
         field: &str,
     ) -> Outcome<String> {
-        let re = template_runtime_secret_regex();
+        let re = RuntimePlaceholders::secret();
         if !re.is_match(&raw) {
             return Ok(raw);
         }

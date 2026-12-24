@@ -20,7 +20,7 @@
 //!
 //! Templates carry `{{__PARAM__}}` placeholders that each instance fills in; secrets can be
 //! resolved from the keystore at runtime. There is no binary: the catalog agent mounts
-//! [`ConnectorModule`] under `{api}/connector`. What other agents need, templates, instances and
+//! [`ConnectorModule`] under `{api}/connector`. What other agents need, a resolved instance and
 //! the facade to read them, is in `connector_api`. The DSL is described in `DESIGN.md`.
 //!
 //! Modules: [`services`], [`data`], [`http`], [`facades`], [`setup`].

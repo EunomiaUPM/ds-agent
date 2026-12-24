@@ -15,9 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! What only the connector uses: its filters, its conflicts and what its events carry. Templates
-//! and instances are in `connector_api`.
+//! What only the connector uses: its templates, what an instance is asked with and the parameters
+//! between both, its filters, its conflicts and what its events carry. A resolved instance is in
+//! `connector_api`.
 
+pub mod connector_instantiation;
 pub mod connector_lifecycle;
+pub mod connector_template;
 pub mod errors;
 pub mod filters;
+pub mod parameters;

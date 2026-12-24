@@ -36,14 +36,14 @@ use connector::data::repo_traits::connector_instance_repo::MockConnectorInstance
 use connector::data::repo_traits::connector_template_repo::{
     ConnectorTemplateRepoTrait, MockConnectorTemplateRepoTrait,
 };
+use connector::entities::connector_instantiation::ConnectorInstantiationDto;
+use connector::entities::connector_template::ConnectorTemplateDto;
 use connector::services::connector_instance::service::ConnectorInstanceService;
 use connector::{ConnectorInstanceRepoTrait, ConnectorInstanceServiceTrait};
-use connector_api::{ConnectorInstantiationDto, ConnectorTemplateDto};
 use events::{EventCategory, EventEnvelope, EventOutcome, EventSeverity, EventSinkTrait};
 use serde_json::json;
 use urn::Urn;
-use ymir_core::types::access::Visibility;
-use ymir_core::types::access::{RolePath, UserInfo};
+use ymir_core::types::access::{RolePath, UserInfo, Visibility};
 use ymir_oauth::{Owner, OwnerScope};
 
 fn tenant_2() -> UserInfo {

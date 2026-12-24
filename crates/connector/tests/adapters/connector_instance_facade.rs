@@ -22,18 +22,18 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use axum::Router;
+use connector::entities::connector_instantiation::ConnectorInstantiationDto;
 use connector::http::connector_instance::ConnectorInstanceRouter;
 use connector::{ConnectorInstanceLocalFacade, ConnectorInstanceServiceTrait};
 use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorInstanceFacadeTrait,
-    ConnectorInstanceRemoteFacade, ConnectorInstantiationDto, ConnectorMetadata, HttpSpec,
-    InteractionConfig, ProtocolSpec, PullLifecycle, TemplateVecString,
+    ConnectorInstanceRemoteFacade, ConnectorMetadata, HttpSpec, InteractionConfig, ProtocolSpec,
+    PullLifecycle, TemplateVecString,
 };
 use urn::Urn;
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 use ymir_core::errors::Outcome;
-use ymir_core::types::access::Visibility;
-use ymir_core::types::access::{RolePath, UserInfo};
+use ymir_core::types::access::{RolePath, UserInfo, Visibility};
 use ymir_oauth::token_validator::{FixedUserValidator, OauthTokenValidatorTrait};
 use ymir_oauth::OwnerScope;
 use ymir_vault::FileVault;

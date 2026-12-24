@@ -59,8 +59,7 @@ use transfer_agent::services::transfer_process::views::TransferProcessView;
 use transfer_agent::setup::context::AppContext;
 use urn::Urn;
 use ymir_core::errors::Errors;
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 
 const CONSUMER_PID: &str = "urn:uuid:32541fe6-c580-409e-85a8-8a9a32fbe833";
 

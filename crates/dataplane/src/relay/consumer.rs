@@ -24,10 +24,10 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use connector_api::entities::parameters::{TemplateMapString, TemplateVecString};
+use crate::engine::runtime_parameters::RuntimeParametersResolver;
 use connector_api::{
-    KafkaOffsetReset, KafkaSaslMechanism, KafkaSecurityProtocol, KafkaSpec,
-    RuntimeParametersResolver, ALLOWED_KAFKA_CLIENT_PROPERTIES,
+    KafkaOffsetReset, KafkaSaslMechanism, KafkaSecurityProtocol, KafkaSpec, TemplateMapString,
+    TemplateVecString, ALLOWED_KAFKA_CLIENT_PROPERTIES,
 };
 use rdkafka::client::{ClientContext, OAuthToken};
 use rdkafka::config::ClientConfig;

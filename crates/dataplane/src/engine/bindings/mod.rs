@@ -23,9 +23,9 @@ mod kafka;
 
 use std::sync::Arc;
 
+use crate::engine::runtime_parameters::KeystoreLookup;
 use common_extensions::linkme::{self, distributed_slice};
 use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer, NativeDecl, Table};
-use connector_api::KeystoreLookup;
 
 use crate::engine::dataplane_drivers::{DriverProxyConfiguratorTrait, DriverPubSubTrait};
 use crate::entities::dataplane_transfers::InteractionMode;

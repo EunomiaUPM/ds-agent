@@ -168,7 +168,8 @@ impl AgentModuleTrait for DataplaneModule {
 
     /// The audit worker owns its queue, so it is handed over once.
     fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
-        let ks: Arc<dyn connector_api::KeystoreLookup> = self.ctx.keystore_lookup.clone();
+        let ks: Arc<dyn crate::engine::runtime_parameters::KeystoreLookup> =
+            self.ctx.keystore_lookup.clone();
         let recovery = KafkaRecovery::new(
             self.ctx.repo.clone(),
             self.ctx.connector.clone(),

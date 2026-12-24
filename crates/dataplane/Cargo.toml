@@ -13,7 +13,7 @@ common-access = { workspace = true }
 common-dsp = { workspace = true }
 common-extensions = { workspace = true }
 common-workers = { workspace = true }
-connector-api = { version = "0.4.0", path = "../connector-api" }
+connector-api = { workspace = true }
 ymir-keystore = { workspace = true }
 dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
 policy-api = { version = "0.4.0", path = "../policy-api" }
@@ -22,6 +22,8 @@ policy-api = { version = "0.4.0", path = "../policy-api" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 regex = { workspace = true }
+jaq-interpret = { workspace = true }
+jaq-parse = { workspace = true }
 futures-util = { workspace = true }
 tracing = { workspace = true }
 axum = { workspace = true }
@@ -55,6 +57,7 @@ strum = { workspace = true }
 mockall = { workspace = true }
 
 [dev-dependencies]
+connector-api = { workspace = true, features = ["remote"] }
 common-test-utils = { workspace = true }
 events = { workspace = true, features = ["mock"] }
 policy-engine = { version = "0.4.0", path = "../policy-engine" }

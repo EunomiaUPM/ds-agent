@@ -15,6 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Connector domain logic that lives in structs: its filters.
+//! Connector domain logic that lives in structs: its filters, and the parameters of a template.
 
+mod connector_template;
 mod filters;
+mod instance_parameters_map;
+mod instance_parameters_resolver;
+mod instance_parameters_validator;
+mod template_parameters_extractor;
+mod template_parameters_validator;

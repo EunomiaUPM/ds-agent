@@ -21,9 +21,8 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use connector_api::{
-    template_runtime_secret_regex, ApiKeyLocation, KeystoreLookup, TransferLifetime,
-};
+use crate::engine::runtime_parameters::{KeystoreLookup, RuntimePlaceholders};
+use connector_api::{ApiKeyLocation, TransferLifetime};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ymir_core::errors::Outcome;
@@ -196,7 +195,7 @@ impl<'a> RuntimeSecretVault<'a> {
     }
 
     async fn export_secret_str(&self, raw: &str, path: &str) -> Outcome<String> {
-        if raw.is_empty() || template_runtime_secret_regex().is_match(raw) {
+        if raw.is_empty() || RuntimePlaceholders::secret().is_match(raw) {
             Ok(raw.to_string())
         } else {
             self.upsert(path, json!(raw)).await?;
@@ -212,7 +211,7 @@ impl<'a> RuntimeSecretVault<'a> {
         };
 
         let json_str = value.to_string();
-        let keys: HashSet<String> = template_runtime_secret_regex()
+        let keys: HashSet<String> = RuntimePlaceholders::secret()
             .captures_iter(&json_str)
             .map(|cap| cap[1].to_string())
             .collect();
@@ -249,7 +248,7 @@ impl<'a> RuntimeSecretVault<'a> {
         };
 
         let json_str = value.to_string();
-        let keys: HashSet<String> = template_runtime_secret_regex()
+        let keys: HashSet<String> = RuntimePlaceholders::secret()
             .captures_iter(&json_str)
             .map(|cap| cap[1].to_string())
             .collect();
@@ -347,7 +346,7 @@ impl<'a> RuntimeSecretVault<'a> {
         raw: &str,
         cache: &HashMap<String, serde_json::Value>,
     ) -> Option<serde_json::Value> {
-        let re = template_runtime_secret_regex();
+        let re = RuntimePlaceholders::secret();
         let caps = re.captures(raw)?;
         // Exact match: preserve the JSON type of the stored value.
         if caps.get(0)?.as_str() == raw {

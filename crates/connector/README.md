@@ -19,20 +19,24 @@ WASM plugin architecture. This README describes what the code does today.
 src/
 ├── lib.rs              Re-exports the module, the services' traits and the migrations
 ├── config.rs           ConnectorSettings: the address of the catalog agent
-├── entities/           Filters, ConnectorConflict (409, codes 4950-4953) and ConnectorLifecyclePayload
+├── entities/
+│   ├── connector_template/  ConnectorTemplateDto
+│   ├── connector_instantiation.rs  ConnectorInstantiationDto: what an instance is asked with
+│   ├── parameters/          Placeholder extraction, validation and resolution at instantiation
+│   └── ...                  Filters, ConnectorConflict (409, codes 4950-4953) and ConnectorLifecyclePayload
 ├── services/           Template and instance use cases, and events/ (ConnectorEvents)
 ├── facades/            ConnectorInstanceLocalFacade: the instances, for the agents of the process
 ├── data/               SeaORM entities, migrations and repositories
 ├── http/               Template and instance routers
 └── setup/              How it is built: ConnectorPorts, AppContext and ConnectorModule
 tests/
-├── entities/           Filters
+├── entities/           Filters, and template parameters: extraction, validation, resolution
 ├── services/           Template and instance services with mocked repositories
 └── adapters/           Local and HTTP instance facades answer alike
 ```
 
-What a template and an instance are, how their parameters are resolved, and the contract other
-agents read them with are in [`connector-api`](../connector-api).
+What other agents read, a resolved instance and the facade, is in
+[`connector-api`](../api/connector).
 
 ## Templates
 
@@ -112,8 +116,8 @@ and resolves the instance-time placeholders. With `dryRun` it returns the resolv
 without storing it. Otherwise it stores it and links the distribution to it, replacing any
 previous link.
 
-`RuntimeParametersResolver` fills the transfer-time placeholders. The connector does not depend
-on the keystore: the dataplane implements `KeystoreLookup` and passes it in.
+The transfer-time placeholders are the dataplane's: its `RuntimeParametersResolver` fills them at
+each transfer.
 
 ## Integration
 
@@ -163,7 +167,7 @@ cargo test -p connector
 
 `tests/entities` covers placeholder extraction per field type and protocol, template and
 instance validation, the instance parameter map (defaults, system parameters, precedence) and
-both resolvers, with jq and a fake keystore lookup. `tests/services` covers both services with
+its resolver. `tests/services` covers both services with
 mocked repositories and catalog facade: tenant isolation and roles. `tests/adapters` checks
 that the local and HTTP instance facades return the same, behind the real auth middleware. No
 database is needed.

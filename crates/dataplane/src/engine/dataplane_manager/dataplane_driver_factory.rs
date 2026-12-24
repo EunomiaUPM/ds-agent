@@ -29,12 +29,11 @@ use crate::engine::dataplane_drivers::{
     DataplaneDriver, DriverAuthenticatorTrait, DriverProxyConfiguratorTrait, DriverPubSubTrait,
 };
 use crate::engine::dataplane_manager::dataplane_context::DataplaneContext;
+use crate::engine::runtime_parameters::KeystoreLookup;
 use crate::entities::dataplane_transfers::{InteractionMode, TransferRole};
 use crate::errors::DataplaneError;
 use crate::relay::KafkaRelaySupervisor;
-use connector_api::{
-    AuthenticationConfig, ConnectorInstanceDto, InteractionConfig, KeystoreLookup,
-};
+use connector_api::{AuthenticationConfig, ConnectorInstanceDto, InteractionConfig};
 use std::sync::Arc;
 use ymir_core::errors::Outcome;
 

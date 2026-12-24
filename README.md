@@ -122,7 +122,7 @@ Each box is a crate of this workspace:
 |---|---|
 | Dataspace Protocol | [`catalog-agent`](crates/catalog-agent), [`negotiation-agent`](crates/negotiation-agent), [`transfer-agent`](crates/transfer-agent) |
 | Identity | [`auth`](crates/auth) |
-| Data plane | [`dataplane`](crates/dataplane), [`connector`](crates/connector), [`connector-api`](crates/connector-api) |
+| Data plane | [`dataplane`](crates/dataplane), [`connector`](crates/connector), [`connector-api`](crates/api/connector) |
 | Platform | [`ymir-keystore`](https://github.com/EunomiaUPM/ymir) (composed by the monolith), plus external OIDC validation (`ymir-oauth` / Keycloak) and event bus (`ymir-events`) from [`ymir`](https://github.com/EunomiaUPM/ymir) |
 | Gateway and console | [`bff`](crates/bff), [`gui/`](gui) |
 | Foundation | [`common`](crates/common): ten crates the agents share (validation, DSP, RDF, access and facades, extensions, flow, TCK, web, workers, test fixtures) |

@@ -37,4 +37,5 @@ mod kafka_relay;
 mod manager;
 mod proxy_http;
 mod pubsub_http;
+mod runtime_parameters_resolver;
 mod signals;

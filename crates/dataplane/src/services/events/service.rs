@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use connector_api::entities::policy_decision::{PolicyDecisionOutcome, PolicyDecisionPayload};
+use common_dsp::{PolicyDecisionOutcome, PolicyDecisionPayload};
 use events::{
     EventActor, EventContext, EventEnvelope, EventPayloadTrait, EventSinkTrait, EventSource,
 };

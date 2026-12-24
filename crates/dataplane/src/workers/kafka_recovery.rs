@@ -22,15 +22,12 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::engine::runtime_parameters::{KeystoreLookup, RuntimeParametersResolver};
 use common_workers::PeriodicTaskTrait;
-use connector_api::{
-    ConnectorInstanceFacadeTrait, InteractionConfig, KeystoreLookup, ProtocolSpec,
-    RuntimeParametersResolver,
-};
+use connector_api::{ConnectorInstanceFacadeTrait, InteractionConfig, ProtocolSpec};
 use tracing::{debug, warn};
 use urn::Urn;
-use ymir_data::paginated_spec::Cursor;
-use ymir_data::paginated_spec::{Page, Sort};
+use ymir_data::paginated_spec::{Cursor, Page, Sort};
 use ymir_oauth::{OwnedTrait, OwnerScope};
 
 use crate::data::factory_trait::DataplaneRepoTrait;

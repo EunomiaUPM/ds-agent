@@ -22,22 +22,19 @@ use crate::engine::dataplane_manager::dataplane_proxy::{
     DataplaneProxyIngress, HTTP_LISTENER_PATH,
 };
 use crate::engine::dataplane_manager::dataplane_runtime::{DataplaneRuntime, RuntimeSecretVault};
+use crate::engine::runtime_parameters::{KeystoreLookup, RuntimeParametersResolver};
 use crate::errors::DataplaneError;
 use crate::proxy::HttpDataProxy;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
-use connector_api::entities::parameters::TemplateMapString;
 use connector_api::{
-    HttpSpec, InteractionConfig, KeystoreLookup, ProtocolSpec, RuntimeParametersResolver,
-    TemplateVecString,
+    HttpSpec, InteractionConfig, ProtocolSpec, TemplateMapString, TemplateVecString,
 };
 use serde_json::{json, Value};
 use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
-use ymir_client::SsrfSafeClient;
-use ymir_client::{ClientExt, ClientTrait};
-use ymir_client::{HttpBody, Method};
+use ymir_client::{ClientExt, ClientTrait, HttpBody, Method, SsrfSafeClient};
 use ymir_core::errors::Outcome;
 
 enum PreparedPubSubBody {

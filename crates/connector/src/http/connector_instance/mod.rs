@@ -30,9 +30,9 @@ use ymir_core::types::JsonLd;
 use ymir_data::query::QuerySpec;
 use ymir_http::extract::Extract;
 
+use crate::entities::connector_instantiation::ConnectorInstantiationDto;
 use crate::entities::filters::ConnectorInstanceFilter;
 use crate::services::connector_instance::ConnectorInstanceServiceTrait;
-use connector_api::entities::connector_instance::ConnectorInstantiationDto;
 
 pub use ymir_data::paginated_spec::PaginationParams;
 pub type ConnectorInstanceQuery = QuerySpec<ConnectorInstanceFilter>;

@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use connector_api::KeystoreLookup;
+use crate::engine::runtime_parameters::KeystoreLookup;
 use ymir_keystore::{Key, ParameterStoreTrait, SecretStoreTrait};
 
 pub struct KeystoreClientImpl {

@@ -1,6 +1,9 @@
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 [workspace]
 members = [
+    # What each agent offers to the others
+    "crates/api/connector",
+    # The agents and what they mount
     "crates/monolith",
     "crates/dataplane",
     "crates/dataplane-api",
@@ -22,7 +25,6 @@ members = [
     "crates/negotiation-agent",
     "crates/transfer-agent",
     "crates/connector",
-    "crates/connector-api",
     "crates/extensions-macros",
     "crates/policy-api",
     "crates/policy-engine",
@@ -51,6 +53,9 @@ common-tck = { version = "0.4.0", path = "crates/common/tck" }
 common-web = { version = "0.4.0", path = "crates/common/web" }
 common-workers = { version = "0.4.0", path = "crates/common/workers" }
 common-test-utils = { version = "0.4.0", path = "crates/common/test-utils" }
+
+# What each agent offers to the others (crates/api); `remote` adds its HTTP adapter
+connector-api = { version = "0.4.0", path = "crates/api/connector" }
 
 serde = { version = "1.0.203", features = ["default", "derive"] }
 serde_json = { version = "1.0.117", features = ["default"] }

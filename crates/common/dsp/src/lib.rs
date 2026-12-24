@@ -168,10 +168,12 @@ pub mod routes;
 pub mod rules;
 pub mod well_known_types;
 
+mod policy_decision;
 mod protocol_message;
 
 pub use actor::DspActor;
 pub use error_body::DspErrorBody;
+pub use policy_decision::{PolicyDecisionOutcome, PolicyDecisionPayload};
 pub use protocol_message::{MessageDirection, ProtocolMessagePayload};
 pub use role::RoleConfig;
 pub use rules::DspRules;

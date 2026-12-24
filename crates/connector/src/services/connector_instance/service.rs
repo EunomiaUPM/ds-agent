@@ -21,8 +21,7 @@ use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use common_access::facades::catalog::CatalogFacadeTrait;
-use events::ResourceAction;
-use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink};
+use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink, ResourceAction};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome, RepoIntoErrors};
 use ymir_data::repo::sea_orm::{AutocommitUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait};
@@ -32,20 +31,19 @@ use crate::data::factory_trait::ConnectorRepoTrait;
 use crate::data::repo_traits::connector_repo_errors::{
     ConnectorAgentRepoErrors, ConnectorInstanceRepoErrors,
 };
+use crate::entities::connector_instantiation::{ConnectorInstantiationDto, InstanceMetadataDto};
+use crate::entities::connector_template::ConnectorTemplateDto;
 use crate::entities::errors::ConnectorErrors;
+use crate::entities::parameters::instance_parameters_map::InstanceParametersMapBuilder;
+use crate::entities::parameters::instance_parameters_resolver::InstanceParametersResolver;
+use crate::entities::parameters::instance_parameters_validator::InstanceParametersValidator;
 use crate::services::connector_instance::ConnectorInstanceServiceTrait;
 use crate::services::events::ConnectorEvents;
-use connector_api::entities::auth_config::AuthenticationConfig;
-use connector_api::entities::connector_instance::{
-    ConnectorInstanceDto, ConnectorInstantiationDto, InstanceMetadataDto,
+use common_dsp::PolicyDecisionOutcome;
+use connector_api::{
+    ActiveTransferGuard, AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata,
+    InteractionConfig,
 };
-use connector_api::entities::connector_template::{ConnectorMetadata, ConnectorTemplateDto};
-use connector_api::entities::interaction::InteractionConfig;
-use connector_api::entities::parameters::instance_parameters_map::InstanceParametersMapBuilder;
-use connector_api::entities::parameters::instance_parameters_resolver::InstanceParametersResolver;
-use connector_api::entities::parameters::instance_parameters_validator::InstanceParametersValidator;
-use connector_api::entities::policy_decision::PolicyDecisionOutcome;
-use connector_api::ActiveTransferGuard;
 
 #[derive(Default)]
 struct InstanceL1Cache {

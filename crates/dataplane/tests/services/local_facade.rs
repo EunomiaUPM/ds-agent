@@ -20,10 +20,9 @@
 
 use crate::support::settings::transfer_config_fixture;
 use common_test_utils::scopes::TestUsers;
-use connector_api::entities::resource::KafkaSpec;
 use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
-    MockConnectorInstanceFacadeTrait, ProtocolSpec, PushLifecycle, TemplateVecString,
+    KafkaSpec, MockConnectorInstanceFacadeTrait, ProtocolSpec, PushLifecycle, TemplateVecString,
 };
 use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::engine::dataplane_drivers::authentication::no_op::NoOpAuthenticator;

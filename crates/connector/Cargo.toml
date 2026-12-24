@@ -10,7 +10,7 @@ path = "src/lib.rs"
 [dependencies]
 common-access = { workspace = true }
 common-dsp = { workspace = true }
-connector-api = { version = "0.4.0", path = "../connector-api" }
+connector-api = { workspace = true }
 events = { workspace = true, features = ["kafka"] }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 
@@ -22,6 +22,7 @@ axum = { workspace = true }
 thiserror = { workspace = true }
 chrono = { workspace = true }
 log = { workspace = true }
+regex = { workspace = true }
 sea-orm = { workspace = true }
 sea-orm-migration = { workspace = true }
 mockall = { workspace = true }
@@ -35,6 +36,7 @@ ymir-module-loader = { workspace = true }
 urn = { workspace = true }
 
 [dev-dependencies]
+connector-api = { workspace = true, features = ["remote"] }
 common-test-utils = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 ymir-vault = { workspace = true }

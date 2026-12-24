@@ -23,11 +23,10 @@ use axum::extract::{OriginalUri, Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, post};
 use axum::{Json, Router};
-use connector_api::entities::parameters::TemplateMapString;
 use connector_api::{
     ApiKeyLocation, AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec,
-    InteractionConfig, KeystoreLookup, MockConnectorInstanceFacadeTrait, ProtocolSpec,
-    PushLifecycle, SecretSource, SecretString, TemplateVecString,
+    InteractionConfig, MockConnectorInstanceFacadeTrait, ProtocolSpec, PushLifecycle, SecretSource,
+    SecretString, TemplateMapString, TemplateVecString,
 };
 use dataplane::config::{DataplaneSettings, ProxyConfig};
 use dataplane::data::sea_orm::orm::dataplane_transfers;
@@ -43,6 +42,7 @@ use dataplane::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use dataplane::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, ResolvedAuthCredentials,
 };
+use dataplane::engine::runtime_parameters::KeystoreLookup;
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
@@ -659,27 +659,23 @@ async fn pubsub_preserves_non_json_post_body_and_sends_delete_body() {
         HttpSpec {
             url_template: url.clone(),
             method: TemplateVecString::Value(vec!["POST".to_string()]),
-            headers: Some(
-                connector_api::entities::parameters::TemplateMapString::Value(
-                    std::collections::HashMap::from([(
-                        "Content-Type".to_string(),
-                        "text/plain; charset=utf-8".to_string(),
-                    )]),
-                ),
-            ),
+            headers: Some(connector_api::TemplateMapString::Value(
+                std::collections::HashMap::from([(
+                    "Content-Type".to_string(),
+                    "text/plain; charset=utf-8".to_string(),
+                )]),
+            )),
             body_template: Some("topic=readings&mode=push".to_string()),
         },
         Some(HttpSpec {
             url_template: url,
             method: TemplateVecString::Value(vec!["DELETE".to_string()]),
-            headers: Some(
-                connector_api::entities::parameters::TemplateMapString::Value(
-                    std::collections::HashMap::from([(
-                        "Content-Type".to_string(),
-                        "application/json".to_string(),
-                    )]),
-                ),
-            ),
+            headers: Some(connector_api::TemplateMapString::Value(
+                std::collections::HashMap::from([(
+                    "Content-Type".to_string(),
+                    "application/json".to_string(),
+                )]),
+            )),
             body_template: Some(r#"{"reason":"done"}"#.to_string()),
         }),
     );

@@ -30,10 +30,10 @@ use connector::data::repo_traits::connector_repo_errors::ConnectorTemplateRepoEr
 use connector::data::repo_traits::connector_template_repo::{
     ConnectorTemplateRepoTrait, MockConnectorTemplateRepoTrait,
 };
+use connector::entities::connector_template::ConnectorTemplateDto;
 use connector::entities::filters::ConnectorTemplateFilter;
 use connector::services::connector_template::service::ConnectorTemplateService;
 use connector::services::connector_template::ConnectorTemplateServiceTrait;
-use connector_api::entities::connector_template::ConnectorTemplateDto;
 use serde_json::json;
 use ymir_core::errors::RepoIntoErrors;
 use ymir_core::types::access::UserInfo;

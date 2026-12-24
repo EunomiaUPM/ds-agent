@@ -16,10 +16,12 @@ src/
 ├── signals.rs       Bounded mpsc DataplaneSignal channel (Completed / UsesExhausted / Failed) back to transfer-agent
 ├── entities/        Dataplane processes, their logs and events, list filters, and what the bus carries:
 │                    `DataplaneStatePayload`, `DataAccessPayload`, `ObligationExecutionPayload`
-│                    (policy decisions are in `connector-api`)
+│                    (policy decisions are in `common-dsp`)
 ├── services/        Processes (L1 + optional L2 cache), logs, stored events and `events/` (`DataplaneEvents`)
 ├── workers/         `KafkaRecovery` and `ProxyAuditWorker`
 ├── engine/
+│   ├── runtime_parameters/  RuntimeParametersResolver: fills the `{{__RUNTIME_*__}}` placeholders of an
+│   │                        instance at each transfer (jq, `KeystoreLookup`, ingress URL)
 │   ├── dataplane_manager/   DataplaneManager, commands, context, per-role handlers, proxy and
 │   │                        runtime types (DeliveryPolicy), driver factory
 │   └── dataplane_drivers/   Authenticators, proxy configurators, pub/sub subscribers,

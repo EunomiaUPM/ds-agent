@@ -30,7 +30,7 @@ events = { workspace = true, features = ["kafka"] }
 transfer_agent = { version = "0.4.0", path = "../transfer-agent", default-features = false }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 catalog_agent = { version = "0.4.0", path = "../catalog-agent", default-features = false }
-connector-api = { version = "0.4.0", path = "../connector-api" }
+connector-api = { workspace = true }
 bff = { version = "0.4.0", path = "../bff", default-features = false }
 negotiation_agent = { version = "0.4.0", path = "../negotiation-agent", default-features = false }
 ymir-keystore = { workspace = true }

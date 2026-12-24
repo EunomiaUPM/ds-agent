@@ -29,8 +29,8 @@ use axum::{Form, Json, Router};
 use chrono::Utc;
 use connector_api::{
     ApiKeyLocation, AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec,
-    InteractionConfig, KeystoreLookup, MockConnectorInstanceFacadeTrait, OAuthGrantType,
-    ProtocolSpec, PullLifecycle, TemplateVecString, TokenExpireAction,
+    InteractionConfig, MockConnectorInstanceFacadeTrait, OAuthGrantType, ProtocolSpec,
+    PullLifecycle, TemplateVecString, TokenExpireAction,
 };
 use dataplane::data::sea_orm::orm::dataplane_transfers;
 use dataplane::engine::dataplane_drivers::authentication::oauth::*;
@@ -39,6 +39,7 @@ use dataplane::engine::dataplane_drivers::DriverAuthenticatorTrait;
 use dataplane::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, DeliveryPolicy, ResolvedAuthCredentials, RuntimeSecretVault,
 };
+use dataplane::engine::runtime_parameters::KeystoreLookup;
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, InteractionMode, TransferRole, TransferState,
 };
@@ -48,12 +49,10 @@ use rdkafka::client::ClientContext;
 use serde_json::{json, Value};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
-use ymir_core::types::access::Visibility;
-use ymir_core::types::access::{RolePath, UserInfo};
-use ymir_keystore::entities::Metadata;
-use ymir_keystore::entities::PrefixFilter;
-use ymir_keystore::entities::Version;
-use ymir_keystore::entities::{EditSecretCommand, NewSecretCommand};
+use ymir_core::types::access::{RolePath, UserInfo, Visibility};
+use ymir_keystore::entities::{
+    EditSecretCommand, Metadata, NewSecretCommand, PrefixFilter, Version,
+};
 use ymir_keystore::{Key, SecretEntry, SecretStoreTrait, SecretValue};
 
 use crate::support::fixtures::{

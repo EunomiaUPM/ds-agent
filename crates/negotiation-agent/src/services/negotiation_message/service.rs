@@ -19,6 +19,7 @@
 
 use std::sync::Arc;
 
+use common_flow::CtxRef;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -37,13 +38,13 @@ use crate::entities::negotiation_message::NewNegotiationMessageDto;
 use crate::services::negotiation_message::NegotiationMessageServiceTrait;
 use crate::services::negotiation_message::views::NegotiationMessageView;
 use crate::setup::NegotiationEvents;
-use crate::setup::context::{AppContext, CtxRef};
+use crate::setup::context::AppContext;
 use events::EventActor;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 /// Message service over the context's repos, emitting `negotiations:` events.
 pub struct NegotiationMessageService {
-    ctx: CtxRef,
+    ctx: CtxRef<AppContext>,
 }
 
 impl NegotiationMessageService {

@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use common_dsp::routes::catalog;
+use common_flow::CtxRef;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use ymir_client::SsrfSafeClient;
@@ -44,11 +45,11 @@ use crate::services::schemas::views::{
     SchemaUrlCheckView, SchemaUsageView, SchemaValidationView, SchemaVersionView, SchemaView,
 };
 use crate::services::schemas::SchemaServiceTrait;
-use crate::setup::context::{AppContext, CtxRef};
+use crate::setup::context::AppContext;
 use crate::SERVICE_NAME;
 
 pub struct SchemaService {
-    ctx: CtxRef,
+    ctx: CtxRef<AppContext>,
 }
 
 impl SchemaService {

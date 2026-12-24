@@ -19,6 +19,7 @@
 
 use std::sync::Arc;
 
+use common_flow::CtxRef;
 use common_validation::{Violation, Violations};
 use policy_api::entities::codes::PolicyCodes;
 
@@ -34,10 +35,10 @@ use crate::entities::commands::NewOdrlOfferCommand;
 use crate::entities::filters::OdrlPolicyFilter;
 use crate::entities::odrl_offer::{CatalogEntityTypes, OdrlOffer};
 use crate::services::odrl_policies::OdrlPolicyServiceTrait;
-use crate::setup::context::{AppContext, CtxRef};
+use crate::setup::context::AppContext;
 
 pub struct OdrlPolicyService {
-    ctx: CtxRef,
+    ctx: CtxRef<AppContext>,
 }
 
 impl OdrlPolicyService {

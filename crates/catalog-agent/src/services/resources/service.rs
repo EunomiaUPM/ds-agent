@@ -21,6 +21,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use common_flow::CtxRef;
 use serde_json::{json, Value};
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
@@ -41,10 +42,10 @@ use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::{Parent, ResourceKind};
 use crate::entities::vocab::Vocab;
 use crate::services::resources::ResourceServiceTrait;
-use crate::setup::context::{AppContext, CtxRef};
+use crate::setup::context::AppContext;
 
 pub struct ResourceService {
-    ctx: CtxRef,
+    ctx: CtxRef<AppContext>,
 }
 
 impl ResourceService {

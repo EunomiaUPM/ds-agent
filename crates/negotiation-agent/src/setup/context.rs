@@ -18,7 +18,7 @@
 //! What every negotiation module uses: config, repos, events, ports and the services built on them.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock, Weak};
+use std::sync::{Arc, OnceLock};
 
 use agreement_agent::services::agreement::AgreementServiceTrait;
 use agreement_agent::services::agreement::service::AgreementService;
@@ -41,24 +41,6 @@ use crate::services::negotiation_process::service::NegotiationProcessService;
 use crate::services::offer::OfferServiceTrait;
 use crate::services::offer::service::OfferService;
 use crate::setup::ports::NegotiationPorts;
-
-/// Strong on the long-lived root context, weak on transaction-scoped clones so `Arc<TxCell>` drops cleanly.
-#[derive(Clone)]
-pub(crate) enum CtxRef {
-    Root(Arc<AppContext>),
-    Scoped(Weak<AppContext>),
-}
-
-impl CtxRef {
-    pub(crate) fn upgrade(&self) -> Arc<AppContext> {
-        match self {
-            Self::Root(ctx) => ctx.clone(),
-            Self::Scoped(weak) => weak
-                .upgrade()
-                .expect("scoped AppContext is alive while its services execute"),
-        }
-    }
-}
 
 /// The negotiation agent's context; every service, router, flow and loader keeps it whole.
 pub struct AppContext {

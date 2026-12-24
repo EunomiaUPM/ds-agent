@@ -13,6 +13,7 @@ members = [
     "crates/common/flow",
     "crates/common/tck",
     "crates/common/web",
+    "crates/common/workers",
     "crates/common/test-utils",
     "crates/auth",
     "crates/bff",
@@ -47,6 +48,7 @@ common-extensions = { version = "0.4.0", path = "crates/common/extensions" }
 common-flow = { version = "0.4.0", path = "crates/common/flow" }
 common-tck = { version = "0.4.0", path = "crates/common/tck" }
 common-web = { version = "0.4.0", path = "crates/common/web" }
+common-workers = { version = "0.4.0", path = "crates/common/workers" }
 common-test-utils = { version = "0.4.0", path = "crates/common/test-utils" }
 
 serde = { version = "1.0.203", features = ["default", "derive"] }

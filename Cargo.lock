@@ -902,6 +902,7 @@ dependencies = [
  "tower",
  "tracing",
  "urn",
+ "ymir-cache",
  "ymir-client",
  "ymir-core",
  "ymir-data",
@@ -1064,6 +1065,17 @@ dependencies = [
  "ymir-http",
  "ymir-module-loader",
  "ymir-oauth",
+]
+
+[[package]]
+name = "common-workers"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "tokio",
+ "tokio-util",
+ "ymir-core",
+ "ymir-module-loader",
 ]
 
 [[package]]
@@ -4219,6 +4231,7 @@ dependencies = [
  "common-flow",
  "policy-api",
  "prost",
+ "serde",
  "serde_json",
  "tokio",
  "tonic",
@@ -4226,6 +4239,7 @@ dependencies = [
  "tonic-prost-build",
  "tracing",
  "ymir-core",
+ "ymir-module-loader",
 ]
 
 [[package]]
@@ -4248,6 +4262,7 @@ dependencies = [
  "ymir-cache",
  "ymir-core",
  "ymir-data",
+ "ymir-module-loader",
 ]
 
 [[package]]

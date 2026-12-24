@@ -20,10 +20,12 @@
 //! by the short life of the caches.
 
 use std::pin::Pin;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::{Stream, StreamExt};
 use serde::{Deserialize, Serialize};
+use ymir_cache::entity::{CacheBackend, CacheConfig, CacheSecrets};
 use ymir_core::errors::{Errors, Outcome};
 
 use crate::facades::agreement::AgreementState;
@@ -47,6 +49,24 @@ pub trait AgreementNoticesTrait: Send + Sync {
 
     /// The changes from now on; the stream ends when the connection drops.
     async fn subscribe(&self) -> Outcome<AgreementChanges>;
+}
+
+/// Picks the notices of a process.
+pub struct AgreementNotices;
+
+impl AgreementNotices {
+    /// Over Redis when the cache is Redis, with the vault's credentials; else none.
+    pub fn open(
+        cache: &CacheConfig,
+        secrets: Option<&CacheSecrets>,
+    ) -> Outcome<Arc<dyn AgreementNoticesTrait>> {
+        Ok(match cache.backend {
+            CacheBackend::Redis => {
+                Arc::new(RedisAgreementNotices::open(&cache.redis_url(secrets))?)
+            }
+            _ => Arc::new(NoAgreementNotices),
+        })
+    }
 }
 
 /// Notices over Redis pub/sub.

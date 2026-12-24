@@ -17,6 +17,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use common_flow::CtxRef;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -36,12 +37,12 @@ use crate::entities::transfer_process_identifier::TransferProcessIdentifier;
 use crate::services::transfer_process::TransferProcessServiceTrait;
 use crate::services::transfer_process::views::TransferProcessView;
 use crate::setup::TransferEvents;
-use crate::setup::context::{AppContext, CtxRef};
+use crate::setup::context::AppContext;
 use events::EventActor;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 pub struct TransferProcessService {
-    ctx: CtxRef,
+    ctx: CtxRef<AppContext>,
 }
 
 impl TransferProcessService {

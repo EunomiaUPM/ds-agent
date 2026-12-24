@@ -19,6 +19,7 @@
 
 use std::sync::Arc;
 
+use common_flow::CtxRef;
 use serde_json::json;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -35,10 +36,10 @@ use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::ResourceKind;
 use crate::entities::vocab::Vocab;
 use crate::services::dataset_offerings::{DatasetOffering, DatasetOfferingServiceTrait};
-use crate::setup::context::{AppContext, CtxRef};
+use crate::setup::context::AppContext;
 
 pub struct DatasetOfferingService {
-    ctx: CtxRef,
+    ctx: CtxRef<AppContext>,
 }
 
 impl DatasetOfferingService {

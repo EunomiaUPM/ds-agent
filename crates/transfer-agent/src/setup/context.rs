@@ -18,7 +18,7 @@
 //! What every transfer module uses: config, repos, events, ports and the services built on them.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock, Weak};
+use std::sync::{Arc, OnceLock};
 
 use crate::config::TransferSettings;
 use crate::data::factory::DataFactory;
@@ -36,24 +36,6 @@ use ymir_data::repo::sea_orm::{
 };
 use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
-
-/// Strong on the long-lived root context, weak on transaction-scoped clones so `Arc<TxCell>` drops cleanly.
-#[derive(Clone)]
-pub(crate) enum CtxRef {
-    Root(Arc<AppContext>),
-    Scoped(Weak<AppContext>),
-}
-
-impl CtxRef {
-    pub(crate) fn upgrade(&self) -> Arc<AppContext> {
-        match self {
-            Self::Root(ctx) => ctx.clone(),
-            Self::Scoped(weak) => weak
-                .upgrade()
-                .expect("scoped AppContext is alive while its services execute"),
-        }
-    }
-}
 
 /// The transfer agent's context; every service, router, flow and loader keeps it whole.
 pub struct AppContext {

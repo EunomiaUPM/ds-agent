@@ -21,6 +21,7 @@ use std::collections::HashSet;
 use std::str::FromStr;
 use std::sync::Arc;
 
+use common_flow::CtxRef;
 use common_validation::{Violation, Violations};
 use policy_api::odrl::OdrlReader;
 use serde_json::Value;
@@ -35,10 +36,10 @@ use crate::entities::odrl_offer::OdrlOffer;
 use crate::entities::resource::CatalogResource;
 use crate::entities::resource_kind::ResourceKind;
 use crate::services::effective_offers::EffectiveOffersServiceTrait;
-use crate::setup::context::{AppContext, CtxRef};
+use crate::setup::context::AppContext;
 
 pub struct EffectiveOffersService {
-    ctx: CtxRef,
+    ctx: CtxRef<AppContext>,
 }
 
 impl EffectiveOffersService {

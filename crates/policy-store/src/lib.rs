@@ -21,6 +21,7 @@
 pub mod cache;
 pub mod data;
 pub mod errors;
+pub mod setup;
 
 pub use cache::{CachedPolicyGroupStore, PolicyGroupCacheBuilder};
 pub use data::factory::PolicyStoreFactoryTrait;
@@ -28,3 +29,4 @@ pub use data::in_memory::{InMemoryPolicyGroupStore, InMemoryPolicyStoreFactory};
 pub use data::sea_orm::migrations::PolicyStoreMigrations;
 pub use data::sea_orm::{SeaOrmPolicyGroupStore, SeaOrmPolicyStoreFactory};
 pub use errors::PolicyStoreRepoErrors;
+pub use setup::PolicyStore;

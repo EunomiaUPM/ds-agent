@@ -19,6 +19,7 @@
 
 use std::sync::Arc;
 
+use common_flow::CtxRef;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
@@ -37,13 +38,13 @@ use crate::entities::offer::NewOfferDto;
 use crate::services::offer::OfferServiceTrait;
 use crate::services::offer::views::OfferView;
 use crate::setup::NegotiationEvents;
-use crate::setup::context::{AppContext, CtxRef};
+use crate::setup::context::AppContext;
 use events::EventActor;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 /// Offer service over the context's repos, emitting `negotiations:` events.
 pub struct OfferService {
-    ctx: CtxRef,
+    ctx: CtxRef<AppContext>,
 }
 
 impl OfferService {

@@ -12,7 +12,9 @@ policy-api = { version = "0.4.0", path = "../policy-api" }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 ymir-core = { workspace = true }
+ymir-module-loader = { workspace = true }
 common-extensions = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
 tonic = { workspace = true }

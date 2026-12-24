@@ -42,6 +42,7 @@ extern crate self as common_flow;
 
 mod adapter;
 pub mod checkpoint;
+mod ctx_ref;
 mod error;
 pub mod errors;
 pub mod idempotency;
@@ -54,6 +55,7 @@ pub use checkpoint::{
     BuiltRule, Checkpoint, CheckpointDecl, CheckpointExtensions, CheckpointRule, RuleDecl, RuleOn,
     CHECKPOINTS, RULES,
 };
+pub use ctx_ref::CtxRef;
 pub use error::FlowError;
 pub use idempotency::{
     ClaimOutcome, IdempotencyGuard, IdempotencyKey, IdempotencyRecord, IdempotencyStoreTrait,

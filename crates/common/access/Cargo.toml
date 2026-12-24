@@ -15,6 +15,7 @@ mockall = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true }
 redis = { workspace = true }
+ymir-cache = { workspace = true }
 ymir-client = { workspace = true }
 ymir-core = { workspace = true }
 ymir-dataspace = { workspace = true }

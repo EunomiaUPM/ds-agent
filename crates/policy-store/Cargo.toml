@@ -23,6 +23,7 @@ uuid = { workspace = true }
 ymir-cache = { workspace = true }
 ymir-core = { workspace = true }
 ymir-data = { workspace = true }
+ymir-module-loader = { workspace = true }
 
 [dev-dependencies]
 policy-api = { version = "0.4.0", path = "../policy-api", features = ["builder"] }

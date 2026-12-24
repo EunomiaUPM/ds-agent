@@ -16,6 +16,7 @@
  */
 
 use std::sync::Arc;
+use common_flow::CtxRef;
 use urn::Urn;
 use ymir_core::errors::NotFoundExt;
 use ymir_core::errors::Outcome;
@@ -31,12 +32,12 @@ use crate::entities::filters::TransferMessageFilter;
 use crate::services::transfer_message::TransferMessageServiceTrait;
 use crate::services::transfer_message::views::TransferMessageView;
 use crate::setup::TransferEvents;
-use crate::setup::context::{AppContext, CtxRef};
+use crate::setup::context::AppContext;
 use events::EventActor;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
 
 pub struct TransferMessageService {
-    ctx: CtxRef,
+    ctx: CtxRef<AppContext>,
 }
 
 impl TransferMessageService {

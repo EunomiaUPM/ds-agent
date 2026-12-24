@@ -18,7 +18,7 @@
 //! What every catalog module uses: config, repos, events, cache, ports, the profile registry and
 //! the services built on them.
 
-use std::sync::{Arc, OnceLock, Weak};
+use std::sync::{Arc, OnceLock};
 
 use common_flow::CheckpointExtensions;
 use events::EventSinkTrait;
@@ -75,24 +75,6 @@ use crate::services::resources::ResourceServiceTrait;
 use crate::services::schemas::service::SchemaService;
 use crate::services::schemas::SchemaServiceTrait;
 use crate::setup::ports::CatalogPorts;
-
-/// Strong on the long-lived root context, weak on transaction-scoped clones so `Arc<TxCell>` drops cleanly.
-#[derive(Clone)]
-pub(crate) enum CtxRef {
-    Root(Arc<AppContext>),
-    Scoped(Weak<AppContext>),
-}
-
-impl CtxRef {
-    pub(crate) fn upgrade(&self) -> Arc<AppContext> {
-        match self {
-            Self::Root(ctx) => ctx.clone(),
-            Self::Scoped(weak) => weak
-                .upgrade()
-                .expect("scoped AppContext is alive while its services execute"),
-        }
-    }
-}
 
 /// The policy pieces frozen at boot: the catalog compiles offers and governance with them and
 /// decides who discovers what.

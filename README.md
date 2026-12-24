@@ -122,10 +122,10 @@ Each box is a crate of this workspace:
 |---|---|
 | Dataspace Protocol | [`catalog-agent`](crates/catalog-agent), [`negotiation-agent`](crates/negotiation-agent), [`transfer-agent`](crates/transfer-agent) |
 | Identity | [`auth`](crates/auth) |
-| Data plane | [`dataplane`](crates/dataplane), [`connector`](crates/connector) |
+| Data plane | [`dataplane`](crates/dataplane), [`connector`](crates/connector), [`connector-api`](crates/connector-api) |
 | Platform | [`ymir-keystore`](https://github.com/EunomiaUPM/ymir) (composed by the monolith), plus external OIDC validation (`ymir-oauth` / Keycloak) and event bus (`ymir-events`) from [`ymir`](https://github.com/EunomiaUPM/ymir) |
 | Gateway and console | [`bff`](crates/bff), [`gui/`](gui) |
-| Foundation | [`common`](crates/common): nine crates the agents share (validation, DSP, RDF, access and facades, extensions, flow, TCK, web, test fixtures) |
+| Foundation | [`common`](crates/common): ten crates the agents share (validation, DSP, RDF, access and facades, extensions, flow, TCK, web, workers, test fixtures) |
 | Extensions | [`extensions/`](extensions): pluggable compile-time packages (`policy/`, `control-plane/`, `dataplane/`) linked via `ext_*` features |
 | Certified distribution | [`monolith`](crates/monolith): every agent composed in one process (`ghcr.io/eunomiaupm/ds-agent`) |
 

@@ -38,18 +38,15 @@
 //! ```rust,ignore
 //! use crate::facades::auth::AuthPorts;
 //!
-//! impl CatalogPorts {
-//!     pub fn remote(auth_address: &ApiAddress, root: &RootContext) -> Self {
-//!         Self { auth: AuthPorts::remote(auth_address, root.vault.clone()) }
-//!     }
-//!
-//!     pub fn local(auth: AuthPorts) -> Self {
-//!         Self { auth }
+//! impl AgentPorts {
+//!     pub fn remote(config: &AgentConfig, root: &RootContext) -> Self {
+//!         let auth = config.peers().auth;
+//!         Self { auth: AuthPorts::remote(&auth, root.vault.clone()) }
 //!     }
 //! }
 //!
 //! // In the monolith:
-//! let catalog_ports = CatalogPorts::local(auth.local_ports());
+//! let ports = negotiation_agent::setup::AgentPorts { auth: auth.local_ports(), catalog };
 //! ```
 //!
 //! ## 2. Authenticating a peer on a DSP endpoint
@@ -105,7 +102,7 @@
 //! let agreements = Arc::new(AgreementRemoteFacade::new(&contracts_address, vault));
 //!
 //! // Monolith: the owners' local adapters.
-//! let catalog = catalog_module.catalog_facade();
+//! let catalog = catalog_module.facade();
 //! let held = agreements.get_agreement(&agreement_id).await?; // a HeldAgreement
 //! ```
 

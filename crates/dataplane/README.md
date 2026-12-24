@@ -14,8 +14,11 @@ instances from the catalog agent and credentials from the keystore.
 src/
 ├── lib.rs           Re-exports DataplaneManager, the commands, DataplaneSignal, DataplaneAddress and the migrations
 ├── signals.rs       Bounded mpsc DataplaneSignal channel (Completed / UsesExhausted / Failed) back to transfer-agent
-├── entities/        Dataplane processes, their logs and events, list filters
-├── services/        Processes (L1 + optional L2 cache), logs and events
+├── entities/        Dataplane processes, their logs and events, list filters, and what the bus carries:
+│                    `DataplaneStatePayload`, `DataAccessPayload`, `ObligationExecutionPayload`
+│                    (policy decisions are in `connector-api`)
+├── services/        Processes (L1 + optional L2 cache), logs, stored events and `events/` (`DataplaneEvents`)
+├── workers/         `KafkaRecovery` and `ProxyAuditWorker`
 ├── engine/
 │   ├── dataplane_manager/   DataplaneManager, commands, context, per-role handlers, proxy and
 │   │                        runtime types (DeliveryPolicy), driver factory
@@ -25,17 +28,16 @@ src/
 │   ├── gate/        Decoupled XACML PEP (`DataAccessGate`, `TransferPolicyPortTrait`)
 │   ├── tracker/     `DeliveryTracker` (`DeliveryTrackerBackendTrait`: PostgreSQL, Redis, in-memory)
 │   ├── http/        `HttpDataProxy` (ingress auth, anti-SSRF, FINITE/maxRetries, PEP admission)
-│   └── audit.rs     Non-blocking batched `TransferEvent` writer (`ProxyAuditWorker`)
+│   └── audit.rs     `ProxyAuditSender`: the queue `ProxyAuditWorker` writes in batches
 ├── relay/
 │   ├── lease/       `KafkaLeaseManager` (`LeaseBackendTrait`: PostgreSQL, Redis, in-memory)
-│   └── ...          `RdkafkaConsumerFactory`, `KafkaRelayWorker`, `KafkaRelaySupervisor`, `KafkaRecoveryWorker`
+│   └── ...          `RdkafkaConsumerFactory`, `KafkaRelayWorker`, `KafkaRelaySupervisor`
 ├── cache/           `L1DataplaneTransferCache` over ymir-cache's entity cache (`cache.backend: none | memory | redis`)
 ├── config/          `ProxyConfig` (`proxy` section, editable at runtime) and `DataplaneSettings`
-├── event_payloads/  `DataplaneStatePayload`, `DataAccessPayload`, `ObligationExecutionPayload` (policy decisions are connector's)
 ├── data/            Repository traits, SeaORM repositories and migrations
 ├── http/            Control API: processes, logs and events
 ├── errors/          DataplaneError
-└── setup/           DataplaneModule, DataplanePorts and AppContext
+└── setup/           How it is built: DataplanePorts, AppContext and DataplaneModule
 tests/
 ├── engine/          Authenticators, proxy, handlers per role and mode, strategy, manager
 ├── services/        Process, log and event services: tenant isolation and roles
@@ -126,8 +128,8 @@ static credentials are kept as resolved.
 ## Policy Enforcement Point (XACML)
 
 `DataAccessGate` has zero compile-time dependency on `policy-engine`, `policy-store`,
-`agreement-agent`, or `transfer-agent`; it operates strictly over three ports injected via
-`DataplanePorts::with_access`:
+`agreement-agent`, or `transfer-agent`; it operates strictly over three ports of
+`DataplanePorts::access`, which is mandatory:
 
 1. **`TransferPolicyPortTrait` (PRP + `runtime_state`):** Resolves the precompiled
    `CompiledPolicyGroup` of a transfer process and performs single-query atomic `reserve_use` /
@@ -167,7 +169,7 @@ When a provider `PUSH` connector declares `"protocol": "KAFKA"`, `KafkaPubSubscr
   emit `DataplaneSignal::Completed` after committing the first delivered record; permanent auth/sink
   errors or consecutive transient errors exceeding `maxRetries` emit `DataplaneSignal::Failed`.
 - `SetUnsubscribing` / `SetTerminating` cancels the worker and releases its lease immediately.
-- `KafkaRecoveryWorker` (`BackgroundWorker` registered by `DataplaneModule::workers()`) sweeps
+- `KafkaRecovery` (a `PeriodicWorker` of `DataplaneModule::workers()`) sweeps
   `Started` provider `PUSH` Kafka transfers every `5 s` to re-adopt orphaned relays after restarts
   or replica failovers.
 
@@ -175,16 +177,15 @@ When a provider `PUSH` connector declares `"protocol": "KAFKA"`, `KafkaPubSubscr
 
 `DataplaneModule` implements `AgentModuleTrait`:
 
-- `DataplaneModule::compose(address, proxy, cache, root, events, ports)` builds the services, the
-  keystore stores (`ymir_keystore::KeystoreStores`, or the shared ones in the monolith) and the
-  manager. `proxy` is a `Live<ProxyConfig>`: retries and the policy TTL are read at each transfer,
+- `DataplaneModule::compose(settings, root, events, ports)` builds the services and the manager.
+  `DataplaneSettings` has the address, the cache and `proxy`, a `Live<ProxyConfig>`: retries and the policy TTL are read at each transfer,
   so a change through the keystore's config sections takes effect without restarting. Redis is
   **100% optional**: with `cache.backend: none`, the module runs over the L1 and PostgreSQL
   coordination tables without opening any Redis connection; with `redis` (credentials from the
   vault), Redis acts solely as a read-through L2 cache.
-- `DataplanePorts::local(connector)` takes the catalog's in-process connector facade (monolith);
-  `DataplanePorts::remote(catalog, root)` reads instances from the catalog agent's API with the
-  vault's service token.
+- `DataplanePorts` is what the transfer agent gives it, every field mandatory: the connector
+  instances, where to signal how each transfer goes, the bindings, the access control and the
+  keystore.
 - `local_manager()` returns the manager the transfer agent drives.
 - `migrations()` creates `dataplane_transfers`, `dataplane_fields`, `dataplane_transfer_logs`,
   `transfer_events`, `dataplane_delivery_state`, and `dataplane_kafka_leases` (and drops the legacy

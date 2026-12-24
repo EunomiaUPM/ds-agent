@@ -9,7 +9,7 @@ description: "Complete reference for DS-Agent's YAML configuration structure, en
   time="12 min read"
 />
 
-Every DS-Agent execution (`monolith setup -e <file.yaml>` and `monolith start -e <file.yaml>`) is driven by a single declarative **YAML configuration file** deserialized into `DsAgentConfig` (`crates/monolith/src/config.rs`), paired with secret material stored in **Vault**.
+Every DS-Agent execution (`monolith setup -e <file.yaml>` and `monolith start -e <file.yaml>`) is driven by a single declarative **YAML configuration file** deserialized into `AgentConfig` (`crates/monolith/src/config.rs`), paired with secret material stored in **Vault**.
 
 <ConsoleScreenshot
   src="/screenshots/14c-keystore-config.png"

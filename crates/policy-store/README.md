@@ -17,14 +17,15 @@ src/
 ├── cache/
 │   ├── mod.rs          `PolicyGroupCacheBuilder` over ymir-cache's `CacheConfig` (`backend: none | memory | redis`)
 │   └── cached_store.rs `CachedPolicyGroupStore<C>`: read-through L2 decorator invalidating on status/refund mutations
-└── data/
-    ├── factory.rs      `PolicyStoreFactoryTrait` (`group_store`, `scoped(&Executor)` for `UnitOfWork`)
-    ├── in_memory/      `InMemoryPolicyGroupStore` and `InMemoryPolicyStoreFactory` for fast offline tests
-    └── sea_orm/
-        ├── factory.rs  `SeaOrmPolicyStoreFactory` joining active `common::db::Executor` transactions
-        ├── store.rs    `SeaOrmPolicyGroupStore` with single-CTE `FOR UPDATE` + `jsonb_set` `reserve_use` / `refund_use`
-        ├── orm/        `compiled_policy_groups` and `compiled_policies` SeaORM models
-        └── migrations/ `PolicyStoreMigrations::all()`
+├── data/
+│   ├── factory.rs      `PolicyStoreFactoryTrait` (`group_store`, `scoped(&Executor)` for `UnitOfWork`)
+│   ├── in_memory/      `InMemoryPolicyGroupStore` and `InMemoryPolicyStoreFactory` for fast offline tests
+│   └── sea_orm/
+│       ├── factory.rs  `SeaOrmPolicyStoreFactory` joining active `common::db::Executor` transactions
+│       ├── store.rs    `SeaOrmPolicyGroupStore` with single-CTE `FOR UPDATE` + `jsonb_set` `reserve_use` / `refund_use`
+│       ├── orm/        `compiled_policy_groups` and `compiled_policies` SeaORM models
+│       └── migrations/ `PolicyStoreMigrations::all()`
+└── setup/              `PolicyStore::compose(cache, root)`: the tables behind the configured cache
 tests/
 └── services/           Group ordering/versioning, bounded `FULFILLED` & `refund_use` reopening, unbounded counting, and L2/Noop cache contracts
 ```

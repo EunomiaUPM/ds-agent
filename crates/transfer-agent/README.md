@@ -14,12 +14,15 @@ decode, shape rules, load, fact rules, (send), apply, commit.
 
 ```
 src/
-├── lib.rs           Constants: SERVICE_NAME (`transfer-agent`), EVENT_PREFIX
-├── main.rs          AgentCli::<TransferBoot>
-├── entities/        Transfer processes and their identifiers, messages and envelopes, filters
+├── lib.rs           Constants: SERVICE_NAME (`transfer-agent`)
+├── main.rs          AgentCli::<AgentBoot>
+├── entities/        Transfer processes and their identifiers, messages and envelopes, filters,
+│                    and `TransferTransitionPayload`, what their events carry
 ├── services/
 │   ├── transfer_process/  Transfer process CRUD and identifier assembly
 │   ├── transfer_message/  DSP message envelope persistence
+│   ├── events/            `AgentEvents`: what the agent tells, in the transaction of the change
+│   ├── connector_lookup/  The connector instance of a dataset or distribution
 │   ├── policy_store/      `AgreementPolicyStore` reading persisted `CompiledPolicyGroup`s without JSON-LD parsing
 │   ├── data_access/       `DataAccessAgreements` implementing `dataplane::proxy::TransferPolicyPortTrait`
 │   └── dataflows/         External Data Plane Signaling flows driving the native data plane
@@ -36,9 +39,10 @@ src/
 │   │   ├── validator/             Pure rules, and the rules of the DSP and RPC flows
 │   │   └── tck/                   TCK script table, guard and player over `common::tck`
 │   ├── http/            DSP routes and RPC routes, each with its flow adapter
-│   ├── setup/           DspContext (persistence and runners) and DspModule (routes, TCK worker)
+│   ├── workers/         Auto-start, ends of agreements and signals of the dataplane
+│   ├── setup/           DspContext (persistence and runners) and DspModule (routes and workers)
 │   └── facades/         Dataplane hooks (one strategy per role and mode)
-└── setup/           TransferAgentModule, admin module, AppContext, ports, boot
+└── setup/           How it is built: boot, extensions, ports, dataplane_links, context, composition
 proto/               transfer_process.proto, transfer_messages.proto
 tests/
 ├── entities/        Message envelopes
@@ -93,53 +97,57 @@ each TCK scenario and `/tck/transfers/requests` is mounted.
 
 ## Integration
 
-`TransferPorts` gathers what the agent consumes:
+`AgentPorts` gathers what the others give it, in `ctx.ports`:
 
-| Port | `local` (monolith) | `remote` (standalone) |
+| Port | In the monolith | On its own (`AgentPorts::remote`) |
 |---|---|---|
 | Auth | The auth module's adapters | Auth agent API (`transfer.peers.auth`) |
-| Agreements | `AgreementLocalFacade` + shared `PolicyGroupStoreTrait` | Agreement API (`transfer.peers.contracts`, incl. `GET /{id}/compiled-group` materialized locally) |
+| Agreements | The negotiation module's `agreement_facade()` | Agreement API (`transfer.peers.contracts`) |
+| Policy groups | The ones negotiation keeps | Its own tables, filled from `GET /{id}/compiled-group` |
 | Notices | `RedisAgreementNotices` (`cache.backend: redis`) or `NoAgreementNotices` | Same |
-| Catalog | `common::facades::catalog`, served by the catalog module | Catalog agent API (`transfer.peers.catalog`) |
-| Connectors | The catalog module's connector instances | Connector instances over the catalog API |
-| Dataplane | Always in-process (`DataplaneModule`, gated via `TransferPolicyPortTrait`) | Same |
+| Catalog | The catalog module's `facade()` | Catalog agent API (`transfer.peers.catalog`) |
+| Connectors | The catalog module's `connector_facade()` | Connector instances over the catalog API |
+| Keystore | The one of the process | Its own |
 
-The agent depends on neither the negotiation nor the catalog crate: it reads them through the
-contracts they publish in `common`. `TransferPorts::connector_for` resolves the connector
-instance of a target in a format (dataset, distribution, instance).
+The dataplane is not a port: the agent mounts it, always in-process, and uses it as `ctx.dataplane`.
+It depends on neither the negotiation nor the catalog crate: it reads them through the contracts
+they publish in `common`. `ConnectorLookup` resolves the connector instance of a target in a format
+(dataset, distribution, instance).
 
 Remote ports read the service token from the vault at each call; without `transfer.peers`, every
 agent is at the agent's own address.
 
-With an event bus, the services publish `transfers:process:{create,edit,delete}` and
-`transfers:message:{create,delete}`.
+With an event bus, the services publish `transfers:requested` when a process is
+created, `transfers:{started,suspended,completed,terminated,updated}` when it changes, and
+`transfer_messages:{received,sent}` for each DSP message.
 
 ## Setup
 
-`TransferAgentModule::compose(settings, root, bus, ports, extensions)` builds `AppContext` (`TransferSettings`: address, the
-live `proxy` section of the dataplane and the `cache`; repos,
-event sink, ports and the two services; every service, router, flow and loader keeps it whole)
-and groups three modules:
+`AgentModule::compose(settings, root, events, ports, extensions)` mounts the dataplane, then builds
+`AppContext` (`AgentSettings`: address, the live `proxy` section of the dataplane and the `cache`;
+repos, events, ports, dataplane and the two services; every service, router, flow and loader keeps
+it whole) and groups its modules:
 
 | Module | Mounts |
 |---|---|
 | `DspModule` | `/dsp/current/transfers` |
-| `TransferAdminModule` | `{api}/transfer-agent`, plus the gRPC services |
+| `AdminModule` | `{api}/transfer-agent`, plus the gRPC services |
+| `DataflowsModule` | The flows of other control planes, only with `extensions.serve_dataflows` |
 | The dataplane's `DataplaneModule` | `{api}/transfer-agent/dataplane` and `/dataplane/proxy` |
 
 `migrations()` lists the transfer tables, then the dataplane's (and `PolicyStoreMigrations` in
-`TransferBoot` when running standalone). Redis is optional (`cache.backend: none` runs over PostgreSQL
+`AgentBoot` when running standalone). Redis is optional (`cache.backend: none` runs over PostgreSQL
 and in-process L1 caches; `redis`, with the vault's credentials, enables L2 caching and pub/sub
 agreement notices).
 
-Standalone, `TransferBoot` composes the agent over `RootContext`'s external OIDC token validator:
+Standalone, `AgentBoot` composes the agent over `RootContext`'s external OIDC token validator:
 
 ```
 cargo run -p transfer_agent -- setup -e <config.yaml>   # vault secrets and migrations
 cargo run -p transfer_agent -- start -e <config.yaml>   # seeders, then serve
 ```
 
-It reads the same flat file as the monolith (`TransferAgentConfig`: `address`, `connection`, `db`,
+It reads the same flat file as the monolith (`AgentConfig`: `address`, `connection`, `db`,
 `vault`, `oauth`, `events`, `host_aliases`, `cache` (none by default), `extensions`, `proxy` and
 `transfer`, whose only key is the optional `peers` with `auth`, `catalog` and `contracts`). Its events:
 `TransferTransitionPayload` (in the crate) and `common::dsp_common::ProtocolMessagePayload`; its

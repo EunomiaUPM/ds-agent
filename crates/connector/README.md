@@ -17,31 +17,22 @@ WASM plugin architecture. This README describes what the code does today.
 
 ```
 src/
-├── lib.rs              Re-exports the DTOs, facades, module and migrations
-├── entities/
-│   ├── connector_template/  ConnectorTemplateDto and ConnectorMetadata
-│   ├── connector_instance/  ConnectorInstantiationDto (request) and ConnectorInstanceDto (resolved)
-│   ├── auth_config/         AuthenticationConfig: none, basic, bearer, API key, OAuth 2.0
-│   ├── interaction/         InteractionConfig: PULL (dataAccess) or PUSH (subscribe/unsubscribe),
-│   │                        with lifetime (INFINITE | FINITE), optional maxRetries and policyCacheTtlSecs
-│   ├── resource/            ProtocolSpec: HTTP or Kafka
-│   ├── common/              SecretString and SecretSource
-│   ├── parameters/          Placeholder extraction, validation and resolution
-│   ├── filters.rs           Template and instance filters
-│   └── errors.rs            ConnectorConflict (409, codes 4950-4953) and ConnectorErrors
-├── event_payloads/     ConnectorLifecyclePayload and PolicyDecisionPayload (the dataplane emits it too)
-├── services/           Template and instance use cases
-├── facades/
-│   ├── connector_instance_facade/  Instances for other agents: local and remote (HTTP)
-│   └── catalog_facade/             Port to the hosting catalog, to check distributions
+├── lib.rs              Re-exports the module, the services' traits and the migrations
+├── config.rs           ConnectorSettings: the address of the catalog agent
+├── entities/           Filters, ConnectorConflict (409, codes 4950-4953) and ConnectorLifecyclePayload
+├── services/           Template and instance use cases, and events/ (ConnectorEvents)
+├── facades/            ConnectorInstanceLocalFacade: the instances, for the agents of the process
 ├── data/               SeaORM entities, migrations and repositories
 ├── http/               Template and instance routers
-└── setup/              ConnectorModule, ConnectorPorts and AppContext
+└── setup/              How it is built: ConnectorPorts, AppContext and ConnectorModule
 tests/
-├── entities/           Parameter extraction, validation, resolution and filters
+├── entities/           Filters
 ├── services/           Template and instance services with mocked repositories
 └── adapters/           Local and HTTP instance facades answer alike
 ```
+
+What a template and an instance are, how their parameters are resolved, and the contract other
+agents read them with are in [`connector-api`](../connector-api).
 
 ## Templates
 
@@ -126,17 +117,19 @@ on the keystore: the dataplane implements `KeystoreLookup` and passes it in.
 
 ## Integration
 
-- `ConnectorModule::compose(address, root, bus, ports)` builds the services on the catalog
-  agent's address. `ConnectorPorts`
-  carries the catalog facade, always in-process.
-- `ConnectorModule::local_connector_instances()` serves instances in-process to agents that
+- `ConnectorModule::compose(settings, root, events, ports)` builds the services on the catalog
+  agent's address. `ConnectorPorts` carries the catalog facade, always in-process, and the guard
+  asked before deleting an instance. A catalog on its own has no guard: it deletes the instance
+  even if a transfer uses it.
+- `ConnectorModule::facade()` serves instances in-process to agents that
   share the catalog's process (the monolith).
 - `ConnectorInstanceRemoteFacade` reads them from the catalog agent's HTTP API with the service
   token, read from the vault at each call (`ConnectorInstanceRemoteFacade::new(catalog, vault)`).
   The dataplane and the transfer agent use it when they run apart. A 404 is reported as
   `None`, the same as the local facade.
-- With an event bus, the services publish `connector:template:{create,delete}` and
-  `connector:instance:{create,delete}`.
+- With an event bus, the services publish `connector_templates:{created,deleted}`,
+  `connector_instances:{created,updated,deleted}` and, when the guard is asked,
+  `usage_control:pdp:evaluated`.
 
 ## Setup
 

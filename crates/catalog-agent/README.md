@@ -14,16 +14,17 @@ caches peer catalogs fetched over DSP. It runs standalone or inside `monolith`.
 ```
 src/
 ├── lib.rs           Crate exports: module composition, migrations, entities, services and profiles
-├── main.rs          AgentCli::<CatalogAgentBoot>
+├── main.rs          AgentCli::<AgentBoot>
 ├── config/          CatalogConfig (`catalog` section: governance, policy templates folder, datahub (unread
-│                    today), optional peers), CatalogSettings and the standalone CatalogAgentConfig
-├── event_payloads/  CatalogResourcePayload and PolicyDefinitionPayload
+│                    today), optional peers), AgentSettings and the standalone AgentConfig
 ├── entities/        ResourceGraph, CatalogResource, ResourceKind, ResourceSet, Vocab,
-│                    AdminDocument, OdrlOffer, PolicyTemplateDto, DataSchema, ImportPlan, Findings
+│                    AdminDocument, OdrlOffer, PolicyTemplateDto, DataSchema, ImportPlan, Findings,
+│                    and what the events carry: CatalogResourcePayload and PolicyDefinitionPayload
 ├── profiles/        ProfileRegistry and ProfileAdapterTrait implementations (`dsp`, `dcat3`, `dcat-ap`)
 ├── services/        resources, closures, projections, catalog_import, doctor, schemas,
 │                    odrl_policies, policy_templates, policy_composition, dataset_offerings,
-│                    main_catalog, peer_catalogs, registry
+│                    main_catalog, peer_catalogs, registry, events (`AgentEvents`)
+├── workers/         AuthOutbox: sends auth what changed
 ├── data/            DataFactory, repository traits, SeaORM repositories (`Executor`-aware) and migrations
 ├── cache/           Redis Lua or no-op cache for projections and peer catalogs (`cache.backend: redis | none`,
 │                    Redis credentials from the vault; `memory` is refused); keys carry the agent's public
@@ -32,8 +33,8 @@ src/
 ├── grpc/            gRPC mirror of the management API
 ├── protocols/dsp/   DSP 2025-1 catalog endpoints, outbound RPC queries, schema/normalizer checks
 ├── facades/         CatalogLocalFacade and CatalogPublicResolver (`/open/urn:schema:*`)
-└── setup/           CatalogAgentModule (`compose(settings, cache, root, events, ports, extensions)`), AppContext
-                     (with ScopedContextTrait/UnitOfWork), ports, seeders
+└── setup/           How it is built: boot, ports, AppContext (with ScopedContextTrait/UnitOfWork),
+                     AgentModule (`compose(settings, root, events, ports, extensions)`), seeders
 proto/               catalog_models.proto, catalog_service.proto
 dsp_schema/          JSON Schemas of the DSP 2025-1 catalog messages
 tests/

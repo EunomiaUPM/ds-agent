@@ -11,18 +11,21 @@ The crate has no standalone binary: `negotiation-agent` (and through it `monolit
 
 ```
 src/
-├── lib.rs              Re-exports `AgreementModule` and agreement views/DTOs
-├── agreement_lifecycle.rs  `AgreementLifecyclePayload` (`dataspace.agreement_lifecycle.v1`), out of ymir-events
+├── lib.rs              Re-exports the errors, the migrations and `AgreementView`
+├── config.rs           `AgreementSettings`: the limits and the cache
 ├── errors.rs           `AgreementConflict` (`InvalidTransition`, 409, code 4960) and `AgreementErrors`
-├── entities/           `NewAgreementDto`, `EditAgreementDto`, `ValidityRules` (min/default/max agreement windows), `AgreementFilter`
+├── entities/           `NewAgreementDto`, `EditAgreementDto`, `AgreementValidity` (min/default/max agreement windows),
+│                       `AgreementFilter`, `AgreementLifecyclePayload` (`dataspace.agreement_lifecycle.v1`)
 ├── services/agreement/ `AgreementServiceTrait`, `AgreementService`, and `AgreementView`
+├── services/events/    `AgreementEvents`: `agreements:{created,updated,expired,deleted}`
 ├── data/               `AgreementRepoTrait`, SeaORM `agreements` entity/repository, and migrations (including `PolicyStoreMigrations`)
 ├── facades/
 │   ├── agreement_facade/ `AgreementLocalFacade` (`get_agreement`, `get_compiled_group`, `fulfill_agreement`)
 │   └── public_refs/      `PublicAgreementResolver` serving anonymized active public agreements at `/open/{id}`
 ├── http/agreement/     `AgreementsRouter` (`CRUD`, `/batch`, `/process/{id}`, `/assignee/{did}`, `/assigner/{did}`, `/{id}/compiled-group`)
 ├── workers/            `ExpiryMonitor`: periodic sweep transitioning due agreements to `EXPIRED`
-└── setup/              `AgreementModule::compose(cache, limits, root, events, compiler)`, `AppContext` (transactional `UnitOfWork`), and domain events
+└── setup/              `AgreementModule::compose(settings, root, events, ports)`, `AgreementPorts` (the compiler)
+                        and `AppContext` (transactional `UnitOfWork`)
 tests/
 ├── entities/           Validity window clamping and filter validation
 ├── services/           Tenant isolation, activation windowing, transactional `CompiledPolicyGroup` persistence, and expiry sweeps
@@ -35,7 +38,7 @@ States: `REQUESTED -> ACTIVE -> {FULFILLED | EXPIRED | REVOKED}`.
 
 1. **Activation (`AgreementState::Active`):** Inside a single `UnitOfWork` transaction,
    `AgreementService::edit` compiles the ODRL agreement through `PolicyCompilerTrait`, derives
-   `valid_until` from time constraints and `ValidityRules`, transitions the `agreements` row, and
+   `valid_until` from time constraints and `AgreementValidity`, transitions the `agreements` row, and
    writes the `NewCompiledPolicyGroup` into `PolicyStoreFactoryTrait::scoped(&tx)` (`compiled_policy_groups`
    + `compiled_policies`).
 2. **Terminal transitions (`FULFILLED`, `EXPIRED`, `REVOKED`) & `ExpiryMonitor`:** Atomically

@@ -2,7 +2,7 @@
 
 **Estado:** planificación, sin implementación.
 **Alcance:** (A) rediseño del DSL de `connector_template`, (B) inyección de módulos WASM hookeables, (C) reutilización de semántica Apache Camel, (E) semántica de canales para los 10 transfer cases del dataplane (`eunomia_dataplane_cases.pdf`), (F) ABI WASM v1 con ejemplo completo.
-**Código de referencia:** `crates/connector/src/entities/connector_template/mod.rs`, `crates/connector/src/entities/parameters/*`, `crates/dataplane/src/entities/dataplane_manager/dataplane_driver_factory.rs`.
+**Código de referencia:** `crates/connector-api/src/entities/connector_template/mod.rs`, `crates/connector-api/src/entities/parameters/*`, `crates/dataplane/src/entities/dataplane_manager/dataplane_driver_factory.rs`.
 
 ---
 

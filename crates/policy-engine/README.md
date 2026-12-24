@@ -21,9 +21,10 @@ src/
 │   ├── actions.rs      Contract actions (`odrl:use`, `odrl:read`) and governance capabilities (`eunomia:discover`, `eunomia:negotiate`)
 │   ├── operators.rs    Comparison and set operators (`eq`, `neq`, `lt`, `lteq`, `gt`, `gteq`, `isAnyOf`, `isNoneOf`)
 │   └── left_operands.rs Core operands (`odrl:dateTime`, `odrl:count`, `eunomia:sinceAgreement`, `eunomia:agreementActive`, `eunomia:participant`, `eunomia:credentialType`, `eunomia:dataspace`)
-└── remote/grpc/
-    ├── decl.rs         Boot-time `Describe` handshake turning external gRPC services into `LeftOperandTrait` declarations
-    └── operand.rs      `GrpcLeftOperand`: lazy gRPC `Evaluate` client with per-operand TTL cache and timeout
+├── remote/grpc/
+│   ├── decl.rs         Boot-time `Describe` handshake turning external gRPC services into `LeftOperandTrait` declarations
+│   └── operand.rs      `GrpcLeftOperand`: lazy gRPC `Evaluate` client with per-operand TTL cache and timeout
+└── setup/              `PolicyEngine::compose(settings, root)`: the extensions of a process, frozen once with this engine
 proto/
 └── eunomia/policy/v1/extension.proto   `PolicyOperandService` (`Describe`, `Evaluate`)
 tests/

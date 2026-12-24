@@ -47,7 +47,7 @@ crates/<crate>/
   the only exception.
 - **Ports are traits.** Services receive their dependencies as `Arc<dyn Trait>`, and every port
   carries `#[mockall::automock]` so it can be mocked from `tests/`.
-- **Binaries are one line.** `main.rs` calls `AgentCli::<XxxBoot>::run(...)`. CLI, migrations,
+- **Binaries are one line.** `main.rs` calls `AgentCli::<AgentBoot>::run(...)`. CLI, migrations,
   servers, workers and shutdown all live in `common::boot`. Long-running tasks implement
   `BackgroundWorker` and are returned from the module's `workers()`; never `tokio::spawn` them
   directly.

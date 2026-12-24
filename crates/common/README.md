@@ -1,6 +1,6 @@
 # common
 
-What the ds-agent crates share beyond ymir, split into nine crates so each agent builds only what
+What the ds-agent crates share beyond ymir, split into ten crates so each agent builds only what
 it uses: RDF and SHACL, `jsonschema`, `sea-orm`, `redis` and `tonic` stay with the crates that
 need them. There is no umbrella crate: each agent depends on the ones it uses.
 
@@ -24,6 +24,7 @@ From the bottom up; each depends only on those above it.
 | `common-flow` | One skeleton for every controller: extract, check, load, apply, commit, respond; and the conflict error (409) | `sea-orm` |
 | `common-tck` | The connector's own side of each DSP TCK scenario | |
 | `common-web` | `/.well-known/dspace-version` and its RPC, the public references and the start-up banner | |
+| `common-workers` | `PeriodicWorker`: the clock loop of the background tasks, which only say what they do and how often | |
 | `common-test-utils` | Fixtures for other crates' tests: `TestScopes`, gRPC auth stubs. Only as a dev-dependency | `tonic` |
 
 `common-access` has one feature, `catalog-remote`: the HTTP adapter of the catalog facade, which
@@ -38,7 +39,7 @@ The `#[rule]`, `#[rules]` and `#[checkpoint]` macros (`extensions-macros`, re-ex
 
 ```
 cargo test -p common-validation -p common-dsp -p common-rdf -p common-access -p common-extensions \
-  -p common-flow -p common-tck -p common-web
+  -p common-flow -p common-tck -p common-web -p common-workers
 ```
 
 Each module with tests has a `tests.rs` declared last; `rdf` and `flow` keep them in `tests/`.

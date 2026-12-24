@@ -14,9 +14,10 @@ It runs as its own binary or as a module of the `monolith`.
 ```
 src/
 ├── lib.rs           Re-exports the migrations, AgreementView and OfferView
-├── main.rs          AgentCli::<NegotiationAgentBoot>
-├── entities/        Negotiation processes, messages, offers, agreements, filters
-├── services/        One use case per entity
+├── main.rs          AgentCli::<AgentBoot>
+├── entities/        Negotiation processes, messages, offers, filters, and
+│                    `NegotiationTransitionPayload`, what their events carry
+├── services/        One use case per entity, and `events/` (`AgentEvents`)
 ├── data/            Repository ports (repo/), SeaORM adapter (sea_orm/), DataFactory
 ├── http/            Management routers
 ├── grpc/            gRPC mirror of the management API
@@ -27,8 +28,7 @@ src/
 │   │                    validator/ (rules, dsp, rpc), tck/ (script, guard, player)
 │   ├── http/            dsp/, rpc/ and bff/ routers with their flow adapters
 │   └── setup/           DspContext (persistence, runners, TCK queue) and DspModule
-├── facades/         The published contract served in-process (agreements as ODRL)
-└── setup/           NegotiationAgentModule, admin module, AppContext, ports, boot
+└── setup/           How it is built: boot, ports, context, composition
 tests/
 ├── entities/        Filters
 ├── services/        Every service, the DSP persistence and the TCK script
@@ -107,38 +107,37 @@ the connector's part of each CN and CN_C test, keyed by the offer seeded for it.
 
 ## Integration
 
-- `NegotiationAgentModule::agreement_facade()` and `NegotiationAgentModule::policy_groups()` serve
-  finalized ODRL agreements and their persisted `CompiledPolicyGroup`s in-process to the transfer
+- It hosts the agreements (`agreement-agent`) and uses them as `ctx.agreements()`.
+  `AgentModule::agreement_facade()` and `AgentModule::policy_groups()` serve finalized ODRL agreements and their persisted `CompiledPolicyGroup`s in-process to the transfer
   agent.
-- `NegotiationPorts::local(auth, catalog)` takes the auth module and the catalog module's
-  contract in-process; `NegotiationPorts::remote(peers, is_prod, root)` calls the auth and catalog
-  agents' APIs (`negotiation.peers`, or the agent's own address) with the vault's service token.
+- `AgentPorts` is what the others give it: auth and the catalog. The monolith fills it with their
+  modules; `AgentPorts::remote(config, root)` calls the auth and catalog agents' APIs (`negotiation.peers`, or the agent's own address) with the vault's service token.
   The agent does not depend on the catalog crate.
-- With an event bus, the services publish `negotiations:process:{create,edit,delete}`,
-  `negotiations:message:{create,delete}`, `negotiations:offer:{create,delete}` and
-  `negotiations:agreement:{create,edit,delete}`.
+- With an event bus, the services publish `negotiations:process.{created,updated,deleted}`,
+  `negotiations:offer.{created,deleted}` and `negotiation_messages:{received,sent}`; the agreements,
+  `agreements:{created,updated,expired,deleted}`.
 
 ## Setup
 
-`NegotiationAgentModule::compose(settings, cache, root, bus, ports, extensions)` builds `AppContext`
-(`NegotiationSettings`: its address and the agreement limits; `cache` for the hosted agreements)
-and groups two
-modules:
+`AgentModule::compose(settings, root, events, ports, extensions)` mounts the agreements, then builds
+`AppContext` (`AgentSettings`: its address, and the limits and `cache` of the agreements), which
+shares its transactions with them, and groups its modules:
 
 | Module | Mounts |
 |---|---|
 | `DspModule` | `/dsp/current/negotiations` (DSP, RPC and BFF RPC) |
-| `NegotiationAdminModule` | `{api}/negotiation-agent` and the gRPC services |
+| `AdminModule` | `{api}/negotiation-agent` and the gRPC services |
+| `AgreementModule` | No routes of its own; it expires the agreements that are due |
 
-It has no seeders; in TCK mode `DspModule` runs the TCK scenario worker. Standalone, `NegotiationAgentBoot` composes it with remote ports
-and validates tokens with the root context's validator:
+It has no seeders; in TCK mode `DspModule` runs the TCK scenario worker. Standalone, `AgentBoot` composes it
+with remote ports and validates tokens with the root context's validator:
 
 ```
 cargo run -p negotiation_agent -- setup -e <config.yaml>   # vault secrets and migrations
 cargo run -p negotiation_agent -- start -e <config.yaml>   # seeders, then serve
 ```
 
-It reads the same flat file as the monolith (`NegotiationAgentConfig`: `address`, `connection`, `db`,
+It reads the same flat file as the monolith (`AgentConfig`: `address`, `connection`, `db`,
 `vault`, `oauth`, `events`, `host_aliases`, `cache` (none by default), `agreements`, `extensions` and
 `negotiation`, whose only key is the optional `peers` with `auth` and `catalog`). Its events:
 `NegotiationTransitionPayload` (in the crate) and `common::dsp_common::ProtocolMessagePayload`; the

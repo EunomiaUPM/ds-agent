@@ -16,17 +16,17 @@ communicating through in-process ports instead of loopback HTTP. Built by `deplo
 ```
 src/
 ├── lib.rs           SERVICE_NAME (`agent`)
-├── main.rs          AgentCli::<CoreBoot>
-├── config.rs        DsAgentConfig: the flat config file, every agent's section
+├── main.rs          AgentCli::<AgentBoot>
+├── config.rs        AgentConfig: the flat config file, every agent's section
 ├── config_router.rs ConfigRouter: `GET {api}/keystore/config`, the booted config as JSON-LD (root only)
 ├── landing.rs       LandingRouter: `GET /` (the HTML is `assets/landing.html`)
 └── setup/
-    ├── composition.rs   MonolithModule: builds and groups every module in-process
+    ├── composition.rs   AgentModule: builds and groups every module in-process
     ├── shared.rs        The event bus, the keystore and the editable sections, for every agent
     ├── own_auth.rs      The auth agent, with its key rebinding and its onboarding
     ├── extensions.rs    The extension points, frozen once
     ├── agents.rs        Catalog, negotiation and transfer, each over the ones before
-    └── boot.rs          CoreBoot: config, migrations, PublicRefsModule, WellKnownModule, seeders
+    └── boot.rs          AgentBoot: config, migrations, PublicRefsModule, WellKnownModule, seeders
 tests/
 ├── dsp/             End-to-end DSP catalog, negotiation, HTTP pull/push, Kafka, dataplane auth, events/keystore and BFF gateway flows
 ├── repos/           SQL, Redis Lua and Vault KV2 persistence contract tests
@@ -38,7 +38,7 @@ tests/
 
 ## Composition
 
-`MonolithModule::compose` builds providers before their consumers so every port resolves to an
+`AgentModule::compose` builds providers before their consumers so every port resolves to an
 in-process adapter:
 
 1. `EventsModule`, whose transactional outbox sink and broadcast bus every module shares.
@@ -47,17 +47,18 @@ in-process adapter:
    loaded from what was saved before composing), `DataplaneModule`, and ymir's
    `KeystoreModule::compose_with_stores` (identity, sections, `/config` and the `identity-rebind`
    `KeystoreListener`).
-3. `AuthModule`, whose `local_ports()` serve participants and GNAP peer tokens to the DSP modules.
-4. `CatalogAgentModule` (with `ConnectorModule` and `LateBoundTransferGuard`).
-5. `NegotiationAgentModule`, wired to the auth ports and catalog ODRL offer facade.
-6. `TransferAgentModule` (with `DataplaneModule`), wired to the auth ports, negotiation agreements
+3. The extensions (`AgentExtensions::resolve`), the same for every agent.
+4. `AuthModule`, whose `local_ports()` serve participants and GNAP peer tokens to the DSP modules.
+5. `catalog_agent::setup::AgentModule` (with `ConnectorModule` and `LateBoundTransferGuard`).
+6. `negotiation_agent::setup::AgentModule`, wired to the auth ports and catalog ODRL offer facade.
+7. `transfer_agent::setup::AgentModule` (with `DataplaneModule`), wired to the auth ports, negotiation agreements
    and shared `PolicyGroupStoreTrait`, catalog datasets/distributions/connectors, and shared
    keystore stores. Redis is optional (`cache.backend: none` boots and runs entirely over PostgreSQL +
    in-memory L1 caches; `redis`, with the vault's credentials, enables L2 read-through caching and
    pub/sub notices).
-7. `BffModule` (mounted under `/admin` without overriding `/`).
+8. `bff::AgentModule` (mounted under `/admin` without overriding `/`).
 
-`CoreBoot::compose` registers `MonolithModule` alongside `PublicRefsModule` (`/open/{id}`) and
+`AgentBoot::compose` registers `AgentModule` alongside `PublicRefsModule` (`/open/{id}`) and
 `WellKnownModule`. The HTTP plane serves:
 
 | Path | Module |
@@ -77,7 +78,7 @@ in-process adapter:
 
 ## Boot
 
-`CoreBoot` reads `DsAgentConfig`: defaults, then the YAML file, then the `EUNOMIA_DS_AGENT__…`
+`AgentBoot` reads `AgentConfig`: defaults, then the YAML file, then the `EUNOMIA_DS_AGENT__…`
 variables (no `${VAR}` inside the YAML). Root blocks `address`, `connection`, `db`, `vault`, `oauth`,
 `events`, `host_aliases`, `openapi_path`, `cache` (none by default), `agreements`, `extensions` and
 `proxy`; sections `auth`, `catalog` and `gateway`. Secrets (database, Redis, keys, service token) live in

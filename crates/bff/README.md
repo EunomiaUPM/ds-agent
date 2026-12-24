@@ -13,9 +13,9 @@ It runs as its own binary or as a module of the `monolith`. It owns no tables.
 
 ```
 src/
-├── lib.rs           Re-exports GatewayHttpRouter, HttpProxyDispatcher, BffModule, GatewayBoot
-├── main.rs          AgentCli::<GatewayBoot>
-├── config/          GatewayConfig (`gateway` section), GatewayUpstreams, GatewaySettings, GatewayAgentConfig
+├── lib.rs           Re-exports GatewayHttpRouter, HttpProxyDispatcher, AgentModule, AgentBoot
+├── main.rs          AgentCli::<AgentBoot>
+├── config/          GatewayConfig (`gateway` section), GatewayUpstreams, AgentSettings, AgentConfig
 ├── gateway/
 │   ├── router.rs        GatewayHttpRouter: API routes, proxy routes, SPA fallback, CORS policy
 │   ├── frontend.rs      Embedded SPA and its runtime config
@@ -23,7 +23,7 @@ src/
 │   └── discovery.rs     DID document and list of participants of a remote node (SSRF-guarded)
 ├── proxy/
 │   └── dispatcher.rs    HttpProxyDispatcher: path prefix to agent, streaming forward
-├── setup/           BffModule, AppContext, GatewayBoot
+├── setup/           How it is built: boot, AppContext and AgentModule
 └── static/admin/dist/   Built copy of `gui/admin`, embedded with rust-embed
 tests/
 ├── adapters/        Auth middleware, proxy against a local upstream, the composed module
@@ -32,7 +32,7 @@ tests/
 
 ## Routes
 
-`BffModule` mounts the gateway under `/admin`. Inside it, the API is nested at both `/api` and
+`AgentModule` mounts the gateway under `/admin`. Inside it, the API is nested at both `/api` and
 `/admin/api`, so it answers at `/admin/api/...` and at `/admin/admin/api/...`. Any other path
 under `/admin` serves the SPA, falling back to `index.html` for client-side routes.
 
@@ -82,18 +82,18 @@ Vite dev workflows) and restricted to the gateway's own HTTP origin (`address`) 
 
 ## Setup
 
-`BffModule::compose(settings, root)` builds `AppContext`: the `GatewaySettings` (own address,
+`AgentModule::compose(settings, root)` builds `AppContext`: the `AgentSettings` (own address,
 `connection.is_prod` and the `gateway` section), the dispatcher and the process's token validator,
 which guards the session, the live updates and the two discovery helpers.
 
-Standalone, `GatewayBoot` owns no migrations. It validates tokens with the root context's validator
+Standalone, `AgentBoot` owns no migrations. It validates tokens with the root context's validator
 against the shared database, and its remote facades read the service token from the vault:
 
 ```
 cargo run -p bff -- start -e <config.yaml>
 ```
 
-It reads the same flat file as the monolith (`GatewayAgentConfig`: `address`, `connection`, `db`,
+It reads the same flat file as the monolith (`AgentConfig`: `address`, `connection`, `db`,
 `vault`, `oauth`, `host_aliases` and `gateway`). The `gateway` section has `upstreams` (optional) and
 `discovery_allow_private_egress`.
 

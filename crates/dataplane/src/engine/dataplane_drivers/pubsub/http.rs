@@ -26,8 +26,8 @@ use crate::errors::DataplaneError;
 use crate::proxy::HttpDataProxy;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
-use connector::entities::parameters::TemplateMapString;
-use connector::{
+use connector_api::entities::parameters::TemplateMapString;
+use connector_api::{
     HttpSpec, InteractionConfig, KeystoreLookup, ProtocolSpec, RuntimeParametersResolver,
     TemplateVecString,
 };

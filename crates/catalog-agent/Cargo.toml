@@ -31,6 +31,7 @@ common-validation = { workspace = true }
 common-web = { workspace = true }
 common-workers = { workspace = true }
 connector = { version = "0.4.0", path = "../connector", default-features = false }
+connector-api = { version = "0.4.0", path = "../connector-api" }
 events = { workspace = true, features = ["kafka", "sea-orm"] }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 
@@ -48,7 +49,6 @@ sea-orm = { workspace = true }
 sea-orm-migration = { workspace = true }
 mockall = { workspace = true }
 async-trait = { workspace = true }
-tokio-util = { workspace = true }
 uuid = { workspace = true }
 tower-http = { workspace = true }
 tonic = { workspace = true }

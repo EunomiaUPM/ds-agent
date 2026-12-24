@@ -20,11 +20,11 @@
 
 use std::collections::HashMap;
 
-use connector::entities::auth_config::AuthenticationConfig;
-use connector::entities::connector_template::{ConnectorMetadata, ConnectorTemplateDto};
-use connector::entities::interaction::InteractionConfig;
-use connector::entities::parameters::{TemplateMapString, TemplateVecString};
-use connector::entities::resource::{
+use connector_api::entities::auth_config::AuthenticationConfig;
+use connector_api::entities::connector_template::{ConnectorMetadata, ConnectorTemplateDto};
+use connector_api::entities::interaction::InteractionConfig;
+use connector_api::entities::parameters::{TemplateMapString, TemplateVecString};
+use connector_api::entities::resource::{
     KafkaOffsetReset, KafkaSaslMechanism, KafkaSecurityProtocol, KafkaSpec, ProtocolSpec,
 };
 use serde_json::json;

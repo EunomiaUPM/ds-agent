@@ -23,8 +23,8 @@ use axum::extract::{OriginalUri, Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{delete, post};
 use axum::{Json, Router};
-use connector::entities::parameters::TemplateMapString;
-use connector::{
+use connector_api::entities::parameters::TemplateMapString;
+use connector_api::{
     ApiKeyLocation, AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec,
     InteractionConfig, KeystoreLookup, MockConnectorInstanceFacadeTrait, ProtocolSpec,
     PushLifecycle, SecretSource, SecretString, TemplateVecString,
@@ -659,23 +659,27 @@ async fn pubsub_preserves_non_json_post_body_and_sends_delete_body() {
         HttpSpec {
             url_template: url.clone(),
             method: TemplateVecString::Value(vec!["POST".to_string()]),
-            headers: Some(connector::entities::parameters::TemplateMapString::Value(
-                std::collections::HashMap::from([(
-                    "Content-Type".to_string(),
-                    "text/plain; charset=utf-8".to_string(),
-                )]),
-            )),
+            headers: Some(
+                connector_api::entities::parameters::TemplateMapString::Value(
+                    std::collections::HashMap::from([(
+                        "Content-Type".to_string(),
+                        "text/plain; charset=utf-8".to_string(),
+                    )]),
+                ),
+            ),
             body_template: Some("topic=readings&mode=push".to_string()),
         },
         Some(HttpSpec {
             url_template: url,
             method: TemplateVecString::Value(vec!["DELETE".to_string()]),
-            headers: Some(connector::entities::parameters::TemplateMapString::Value(
-                std::collections::HashMap::from([(
-                    "Content-Type".to_string(),
-                    "application/json".to_string(),
-                )]),
-            )),
+            headers: Some(
+                connector_api::entities::parameters::TemplateMapString::Value(
+                    std::collections::HashMap::from([(
+                        "Content-Type".to_string(),
+                        "application/json".to_string(),
+                    )]),
+                ),
+            ),
             body_template: Some(r#"{"reason":"done"}"#.to_string()),
         }),
     );

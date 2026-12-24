@@ -24,7 +24,7 @@ use axum::Router;
 use common_access::facades::auth::AuthPorts;
 use common_extensions::ExtensionsModule;
 use common_web::public_refs::PublicResolverTrait;
-use connector::LateBoundTransferGuard;
+use connector_api::LateBoundTransferGuard;
 use events::config::EventNodeIdentity;
 use events::EventsModule;
 use sea_orm_migration::MigrationTrait;

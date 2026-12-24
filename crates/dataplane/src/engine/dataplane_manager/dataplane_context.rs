@@ -34,7 +34,7 @@ use crate::config::DataplaneSettings;
 use crate::errors::DataplaneError;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::DataplaneAddress;
-use connector::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait};
+use connector_api::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait};
 use serde_json::json;
 use std::str::FromStr;
 use std::sync::Arc;

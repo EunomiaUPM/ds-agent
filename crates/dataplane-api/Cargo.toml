@@ -10,7 +10,7 @@ path = "src/lib.rs"
 [dependencies]
 common-dsp = { workspace = true }
 common-extensions = { workspace = true }
-connector = { version = "0.4.0", path = "../connector", default-features = false }
+connector-api = { version = "0.4.0", path = "../connector-api" }
 extensions-macros = { version = "0.4.0", path = "../extensions-macros" }
 async-trait = { workspace = true }
 linkme = { workspace = true }

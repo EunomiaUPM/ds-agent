@@ -31,7 +31,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use axum::Router;
 use common_test_utils::scopes::TestUsers;
-use connector::{
+use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, InteractionConfig,
     KafkaOffsetReset, KafkaSpec, MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle,
     PushLifecycle, TemplateVecString, TransferLifetime,

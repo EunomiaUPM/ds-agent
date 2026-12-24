@@ -29,7 +29,7 @@ use dataplane::engine::dataplane_manager::dataplane_commands::{
 use std::sync::Arc;
 
 use crate::support::settings::transfer_config_fixture;
-use connector::{
+use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     ProtocolSpec, PullLifecycle, PushLifecycle, TemplateVecString,
 };
@@ -51,7 +51,7 @@ use dataplane::DataplaneAddress;
 use std::str::FromStr;
 use urn::Urn;
 
-use connector::MockConnectorInstanceFacadeTrait;
+use connector_api::MockConnectorInstanceFacadeTrait;
 
 fn dummy_driver() -> DataplaneDriver {
     DataplaneDriver {

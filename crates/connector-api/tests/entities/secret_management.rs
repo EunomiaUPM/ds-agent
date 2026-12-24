@@ -17,7 +17,7 @@
 
 //! SecretString serialization and resolution rules: Plain and Base64 work, ENV_VAR is rejected.
 
-use connector::entities::common::secret_management::SecretString;
+use connector_api::entities::common::secret_management::SecretString;
 use serde_json::json;
 
 /// Plain and Base64 secret sources deserialize and resolve to plaintext.

@@ -23,11 +23,11 @@ use std::sync::Arc;
 
 use axum::Router;
 use connector::http::connector_instance::ConnectorInstanceRouter;
-use connector::{
+use connector::{ConnectorInstanceLocalFacade, ConnectorInstanceServiceTrait};
+use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorInstanceFacadeTrait,
-    ConnectorInstanceLocalFacade, ConnectorInstanceRemoteFacade, ConnectorInstanceServiceTrait,
-    ConnectorInstantiationDto, ConnectorMetadata, HttpSpec, InteractionConfig, ProtocolSpec,
-    PullLifecycle, TemplateVecString,
+    ConnectorInstanceRemoteFacade, ConnectorInstantiationDto, ConnectorMetadata, HttpSpec,
+    InteractionConfig, ProtocolSpec, PullLifecycle, TemplateVecString,
 };
 use urn::Urn;
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};

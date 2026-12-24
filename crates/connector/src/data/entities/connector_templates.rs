@@ -15,10 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use connector_api::ConnectorTemplateDto;
 use sea_orm::entity::prelude::*;
 use sea_orm::ActiveValue;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use urn::UrnBuilder;
+use ymir_core::errors::Outcome;
 use ymir_core::types::access::RolePath;
 use ymir_core::types::access::Visibility;
 use ymir_oauth::Owner;
@@ -62,6 +65,30 @@ pub struct NewConnectorTemplateModel {
     pub version: Option<String>,
     pub author: Option<String>,
     pub spec: serde_json::Value,
+}
+
+impl NewConnectorTemplateModel {
+    /// Serializes the auth, interaction and parameter sections of `template` into a row of `owner`.
+    pub fn of(template: ConnectorTemplateDto, owner: Owner) -> Outcome<Self> {
+        let authentication = serde_json::to_value(template.authentication)?;
+        let interaction = serde_json::to_value(template.interaction)?;
+        let parameters = serde_json::to_value(template.parameters)?;
+        let mut spec = json!({
+            "authentication": authentication,
+            "interaction": interaction,
+            "parameters": parameters,
+        });
+        if let Some(desc) = template.metadata.description {
+            spec["description"] = json!(desc);
+        }
+        Ok(Self {
+            owner,
+            name: template.metadata.name,
+            version: template.metadata.version,
+            author: template.metadata.author,
+            spec,
+        })
+    }
 }
 
 impl From<NewConnectorTemplateModel> for ActiveModel {

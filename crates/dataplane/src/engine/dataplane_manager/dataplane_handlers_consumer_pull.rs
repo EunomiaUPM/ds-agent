@@ -24,7 +24,7 @@ use crate::engine::dataplane_manager::dataplane_driver_factory::DataplaneDriverF
 use crate::entities::dataplane_transfers::TransferState;
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::signals::DataplaneSignalSender;
-use connector::ConnectorInstanceFacadeTrait;
+use connector_api::ConnectorInstanceFacadeTrait;
 use std::sync::Arc;
 use ymir_core::errors::Outcome;
 use ymir_keystore::SecretStoreTrait;

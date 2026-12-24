@@ -36,11 +36,9 @@ use connector::data::repo_traits::connector_instance_repo::MockConnectorInstance
 use connector::data::repo_traits::connector_template_repo::{
     ConnectorTemplateRepoTrait, MockConnectorTemplateRepoTrait,
 };
-use connector::entities::connector_template::ConnectorTemplateDto;
 use connector::services::connector_instance::service::ConnectorInstanceService;
-use connector::{
-    ConnectorInstanceRepoTrait, ConnectorInstanceServiceTrait, ConnectorInstantiationDto,
-};
+use connector::{ConnectorInstanceRepoTrait, ConnectorInstanceServiceTrait};
+use connector_api::{ConnectorInstantiationDto, ConnectorTemplateDto};
 use events::{EventCategory, EventEnvelope, EventOutcome, EventSeverity, EventSinkTrait};
 use serde_json::json;
 use urn::Urn;
@@ -306,7 +304,7 @@ async fn delete_instance_foreign_tenant_returns_not_found() {
         .times(1)
         .returning(|_, _| Ok(None));
 
-    let guard = connector::MockActiveTransferGuard::new();
+    let guard = connector_api::MockActiveTransferGuard::new();
     let svc = build_service(template_repo, instance_repo, distro_repo, distro_facade)
         .with_transfer_guard(Arc::new(guard));
     let res = svc.delete_instance_by_id(&tenant_2(), &urn).await;
@@ -470,7 +468,7 @@ async fn delete_instance_with_active_transfers_returns_conflict() {
         .times(1)
         .returning(move |_, _| Ok(Some(owned_instance_model(&urn_str))));
 
-    let mut guard = connector::MockActiveTransferGuard::new();
+    let mut guard = connector_api::MockActiveTransferGuard::new();
     guard
         .expect_count_active_transfers()
         .withf(move |id| *id == expected_urn)
@@ -502,7 +500,7 @@ async fn delete_instance_when_no_active_transfers_succeeds() {
     let urn_str = urn.to_string();
     let urn_lookup = urn_str.clone();
 
-    let mut guard = connector::MockActiveTransferGuard::new();
+    let mut guard = connector_api::MockActiveTransferGuard::new();
     guard
         .expect_count_active_transfers()
         .times(1)
@@ -561,7 +559,7 @@ async fn delete_instance_guard_emits_policy_decisions() {
         .times(1)
         .returning(move |_, _| Ok(Some(owned_instance_model(&deny_urn_str))));
 
-    let mut deny_guard = connector::MockActiveTransferGuard::new();
+    let mut deny_guard = connector_api::MockActiveTransferGuard::new();
     deny_guard
         .expect_count_active_transfers()
         .returning(|_| Ok(1));
@@ -588,7 +586,7 @@ async fn delete_instance_guard_emits_policy_decisions() {
     assert_eq!(deny_events[0].topic.as_str(), "usage_control:pdp:evaluated");
     assert_eq!(deny_events[0].payload_type, "usage_control.decision.v1");
 
-    let mut permit_guard = connector::MockActiveTransferGuard::new();
+    let mut permit_guard = connector_api::MockActiveTransferGuard::new();
     permit_guard
         .expect_count_active_transfers()
         .returning(|_| Ok(0));
@@ -642,7 +640,7 @@ fn removed_vault_ref_secret_source_is_rejected() {
         "type": "VAULT_REF",
         "content": { "path": "/secret", "key": "token" }
     });
-    let res = serde_json::from_value::<connector::SecretString>(raw);
+    let res = serde_json::from_value::<connector_api::SecretString>(raw);
     assert!(res.is_err());
 }
 
@@ -849,7 +847,7 @@ async fn upsert_rebinding_distribution_removes_idle_previous_instance() {
         .times(1)
         .returning(|_, id| Ok(distribution(id)));
 
-    let mut guard = connector::MockActiveTransferGuard::new();
+    let mut guard = connector_api::MockActiveTransferGuard::new();
     guard
         .expect_count_active_transfers()
         .times(1)

@@ -18,11 +18,11 @@
 //! TemplateParametersValidator: placeholders found in a template checked against its
 //! declared parameters for names, titles and types.
 
-use connector::entities::parameters::FoundParameter;
-use connector::entities::parameters::{FoundParameterType, ParameterDefinition, ParameterType};
+use connector_api::entities::parameters::FoundParameter;
+use connector_api::entities::parameters::{FoundParameterType, ParameterDefinition, ParameterType};
 use ymir_core::errors::Outcome;
 
-use connector::entities::parameters::template_parameters_validator::TemplateParametersValidator;
+use connector_api::entities::parameters::template_parameters_validator::TemplateParametersValidator;
 
 fn validate(
     found: &[FoundParameter],

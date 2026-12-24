@@ -17,17 +17,17 @@
 
 //! InstanceParametersMapBuilder: typed defaults, system parameters and their precedence.
 
-use connector::entities::connector_template::ConnectorMetadata;
-use connector::entities::connector_template::ConnectorTemplateDto;
-use connector::entities::parameters::{ParameterDefinition, ParameterType};
+use connector_api::entities::connector_template::ConnectorMetadata;
+use connector_api::entities::connector_template::ConnectorTemplateDto;
+use connector_api::entities::parameters::{ParameterDefinition, ParameterType};
 use serde_json::json;
 use std::collections::HashMap;
 
-use connector::entities::interaction::{InteractionConfig, PullLifecycle};
-use connector::entities::parameters::instance_parameters_map::*;
-use connector::entities::parameters::TemplateVecString;
-use connector::entities::resource::HttpSpec;
-use connector::{AuthenticationConfig, ProtocolSpec};
+use connector_api::entities::interaction::{InteractionConfig, PullLifecycle};
+use connector_api::entities::parameters::instance_parameters_map::*;
+use connector_api::entities::parameters::TemplateVecString;
+use connector_api::entities::resource::HttpSpec;
+use connector_api::{AuthenticationConfig, ProtocolSpec};
 
 const OWN_URL: &str = "http://localhost:8080";
 const OWN_URL_DOCKER: &str = "http://host.docker.internal:8080";

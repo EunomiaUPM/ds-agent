@@ -25,7 +25,7 @@ use axum::extract::State;
 use axum::http::{Request, StatusCode};
 use axum::routing::any;
 use axum::Router;
-use connector::{
+use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PushLifecycle, TemplateVecString,
     TransferLifetime,

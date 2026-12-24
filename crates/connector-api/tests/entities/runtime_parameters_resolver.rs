@@ -18,16 +18,16 @@
 //! RuntimeParametersResolver: `__RUNTIME_*__` placeholders filled from the subscribe response
 //! with jq, or from the keystore through a fake lookup.
 
-use connector::entities::parameters::keystore_lookup::KeystoreLookup;
-use connector::ConnectorInstanceDto;
+use connector_api::entities::parameters::keystore_lookup::KeystoreLookup;
+use connector_api::ConnectorInstanceDto;
 use std::sync::Arc;
 
-use connector::entities::auth_config::AuthenticationConfig;
-use connector::entities::interaction::{InteractionConfig, PushLifecycle};
-use connector::entities::parameters::runtime_parameters_resolver::*;
-use connector::entities::parameters::TemplateMapString;
-use connector::entities::resource::{HttpSpec, KafkaSpec};
-use connector::{ConnectorMetadata, ProtocolSpec, TemplateVecString};
+use connector_api::entities::auth_config::AuthenticationConfig;
+use connector_api::entities::interaction::{InteractionConfig, PushLifecycle};
+use connector_api::entities::parameters::runtime_parameters_resolver::*;
+use connector_api::entities::parameters::TemplateMapString;
+use connector_api::entities::resource::{HttpSpec, KafkaSpec};
+use connector_api::{ConnectorMetadata, ProtocolSpec, TemplateVecString};
 use serde_json::json;
 use std::collections::HashMap;
 use std::str::FromStr;

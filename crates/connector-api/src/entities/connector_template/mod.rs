@@ -37,12 +37,9 @@
 use common_dsp::eunomia::EUNOMIA_CONNECTOR_CONTEXT_URL;
 use sea_orm::prelude::DateTimeWithTimeZone;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use ymir_core::errors::Outcome;
 use ymir_core::types::JsonLdType;
-use ymir_oauth::Owner;
 
-use crate::data::entities::connector_templates::NewConnectorTemplateModel;
 use crate::entities::auth_config::AuthenticationConfig;
 use crate::entities::interaction::InteractionConfig;
 use crate::entities::parameters::ParameterDefinition;
@@ -97,27 +94,5 @@ impl ConnectorTemplateDto {
             }
         }
         Ok(())
-    }
-
-    /// Serializes the auth, interaction and parameter sections into a row of `owner`.
-    pub fn into_model(self, owner: Owner) -> Outcome<NewConnectorTemplateModel> {
-        let authentication = serde_json::to_value(self.authentication)?;
-        let interaction = serde_json::to_value(self.interaction)?;
-        let parameters = serde_json::to_value(self.parameters)?;
-        let mut spec = json!({
-            "authentication": authentication,
-            "interaction": interaction,
-            "parameters": parameters,
-        });
-        if let Some(desc) = self.metadata.description {
-            spec["description"] = json!(desc);
-        }
-        Ok(NewConnectorTemplateModel {
-            owner,
-            name: self.metadata.name,
-            version: self.metadata.version,
-            author: self.metadata.author,
-            spec,
-        })
     }
 }

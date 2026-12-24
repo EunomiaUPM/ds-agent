@@ -22,7 +22,7 @@ use std::sync::Arc;
 use events::{EventContext, EventSinkTrait, ResourceAction, TypedEventSink};
 
 use crate::entities::connector_lifecycle::ConnectorLifecyclePayload;
-use crate::entities::policy_decision::{PolicyDecisionOutcome, PolicyDecisionPayload};
+use connector_api::entities::policy_decision::{PolicyDecisionOutcome, PolicyDecisionPayload};
 
 /// Emits the lifecycle of templates and instances.
 #[derive(Clone)]

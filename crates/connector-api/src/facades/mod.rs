@@ -15,14 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Connector instances offered to other agents.
+//! What the connector offers to other agents, and what it asks them before deleting an instance.
 
 use crate::entities::connector_instance::ConnectorInstanceDto;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 
-pub mod local;
 pub mod remote;
+pub mod transfer_guard;
 
 /// Connector instances as seen by agents outside the catalog (dataplane, transfer).
 #[mockall::automock]

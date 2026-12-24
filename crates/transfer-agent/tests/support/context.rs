@@ -29,7 +29,7 @@ use common_access::facades::auth::participants::{
 use common_access::facades::auth::registry::MockRegistryFacadeTrait;
 use common_access::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common_test_utils::grpc::StubTokenValidator;
-use connector::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};
+use connector_api::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};
 use dataplane_api::hooks::DataPlaneFacadeTrait;
 use dataplane_api::hooks::MockDataPlaneFacadeTrait;
 use events::NoopEventSink;

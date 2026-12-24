@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use connector::ActiveTransferGuard;
+use connector_api::ActiveTransferGuard;
 use dataplane::setup::DataplaneModule;
 use events::EventSinkTrait;
 use sea_orm_migration::MigrationTrait;

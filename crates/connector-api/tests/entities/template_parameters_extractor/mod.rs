@@ -23,17 +23,17 @@ mod fields;
 mod http;
 mod kafka;
 
-use connector::entities::parameters::connector_template_walker::ConnectorTemplateWalker;
-use connector::entities::parameters::{FoundParameterType, TemplateMapString};
-use connector::TemplateVecString;
+use connector_api::entities::parameters::connector_template_walker::ConnectorTemplateWalker;
+use connector_api::entities::parameters::{FoundParameterType, TemplateMapString};
+use connector_api::TemplateVecString;
 use std::collections::HashMap;
 
-use connector::entities::auth_config::{ApiKeyLocation, BasicAuthConfig, OAuthGrantType};
-use connector::entities::common::secret_management::{SecretSource, SecretString};
-use connector::entities::connector_template::ConnectorTemplateDto;
-use connector::entities::parameters::template_parameters_extractor::TemplateParametersExtractor;
-use connector::entities::resource::KafkaSpec;
-use connector::{
+use connector_api::entities::auth_config::{ApiKeyLocation, BasicAuthConfig, OAuthGrantType};
+use connector_api::entities::common::secret_management::{SecretSource, SecretString};
+use connector_api::entities::connector_template::ConnectorTemplateDto;
+use connector_api::entities::parameters::template_parameters_extractor::TemplateParametersExtractor;
+use connector_api::entities::resource::KafkaSpec;
+use connector_api::{
     AuthenticationConfig, ConnectorMetadata, HttpSpec, InteractionConfig, ProtocolSpec,
     PullLifecycle, PushLifecycle,
 };

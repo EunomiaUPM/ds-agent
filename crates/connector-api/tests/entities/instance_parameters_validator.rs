@@ -18,11 +18,11 @@
 //! InstanceParametersValidator: instance parameters checked against the template's
 //! definitions for presence, type and unknown keys.
 
-use connector::entities::parameters::{ParameterDefinition, ParameterType};
+use connector_api::entities::parameters::{ParameterDefinition, ParameterType};
 use std::collections::HashMap;
 use ymir_core::errors::Outcome;
 
-use connector::entities::parameters::instance_parameters_validator::*;
+use connector_api::entities::parameters::instance_parameters_validator::*;
 use serde_json::json;
 
 fn make_def(name: &str, param_type: ParameterType) -> ParameterDefinition {

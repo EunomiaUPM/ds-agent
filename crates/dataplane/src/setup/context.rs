@@ -20,7 +20,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use connector::{ConnectorInstanceFacadeTrait, KeystoreLookup};
+use connector_api::{ConnectorInstanceFacadeTrait, KeystoreLookup};
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;

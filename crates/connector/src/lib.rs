@@ -20,11 +20,10 @@
 //!
 //! Templates carry `{{__PARAM__}}` placeholders that each instance fills in; secrets can be
 //! resolved from the keystore at runtime. There is no binary: the catalog agent mounts
-//! [`ConnectorModule`] under `{api}/connector`, and other agents reach the instances through
-//! [`ConnectorInstanceFacadeTrait`], in-process or over HTTP. The DSL is described in `DESIGN.md`.
+//! [`ConnectorModule`] under `{api}/connector`. What other agents need, templates, instances and
+//! the facade to read them, is in `connector_api`. The DSL is described in `DESIGN.md`.
 //!
-//! Modules: [`entities`] (templates, instances, auth and interaction config), [`services`],
-//! [`facades`], [`data`], [`http`], [`setup`].
+//! Modules: [`services`], [`data`], [`http`], [`facades`], [`setup`].
 
 pub mod config;
 pub mod data;
@@ -36,37 +35,9 @@ pub mod setup;
 
 pub use data::migrations::get_connector_migrations;
 pub use data::repo_traits::connector_instance_repo::ConnectorInstanceRepoTrait;
-pub use entities::connector_instance;
-pub use entities::connector_instance::{ConnectorInstanceDto, ConnectorInstantiationDto};
 pub use entities::errors::ConnectorErrors;
-pub use entities::interaction::{
-    InteractionConfig, PullLifecycle, PushLifecycle, TransferLifetime, MAX_INTERACTION_RETRIES,
-    MAX_POLICY_CACHE_TTL_SECS,
-};
-pub use entities::parameters::TemplateVecString;
-pub use entities::resource::{
-    HttpSpec, KafkaOffsetReset, KafkaSaslMechanism, KafkaSecurityProtocol, KafkaSpec, ProtocolSpec,
-    ALLOWED_KAFKA_CLIENT_PROPERTIES,
-};
-pub use facades::connector_instance_facade::local::ConnectorInstanceLocalFacade;
-pub use facades::connector_instance_facade::remote::ConnectorInstanceRemoteFacade;
-pub use facades::connector_instance_facade::{
-    ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait,
-};
-pub use setup::{
-    ActiveTransferGuard, ConnectorModule, ConnectorPorts, LateBoundTransferGuard,
-    MockActiveTransferGuard,
-};
-
-pub use entities::auth_config::{
-    ApiKeyLocation, AuthenticationConfig, BasicAuthConfig, OAuthGrantType, TokenExpireAction,
-};
-pub use entities::common::secret_management::{SecretSource, SecretString};
-pub use entities::parameters::runtime_parameters_resolver::RuntimeParametersResolver;
-
-pub use entities::connector_template::{ConnectorMetadata, ConnectorTemplateDto};
-pub use entities::parameters::keystore_lookup::KeystoreLookup;
-pub use entities::parameters::{template_runtime_parameter_regex, template_runtime_secret_regex};
+pub use facades::local::ConnectorInstanceLocalFacade;
 pub use services::connector_instance::ConnectorInstanceServiceTrait;
 pub use services::connector_template::ConnectorTemplateServiceTrait;
 pub use services::connector_template::MockConnectorTemplateServiceTrait;
+pub use setup::{ConnectorModule, ConnectorPorts};

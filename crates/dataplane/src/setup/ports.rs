@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use connector::ConnectorInstanceFacadeTrait;
+use connector_api::ConnectorInstanceFacadeTrait;
 use policy_api::services::credentials::CredentialSource;
 use policy_api::services::decision::PolicyDecisionPointTrait;
 use ymir_keystore::KeystoreStores;

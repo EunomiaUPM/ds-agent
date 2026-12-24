@@ -28,7 +28,7 @@ use dataplane::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use std::sync::Arc;
 
 use crate::support::settings::transfer_config_fixture;
-use connector::{
+use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     ProtocolSpec, PushLifecycle, TemplateVecString,
 };
@@ -41,7 +41,7 @@ use dataplane::DataplaneAddress;
 use std::str::FromStr;
 use urn::Urn;
 
-use connector::MockConnectorInstanceFacadeTrait;
+use connector_api::MockConnectorInstanceFacadeTrait;
 
 // Entity mock that handles the create call made by DataplaneContext::from_init,
 // reflecting back the role and mode from the NewDataplaneTransferDto it receives.

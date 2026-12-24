@@ -23,9 +23,9 @@ use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;
 
-use crate::entities::connector_instance::ConnectorInstanceDto;
-use crate::facades::connector_instance_facade::ConnectorInstanceFacadeTrait;
 use crate::services::connector_instance::ConnectorInstanceServiceTrait;
+use connector_api::entities::connector_instance::ConnectorInstanceDto;
+use connector_api::ConnectorInstanceFacadeTrait;
 
 /// Instances read straight from the connector service, when it shares the process.
 pub struct ConnectorInstanceLocalFacade {

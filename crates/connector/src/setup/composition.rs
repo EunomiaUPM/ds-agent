@@ -30,10 +30,10 @@ use ymir_module_loader::{AgentModuleTrait, RootContext};
 use super::context::AppContext;
 use super::ConnectorPorts;
 use crate::config::ConnectorSettings;
-use crate::facades::connector_instance_facade::local::ConnectorInstanceLocalFacade;
-use crate::facades::connector_instance_facade::ConnectorInstanceFacadeTrait;
+use crate::facades::local::ConnectorInstanceLocalFacade;
 use crate::http::connector_instance::ConnectorInstanceRouter;
 use crate::http::connector_template::ConnectorTemplateRouter;
+use connector_api::ConnectorInstanceFacadeTrait;
 
 /// Connector as a module mounted by the catalog agent.
 pub struct ConnectorModule {

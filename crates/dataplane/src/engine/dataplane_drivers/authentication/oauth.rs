@@ -21,7 +21,7 @@ use crate::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, ResolvedAuthCredentials,
 };
 use crate::errors::DataplaneError;
-use connector::{
+use connector_api::{
     template_runtime_secret_regex, AuthenticationConfig, ConnectorInstanceDto, KeystoreLookup,
     OAuthGrantType, TemplateVecString, TokenExpireAction,
 };

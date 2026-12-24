@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use connector::MAX_POLICY_CACHE_TTL_SECS;
+use connector_api::MAX_POLICY_CACHE_TTL_SECS;
 use serde::{Deserialize, Serialize};
 use ymir_core::config::editable::EditableTrait;
 use ymir_core::errors::{BadFormat, Errors, Outcome};

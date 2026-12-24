@@ -39,7 +39,7 @@ use serde_json::json;
 use std::str::FromStr;
 use urn::Urn;
 
-use connector::MockConnectorInstanceFacadeTrait;
+use connector_api::MockConnectorInstanceFacadeTrait;
 
 const DP_URN: &str = "urn:dataplane-transfer:1";
 const TP_URN: &str = "urn:transfer-process:1";

@@ -25,7 +25,7 @@ use dataplane::engine::dataplane_manager::dataplane_driver_factory::DataplaneDri
 use std::sync::Arc;
 
 use crate::support::settings::transfer_config_fixture;
-use connector::{
+use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     ProtocolSpec, PushLifecycle, TemplateVecString,
 };
@@ -44,7 +44,7 @@ use dataplane::DataplaneAddress;
 use std::str::FromStr;
 use urn::Urn;
 
-use connector::MockConnectorInstanceFacadeTrait;
+use connector_api::MockConnectorInstanceFacadeTrait;
 
 const DP_URN: &str = "urn:dataplane-transfer:1";
 const TP_URN: &str = "urn:transfer-process:1";

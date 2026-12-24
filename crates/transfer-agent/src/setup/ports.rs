@@ -25,7 +25,7 @@ use common_access::facades::agreement::remote::AgreementRemoteFacade;
 use common_access::facades::auth::AuthPorts;
 use common_access::facades::catalog::CatalogFacadeTrait;
 use common_access::facades::catalog::remote::CatalogRemoteFacade;
-use connector::{ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
+use connector_api::{ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
 use events::EventSinkTrait;
 use policy_api::services::group_store::PolicyGroupStoreTrait;
 use policy_store::PolicyStore;

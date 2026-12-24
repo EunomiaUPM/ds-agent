@@ -22,17 +22,17 @@ use events::{EventActor, EventContext, EventSinkTrait, NoopEventSink};
 use log::error;
 use ymir_core::errors::{Errors, Outcome};
 
-use crate::data::entities::connector_templates;
+use crate::data::entities::connector_templates::{self, NewConnectorTemplateModel};
 use crate::data::factory_trait::ConnectorRepoTrait;
-use crate::entities::auth_config::AuthenticationConfig;
-use crate::entities::connector_template::{ConnectorMetadata, ConnectorTemplateDto};
-use crate::entities::interaction::InteractionConfig;
-use crate::entities::parameters::connector_template_walker::ConnectorTemplateWalker;
-use crate::entities::parameters::template_parameters_extractor::TemplateParametersExtractor;
-use crate::entities::parameters::template_parameters_validator::TemplateParametersValidator;
-use crate::entities::parameters::ParameterDefinition;
 use crate::services::connector_template::ConnectorTemplateServiceTrait;
 use crate::services::events::ConnectorEvents;
+use connector_api::entities::auth_config::AuthenticationConfig;
+use connector_api::entities::connector_template::{ConnectorMetadata, ConnectorTemplateDto};
+use connector_api::entities::interaction::InteractionConfig;
+use connector_api::entities::parameters::connector_template_walker::ConnectorTemplateWalker;
+use connector_api::entities::parameters::template_parameters_extractor::TemplateParametersExtractor;
+use connector_api::entities::parameters::template_parameters_validator::TemplateParametersValidator;
+use connector_api::entities::parameters::ParameterDefinition;
 
 pub struct ConnectorTemplateService {
     repo: Arc<dyn ConnectorRepoTrait>,
@@ -197,13 +197,11 @@ impl ConnectorTemplateServiceTrait for ConnectorTemplateService {
         validator.validate()?;
 
         // persist
-        let new_model = new_template
-            .clone()
-            .into_model(Owner::private(user))
+        let new_model = NewConnectorTemplateModel::of(new_template.clone(), Owner::private(user))
             .map_err(|e: Errors| {
-                error!("{e}");
-                Errors::parse(format!("Error preparing template model: {e}"))
-            })?;
+            error!("{e}");
+            Errors::parse(format!("Error preparing template model: {e}"))
+        })?;
         let saved_model = self
             .repo
             .get_templates_repo()

@@ -22,7 +22,7 @@ use axum::http::header::AUTHORIZATION;
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use connector::ApiKeyLocation;
+use connector_api::ApiKeyLocation;
 use std::str::FromStr;
 use ymir_client::{ClientTrait, TraceContext};
 use ymir_client::{Method, Response, StreamBody};

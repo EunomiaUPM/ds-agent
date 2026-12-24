@@ -89,7 +89,7 @@ impl DataplaneModule {
     }
 
     /// Guard consulted by the connector service before deleting a connector instance.
-    pub fn active_transfer_guard(&self) -> Arc<dyn connector::ActiveTransferGuard> {
+    pub fn active_transfer_guard(&self) -> Arc<dyn connector_api::ActiveTransferGuard> {
         Arc::new(DataplaneActiveTransferGuard {
             repo: self.ctx.repo.clone(),
         })
@@ -162,7 +162,7 @@ impl AgentModuleTrait for DataplaneModule {
 
     /// The audit worker owns its queue, so it is handed over once.
     fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
-        let ks: Arc<dyn connector::KeystoreLookup> = self.ctx.keystore_lookup.clone();
+        let ks: Arc<dyn connector_api::KeystoreLookup> = self.ctx.keystore_lookup.clone();
         let recovery = KafkaRecovery::new(
             self.ctx.repo.clone(),
             self.ctx.connector.clone(),
@@ -188,7 +188,7 @@ struct DataplaneActiveTransferGuard {
 }
 
 #[async_trait::async_trait]
-impl connector::ActiveTransferGuard for DataplaneActiveTransferGuard {
+impl connector_api::ActiveTransferGuard for DataplaneActiveTransferGuard {
     async fn count_active_transfers(&self, instance_id: &urn::Urn) -> Outcome<u64> {
         self.repo
             .get_dataplane_transfers_repo()

@@ -20,8 +20,8 @@
 
 use crate::support::settings::transfer_config_fixture;
 use common_test_utils::scopes::TestUsers;
-use connector::entities::resource::KafkaSpec;
-use connector::{
+use connector_api::entities::resource::KafkaSpec;
+use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PushLifecycle, TemplateVecString,
 };

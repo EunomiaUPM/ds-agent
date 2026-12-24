@@ -21,7 +21,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common_test_utils::scopes::TestUsers;
-use connector::entities::policy_decision::PolicyDecisionOutcome;
+use connector_api::entities::policy_decision::PolicyDecisionOutcome;
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::transfer_event::{MockTransferEventRepo, TransferEventRepo};
 use dataplane::data::sea_orm::orm::dataplane_transfers;

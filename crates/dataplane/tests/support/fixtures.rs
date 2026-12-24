@@ -18,7 +18,7 @@
 //! Dataplane contexts wired with each auth config, and the mocks the handlers need.
 
 use super::settings::transfer_config_fixture;
-use connector::{
+use connector_api::{
     ApiKeyLocation, AuthenticationConfig, BasicAuthConfig, ConnectorInstanceDto, ConnectorMetadata,
     HttpSpec, InteractionConfig, OAuthGrantType, ProtocolSpec, PullLifecycle, SecretSource,
     SecretString, TemplateVecString,
@@ -38,7 +38,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use urn::Urn;
 
-use connector::MockConnectorInstanceFacadeTrait;
+use connector_api::MockConnectorInstanceFacadeTrait;
 
 fn tp_urn() -> Urn {
     Urn::from_str("urn:transfer-process:test-1").unwrap()

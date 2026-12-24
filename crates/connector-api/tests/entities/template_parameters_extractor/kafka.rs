@@ -18,7 +18,7 @@
 //! Placeholders found in Kafka specs: topic, brokers, groupId and clientProperties.
 
 use super::*;
-use connector::entities::parameters::TemplateMapString;
+use connector_api::entities::parameters::TemplateMapString;
 use std::collections::HashMap;
 
 /// A placeholder in the topic field should be extracted.

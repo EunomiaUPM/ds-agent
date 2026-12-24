@@ -21,7 +21,7 @@ use crate::engine::dataplane_manager::dataplane_runtime::{
     DataplaneRuntime, ResolvedAuthCredentials,
 };
 use crate::errors::DataplaneError;
-use connector::AuthenticationConfig;
+use connector_api::AuthenticationConfig;
 use ymir_core::errors::Outcome;
 
 #[derive(Debug)]

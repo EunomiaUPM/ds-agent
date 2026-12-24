@@ -19,7 +19,7 @@
 
 use axum::http::header::AUTHORIZATION;
 use axum::http::HeaderMap;
-use connector::ApiKeyLocation;
+use connector_api::ApiKeyLocation;
 use dataplane::engine::dataplane_manager::dataplane_runtime::ResolvedAuthCredentials;
 
 use dataplane::engine::dataplane_drivers::proxy::http::HttpProxyDriver;

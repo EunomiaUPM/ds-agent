@@ -22,7 +22,7 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use connector::{ConnectorInstanceFacadeTrait, KeystoreLookup};
+use connector_api::{ConnectorInstanceFacadeTrait, KeystoreLookup};
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_core::types::access::UserInfo;

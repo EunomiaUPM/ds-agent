@@ -20,7 +20,7 @@
 use dataplane::engine::dataplane_drivers::DriverAuthenticatorTrait;
 use dataplane::engine::dataplane_manager::dataplane_runtime::ResolvedAuthCredentials;
 
-use connector::ApiKeyLocation;
+use connector_api::ApiKeyLocation;
 use dataplane::engine::dataplane_drivers::authentication::api_key::*;
 
 use crate::support::fixtures::{api_key_context, bearer_context, consumer_context};

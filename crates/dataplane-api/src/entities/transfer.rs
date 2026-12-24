@@ -20,7 +20,7 @@
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 
-use connector::ConnectorInstanceDto;
+use connector_api::ConnectorInstanceDto;
 use serde::{Deserialize, Serialize};
 
 /// Who moves the data: the provider pushes or the consumer pulls.

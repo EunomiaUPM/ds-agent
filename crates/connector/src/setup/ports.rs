@@ -18,48 +18,10 @@
 //! What the connector gets from others: the catalog that hosts it, and who knows the transfers
 //! under way.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use common_access::facades::catalog::CatalogFacadeTrait;
-use urn::Urn;
-use ymir_core::errors::Outcome;
-
-/// Port queried before deleting a connector instance so in-flight transfers are never orphaned.
-#[mockall::automock]
-#[async_trait::async_trait]
-pub trait ActiveTransferGuard: Send + Sync + 'static {
-    /// Number of non-terminated dataplane transfers currently referencing `instance_id`.
-    async fn count_active_transfers(&self, instance_id: &Urn) -> Outcome<u64>;
-}
-
-/// Late-bound [`ActiveTransferGuard`] of the monolith, where the catalog is composed before the
-/// dataplane that answers. Defaults to `0` until bound.
-#[derive(Default)]
-pub struct LateBoundTransferGuard {
-    inner: OnceLock<Arc<dyn ActiveTransferGuard>>,
-}
-
-impl LateBoundTransferGuard {
-    pub fn new() -> Self {
-        Self {
-            inner: OnceLock::new(),
-        }
-    }
-
-    pub fn bind(&self, guard: Arc<dyn ActiveTransferGuard>) {
-        let _ = self.inner.set(guard);
-    }
-}
-
-#[async_trait::async_trait]
-impl ActiveTransferGuard for LateBoundTransferGuard {
-    async fn count_active_transfers(&self, instance_id: &Urn) -> Outcome<u64> {
-        match self.inner.get() {
-            Some(guard) => guard.count_active_transfers(instance_id).await,
-            None => Ok(0),
-        }
-    }
-}
+use connector_api::ActiveTransferGuard;
 
 /// What the catalog gives the connector.
 #[derive(Clone)]

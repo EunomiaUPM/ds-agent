@@ -21,7 +21,7 @@ use crate::engine::dataplane_manager::dataplane_proxy::{
     DataplaneProxy, DataplaneProxyEgress, DataplaneProxyIngress,
 };
 use crate::errors::DataplaneError;
-use connector::{InteractionConfig, ProtocolSpec};
+use connector_api::{InteractionConfig, ProtocolSpec};
 use ymir_core::errors::Outcome;
 
 #[derive(Debug)]

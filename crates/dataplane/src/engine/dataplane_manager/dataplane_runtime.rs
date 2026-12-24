@@ -21,7 +21,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use connector::{template_runtime_secret_regex, ApiKeyLocation, KeystoreLookup, TransferLifetime};
+use connector_api::{
+    template_runtime_secret_regex, ApiKeyLocation, KeystoreLookup, TransferLifetime,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ymir_core::errors::Outcome;

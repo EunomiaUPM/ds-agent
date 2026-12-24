@@ -29,7 +29,7 @@ use ymir_core::types::JsonLd;
 use ymir_vault::VaultTrait;
 
 use crate::entities::connector_instance::ConnectorInstanceDto;
-use crate::facades::connector_instance_facade::ConnectorInstanceFacadeTrait;
+use crate::facades::ConnectorInstanceFacadeTrait;
 
 /// Instances read from the catalog agent's connector API.
 ///

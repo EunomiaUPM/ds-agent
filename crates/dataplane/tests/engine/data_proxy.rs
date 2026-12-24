@@ -22,7 +22,7 @@ use axum::extract::{OriginalUri, State};
 use axum::http::{HeaderMap, Request, StatusCode};
 use axum::routing::any;
 use axum::Router;
-use connector::{ApiKeyLocation, TransferLifetime};
+use connector_api::{ApiKeyLocation, TransferLifetime};
 use dataplane::data::factory_trait::MockDataplaneRepoTrait;
 use dataplane::data::repo::transfer_event::MockTransferEventRepo;
 use dataplane::data::sea_orm::orm::{dataplane_transfers, transfer_event};
@@ -1169,7 +1169,7 @@ async fn blocks_path_traversal_without_failing_transfer_and_merges_base_query_cl
             auth: ResolvedAuthCredentials::ApiKey {
                 key: "api_key".to_string(),
                 value: "a+b=c&d".to_string(),
-                location: connector::ApiKeyLocation::Query,
+                location: connector_api::ApiKeyLocation::Query,
             },
             subscription: serde_json::Value::Null,
             unsubscription: serde_json::Value::Null,
@@ -1230,7 +1230,7 @@ async fn preserves_multivalue_headers_and_retries_once_on_upstream_oauth2_401() 
     use axum::response::IntoResponse;
     use axum::routing::{get, post};
     use axum::Form;
-    use connector::{
+    use connector_api::{
         AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
         MockConnectorInstanceFacadeTrait, OAuthGrantType, ProtocolSpec, PullLifecycle,
         TemplateVecString, TokenExpireAction,

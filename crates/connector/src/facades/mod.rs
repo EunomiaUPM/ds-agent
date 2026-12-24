@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The port the connector offers (instances) across agent boundaries; the catalog it consumes is
-//! the contract published in `common_access::facades::catalog`.
+//! The connector's instances, read in-process by the agents that share it.
 
-pub mod connector_instance_facade;
+pub mod local;

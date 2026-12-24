@@ -21,7 +21,7 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use connector::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait, TransferLifetime};
+use connector_api::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait, TransferLifetime};
 use dataplane_api::entities::DataplaneSignal;
 use urn::Urn;
 use ymir_core::errors::Outcome;

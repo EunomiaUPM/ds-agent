@@ -22,7 +22,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use common_access::facades::catalog::CatalogDistribution;
-use connector::ConnectorInstanceDto;
+use connector_api::ConnectorInstanceDto;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 

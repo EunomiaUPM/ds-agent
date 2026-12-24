@@ -27,7 +27,7 @@ use axum::extract::State;
 use axum::routing::post;
 use axum::{Form, Json, Router};
 use chrono::Utc;
-use connector::{
+use connector_api::{
     ApiKeyLocation, AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec,
     InteractionConfig, KeystoreLookup, MockConnectorInstanceFacadeTrait, OAuthGrantType,
     ProtocolSpec, PullLifecycle, TemplateVecString, TokenExpireAction,

@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common_workers::PeriodicTaskTrait;
-use connector::{
+use connector_api::{
     ConnectorInstanceFacadeTrait, InteractionConfig, KeystoreLookup, ProtocolSpec,
     RuntimeParametersResolver,
 };

@@ -26,7 +26,7 @@ use crate::engine::dataplane_manager::dataplane_handlers_provider_push::Dataplan
 use crate::entities::dataplane_transfers::{InteractionMode, TransferRole};
 use crate::services::dataplane_transfers::DataplaneTransferServiceTrait;
 use crate::signals::DataplaneSignalSender;
-use connector::ConnectorInstanceFacadeTrait;
+use connector_api::ConnectorInstanceFacadeTrait;
 use std::sync::Arc;
 use ymir_keystore::SecretStoreTrait;
 

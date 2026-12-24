@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use common_access::facades::agreement::notices::AgreementNotices;
 use common_access::facades::auth::AuthPorts;
-use connector::LateBoundTransferGuard;
+use connector_api::LateBoundTransferGuard;
 use transfer_agent::setup::AgentExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;

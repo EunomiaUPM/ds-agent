@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 
 use common_access::facades::agreement::MockAgreementFacadeTrait;
 use common_access::facades::catalog::{CatalogDistribution, MockCatalogFacadeTrait};
-use connector::{ConnectorInstanceDto, MockConnectorInstanceFacadeTrait};
+use connector_api::{ConnectorInstanceDto, MockConnectorInstanceFacadeTrait};
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, EditDataplaneTransferDto, TransferState,
 };

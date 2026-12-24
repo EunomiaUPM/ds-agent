@@ -29,9 +29,9 @@ use ymir_core::types::JsonLd;
 use ymir_data::query::QuerySpec;
 use ymir_http::extract::Extract;
 
-use crate::entities::connector_template::ConnectorTemplateDto;
 use crate::entities::filters::ConnectorTemplateFilter;
 use crate::services::connector_template::ConnectorTemplateServiceTrait;
+use connector_api::entities::connector_template::ConnectorTemplateDto;
 
 #[derive(Clone)]
 pub struct ConnectorTemplateRouter {

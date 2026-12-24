@@ -31,7 +31,7 @@ use common_access::facades::catalog::{
     CatalogDataset, CatalogDistribution, MockCatalogFacadeTrait,
 };
 use common_dsp::odrl::{OdrlAgreement, OdrlPermission};
-use connector::{
+use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle, TemplateVecString,
 };

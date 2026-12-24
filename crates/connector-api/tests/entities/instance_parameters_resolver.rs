@@ -18,18 +18,18 @@
 //! InstanceParametersResolver: placeholders filled from instance parameters across the
 //! template's protocol and auth fields.
 
-use connector::entities::connector_template::ConnectorMetadata;
-use connector::entities::connector_template::ConnectorTemplateDto;
-use connector::entities::parameters::{TemplateMapString, TemplateVecString};
+use connector_api::entities::connector_template::ConnectorMetadata;
+use connector_api::entities::connector_template::ConnectorTemplateDto;
+use connector_api::entities::parameters::{TemplateMapString, TemplateVecString};
 use std::collections::HashMap;
 
-use connector::entities::auth_config::BasicAuthConfig;
-use connector::entities::auth_config::{ApiKeyLocation, OAuthGrantType};
-use connector::entities::common::secret_management::{SecretSource, SecretString};
-use connector::entities::interaction::{InteractionConfig, PullLifecycle, PushLifecycle};
-use connector::entities::parameters::instance_parameters_resolver::*;
-use connector::entities::resource::{HttpSpec, KafkaSpec};
-use connector::{AuthenticationConfig, ProtocolSpec};
+use connector_api::entities::auth_config::BasicAuthConfig;
+use connector_api::entities::auth_config::{ApiKeyLocation, OAuthGrantType};
+use connector_api::entities::common::secret_management::{SecretSource, SecretString};
+use connector_api::entities::interaction::{InteractionConfig, PullLifecycle, PushLifecycle};
+use connector_api::entities::parameters::instance_parameters_resolver::*;
+use connector_api::entities::resource::{HttpSpec, KafkaSpec};
+use connector_api::{AuthenticationConfig, ProtocolSpec};
 use serde_json::json;
 
 fn pull_http(url: &str) -> ConnectorTemplateDto {

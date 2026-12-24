@@ -24,8 +24,8 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use connector::entities::parameters::{TemplateMapString, TemplateVecString};
-use connector::{
+use connector_api::entities::parameters::{TemplateMapString, TemplateVecString};
+use connector_api::{
     KafkaOffsetReset, KafkaSaslMechanism, KafkaSecurityProtocol, KafkaSpec,
     RuntimeParametersResolver, ALLOWED_KAFKA_CLIENT_PROPERTIES,
 };

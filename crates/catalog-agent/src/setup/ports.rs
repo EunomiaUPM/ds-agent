@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use common_access::facades::auth::AuthPorts;
-use connector::ActiveTransferGuard;
+use connector_api::ActiveTransferGuard;
 use ymir_module_loader::config::ConnectionConfigTrait;
 use ymir_module_loader::RootContext;
 

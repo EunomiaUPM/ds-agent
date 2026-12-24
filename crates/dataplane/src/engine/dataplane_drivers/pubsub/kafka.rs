@@ -26,7 +26,7 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use connector::{InteractionConfig, KeystoreLookup, ProtocolSpec, RuntimeParametersResolver};
+use connector_api::{InteractionConfig, KeystoreLookup, ProtocolSpec, RuntimeParametersResolver};
 use serde_json::json;
 use urn::Urn;
 use ymir_core::errors::Outcome;

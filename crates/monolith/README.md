@@ -28,6 +28,7 @@ src/
     ├── agents.rs        Catalog, negotiation and transfer, each over the ones before
     └── boot.rs          AgentBoot: config, migrations, PublicRefsModule, WellKnownModule, seeders
 tests/
+├── architecture/    Which crates may depend on which: the map of the agents
 ├── dsp/             End-to-end DSP catalog, negotiation, HTTP pull/push, Kafka, dataplane auth, events/keystore and BFF gateway flows
 ├── repos/           SQL, Redis Lua and Vault KV2 persistence contract tests
 ├── security/        Automated negative security regressions (P0-1..P0-8 & anti-SSRF matrix)

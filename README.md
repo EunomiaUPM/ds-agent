@@ -131,6 +131,20 @@ Each box is a crate of this workspace:
 | Extensions | [`extensions/`](extensions): pluggable compile-time packages (`policy/`, `control-plane/`, `dataplane/`) linked via `ext_*` features |
 | Certified distribution | [`monolith`](crates/monolith): every agent composed in one process (`ghcr.io/eunomiaupm/ds-agent`) |
 
+An agent never uses the inside of another one: it asks through what the other offers in
+[`crates/api`](crates/api), which answers alike in one process and over HTTP. Who asks whom:
+
+```mermaid
+flowchart LR
+    NEG["Contracts"] -- catalog-api --> CAT["Catalog"]
+    TRA["Transfers"] -- catalog-api, connector-api --> CAT
+    TRA -- agreement-api --> NEG
+```
+
+A new arrow is added on purpose in
+[`agent_map.rs`](crates/monolith/tests/architecture/agent_map.rs), which fails on any other
+dependency.
+
 Every crate has its own README with its structure, API and tests.
 
 ## Getting started

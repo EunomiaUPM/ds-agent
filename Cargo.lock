@@ -3460,7 +3460,6 @@ dependencies = [
  "common-flow",
  "common-test-utils",
  "common-web",
- "connector-api",
  "dataplane",
  "futures-util",
  "http-body-util",

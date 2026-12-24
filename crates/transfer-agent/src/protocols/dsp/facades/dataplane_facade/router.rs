@@ -20,9 +20,9 @@
 
 use std::sync::Arc;
 
-use dataplane_api::entities::DataAddressDto;
-use dataplane_api::extensions::BuiltDataPlane;
-use dataplane_api::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
+use dataplane_spi::entities::DataAddressDto;
+use dataplane_spi::extensions::BuiltDataPlane;
+use dataplane_spi::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
 use ymir_core::errors::{Errors, Outcome};
 
 /// The data planes `transfer.dataplane` froze, built.

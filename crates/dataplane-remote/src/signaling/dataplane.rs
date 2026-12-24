@@ -21,8 +21,8 @@
 use std::sync::Arc;
 
 use common_extensions::DataPlaneConfig;
-use dataplane_api::entities::{DataAddressDto, TransferRole};
-use dataplane_api::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
+use dataplane_spi::entities::{DataAddressDto, TransferRole};
+use dataplane_spi::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
 use ymir_core::errors::Outcome;
 
 use crate::signaling::messages::{DataFlowMessage, DataFlowTransition, FlowMove, FlowOpening};

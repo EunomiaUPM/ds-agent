@@ -18,7 +18,7 @@
 //! Outbound transfer rules: what the RPC body needs, what each role may send and to whom.
 
 use common_dsp::odrl::OdrlAgreement;
-use dataplane_api::entities::TransferRole::{Consumer, Provider, Relay};
+use dataplane_spi::entities::TransferRole::{Consumer, Provider, Relay};
 use serde_json::json;
 use transfer_agent::protocols::dsp::entities::context_rpc::{
     TransferRpcBody, TransferRpcRaw, TransferRpcRdf, TransferRpcTyped,
@@ -33,8 +33,7 @@ use transfer_agent::protocols::dsp::entities::state::TransferDSPState::{
 use transfer_agent::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute::{
     ByConsumer, ByProvider, OnRequest,
 };
-use transfer_agent::protocols::dsp::services::validator::TransferRpcRules;
-use transfer_agent::protocols::dsp::services::validator::TransferRules;
+use transfer_agent::protocols::dsp::services::validator::{TransferRpcRules, TransferRules};
 
 async fn typed(route: TransferDSPMessageType, body: TransferRpcBody) -> TransferRpcTyped {
     TransferRpcTyped::from_body(&route, &body).await.unwrap()

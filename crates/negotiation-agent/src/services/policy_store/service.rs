@@ -22,10 +22,10 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use catalog_api::{CatalogFacadeTrait, CatalogOffer};
-use policy_api::compiled::{CacheKey, CompiledCache, CompiledPolicy, PolicyCompiler};
-use policy_api::entities::PolicyTarget;
-use policy_api::odrl::OdrlReader;
-use policy_api::services::store::PolicyStoreTrait;
+use policy_spi::compiled::{CacheKey, CompiledCache, CompiledPolicy, PolicyCompiler};
+use policy_spi::entities::PolicyTarget;
+use policy_spi::odrl::OdrlReader;
+use policy_spi::services::store::PolicyStoreTrait;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use urn::Urn;

@@ -4,13 +4,11 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use common_test_utils::scopes::TestUsers;
-use dataplane_api::entities::{
+use dataplane_spi::entities::{
     TransferContextConnectorRole, TransferDirection, TransferProfile, TransferRole,
 };
-use dataplane_api::extensions::{BuiltDataPlane, DataPlaneSpec};
-use dataplane_api::hooks::DataPlaneFacadeTrait;
-use dataplane_api::hooks::DataplaneHookContext;
-use dataplane_api::hooks::MockDataPlaneFacadeTrait;
+use dataplane_spi::extensions::{BuiltDataPlane, DataPlaneSpec};
+use dataplane_spi::hooks::{DataPlaneFacadeTrait, DataplaneHookContext, MockDataPlaneFacadeTrait};
 use transfer_agent::protocols::dsp::facades::dataplane_facade::DataPlaneRouter;
 use urn::Urn;
 

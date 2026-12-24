@@ -27,7 +27,7 @@ use catalog_agent::entities::policy_composition::{OfferPart, Slot, TemplateLibra
 use catalog_agent::entities::policy_templates::{
     ControlPoint, PolicyTemplateDto, PolicyTemplateKind,
 };
-use policy_api::entities::Vocabulary;
+use policy_spi::entities::Vocabulary;
 use serde_json::{json, Value};
 use urn::Urn;
 

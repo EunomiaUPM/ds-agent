@@ -20,8 +20,8 @@ use crate::{
     DataplaneAddress, DataplaneCommand, DataplaneCommandResponse, DataplaneInitCommandDirection,
     DataplaneInitCommandTypes, DataplaneManager,
 };
-use dataplane_api::entities::DataAddressDto;
-use dataplane_api::hooks::DataplaneHookContext;
+use dataplane_spi::entities::DataAddressDto;
+use dataplane_spi::hooks::DataplaneHookContext;
 use ymir_core::errors::{Errors, Outcome};
 
 pub(super) struct ConsumerPushStrategy;

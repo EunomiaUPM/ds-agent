@@ -25,15 +25,13 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use common_dsp::routes::negotiation;
-use policy_api::entities::CompiledPolicyGroup;
+use policy_spi::entities::CompiledPolicyGroup;
 use ymir_core::errors::{AppResult, NotFoundExt};
 use ymir_core::types::access::UserInfo;
 use ymir_data::BatchRequests;
 use ymir_data::paginated_spec::{Paginated, Sort};
 use ymir_data::query::QuerySpec;
-use ymir_http::extract::Extract;
-use ymir_http::extract::ExtractedHeaders;
-use ymir_http::extract::PathId;
+use ymir_http::extract::{Extract, ExtractedHeaders, PathId};
 
 use crate::entities::agreement::{EditAgreementDto, NewAgreementDto, PublishAgreementDto};
 use crate::entities::filters::AgreementFilter;

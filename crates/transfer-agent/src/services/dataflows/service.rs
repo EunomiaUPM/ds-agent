@@ -23,15 +23,14 @@ use std::sync::Arc;
 use dataplane::entities::dataplane_transfers::{
     DataplaneTransferDto, EditDataplaneTransferDto, TransferState,
 };
-use dataplane_api::entities::DataplaneSignal;
-use dataplane_api::entities::{
-    TransferContextConnectorRole, TransferDirection, TransferProfile, TransferRole,
-};
-use dataplane_api::hooks::DataPlaneFacadeTrait;
 use dataplane_remote::signaling::messages::{
     DataFlowMessage, DataFlowResponse, DataFlowStatus, DataFlowTransition, FlowMove, FlowNotice,
     FlowOpening,
 };
+use dataplane_spi::entities::{
+    DataplaneSignal, TransferContextConnectorRole, TransferDirection, TransferProfile, TransferRole,
+};
+use dataplane_spi::hooks::DataPlaneFacadeTrait;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, NotFoundExt, Outcome};
 use ymir_core::types::access::UserInfo;
@@ -169,7 +168,7 @@ impl DataflowService {
     }
 
     fn answer(
-        data_address: Option<dataplane_api::entities::DataAddressDto>,
+        data_address: Option<dataplane_spi::entities::DataAddressDto>,
         state: &str,
     ) -> DataFlowResponse {
         DataFlowResponse {

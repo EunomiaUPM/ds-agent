@@ -23,7 +23,7 @@ use ymir_data::repo::sea_orm::AutocommitUnitOfWorkFactory;
 
 use common_flow::FlowRunner;
 use common_web::well_known::rpc::rpc::WellKnownRPCService;
-use policy_api::checkpoint::PolicyStage;
+use policy_spi::checkpoint::PolicyStage;
 use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::facades::well_known_rpc_facade::well_known_rpc_facade::WellKnownRPCFacadeForDSProtocol;

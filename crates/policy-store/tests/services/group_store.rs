@@ -5,13 +5,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
-use policy_api::compiled::{CompiledPolicy, CustomEnginePlan};
-use policy_api::entities::{
+use policy_spi::compiled::{CompiledPolicy, CustomEnginePlan};
+use policy_spi::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, ContextPart, NewCompiledPolicyGroup, PolicyFamily,
     PolicyGroupStatus, UseReservationOutcome,
 };
-use policy_api::odrl::PolicyKind;
-use policy_api::services::group_store::{MockPolicyGroupStoreTrait, PolicyGroupStoreTrait};
+use policy_spi::odrl::PolicyKind;
+use policy_spi::services::group_store::{MockPolicyGroupStoreTrait, PolicyGroupStoreTrait};
 use policy_store::{
     CachedPolicyGroupStore, InMemoryPolicyGroupStore, PolicyGroupCacheBuilder,
     PolicyStoreMigrations,

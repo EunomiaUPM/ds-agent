@@ -22,12 +22,12 @@ use std::sync::Arc;
 
 use agreement_api::{AgreementFacadeTrait, HeldAgreement};
 use dataplane::proxy::{ResolvedTransferPolicies, TransferPolicyPortTrait};
-use policy_api::entities::{
+use policy_spi::entities::{
     AgreementContext, CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup,
     PolicyFamily, PolicyGroupStatus, PolicyTarget, UseReservationOutcome, Value,
 };
-use policy_api::services::group_store::PolicyGroupStoreTrait;
-use policy_api::services::store::PolicyStoreTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::store::PolicyStoreTrait;
 use urn::Urn;
 use ymir_core::errors::{Errors, NotFoundExt, Outcome};
 use ymir_oauth::OwnerScope;

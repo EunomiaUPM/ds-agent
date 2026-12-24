@@ -29,7 +29,7 @@ use crate::grpc::api::transfer_processes::{
     ListTransferProcessesRequest, TransferProcessListResponse, TransferProcessResponse,
 };
 use crate::services::transfer_process::views::TransferProcessView;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 use tonic::Status;
 use url::Url;
 use ymir_data::BatchRequests;

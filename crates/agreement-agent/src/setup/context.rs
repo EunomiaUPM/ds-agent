@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use agreement_api::{AgreementNoticesTrait, NoAgreementNotices};
 use events::EventSinkTrait;
-use policy_api::services::compiler::PolicyCompilerTrait;
-use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::compiler::PolicyCompilerTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use policy_store::{InMemoryPolicyStoreFactory, PolicyStore, PolicyStoreFactoryTrait};
 use ymir_data::repo::sea_orm::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,

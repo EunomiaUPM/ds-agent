@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use agreement_api::{AgreementChange, AgreementState, NoAgreementNotices};
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;
 use transfer_agent::protocols::dsp::setup::DspContext;
 use transfer_agent::protocols::dsp::workers::AgreementEndsWorker;

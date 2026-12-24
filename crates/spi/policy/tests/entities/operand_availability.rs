@@ -2,9 +2,9 @@
 //! them; with the test pieces and the test compiler.
 
 use common_validation::ViolationCode;
-use policy_api::entities::codes::PolicyCodes;
-use policy_api::entities::ContextPart;
-use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
+use policy_spi::entities::codes::PolicyCodes;
+use policy_spi::entities::ContextPart;
+use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
 
 use crate::support::pieces::TestPieces;
 

@@ -27,7 +27,7 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use connector_api::TransferLifetime;
-use dataplane_api::entities::DataplaneSignal;
+use dataplane_spi::entities::DataplaneSignal;
 use hyper::Method;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;

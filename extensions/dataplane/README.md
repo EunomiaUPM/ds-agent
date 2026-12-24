@@ -2,7 +2,7 @@
 
 Compile-time data-plane and source-protocol extension packages:
 
-- **`transfer.dataplane`** (depends on [`crates/dataplane-api`](../../crates/dataplane-api)) — Custom in-process `DataPlaneFacadeTrait` implementations tagged with `#[dataplane_api::dataplane(...)]`.
+- **`transfer.dataplane`** (depends on [`crates/spi/dataplane`](../../crates/spi/dataplane)) — Custom in-process `DataPlaneFacadeTrait` implementations tagged with `#[dataplane_spi::dataplane(...)]`.
 - **`dataplane.binding`** (depends on [`crates/dataplane`](../../crates/dataplane)) — Native source protocol drivers (`BindingTrait`) registered into `BINDINGS`.
 
 > Out-of-process data planes speaking Data Plane Signaling (DPS) over HTTP or gRPC need no Rust crate

@@ -19,7 +19,7 @@ use crate::entities::commands::EditTransferProcessCommand;
 use crate::entities::ids::TransferProcessId;
 use crate::entities::protocol::{ProtocolId, ProtocolState, StateMetadata, TransferCorrelation};
 use chrono::{DateTime, Utc};
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 use ymir_oauth::Owner;
 
 /// TransferProcess domain entity

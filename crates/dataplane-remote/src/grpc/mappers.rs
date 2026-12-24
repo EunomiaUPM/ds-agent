@@ -17,7 +17,7 @@
 
 //! Between the signaling messages and their protobuf form.
 
-use dataplane_api::entities::{DataAddressDto, EndpointPropertyDto};
+use dataplane_spi::entities::{DataAddressDto, EndpointPropertyDto};
 
 use crate::grpc::proto::{DataAddress, DataFlow, DataFlowReply, EndpointProperty};
 use crate::signaling::messages::{DataFlowMessage, DataFlowResponse};

@@ -1,10 +1,10 @@
 [package]
-name = "policy-api"
+name = "policy-spi"
 version = "0.4.0"
 edition = "2021"
 
 [lib]
-name = "policy_api"
+name = "policy_spi"
 path = "src/lib.rs"
 
 [dependencies]
@@ -15,7 +15,7 @@ common-extensions = { workspace = true }
 common-flow = { workspace = true }
 common-rdf = { workspace = true }
 common-validation = { workspace = true }
-extensions-macros = { version = "0.4.0", path = "../extensions-macros" }
+extensions-macros = { version = "0.4.0", path = "../../extensions-macros" }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 linkme = { workspace = true }
@@ -30,7 +30,7 @@ urn = { workspace = true }
 builder = []
 
 [dev-dependencies]
-policy-api = { path = ".", features = ["builder"] }
+policy-spi = { path = ".", features = ["builder"] }
 tokio = { workspace = true }
 
 [[test]]

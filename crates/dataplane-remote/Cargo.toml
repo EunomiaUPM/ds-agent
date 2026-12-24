@@ -9,7 +9,7 @@ path = "src/lib.rs"
 
 [dependencies]
 common-extensions = { workspace = true }
-dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
+dataplane-spi = { workspace = true }
 async-trait = { workspace = true }
 mockall = { workspace = true }
 serde = { workspace = true }

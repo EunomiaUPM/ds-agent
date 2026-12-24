@@ -33,7 +33,7 @@ use crate::protocols::dsp::entities::context_rpc::TransferRpcDomain;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::entities::state_change::TransferMessageRecord;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
-use dataplane_api::hooks::DataplaneHookContext;
+use dataplane_spi::hooks::DataplaneHookContext;
 
 /// The state change our own message causes on an existing process.
 pub struct OutboundTransition;

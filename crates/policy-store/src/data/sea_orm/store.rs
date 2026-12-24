@@ -20,11 +20,11 @@
 use std::str::FromStr;
 
 use chrono::Utc;
-use policy_api::entities::{
+use policy_spi::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup, PolicyGroupStatus,
     UseReservationOutcome,
 };
-use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait,
     QueryFilter, QueryOrder, Statement, Value,

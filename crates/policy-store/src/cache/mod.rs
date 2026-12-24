@@ -21,8 +21,8 @@ pub mod cached_store;
 
 use std::sync::Arc;
 
-use policy_api::entities::CompiledPolicyGroup;
-use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::entities::CompiledPolicyGroup;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use ymir_cache::entity::{CacheBackend, CacheConfig, CacheSecrets};
 use ymir_core::errors::Outcome;
 

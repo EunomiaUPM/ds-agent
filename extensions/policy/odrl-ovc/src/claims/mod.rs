@@ -23,9 +23,9 @@ pub mod path;
 
 use std::sync::Arc;
 
-use policy_api::entities::{Value, ValueKind};
-use policy_api::extensions::{FormConstraint, LeftOperandTrait, WrittenConstraint};
-use policy_api::odrl::{RightOperand, Vocab};
+use policy_spi::entities::{Value, ValueKind};
+use policy_spi::extensions::{FormConstraint, LeftOperandTrait, WrittenConstraint};
+use policy_spi::odrl::{RightOperand, Vocab};
 use serde_json::json;
 
 use crate::claims::operand::ClaimOperand;

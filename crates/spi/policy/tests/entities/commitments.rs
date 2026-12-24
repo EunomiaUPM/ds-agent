@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use common_validation::ViolationCode;
-use policy_api::compiled::{CommitmentKind, PolicyCompiler};
-use policy_api::entities::codes::PolicyCodes;
-use policy_api::entities::Vocabulary;
-use policy_api::odrl::{OdrlConstraint, OdrlPolicy, OdrlReader, OdrlWriter, PolicyKind};
-use policy_api::services::vocabulary::service::CoreVocabulary;
+use policy_spi::compiled::{CommitmentKind, PolicyCompiler};
+use policy_spi::entities::codes::PolicyCodes;
+use policy_spi::entities::Vocabulary;
+use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, OdrlReader, OdrlWriter, PolicyKind};
+use policy_spi::services::vocabulary::service::CoreVocabulary;
 use serde_json::{json, Value};
 
 use crate::support::pieces::TestPieces;

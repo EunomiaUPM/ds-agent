@@ -175,10 +175,10 @@ async fn activation_persists_compiled_policy_group_and_revocation_updates_status
 
     use agreement_agent::facades::AgreementLocalFacade;
     use agreement_api::AgreementFacadeTrait;
-    use policy_api::compiled::{CompiledPolicy, CustomEnginePlan};
-    use policy_api::entities::{ContextPart, PolicyGroupStatus};
-    use policy_api::odrl::PolicyKind;
-    use policy_api::services::compiler::MockPolicyCompilerTrait;
+    use policy_spi::compiled::{CompiledPolicy, CustomEnginePlan};
+    use policy_spi::entities::{ContextPart, PolicyGroupStatus};
+    use policy_spi::odrl::PolicyKind;
+    use policy_spi::services::compiler::MockPolicyCompilerTrait;
     use serde_json::json;
 
     use crate::support::fixtures::with_content;
@@ -279,10 +279,10 @@ async fn activation_persists_compiled_policy_group_and_revocation_updates_status
 async fn consumer_activation_skips_compiled_policy_group_materialization() {
     use std::sync::Arc;
 
-    use policy_api::compiled::{CompiledPolicy, CustomEnginePlan};
-    use policy_api::entities::ContextPart;
-    use policy_api::odrl::PolicyKind;
-    use policy_api::services::compiler::MockPolicyCompilerTrait;
+    use policy_spi::compiled::{CompiledPolicy, CustomEnginePlan};
+    use policy_spi::entities::ContextPart;
+    use policy_spi::odrl::PolicyKind;
+    use policy_spi::services::compiler::MockPolicyCompilerTrait;
     use serde_json::json;
 
     use crate::support::fixtures::with_content;

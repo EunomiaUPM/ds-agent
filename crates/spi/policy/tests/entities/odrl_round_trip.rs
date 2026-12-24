@@ -1,6 +1,6 @@
 //! JSON-LD to `OdrlPolicy` and back, with the contexts the agents send.
 
-use policy_api::odrl::{
+use policy_spi::odrl::{
     OdrlConstraint, OdrlPolicy, OdrlReader, OdrlWriter, PolicyKind, RightOperand, Vocab,
 };
 use serde_json::json;

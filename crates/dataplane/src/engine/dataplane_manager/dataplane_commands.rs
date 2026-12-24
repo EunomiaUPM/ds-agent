@@ -22,7 +22,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use connector_api::{ConnectorInstanceDto, ConnectorInstanceFacadeTrait, TransferLifetime};
-use dataplane_api::entities::DataplaneSignal;
+use dataplane_spi::entities::DataplaneSignal;
 use urn::Urn;
 use ymir_core::errors::Outcome;
 use ymir_keystore::SecretStoreTrait;

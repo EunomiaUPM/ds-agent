@@ -26,7 +26,7 @@ use catalog_api::{CatalogFacadeTrait, CatalogRemoteFacade};
 use common_access::facades::auth::AuthPorts;
 use connector_api::{ConnectorInstanceFacadeTrait, ConnectorInstanceRemoteFacade};
 use events::EventSinkTrait;
-use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use policy_store::PolicyStore;
 use ymir_core::errors::Outcome;
 use ymir_keystore::KeystoreStores;

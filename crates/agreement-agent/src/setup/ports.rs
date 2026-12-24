@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use policy_api::services::compiler::PolicyCompilerTrait;
+use policy_spi::services::compiler::PolicyCompilerTrait;
 
 #[derive(Clone)]
 pub struct AgreementPorts {

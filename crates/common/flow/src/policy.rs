@@ -21,7 +21,7 @@ use common_validation::Violations;
 
 use crate::FlowTrait;
 
-/// Decides whether the facts of a checkpoint may go on; `policy-api` implements it.
+/// Decides whether the facts of a checkpoint may go on; `policy-spi` implements it.
 #[async_trait::async_trait]
 pub trait PolicyStageTrait<F: FlowTrait>: Send + Sync {
     /// Called after every rule passed, before `send`; a rejection is answered with 403.

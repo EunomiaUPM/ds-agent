@@ -19,8 +19,8 @@
 
 use std::sync::Arc;
 
-use policy_api::compiled::CompiledPolicy;
-use policy_api::entities::CompiledPolicyItem;
+use policy_spi::compiled::CompiledPolicy;
+use policy_spi::entities::CompiledPolicyItem;
 use sea_orm::entity::prelude::*;
 use sea_orm::ActiveValue;
 use uuid::Uuid;

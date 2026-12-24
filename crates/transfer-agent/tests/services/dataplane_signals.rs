@@ -35,10 +35,10 @@ use common_dsp::persistence::{DspPersistenceTrait, StateChange};
 use common_test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::DataplaneSignalSender;
-use dataplane_api::entities::{
+use dataplane_spi::entities::{
     DataplaneSignal, TransferContextConnectorRole, TransferDirection, TransferRole,
 };
-use dataplane_api::hooks::MockDataPlaneFacadeTrait;
+use dataplane_spi::hooks::MockDataPlaneFacadeTrait;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
@@ -644,7 +644,7 @@ async fn completed_signal_forces_local_completion_and_dataplane_cleanup_when_pee
 #[tokio::test]
 async fn outbound_transfer_request_rollback_tears_down_initialized_dataplane() {
     use common_access::Caller;
-    use dataplane_api::entities::DataAddressDto;
+    use dataplane_spi::entities::DataAddressDto;
     use transfer_agent::protocols::dsp::entities::context_rpc::{
         TransferRpcBody, TransferRpcTyped,
     };

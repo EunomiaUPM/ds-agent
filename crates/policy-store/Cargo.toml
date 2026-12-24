@@ -8,7 +8,7 @@ name = "policy_store"
 path = "src/lib.rs"
 
 [dependencies]
-policy-api = { version = "0.4.0", path = "../policy-api" }
+policy-spi = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
 mockall = { workspace = true }
@@ -26,7 +26,7 @@ ymir-data = { workspace = true }
 ymir-module-loader = { workspace = true }
 
 [dev-dependencies]
-policy-api = { version = "0.4.0", path = "../policy-api", features = ["builder"] }
+policy-spi = { workspace = true, features = ["builder"] }
 tokio = { workspace = true }
 
 [[test]]

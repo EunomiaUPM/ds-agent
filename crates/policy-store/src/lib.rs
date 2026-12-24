@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! PRP storage adapters implementing [`policy_api::services::group_store::PolicyGroupStoreTrait`]:
+//! PRP storage adapters implementing [`policy_spi::services::group_store::PolicyGroupStoreTrait`]:
 //! PostgreSQL (`compiled_policy_groups` + `compiled_policies`), optional L2 cache, and in-memory.
 
 pub mod cache;

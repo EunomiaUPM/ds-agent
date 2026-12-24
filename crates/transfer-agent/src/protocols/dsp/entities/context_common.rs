@@ -17,7 +17,7 @@
 
 //! What both transfer flows say about the process and connector a message refers to.
 
-use dataplane_api::entities::TransferProfile;
+use dataplane_spi::entities::TransferProfile;
 
 use crate::entities::transfer_process::TransferProcess;
 

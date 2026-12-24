@@ -33,7 +33,7 @@ use chrono::Utc;
 use prost_types::Struct;
 use tonic::Code;
 
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 use transfer_agent::entities::ids::{ParticipantId, TransferProcessId};
 use transfer_agent::entities::protocol::{
     ProtocolId, ProtocolState, StateMetadata, TransferCorrelation,

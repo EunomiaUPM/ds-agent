@@ -22,12 +22,11 @@ use crate::entities::protocol::{
 };
 use crate::entities::transfer_process::TransferProcess;
 use chrono::{DateTime, Utc};
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

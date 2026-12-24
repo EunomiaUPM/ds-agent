@@ -5,14 +5,14 @@ contractual commitments.
 
 Linked by default through the `ext_odrl_ethics` Cargo feature in `monolith`, `catalog-agent`,
 `negotiation-agent`, and `transfer-agent` (see [`../../README.md`](../../README.md) for custom
-builds). Depends only on `policy-api`.
+builds). Depends only on `policy-spi`.
 
 ## Structure
 
 ```
 profile.yaml            14 `eth:` actions and 18 `eth:` operands marked `enforcement: declarative`
 src/
-└── lib.rs              Registers the `eth` `policy.vocabulary` entry via `policy_api::vocabulary!`
+└── lib.rs              Registers the `eth` `policy.vocabulary` entry via `policy_spi::vocabulary!`
 ```
 
 ## Behaviour

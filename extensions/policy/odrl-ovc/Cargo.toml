@@ -9,7 +9,7 @@ name = "odrl_ovc"
 path = "src/lib.rs"
 
 [dependencies]
-policy-api = { version = "0.4.0", path = "../../../crates/policy-api" }
+policy-spi = { version = "0.4.0", path = "../../../crates/spi/policy" }
 async-trait = { workspace = true }
 serde_json = { workspace = true }
 ymir-core = { workspace = true }

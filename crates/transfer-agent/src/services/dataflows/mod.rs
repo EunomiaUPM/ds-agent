@@ -23,10 +23,10 @@ pub mod service;
 pub use external::ExternalFlows;
 pub use service::DataflowService;
 
-use dataplane_api::entities::DataplaneSignal;
 use dataplane_remote::signaling::messages::{
     DataFlowMessage, DataFlowResponse, DataFlowStatus, DataFlowTransition, FlowMove, FlowOpening,
 };
+use dataplane_spi::entities::DataplaneSignal;
 use ymir_core::errors::Outcome;
 
 #[mockall::automock]

@@ -4,14 +4,15 @@ use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
-use policy_api::compiled::{CompiledPolicy, PolicyCompiler};
-use policy_api::entities::Vocabulary;
-use policy_api::entities::{AgreementContext, EvalContextBuilder, PolicyFamily, PolicyPhase};
-use policy_api::extensions::PolicyExtensions;
-use policy_api::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, Vocab};
-use policy_api::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
-use policy_api::services::vocabulary::service::CoreVocabulary;
 use policy_engine::PolicyEngine;
+use policy_spi::compiled::{CompiledPolicy, PolicyCompiler};
+use policy_spi::entities::{
+    AgreementContext, EvalContextBuilder, PolicyFamily, PolicyPhase, Vocabulary,
+};
+use policy_spi::extensions::PolicyExtensions;
+use policy_spi::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, Vocab};
+use policy_spi::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
+use policy_spi::services::vocabulary::service::CoreVocabulary;
 
 struct Fixture {
     extensions: Arc<PolicyExtensions>,
@@ -42,7 +43,7 @@ impl Fixture {
         policies: Vec<Arc<CompiledPolicy>>,
         now: &str,
         signed: Option<&str>,
-    ) -> policy_api::entities::Decision {
+    ) -> policy_spi::entities::Decision {
         let mut cx = EvalContextBuilder::new(Self::at(now));
         if let Some(signed) = signed {
             cx.agreement(AgreementContext {
@@ -72,7 +73,7 @@ impl Fixture {
         policies: Vec<Arc<CompiledPolicy>>,
         now: &str,
         until: &str,
-    ) -> policy_api::entities::Decision {
+    ) -> policy_spi::entities::Decision {
         let mut cx = EvalContextBuilder::new(Self::at(now));
         cx.until(Self::at(until));
         let request = DecisionRequest {
@@ -373,7 +374,7 @@ async fn a_window_covering_the_span_holds() {
 /// Terms the core vocabulary admits and no linked piece evaluates are boot notices.
 #[test]
 fn uncovered_terms_are_reported_at_boot() {
-    let frozen = policy_api::setup::FrozenExtensions::freeze(
+    let frozen = policy_spi::setup::FrozenExtensions::freeze(
         ExtensionContext::bare(),
         ExtensionsConfig::default(),
         |tables| Arc::new(policy_engine::PolicyEngine::new(tables)),

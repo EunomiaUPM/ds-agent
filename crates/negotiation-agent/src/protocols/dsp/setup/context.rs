@@ -22,9 +22,9 @@ use std::sync::Arc;
 
 use common_flow::{FlowRunner, IdempotencyGuard};
 use common_tck::{TckMapping, TckQueue, TckWorker};
-use policy_api::checkpoint::PolicyStage;
-use policy_api::services::governance::CatalogGovernanceGate;
-use policy_api::setup::FrozenExtensions;
+use policy_spi::checkpoint::PolicyStage;
+use policy_spi::services::governance::CatalogGovernanceGate;
+use policy_spi::setup::FrozenExtensions;
 use ymir_core::errors::Outcome;
 
 use crate::protocols::dsp::entities::tck::TckMessage;
@@ -87,7 +87,7 @@ impl DspContext {
         tck: Option<&TckGuard>,
     ) -> Outcome<Arc<FlowRunner<NegotiationDspFlow>>> {
         let max = &app.config.agreements().limits().max_duration;
-        let horizon = policy_api::entities::Value::parse_duration(max).map_err(|e| {
+        let horizon = policy_spi::entities::Value::parse_duration(max).map_err(|e| {
             ymir_core::errors::Errors::parse(format!("agreement duration {max}: {e}"))
         })?;
         let store = OfferPolicyStore::new(

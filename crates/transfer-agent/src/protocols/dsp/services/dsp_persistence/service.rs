@@ -42,7 +42,7 @@ use crate::protocols::dsp::entities::state_change::{
 };
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
 use crate::setup::context::AppContext;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 
 /// Writes transfer processes and their history through the agent's services.
 #[derive(Clone)]

@@ -29,7 +29,7 @@ pub mod proto {
 use std::time::Duration;
 
 use common_extensions::{DeclTrait, GrpcExtensionConfig};
-use policy_api::extensions::LeftOperandTrait;
+use policy_spi::extensions::LeftOperandTrait;
 use tonic::transport::Endpoint;
 use ymir_core::errors::{Errors, Outcome};
 

@@ -1,10 +1,10 @@
-# dataplane-api
+# dataplane-spi
 
 Contract between `transfer-agent` (control plane) and any data plane implementation—native
 in-process or external over Data Plane Signaling / gRPC.
 
-External or custom data plane packages depend solely on `dataplane-api` (mirroring how policy
-packages depend solely on `policy-api`). The crate owns no transport clients, no database tables,
+External or custom data plane packages depend solely on `dataplane-spi` (mirroring how policy
+packages depend solely on `policy-spi`). The crate owns no transport clients, no database tables,
 and no binary.
 
 ## Structure

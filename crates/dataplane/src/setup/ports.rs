@@ -20,8 +20,8 @@
 use std::sync::Arc;
 
 use connector_api::ConnectorInstanceFacadeTrait;
-use policy_api::services::credentials::CredentialSource;
-use policy_api::services::decision::PolicyDecisionPointTrait;
+use policy_spi::services::credentials::CredentialSource;
+use policy_spi::services::decision::PolicyDecisionPointTrait;
 use ymir_keystore::KeystoreStores;
 
 use crate::engine::bindings::Bindings;

@@ -19,15 +19,14 @@
 //! the TCK trigger in TCK mode.
 
 use common_access::Access;
-use policy_api::setup::FrozenExtensions;
+use policy_spi::setup::FrozenExtensions;
 use std::sync::{Arc, Mutex};
 use ymir_core::errors::Outcome;
 
 use axum::Router;
 use common_dsp::paths;
 use common_tck::TckWorker;
-use ymir_module_loader::AgentModuleTrait;
-use ymir_module_loader::BackgroundWorker;
+use ymir_module_loader::{AgentModuleTrait, BackgroundWorker};
 
 use crate::protocols::dsp::entities::tck::TckMessage;
 use crate::protocols::dsp::http::bff::NegotiationBffRouter;

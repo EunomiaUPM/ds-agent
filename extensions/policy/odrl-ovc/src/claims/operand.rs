@@ -17,8 +17,8 @@
 
 //! Measures the claim in the credentials auth verified for the peer.
 
-use policy_api::entities::{ContextPart, EvalContext, Value, ValueKind, VerifiedCredential};
-use policy_api::extensions::LeftOperandTrait;
+use policy_spi::entities::{ContextPart, EvalContext, Value, ValueKind, VerifiedCredential};
+use policy_spi::extensions::LeftOperandTrait;
 use ymir_core::errors::{Errors, Outcome};
 
 use crate::claims::path::ClaimPath;

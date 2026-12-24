@@ -48,7 +48,7 @@ use dataplane::{
     DataplaneAddress, DataplaneCommand, DataplaneContinuation, DataplaneInitCommandDirection,
     DataplaneInitCommandTypes, DataplaneManager, DataplaneSignalSender,
 };
-use dataplane_api::entities::DataplaneSignal;
+use dataplane_spi::entities::DataplaneSignal;
 use http_body_util::BodyExt;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicUsize, Ordering};

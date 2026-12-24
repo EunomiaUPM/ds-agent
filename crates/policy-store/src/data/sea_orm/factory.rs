@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use ymir_data::repo::sea_orm::Executor;
 
 use crate::data::factory::PolicyStoreFactoryTrait;

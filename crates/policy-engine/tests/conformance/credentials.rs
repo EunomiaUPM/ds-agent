@@ -6,16 +6,16 @@ use std::sync::{Arc, Mutex};
 
 use catalog_api::Capability;
 use common_extensions::{ExtensionContext, ExtensionsConfig};
-use policy_api::compiled::{CompiledGovernance, CompiledPolicy};
-use policy_api::entities::{
+use policy_engine::PolicyEngine;
+use policy_spi::compiled::{CompiledGovernance, CompiledPolicy};
+use policy_spi::entities::{
     AgreementContext, Decision, EvalContextBuilder, PeerContext, PolicyFamily, PolicyPhase,
     VerifiedCredential,
 };
-use policy_api::odrl::OdrlReader;
-use policy_api::services::credentials::PeerCredentialsTrait;
-use policy_api::services::decision::DecisionRequest;
-use policy_api::setup::FrozenExtensions;
-use policy_engine::PolicyEngine;
+use policy_spi::odrl::OdrlReader;
+use policy_spi::services::credentials::PeerCredentialsTrait;
+use policy_spi::services::decision::DecisionRequest;
+use policy_spi::setup::FrozenExtensions;
 use serde_json::{json, Value};
 use ymir_core::errors::{Errors, Outcome};
 

@@ -1,14 +1,14 @@
 # Policy Extensions (`extensions/policy`)
 
-Compile-time PBAC and ODRL 2.2 extension packages depending on [`crates/policy-api`](../../crates/policy-api).
+Compile-time PBAC and ODRL 2.2 extension packages depending on [`crates/spi/policy`](../../crates/spi/policy).
 
 Packages in this directory contribute pieces to the `policy.*` extension points:
 
-- `policy.vocabulary` (`policy_api::vocabulary!`) — ODRL JSON-LD profiles (`profile.yaml`), prefixes, and `technical` vs. `declarative` term declarations.
-- `policy.left_operand` (`#[policy_api::left_operand]`) — Attribute evaluators (PIPs) reading `EvalContext`.
-- `policy.operator` (`#[policy_api::operator]`) — Typed value comparators.
-- `policy.action` (`#[policy_api::action]`) — Domain actions and `included_in` hierarchies.
-- `policy.constraint_form` (`#[policy_api::constraint_form]`) — Non-standard ODRL constraint shapes serialized into `CompiledPolicy`.
+- `policy.vocabulary` (`policy_spi::vocabulary!`) — ODRL JSON-LD profiles (`profile.yaml`), prefixes, and `technical` vs. `declarative` term declarations.
+- `policy.left_operand` (`#[policy_spi::left_operand]`) — Attribute evaluators (PIPs) reading `EvalContext`.
+- `policy.operator` (`#[policy_spi::operator]`) — Typed value comparators.
+- `policy.action` (`#[policy_spi::action]`) — Domain actions and `included_in` hierarchies.
+- `policy.constraint_form` (`#[policy_spi::constraint_form]`) — Non-standard ODRL constraint shapes serialized into `CompiledPolicy`.
 
 ## Included Packages
 

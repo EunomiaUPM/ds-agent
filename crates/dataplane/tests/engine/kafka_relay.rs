@@ -62,8 +62,8 @@ use dataplane::relay::{
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::workers::{KafkaRecovery, ProxyAuditWorker};
 use dataplane::{DataplaneAddress, DataplaneSignalSender};
-use dataplane_api::entities::DataplaneSignal;
-use policy_api::odrl::OdrlConstraint;
+use dataplane_spi::entities::DataplaneSignal;
+use policy_spi::odrl::OdrlConstraint;
 use tokio::net::TcpListener;
 use tokio::sync::Notify;
 use urn::Urn;

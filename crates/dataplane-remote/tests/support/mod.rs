@@ -22,10 +22,10 @@
 use std::str::FromStr;
 
 use common_test_utils::scopes::TestUsers;
-use dataplane_api::entities::{
+use dataplane_spi::entities::{
     TransferContextConnectorRole, TransferDirection, TransferProfile, TransferRole,
 };
-use dataplane_api::hooks::DataplaneHookContext;
+use dataplane_spi::hooks::DataplaneHookContext;
 use urn::Urn;
 
 pub fn ctx(role: TransferRole, is_restart: bool) -> DataplaneHookContext {

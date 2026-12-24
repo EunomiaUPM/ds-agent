@@ -4,7 +4,7 @@ Pluggable compile-time extension packages for Eunomia DS-Agent, kept separate fr
 crates under [`../crates/`](../crates).
 
 Inspired by modular dataspace connector layouts, `crates/` owns the core protocol agents and stable
-contract SDKs (`policy-api`, `dataplane-api`, `common`), while `extensions/` holds optional domain
+contract SDKs (`policy-spi`, `dataplane-spi`, `common`), while `extensions/` holds optional domain
 packages selected at build time via Cargo `ext_*` features, collected automatically through `linkme`
 distributed slices, frozen once at boot, and exposed at `GET /api/v1/admin/extensions`.
 
@@ -39,13 +39,13 @@ extension point:
 
 | Folder | Extension Point | Macro / Registration | Trait / Contract | SDK Crate |
 |---|---|---|---|---|
-| `policy/` | `policy.vocabulary` | `policy_api::vocabulary!(...)` | Embedded `profile.yaml` | `policy-api` |
-| `policy/` | `policy.left_operand` | `#[policy_api::left_operand(...)]` | `LeftOperandTrait` | `policy-api` |
-| `policy/` | `policy.operator` | `#[policy_api::operator(...)]` | `OperatorTrait` | `policy-api` |
-| `policy/` | `policy.action` | `#[policy_api::action(...)]` | `ActionTrait` | `policy-api` |
-| `policy/` | `policy.constraint_form` | `#[policy_api::constraint_form(...)]` | `ConstraintFormTrait` | `policy-api` |
+| `policy/` | `policy.vocabulary` | `policy_spi::vocabulary!(...)` | Embedded `profile.yaml` | `policy-spi` |
+| `policy/` | `policy.left_operand` | `#[policy_spi::left_operand(...)]` | `LeftOperandTrait` | `policy-spi` |
+| `policy/` | `policy.operator` | `#[policy_spi::operator(...)]` | `OperatorTrait` | `policy-spi` |
+| `policy/` | `policy.action` | `#[policy_spi::action(...)]` | `ActionTrait` | `policy-spi` |
+| `policy/` | `policy.constraint_form` | `#[policy_spi::constraint_form(...)]` | `ConstraintFormTrait` | `policy-spi` |
 | `control-plane/` | `<checkpoint>` | `#[common::extensions::rules]` + `#[rule(...)]` | `Validator<T>` | `common` |
-| `dataplane/` | `transfer.dataplane` | `#[dataplane_api::dataplane(...)]` | `DataPlaneFacadeTrait` | `dataplane-api` |
+| `dataplane/` | `transfer.dataplane` | `#[dataplane_spi::dataplane(...)]` | `DataPlaneFacadeTrait` | `dataplane-spi` |
 | `dataplane/` | `dataplane.binding` | `BINDINGS` (`BindingDecl`) | `BindingTrait` | `dataplane` |
 
 ---
@@ -83,7 +83,7 @@ name = "odrl_spatial"
 path = "src/lib.rs"
 
 [dependencies]
-policy-api = { version = "0.4.0", path = "../../../crates/policy-api" }
+policy-spi = { version = "0.4.0", path = "../../../crates/spi/policy" }
 ymir-core = { workspace = true }
 
 [dev-dependencies]
@@ -113,7 +113,7 @@ a registered piece (or boot fails closed with an uncovered-term finding).
 
 pub mod operands;
 
-policy_api::vocabulary!(
+policy_spi::vocabulary!(
     "spatial",
     include_str!("../profile.yaml"),
     "Spatial region conditions for ODRL offers and agreements."
@@ -122,12 +122,12 @@ policy_api::vocabulary!(
 
 #### B. Technical policy piece (`#[left_operand]`, `#[operator]`, `#[action]`, `#[constraint_form]`)
 
-Annotate your trait implementation with the corresponding `policy_api` attribute macro:
+Annotate your trait implementation with the corresponding `policy_spi` attribute macro:
 
 ```rust
-use policy_api::entities::EvalContext;
-use policy_api::extensions::LeftOperandTrait;
-use policy_api::left_operand;
+use policy_spi::entities::EvalContext;
+use policy_spi::extensions::LeftOperandTrait;
+use policy_spi::left_operand;
 use ymir_core::errors::Outcome;
 
 /// Evaluates the peer's jurisdiction claim or region attribute.
@@ -181,12 +181,12 @@ impl ExtraCatalogRules {
 
 #### D. In-process data plane (`extensions/dataplane/`)
 
-Depend on `dataplane-api` and annotate `impl DataPlaneFacadeTrait` with `#[dataplane(...)]`:
+Depend on `dataplane-spi` and annotate `impl DataPlaneFacadeTrait` with `#[dataplane(...)]`:
 
 ```rust
 use common::extensions::ExtensionContext;
-use dataplane_api::dataplane;
-use dataplane_api::hooks::DataPlaneFacadeTrait;
+use dataplane_spi::dataplane;
+use dataplane_spi::hooks::DataPlaneFacadeTrait;
 use ymir_core::errors::Outcome;
 
 pub struct CustomS3DataPlane;

@@ -32,7 +32,7 @@ use agreement_api::{
 use chrono::{TimeDelta, Utc};
 use common_dsp::routes::negotiation;
 use common_test_utils::contract::{SameAnswer, ServedAgent};
-use policy_api::entities::{
+use policy_spi::entities::{
     CompiledPolicyGroup, NewCompiledPolicyGroup, PolicyFamily, PolicyGroupStatus,
 };
 use serde_json::json;

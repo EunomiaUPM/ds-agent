@@ -24,8 +24,8 @@ use catalog_agent::entities::governance::GovernancePolicy;
 use catalog_agent::entities::resource_kind::ResourceKind;
 use catalog_api::Capability;
 use common_test_utils::scopes::TestUsers;
-use policy_api::entities::VerifiedCredential;
-use policy_api::services::credentials::MockPeerCredentialsTrait;
+use policy_spi::entities::VerifiedCredential;
+use policy_spi::services::credentials::MockPeerCredentialsTrait;
 use serde_json::{json, Value};
 use ymir_core::types::access::UserInfo;
 

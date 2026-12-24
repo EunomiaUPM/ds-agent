@@ -44,7 +44,7 @@ dependencies = [
  "common-web",
  "common-workers",
  "mockall",
- "policy-api",
+ "policy-spi",
  "policy-store",
  "sea-orm",
  "sea-orm-migration",
@@ -748,8 +748,8 @@ dependencies = [
  "odrl-ethics",
  "odrl-ovc",
  "oxrdf",
- "policy-api",
  "policy-engine",
+ "policy-spi",
  "prost",
  "prost-types",
  "redis",
@@ -1525,15 +1525,15 @@ dependencies = [
  "common-test-utils",
  "common-workers",
  "connector-api",
- "dataplane-api",
+ "dataplane-spi",
  "futures-util",
  "http-body-util",
  "hyper",
  "jaq-interpret",
  "jaq-parse",
  "mockall",
- "policy-api",
  "policy-engine",
+ "policy-spi",
  "policy-store",
  "rdkafka",
  "redis",
@@ -1567,7 +1567,32 @@ dependencies = [
 ]
 
 [[package]]
-name = "dataplane-api"
+name = "dataplane-remote"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "common-extensions",
+ "common-test-utils",
+ "dataplane-spi",
+ "mockall",
+ "prost",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
+ "tracing",
+ "urn",
+ "uuid",
+ "ymir-client",
+ "ymir-core",
+ "ymir-oauth",
+]
+
+[[package]]
+name = "dataplane-spi"
 version = "0.4.0"
 dependencies = [
  "async-trait",
@@ -1581,31 +1606,6 @@ dependencies = [
  "serde_json",
  "tokio",
  "urn",
- "ymir-core",
- "ymir-oauth",
-]
-
-[[package]]
-name = "dataplane-remote"
-version = "0.4.0"
-dependencies = [
- "async-trait",
- "axum",
- "common-extensions",
- "common-test-utils",
- "dataplane-api",
- "mockall",
- "prost",
- "serde",
- "serde_json",
- "tokio",
- "tonic",
- "tonic-prost",
- "tonic-prost-build",
- "tracing",
- "urn",
- "uuid",
- "ymir-client",
  "ymir-core",
  "ymir-oauth",
 ]
@@ -3469,8 +3469,8 @@ dependencies = [
  "odrl-ovc",
  "opentelemetry",
  "opentelemetry_sdk",
- "policy-api",
  "policy-engine",
+ "policy-spi",
  "rdkafka",
  "redis",
  "sea-orm",
@@ -3550,8 +3550,8 @@ dependencies = [
  "mockall",
  "odrl-ethics",
  "odrl-ovc",
- "policy-api",
  "policy-engine",
+ "policy-spi",
  "prost",
  "prost-types",
  "sea-orm",
@@ -3747,8 +3747,8 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "common-extensions",
- "policy-api",
  "policy-engine",
+ "policy-spi",
  "serde_json",
  "tokio",
 ]
@@ -3761,8 +3761,8 @@ dependencies = [
  "chrono",
  "common-extensions",
  "common-validation",
- "policy-api",
  "policy-engine",
+ "policy-spi",
  "serde_json",
  "tokio",
  "ymir-core",
@@ -4259,31 +4259,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
-name = "policy-api"
-version = "0.4.0"
-dependencies = [
- "async-trait",
- "catalog-api",
- "chrono",
- "common-dsp",
- "common-extensions",
- "common-flow",
- "common-rdf",
- "common-validation",
- "extensions-macros",
- "linkme",
- "mockall",
- "policy-api",
- "serde",
- "serde_json",
- "serde_norway",
- "tokio",
- "tracing",
- "urn",
- "ymir-core",
-]
-
-[[package]]
 name = "policy-engine"
 version = "0.4.0"
 dependencies = [
@@ -4292,7 +4267,7 @@ dependencies = [
  "chrono",
  "common-extensions",
  "common-flow",
- "policy-api",
+ "policy-spi",
  "prost",
  "serde",
  "serde_json",
@@ -4306,13 +4281,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "policy-spi"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "catalog-api",
+ "chrono",
+ "common-dsp",
+ "common-extensions",
+ "common-flow",
+ "common-rdf",
+ "common-validation",
+ "extensions-macros",
+ "linkme",
+ "mockall",
+ "policy-spi",
+ "serde",
+ "serde_json",
+ "serde_norway",
+ "tokio",
+ "tracing",
+ "urn",
+ "ymir-core",
+]
+
+[[package]]
 name = "policy-store"
 version = "0.4.0"
 dependencies = [
  "async-trait",
  "chrono",
  "mockall",
- "policy-api",
+ "policy-spi",
  "sea-orm",
  "sea-orm-migration",
  "serde",
@@ -7142,16 +7142,16 @@ dependencies = [
  "compact_str",
  "connector-api",
  "dataplane",
- "dataplane-api",
  "dataplane-remote",
+ "dataplane-spi",
  "futures-util",
  "hex",
  "http",
  "mockall",
  "odrl-ethics",
  "odrl-ovc",
- "policy-api",
  "policy-engine",
+ "policy-spi",
  "policy-store",
  "prost",
  "prost-types",

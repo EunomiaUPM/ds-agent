@@ -25,7 +25,7 @@ use ymir_core::errors::Outcome;
 use crate::protocols::dsp::entities::context_dsp::TransferDspOutcome;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::services::dsp_flow::service::TransferDspFlow;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 
 /// Ids of provider processes waiting for their `TransferStartMessage`.
 pub struct AutoStartJobs(pub(crate) UnboundedReceiver<String>);

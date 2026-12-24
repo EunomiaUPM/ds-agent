@@ -27,7 +27,7 @@ use ymir_core::errors::Outcome;
 use crate::protocols::dsp::entities::context_rpc::TransferRpcBody;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
-use dataplane_api::entities::DataAddressDto;
+use dataplane_spi::entities::DataAddressDto;
 
 /// Namespace of the DSP terms the eunomia context reuses.
 const DSPACE: &str = "https://w3id.org/dspace/2025/1/";

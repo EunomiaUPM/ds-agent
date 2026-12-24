@@ -19,8 +19,8 @@
 
 use std::collections::HashSet;
 
-use policy_api::checkpoint::{Governed, PolicySubjectTrait};
-use policy_api::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
+use policy_spi::checkpoint::{Governed, PolicySubjectTrait};
+use policy_spi::entities::{EvalContextBuilder, PeerContext, PolicyTarget};
 use urn::Urn;
 
 use crate::protocols::dsp::entities::message_types::CatalogDspMessageType;

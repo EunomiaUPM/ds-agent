@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use common_flow::CtxRef;
 use common_validation::{Violation, Violations};
-use policy_api::odrl::OdrlReader;
+use policy_spi::odrl::OdrlReader;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};

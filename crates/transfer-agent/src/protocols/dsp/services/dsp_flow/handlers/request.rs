@@ -39,8 +39,7 @@ use crate::protocols::dsp::entities::state_change::TransferMessageRecord;
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::setup::context::AppContext;
-use dataplane_api::entities::TransferContextConnectorRole;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::{TransferContextConnectorRole, TransferRole};
 
 /// Creates the process with a new `providerPid`, records the message and starts the dataplane.
 pub struct RequestHandler;

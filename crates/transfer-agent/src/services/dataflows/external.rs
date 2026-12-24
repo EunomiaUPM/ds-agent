@@ -23,12 +23,12 @@ use std::sync::{Arc, OnceLock};
 use dataplane::DataplaneTransferServiceTrait;
 use dataplane::entities::dataplane_transfers::DataplaneTransferDto;
 use dataplane_remote::dps::ControlPlaneTrait;
-use policy_api::entities::{
+use policy_spi::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup, PolicyFamily,
     PolicyGroupStatus, Value,
 };
-use policy_api::odrl::{OdrlPolicy, OdrlReader};
-use policy_api::services::compiler::PolicyCompilerTrait;
+use policy_spi::odrl::{OdrlPolicy, OdrlReader};
+use policy_spi::services::compiler::PolicyCompilerTrait;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 use ymir_core::types::access::UserInfo;

@@ -21,13 +21,13 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
 use common_extensions::{DataPlaneConfig, DataPlaneModality, ExtensionContext, Modality};
-use dataplane_api::entities::TransferRole;
-use dataplane_api::hooks::DataPlaneFacadeTrait;
 use dataplane_remote::grpc::proto::data_plane_server::{DataPlane, DataPlaneServer};
 use dataplane_remote::grpc::proto::{
     DataAddress, DataFlow, DataFlowReply, DescribeReply, DescribeRequest, FlowAck, FlowTransition,
 };
 use dataplane_remote::setup::ConfiguredDataPlanes;
+use dataplane_spi::entities::TransferRole;
+use dataplane_spi::hooks::DataPlaneFacadeTrait;
 use tonic::{Request, Response, Status};
 use ymir_core::errors::Outcome;
 

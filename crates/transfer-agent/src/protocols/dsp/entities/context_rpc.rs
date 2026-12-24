@@ -20,7 +20,7 @@
 
 use crate::protocols::dsp::entities::context_common::StoredProfile;
 use axum::extract::Request;
-use dataplane_api::entities::TransferProfile;
+use dataplane_spi::entities::TransferProfile;
 use std::str::FromStr;
 
 use common_dsp::DspActor;
@@ -35,17 +35,15 @@ use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_dataspace::entities::participant::Model;
 use ymir_oauth::Owner;
 
-use dataplane_api::entities::TransferDirection;
+use dataplane_spi::entities::TransferDirection;
 
 use crate::entities::transfer_process::TransferProcess;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::rdf_extractor_rpc::EunomiaTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
-use dataplane_api::entities::DataAddressDto;
-use dataplane_api::entities::TransferContextConnectorRole;
-use dataplane_api::entities::TransferRole;
-use dataplane_api::hooks::DataplaneHookContext;
+use dataplane_spi::entities::{DataAddressDto, TransferContextConnectorRole, TransferRole};
+use dataplane_spi::hooks::DataplaneHookContext;
 
 /// RPC body for any outbound transfer message; which fields matter depends on the message.
 #[derive(Debug, Clone, Default, Serialize)]

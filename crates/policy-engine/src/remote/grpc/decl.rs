@@ -21,8 +21,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common_extensions::{DeclMeta, DeclTrait, ExtensionContext, GrpcExtensionConfig, Modality};
-use policy_api::entities::{ContextPart, ValueKind};
-use policy_api::extensions::LeftOperandTrait;
+use policy_spi::entities::{ContextPart, ValueKind};
+use policy_spi::extensions::LeftOperandTrait;
 use serde_json::json;
 use tonic::transport::Channel;
 use ymir_core::errors::{Errors, Outcome};

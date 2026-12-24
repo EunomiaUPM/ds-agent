@@ -5,10 +5,12 @@ members = [
     "crates/api/agreement",
     "crates/api/catalog",
     "crates/api/connector",
+    # What an extension plugs into
+    "crates/spi/dataplane",
+    "crates/spi/policy",
     # The agents and what they mount
     "crates/monolith",
     "crates/dataplane",
-    "crates/dataplane-api",
     "crates/dataplane-remote",
     "crates/common/validation",
     "crates/common/dsp",
@@ -28,7 +30,6 @@ members = [
     "crates/transfer-agent",
     "crates/connector",
     "crates/extensions-macros",
-    "crates/policy-api",
     "crates/policy-engine",
     "crates/policy-store",
     # Extensions
@@ -60,6 +61,10 @@ common-test-utils = { version = "0.4.0", path = "crates/common/test-utils" }
 agreement-api = { version = "0.4.0", path = "crates/api/agreement" }
 catalog-api = { version = "0.4.0", path = "crates/api/catalog" }
 connector-api = { version = "0.4.0", path = "crates/api/connector" }
+
+# What an extension plugs into (crates/spi)
+dataplane-spi = { version = "0.4.0", path = "crates/spi/dataplane" }
+policy-spi = { version = "0.4.0", path = "crates/spi/policy" }
 
 serde = { version = "1.0.203", features = ["default", "derive"] }
 serde_json = { version = "1.0.117", features = ["default"] }

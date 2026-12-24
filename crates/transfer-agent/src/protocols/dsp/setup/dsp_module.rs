@@ -33,11 +33,10 @@ use axum::Router;
 use common_dsp::paths;
 use dataplane::proxy::DataAccessGate;
 use dataplane::{DataplaneSignalReceiver, DataplaneSignalSender};
-use policy_api::setup::FrozenExtensions;
+use policy_spi::setup::FrozenExtensions;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::AgentModuleTrait;
-use ymir_module_loader::BackgroundWorker;
+use ymir_module_loader::{AgentModuleTrait, BackgroundWorker};
 
 /// What the dataplane hands back to the DSP plane.
 pub struct DspLinks {

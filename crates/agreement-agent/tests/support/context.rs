@@ -28,8 +28,8 @@ use agreement_agent::services::events::AgreementEvents;
 use agreement_agent::setup::context::AppContext;
 use agreement_api::{AgreementNoticesTrait, MockAgreementNoticesTrait};
 use events::NoopEventSink;
-use policy_api::services::compiler::PolicyCompilerTrait;
-use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::compiler::PolicyCompilerTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use policy_store::{InMemoryPolicyStoreFactory, PolicyStoreFactoryTrait};
 use ymir_data::repo::sea_orm::AutocommitUnitOfWorkFactory;
 

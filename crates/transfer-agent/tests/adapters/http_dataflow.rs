@@ -27,7 +27,7 @@ use chrono::Utc;
 use common_dsp::odrl::OdrlAgreement;
 use common_test_utils::scopes::TestUsers;
 use dataplane::DataplaneSignalSender;
-use dataplane_api::entities::{DataplaneSignal, TransferRole};
+use dataplane_spi::entities::{DataplaneSignal, TransferRole};
 use http::StatusCode;
 use serde_json::{Value, json};
 use tower::ServiceExt;

@@ -15,36 +15,27 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The contract of policies: what an agent needs to use them and what another engine would need
-//! to replace ours. Types, ODRL subset, compiler, extension points, ports and the flow stage.
+//! The contract between transfer and whoever moves its data: the ten hooks, what they get, the
+//! signals a data plane sends back and the `transfer.dataplane` extension point.
 //!
-//! An `OdrlPolicy` is read from JSON-LD, [`compiled::PolicyCompiler`] turns it into the only form
-//! an engine evaluates ([`compiled::CompiledPolicy`]), and a checkpoint asks the
-//! [`services::decision::PolicyDecisionPointTrait`] through [`checkpoint::PolicyStage`].
+//! A package that brings its own data plane depends only on this crate, as a policy package
+//! depends only on `policy-spi`.
 
-// The tags name this crate as `::policy_api`, also from inside it.
-extern crate self as policy_api;
+// The tag names this crate as `::dataplane_spi`, also from inside it.
+extern crate self as dataplane_spi;
 
-mod agreement_limits;
-pub mod checkpoint;
-pub mod compiled;
 pub mod entities;
 pub mod extensions;
-pub mod odrl;
-pub mod services;
-pub mod setup;
+pub mod hooks;
 
-pub use agreement_limits::AgreementLimits;
+/// The tag of the `transfer.dataplane` point.
+pub use extensions_macros::dataplane;
 
-/// The tags of the policy points.
-pub use extensions_macros::{action, constraint_form, left_operand, operator};
-
-/// What the tags expand to; not for direct use.
+/// What the tag expands to; not for direct use.
 #[doc(hidden)]
 pub mod __private {
     pub use async_trait::async_trait;
     pub use common_extensions::NativeDecl;
     pub use linkme;
     pub use serde_json;
-    pub use ymir_core::errors::Errors;
 }

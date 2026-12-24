@@ -23,7 +23,7 @@ pub use service::DataAccessGate;
 
 use std::fmt::{self, Display, Formatter};
 
-use policy_api::entities::{CompiledPolicyGroup, UseReservationOutcome};
+use policy_spi::entities::{CompiledPolicyGroup, UseReservationOutcome};
 use urn::Urn;
 use ymir_core::errors::Outcome;
 

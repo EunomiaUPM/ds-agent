@@ -35,7 +35,7 @@ connector-api = { workspace = true }
 bff = { version = "0.4.0", path = "../bff", default-features = false }
 negotiation_agent = { version = "0.4.0", path = "../negotiation-agent", default-features = false }
 ymir-keystore = { workspace = true }
-policy-api = { version = "0.4.0", path = "../policy-api" }
+policy-spi = { workspace = true }
 policy-engine = { version = "0.4.0", path = "../policy-engine" }
 
 

@@ -19,7 +19,7 @@ use crate::entities::ids::{MessageId, ParticipantId, TransferProcessId};
 use crate::entities::message_envelope::MessageEnvelope;
 use crate::entities::protocol::{ProtocolId, ProtocolMessageType, ProtocolState, StateMetadata};
 use crate::entities::transfer_message::Direction;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;

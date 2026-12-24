@@ -22,10 +22,10 @@ use std::sync::{Arc, OnceLock};
 
 use common_flow::CheckpointExtensions;
 use events::EventSinkTrait;
-use policy_api::compiled::{CompiledCache, CompiledGovernance, PolicyCompiler};
-use policy_api::services::credentials::CredentialSource;
-use policy_api::services::decision::PolicyDecisionPointTrait;
-use policy_api::setup::FrozenExtensions;
+use policy_spi::compiled::{CompiledCache, CompiledGovernance, PolicyCompiler};
+use policy_spi::services::credentials::CredentialSource;
+use policy_spi::services::decision::PolicyDecisionPointTrait;
+use policy_spi::setup::FrozenExtensions;
 use ymir_data::repo::sea_orm::{
     JoinedUnitOfWorkFactory, ScopedContextTrait, SeaOrmUnitOfWorkFactory, UnitOfWork,
     UnitOfWorkFactoryTrait,

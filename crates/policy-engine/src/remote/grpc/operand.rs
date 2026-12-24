@@ -23,8 +23,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, TimeDelta, Utc};
-use policy_api::entities::{ContextPart, EvalContext, Value, ValueKind};
-use policy_api::extensions::LeftOperandTrait;
+use policy_spi::entities::{ContextPart, EvalContext, Value, ValueKind};
+use policy_spi::extensions::LeftOperandTrait;
 use tonic::transport::Channel;
 use ymir_core::errors::{Errors, Outcome};
 

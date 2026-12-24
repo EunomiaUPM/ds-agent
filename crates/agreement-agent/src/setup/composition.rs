@@ -23,7 +23,7 @@ use agreement_api::{AgreementFacadeTrait, AgreementNotices};
 use common_web::public_refs::PublicResolverTrait;
 use common_workers::PeriodicWorker;
 use events::EventSinkTrait;
-use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use policy_store::PolicyStore;
 use sea_orm_migration::MigrationTrait;
 use ymir_core::errors::Outcome;

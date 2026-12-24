@@ -1,8 +1,8 @@
 //! The compiler: every problem of a policy at once, one `POLICY_*` code each.
 
 use common_validation::ViolationCode;
-use policy_api::entities::codes::PolicyCodes;
-use policy_api::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, RightOperand, Vocab};
+use policy_spi::entities::codes::PolicyCodes;
+use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, RightOperand, Vocab};
 use serde_json::json;
 
 use crate::support::pieces::TestPieces;
@@ -319,7 +319,7 @@ fn an_offer_opens_one_window() {
                 "P180D",
             )],
         );
-    policy.kind = policy_api::odrl::PolicyKind::Offer;
+    policy.kind = policy_spi::odrl::PolicyKind::Offer;
     assert_eq!(codes(&policy), vec![PolicyCodes::POLICY_MULTIPLE_VALIDITY]);
 }
 
@@ -347,7 +347,7 @@ fn a_duration_past_the_maximum_is_refused() {
     );
     let compiler = TestPieces::compiler().with_max_duration(chrono::TimeDelta::days(365));
     assert!(compiler.compile(&policy).is_ok());
-    policy.kind = policy_api::odrl::PolicyKind::Offer;
+    policy.kind = policy_spi::odrl::PolicyKind::Offer;
     let found = compiler.compile(&policy).unwrap_err();
     assert_eq!(
         found.iter().map(|v| v.code).collect::<Vec<_>>(),
@@ -360,7 +360,7 @@ fn a_duration_past_the_maximum_is_refused() {
 fn every_code_is_in_the_openapi() {
     let spec = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../static/specs/openapi/extensions/extensions.yaml"
+        "/../../../static/specs/openapi/extensions/extensions.yaml"
     ))
     .expect("the extensions spec");
     for (_, name) in PolicyCodes::NAMES {

@@ -39,7 +39,7 @@ use common_access::{Access, Caller, DoorFailure, EntryKind, TransferTokenVerifie
 use common_dsp::routes::dataplane;
 use common_dsp::PolicyDecisionOutcome;
 use connector_api::TransferLifetime;
-use dataplane_api::entities::DataplaneSignal;
+use dataplane_spi::entities::DataplaneSignal;
 use events::{EventSinkTrait, NoopEventSink};
 use futures_util::{Stream, StreamExt};
 use hyper::Method;

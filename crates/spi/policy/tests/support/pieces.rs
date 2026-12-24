@@ -4,12 +4,11 @@ use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
-use policy_api::compiled::PolicyCompiler;
-use policy_api::entities::Vocabulary;
-use policy_api::entities::{EvalContext, Truth, Value};
-use policy_api::extensions::{ActionTrait, LeftOperandTrait, OperatorTrait, PolicyExtensions};
-use policy_api::services::vocabulary::service::CoreVocabulary;
-use policy_api::{action, left_operand, operator};
+use policy_spi::compiled::PolicyCompiler;
+use policy_spi::entities::{EvalContext, Truth, Value, Vocabulary};
+use policy_spi::extensions::{ActionTrait, LeftOperandTrait, OperatorTrait, PolicyExtensions};
+use policy_spi::services::vocabulary::service::CoreVocabulary;
+use policy_spi::{action, left_operand, operator};
 use ymir_core::errors::Outcome;
 
 #[derive(Default)]

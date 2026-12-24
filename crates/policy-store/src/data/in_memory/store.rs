@@ -21,10 +21,10 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use chrono::Utc;
-use policy_api::entities::{
+use policy_spi::entities::{
     CompiledPolicyGroup, NewCompiledPolicyGroup, PolicyGroupStatus, UseReservationOutcome,
 };
-use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use serde_json::{json, Value};
 use ymir_core::errors::{Outcome, RepoIntoErrors};
 

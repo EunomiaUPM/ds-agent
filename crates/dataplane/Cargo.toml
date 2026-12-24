@@ -15,8 +15,8 @@ common-extensions = { workspace = true }
 common-workers = { workspace = true }
 connector-api = { workspace = true }
 ymir-keystore = { workspace = true }
-dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
-policy-api = { version = "0.4.0", path = "../policy-api" }
+dataplane-spi = { workspace = true }
+policy-spi = { workspace = true }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 
 serde = { workspace = true }
@@ -61,7 +61,7 @@ connector-api = { workspace = true, features = ["remote"] }
 common-test-utils = { workspace = true }
 events = { workspace = true, features = ["mock"] }
 policy-engine = { version = "0.4.0", path = "../policy-engine" }
-policy-api = { version = "0.4.0", path = "../policy-api", features = ["builder"] }
+policy-spi = { workspace = true, features = ["builder"] }
 policy-store = { version = "0.4.0", path = "../policy-store" }
 tower = { workspace = true }
 http-body-util = { workspace = true }

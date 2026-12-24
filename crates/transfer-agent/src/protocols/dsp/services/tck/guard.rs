@@ -30,7 +30,7 @@ use crate::protocols::dsp::entities::tck::TckEvent;
 use crate::protocols::dsp::services::dsp_flow::service::TransferDspFlow;
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
 use crate::protocols::dsp::services::tck::service::TransferTckScript;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 
 /// Turns committed changes of both flows into TCK events.
 #[derive(Clone)]

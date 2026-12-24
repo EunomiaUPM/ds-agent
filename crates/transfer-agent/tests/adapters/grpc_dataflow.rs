@@ -18,9 +18,9 @@
 //! The gRPC callbacks of a data plane, straight on the service, with a real signal channel.
 
 use dataplane::DataplaneSignalSender;
-use dataplane_api::entities::DataplaneSignal;
 use dataplane_remote::grpc::proto::data_flow_callbacks_client::DataFlowCallbacksClient;
 use dataplane_remote::grpc::proto::{DataAddress, FlowTransition};
+use dataplane_spi::entities::DataplaneSignal;
 use transfer_agent::protocols::dsp::grpc::dataflow::DataflowCallbackService;
 
 const PID: &str = "urn:uuid:00000000-0000-4000-8000-000000000001";

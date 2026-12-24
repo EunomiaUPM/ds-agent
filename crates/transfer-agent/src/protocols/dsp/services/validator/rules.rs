@@ -26,7 +26,7 @@ use crate::protocols::dsp::entities::context_common::TransferContextProcessSlot;
 use crate::protocols::dsp::entities::message_types::TransferDSPMessageType;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 
 /// Transfer-specific rules for the validator registries.
 pub struct TransferRules;

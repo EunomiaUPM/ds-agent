@@ -1,4 +1,4 @@
-# policy-api
+# policy-spi
 
 Hexagonal Policy-Based Access Control (PBAC) contracts shared by the agents, the data plane,
 extension packages, and pluggable Policy Decision Points (PDPs).
@@ -67,7 +67,7 @@ constraints store a `MeasureSource` (`Operand { key }` or `Form { form, spec }`)
 ## Tests
 
 ```bash
-cargo test -p policy-api
+cargo test -p policy-spi
 ```
 
 `tests/entities` verifies lossless JSONB serialization of `CompiledPolicy` (dates, durations,

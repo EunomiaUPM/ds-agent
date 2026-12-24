@@ -23,11 +23,11 @@ use axum::extract::{Path, State};
 use axum::routing::post;
 use axum::{Json, Router};
 use common_extensions::{DataPlaneConfig, DataPlaneModality, ExtensionContext, Modality};
-use dataplane_api::entities::{TransferProfile, TransferRole};
-use dataplane_api::hooks::DataPlaneFacadeTrait;
 use dataplane_remote::dps::DpsTransport;
 use dataplane_remote::setup::ConfiguredDataPlanes;
 use dataplane_remote::signaling::SignalingDataPlane;
+use dataplane_spi::entities::{TransferProfile, TransferRole};
+use dataplane_spi::hooks::DataPlaneFacadeTrait;
 use serde_json::{json, Value};
 
 use crate::support::ctx;

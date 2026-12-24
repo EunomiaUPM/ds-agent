@@ -29,7 +29,7 @@ use common_access::facades::auth::participants::{
 use common_access::facades::auth::registry::MockRegistryFacadeTrait;
 use common_test_utils::grpc::StubTokenValidator;
 use connector_api::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};
-use dataplane_api::hooks::{DataPlaneFacadeTrait, MockDataPlaneFacadeTrait};
+use dataplane_spi::hooks::{DataPlaneFacadeTrait, MockDataPlaneFacadeTrait};
 use events::NoopEventSink;
 use policy_store::InMemoryPolicyGroupStore;
 use transfer_agent::config::AgentSettings;
@@ -92,7 +92,7 @@ pub struct TestContext {
     catalog: Arc<dyn CatalogFacadeTrait>,
     connectors: Arc<dyn ConnectorInstanceFacadeTrait>,
     dataplane: Arc<dyn DataPlaneFacadeTrait>,
-    unenforced: Vec<dataplane_api::entities::TransferProfile>,
+    unenforced: Vec<dataplane_spi::entities::TransferProfile>,
     processes: Option<Arc<dyn TransferProcessServiceTrait>>,
     messages: Option<Arc<dyn TransferMessageServiceTrait>>,
 }
@@ -163,7 +163,7 @@ impl TestContext {
     }
 
     /// Profiles whose data plane does not decide each data access.
-    pub fn unenforced(mut self, profiles: &[dataplane_api::entities::TransferProfile]) -> Self {
+    pub fn unenforced(mut self, profiles: &[dataplane_spi::entities::TransferProfile]) -> Self {
         self.unenforced = profiles.to_vec();
         self
     }

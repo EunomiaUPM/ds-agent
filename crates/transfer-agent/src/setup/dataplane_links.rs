@@ -23,8 +23,8 @@ use std::sync::Arc;
 use dataplane::facade::DataPlaneLocalFacade;
 use dataplane::setup::{DataAccessPorts, DataplaneModule, DataplanePorts};
 use dataplane::{DEFAULT_SIGNAL_CHANNEL_CAPACITY, DataplaneSignalReceiver, DataplaneSignalSender};
-use dataplane_api::hooks::DataPlaneFacadeTrait;
 use dataplane_remote::dps::DpsControlPlane;
+use dataplane_spi::hooks::DataPlaneFacadeTrait;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
 

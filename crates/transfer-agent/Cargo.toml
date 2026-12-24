@@ -32,12 +32,12 @@ common-tck = { workspace = true }
 common-validation = { workspace = true }
 common-web = { workspace = true }
 connector-api = { workspace = true, features = ["remote"] }
-dataplane-api = { version = "0.4.0", path = "../dataplane-api" }
+dataplane-spi = { workspace = true }
 dataplane-remote = { version = "0.4.0", path = "../dataplane-remote" }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 events = { workspace = true, features = ["kafka", "sea-orm"] }
 dataplane = { version = "0.4.0", path = "../dataplane", default-features = false }
-policy-api = { version = "0.4.0", path = "../policy-api" }
+policy-spi = { workspace = true }
 policy-store = { version = "0.4.0", path = "../policy-store" }
 # Only the composition root (setup/boot.rs) names the engine.
 policy-engine = { version = "0.4.0", path = "../policy-engine" }

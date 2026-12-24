@@ -42,7 +42,7 @@ use crate::protocols::dsp::entities::state_change::TransferMessageRecord;
 use crate::protocols::dsp::entities::state_metadata::TransferDSPStateAttribute;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::setup::context::AppContext;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 
 /// Creates the consumer process with the provider's pid, records the request and runs the
 /// dataplane's request hook.

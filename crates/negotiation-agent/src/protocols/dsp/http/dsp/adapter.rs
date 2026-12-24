@@ -25,7 +25,7 @@ use axum::response::{IntoResponse, Response};
 use common_access::Caller;
 use common_flow::{FlowAdapterTrait, FlowError};
 use http::StatusCode;
-use policy_api::entities::codes::PolicyCodes;
+use policy_spi::entities::codes::PolicyCodes;
 
 use crate::protocols::dsp::entities::context_dsp::{
     NegotiationDspOutcome, NegotiationDspParsed, NegotiationDspRaw, NegotiationDspRdf,

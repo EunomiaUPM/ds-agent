@@ -18,7 +18,7 @@
 //! The hooks' data address and the engine's `DataplaneAddress`: credentials travel as the
 //! `authType` and `authorization` endpoint properties.
 
-use dataplane_api::entities::{DataAddressDto, EndpointPropertyDto};
+use dataplane_spi::entities::{DataAddressDto, EndpointPropertyDto};
 
 use crate::DataplaneAddress;
 

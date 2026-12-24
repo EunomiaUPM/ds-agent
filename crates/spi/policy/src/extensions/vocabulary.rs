@@ -46,24 +46,24 @@ static CORE: VocabularyDecl = NativeDecl {
 #[macro_export]
 macro_rules! vocabulary {
     ($key:literal, $yaml:expr, $description:literal) => {
-        #[::policy_api::__private::linkme::distributed_slice(
-            ::policy_api::extensions::VOCABULARIES
+        #[::policy_spi::__private::linkme::distributed_slice(
+            ::policy_spi::extensions::VOCABULARIES
         )]
-        #[linkme(crate = ::policy_api::__private::linkme)]
-        static PACKAGE_VOCABULARY: ::policy_api::extensions::VocabularyDecl =
-            ::policy_api::__private::NativeDecl {
+        #[linkme(crate = ::policy_spi::__private::linkme)]
+        static PACKAGE_VOCABULARY: ::policy_spi::extensions::VocabularyDecl =
+            ::policy_spi::__private::NativeDecl {
                 key: $key,
                 crate_name: ::core::env!("CARGO_PKG_NAME"),
                 crate_version: ::core::env!("CARGO_PKG_VERSION"),
                 replaces: false,
                 description: $description,
                 details: || {
-                    ::policy_api::entities::Vocabulary::read($yaml)
+                    ::policy_spi::entities::Vocabulary::read($yaml)
                         .map(|v| v.describe())
                         .unwrap_or_default()
                 },
                 build: |_| {
-                    ::policy_api::entities::Vocabulary::read($yaml).map(::std::sync::Arc::new)
+                    ::policy_spi::entities::Vocabulary::read($yaml).map(::std::sync::Arc::new)
                 },
             };
     };

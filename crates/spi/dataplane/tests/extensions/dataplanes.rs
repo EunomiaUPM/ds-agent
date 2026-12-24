@@ -1,10 +1,10 @@
 //! Two data planes serving `http-pull` with the same labels: freezing must refuse them.
 
 use common_extensions::{ExtensionContext, ExtensionsConfig, FindingCode, Freezer};
-use dataplane_api::dataplane;
-use dataplane_api::entities::DataAddressDto;
-use dataplane_api::extensions::DataPlanes;
-use dataplane_api::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
+use dataplane_spi::dataplane;
+use dataplane_spi::entities::DataAddressDto;
+use dataplane_spi::extensions::DataPlanes;
+use dataplane_spi::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
 use ymir_core::errors::Outcome;
 
 #[derive(Default)]

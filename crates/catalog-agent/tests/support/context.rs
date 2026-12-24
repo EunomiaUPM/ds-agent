@@ -56,7 +56,7 @@ use common_access::facades::auth::registry::{MockRegistryFacadeTrait, RegistryFa
 use common_access::facades::auth::AuthPorts;
 use common_test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
-use policy_api::services::credentials::PeerCredentialsTrait;
+use policy_spi::services::credentials::PeerCredentialsTrait;
 use ymir_cache::entity::CacheConfig;
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 use ymir_data::repo::sea_orm::{AutocommitUnitOfWorkFactory, Executor, UnitOfWorkFactoryTrait};

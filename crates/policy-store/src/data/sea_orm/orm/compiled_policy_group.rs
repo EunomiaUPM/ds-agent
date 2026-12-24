@@ -20,7 +20,7 @@
 use std::str::FromStr;
 
 use chrono::Utc;
-use policy_api::entities::{
+use policy_spi::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup, PolicyFamily,
     PolicyGroupStatus,
 };

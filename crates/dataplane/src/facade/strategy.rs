@@ -19,11 +19,9 @@ use crate::facade::{
     consumer_pull::ConsumerPullStrategy, consumer_push::ConsumerPushStrategy,
     provider_pull::ProviderPullStrategy, provider_push::ProviderPushStrategy,
 };
-use crate::DataplaneManager;
-use crate::{DataplaneAddress, DataplaneContinuation};
-use dataplane_api::entities::DataAddressDto;
-use dataplane_api::entities::{TransferDirection, TransferRole};
-use dataplane_api::hooks::DataplaneHookContext;
+use crate::{DataplaneAddress, DataplaneContinuation, DataplaneManager};
+use dataplane_spi::entities::{DataAddressDto, TransferDirection, TransferRole};
+use dataplane_spi::hooks::DataplaneHookContext;
 use ymir_core::errors::Outcome;
 
 #[async_trait::async_trait]

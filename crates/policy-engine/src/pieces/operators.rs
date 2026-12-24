@@ -19,9 +19,9 @@
 
 use std::cmp::Ordering;
 
-use policy_api::entities::{Truth, Value};
-use policy_api::extensions::OperatorTrait;
-use policy_api::operator;
+use policy_spi::entities::{Truth, Value};
+use policy_spi::extensions::OperatorTrait;
+use policy_spi::operator;
 
 /// Order of two values, unknown across kinds.
 struct Order;

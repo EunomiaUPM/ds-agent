@@ -18,8 +18,8 @@
 //! Core actions. Contract: `use` covers everything and `read` is included in it. Governance:
 //! `negotiate` includes `discover`, so granting negotiation also lets the peer see the resource.
 
-use policy_api::action;
-use policy_api::extensions::ActionTrait;
+use policy_spi::action;
+use policy_spi::extensions::ActionTrait;
 
 /// Any use of the asset.
 #[derive(Default)]

@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use catalog_api::{CatalogOffer, MockCatalogFacadeTrait};
 use negotiation_agent::services::policy_store::OfferPolicyStore;
-use policy_api::entities::PolicyTarget;
-use policy_api::services::store::PolicyStoreTrait;
+use policy_spi::entities::PolicyTarget;
+use policy_spi::services::store::PolicyStoreTrait;
 use serde_json::{Value, json};
 
 use crate::support::extensions::TestExtensions;

@@ -21,7 +21,7 @@
 use common_dsp::odrl::{
     OdrlAtomicConstraint, OdrlConstraint, OdrlPermission, OdrlRightOperand, Operator,
 };
-use dataplane_api::entities::TransferProfile;
+use dataplane_spi::entities::TransferProfile;
 use http::StatusCode;
 use tower::ServiceExt;
 

@@ -20,8 +20,8 @@
 
 use std::sync::Arc;
 
-use policy_api::constraint_form;
-use policy_api::extensions::{ConstraintFormTrait, FormConstraint, LeftOperandTrait};
+use policy_spi::constraint_form;
+use policy_spi::extensions::{ConstraintFormTrait, FormConstraint, LeftOperandTrait};
 use serde_json::Value;
 
 use crate::claims::ClaimConstraint;

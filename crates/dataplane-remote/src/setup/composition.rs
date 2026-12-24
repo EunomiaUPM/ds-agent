@@ -18,7 +18,7 @@
 //! The `transfer.dataplane` entries the configuration declares.
 
 use common_extensions::{DataPlaneConfig, DataPlaneModality, DeclTrait};
-use dataplane_api::extensions::DataPlaneSpec;
+use dataplane_spi::extensions::DataPlaneSpec;
 use ymir_core::errors::Outcome;
 
 use crate::dps::DpsTransport;

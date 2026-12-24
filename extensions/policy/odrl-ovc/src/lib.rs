@@ -21,7 +21,7 @@
 pub mod claims;
 pub mod forms;
 
-policy_api::vocabulary!(
+policy_spi::vocabulary!(
     "ovc",
     include_str!("../profile.yaml"),
     "Conditions on the claims of verifiable credentials (Gaia-X ODRL VC profile)."

@@ -17,10 +17,10 @@
 
 //! Asynchronous, non-blocking signals emitted by the dataplane toward the hosting control plane.
 //!
-//! The signal itself is in `dataplane-api`, shared by every data plane. When no control-plane
+//! The signal itself is in `dataplane-spi`, shared by every data plane. When no control-plane
 //! worker is attached (e.g. isolated unit tests), [`DataplaneSignalSender::noop`] drops signals.
 
-use dataplane_api::entities::DataplaneSignal;
+use dataplane_spi::entities::DataplaneSignal;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::{TryRecvError, TrySendError};
 

@@ -19,7 +19,7 @@
 //! the previous one so no stage can be skipped, and what applying it produced.
 
 use crate::protocols::dsp::entities::context_common::StoredProfile;
-use dataplane_api::entities::TransferProfile;
+use dataplane_spi::entities::TransferProfile;
 use std::collections::HashMap;
 
 use agreement_api::HeldAgreement;
@@ -31,8 +31,8 @@ use common_flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
 };
 use common_rdf::RdfProtocolTrait;
-use policy_api::checkpoint::PolicySubjectTrait;
-use policy_api::entities::{EvalContextBuilder, PolicyTarget};
+use policy_spi::checkpoint::PolicySubjectTrait;
+use policy_spi::entities::{EvalContextBuilder, PolicyTarget};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -50,8 +50,8 @@ use crate::protocols::dsp::entities::protocol_fields::TransferProtocolFields;
 use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::services::data_access::DataAccessAgreements;
-use dataplane_api::entities::{TransferContextConnectorRole, TransferDirection, TransferRole};
-use dataplane_api::hooks::DataplaneHookContext;
+use dataplane_spi::entities::{TransferContextConnectorRole, TransferDirection, TransferRole};
+use dataplane_spi::hooks::DataplaneHookContext;
 
 /// The request as it arrived: who sent it, where, and the body bytes.
 #[derive(Debug, Clone)]

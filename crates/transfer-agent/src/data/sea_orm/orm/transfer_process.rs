@@ -20,8 +20,7 @@ use compact_str::CompactString;
 use sea_orm::ActiveValue::Set;
 use sea_orm::entity::prelude::*;
 use ymir_core::errors::Outcome;
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 use ymir_oauth::Owner;
 
 use crate::data::sea_orm::orm::helpers::OrmCodec;
@@ -29,7 +28,7 @@ use crate::entities::commands::NewTransferProcessCommand;
 use crate::entities::ids::TransferProcessId;
 use crate::entities::protocol::{ProtocolId, ProtocolState, StateMetadata, TransferCorrelation};
 use crate::entities::transfer_process::TransferProcess;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 use ymir_core::utils::parse_urn;
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]

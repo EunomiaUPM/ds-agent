@@ -38,12 +38,12 @@ use dataplane::entities::dataplane_transfers::{
 use dataplane::proxy::{DataAccessGate, HttpDataProxy, MockTransferPolicyPortTrait};
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::DataplaneSignalSender;
-use dataplane_api::entities::DataplaneSignal;
+use dataplane_spi::entities::DataplaneSignal;
 use events::{DeliveryClass, EventCategory, EventEnvelope, EventOutcome, EventSinkTrait};
 use futures_util::stream;
 use http_body_util::BodyExt;
-use policy_api::odrl::OdrlConstraint;
-use policy_api::services::credentials::CredentialSource;
+use policy_spi::odrl::OdrlConstraint;
+use policy_spi::services::credentials::CredentialSource;
 use reqwest::dns::Resolve;
 use serde_json::{json, Value};
 use std::collections::HashMap;

@@ -36,10 +36,10 @@ use dataplane::entities::dataplane_transfers::{
 use dataplane::facade::DataPlaneLocalFacade;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
 use dataplane::DataplaneManager;
-use dataplane_api::entities::{
+use dataplane_spi::entities::{
     DataAddressDto, TransferContextConnectorRole, TransferDirection, TransferRole,
 };
-use dataplane_api::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
+use dataplane_spi::hooks::{DataPlaneFacadeTrait, DataplaneHookContext};
 use serde_json::json;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
@@ -540,8 +540,8 @@ async fn provider_push_on_request_post_accepts_address_for_http_connector() {
 #[test]
 fn the_native_plane_registers_and_builds_with_the_manager() {
     use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
-    use dataplane_api::entities::TransferProfile;
-    use dataplane_api::extensions::DataPlanes;
+    use dataplane_spi::entities::TransferProfile;
+    use dataplane_spi::extensions::DataPlanes;
 
     let mut freezer = Freezer::new(ExtensionContext::bare(), ExtensionsConfig::default());
     let planes = DataPlanes::freeze(&mut freezer);

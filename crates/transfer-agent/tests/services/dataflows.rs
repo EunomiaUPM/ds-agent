@@ -29,14 +29,14 @@ use dataplane::entities::dataplane_transfers::{
 };
 use dataplane::proxy::TransferPolicyPortTrait;
 use dataplane::services::dataplane_transfers::MockDataplaneTransferServiceTrait;
-use dataplane_api::entities::{
-    DataAddressDto, DataplaneSignal, TransferContextConnectorRole, TransferRole,
-};
-use dataplane_api::hooks::MockDataPlaneFacadeTrait;
 use dataplane_remote::dps::MockControlPlaneTrait;
 use dataplane_remote::signaling::messages::{
     DataFlowMessage, DataFlowTransition, FlowMove, FlowNotice, FlowOpening,
 };
+use dataplane_spi::entities::{
+    DataAddressDto, DataplaneSignal, TransferContextConnectorRole, TransferRole,
+};
+use dataplane_spi::hooks::MockDataPlaneFacadeTrait;
 use policy_store::InMemoryPolicyGroupStore;
 use serde_json::{Value, json};
 use transfer_agent::TransferConflict;

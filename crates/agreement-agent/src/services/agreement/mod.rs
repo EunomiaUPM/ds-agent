@@ -21,7 +21,7 @@ pub mod service;
 pub mod views;
 
 use chrono::{DateTime, Utc};
-use policy_api::entities::CompiledPolicyGroup;
+use policy_spi::entities::CompiledPolicyGroup;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::Outcome;

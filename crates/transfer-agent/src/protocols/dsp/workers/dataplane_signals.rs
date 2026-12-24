@@ -27,7 +27,7 @@ use std::time::Duration;
 use common_access::Caller;
 use common_flow::{FlowError, FlowRunner};
 use dataplane::DataplaneSignalReceiver;
-use dataplane_api::entities::DataplaneSignal;
+use dataplane_spi::entities::DataplaneSignal;
 use serde_json::json;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
@@ -47,10 +47,8 @@ use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersis
 use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
 use crate::services::dataflows::DataflowServiceTrait;
 use crate::setup::context::AppContext;
-use dataplane_api::entities::TransferContextConnectorRole;
-use dataplane_api::entities::TransferDirection;
-use dataplane_api::entities::TransferRole;
-use dataplane_api::hooks::DataplaneHookContext;
+use dataplane_spi::entities::{TransferContextConnectorRole, TransferDirection, TransferRole};
+use dataplane_spi::hooks::DataplaneHookContext;
 
 /// Releases a `transfer_process_id` from the in-flight deduplication set when dropped.
 struct InFlightGuard {

@@ -33,8 +33,8 @@ use connector_api::{
     AuthenticationConfig, ConnectorInstanceDto, ConnectorMetadata, HttpSpec, InteractionConfig,
     MockConnectorInstanceFacadeTrait, ProtocolSpec, PullLifecycle, TemplateVecString,
 };
-use dataplane_api::entities::TransferProfile;
-use dataplane_api::hooks::MockDataPlaneFacadeTrait;
+use dataplane_spi::entities::TransferProfile;
+use dataplane_spi::hooks::MockDataPlaneFacadeTrait;
 use http::StatusCode;
 use std::collections::HashMap;
 use std::str::FromStr;

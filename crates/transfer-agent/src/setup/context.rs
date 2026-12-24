@@ -31,8 +31,8 @@ use crate::services::transfer_process::TransferProcessServiceTrait;
 use crate::services::transfer_process::service::TransferProcessService;
 use crate::setup::ports::AgentPorts;
 use common_flow::{IdempotencyStoreTrait, InMemoryIdempotencyStore, PostgresIdempotencyStore};
-use dataplane_api::entities::TransferProfile;
-use dataplane_api::hooks::DataPlaneFacadeTrait;
+use dataplane_spi::entities::TransferProfile;
+use dataplane_spi::hooks::DataPlaneFacadeTrait;
 use events::EventSinkTrait;
 use ymir_data::repo::sea_orm::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,

@@ -9,7 +9,7 @@ name = "odrl_ethics"
 path = "src/lib.rs"
 
 [dependencies]
-policy-api = { version = "0.4.0", path = "../../../crates/policy-api" }
+policy-spi = { version = "0.4.0", path = "../../../crates/spi/policy" }
 
 [dev-dependencies]
 common-extensions = { workspace = true }

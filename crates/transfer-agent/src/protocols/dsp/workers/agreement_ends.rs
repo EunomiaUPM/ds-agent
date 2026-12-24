@@ -23,7 +23,7 @@ use std::time::Duration;
 
 use agreement_api::{AgreementChange, AgreementNoticesTrait};
 use dataplane::proxy::DataAccessGate;
-use dataplane_api::entities::DataplaneSignal;
+use dataplane_spi::entities::DataplaneSignal;
 use futures_util::StreamExt;
 use tokio_util::sync::CancellationToken;
 use urn::Urn;
@@ -39,7 +39,7 @@ use crate::protocols::dsp::services::rpc_flow::service::TransferRpcFlow;
 use crate::protocols::dsp::workers::DataplaneSignalWorker;
 use crate::setup::context::AppContext;
 use common_flow::FlowRunner;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 
 pub struct AgreementEndsWorker {
     notices: Arc<dyn AgreementNoticesTrait>,

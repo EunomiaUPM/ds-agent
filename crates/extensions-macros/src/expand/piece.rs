@@ -62,19 +62,19 @@ impl PieceKind {
 
     fn slice(self) -> TokenStream {
         match self {
-            Self::Operator => quote!(::policy_api::extensions::OPERATORS),
-            Self::LeftOperand => quote!(::policy_api::extensions::LEFT_OPERANDS),
-            Self::Action => quote!(::policy_api::extensions::ACTIONS),
-            Self::ConstraintForm => quote!(::policy_api::extensions::CONSTRAINT_FORMS),
+            Self::Operator => quote!(::policy_spi::extensions::OPERATORS),
+            Self::LeftOperand => quote!(::policy_spi::extensions::LEFT_OPERANDS),
+            Self::Action => quote!(::policy_spi::extensions::ACTIONS),
+            Self::ConstraintForm => quote!(::policy_spi::extensions::CONSTRAINT_FORMS),
         }
     }
 
     fn trait_object(self) -> TokenStream {
         match self {
-            Self::Operator => quote!(dyn ::policy_api::extensions::OperatorTrait),
-            Self::LeftOperand => quote!(dyn ::policy_api::extensions::LeftOperandTrait),
-            Self::Action => quote!(dyn ::policy_api::extensions::ActionTrait),
-            Self::ConstraintForm => quote!(dyn ::policy_api::extensions::ConstraintFormTrait),
+            Self::Operator => quote!(dyn ::policy_spi::extensions::OperatorTrait),
+            Self::LeftOperand => quote!(dyn ::policy_spi::extensions::LeftOperandTrait),
+            Self::Action => quote!(dyn ::policy_spi::extensions::ActionTrait),
+            Self::ConstraintForm => quote!(dyn ::policy_spi::extensions::ConstraintFormTrait),
         }
     }
 }
@@ -133,11 +133,11 @@ impl Piece {
         let accepts = Args::idents(&args.require("accepts", "accepts = Ordered")?)?;
         let consts = accepts.iter().map(Names::screaming);
         let set = quote! {
-            ::policy_api::entities::ValueKinds::EMPTY
-                #(.union(::policy_api::entities::ValueKinds::#consts))*
+            ::policy_spi::entities::ValueKinds::EMPTY
+                #(.union(::policy_spi::entities::ValueKinds::#consts))*
         };
         let method: ImplItem = parse_quote! {
-            fn accepts(&self) -> ::policy_api::entities::ValueKinds { #set }
+            fn accepts(&self) -> ::policy_spi::entities::ValueKinds { #set }
         };
         // The concrete kinds, so readers match them against a left operand's `kind`.
         Ok((vec![method], quote!({ "accepts": (#set).kinds() })))
@@ -164,18 +164,18 @@ impl Piece {
                 filled.push(parse_quote! {
                     async fn value(
                         &self,
-                        cx: &::policy_api::entities::EvalContext,
-                    ) -> ::core::result::Result<::policy_api::entities::Value, ::policy_api::__private::Errors> {
+                        cx: &::policy_spi::entities::EvalContext,
+                    ) -> ::core::result::Result<::policy_spi::entities::Value, ::policy_spi::__private::Errors> {
                         self.__ext_measure(cx).await.map(::core::convert::Into::into)
                     }
                 });
-                quote!(<#ty as ::policy_api::entities::PolicyValueTrait>::KIND)
+                quote!(<#ty as ::policy_spi::entities::PolicyValueTrait>::KIND)
             }
             (None, Some(expr)) => {
                 let kind = Args::ident_of(&expr)
                     .cloned()
                     .ok_or_else(|| syn::Error::new_spanned(&expr, "expected a value kind"))?;
-                quote!(::policy_api::entities::ValueKind::#kind)
+                quote!(::policy_spi::entities::ValueKind::#kind)
             }
             (Some(_), Some(expr)) => {
                 return Err(syn::Error::new_spanned(
@@ -192,11 +192,11 @@ impl Piece {
         };
         let list = Names::json_list(&needs);
         filled.push(parse_quote! {
-            fn kind(&self) -> ::policy_api::entities::ValueKind { #kind }
+            fn kind(&self) -> ::policy_spi::entities::ValueKind { #kind }
         });
         filled.push(parse_quote! {
-            fn needs(&self) -> &'static [::policy_api::entities::ContextPart] {
-                &[#(::policy_api::entities::ContextPart::#needs),*]
+            fn needs(&self) -> &'static [::policy_spi::entities::ContextPart] {
+                &[#(::policy_spi::entities::ContextPart::#needs),*]
             }
         });
         Ok((filled, quote!({ "kind": #kind, "needs": #list })))
@@ -231,8 +231,8 @@ impl Piece {
             fn included_in(&self) -> ::core::option::Option<&'static str> { #value }
         };
         let kind: ImplItem = parse_quote! {
-            fn family(&self) -> ::policy_api::entities::PolicyFamily {
-                ::policy_api::entities::PolicyFamily::#variant
+            fn family(&self) -> ::policy_spi::entities::PolicyFamily {
+                ::policy_spi::entities::PolicyFamily::#variant
             }
         };
         Ok((
@@ -264,7 +264,7 @@ impl Piece {
         };
         item.items.extend(filled);
         let asyncness = matches!(kind, PieceKind::LeftOperand)
-            .then(|| quote!(#[::policy_api::__private::async_trait]));
+            .then(|| quote!(#[::policy_spi::__private::async_trait]));
         let inherent = (!moved.is_empty()).then(|| quote!(impl #self_ty { #(#moved)* }));
         quote! {
             #asyncness
@@ -272,17 +272,17 @@ impl Piece {
 
             #inherent
 
-            #[::policy_api::__private::linkme::distributed_slice(#slice)]
-            #[linkme(crate = ::policy_api::__private::linkme)]
+            #[::policy_spi::__private::linkme::distributed_slice(#slice)]
+            #[linkme(crate = ::policy_spi::__private::linkme)]
             #[allow(non_upper_case_globals)]
-            static #name: ::policy_api::__private::NativeDecl<#object> =
-                ::policy_api::__private::NativeDecl {
+            static #name: ::policy_spi::__private::NativeDecl<#object> =
+                ::policy_spi::__private::NativeDecl {
                     key: #key,
                     crate_name: ::core::env!("CARGO_PKG_NAME"),
                     crate_version: ::core::env!("CARGO_PKG_VERSION"),
                     replaces: #replaces,
                     description: #description,
-                    details: || ::policy_api::__private::serde_json::json!(#details),
+                    details: || ::policy_spi::__private::serde_json::json!(#details),
                     build: |cx| {
                         let _ = &cx;
                         let piece = #make;

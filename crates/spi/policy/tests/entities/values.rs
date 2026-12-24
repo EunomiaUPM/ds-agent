@@ -1,7 +1,7 @@
 //! Values, kinds and four-valued truth.
 
 use chrono::TimeDelta;
-use policy_api::entities::{Truth, Value, ValueKind, ValueKinds};
+use policy_spi::entities::{Truth, Value, ValueKind, ValueKinds};
 use serde_json::json;
 
 /// ISO 8601 durations read in seconds; a year counts 365 days.

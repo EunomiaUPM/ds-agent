@@ -20,10 +20,10 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use policy_api::entities::{
+use policy_spi::entities::{
     CompiledPolicyGroup, NewCompiledPolicyGroup, PolicyGroupStatus, UseReservationOutcome,
 };
-use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use urn::Urn;
 use uuid::Uuid;
 use ymir_cache::entity::EntityCacheTrait;

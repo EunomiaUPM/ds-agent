@@ -57,13 +57,13 @@ pub use table::{Entry, Table};
 /// The distributed slices the tags write into.
 pub use linkme;
 
-/// The tags of the flow points; the policy tags come from `policy-api`.
+/// The tags of the flow points; the policy tags come from `policy-spi`.
 pub use extensions_macros::{checkpoint, rule, rules};
 
 /// The crates of ds-agent itself: what they register is core, always on.
 const CORE_CRATES: &[&str] = &[
     "common",
-    "policy-api",
+    "policy-spi",
     "policy-engine",
     "catalog_agent",
     "negotiation_agent",

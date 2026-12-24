@@ -20,8 +20,8 @@
 use std::sync::Arc;
 
 use common_extensions::{ExtensionContext, ExtensionsConfig};
-use policy_api::setup::FrozenExtensions;
 use policy_engine::PolicyEngine;
+use policy_spi::setup::FrozenExtensions;
 
 pub struct TestExtensions;
 

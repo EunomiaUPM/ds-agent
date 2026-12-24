@@ -26,16 +26,16 @@ use chrono::Utc;
 use common_test_utils::scopes::TestUsers;
 use compact_str::CompactString;
 use dataplane::proxy::TransferPolicyPortTrait;
-use dataplane_api::entities::{TransferDirection, TransferRole};
-use policy_api::compiled::{CompiledCache, CompiledPolicy, CustomEnginePlan};
-use policy_api::entities::{
+use dataplane_spi::entities::{TransferDirection, TransferRole};
+use policy_spi::compiled::{CompiledCache, CompiledPolicy, CustomEnginePlan};
+use policy_spi::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, ContextPart, NewCompiledPolicyGroup, PolicyFamily,
     PolicyGroupStatus, PolicyTarget, UseReservationOutcome,
 };
-use policy_api::odrl::PolicyKind;
-use policy_api::services::compiler::MockPolicyCompilerTrait;
-use policy_api::services::group_store::PolicyGroupStoreTrait;
-use policy_api::services::store::PolicyStoreTrait;
+use policy_spi::odrl::PolicyKind;
+use policy_spi::services::compiler::MockPolicyCompilerTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::store::PolicyStoreTrait;
 use policy_store::InMemoryPolicyGroupStore;
 use serde_json::json;
 use transfer_agent::data::repo::transfer_process::MockTransferProcessRepoTrait;

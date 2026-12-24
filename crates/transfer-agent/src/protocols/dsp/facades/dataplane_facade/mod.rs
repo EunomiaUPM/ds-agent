@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The dataplane side of each transfer message: the hooks are `dataplane-api`'s, and the
+//! The dataplane side of each transfer message: the hooks are `dataplane-spi`'s, and the
 //! router hands them to the data plane of the transfer.
 
 mod router;

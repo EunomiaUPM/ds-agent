@@ -19,7 +19,7 @@
 
 use std::sync::Arc;
 
-use policy_api::services::group_store::PolicyGroupStoreTrait;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use ymir_cache::entity::CacheConfig;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;

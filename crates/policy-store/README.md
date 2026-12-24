@@ -1,6 +1,6 @@
 # policy-store
 
-Persistence and L2 caching adapter crate for `policy_api::services::group_store::PolicyGroupStoreTrait`
+Persistence and L2 caching adapter crate for `policy_spi::services::group_store::PolicyGroupStoreTrait`
 (the Policy Retrieval Point and mutable contract `runtime_state` store).
 
 When an agreement becomes `ACTIVE`, its compiled plans are persisted once into PostgreSQL as a

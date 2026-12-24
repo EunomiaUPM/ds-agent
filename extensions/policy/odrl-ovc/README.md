@@ -5,12 +5,12 @@ Extension package implementing the Gaia-X ODRL Verifiable Credentials profile (`
 
 Linked by default through the `ext_odrl_ovc` Cargo feature in `monolith`, `catalog-agent`,
 `negotiation-agent`, and `transfer-agent` (see [`../../README.md`](../../README.md) for custom
-builds). Depends only on `policy-api`.
+builds). Depends only on `policy-spi`.
 
 ## Structure
 
 ```
-profile.yaml            Embedded `ovc` vocabulary metadata registered via `policy_api::vocabulary!`
+profile.yaml            Embedded `ovc` vocabulary metadata registered via `policy_spi::vocabulary!`
 src/
 ├── lib.rs              Registers the `ovc` vocabulary and links the two constraint forms
 ├── forms/mod.rs        `OvcConstraint` (`ovc:constraint` on rules) and `OvcRefinement` (`ovc:refinement` on assignees)

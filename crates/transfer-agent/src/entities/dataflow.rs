@@ -23,14 +23,13 @@ use std::collections::HashMap;
 use std::str::FromStr;
 
 use dataplane::entities::dataplane_transfers;
-use dataplane_api::entities::{
+use dataplane_spi::entities::{
     DataAddressDto, TransferContextConnectorRole, TransferProfile, TransferRole,
 };
-use dataplane_api::hooks::DataplaneHookContext;
+use dataplane_spi::hooks::DataplaneHookContext;
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, Outcome};
-use ymir_core::types::access::RolePath;
-use ymir_core::types::access::Visibility;
+use ymir_core::types::access::{RolePath, Visibility};
 use ymir_oauth::Owner;
 
 #[derive(Debug, Clone, PartialEq)]

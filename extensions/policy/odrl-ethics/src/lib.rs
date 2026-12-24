@@ -18,7 +18,7 @@
 //! Extension package: the `eth:` terms of the dialectical ethical profile for ODRL. All of it is
 //! `profile.yaml`; a space's own commitments are another package like this one.
 
-policy_api::vocabulary!(
+policy_spi::vocabulary!(
     "eth",
     include_str!("../profile.yaml"),
     "Ethical commitments on data, platforms and algorithms (hegel-odrl profile)."

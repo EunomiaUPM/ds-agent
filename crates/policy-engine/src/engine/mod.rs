@@ -21,9 +21,9 @@ mod evaluation;
 
 use std::sync::Arc;
 
-use policy_api::entities::{Decision, Effect, Reason};
-use policy_api::extensions::PolicyExtensions;
-use policy_api::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
+use policy_spi::entities::{Decision, Effect, Reason};
+use policy_spi::extensions::PolicyExtensions;
+use policy_spi::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
 
 use crate::engine::evaluation::Evaluation;
 

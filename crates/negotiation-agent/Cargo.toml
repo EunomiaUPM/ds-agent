@@ -31,7 +31,7 @@ common-tck = { workspace = true }
 common-validation = { workspace = true }
 common-web = { workspace = true }
 agreement_agent = { version = "0.4.0", path = "../agreement-agent" }
-policy-api = { version = "0.4.0", path = "../policy-api" }
+policy-spi = { workspace = true }
 policy-engine = { version = "0.4.0", path = "../policy-engine" }
 events = { workspace = true, features = ["kafka", "sea-orm"] }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml

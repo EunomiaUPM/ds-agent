@@ -20,7 +20,7 @@
 use std::fmt::{Display, Formatter};
 use std::str::FromStr;
 
-use dataplane_api::entities::{DataAddressDto, DataplaneSignal, TransferRole};
+use dataplane_spi::entities::{DataAddressDto, DataplaneSignal, TransferRole};
 use serde::{Deserialize, Serialize};
 use urn::Urn;
 

@@ -9,13 +9,6 @@ use chrono::Utc;
 use common_extensions::{
     ExtensionContext, ExtensionsConfig, FindingCode, GrpcExtensionConfig, Modality, Origin,
 };
-use policy_api::compiled::CompiledGovernance;
-use policy_api::entities::{
-    AgreementContext, Effect, EvalContextBuilder, PeerContext, PolicyFamily, PolicyPhase,
-};
-use policy_api::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
-use policy_api::services::decision::DecisionRequest;
-use policy_api::setup::FrozenExtensions;
 use policy_engine::remote::grpc::proto::policy_extension_server::{
     PolicyExtension, PolicyExtensionServer,
 };
@@ -25,6 +18,13 @@ use policy_engine::remote::grpc::proto::{
 };
 use policy_engine::remote::grpc::GrpcExtensions;
 use policy_engine::PolicyEngine;
+use policy_spi::compiled::CompiledGovernance;
+use policy_spi::entities::{
+    AgreementContext, Effect, EvalContextBuilder, PeerContext, PolicyFamily, PolicyPhase,
+};
+use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
+use policy_spi::services::decision::DecisionRequest;
+use policy_spi::setup::FrozenExtensions;
 use tonic::{Request, Response, Status};
 
 const HAS_PAID: &str = "https://billing.example/ns#hasPaid";
@@ -194,7 +194,7 @@ async fn an_agreement_evaluates_a_remote_oracle_pip_at_data_access() {
 
     // Round-trip through JSONB plan serialization before evaluating at DataAccess.
     let plan_json = serde_json::to_value(&*compiled).unwrap();
-    let restored: Arc<policy_api::compiled::CompiledPolicy> =
+    let restored: Arc<policy_spi::compiled::CompiledPolicy> =
         Arc::new(serde_json::from_value(plan_json).unwrap());
 
     let decide_for = |assignee: &str| {

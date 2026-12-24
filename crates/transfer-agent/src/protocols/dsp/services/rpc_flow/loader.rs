@@ -22,25 +22,22 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use common_access::Caller;
-use common_dsp::DspActor;
 use common_dsp::data_address::DataAddress;
 use common_dsp::odrl::OdrlAgreement;
-use common_dsp::paths;
+use common_dsp::{DspActor, paths};
 use common_rdf::{RdfMessage, RdfProtocolTrait};
-use dataplane_api::entities::TransferProfile;
+use dataplane_spi::entities::TransferProfile;
 use serde_json::{Map, Value, json};
 use url::Url;
 use urn::Urn;
-use ymir_core::config::address::HostSetConfigTrait;
-use ymir_core::config::address::Transport;
+use ymir_core::config::address::{HostSetConfigTrait, Transport};
 use ymir_core::errors::{BadFormat, Errors, Outcome};
 use ymir_core::types::access::UserInfo;
 use ymir_dataspace::entities::participant::Model;
 use ymir_oauth::Owner;
 
 use crate::entities::ids::TransferProcessId;
-use crate::protocols::dsp::entities::context_common::DIRECTION_PROPERTY;
-use crate::protocols::dsp::entities::context_common::StoredProfile;
+use crate::protocols::dsp::entities::context_common::{DIRECTION_PROPERTY, StoredProfile};
 use crate::protocols::dsp::entities::context_rpc::{
     HookFacts, TransferRpcDomain, TransferRpcTyped,
 };
@@ -49,8 +46,7 @@ use crate::protocols::dsp::entities::rdf_extractor_dsp::DspTransfer;
 use crate::protocols::dsp::entities::state::TransferDSPState;
 use crate::protocols::dsp::services::dsp_persistence::service::TransferDspPersistence;
 use crate::setup::context::AppContext;
-use dataplane_api::entities::TransferDirection;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::{TransferDirection, TransferRole};
 
 /// Resolves what an outbound message needs before it can be checked and sent.
 pub struct TransferRpcLoader {

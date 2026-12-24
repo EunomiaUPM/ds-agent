@@ -26,9 +26,7 @@ use ymir_data::repo::sea_orm::ScopedContextTrait;
 use common_flow::{FlowCx, FlowTrait, RollbackFuture};
 use common_rdf::RdfMessage;
 use serde_json::{Value, json};
-use ymir_client::ClientTrait;
-use ymir_client::HttpBody;
-use ymir_client::http_client;
+use ymir_client::{ClientTrait, HttpBody, http_client};
 use ymir_core::errors::{Errors, Outcome, PetitionFailure};
 use ymir_gnap::grant_request::access::AccessNeed;
 
@@ -45,7 +43,7 @@ use crate::protocols::dsp::services::rpc_flow::handlers::suspension::SuspensionH
 use crate::protocols::dsp::services::rpc_flow::handlers::termination::TerminationHandler;
 use crate::protocols::dsp::services::rpc_flow::loader::TransferRpcLoader;
 use crate::setup::context::AppContext;
-use dataplane_api::entities::TransferRole;
+use dataplane_spi::entities::TransferRole;
 
 /// Sends the five transfer messages to the peer and moves the local process with them.
 pub struct TransferRpcFlow {

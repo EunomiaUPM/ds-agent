@@ -20,12 +20,12 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use policy_api::compiled::{CompiledConstraint, CompiledPolicy, CompiledRule, MeasureSource};
-use policy_api::entities::{Decision, Effect, Reason, Truth, Value};
-use policy_api::extensions::PolicyExtensions;
-use policy_api::odrl::ConflictStrategy;
-use policy_api::services::attributes::{AttributeMeasure, AttributeResolverTrait};
-use policy_api::services::decision::DecisionRequest;
+use policy_spi::compiled::{CompiledConstraint, CompiledPolicy, CompiledRule, MeasureSource};
+use policy_spi::entities::{Decision, Effect, Reason, Truth, Value};
+use policy_spi::extensions::PolicyExtensions;
+use policy_spi::odrl::ConflictStrategy;
+use policy_spi::services::attributes::{AttributeMeasure, AttributeResolverTrait};
+use policy_spi::services::decision::DecisionRequest;
 
 pub(crate) struct Evaluation<'a> {
     extensions: &'a PolicyExtensions,

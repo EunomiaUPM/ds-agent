@@ -110,36 +110,36 @@ impl DataPlaneTag {
             .map(|p| p.to_string().to_lowercase().replace('_', "-"))
             .collect();
         quote! {
-            #[::dataplane_api::__private::async_trait]
+            #[::dataplane_spi::__private::async_trait]
             #item
 
             #inherent
 
-            #[::dataplane_api::__private::linkme::distributed_slice(::dataplane_api::extensions::DATAPLANES)]
-            #[linkme(crate = ::dataplane_api::__private::linkme)]
+            #[::dataplane_spi::__private::linkme::distributed_slice(::dataplane_spi::extensions::DATAPLANES)]
+            #[linkme(crate = ::dataplane_spi::__private::linkme)]
             #[allow(non_upper_case_globals)]
-            static #name: ::dataplane_api::extensions::DataPlaneDecl =
-                ::dataplane_api::__private::NativeDecl {
+            static #name: ::dataplane_spi::extensions::DataPlaneDecl =
+                ::dataplane_spi::__private::NativeDecl {
                     key: #key,
                     crate_name: ::core::env!("CARGO_PKG_NAME"),
                     crate_version: ::core::env!("CARGO_PKG_VERSION"),
                     replaces: #replaces,
                     description: #description,
-                    details: || ::dataplane_api::__private::serde_json::json!({
+                    details: || ::dataplane_spi::__private::serde_json::json!({
                         "profiles": [#(#profile_names),*],
                         "labels": [#(#labels),*],
                         "enforcesDataAccess": #enforces_data_access,
                     }),
                     build: |_| ::core::result::Result::Ok(::std::sync::Arc::new(
-                        ::dataplane_api::extensions::DataPlaneSpec {
-                            profiles: ::std::vec![#(::dataplane_api::entities::TransferProfile::#profiles),*],
+                        ::dataplane_spi::extensions::DataPlaneSpec {
+                            profiles: ::std::vec![#(::dataplane_spi::entities::TransferProfile::#profiles),*],
                             labels: ::std::vec![#(::std::string::String::from(#labels)),*],
                             enforces_data_access: #enforces_data_access,
                             build: ::std::sync::Arc::new(|cx| {
                                 let _ = &cx;
                                 let piece = #make;
                                 ::core::result::Result::Ok(::std::sync::Arc::new(piece)
-                                    as ::std::sync::Arc<dyn ::dataplane_api::hooks::DataPlaneFacadeTrait>)
+                                    as ::std::sync::Arc<dyn ::dataplane_spi::hooks::DataPlaneFacadeTrait>)
                             }),
                         },
                     )),

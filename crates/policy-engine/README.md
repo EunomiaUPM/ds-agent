@@ -3,7 +3,7 @@
 Default stateless ODRL 2.2 Policy Decision Point (`PolicyEngine`) and external gRPC Policy
 Information Point (PIP) client.
 
-The crate implements `policy_api::services::decision::PolicyDecisionPointTrait` over the frozen
+The crate implements `policy_spi::services::decision::PolicyDecisionPointTrait` over the frozen
 `PolicyExtensions` tables. It evaluates `CompiledPolicy` plans using four-valued logic (`True`,
 `False`, `Pending`, `Unknown`), resolves every left operand at most once per decision through
 `AttributeResolverTrait`, applies ODRL conflict strategies, and attaches signed declarative

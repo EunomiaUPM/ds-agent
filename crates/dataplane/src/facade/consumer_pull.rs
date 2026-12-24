@@ -15,14 +15,14 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use dataplane_api::hooks::DataplaneHookContext;
+use dataplane_spi::hooks::DataplaneHookContext;
 
 use crate::facade::strategy::{DataPlaneStrategy, HookContextExt};
 use crate::{
     DataplaneAddress, DataplaneCommand, DataplaneInitCommandDirection, DataplaneInitCommandTypes,
     DataplaneManager,
 };
-use dataplane_api::entities::DataAddressDto;
+use dataplane_spi::entities::DataAddressDto;
 use ymir_core::errors::{Errors, Outcome};
 
 pub(super) struct ConsumerPullStrategy;

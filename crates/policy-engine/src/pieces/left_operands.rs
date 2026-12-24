@@ -19,9 +19,9 @@
 //! verified credential types, and originating dataspace.
 
 use chrono::{DateTime, TimeDelta, Utc};
-use policy_api::entities::{Concept, EvalContext, Value};
-use policy_api::extensions::LeftOperandTrait;
-use policy_api::left_operand;
+use policy_spi::entities::{Concept, EvalContext, Value};
+use policy_spi::extensions::LeftOperandTrait;
+use policy_spi::left_operand;
 use ymir_core::errors::{Errors, Outcome};
 
 /// The instant of the evaluation.

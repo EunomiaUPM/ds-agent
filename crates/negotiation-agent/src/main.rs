@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-use negotiation_agent::setup::NegotiationAgentBoot;
+use negotiation_agent::setup::AgentBoot;
 use negotiation_agent::{SERVICE_BIG_NAME, SERVICE_NAME};
 use ymir_boot::AgentCli;
 use ymir_core::errors::Outcome;
@@ -25,6 +25,5 @@ include!(concat!(env!("OUT_DIR"), "/extensions.rs"));
 
 #[tokio::main]
 async fn main() -> Outcome<()> {
-    AgentCli::<NegotiationAgentBoot>::run(SERVICE_NAME, SERVICE_BIG_NAME, env!("CARGO_PKG_VERSION"))
-        .await
+    AgentCli::<AgentBoot>::run(SERVICE_NAME, SERVICE_BIG_NAME, env!("CARGO_PKG_VERSION")).await
 }

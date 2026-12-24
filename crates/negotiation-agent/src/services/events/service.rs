@@ -15,28 +15,41 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Canonical event adapters translating negotiation writes into typed `ymir-events` envelopes.
+//! Translates what the services write into typed events, and emits them.
+
+use std::sync::Arc;
 
 use common_dsp::{MessageDirection, ProtocolMessagePayload};
 use events::{EventActor, EventContext, EventSinkTrait, TypedEventSink};
 use urn::Urn;
+use ymir_data::repo::sea_orm::UnitOfWork;
 use ymir_oauth::{OwnedTrait, Owner};
 
-use crate::NegotiationTransitionPayload;
+use crate::entities::negotiation_transition::NegotiationTransitionPayload;
 use crate::services::negotiation_message::views::NegotiationMessageView;
 use crate::services::negotiation_process::views::NegotiationProcessView;
 use crate::services::offer::views::OfferView;
 
-/// Stateless adapter emitting `negotiation-agent` events with correlation and policy digests.
-pub struct NegotiationEvents;
+/// Emits the lifecycle of negotiations and offers, and the DSP messages exchanged in them.
+#[derive(Clone)]
+pub struct AgentEvents {
+    sink: Arc<dyn EventSinkTrait>,
+}
 
-impl NegotiationEvents {
+impl AgentEvents {
+    pub fn new(sink: Arc<dyn EventSinkTrait>) -> Self {
+        Self { sink }
+    }
+
+    /// The same events inside `uow`'s transaction, when the sink can write in one.
+    pub fn within(&self, uow: &UnitOfWork) -> Self {
+        Self {
+            sink: self.sink.within(uow).unwrap_or_else(|| self.sink.clone()),
+        }
+    }
+
     /// Emits a typed transition event when an ODRL offer is created inside a negotiation process.
-    pub async fn offer_created(
-        sink: &dyn EventSinkTrait,
-        view: &OfferView,
-        actor: Option<EventActor>,
-    ) {
+    pub async fn offer_created(&self, view: &OfferView, actor: Option<EventActor>) {
         let payload = NegotiationTransitionPayload {
             transition: "offer.created".to_string(),
             negotiation_id: view.inner.negotiation_agent_process_id.clone(),
@@ -62,16 +75,11 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed transition event when an ODRL offer is deleted.
-    pub async fn offer_deleted(
-        sink: &dyn EventSinkTrait,
-        owner: Owner,
-        id: &Urn,
-        actor: Option<EventActor>,
-    ) {
+    pub async fn offer_deleted(&self, owner: Owner, id: &Urn, actor: Option<EventActor>) {
         let payload = NegotiationTransitionPayload {
             transition: "offer.deleted".to_string(),
             negotiation_id: id.to_string(),
@@ -89,12 +97,12 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed negotiation process lifecycle transition event.
     pub async fn process(
-        sink: &dyn EventSinkTrait,
+        &self,
         view: &NegotiationProcessView,
         transition: &str,
         actor: Option<EventActor>,
@@ -129,16 +137,11 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed negotiation process deletion event.
-    pub async fn process_deleted(
-        sink: &dyn EventSinkTrait,
-        owner: Owner,
-        id: &Urn,
-        actor: Option<EventActor>,
-    ) {
+    pub async fn process_deleted(&self, owner: Owner, id: &Urn, actor: Option<EventActor>) {
         let payload = NegotiationTransitionPayload {
             transition: "process.deleted".to_string(),
             negotiation_id: id.to_string(),
@@ -158,15 +161,11 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed protocol message telemetry event for DSP negotiation exchanges.
-    pub async fn message(
-        sink: &dyn EventSinkTrait,
-        view: &NegotiationMessageView,
-        actor: Option<EventActor>,
-    ) {
+    pub async fn message(&self, view: &NegotiationMessageView, actor: Option<EventActor>) {
         let direction = if view.direction.eq_ignore_ascii_case("INCOMING")
             || view.direction.eq_ignore_ascii_case("INBOUND")
         {
@@ -194,16 +193,11 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed protocol deletion event when a stored negotiation message is removed.
-    pub async fn message_deleted(
-        sink: &dyn EventSinkTrait,
-        owner: Owner,
-        id: &Urn,
-        actor: Option<EventActor>,
-    ) {
+    pub async fn message_deleted(&self, owner: Owner, id: &Urn, actor: Option<EventActor>) {
         let payload = ProtocolMessagePayload {
             direction: MessageDirection::Incoming,
             protocol: "dsp".to_string(),
@@ -219,6 +213,6 @@ impl NegotiationEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 }

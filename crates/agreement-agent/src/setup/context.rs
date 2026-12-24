@@ -23,7 +23,7 @@ use common_access::facades::agreement::{AgreementNoticesTrait, notices::NoAgreem
 use events::EventSinkTrait;
 use policy_api::services::compiler::PolicyCompilerTrait;
 use policy_api::services::group_store::PolicyGroupStoreTrait;
-use policy_store::{InMemoryPolicyStoreFactory, PolicyStoreFactoryTrait, SeaOrmPolicyStoreFactory};
+use policy_store::{InMemoryPolicyStoreFactory, PolicyStore, PolicyStoreFactoryTrait};
 use ymir_data::repo::sea_orm::{
     AutocommitUnitOfWorkFactory, JoinedUnitOfWorkFactory, ScopedContextTrait,
     SeaOrmUnitOfWorkFactory, UnitOfWork, UnitOfWorkFactoryTrait,
@@ -33,13 +33,15 @@ use ymir_module_loader::RootContext;
 use crate::data::factory::DataFactory;
 use crate::data::sea_orm::factory::SeaOrmDataFactory;
 use crate::entities::agreement::AgreementValidity;
+use crate::services::events::AgreementEvents;
+use crate::setup::ports::AgreementPorts;
 
 /// The agreement agent's context; a negotiation transaction scopes it to join its unit of work.
 pub struct AppContext {
     pub repos: Arc<dyn DataFactory>,
     pub policy_groups: Arc<dyn PolicyStoreFactoryTrait>,
     pub group_store: Arc<dyn PolicyGroupStoreTrait>,
-    pub events: Arc<dyn EventSinkTrait>,
+    pub events: AgreementEvents,
     pub units: Arc<dyn UnitOfWorkFactoryTrait>,
     pub notices: Arc<dyn AgreementNoticesTrait>,
     /// Compiles the agreement policy on activation; none leaves the default duration.
@@ -52,21 +54,19 @@ impl AppContext {
     pub fn build(
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
+        ports: AgreementPorts,
         notices: Arc<dyn AgreementNoticesTrait>,
-        compiler: Arc<dyn PolicyCompilerTrait>,
+        policies: PolicyStore,
         validity: AgreementValidity,
-        group_store: Arc<dyn PolicyGroupStoreTrait>,
     ) -> Arc<Self> {
-        let policy_groups: Arc<dyn PolicyStoreFactoryTrait> =
-            Arc::new(SeaOrmPolicyStoreFactory::new(root.db.clone()));
         Arc::new(Self {
             repos: Arc::new(SeaOrmDataFactory::new(root.db.clone())),
-            policy_groups,
-            group_store,
-            events,
+            policy_groups: policies.factory,
+            group_store: policies.groups,
+            events: AgreementEvents::new(events),
             units: Arc::new(SeaOrmUnitOfWorkFactory::new(root.db.clone())),
             notices,
-            compiler: Some(compiler),
+            compiler: Some(ports.compiler),
             validity,
         })
     }
@@ -79,7 +79,7 @@ impl AppContext {
             repos,
             policy_groups,
             group_store,
-            events,
+            events: AgreementEvents::new(events),
             units: Arc::new(AutocommitUnitOfWorkFactory),
             notices: Arc::new(NoAgreementNotices),
             compiler: None,
@@ -99,10 +99,7 @@ impl ScopedContextTrait for AppContext {
             repos: self.repos.scoped(exec),
             policy_groups,
             group_store,
-            events: self
-                .events
-                .within(uow)
-                .unwrap_or_else(|| self.events.clone()),
+            events: self.events.within(uow),
             units: Arc::new(JoinedUnitOfWorkFactory::new(uow)),
             notices: self.notices.clone(),
             compiler: self.compiler.clone(),

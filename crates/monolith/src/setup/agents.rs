@@ -23,7 +23,6 @@ use catalog_agent::setup::{CatalogAgentModule, CatalogPorts};
 use common_access::facades::agreement::notices::AgreementNotices;
 use common_access::facades::auth::AuthPorts;
 use connector::LateBoundTransferGuard;
-use negotiation_agent::setup::{NegotiationAgentModule, NegotiationPorts};
 use transfer_agent::setup::AgentExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
@@ -61,11 +60,13 @@ impl Agents<'_> {
     pub async fn negotiation(
         &self,
         catalog: &CatalogAgentModule,
-    ) -> Outcome<NegotiationAgentModule> {
-        let ports = NegotiationPorts::local(self.auth.clone(), catalog.catalog_facade());
-        NegotiationAgentModule::compose(
+    ) -> Outcome<negotiation_agent::setup::AgentModule> {
+        let ports = negotiation_agent::setup::AgentPorts {
+            auth: self.auth.clone(),
+            catalog: catalog.catalog_facade(),
+        };
+        negotiation_agent::setup::AgentModule::compose(
             &self.config.negotiation(),
-            self.config.cache(),
             self.root,
             self.shared.events.event_sink(),
             &ports,
@@ -78,7 +79,7 @@ impl Agents<'_> {
     pub async fn transfer(
         &self,
         catalog: &CatalogAgentModule,
-        negotiation: &NegotiationAgentModule,
+        negotiation: &negotiation_agent::setup::AgentModule,
         guard: &LateBoundTransferGuard,
     ) -> Outcome<transfer_agent::setup::AgentModule> {
         let cache = self.config.cache();

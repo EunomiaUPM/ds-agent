@@ -18,6 +18,7 @@
 //! Agreement agent: the agreements negotiations sign, their lifecycle and validity, and the
 //! monitor that expires them. Hosted by the negotiation process; others read it by facade.
 
+pub mod config;
 pub mod data;
 pub mod entities;
 pub mod facades;
@@ -26,10 +27,8 @@ pub mod services;
 pub mod setup;
 pub mod workers;
 
-mod agreement_lifecycle;
 mod errors;
 
-pub use agreement_lifecycle::AgreementLifecyclePayload;
 pub use errors::{AgreementConflict, AgreementErrors};
 
 pub use data::sea_orm::migrations::get_agreement_agent_migrations;

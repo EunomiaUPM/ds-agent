@@ -21,7 +21,6 @@ use catalog_agent::config::{CatalogConfig, CatalogSettings};
 use common_extensions::ExtensionsConfig;
 use dataplane::config::ProxyConfig;
 use events::config::{EventsConfig, EventsConfigTrait};
-use negotiation_agent::config::NegotiationSettings;
 use policy_api::AgreementLimits;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -121,8 +120,8 @@ impl DsAgentConfig {
     pub fn catalog(&self) -> CatalogSettings {
         CatalogSettings::new(&self.address, &self.catalog)
     }
-    pub fn negotiation(&self) -> NegotiationSettings {
-        NegotiationSettings::new(&self.address, &self.agreements)
+    pub fn negotiation(&self) -> negotiation_agent::config::AgentSettings {
+        negotiation_agent::config::AgentSettings::new(&self.address, &self.agreements, &self.cache)
     }
     pub fn transfer(&self) -> transfer_agent::config::AgentSettings {
         transfer_agent::config::AgentSettings::new(&self.address, self.proxy.clone(), &self.cache)

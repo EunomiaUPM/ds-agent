@@ -15,27 +15,30 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+use agreement_agent::config::AgreementSettings;
 use policy_api::AgreementLimits;
+use ymir_cache::entity::CacheConfig;
 use ymir_core::config::address::ApiAddress;
 
-/// What the negotiation agent runs with: its own address and the agreement limits.
+/// What the agent runs with: its own address, and the limits and cache of the agreements.
 #[derive(Clone, Debug)]
-pub struct NegotiationSettings {
+pub struct AgentSettings {
     address: ApiAddress,
-    agreements: AgreementLimits,
+    agreements: AgreementSettings,
 }
 
-impl NegotiationSettings {
-    pub fn new(address: &ApiAddress, agreements: &AgreementLimits) -> Self {
+impl AgentSettings {
+    pub fn new(address: &ApiAddress, agreements: &AgreementLimits, cache: &CacheConfig) -> Self {
         Self {
             address: address.clone(),
-            agreements: agreements.clone(),
+            agreements: AgreementSettings::new(agreements, cache),
         }
     }
     pub fn address(&self) -> &ApiAddress {
         &self.address
     }
-    pub fn agreements(&self) -> &AgreementLimits {
+    /// What the agreements it hosts run with.
+    pub fn agreements(&self) -> &AgreementSettings {
         &self.agreements
     }
 }

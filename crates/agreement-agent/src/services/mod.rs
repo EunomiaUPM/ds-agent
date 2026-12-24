@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Agreement use cases.
+//! Agreement use cases, and the events they emit.
 
 pub mod agreement;
+pub mod events;

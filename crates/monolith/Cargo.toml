@@ -25,7 +25,6 @@ common-dsp = { workspace = true }
 common-extensions = { workspace = true }
 common-web = { workspace = true }
 dataplane = { version = "0.4.0", path = "../dataplane", default-features = false }
-dataplane-remote = { version = "0.4.0", path = "../dataplane-remote" }
 auth = { version = "0.4.0", path = "../auth", default-features = false }
 events = { workspace = true, features = ["kafka"] }
 transfer_agent = { version = "0.4.0", path = "../transfer-agent", default-features = false }

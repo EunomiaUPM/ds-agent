@@ -12,6 +12,7 @@ common-access = { workspace = true }
 common-dsp = { workspace = true }
 common-rdf = { workspace = true }
 common-web = { workspace = true }
+common-workers = { workspace = true }
 policy-api = { version = "0.4.0", path = "../policy-api" }
 policy-store = { version = "0.4.0", path = "../policy-store" }
 events = { workspace = true, features = ["kafka", "sea-orm"] }

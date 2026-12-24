@@ -45,7 +45,6 @@ use crate::entities::filters::NegotiationProcessFilter;
 use crate::entities::negotiation_process::{EditNegotiationProcessDto, NewNegotiationProcessDto};
 use crate::services::negotiation_process::NegotiationProcessServiceTrait;
 use crate::services::negotiation_process::views::NegotiationProcessView;
-use crate::setup::NegotiationEvents;
 use crate::setup::context::AppContext;
 use events::EventActor;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
@@ -299,13 +298,9 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
 
                 let identifiers = cmd.identifiers.unwrap_or_default();
                 let view = NegotiationProcessView::assemble(created_process, identifiers);
-                NegotiationEvents::process(
-                    ctx.events.as_ref(),
-                    &view,
-                    "process.created",
-                    Some(actor),
-                )
-                .await;
+                ctx.events
+                    .process(&view, "process.created", Some(actor))
+                    .await;
                 Ok(view)
             })
             .await
@@ -372,13 +367,9 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
                     .filter_map(|i| i.id_value.map(|v| (i.id_key, v)))
                     .collect();
                 let view = NegotiationProcessView::assemble(updated_process, stored_ids);
-                NegotiationEvents::process(
-                    ctx.events.as_ref(),
-                    &view,
-                    "process.updated",
-                    Some(actor),
-                )
-                .await;
+                ctx.events
+                    .process(&view, "process.updated", Some(actor))
+                    .await;
                 Ok(view)
             })
             .await
@@ -401,8 +392,7 @@ impl NegotiationProcessServiceTrait for NegotiationProcessService {
                     .negotiation_process_repo()
                     .delete_negotiation_process(&scope, &id)
                     .await?;
-                NegotiationEvents::process_deleted(ctx.events.as_ref(), owner, &id, Some(actor))
-                    .await;
+                ctx.events.process_deleted(owner, &id, Some(actor)).await;
                 Ok(())
             })
             .await

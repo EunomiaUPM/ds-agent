@@ -15,11 +15,12 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The agreement agent as a module hosted by another process.
+//! Builds the agreements, as a module another process hosts. Read in this order: `ports`,
+//! `context`, `composition`.
 
 mod composition;
 pub mod context;
-pub mod events;
+mod ports;
 
 pub use composition::AgreementModule;
-pub use events::AgreementEvents;
+pub use ports::AgreementPorts;

@@ -31,7 +31,7 @@ use common_access::facades::auth::registry::MockRegistryFacadeTrait;
 use common_access::facades::catalog::{CatalogFacadeTrait, MockCatalogFacadeTrait};
 use common_test_utils::grpc::StubTokenValidator;
 use events::NoopEventSink;
-use negotiation_agent::config::NegotiationSettings;
+use negotiation_agent::config::AgentSettings;
 use negotiation_agent::data::factory::DataFactory;
 use negotiation_agent::data::repo::negotiation_message::{
     MockNegotiationMessageRepoTrait, NegotiationMessageRepoTrait,
@@ -49,9 +49,10 @@ use negotiation_agent::services::negotiation_process::NegotiationProcessServiceT
 use negotiation_agent::services::negotiation_process::service::NegotiationProcessService;
 use negotiation_agent::services::offer::OfferServiceTrait;
 use negotiation_agent::services::offer::service::OfferService;
-use negotiation_agent::setup::NegotiationPorts;
+use negotiation_agent::setup::AgentPorts;
 use negotiation_agent::setup::context::{AppContext, NegotiationServices};
 use policy_api::AgreementLimits;
+use ymir_cache::entity::CacheConfig;
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 
 /// The repos a test hands in.
@@ -200,14 +201,14 @@ impl TestContext {
     }
 
     pub fn build(self) -> Arc<AppContext> {
-        let ports = NegotiationPorts::local(
-            AuthPorts {
+        let ports = AgentPorts {
+            auth: AuthPorts {
                 participants: self.mates,
                 grants: self.grants,
                 registry: Arc::new(MockRegistryFacadeTrait::new()),
             },
-            self.catalog,
-        );
+            catalog: self.catalog,
+        };
         let ctx = AppContext::bare(
             contracts_config_fixture(),
             Arc::new(self.repos),
@@ -250,7 +251,7 @@ impl TestContext {
 }
 
 /// The agent at `http://localhost`, with the default agreement limits.
-fn contracts_config_fixture() -> Arc<NegotiationSettings> {
+fn contracts_config_fixture() -> Arc<AgentSettings> {
     let http = HostConfig {
         protocol: "http".to_string(),
         host: "localhost".to_string(),
@@ -258,8 +259,9 @@ fn contracts_config_fixture() -> Arc<NegotiationSettings> {
         internal_port: None,
     };
     let address = ApiAddress::new(HostSetConfig { http, grpc: None }, "v1");
-    Arc::new(NegotiationSettings::new(
+    Arc::new(AgentSettings::new(
         &address,
         &AgreementLimits::default(),
+        &CacheConfig::default(),
     ))
 }

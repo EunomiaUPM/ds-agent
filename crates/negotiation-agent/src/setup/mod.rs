@@ -15,16 +15,15 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The agent as a module and as a standalone binary.
+//! Builds the agent, as a module and as a binary. Read in this order: `boot`, `ports`, `context`,
+//! `composition`. `admin_module` is the door of its users; peers come through `protocols::dsp`.
 
 mod admin_module;
 mod boot;
 mod composition;
 pub mod context;
-pub mod events;
 mod ports;
 
-pub use boot::NegotiationAgentBoot;
-pub use composition::NegotiationAgentModule;
-pub use events::NegotiationEvents;
-pub use ports::NegotiationPorts;
+pub use boot::AgentBoot;
+pub use composition::AgentModule;
+pub use ports::AgentPorts;

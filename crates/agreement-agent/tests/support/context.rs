@@ -24,6 +24,7 @@ use agreement_agent::data::repo::agreement::{AgreementRepoTrait, MockAgreementRe
 use agreement_agent::entities::agreement::AgreementValidity;
 use agreement_agent::services::agreement::AgreementServiceTrait;
 use agreement_agent::services::agreement::service::AgreementService;
+use agreement_agent::services::events::AgreementEvents;
 use agreement_agent::setup::context::AppContext;
 use common_access::facades::agreement::notices::{
     AgreementNoticesTrait, MockAgreementNoticesTrait,
@@ -105,7 +106,7 @@ impl TestContext {
             }),
             policy_groups: self.policy_groups,
             group_store,
-            events: Arc::new(NoopEventSink),
+            events: AgreementEvents::new(Arc::new(NoopEventSink)),
             units: Arc::new(AutocommitUnitOfWorkFactory),
             notices: self.notices,
             compiler: self.compiler,

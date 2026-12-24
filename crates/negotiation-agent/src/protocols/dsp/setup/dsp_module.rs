@@ -44,7 +44,7 @@ pub struct DspModule {
 }
 
 impl DspModule {
-    pub fn new(app: Arc<AppContext>, extensions: &FrozenExtensions) -> Outcome<Self> {
+    pub fn compose(app: Arc<AppContext>, extensions: &FrozenExtensions) -> Outcome<Self> {
         let (ctx, tck_worker) = DspContext::build(app, extensions)?;
         Ok(Self {
             ctx,

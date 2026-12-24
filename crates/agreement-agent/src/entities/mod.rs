@@ -15,7 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Agreements, their validity and the filters of their listing.
+//! Agreements, their validity, the filters of their listing and what their events carry.
 
 pub mod agreement;
+pub mod agreement_lifecycle;
 pub mod filters;

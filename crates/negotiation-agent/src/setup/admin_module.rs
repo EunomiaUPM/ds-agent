@@ -43,12 +43,12 @@ use crate::setup::context::AppContext;
 use agreement_agent::http::agreement::AgreementsRouter;
 use common_dsp::routes::negotiation;
 
-pub struct NegotiationAdminModule {
+pub struct AdminModule {
     ctx: Arc<AppContext>,
     agreements: AgreementsRouter,
 }
 
-impl NegotiationAdminModule {
+impl AdminModule {
     pub fn new(ctx: Arc<AppContext>, agreements: AgreementsRouter) -> Self {
         Self { ctx, agreements }
     }
@@ -59,7 +59,7 @@ impl NegotiationAdminModule {
     }
 }
 
-impl AgentModuleTrait for NegotiationAdminModule {
+impl AgentModuleTrait for AdminModule {
     fn name(&self) -> &'static str {
         "negotiation-admin"
     }

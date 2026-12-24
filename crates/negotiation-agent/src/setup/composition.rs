@@ -21,12 +21,12 @@
 use std::sync::Arc;
 
 use crate::SERVICE_NAME;
-use crate::config::NegotiationSettings;
+use crate::config::AgentSettings;
 use crate::protocols::dsp::setup::DspModule;
-use crate::setup::admin_module::NegotiationAdminModule;
+use crate::setup::admin_module::AdminModule;
 use crate::setup::context::AppContext;
-use crate::setup::ports::NegotiationPorts;
-use agreement_agent::setup::AgreementModule;
+use crate::setup::ports::AgentPorts;
+use agreement_agent::setup::{AgreementModule, AgreementPorts};
 use axum::Router;
 use common_access::facades::agreement::AgreementFacadeTrait;
 use common_web::public_refs::PublicResolverTrait;
@@ -35,49 +35,47 @@ use policy_api::services::group_store::PolicyGroupStoreTrait;
 use policy_api::setup::FrozenExtensions;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
-use ymir_cache::entity::CacheConfig;
 use ymir_core::errors::Outcome;
-use ymir_module_loader::AgentModuleTrait;
-use ymir_module_loader::ModuleGroup;
-use ymir_module_loader::RootContext;
+use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, ModuleGroup, RootContext};
 
 /// Negotiation agent as a module: management API and DSP negotiation.
-pub struct NegotiationAgentModule {
+pub struct AgentModule {
     modules: ModuleGroup,
     agreement_facade: Arc<dyn AgreementFacadeTrait>,
     policy_groups: Arc<dyn PolicyGroupStoreTrait>,
     public_resolver: Arc<dyn PublicResolverTrait>,
 }
 
-impl NegotiationAgentModule {
-    /// Builds the agent and the agreements it hosts on the shared root context, the given
-    /// ports and the frozen extensions.
+impl AgentModule {
     pub async fn compose(
-        config: &NegotiationSettings,
-        cache: &CacheConfig,
+        settings: &AgentSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
-        ports: &NegotiationPorts,
+        ports: &AgentPorts,
         extensions: &FrozenExtensions,
     ) -> Outcome<Self> {
+        // What it mounts.
+        let agreement_ports = AgreementPorts {
+            compiler: extensions.compiler.clone(),
+        };
         let agreements = AgreementModule::compose(
-            cache,
-            config.agreements(),
+            settings.agreements(),
             root,
             events.clone(),
-            extensions.compiler.clone(),
+            &agreement_ports,
         )
         .await?;
-        let ctx = AppContext::build(config, root, events, ports.clone(), agreements.context());
+
+        // The context, which shares its transactions with the agreements.
+        let ctx = AppContext::build(settings, root, events, ports.clone(), agreements.context());
+
+        // The doors.
         let agreement_facade = agreements.facade();
         let policy_groups = agreements.policy_groups();
         let public_resolver = agreements.public_resolver();
         let modules = ModuleGroup::new(SERVICE_NAME)
-            .register(DspModule::new(ctx.clone(), extensions)?)
-            .register(NegotiationAdminModule::new(
-                ctx.clone(),
-                agreements.router(),
-            ))
+            .register(DspModule::compose(ctx.clone(), extensions)?)
+            .register(AdminModule::new(ctx, agreements.router()))
             .register(agreements);
         Ok(Self {
             modules,
@@ -110,7 +108,7 @@ impl NegotiationAgentModule {
     }
 }
 
-impl AgentModuleTrait for NegotiationAgentModule {
+impl AgentModuleTrait for AgentModule {
     fn name(&self) -> &'static str {
         SERVICE_NAME
     }
@@ -131,7 +129,7 @@ impl AgentModuleTrait for NegotiationAgentModule {
         self.modules.grpc_descriptors()
     }
 
-    fn workers(&self) -> Vec<Box<dyn ymir_module_loader::BackgroundWorker>> {
+    fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
         self.modules.workers()
     }
 }

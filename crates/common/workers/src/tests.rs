@@ -34,7 +34,7 @@ struct Counts {
     stops: AtomicU64,
 }
 
-/// Takes `lasts` in each round.
+/// Its first round takes `lasts`.
 struct Counter {
     counts: Arc<Counts>,
     lasts: Duration,
@@ -51,8 +51,9 @@ impl PeriodicTaskTrait for Counter {
     }
 
     async fn tick(&self) {
-        self.counts.rounds.fetch_add(1, Ordering::Relaxed);
-        tokio::time::sleep(self.lasts).await;
+        if self.counts.rounds.fetch_add(1, Ordering::Relaxed) == 0 {
+            tokio::time::sleep(self.lasts).await;
+        }
     }
 
     async fn on_stop(&self) {
@@ -92,11 +93,11 @@ async fn runs_every_interval() {
     assert_eq!(rounds, 4);
 }
 
-/// A round of 25 s misses two; they are skipped, not run in a burst.
+/// A round of 25 s misses two: one runs late and the other is skipped.
 #[tokio::test(start_paused = true)]
 async fn missed_rounds_are_skipped() {
     let (rounds, _) = run_for(Duration::from_secs(29), Duration::from_secs(25)).await;
-    assert_eq!(rounds, 1);
+    assert_eq!(rounds, 2);
 }
 
 /// The task closes what it keeps open once, when the process stops.

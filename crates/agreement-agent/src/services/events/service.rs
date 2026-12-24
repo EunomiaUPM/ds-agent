@@ -15,26 +15,38 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Agreement lifecycle events, under the topic the negotiation agent always used for them.
+//! Translates what the agreement service writes into typed events, and emits them.
+
+use std::sync::Arc;
 
 use events::{EventActor, EventContext, EventIntegrity, EventSinkTrait, TypedEventSink};
 use urn::Urn;
+use ymir_data::repo::sea_orm::UnitOfWork;
 use ymir_oauth::{OwnedTrait, Owner};
 
-use crate::AgreementLifecyclePayload;
+use crate::entities::agreement_lifecycle::AgreementLifecyclePayload;
 use crate::services::agreement::views::AgreementView;
 
-/// Stateless adapter emitting agreement events with correlation and policy digests.
-pub struct AgreementEvents;
+/// Emits the lifecycle of the agreements, with a digest of their policy.
+#[derive(Clone)]
+pub struct AgreementEvents {
+    sink: Arc<dyn EventSinkTrait>,
+}
 
 impl AgreementEvents {
+    pub fn new(sink: Arc<dyn EventSinkTrait>) -> Self {
+        Self { sink }
+    }
+
+    /// The same events inside `uow`'s transaction, when the sink can write in one.
+    pub fn within(&self, uow: &UnitOfWork) -> Self {
+        Self {
+            sink: self.sink.within(uow).unwrap_or_else(|| self.sink.clone()),
+        }
+    }
+
     /// Emits a typed agreement lifecycle event with a canonical digest of the ODRL content.
-    pub async fn agreement(
-        sink: &dyn EventSinkTrait,
-        view: &AgreementView,
-        action: &str,
-        actor: Option<EventActor>,
-    ) {
+    pub async fn agreement(&self, view: &AgreementView, action: &str, actor: Option<EventActor>) {
         let policy_id = view
             .inner
             .agreement_content
@@ -63,16 +75,11 @@ impl AgreementEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 
     /// Emits a typed agreement deletion event.
-    pub async fn agreement_deleted(
-        sink: &dyn EventSinkTrait,
-        owner: Owner,
-        id: &Urn,
-        actor: Option<EventActor>,
-    ) {
+    pub async fn agreement_deleted(&self, owner: Owner, id: &Urn, actor: Option<EventActor>) {
         let payload = AgreementLifecyclePayload {
             action: "deleted".to_string(),
             agreement_id: id.to_string(),
@@ -90,6 +97,6 @@ impl AgreementEvents {
         if let Some(a) = actor {
             ctx = ctx.with_actor(a);
         }
-        sink.emit_or_warn(&ctx, &payload).await;
+        self.sink.emit_or_warn(&ctx, &payload).await;
     }
 }

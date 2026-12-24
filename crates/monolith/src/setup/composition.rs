@@ -29,7 +29,6 @@ use common_web::public_refs::PublicResolverTrait;
 use connector::LateBoundTransferGuard;
 use events::config::EventNodeIdentity;
 use events::EventsModule;
-use negotiation_agent::setup::NegotiationAgentModule;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
 use ymir_core::config::address::AddressConfigTrait;
@@ -164,7 +163,7 @@ impl MonolithModule {
     pub fn migrations() -> Vec<Box<dyn MigrationTrait>> {
         [
             CatalogAgentModule::migrations(),
-            NegotiationAgentModule::migrations(),
+            negotiation_agent::setup::AgentModule::migrations(),
             EventsModule::migrations(),
             AuthModule::migrations(),
             transfer_agent::setup::AgentModule::migrations(),

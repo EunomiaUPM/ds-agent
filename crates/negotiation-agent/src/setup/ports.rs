@@ -15,8 +15,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Ports the negotiation agent consumes from other agents: in-process in the monolith,
-//! over HTTP standalone.
+//! What the other agents give this one: over their APIs when it runs alone, in-process in the
+//! monolith.
 
 use std::sync::Arc;
 
@@ -24,32 +24,24 @@ use common_access::facades::auth::AuthPorts;
 use common_access::facades::catalog::CatalogFacadeTrait;
 use common_access::facades::catalog::remote::CatalogRemoteFacade;
 use ymir_module_loader::RootContext;
+use ymir_module_loader::config::ConnectionConfigTrait;
 
-use crate::config::NegotiationPeers;
+use crate::config::AgentConfig;
 
-/// Ports the negotiation agent consumes: auth and the catalog's published contract.
 #[derive(Clone)]
-pub struct NegotiationPorts {
+pub struct AgentPorts {
     pub auth: AuthPorts,
     pub catalog: Arc<dyn CatalogFacadeTrait>,
 }
 
-impl NegotiationPorts {
-    /// Microservices: auth and catalog are reached through their APIs, with the vault's service
-    /// token; `is_prod` turns the TCK peer off.
-    pub fn remote(peers: &NegotiationPeers, is_prod: bool, root: &RootContext) -> Self {
+impl AgentPorts {
+    /// Every agent through its API, with the service token of the vault.
+    pub fn remote(config: &AgentConfig, root: &RootContext) -> Self {
+        let peers = config.peers();
+        let is_prod = config.connection().is_prod;
         Self {
             auth: AuthPorts::remote(&peers.auth, root.vault.clone()).with_tck(is_prod),
             catalog: Arc::new(CatalogRemoteFacade::new(&peers.catalog, root.vault.clone())),
         }
-    }
-
-    /// Monolith: the auth module's adapters and the catalog module's contract, in-process.
-    pub fn local(auth: AuthPorts, catalog: Arc<dyn CatalogFacadeTrait>) -> Self {
-        Self { auth, catalog }
-    }
-
-    pub fn auth(&self) -> &AuthPorts {
-        &self.auth
     }
 }

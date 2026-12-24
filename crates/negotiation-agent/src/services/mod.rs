@@ -15,8 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Process, message and offer use cases, and the offer policy store.
+//! Process, message and offer use cases, the events they emit, and the offer policy store.
 
+pub mod events;
 pub mod negotiation_message;
 pub mod negotiation_process;
 pub mod offer;

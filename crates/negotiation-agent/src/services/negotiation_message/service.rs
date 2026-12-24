@@ -37,7 +37,6 @@ use crate::entities::filters::NegotiationMessageFilter;
 use crate::entities::negotiation_message::NewNegotiationMessageDto;
 use crate::services::negotiation_message::NegotiationMessageServiceTrait;
 use crate::services::negotiation_message::views::NegotiationMessageView;
-use crate::setup::NegotiationEvents;
 use crate::setup::context::AppContext;
 use events::EventActor;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
@@ -159,7 +158,7 @@ impl NegotiationMessageServiceTrait for NegotiationMessageService {
                     .create_negotiation_message(&new_model)
                     .await?;
                 let view = NegotiationMessageView::assemble(created);
-                NegotiationEvents::message(ctx.events.as_ref(), &view, Some(actor)).await;
+                ctx.events.message(&view, Some(actor)).await;
                 Ok(view)
             })
             .await
@@ -182,8 +181,7 @@ impl NegotiationMessageServiceTrait for NegotiationMessageService {
                     .negotiation_message_repo()
                     .delete_negotiation_message(&scope, &id)
                     .await?;
-                NegotiationEvents::message_deleted(ctx.events.as_ref(), owner, &id, Some(actor))
-                    .await;
+                ctx.events.message_deleted(owner, &id, Some(actor)).await;
                 Ok(())
             })
             .await

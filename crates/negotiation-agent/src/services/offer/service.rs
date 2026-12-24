@@ -37,7 +37,6 @@ use crate::entities::filters::OfferFilter;
 use crate::entities::offer::NewOfferDto;
 use crate::services::offer::OfferServiceTrait;
 use crate::services::offer::views::OfferView;
-use crate::setup::NegotiationEvents;
 use crate::setup::context::AppContext;
 use events::EventActor;
 use ymir_data::repo::sea_orm::ScopedContextTrait;
@@ -205,7 +204,7 @@ impl OfferServiceTrait for OfferService {
             .atomically(|ctx| async move {
                 let created = ctx.repos.offer_repo().create_offer(&new_model).await?;
                 let view = OfferView::assemble(created);
-                NegotiationEvents::offer_created(ctx.events.as_ref(), &view, Some(actor)).await;
+                ctx.events.offer_created(&view, Some(actor)).await;
                 Ok(view)
             })
             .await
@@ -224,8 +223,7 @@ impl OfferServiceTrait for OfferService {
         self.ctx()
             .atomically(|ctx| async move {
                 let owner = ctx.repos.offer_repo().delete_offer(&scope, &id).await?;
-                NegotiationEvents::offer_deleted(ctx.events.as_ref(), owner, &id, Some(actor))
-                    .await;
+                ctx.events.offer_deleted(owner, &id, Some(actor)).await;
                 Ok(())
             })
             .await

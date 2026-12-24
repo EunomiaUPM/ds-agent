@@ -15,9 +15,10 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Commands of processes, messages and offers.
+//! Commands of processes, messages and offers, and what their events carry.
 
 pub mod filters;
 pub mod negotiation_message;
 pub mod negotiation_process;
+pub mod negotiation_transition;
 pub mod offer;

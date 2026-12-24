@@ -23,7 +23,7 @@ mod peers;
 mod section;
 mod settings;
 
-pub use agent::NegotiationAgentConfig;
+pub use agent::AgentConfig;
 pub use peers::NegotiationPeers;
 pub use section::NegotiationConfig;
-pub use settings::NegotiationSettings;
+pub use settings::AgentSettings;

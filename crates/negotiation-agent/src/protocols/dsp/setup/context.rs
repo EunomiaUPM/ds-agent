@@ -86,7 +86,7 @@ impl DspContext {
         extensions: &FrozenExtensions,
         tck: Option<&TckGuard>,
     ) -> Outcome<Arc<FlowRunner<NegotiationDspFlow>>> {
-        let max = &app.config.agreements().max_duration;
+        let max = &app.config.agreements().limits().max_duration;
         let horizon = policy_api::entities::Value::parse_duration(max).map_err(|e| {
             ymir_core::errors::Errors::parse(format!("agreement duration {max}: {e}"))
         })?;

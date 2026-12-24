@@ -20,26 +20,24 @@
 use std::sync::Arc;
 
 use common_access::facades::agreement::AgreementFacadeTrait;
-use common_access::facades::agreement::notices::{
-    AgreementNoticesTrait, NoAgreementNotices, RedisAgreementNotices,
-};
+use common_access::facades::agreement::notices::AgreementNotices;
 use common_web::public_refs::PublicResolverTrait;
+use common_workers::PeriodicWorker;
 use events::EventSinkTrait;
-use policy_api::AgreementLimits;
-use policy_api::services::compiler::PolicyCompilerTrait;
 use policy_api::services::group_store::PolicyGroupStoreTrait;
-use policy_store::{PolicyGroupCacheBuilder, PolicyStoreFactoryTrait, SeaOrmPolicyStoreFactory};
+use policy_store::PolicyStore;
 use sea_orm_migration::MigrationTrait;
-use ymir_cache::entity::{CacheBackend, CacheConfig};
 use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, RootContext};
 
+use crate::config::AgreementSettings;
 use crate::entities::agreement::AgreementValidity;
 use crate::facades::{AgreementLocalFacade, AgreementPublicResolver};
 use crate::http::agreement::AgreementsRouter;
 use crate::services::agreement::AgreementServiceTrait;
 use crate::services::agreement::service::AgreementService;
 use crate::setup::context::AppContext;
+use crate::setup::ports::AgreementPorts;
 use crate::workers::ExpiryMonitor;
 
 pub struct AgreementModule {
@@ -50,26 +48,17 @@ pub struct AgreementModule {
 impl AgreementModule {
     pub const NAME: &'static str = "agreement-agent";
 
-    /// Notices and L2 compiled-group cache go over Redis when `cache` says so; its credentials
-    /// come from the vault.
     pub async fn compose(
-        cache: &CacheConfig,
-        limits: &AgreementLimits,
+        settings: &AgreementSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
-        compiler: Arc<dyn PolicyCompilerTrait>,
+        ports: &AgreementPorts,
     ) -> Outcome<Self> {
         let secrets = root.cache_secrets().await;
-        let notices: Arc<dyn AgreementNoticesTrait> = match cache.backend {
-            CacheBackend::Redis => Arc::new(RedisAgreementNotices::open(
-                &cache.redis_url(secrets.as_ref()),
-            )?),
-            _ => Arc::new(NoAgreementNotices),
-        };
-        let primary = SeaOrmPolicyStoreFactory::new(root.db.clone()).group_store();
-        let group_store = PolicyGroupCacheBuilder::wrap(primary, cache, secrets.as_ref()).await?;
-        let validity = AgreementValidity::from_limits(limits)?;
-        let ctx = AppContext::build(root, events, notices, compiler, validity, group_store);
+        let notices = AgreementNotices::open(settings.cache(), secrets.as_ref())?;
+        let policies = PolicyStore::compose(settings.cache(), root).await?;
+        let validity = AgreementValidity::from_limits(settings.limits())?;
+        let ctx = AppContext::build(root, events, ports.clone(), notices, policies, validity);
         let service = Arc::new(AgreementService::new(ctx.clone()));
         Ok(Self { ctx, service })
     }
@@ -118,6 +107,8 @@ impl AgentModuleTrait for AgreementModule {
     }
 
     fn workers(&self) -> Vec<Box<dyn BackgroundWorker>> {
-        vec![Box::new(ExpiryMonitor::new(self.service.clone()))]
+        vec![Box::new(PeriodicWorker::new(ExpiryMonitor::new(
+            self.service.clone(),
+        )))]
     }
 }

@@ -52,7 +52,6 @@ use crate::entities::filters::AgreementFilter;
 use crate::services::agreement::AgreementServiceTrait;
 use crate::services::agreement::views::AgreementView;
 use crate::setup::context::AppContext;
-use crate::setup::events::AgreementEvents;
 
 /// Agreement service over the context's repos, emitting agreement events and notices.
 pub struct AgreementService {
@@ -391,8 +390,7 @@ impl AgreementServiceTrait for AgreementService {
                     .create_agreement(&new_model)
                     .await?;
                 let view = AgreementView::assemble(created);
-                AgreementEvents::agreement(ctx.events.as_ref(), &view, "created", Some(actor))
-                    .await;
+                ctx.events.agreement(&view, "created", Some(actor)).await;
                 Ok(view)
             })
             .await
@@ -458,8 +456,7 @@ impl AgreementServiceTrait for AgreementService {
                     Self::sync_group_status(&ctx, &updated.id, status).await?;
                 }
                 let view = AgreementView::assemble(updated);
-                AgreementEvents::agreement(ctx.events.as_ref(), &view, "updated", Some(actor))
-                    .await;
+                ctx.events.agreement(&view, "updated", Some(actor)).await;
                 Ok((view, new_group, status_sync))
             })
             .await?;
@@ -500,8 +497,7 @@ impl AgreementServiceTrait for AgreementService {
                     .set_published(&scope, &id, published)
                     .await?;
                 let view = AgreementView::assemble(updated);
-                AgreementEvents::agreement(ctx.events.as_ref(), &view, "updated", Some(actor))
-                    .await;
+                ctx.events.agreement(&view, "updated", Some(actor)).await;
                 Ok(view)
             })
             .await
@@ -516,7 +512,7 @@ impl AgreementServiceTrait for AgreementService {
                 for row in &expired {
                     Self::sync_group_status(&ctx, &row.id, PolicyGroupStatus::Expired).await?;
                     let view = AgreementView::assemble(row.clone());
-                    AgreementEvents::agreement(ctx.events.as_ref(), &view, "expired", None).await;
+                    ctx.events.agreement(&view, "expired", None).await;
                 }
                 Ok(expired)
             })
@@ -556,8 +552,7 @@ impl AgreementServiceTrait for AgreementService {
                     .group_store()
                     .delete_group(&group_id_tx)
                     .await?;
-                AgreementEvents::agreement_deleted(ctx.events.as_ref(), owner, &id, Some(actor))
-                    .await;
+                ctx.events.agreement_deleted(owner, &id, Some(actor)).await;
                 Ok(())
             })
             .await?;

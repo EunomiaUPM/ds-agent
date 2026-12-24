@@ -28,13 +28,13 @@ use ymir_module_loader::config::{ConnectionConfig, ConnectionConfigTrait};
 use ymir_oauth::config::{OauthConfig, OauthConfigTrait};
 use ymir_vault::config::{VaultConfig, VaultConfigTrait};
 
-use super::{NegotiationConfig, NegotiationPeers, NegotiationSettings};
+use super::{AgentSettings, NegotiationConfig, NegotiationPeers};
 
 /// The negotiation agent run on its own: defaults, then the YAML file, then the `EUNOMIA_DS_AGENT__…`
 /// variables. The same flat file as the monolith; it reads only what it needs.
 #[derive(Deserialize, Serialize, Clone, Debug)]
 #[serde(default)]
-pub struct NegotiationAgentConfig {
+pub struct AgentConfig {
     address: ApiAddress,
     connection: ConnectionConfig,
     db: DatabaseConfig,
@@ -52,7 +52,7 @@ pub struct NegotiationAgentConfig {
     negotiation: NegotiationConfig,
 }
 
-impl Default for NegotiationAgentConfig {
+impl Default for AgentConfig {
     fn default() -> Self {
         let hosts = HostSetConfig {
             http: HostConfig::local(1100),
@@ -77,10 +77,7 @@ impl Default for NegotiationAgentConfig {
     }
 }
 
-impl NegotiationAgentConfig {
-    pub fn cache(&self) -> &CacheConfig {
-        &self.cache
-    }
+impl AgentConfig {
     pub fn agreements(&self) -> &AgreementLimits {
         &self.agreements
     }
@@ -95,52 +92,52 @@ impl NegotiationAgentConfig {
             .unwrap_or_else(|| NegotiationPeers::all_at(&self.address))
     }
     /// What the negotiation agent runs with.
-    pub fn settings(&self) -> NegotiationSettings {
-        NegotiationSettings::new(&self.address, &self.agreements)
+    pub fn settings(&self) -> AgentSettings {
+        AgentSettings::new(&self.address, &self.agreements, &self.cache)
     }
 }
 
-impl ConfigLoader for NegotiationAgentConfig {
+impl ConfigLoader for AgentConfig {
     const ENV_PREFIX: &'static str = "EUNOMIA_DS_AGENT";
 }
 
-impl AddressConfigTrait for NegotiationAgentConfig {
+impl AddressConfigTrait for AgentConfig {
     fn address(&self) -> &ApiAddress {
         &self.address
     }
 }
 
-impl ConnectionConfigTrait for NegotiationAgentConfig {
+impl ConnectionConfigTrait for AgentConfig {
     fn connection(&self) -> &ConnectionConfig {
         &self.connection
     }
 }
 
-impl DatabaseConfigTrait for NegotiationAgentConfig {
+impl DatabaseConfigTrait for AgentConfig {
     fn db(&self) -> &DatabaseConfig {
         &self.db
     }
 }
 
-impl VaultConfigTrait for NegotiationAgentConfig {
+impl VaultConfigTrait for AgentConfig {
     fn vault(&self) -> &VaultConfig {
         &self.vault
     }
 }
 
-impl OauthConfigTrait for NegotiationAgentConfig {
+impl OauthConfigTrait for AgentConfig {
     fn oauth(&self) -> &OauthConfig {
         &self.oauth
     }
 }
 
-impl EventsConfigTrait for NegotiationAgentConfig {
+impl EventsConfigTrait for AgentConfig {
     fn events(&self) -> &EventsConfig {
         &self.events
     }
 }
 
-impl HostAliasesConfigTrait for NegotiationAgentConfig {
+impl HostAliasesConfigTrait for AgentConfig {
     fn host_aliases(&self) -> &HostAliases {
         &self.host_aliases
     }

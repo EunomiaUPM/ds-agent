@@ -31,23 +31,25 @@ use ymir_data::repo::sea_orm::{
 use ymir_module_loader::RootContext;
 use ymir_oauth::token_validator::OauthTokenValidatorTrait;
 
-use crate::config::NegotiationSettings;
+use crate::config::AgentSettings;
 use crate::data::factory::DataFactory;
 use crate::data::sea_orm::factory::SeaOrmDataFactory;
+use crate::services::events::AgentEvents;
 use crate::services::negotiation_message::NegotiationMessageServiceTrait;
 use crate::services::negotiation_message::service::NegotiationMessageService;
 use crate::services::negotiation_process::NegotiationProcessServiceTrait;
 use crate::services::negotiation_process::service::NegotiationProcessService;
 use crate::services::offer::OfferServiceTrait;
 use crate::services::offer::service::OfferService;
-use crate::setup::ports::NegotiationPorts;
+use crate::setup::ports::AgentPorts;
 
 /// The negotiation agent's context; every service, router, flow and loader keeps it whole.
 pub struct AppContext {
-    pub config: Arc<NegotiationSettings>,
+    pub config: Arc<AgentSettings>,
     pub repos: Arc<dyn DataFactory>,
-    pub events: Arc<dyn EventSinkTrait>,
-    pub ports: NegotiationPorts,
+    pub events: AgentEvents,
+    /// What the other agents give us.
+    pub ports: AgentPorts,
     pub oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
     pub units: Arc<dyn UnitOfWorkFactoryTrait>,
     pub idempotency: Arc<dyn IdempotencyStoreTrait>,
@@ -90,10 +92,10 @@ impl NegotiationServices {
 impl AppContext {
     /// SeaORM repos on the shared pool, transactional UoW, Postgres idempotency, and own services.
     pub fn build(
-        config: &NegotiationSettings,
+        config: &AgentSettings,
         root: &RootContext,
         events: Arc<dyn EventSinkTrait>,
-        ports: NegotiationPorts,
+        ports: AgentPorts,
         agreement: Arc<agreement_agent::setup::context::AppContext>,
     ) -> Arc<Self> {
         let ctx = Self::with_persistence(
@@ -115,10 +117,10 @@ impl AppContext {
 
     /// The context without services (autocommit + in-memory idempotency); `attach` completes it.
     pub fn bare(
-        config: Arc<NegotiationSettings>,
+        config: Arc<AgentSettings>,
         repos: Arc<dyn DataFactory>,
         events: Arc<dyn EventSinkTrait>,
-        ports: NegotiationPorts,
+        ports: AgentPorts,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
         agreement: Arc<agreement_agent::setup::context::AppContext>,
     ) -> Arc<Self> {
@@ -137,10 +139,10 @@ impl AppContext {
     /// Builds a context with explicit unit-of-work factory and idempotency store.
     #[allow(clippy::too_many_arguments)]
     pub fn with_persistence(
-        config: Arc<NegotiationSettings>,
+        config: Arc<AgentSettings>,
         repos: Arc<dyn DataFactory>,
         events: Arc<dyn EventSinkTrait>,
-        ports: NegotiationPorts,
+        ports: AgentPorts,
         oauth_validator: Arc<dyn OauthTokenValidatorTrait>,
         units: Arc<dyn UnitOfWorkFactoryTrait>,
         idempotency: Arc<dyn IdempotencyStoreTrait>,
@@ -149,7 +151,7 @@ impl AppContext {
         Arc::new(Self {
             config,
             repos,
-            events,
+            events: AgentEvents::new(events),
             ports,
             oauth_validator,
             units,
@@ -200,14 +202,10 @@ impl ScopedContextTrait for AppContext {
         let Some(exec) = uow.executor() else {
             return self.clone();
         };
-        let events = self
-            .events
-            .within(uow)
-            .unwrap_or_else(|| self.events.clone());
         let scoped = Arc::new(Self {
             config: self.config.clone(),
             repos: self.repos.scoped(exec),
-            events,
+            events: self.events.within(uow),
             ports: self.ports.clone(),
             oauth_validator: self.oauth_validator.clone(),
             units: Arc::new(JoinedUnitOfWorkFactory::new(uow)),

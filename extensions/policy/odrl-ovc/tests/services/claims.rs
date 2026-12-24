@@ -5,16 +5,15 @@ use std::sync::Arc;
 
 use common_extensions::{ExtensionContext, ExtensionsConfig};
 use common_validation::ViolationCode;
+use policy_core::{FrozenExtensions, PolicyCodes};
 use policy_engine::PolicyEngine;
 use policy_spi::compiled::CompiledPolicy;
-use policy_spi::entities::codes::PolicyCodes;
 use policy_spi::entities::{
     Decision, EvalContextBuilder, PeerContext, PolicyFamily, PolicyPhase, VerifiedCredential,
 };
 use policy_spi::odrl::OdrlReader;
 use policy_spi::services::credentials::MockPeerCredentialsTrait;
 use policy_spi::services::decision::DecisionRequest;
-use policy_spi::setup::FrozenExtensions;
 use serde_json::{json, Value};
 
 const OVC: &str = "https://w3id.org/gaia-x/ovc/1/";

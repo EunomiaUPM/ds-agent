@@ -3,11 +3,9 @@
 
 use std::sync::Arc;
 
-use policy_spi::compiled::PolicyCompiler;
-use policy_spi::entities::codes::PolicyCodes;
+use policy_core::{CoreVocabulary, PolicyCodes, PolicyCompiler};
 use policy_spi::entities::Vocabulary;
 use policy_spi::odrl::{OdrlConstraint, OdrlPolicy};
-use policy_spi::services::vocabulary::service::CoreVocabulary;
 
 use crate::support::pieces::TestPieces;
 

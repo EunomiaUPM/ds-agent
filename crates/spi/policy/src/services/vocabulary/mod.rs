@@ -18,8 +18,6 @@
 //! Where the vocabulary in force comes from. Without a Hub it is the core vocabulary; the Hub's
 //! edge client will implement this port and swap versions as it syncs.
 
-pub mod service;
-
 use std::sync::Arc;
 
 use crate::entities::Vocabulary;

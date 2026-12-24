@@ -21,7 +21,7 @@ use catalog_agent::config::CatalogConfig;
 use common_extensions::ExtensionsConfig;
 use dataplane::config::ProxyConfig;
 use events::config::{EventsConfig, EventsConfigTrait};
-use policy_spi::AgreementLimits;
+use policy_core::AgreementLimits;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ymir_cache::entity::{CacheBackend, CacheConfig};

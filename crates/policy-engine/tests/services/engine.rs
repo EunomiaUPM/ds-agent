@@ -4,15 +4,15 @@ use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use policy_core::{CoreVocabulary, PolicyCompiler};
 use policy_engine::PolicyEngine;
-use policy_spi::compiled::{CompiledPolicy, PolicyCompiler};
+use policy_spi::compiled::CompiledPolicy;
 use policy_spi::entities::{
     AgreementContext, EvalContextBuilder, PolicyFamily, PolicyPhase, Vocabulary,
 };
 use policy_spi::extensions::PolicyExtensions;
 use policy_spi::odrl::{ConflictStrategy, OdrlConstraint, OdrlPolicy, Vocab};
 use policy_spi::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
-use policy_spi::services::vocabulary::service::CoreVocabulary;
 
 struct Fixture {
     extensions: Arc<PolicyExtensions>,
@@ -374,7 +374,7 @@ async fn a_window_covering_the_span_holds() {
 /// Terms the core vocabulary admits and no linked piece evaluates are boot notices.
 #[test]
 fn uncovered_terms_are_reported_at_boot() {
-    let frozen = policy_spi::setup::FrozenExtensions::freeze(
+    let frozen = policy_core::FrozenExtensions::freeze(
         ExtensionContext::bare(),
         ExtensionsConfig::default(),
         |tables| Arc::new(policy_engine::PolicyEngine::new(tables)),

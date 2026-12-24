@@ -17,7 +17,7 @@
 
 //! What the agreements run with.
 
-use policy_spi::AgreementLimits;
+use policy_core::AgreementLimits;
 use ymir_cache::entity::CacheConfig;
 
 /// The limits of an agreement, and the cache of its compiled policies and notices.

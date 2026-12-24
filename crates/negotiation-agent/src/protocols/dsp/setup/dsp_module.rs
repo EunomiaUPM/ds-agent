@@ -19,7 +19,7 @@
 //! the TCK trigger in TCK mode.
 
 use common_access::Access;
-use policy_spi::setup::FrozenExtensions;
+use policy_core::FrozenExtensions;
 use std::sync::{Arc, Mutex};
 use ymir_core::errors::Outcome;
 

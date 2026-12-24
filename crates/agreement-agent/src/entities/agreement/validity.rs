@@ -19,7 +19,7 @@
 //! or the default duration when the policy says nothing of time (A7).
 
 use chrono::{DateTime, TimeDelta, Utc};
-use policy_spi::AgreementLimits;
+use policy_core::AgreementLimits;
 use policy_spi::compiled::CompiledPolicy;
 use policy_spi::entities::Value;
 use ymir_core::errors::{Errors, Outcome};

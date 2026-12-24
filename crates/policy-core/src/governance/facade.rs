@@ -24,7 +24,7 @@ use catalog_api::{CatalogFacadeTrait, CatalogGovernance};
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 
-use crate::services::governance::GovernanceGateTrait;
+use crate::GovernanceGateTrait;
 
 pub struct CatalogGovernanceGate {
     catalog: Arc<dyn CatalogFacadeTrait>,

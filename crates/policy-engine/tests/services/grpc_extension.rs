@@ -9,6 +9,7 @@ use chrono::Utc;
 use common_extensions::{
     ExtensionContext, ExtensionsConfig, FindingCode, GrpcExtensionConfig, Modality, Origin,
 };
+use policy_core::{CompiledGovernance, FrozenExtensions};
 use policy_engine::remote::grpc::proto::policy_extension_server::{
     PolicyExtension, PolicyExtensionServer,
 };
@@ -18,13 +19,11 @@ use policy_engine::remote::grpc::proto::{
 };
 use policy_engine::remote::grpc::GrpcExtensions;
 use policy_engine::PolicyEngine;
-use policy_spi::compiled::CompiledGovernance;
 use policy_spi::entities::{
     AgreementContext, Effect, EvalContextBuilder, PeerContext, PolicyFamily, PolicyPhase,
 };
 use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
 use policy_spi::services::decision::DecisionRequest;
-use policy_spi::setup::FrozenExtensions;
 use tonic::{Request, Response, Status};
 
 const HAS_PAID: &str = "https://billing.example/ns#hasPaid";

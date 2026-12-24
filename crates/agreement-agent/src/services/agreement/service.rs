@@ -25,13 +25,13 @@ use chrono::{DateTime, Utc};
 use common_dsp::context_field::CONTEXT;
 use common_rdf::RdfCanonicalizer;
 use events::EventActor;
+use policy_core::PolicyCompilerTrait;
 use policy_spi::compiled::CompiledPolicy;
 use policy_spi::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, NewCompiledPolicyGroup, PolicyFamily,
     PolicyGroupStatus,
 };
 use policy_spi::odrl::OdrlReader;
-use policy_spi::services::compiler::PolicyCompilerTrait;
 use serde_json::{Map, Value};
 use urn::Urn;
 use ymir_core::errors::{BadFormat, Errors, NotFoundExt, Outcome};

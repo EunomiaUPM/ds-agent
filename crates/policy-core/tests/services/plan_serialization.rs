@@ -5,17 +5,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
-use policy_spi::compiled::{CompiledPolicy, CustomEnginePlan, PolicyCompiler};
+use policy_core::{CachedPeerCredentials, CoreVocabulary, PolicyCompiler, PolicyCompilerTrait};
+use policy_spi::compiled::{CompiledPolicy, CustomEnginePlan};
 use policy_spi::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, ContextPart, NewCompiledPolicyGroup, PolicyFamily,
     PolicyGroupStatus, VerifiedCredential, Vocabulary,
 };
 use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
-use policy_spi::services::compiler::PolicyCompilerTrait;
-use policy_spi::services::credentials::{
-    CachedPeerCredentials, MockPeerCredentialsTrait, PeerCredentialsTrait,
-};
-use policy_spi::services::vocabulary::service::CoreVocabulary;
+use policy_spi::services::credentials::{MockPeerCredentialsTrait, PeerCredentialsTrait};
 use ymir_core::errors::Errors;
 
 use crate::support::pieces::TestPieces;

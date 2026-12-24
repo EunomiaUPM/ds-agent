@@ -15,27 +15,21 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The core vocabulary as the source: fixed for the life of the process.
+//! The governance gate: what the governance of a resource grants a peer. The catalog decides it,
+//! where the policies live; other agents ask through the catalog facade.
 
-use std::sync::Arc;
+mod compiled;
+mod facade;
 
-use crate::entities::Vocabulary;
-use crate::services::vocabulary::VocabularySourceTrait;
+use catalog_api::CatalogGovernance;
+use ymir_core::errors::Outcome;
 
-pub struct CoreVocabulary {
-    vocabulary: Arc<Vocabulary>,
-}
+pub use compiled::CompiledGovernance;
+pub use facade::CatalogGovernanceGate;
 
-impl CoreVocabulary {
-    pub fn new(vocabulary: Vocabulary) -> Self {
-        Self {
-            vocabulary: Arc::new(vocabulary),
-        }
-    }
-}
-
-impl VocabularySourceTrait for CoreVocabulary {
-    fn current(&self) -> Arc<Vocabulary> {
-        self.vocabulary.clone()
-    }
+#[mockall::automock]
+#[async_trait::async_trait]
+pub trait GovernanceGateTrait: Send + Sync {
+    /// The capabilities granted to `peer` over `resource` and what it hangs from.
+    async fn grants(&self, resource: &str, peer: &str) -> Outcome<CatalogGovernance>;
 }

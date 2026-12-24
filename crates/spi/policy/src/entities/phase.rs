@@ -20,7 +20,6 @@
 
 use std::str::FromStr;
 
-use catalog_api::Capability;
 use serde::Serialize;
 
 use crate::entities::context::ContextPart;
@@ -43,15 +42,6 @@ impl PolicyPhase {
         Self::DataAccess,
         Self::AgreementLifetime,
     ];
-
-    /// The capability governance must grant here; only discovery and negotiation are governed.
-    pub fn capability(self) -> Option<Capability> {
-        match self {
-            Self::CatalogDiscovery => Some(Capability::Discover),
-            Self::ContractNegotiation => Some(Capability::Negotiate),
-            _ => None,
-        }
-    }
 
     /// What governance may read here: who asks and their credentials, never the offer.
     pub fn governance_provides(self) -> &'static [ContextPart] {

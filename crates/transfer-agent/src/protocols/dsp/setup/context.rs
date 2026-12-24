@@ -22,8 +22,7 @@ use std::sync::Arc;
 
 use common_flow::{FlowRunner, IdempotencyGuard};
 use common_tck::{TckMapping, TckQueue, TckWorker};
-use policy_spi::checkpoint::PolicyStage;
-use policy_spi::setup::FrozenExtensions;
+use policy_core::{FrozenExtensions, PolicyStage};
 use ymir_core::errors::Outcome;
 use ymir_module_loader::BackgroundWorker;
 

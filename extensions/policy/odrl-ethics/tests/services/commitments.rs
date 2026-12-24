@@ -3,14 +3,13 @@
 use std::sync::Arc;
 
 use common_extensions::{ExtensionContext, ExtensionsConfig};
+use policy_core::{FrozenExtensions, PolicyCodes};
 use policy_engine::PolicyEngine;
-use policy_spi::entities::codes::PolicyCodes;
 use policy_spi::entities::{
     EvalContextBuilder, PeerContext, PolicyFamily, PolicyPhase, TermKind, Vocabulary,
 };
 use policy_spi::odrl::OdrlReader;
 use policy_spi::services::decision::DecisionRequest;
-use policy_spi::setup::FrozenExtensions;
 use serde_json::{json, Value};
 
 const ETH: &str = "https://w3id.org/hegel-odrl/ns/ethics/";

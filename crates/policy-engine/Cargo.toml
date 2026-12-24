@@ -8,6 +8,7 @@ name = "policy_engine"
 path = "src/lib.rs"
 
 [dependencies]
+policy-core = { workspace = true }
 policy-spi = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }

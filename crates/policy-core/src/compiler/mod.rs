@@ -17,10 +17,18 @@
 
 //! Compiler port (PAP): turns ODRL policies into engine-ready serializable [`CompiledPolicy`] plans.
 
-use common_validation::Violations;
+mod cache;
+mod coherence;
+mod service;
 
-use crate::compiled::{CompiledGovernance, CompiledPolicy, PolicyCompiler};
-use crate::odrl::OdrlPolicy;
+pub use cache::{CacheKey, CompiledCache};
+pub use service::PolicyCompiler;
+
+use common_validation::Violations;
+use policy_spi::compiled::CompiledPolicy;
+use policy_spi::odrl::OdrlPolicy;
+
+use crate::CompiledGovernance;
 
 /// Compiles contract and governance policies into persisted or evaluated plans.
 #[mockall::automock]

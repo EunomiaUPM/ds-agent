@@ -18,7 +18,9 @@
 //! What a flow contributes to its checkpoints: the facts it already validates say what governs
 //! them, in each family, and what they know.
 
-use crate::entities::{EvalContextBuilder, PolicyTarget};
+use policy_spi::entities::EvalContextBuilder;
+
+use crate::PolicyTarget;
 
 /// The resource governance decides over, and the participant it decides for.
 #[derive(Debug, Clone, PartialEq)]

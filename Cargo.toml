@@ -32,6 +32,7 @@ members = [
     "crates/transfer-agent",
     "crates/connector",
     "crates/extensions-macros",
+    "crates/policy-core",
     "crates/policy-engine",
     "crates/policy-store",
     # Extensions
@@ -68,6 +69,7 @@ connector-api = { version = "0.4.0", path = "crates/api/connector" }
 
 # What an extension plugs into (crates/spi)
 dataplane-spi = { version = "0.4.0", path = "crates/spi/dataplane" }
+policy-core = { version = "0.4.0", path = "crates/policy-core" }
 policy-spi = { version = "0.4.0", path = "crates/spi/policy" }
 
 serde = { version = "1.0.203", features = ["default", "derive"] }

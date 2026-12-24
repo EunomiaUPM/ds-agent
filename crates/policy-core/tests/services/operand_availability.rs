@@ -2,7 +2,7 @@
 //! them; with the test pieces and the test compiler.
 
 use common_validation::ViolationCode;
-use policy_spi::entities::codes::PolicyCodes;
+use policy_core::PolicyCodes;
 use policy_spi::entities::ContextPart;
 use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
 

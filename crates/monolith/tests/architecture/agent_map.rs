@@ -56,7 +56,12 @@ const AGENTS: [(&str, &[&str], &[&str]); 5] = [
 ];
 
 /// The policy engine and store, and the macros: used by several agents, they are of none.
-const SHARED: [&str; 3] = ["policy-engine", "policy-store", "extensions-macros"];
+const SHARED: [&str; 4] = [
+    "policy-core",
+    "policy-engine",
+    "policy-store",
+    "extensions-macros",
+];
 
 /// What a crate is for the map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

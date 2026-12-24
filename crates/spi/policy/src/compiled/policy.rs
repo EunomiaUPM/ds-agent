@@ -43,6 +43,20 @@ pub enum MeasureSource {
     },
 }
 
+/// What the ODRL compiler read of a policy, for the built-in engine.
+#[derive(Debug, Clone)]
+pub struct OdrlPlan {
+    pub id: String,
+    pub kind: PolicyKind,
+    pub conflict: ConflictStrategy,
+    pub per_access: bool,
+    pub required_parts: Vec<ContextPart>,
+    pub state_keys: Vec<String>,
+    pub permissions: Vec<CompiledRule>,
+    pub prohibitions: Vec<CompiledRule>,
+    pub commitments: Vec<Commitment>,
+}
+
 /// Envelope metadata for an alternative PDP engine storing a custom compiled payload.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,33 +76,33 @@ pub struct CustomEnginePlan {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CompiledPolicy {
-    pub(crate) id: String,
+    id: String,
     #[serde(default = "CompiledPolicy::default_engine")]
-    pub(crate) engine: String,
-    pub(crate) kind: PolicyKind,
-    pub(crate) conflict: ConflictStrategy,
-    pub(crate) permissions: Vec<CompiledRule>,
-    pub(crate) prohibitions: Vec<CompiledRule>,
-    pub(crate) commitments: Vec<Commitment>,
-    pub(crate) per_access: bool,
+    engine: String,
+    kind: PolicyKind,
+    conflict: ConflictStrategy,
+    permissions: Vec<CompiledRule>,
+    prohibitions: Vec<CompiledRule>,
+    commitments: Vec<Commitment>,
+    per_access: bool,
     #[serde(default)]
-    pub(crate) required_parts: Vec<ContextPart>,
+    required_parts: Vec<ContextPart>,
     #[serde(default)]
-    pub(crate) state_keys: Vec<String>,
+    state_keys: Vec<String>,
     #[serde(default)]
-    pub(crate) usage_limit: Option<u64>,
+    usage_limit: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) fixed_valid_until: Option<DateTime<Utc>>,
+    fixed_valid_until: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) custom_payload: Option<serde_json::Value>,
+    custom_payload: Option<serde_json::Value>,
 }
 
 /// A rule nothing checks: published and signed, and told with every decision.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Commitment {
-    pub(crate) kind: CommitmentKind,
-    pub(crate) rule: CompiledRule,
+    kind: CommitmentKind,
+    rule: CompiledRule,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,8 +116,8 @@ pub enum CommitmentKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CompiledRule {
-    pub(crate) action: String,
-    pub(crate) constraint: CompiledConstraint,
+    action: String,
+    constraint: CompiledConstraint,
 }
 
 /// Keys of the frozen tables and right operands already read.
@@ -130,6 +144,10 @@ pub enum CompiledConstraint {
 }
 
 impl Commitment {
+    pub fn new(kind: CommitmentKind, rule: CompiledRule) -> Self {
+        Self { kind, rule }
+    }
+
     pub fn kind(&self) -> CommitmentKind {
         self.kind
     }
@@ -180,6 +198,26 @@ impl Display for CompiledConstraint {
 impl CompiledPolicy {
     fn default_engine() -> String {
         DEFAULT_POLICY_ENGINE_ID.to_string()
+    }
+
+    /// A plan of the built-in engine; its usage limit is read from the permissions.
+    pub fn for_odrl(plan: OdrlPlan) -> Self {
+        let limits = plan.permissions.iter().map(|r| &r.constraint);
+        Self {
+            usage_limit: CompiledConstraint::all_limits(limits),
+            id: plan.id,
+            engine: Self::default_engine(),
+            kind: plan.kind,
+            conflict: plan.conflict,
+            permissions: plan.permissions,
+            prohibitions: plan.prohibitions,
+            commitments: plan.commitments,
+            per_access: plan.per_access,
+            required_parts: plan.required_parts,
+            state_keys: plan.state_keys,
+            fixed_valid_until: None,
+            custom_payload: None,
+        }
     }
 
     /// Wraps a custom compiled payload produced by an alternative PDP compiler.
@@ -274,10 +312,6 @@ impl CompiledPolicy {
             })
             .flatten()
     }
-
-    pub(crate) fn compute_usage_limit(permissions: &[CompiledRule]) -> Option<u64> {
-        CompiledConstraint::all_limits(permissions.iter().map(|r| &r.constraint))
-    }
 }
 
 impl CompiledConstraint {
@@ -292,7 +326,7 @@ impl CompiledConstraint {
     }
 
     /// Every measurement source referenced by atomic constraints.
-    pub(crate) fn measures<'a>(&'a self, out: &mut Vec<(&'a str, &'a MeasureSource)>) {
+    pub fn measures<'a>(&'a self, out: &mut Vec<(&'a str, &'a MeasureSource)>) {
         match self {
             Self::Atomic {
                 left_operand,
@@ -329,7 +363,7 @@ impl CompiledConstraint {
     }
 
     /// The first instant this constraint stops holding, if time bounds it.
-    pub(crate) fn window_end(&self, signed_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    pub fn window_end(&self, signed_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
         match self {
             Self::Atomic {
                 left_operand,
@@ -355,6 +389,10 @@ impl CompiledConstraint {
 }
 
 impl CompiledRule {
+    pub fn new(action: String, constraint: CompiledConstraint) -> Self {
+        Self { action, constraint }
+    }
+
     pub fn action(&self) -> &str {
         &self.action
     }

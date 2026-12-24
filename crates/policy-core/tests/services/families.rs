@@ -2,7 +2,7 @@
 //! rules; a governance denial tells a peer only what it may know.
 
 use common_validation::{Violation, ViolationCode, Violations};
-use policy_spi::entities::codes::PolicyCodes;
+use policy_core::PolicyCodes;
 use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind};
 
 use crate::support::pieces::TestPieces;

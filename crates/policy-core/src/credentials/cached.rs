@@ -21,10 +21,11 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
+use policy_spi::entities::{HeldCredentials, VerifiedCredential};
+use policy_spi::services::credentials::PeerCredentialsTrait;
 use ymir_core::errors::Outcome;
 
-use crate::entities::{HeldCredentials, VerifiedCredential};
-use crate::services::credentials::{CredentialSource, PeerCredentialsTrait};
+use crate::CredentialSource;
 
 /// Caches verified credentials per participant for a bounded TTL; failures are never cached.
 pub struct CachedPeerCredentials {

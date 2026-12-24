@@ -5,15 +5,14 @@ use std::sync::Arc;
 
 use catalog_api::Capability;
 use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
+use policy_core::{CompiledGovernance, CoreVocabulary, PolicyCompiler};
 use policy_engine::PolicyEngine;
-use policy_spi::compiled::{CompiledGovernance, PolicyCompiler};
 use policy_spi::entities::{
     ContextPart, Decision, EvalContextBuilder, PeerContext, VerifiedCredential, Vocabulary,
 };
 use policy_spi::extensions::PolicyExtensions;
 use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, PolicyKind, RightOperand, Vocab};
 use policy_spi::services::decision::PolicyDecisionPointTrait;
-use policy_spi::services::vocabulary::service::CoreVocabulary;
 
 const MEMBER: &str = "gx:Member";
 const ISO: &str = "eunomia:Iso27001";

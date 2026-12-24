@@ -1,12 +1,13 @@
 # policy-spi
 
-Hexagonal Policy-Based Access Control (PBAC) contracts shared by the agents, the data plane,
-extension packages, and pluggable Policy Decision Points (PDPs).
+The plugs of policies: what an extension package, another Policy Decision Point (PDP) or another
+policy store implements. What the agents use (compiler, flow stage, governance gate, boot) is in
+[`policy-core`](../../policy-core).
 
 The crate has no binary, no SQL dependency, and no evaluation engine of its own. It defines the
 ODRL 2.2 domain model and JSON-LD reader/writer, the engine-agnostic serializable `CompiledPolicy`
-plan, the XACML ports (`PolicyCompilerTrait`, `PolicyDecisionPointTrait`, `AttributeResolverTrait`,
-`PeerCredentialsTrait`, `PolicyGroupStoreTrait`), and the compile-time extension points
+plan, the XACML ports (`PolicyDecisionPointTrait`, `AttributeResolverTrait`, `PeerCredentialsTrait`,
+`PolicyGroupStoreTrait`), and the compile-time extension points
 (`policy.action`, `policy.operator`, `policy.left_operand`, `policy.constraint_form`,
 `policy.vocabulary`).
 
@@ -17,21 +18,16 @@ src/
 ├── lib.rs              Re-exports extension attribute macros (`action`, `operator`, `left_operand`, `constraint_form`, `vocabulary!`)
 ├── odrl/               ODRL 2.2 AST (`OdrlPolicy`, `OdrlRule`, `OdrlConstraint`), JSON-LD reader/writer, `Vocab` CURIE/IRI mapper, fluent test builder
 ├── entities/           `PolicyFamily`, `PolicyPhase`, `EvalContext`, `ContextPart`, `Value`/`TypedValue`, `Truth`, `Decision`, `Vocabulary`, `CompiledPolicyGroup`
-├── compiled/           `PolicyCompiler`, coherence/contradiction analysis, `CompiledGovernance`, serializable `CompiledPolicy`, `MeasureSource`, `CustomEnginePlan`
+├── compiled/           Serializable `CompiledPolicy`, `MeasureSource`, and the plans it is built from (`OdrlPlan`, `CustomEnginePlan`)
 ├── extensions/         Extension traits, `linkme` distributed slices, and frozen `PolicyExtensions` tables
-├── checkpoint/         DSP flow checkpoint descriptors binding protocol stages to `PolicyPhase` evaluations
-├── services/
-│   ├── compiler/       `PolicyCompilerTrait` (PAP port)
-│   ├── decision/       `PolicyDecisionPointTrait` and `DecisionRequest` (PDP port)
-│   ├── attributes/     `AttributeResolverTrait` and `AttributeMeasure` (PIP port)
-│   ├── credentials/    `PeerCredentialsTrait`, `CredentialSource`, `CachedPeerCredentials`, `CachedCredentialSource` (identity PIP)
-│   ├── group_store/    `PolicyGroupStoreTrait` (persisted PRP + `runtime_state` port)
-│   ├── store/          `PolicyStoreTrait` (phase target lookup port)
-│   ├── governance/     `GovernanceFacadeTrait` (`discover` / `negotiate` visibility filter)
-│   └── vocabulary/     `VocabularySourceTrait`
-└── setup/              `FrozenExtensions`: freezes linked pieces, gRPC PIPs, compiler, and chosen PDP at boot
+└── services/
+    ├── decision/       `PolicyDecisionPointTrait` and `DecisionRequest` (PDP port)
+    ├── attributes/     `AttributeResolverTrait` and `AttributeMeasure` (PIP port)
+    ├── credentials/    `PeerCredentialsTrait` (identity PIP)
+    ├── group_store/    `PolicyGroupStoreTrait` (persisted PRP + `runtime_state` port)
+    └── vocabulary/     `VocabularySourceTrait`
 tests/
-└── entities/           Lossless `CompiledPolicy`, `TypedValue`, `MeasureSource`, and `CustomEnginePlan` JSON round-trips
+└── entities/           ODRL reading and writing, and the values of policies
 ```
 
 ## XACML Architecture & Low Coupling
@@ -41,7 +37,7 @@ swapped independently:
 
 | XACML Role | Port / Type | Responsibility |
 |---|---|---|
-| **PAP** | `PolicyCompilerTrait` (`PolicyCompiler`) | Validates ODRL against active profiles, rejects uncovered/contradictory terms, separates declarative `commitments`, and emits a JSON-serializable `CompiledPolicy` |
+| **PAP** | `PolicyCompilerTrait` (`PolicyCompiler`, in `policy-core`) | Validates ODRL against active profiles, rejects uncovered/contradictory terms, separates declarative `commitments`, and emits a JSON-serializable `CompiledPolicy` |
 | **PRP** | `PolicyGroupStoreTrait` (`CompiledPolicyGroup`) | Loads precompiled policy groups without re-parsing JSON-LD and atomically mutates `runtime_state` (`{"uses": N, "usage_limit": M}`) |
 | **PDP** | `PolicyDecisionPointTrait` | Statelessly evaluates `DecisionRequest` (`CompiledPolicy` plans + `EvalContext`) into a `Decision` (`Permit` / `Deny`, measured `values`, `commitments`) |
 | **PIP** | `AttributeResolverTrait`, `PeerCredentialsTrait` | Lazily resolves native operands, parameterized constraint forms (`ovc:constraint`), peer VCs/claims (with TTL caching), and external gRPC oracles |
@@ -70,5 +66,4 @@ constraints store a `MeasureSource` (`Operand { key }` or `Form { form, spec }`)
 cargo test -p policy-spi
 ```
 
-`tests/entities` verifies lossless JSONB serialization of `CompiledPolicy` (dates, durations,
-concepts, lists, `MeasureSource::Form`, commitments, and `CustomEnginePlan` payloads).
+That a compiled plan survives its JSON form is tested where plans are compiled, in `policy-core`.

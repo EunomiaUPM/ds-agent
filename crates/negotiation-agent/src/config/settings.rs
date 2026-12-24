@@ -16,7 +16,7 @@
  */
 
 use agreement_agent::config::AgreementSettings;
-use policy_spi::AgreementLimits;
+use policy_core::AgreementLimits;
 use ymir_cache::entity::CacheConfig;
 use ymir_core::config::address::ApiAddress;
 

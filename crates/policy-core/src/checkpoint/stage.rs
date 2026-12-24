@@ -27,15 +27,14 @@ use catalog_api::Capability;
 use chrono::{TimeDelta, Utc};
 use common_flow::{CheckpointExtensions, FlowTrait, PolicyStageTrait};
 use common_validation::{Violation, Violations};
+use policy_spi::entities::{EvalContextBuilder, PolicyFamily, PolicyPhase};
+use policy_spi::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
 use ymir_core::errors::{Errors, Outcome};
 
-use crate::checkpoint::subject::PolicySubjectTrait;
-use crate::entities::codes::PolicyCodes;
-use crate::entities::{EvalContextBuilder, PolicyFamily, PolicyPhase};
-use crate::services::credentials::CredentialSource;
-use crate::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
-use crate::services::governance::GovernanceGateTrait;
-use crate::services::store::PolicyStoreTrait;
+use crate::{
+    CompiledGovernance, CredentialSource, GovernanceGateTrait, PolicyCodes, PolicyStoreTrait,
+    PolicySubjectTrait,
+};
 
 /// The policy stage of flow `F`, built from its frozen checkpoints.
 pub struct PolicyStage<F: FlowTrait> {
@@ -130,9 +129,11 @@ impl<F: FlowTrait> PolicyStage<F> {
         phase: PolicyPhase,
         facts: &impl PolicySubjectTrait,
     ) -> Result<(), Violations> {
-        let (Some(capability), Some(governed), Some(gate)) =
-            (phase.capability(), facts.governed(), &self.governance)
-        else {
+        let (Some(capability), Some(governed), Some(gate)) = (
+            CompiledGovernance::capability_at(phase),
+            facts.governed(),
+            &self.governance,
+        ) else {
             return Ok(());
         };
         let granted = match gate.grants(&governed.resource, &governed.peer).await {

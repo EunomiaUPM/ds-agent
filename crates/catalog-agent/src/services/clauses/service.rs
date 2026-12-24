@@ -22,7 +22,7 @@ use std::sync::Arc;
 use chrono::Utc;
 use common_dsp::odrl::ODRL_CONTEXT_URL;
 use common_validation::{Violation, Violations};
-use policy_spi::entities::codes::PolicyCodes;
+use policy_core::PolicyCodes;
 use serde_json::Value;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};

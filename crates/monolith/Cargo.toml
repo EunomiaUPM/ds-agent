@@ -35,7 +35,7 @@ catalog_agent = { version = "0.4.0", path = "../catalog-agent", default-features
 bff = { version = "0.4.0", path = "../bff", default-features = false }
 negotiation_agent = { version = "0.4.0", path = "../negotiation-agent", default-features = false }
 ymir-keystore = { workspace = true }
-policy-spi = { workspace = true }
+policy-core = { workspace = true }
 policy-engine = { version = "0.4.0", path = "../policy-engine" }
 
 

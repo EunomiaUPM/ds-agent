@@ -5,13 +5,13 @@ use std::sync::Arc;
 
 use common_extensions::{checkpoint, ExtensionContext, ExtensionsConfig};
 use common_flow::{FlowCx, FlowTrait, PolicyStageTrait};
+use policy_core::{
+    FrozenExtensions, MockPolicyStoreTrait, PolicyStage, PolicySubjectTrait, PolicyTarget,
+};
 use policy_engine::PolicyEngine;
-use policy_spi::checkpoint::{PolicyStage, PolicySubjectTrait};
-use policy_spi::entities::{EvalContextBuilder, PeerContext, PolicyTarget, VerifiedCredential};
+use policy_spi::entities::{EvalContextBuilder, PeerContext, VerifiedCredential};
 use policy_spi::odrl::OdrlReader;
 use policy_spi::services::credentials::MockPeerCredentialsTrait;
-use policy_spi::services::store::MockPolicyStoreTrait;
-use policy_spi::setup::FrozenExtensions;
 use serde_json::{json, Value};
 use ymir_core::errors::Outcome;
 

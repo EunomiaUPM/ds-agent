@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use common_extensions::{ExtensionContext, ExtensionsConfig, Freezer};
-use policy_spi::setup::FrozenExtensions;
+use policy_core::FrozenExtensions;
 use serde::Serialize;
 use serde_json::Value;
 use ymir_core::errors::{Errors, Outcome};

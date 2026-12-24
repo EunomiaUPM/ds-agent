@@ -15,19 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The governance gate: what the governance of a resource grants a peer. The catalog decides it,
-//! where the policies live; other agents ask through the catalog facade.
+//! How the agents ask for the credentials of a peer: through the port the composition wired, with
+//! or without a cache.
 
-pub mod facade;
+mod cached;
+mod source;
 
-use catalog_api::CatalogGovernance;
-use ymir_core::errors::Outcome;
-
-pub use facade::CatalogGovernanceGate;
-
-#[mockall::automock]
-#[async_trait::async_trait]
-pub trait GovernanceGateTrait: Send + Sync {
-    /// The capabilities granted to `peer` over `resource` and what it hangs from.
-    async fn grants(&self, resource: &str, peer: &str) -> Outcome<CatalogGovernance>;
-}
+pub use cached::{CachedCredentialSource, CachedPeerCredentials};
+pub use source::CredentialSource;

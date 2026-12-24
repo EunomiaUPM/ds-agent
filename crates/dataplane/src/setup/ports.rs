@@ -20,7 +20,7 @@
 use std::sync::Arc;
 
 use connector_api::ConnectorInstanceFacadeTrait;
-use policy_spi::services::credentials::CredentialSource;
+use policy_core::CredentialSource;
 use policy_spi::services::decision::PolicyDecisionPointTrait;
 use ymir_keystore::KeystoreStores;
 

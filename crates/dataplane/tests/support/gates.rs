@@ -23,15 +23,15 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use common_extensions::{ExtensionContext, ExtensionsConfig};
 use dataplane::proxy::{DataAccessGate, ResolvedTransferPolicies, TransferPolicyPortTrait};
+use policy_core::{CredentialSource, FrozenExtensions};
 use policy_engine::PolicyEngine;
 use policy_spi::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, ContextPart, HeldCredentials, NewCompiledPolicyGroup,
     PolicyFamily, PolicyGroupStatus, UseReservationOutcome, VerifiedCredential,
 };
 use policy_spi::odrl::{OdrlConstraint, OdrlPolicy};
-use policy_spi::services::credentials::{CredentialSource, PeerCredentialsTrait};
+use policy_spi::services::credentials::PeerCredentialsTrait;
 use policy_spi::services::group_store::PolicyGroupStoreTrait;
-use policy_spi::setup::FrozenExtensions;
 use policy_store::InMemoryPolicyGroupStore;
 use urn::Urn;
 use ymir_core::errors::{Errors, NotFoundExt, Outcome};

@@ -20,8 +20,8 @@
 
 use std::sync::Arc;
 
-use crate::entities::{EvalContextBuilder, HeldCredentials};
-use crate::services::credentials::PeerCredentialsTrait;
+use policy_spi::entities::{EvalContextBuilder, HeldCredentials};
+use policy_spi::services::credentials::PeerCredentialsTrait;
 
 /// Empty until the composition has a source; no policy reads credentials then.
 #[derive(Clone, Default)]

@@ -127,6 +127,7 @@ Each box is a crate of this workspace:
 | Platform | [`ymir-keystore`](https://github.com/EunomiaUPM/ymir) (composed by the monolith), plus external OIDC validation (`ymir-oauth` / Keycloak) and event bus (`ymir-events`) from [`ymir`](https://github.com/EunomiaUPM/ymir) |
 | Gateway and console | [`bff`](crates/bff), [`gui/`](gui) |
 | Foundation | [`common`](crates/common): eleven crates the agents share (validation, DSP, RDF, calls between agents, access, extensions, flow, TCK, web, workers, test fixtures) |
+| Policies | [`policy-core`](crates/policy-core): what the agents use of policies; [`policy-engine`](crates/policy-engine), which decides; [`policy-store`](crates/policy-store), which keeps what was compiled |
 | Plugs | [`policy-spi`](crates/spi/policy), [`dataplane-spi`](crates/spi/dataplane): what an extension or an external data plane implements |
 | Extensions | [`extensions/`](extensions): pluggable compile-time packages (`policy/`, `control-plane/`, `dataplane/`) linked via `ext_*` features |
 | Certified distribution | [`monolith`](crates/monolith): every agent composed in one process (`ghcr.io/eunomiaupm/ds-agent`) |

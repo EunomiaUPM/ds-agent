@@ -23,8 +23,8 @@ use common_extensions::{DeclTrait, Freezer};
 use dataplane::engine::bindings::Bindings;
 use dataplane_remote::setup::ConfiguredDataPlanes;
 use dataplane_spi::extensions::{DataPlaneSpec, DataPlanes};
+use policy_core::FrozenExtensions;
 use policy_engine::{EngineSettings, PolicyEngine};
-use policy_spi::setup::FrozenExtensions;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::RootContext;
 

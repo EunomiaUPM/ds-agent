@@ -22,11 +22,10 @@ use std::cmp::Ordering;
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-use crate::compiled::policy::{CompiledConstraint, CompiledPolicy, CompiledRule};
-use crate::entities::Value;
-use crate::extensions::PolicyExtensions;
-use crate::odrl::vocab::Vocab;
-use crate::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind};
+use policy_spi::compiled::{CompiledConstraint, CompiledPolicy, CompiledRule};
+use policy_spi::entities::Value;
+use policy_spi::extensions::PolicyExtensions;
+use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, Vocab};
 
 /// Lower and upper bounds a rule puts on one left operand; `true` marks a strict bound.
 #[derive(Default)]
@@ -93,15 +92,15 @@ impl Bounds {
     }
 }
 
-pub(crate) struct Coherence;
+pub(super) struct Coherence;
 
 impl Coherence {
-    pub(crate) const MAX_RULES: usize = 64;
-    pub(crate) const MAX_CONSTRAINTS: usize = 256;
-    pub(crate) const MAX_DEPTH: usize = 8;
+    pub(super) const MAX_RULES: usize = 64;
+    pub(super) const MAX_CONSTRAINTS: usize = 256;
+    pub(super) const MAX_DEPTH: usize = 8;
 
     /// Why the policy is too large to evaluate, if it is.
-    pub(crate) fn too_large(policy: &OdrlPolicy) -> Option<String> {
+    pub(super) fn too_large(policy: &OdrlPolicy) -> Option<String> {
         let rules: Vec<&OdrlRule> = policy
             .permissions
             .iter()
@@ -149,12 +148,12 @@ impl Coherence {
 
     /// The left operands whose bounds in this rule leave no value; one that measures a set
     /// holds several values at once and is skipped.
-    pub(crate) fn contradictions(
+    pub(super) fn contradictions(
         rule: &CompiledRule,
         extensions: &PolicyExtensions,
     ) -> Vec<String> {
         let mut atoms = Vec::new();
-        Self::conjuncts(&rule.constraint, extensions, &mut atoms);
+        Self::conjuncts(rule.constraint(), extensions, &mut atoms);
         let mut by_operand: Vec<(&str, Bounds)> = Vec::new();
         for (left, operator, value) in atoms {
             let at = match by_operand.iter().position(|(l, _)| *l == left) {
@@ -203,15 +202,15 @@ impl Coherence {
     }
 
     /// How many different windows the permissions of an offer open; an agreement takes one.
-    pub(crate) fn windows(policy: &CompiledPolicy) -> usize {
-        if policy.kind != PolicyKind::Offer {
+    pub(super) fn windows(policy: &CompiledPolicy) -> usize {
+        if policy.kind() != PolicyKind::Offer {
             return 0;
         }
         let reference = DateTime::<Utc>::UNIX_EPOCH;
         let mut ends: Vec<DateTime<Utc>> = policy
-            .permissions
+            .permissions()
             .iter()
-            .filter_map(|rule| rule.constraint.window_end(reference))
+            .filter_map(|rule| rule.constraint().window_end(reference))
             .collect();
         ends.sort();
         ends.dedup();
@@ -219,10 +218,10 @@ impl Coherence {
     }
 
     /// The `sinceAgreement` bounds longer than the connector lets an agreement hold.
-    pub(crate) fn beyond(policy: &CompiledPolicy, max: TimeDelta) -> Vec<TimeDelta> {
+    pub(super) fn beyond(policy: &CompiledPolicy, max: TimeDelta) -> Vec<TimeDelta> {
         let mut found = Vec::new();
-        for rule in policy.permissions.iter().chain(&policy.prohibitions) {
-            Self::durations(&rule.constraint, &mut found);
+        for rule in policy.permissions().iter().chain(policy.prohibitions()) {
+            Self::durations(rule.constraint(), &mut found);
         }
         found.retain(|d| *d > max);
         found

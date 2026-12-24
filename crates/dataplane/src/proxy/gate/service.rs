@@ -23,11 +23,11 @@ use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
+use policy_core::{CachedCredentialSource, CredentialSource};
 use policy_spi::entities::{
     CompiledPolicyGroup, EvalContextBuilder, PolicyFamily, PolicyGroupStatus, PolicyPhase,
     UsageContext, UseReservationOutcome,
 };
-use policy_spi::services::credentials::{CachedCredentialSource, CredentialSource};
 use policy_spi::services::decision::{DecisionRequest, PolicyDecisionPointTrait};
 use urn::Urn;
 use ymir_core::errors::Outcome;

@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use common_flow::CtxRef;
 use common_validation::{Violation, Violations};
-use policy_spi::entities::codes::PolicyCodes;
+use policy_core::PolicyCodes;
 
 use urn::{Urn, UrnBuilder};
 use ymir_core::errors::{ErrorReason, Errors, NotFoundExt, Outcome};

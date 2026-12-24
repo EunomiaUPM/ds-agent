@@ -15,26 +15,19 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The contract of policies: what an agent needs to use them and what another engine would need
-//! to replace ours. Types, ODRL subset, compiler, extension points, ports and the flow stage.
+//! The plugs of policies: what a piece, another engine or another store implements. Types, ODRL
+//! subset, compiled plans, extension points and ports.
 //!
-//! An `OdrlPolicy` is read from JSON-LD, [`compiled::PolicyCompiler`] turns it into the only form
-//! an engine evaluates ([`compiled::CompiledPolicy`]), and a checkpoint asks the
-//! [`services::decision::PolicyDecisionPointTrait`] through [`checkpoint::PolicyStage`].
+//! What the agents use of policies (compiler, flow stage, governance gate) is in `policy_core`.
 
 // The tags name this crate as `::policy_spi`, also from inside it.
 extern crate self as policy_spi;
 
-mod agreement_limits;
-pub mod checkpoint;
 pub mod compiled;
 pub mod entities;
 pub mod extensions;
 pub mod odrl;
 pub mod services;
-pub mod setup;
-
-pub use agreement_limits::AgreementLimits;
 
 /// The tags of the policy points.
 pub use extensions_macros::{action, constraint_form, left_operand, operator};

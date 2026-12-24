@@ -49,7 +49,7 @@ use negotiation_agent::services::offer::OfferServiceTrait;
 use negotiation_agent::services::offer::service::OfferService;
 use negotiation_agent::setup::AgentPorts;
 use negotiation_agent::setup::context::{AppContext, NegotiationServices};
-use policy_spi::AgreementLimits;
+use policy_core::AgreementLimits;
 use ymir_cache::entity::CacheConfig;
 use ymir_core::config::address::{ApiAddress, HostConfig, HostSetConfig};
 

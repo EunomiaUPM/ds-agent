@@ -22,27 +22,25 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use catalog_api::Capability;
 use chrono::TimeDelta;
 use common_extensions::Modality;
 use common_validation::{Violation, Violations};
-
-use crate::compiled::coherence::Coherence;
-use crate::compiled::governance::CompiledGovernance;
-use crate::compiled::policy::{
+use policy_spi::compiled::{
     Commitment, CommitmentKind, CompiledConstraint, CompiledPolicy, CompiledRule, MeasureSource,
-    DEFAULT_POLICY_ENGINE_ID,
+    OdrlPlan,
 };
-use crate::entities::codes::PolicyCodes;
-use crate::entities::{
+use policy_spi::entities::{
     CompiledPolicyGroup, ContextPart, PolicyFamily, PolicyPhase, Value, ValueKind, ValueKinds,
     Vocabulary,
 };
-use crate::extensions::{LeftOperandTrait, PolicyExtensions};
-use crate::odrl::{
+use policy_spi::extensions::{LeftOperandTrait, PolicyExtensions};
+use policy_spi::odrl::{
     ConflictStrategy, OdrlConstraint, OdrlPolicy, OdrlRule, PolicyKind, RightOperand, Vocab,
 };
-use crate::services::vocabulary::VocabularySourceTrait;
+use policy_spi::services::vocabulary::VocabularySourceTrait;
+
+use crate::compiler::coherence::Coherence;
+use crate::{CompiledGovernance, PolicyCodes};
 
 /// What a rule is for: deciding, or telling a commitment nothing checks.
 #[derive(Clone, Copy)]
@@ -139,12 +137,10 @@ impl PolicyCompiler {
         for (i, rule) in policy.prohibitions.iter().enumerate() {
             let path = format!("prohibition[{i}]");
             if self.declares(rule, &vocabulary) {
-                commitments.extend(self.commitment(rule, &path, &vocabulary, &mut found).map(
-                    |rule| Commitment {
-                        kind: CommitmentKind::Prohibition,
-                        rule,
-                    },
-                ));
+                commitments.extend(
+                    self.commitment(rule, &path, &vocabulary, &mut found)
+                        .map(|rule| Commitment::new(CommitmentKind::Prohibition, rule)),
+                );
             } else {
                 prohibitions.extend(self.decided(rule, &path, family, &vocabulary, &mut found));
             }
@@ -161,32 +157,25 @@ impl PolicyCompiler {
                 ));
                 continue;
             }
-            commitments.extend(committed.map(|rule| Commitment {
-                kind: CommitmentKind::Obligation,
-                rule,
-            }));
+            commitments
+                .extend(committed.map(|rule| Commitment::new(CommitmentKind::Obligation, rule)));
         }
         if !found.is_empty() {
             return Err(found);
         }
         let (required_parts, state_keys, per_access) =
             self.inspect_rules(&permissions, &prohibitions);
-        let usage_limit = CompiledPolicy::compute_usage_limit(&permissions);
-        let compiled = CompiledPolicy {
+        let compiled = CompiledPolicy::for_odrl(OdrlPlan {
             id: policy.id.clone().unwrap_or_default(),
-            engine: DEFAULT_POLICY_ENGINE_ID.to_string(),
             kind: policy.kind,
             conflict: policy.conflict.unwrap_or(ConflictStrategy::Invalid),
             per_access,
             required_parts,
             state_keys,
-            usage_limit,
-            fixed_valid_until: None,
-            custom_payload: None,
             permissions,
             prohibitions,
             commitments,
-        };
+        });
         self.coherent(&compiled)?;
         self.within_the_maximum(&compiled)?;
         self.warn_conflicts(&compiled);
@@ -197,7 +186,7 @@ impl PolicyCompiler {
     fn within_the_maximum(&self, policy: &CompiledPolicy) -> Result<(), Violations> {
         let Some(max) = self
             .max_duration
-            .filter(|_| policy.kind == PolicyKind::Offer)
+            .filter(|_| policy.kind() == PolicyKind::Offer)
         else {
             return Ok(());
         };
@@ -229,7 +218,7 @@ impl PolicyCompiler {
         let start = PolicyPhase::TransferStart.action();
         let mut measures = Vec::new();
         for rule in permissions.iter().chain(prohibitions) {
-            rule.constraint.measures(&mut measures);
+            rule.constraint().measures(&mut measures);
         }
         let mut parts = BTreeSet::new();
         let mut state_keys = BTreeSet::new();
@@ -253,7 +242,7 @@ impl PolicyCompiler {
             || has_remote
             || prohibitions
                 .iter()
-                .any(|r| !self.extensions.includes(&r.action, start));
+                .any(|r| !self.extensions.includes(r.action(), start));
         (
             parts.into_iter().collect(),
             state_keys.into_iter().collect(),
@@ -306,34 +295,27 @@ impl PolicyCompiler {
             return Err(found);
         }
         let (required_parts, state_keys, _) = self.inspect_rules(&permissions, &[]);
-        let rules = CompiledPolicy {
+        let rules = CompiledPolicy::for_odrl(OdrlPlan {
             id: policy.id.clone().unwrap_or_default(),
-            engine: DEFAULT_POLICY_ENGINE_ID.to_string(),
             kind: PolicyKind::Set,
             conflict: ConflictStrategy::Invalid,
             per_access: false,
             required_parts,
             state_keys,
-            usage_limit: None,
-            fixed_valid_until: None,
-            custom_payload: None,
             permissions,
             prohibitions: Vec::new(),
             commitments: Vec::new(),
-        };
+        });
         self.coherent(&rules)?;
-        Ok(CompiledGovernance {
-            resource: resource.to_string(),
-            rules: Arc::new(rules),
-        })
+        Ok(CompiledGovernance::new(resource, rules))
     }
 
     /// Rules that cannot hold and offers that open more than one window.
     fn coherent(&self, policy: &CompiledPolicy) -> Result<(), Violations> {
         let mut found = Violations::new();
         let rules = [
-            ("permission", &policy.permissions),
-            ("prohibition", &policy.prohibitions),
+            ("permission", policy.permissions()),
+            ("prohibition", policy.prohibitions()),
         ];
         for (what, list) in rules {
             for (i, rule) in list.iter().enumerate() {
@@ -442,7 +424,7 @@ impl PolicyCompiler {
             family,
         };
         let constraint = self.conditions(rule, path, standing, vocabulary, found);
-        Some(CompiledRule { action, constraint })
+        Some(CompiledRule::new(action, constraint))
     }
 
     /// A rule nothing checks; its terms are still of the vocabulary and well written.
@@ -463,7 +445,7 @@ impl PolicyCompiler {
             }
         }
         let constraint = self.conditions(rule, path, Standing::Committed, vocabulary, found);
-        Some(CompiledRule { action, constraint })
+        Some(CompiledRule::new(action, constraint))
     }
 
     fn admitted_action(
@@ -718,7 +700,7 @@ impl PolicyCompiler {
                 self.extensions.includes(action, phase.action())
                     && needs.iter().all(|n| phase.provides().contains(n))
             }
-            PolicyFamily::Governance => phase.capability().is_some_and(|c: Capability| {
+            PolicyFamily::Governance => CompiledGovernance::capability_at(phase).is_some_and(|c| {
                 self.extensions.includes(action, c.key())
                     && needs
                         .iter()
@@ -745,16 +727,16 @@ impl PolicyCompiler {
 
     /// A permission and a prohibition over the same action may clash; the strategy decides.
     fn warn_conflicts(&self, policy: &CompiledPolicy) {
-        let clash = policy.permissions.iter().any(|p| {
-            policy.prohibitions.iter().any(|q| {
-                self.extensions.includes(&p.action, &q.action)
-                    || self.extensions.includes(&q.action, &p.action)
+        let clash = policy.permissions().iter().any(|p| {
+            policy.prohibitions().iter().any(|q| {
+                self.extensions.includes(p.action(), q.action())
+                    || self.extensions.includes(q.action(), p.action())
             })
         });
         if clash {
             tracing::warn!(
-                policy = policy.id,
-                conflict = ?policy.conflict,
+                policy = policy.id(),
+                conflict = ?policy.conflict(),
                 "a permission and a prohibition share an action; the conflict strategy decides"
             );
         }

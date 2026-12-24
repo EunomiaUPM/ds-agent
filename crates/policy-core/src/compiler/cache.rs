@@ -21,7 +21,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
-use crate::compiled::policy::CompiledPolicy;
+use policy_spi::compiled::CompiledPolicy;
 
 /// What identifies a compiled policy; an agreement never changes, so its version is fixed.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

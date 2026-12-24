@@ -23,13 +23,13 @@ use std::sync::Arc;
 
 use agreement_api::AgreementFacadeTrait;
 use chrono::Utc;
-use policy_spi::compiled::{CacheKey, CompiledCache, CompiledPolicy};
-use policy_spi::entities::{CompiledPolicyGroup, NewCompiledPolicyGroup, PolicyTarget};
+use policy_core::{
+    CacheKey, CompiledCache, FrozenExtensions, PolicyCompilerTrait, PolicyStoreTrait, PolicyTarget,
+};
+use policy_spi::compiled::CompiledPolicy;
+use policy_spi::entities::{CompiledPolicyGroup, NewCompiledPolicyGroup};
 use policy_spi::odrl::OdrlReader;
-use policy_spi::services::compiler::PolicyCompilerTrait;
 use policy_spi::services::group_store::PolicyGroupStoreTrait;
-use policy_spi::services::store::PolicyStoreTrait;
-use policy_spi::setup::FrozenExtensions;
 use urn::Urn;
 use ymir_core::errors::{Errors, Outcome};
 

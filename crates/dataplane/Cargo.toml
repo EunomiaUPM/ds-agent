@@ -16,6 +16,7 @@ common-workers = { workspace = true }
 connector-api = { workspace = true }
 ymir-keystore = { workspace = true }
 dataplane-spi = { workspace = true }
+policy-core = { workspace = true }
 policy-spi = { workspace = true }
 # oauth = { package = "ymir-oauth", git = "https://github.com/EunomiaUPM/ymir.git" }  # not built yet, see the workspace Cargo.toml
 

@@ -1,7 +1,7 @@
 //! The compiler: every problem of a policy at once, one `POLICY_*` code each.
 
 use common_validation::ViolationCode;
-use policy_spi::entities::codes::PolicyCodes;
+use policy_core::PolicyCodes;
 use policy_spi::odrl::{OdrlConstraint, OdrlPolicy, OdrlRule, RightOperand, Vocab};
 use serde_json::json;
 
@@ -360,7 +360,7 @@ fn a_duration_past_the_maximum_is_refused() {
 fn every_code_is_in_the_openapi() {
     let spec = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../static/specs/openapi/extensions/extensions.yaml"
+        "/../../static/specs/openapi/extensions/extensions.yaml"
     ))
     .expect("the extensions spec");
     for (_, name) in PolicyCodes::NAMES {

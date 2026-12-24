@@ -20,10 +20,10 @@
 
 use std::sync::Arc;
 
+use policy_spi::compiled::CompiledPolicy;
 use ymir_core::errors::Outcome;
 
-use crate::compiled::CompiledPolicy;
-use crate::entities::PolicyTarget;
+use crate::PolicyTarget;
 
 /// A failure or no policy at all both deny: without a policy nothing is permitted.
 #[mockall::automock]

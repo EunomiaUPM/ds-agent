@@ -44,6 +44,7 @@ dependencies = [
  "common-web",
  "common-workers",
  "mockall",
+ "policy-core",
  "policy-spi",
  "policy-store",
  "sea-orm",
@@ -776,6 +777,7 @@ dependencies = [
  "odrl-ethics",
  "odrl-ovc",
  "oxrdf",
+ "policy-core",
  "policy-engine",
  "policy-spi",
  "prost",
@@ -1569,6 +1571,7 @@ dependencies = [
  "jaq-interpret",
  "jaq-parse",
  "mockall",
+ "policy-core",
  "policy-engine",
  "policy-spi",
  "policy-store",
@@ -3506,8 +3509,8 @@ dependencies = [
  "odrl-ovc",
  "opentelemetry",
  "opentelemetry_sdk",
+ "policy-core",
  "policy-engine",
- "policy-spi",
  "rdkafka",
  "redis",
  "sea-orm",
@@ -3588,6 +3591,7 @@ dependencies = [
  "mockall",
  "odrl-ethics",
  "odrl-ovc",
+ "policy-core",
  "policy-engine",
  "policy-spi",
  "prost",
@@ -3785,6 +3789,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "common-extensions",
+ "policy-core",
  "policy-engine",
  "policy-spi",
  "serde_json",
@@ -3799,6 +3804,7 @@ dependencies = [
  "chrono",
  "common-extensions",
  "common-validation",
+ "policy-core",
  "policy-engine",
  "policy-spi",
  "serde_json",
@@ -4297,6 +4303,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
+name = "policy-core"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "catalog-api",
+ "chrono",
+ "common-extensions",
+ "common-flow",
+ "common-validation",
+ "mockall",
+ "policy-spi",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "urn",
+ "ymir-core",
+]
+
+[[package]]
 name = "policy-engine"
 version = "0.4.0"
 dependencies = [
@@ -4305,6 +4331,7 @@ dependencies = [
  "chrono",
  "common-extensions",
  "common-flow",
+ "policy-core",
  "policy-spi",
  "prost",
  "serde",
@@ -4323,13 +4350,10 @@ name = "policy-spi"
 version = "0.4.0"
 dependencies = [
  "async-trait",
- "catalog-api",
  "chrono",
  "common-dsp",
  "common-extensions",
- "common-flow",
  "common-rdf",
- "common-validation",
  "extensions-macros",
  "linkme",
  "mockall",
@@ -4338,7 +4362,6 @@ dependencies = [
  "serde_json",
  "serde_norway",
  "tokio",
- "tracing",
  "urn",
  "ymir-core",
 ]
@@ -7189,6 +7212,7 @@ dependencies = [
  "mockall",
  "odrl-ethics",
  "odrl-ovc",
+ "policy-core",
  "policy-engine",
  "policy-spi",
  "policy-store",

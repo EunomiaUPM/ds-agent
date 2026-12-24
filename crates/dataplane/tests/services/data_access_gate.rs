@@ -27,12 +27,13 @@ use chrono::{DateTime, TimeDelta, Utc};
 use dataplane::proxy::{
     Admission, DataAccessGate, Denial, MockTransferPolicyPortTrait, ResolvedTransferPolicies,
 };
+use policy_core::CredentialSource;
 use policy_spi::entities::{
     CompiledPolicyGroup, CompiledPolicyItem, ContextPart, HeldCredentials, NewCompiledPolicyGroup,
     PolicyFamily, PolicyGroupStatus, VerifiedCredential,
 };
 use policy_spi::odrl::{OdrlConstraint, OdrlPolicy};
-use policy_spi::services::credentials::{CredentialSource, MockPeerCredentialsTrait};
+use policy_spi::services::credentials::MockPeerCredentialsTrait;
 use policy_spi::services::group_store::PolicyGroupStoreTrait;
 use policy_store::InMemoryPolicyGroupStore;
 use urn::Urn;

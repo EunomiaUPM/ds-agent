@@ -17,7 +17,7 @@
 
 use common_extensions::ExtensionsConfig;
 use events::config::{EventsConfig, EventsConfigTrait};
-use policy_spi::AgreementLimits;
+use policy_core::AgreementLimits;
 use serde::{Deserialize, Serialize};
 use ymir_cache::entity::{CacheBackend, CacheConfig};
 use ymir_client::config::{HostAliases, HostAliasesConfigTrait};

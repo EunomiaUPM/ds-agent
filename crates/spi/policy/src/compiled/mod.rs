@@ -16,18 +16,12 @@
  */
 
 //! The only form a policy is evaluated in: every term resolved to its piece, every right operand
-//! read with its kind. [`PolicyCompiler`] is the only way to build one.
+//! read with its kind. The compiler of `policy_core` builds the plans of the built-in engine;
+//! another engine wraps its own with [`CompiledPolicy::for_engine`].
 
-pub mod cache;
-mod coherence;
-pub mod compiler;
-pub mod governance;
-pub mod policy;
+mod policy;
 
-pub use cache::{CacheKey, CompiledCache};
-pub use compiler::PolicyCompiler;
-pub use governance::CompiledGovernance;
 pub use policy::{
     Commitment, CommitmentKind, CompiledConstraint, CompiledPolicy, CompiledRule, CustomEnginePlan,
-    MeasureSource, DEFAULT_POLICY_ENGINE_ID,
+    MeasureSource, OdrlPlan, DEFAULT_POLICY_ENGINE_ID,
 };

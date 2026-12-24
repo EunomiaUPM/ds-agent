@@ -31,8 +31,8 @@ use common_flow::{
     IdempotencyKey, IdempotentFactsTrait, IdempotentOutputTrait, OwnedProcess, OwnedProcessTrait,
 };
 use common_rdf::RdfProtocolTrait;
-use policy_spi::checkpoint::PolicySubjectTrait;
-use policy_spi::entities::{EvalContextBuilder, PolicyTarget};
+use policy_core::{PolicySubjectTrait, PolicyTarget};
+use policy_spi::entities::EvalContextBuilder;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};

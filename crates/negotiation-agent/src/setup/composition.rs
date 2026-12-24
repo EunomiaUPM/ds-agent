@@ -20,6 +20,9 @@
 
 use std::sync::Arc;
 
+use policy_core::FrozenExtensions;
+use policy_spi::services::group_store::PolicyGroupStoreTrait;
+
 use crate::SERVICE_NAME;
 use crate::config::AgentSettings;
 use crate::protocols::dsp::setup::DspModule;
@@ -31,8 +34,6 @@ use agreement_api::AgreementFacadeTrait;
 use axum::Router;
 use common_web::public_refs::PublicResolverTrait;
 use events::EventSinkTrait;
-use policy_spi::services::group_store::PolicyGroupStoreTrait;
-use policy_spi::setup::FrozenExtensions;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;

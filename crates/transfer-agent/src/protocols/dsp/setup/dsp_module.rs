@@ -20,6 +20,8 @@
 use common_access::Access;
 use std::sync::{Arc, Mutex};
 
+use policy_core::FrozenExtensions;
+
 use crate::protocols::dsp::grpc::dataflow::DataflowCallbackService;
 use crate::protocols::dsp::http::bff::TransferBffRouter;
 use crate::protocols::dsp::http::dataflow::DataflowCallbackRouter;
@@ -33,7 +35,6 @@ use axum::Router;
 use common_dsp::paths;
 use dataplane::proxy::DataAccessGate;
 use dataplane::{DataplaneSignalReceiver, DataplaneSignalSender};
-use policy_spi::setup::FrozenExtensions;
 use tonic::service::RoutesBuilder;
 use ymir_core::errors::Outcome;
 use ymir_module_loader::{AgentModuleTrait, BackgroundWorker};

@@ -27,7 +27,7 @@ use common_workers::PeriodicWorker;
 use connector::{ConnectorModule, ConnectorPorts};
 use connector_api::ConnectorInstanceFacadeTrait;
 use events::EventSinkTrait;
-use policy_spi::setup::FrozenExtensions;
+use policy_core::FrozenExtensions;
 use sea_orm_migration::MigrationTrait;
 use tonic::service::RoutesBuilder;
 use ymir_core::config::address::{HostSetConfigTrait, Transport};

@@ -23,19 +23,36 @@ use std::sync::Arc;
 use catalog_api::Capability;
 use serde::{Deserialize, Serialize};
 
-use crate::compiled::policy::CompiledPolicy;
-use crate::entities::{EvalContext, PolicyFamily, PolicyPhase};
-use crate::services::decision::DecisionRequest;
+use policy_spi::compiled::CompiledPolicy;
+use policy_spi::entities::{EvalContext, PolicyFamily, PolicyPhase};
+use policy_spi::services::decision::DecisionRequest;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CompiledGovernance {
-    pub(crate) resource: String,
+    resource: String,
     /// The grants as rules the engine evaluates: one permission per granted capability.
-    pub(crate) rules: Arc<CompiledPolicy>,
+    rules: Arc<CompiledPolicy>,
 }
 
 impl CompiledGovernance {
+    /// `rules` grant one permission per capability over `resource`.
+    pub fn new(resource: impl Into<String>, rules: CompiledPolicy) -> Self {
+        Self {
+            resource: resource.into(),
+            rules: Arc::new(rules),
+        }
+    }
+
+    /// The capability asked at `phase`; only discovery and negotiation are governed.
+    pub fn capability_at(phase: PolicyPhase) -> Option<Capability> {
+        match phase {
+            PolicyPhase::CatalogDiscovery => Some(Capability::Discover),
+            PolicyPhase::ContractNegotiation => Some(Capability::Negotiate),
+            _ => None,
+        }
+    }
+
     pub fn resource(&self) -> &str {
         &self.resource
     }

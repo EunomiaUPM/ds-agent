@@ -25,15 +25,14 @@ use common_extensions::{
     Modality,
 };
 use common_flow::CheckpointExtensions;
+use policy_spi::entities::{ContextPart, Value, Vocabulary};
+use policy_spi::extensions::{LeftOperandTrait, PolicyExtensions};
+use policy_spi::services::credentials::PeerCredentialsTrait;
+use policy_spi::services::decision::PolicyDecisionPointTrait;
+use policy_spi::services::vocabulary::VocabularySourceTrait;
 use ymir_core::errors::{Errors, Outcome};
 
-use crate::compiled::{CompiledCache, PolicyCompiler};
-use crate::entities::{ContextPart, Value, Vocabulary};
-use crate::extensions::{LeftOperandTrait, PolicyExtensions};
-use crate::services::credentials::{CredentialSource, PeerCredentialsTrait};
-use crate::services::decision::PolicyDecisionPointTrait;
-use crate::services::vocabulary::service::CoreVocabulary;
-use crate::services::vocabulary::VocabularySourceTrait;
+use crate::{CompiledCache, CoreVocabulary, CredentialSource, PolicyCompiler};
 
 /// Agreements compiled at once by one process.
 const COMPILED_CACHE_CAPACITY: usize = 1024;

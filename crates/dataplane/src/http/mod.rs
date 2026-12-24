@@ -17,6 +17,7 @@
 
 //! Control API routes.
 
+pub mod connector_usage;
 pub mod dataplane_info;
 pub mod dataplane_transfer_logs;
 pub mod transfer_events;

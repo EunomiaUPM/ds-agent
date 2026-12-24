@@ -45,8 +45,8 @@ pub use entities::resource::{
     HttpSpec, KafkaOffsetReset, KafkaSaslMechanism, KafkaSecurityProtocol, KafkaSpec, ProtocolSpec,
     ALLOWED_KAFKA_CLIENT_PROPERTIES,
 };
-pub use facades::remote::ConnectorInstanceRemoteFacade;
+pub use facades::remote::{ActiveTransferRemoteGuard, ConnectorInstanceRemoteFacade};
 pub use facades::transfer_guard::{
-    ActiveTransferGuard, LateBoundTransferGuard, MockActiveTransferGuard,
+    ActiveTransferGuard, ActiveTransfers, LateBoundTransferGuard, MockActiveTransferGuard,
 };
 pub use facades::{ConnectorInstanceFacadeTrait, MockConnectorInstanceFacadeTrait};

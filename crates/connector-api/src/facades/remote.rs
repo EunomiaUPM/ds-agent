@@ -29,6 +29,7 @@ use ymir_core::types::JsonLd;
 use ymir_vault::VaultTrait;
 
 use crate::entities::connector_instance::ConnectorInstanceDto;
+use crate::facades::transfer_guard::{ActiveTransferGuard, ActiveTransfers};
 use crate::facades::ConnectorInstanceFacadeTrait;
 
 /// Instances read from the catalog agent's connector API.
@@ -94,5 +95,43 @@ impl ConnectorInstanceFacadeTrait for ConnectorInstanceRemoteFacade {
     ) -> Outcome<Option<ConnectorInstanceDto>> {
         let url = format!("{}/distribution/{distribution_id}", self.instances_url);
         self.fetch(&url).await
+    }
+}
+
+/// The transfers using an instance, counted by the transfer agent. When it does not answer, the
+/// error stops the deletion.
+pub struct ActiveTransferRemoteGuard {
+    instances_url: String,
+    /// Holds the deployment's service token, read at each call.
+    vault: Arc<dyn VaultTrait>,
+}
+
+impl ActiveTransferRemoteGuard {
+    /// `transfer` locates the agent hosting the dataplane.
+    pub fn new(transfer: &ApiAddress, vault: Arc<dyn VaultTrait>) -> Self {
+        Self {
+            instances_url: format!(
+                "{}{}/transfer-agent/dataplane/connector-instances",
+                transfer.hosts().url(Transport::Http),
+                transfer.api_path()
+            ),
+            vault,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl ActiveTransferGuard for ActiveTransferRemoteGuard {
+    #[tracing::instrument(
+        level = "info",
+        skip_all,
+        err,
+        fields(peer.service = "dataplane")
+    )]
+    async fn count_active_transfers(&self, instance_id: &Urn) -> Outcome<u64> {
+        let url = format!("{}/{instance_id}/active-transfers", self.instances_url);
+        let headers = service_headers(&*self.vault).await;
+        let count: ActiveTransfers = http_client().get_json(&url, headers).await?;
+        Ok(count.active)
     }
 }

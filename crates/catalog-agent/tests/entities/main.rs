@@ -26,6 +26,7 @@ mod compaction;
 mod effective_offer;
 mod graph;
 mod import_plan;
+mod peers;
 mod policy_composition;
 mod policy_parameters;
 mod resource;

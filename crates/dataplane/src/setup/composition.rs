@@ -32,6 +32,7 @@ use ymir_module_loader::{AgentModuleTrait, BackgroundWorker, RootContext};
 use crate::config::DataplaneSettings;
 use crate::engine::dataplane_manager::dataplane_manager::DataplaneManager;
 use crate::engine::dataplane_manager::dataplane_proxy::HTTP_LISTENER_PATH;
+use crate::http::connector_usage::ConnectorUsageRouter;
 use crate::http::dataplane_info::DataPlaneProcessesRouter;
 use crate::http::dataplane_transfer_logs::DataplaneTransferLogsRouter;
 use crate::http::transfer_events::TransferEventsRouter;
@@ -100,7 +101,8 @@ impl DataplaneModule {
         crate::get_dataplane_migrations()
     }
 
-    /// Transfer processes with their logs and events, plus the global event lookup.
+    /// Transfer processes with their logs and events, the global event lookup and the transfers
+    /// using a connector instance.
     fn control_router(&self) -> Router {
         let ctx = &self.ctx;
         let events_router = TransferEventsRouter::new(ctx.events_svc.clone());
@@ -119,6 +121,10 @@ impl DataplaneModule {
             .nest(
                 dataplane::transfer_events::PREFIX,
                 events_router.events_sub_router(),
+            )
+            .nest(
+                dataplane::connector_instances::PREFIX,
+                ConnectorUsageRouter::new(self.active_transfer_guard()).router(),
             )
             .route_layer(Access::management(ctx.oauth_validator.clone()))
     }

@@ -21,7 +21,8 @@ src/
 │   └── policy_decision.rs   PolicyDecisionPayload: the event of a policy decision, also the dataplane's
 └── facades/
     ├── mod.rs               ConnectorInstanceFacadeTrait
-    ├── remote.rs            ConnectorInstanceRemoteFacade: the instances over the catalog agent's API
+    ├── remote.rs            ConnectorInstanceRemoteFacade: the instances over the catalog agent's API;
+    │                        ActiveTransferRemoteGuard: the transfers using one, over the transfer agent's
     └── transfer_guard.rs    ActiveTransferGuard: whether transfers under way use an instance
 tests/
 └── entities/                Parameter extraction, validation and resolution, secrets and Kafka

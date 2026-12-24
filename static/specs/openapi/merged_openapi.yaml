@@ -10332,6 +10332,34 @@ paths:
           $ref: '#/components/responses/Unauthorized'
       security:
       - bearerAuth: []
+  /api/v1/transfer-agent/dataplane/connector-instances/{connectorInstanceId}/active-transfers:
+    get:
+      tags:
+      - Dataplane Processes
+      operationId: countActiveTransfersOfConnectorInstance
+      summary: Transfers using a connector instance
+      description: Every transfer not yet terminated, whoever owns it. A catalog agent running apart asks
+        it before deleting an instance.
+      parameters:
+      - name: connectorInstanceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uri
+      responses:
+        '200':
+          description: How many transfers use it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActiveTransfers'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+      - bearerAuth: []
   /api/v1/transfer-agent/dataplane/transfer-events/{eventId}:
     get:
       tags:
@@ -11601,6 +11629,15 @@ components:
           type:
           - string
           - 'null'
+    ActiveTransfers:
+      type: object
+      required:
+      - active
+      properties:
+        active:
+          type: integer
+          format: int64
+          minimum: 0
     ActorType:
       type: string
       enum:

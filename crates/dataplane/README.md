@@ -35,7 +35,7 @@ src/
 ├── cache/           `L1DataplaneTransferCache` over ymir-cache's entity cache (`cache.backend: none | memory | redis`)
 ├── config/          `ProxyConfig` (`proxy` section, editable at runtime) and `DataplaneSettings`
 ├── data/            Repository traits, SeaORM repositories and migrations
-├── http/            Control API: processes, logs and events
+├── http/            Control API: processes, logs, events and the transfers using a connector instance
 ├── errors/          DataplaneError
 └── setup/           How it is built: DataplanePorts, AppContext and DataplaneModule
 tests/
@@ -212,6 +212,7 @@ tenant.
 | GET | `/dataplane-processes/{id}/logs` | 200, its logs |
 | GET | `/dataplane-processes/{id}/events` | 200, its transfer events |
 | GET | `/transfer-events/{event_id}` | 200, the event |
+| GET | `/connector-instances/{id}/active-transfers` | 200, `{ active }`: transfers of any owner not yet terminated |
 
 ## Tests
 

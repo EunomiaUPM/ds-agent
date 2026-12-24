@@ -19,6 +19,7 @@
 
 use std::sync::{Arc, OnceLock};
 
+use serde::{Deserialize, Serialize};
 use urn::Urn;
 use ymir_core::errors::Outcome;
 
@@ -28,6 +29,12 @@ use ymir_core::errors::Outcome;
 pub trait ActiveTransferGuard: Send + Sync + 'static {
     /// Number of non-terminated dataplane transfers currently referencing `instance_id`.
     async fn count_active_transfers(&self, instance_id: &Urn) -> Outcome<u64>;
+}
+
+/// The count of [`ActiveTransferGuard`] as the transfer agent answers it over HTTP.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActiveTransfers {
+    pub active: u64,
 }
 
 /// Late-bound [`ActiveTransferGuard`] of the monolith, where the catalog is composed before the

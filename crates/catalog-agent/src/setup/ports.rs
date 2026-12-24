@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use common_access::facades::auth::AuthPorts;
-use connector_api::ActiveTransferGuard;
+use connector_api::{ActiveTransferGuard, ActiveTransferRemoteGuard};
 use ymir_module_loader::config::ConnectionConfigTrait;
 use ymir_module_loader::RootContext;
 
@@ -30,19 +30,25 @@ use crate::config::AgentConfig;
 #[derive(Clone)]
 pub struct AgentPorts {
     pub auth: AuthPorts,
-    /// Asked before deleting a connector instance.
+    /// Asked before deleting a connector instance; none when no transfer agent is configured.
     pub transfer_guard: Option<Arc<dyn ActiveTransferGuard>>,
 }
 
 impl AgentPorts {
-    /// Auth through its API, with the service token of the vault. Transfer answers no guard over
-    /// the network, so an instance in use can be deleted.
+    /// Auth and transfer through their APIs, with the service token of the vault.
     pub fn remote(config: &AgentConfig, root: &RootContext) -> Self {
         let settings = config.settings();
         let is_prod = config.connection().is_prod;
+        let transfer_guard = settings.transfer().map(|transfer| {
+            let guard = ActiveTransferRemoteGuard::new(transfer, root.vault.clone());
+            Arc::new(guard) as Arc<dyn ActiveTransferGuard>
+        });
+        if transfer_guard.is_none() {
+            tracing::warn!("no transfer peer: connector instances in use can be deleted");
+        }
         Self {
             auth: AuthPorts::remote(settings.auth(), root.vault.clone()).with_tck(is_prod),
-            transfer_guard: None,
+            transfer_guard,
         }
     }
 }
